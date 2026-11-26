@@ -87,7 +87,7 @@ def test_a_needs_line_parks_before_the_steps_gates_run(tmp_path, monkeypatch):
         if (folder / "gates.md").exists() else True
     kept = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert kept["steps"][0]["state"] == "parked for a ruling"
-    assert kept["outcome"] == "needs you: ruling"
+    assert kept["outcome"] == "needs the operator: ruling"
     assert "kind       ruling" in (folder / "why.md").read_text(encoding="utf-8")
     handoff = (folder / "handoff.md").read_text(encoding="utf-8")
     assert QUESTION in handoff and "--answer" in handoff

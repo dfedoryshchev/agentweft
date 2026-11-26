@@ -17,7 +17,7 @@ def test_a_scored_run_stops_at_the_flows_call_cap(tmp_path, monkeypatch):
         trail=trail)
     assert budget.calls == 1
     assert stopped.startswith("over budget at reviewer.md: call cap: 1 of 1")
-    assert took.ended(took.read(trail), stopped) == "needs you: budget"
+    assert took.ended(took.read(trail), stopped) == "needs the operator: budget"
 
 
 def test_a_scored_run_under_its_cap_goes_to_the_end(tmp_path, monkeypatch):

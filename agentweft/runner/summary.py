@@ -16,7 +16,7 @@ step's text. a claim a step made about a command is marked with whether its
 transcript shows it.
 
 this is the one writer of handoff.md. `orchestrate/park.py` contributes the
-"needs you" section when the run is waiting for someone.
+"needs the operator" section when the run is waiting for someone.
 """
 import json
 import os
@@ -37,6 +37,8 @@ from . import (front, handoff, investigate, lead, leftred, manifest, ruling,
                stops, trace, verbs, wouldpass)
 
 FILE = "handoff.md"
+NEEDS = "## needs the operator"
+WAS_NEEDS = "## needs you"
 
 JUDGING = ("reviewer", "verify", "judge")
 
@@ -1701,7 +1703,7 @@ def left_undone(stopped, needs, changes):
                                        else "") + ": " + ", ".join(left)
     elif left == []:
         return (out + " with no step left to run after it; what carries it"
-                " on is under needs you")
+                " on is under needs the operator")
     else:
         out = out + "; the steps after it have not run"
     if not changes.get("git"):
@@ -2485,7 +2487,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  for l in investigate.listed(dug, "DECISIONS"))
     if stopped or asked:
         out.append("")
-        out.append("## needs you")
+        out.append(NEEDS)
         out.extend(asked)
         red = leftred.lines(left) if stopped else []
         if red:
@@ -3072,12 +3074,14 @@ def stopped_at(passes, stopped):
 
 def top(lines):
     """-> the lines the console prints last: the default view, everything
-    above the full record, and the "needs you" section when there is one."""
+    above the full record, and the "needs the operator" section when there
+    is one (an older handoff's "needs you" too)."""
+    heads = (NEEDS, WAS_NEEDS)
     if front.pointer("")[0] in lines:
         cut = lines.index(front.pointer("")[0])
         out = list(lines[:cut])
-        if "## needs you" in lines:
-            at = lines.index("## needs you")
+        at = next((n for n, l in enumerate(lines) if l in heads), None)
+        if at is not None:
             end = next((n for n in range(at + 1, len(lines))
                         if lines[n].startswith("## ")), len(lines))
             out.extend(lines[at:end])
@@ -3086,7 +3090,7 @@ def top(lines):
         return out
     out = []
     for line in lines:
-        if line.startswith("## ") and line != "## needs you":
+        if line.startswith("## ") and line not in heads:
             break
         out.append(line)
     while out and not out[-1].strip():

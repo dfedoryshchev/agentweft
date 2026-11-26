@@ -34,9 +34,9 @@ SPEC_REF = re.compile(r"[\w./-]+\.md:\d+(?:-\d+)?")
 WORD = re.compile(r"[a-z0-9]+")
 MORE = "more in the full record below"
 CARRY = ("what it needs from the operator and the command to carry on are"
-         " under needs you, below.")
-DECLINED = ("nothing carries it on; the step's reason is under needs you,"
-            " below.")
+         " under needs the operator, below.")
+DECLINED = ("nothing carries it on; the step's reason is under needs the"
+            " operator, below.")
 # the causes whose stop says what to do whatever its reason; on any other a
 # gate, a crash or a refusal is fixed by reading why, and the stop and its
 # carry-on line are the decision

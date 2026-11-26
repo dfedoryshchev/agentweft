@@ -30,7 +30,7 @@ DECLINED = (stops.outcome(stops.DECLINED), stops.outcome(stops.CONFLICT),
             stops.outcome(stops.PARKED), stops.outcome(stops.NO_CHANGE))
 # a park that is not a question the step asked: a fence, a spec line the run
 # rewrote, a cause nobody could root. nobody decided the request is out of spec
-UNASKED = "needs you: no ruling asked"
+UNASKED = "needs the operator: no ruling asked"
 RED_GATES = ("red-test", "red-first")
 TIMEOUT = 600
 SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")

@@ -104,7 +104,7 @@ def test_an_answer_the_step_makes_its_call_on_ends_with_no_change(
     bug_place(tmp_path)
     place = tmp_path / "project"
     first = first_leg(tmp_path, monkeypatch, ASKS)
-    assert outcome(first) == "needs you: ruling"
+    assert outcome(first) == "needs the operator: ruling"
     again = handoff(NOTHING, "QUESTION: none (already asked at decisions.md:3"
                     " and ruled on)" + NL + "RECOMMEND: none" + NL
                     + "SIZE: none" + NL)

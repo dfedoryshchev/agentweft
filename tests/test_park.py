@@ -17,7 +17,7 @@ def a_handoff(left=None, command="python run.py demo --resume demo-1"):
 
 def test_the_section_says_where_it_stopped_and_why():
     text = "\n".join(a_handoff())
-    assert "waiting for    user" in text
+    assert "waiting for    the operator" in text
     assert "stopped after  worker.md" in text
     # the whole reason the section exists: this is a stop, not a failure
     assert "nothing failed." in text
@@ -71,8 +71,8 @@ def test_the_handoff_lands_beside_the_step_outputs(tmp_path):
     path = summary.write(tmp_path / "demo-1", lines)
     assert path == tmp_path / "demo-1" / summary.FILE
     text = path.read_text(encoding="utf-8")
-    assert text.startswith("# demo flow demo-1: needs you: ruling at worker.md")
-    assert "## needs you\nwaiting for    user\n" in text
+    assert text.startswith("# demo flow demo-1: needs the operator: ruling at worker.md")
+    assert "## needs the operator\nwaiting for    the operator\n" in text
     assert text.endswith("\n")
 
 
@@ -163,7 +163,7 @@ def needs_you(flow, path, tmp_path, monkeypatch, capsys):
     from test_golden import CASES, replay
     got = replay(flow, CASES[(flow, path)], tmp_path, monkeypatch, capsys)
     text = "\n".join(got["handoff"])
-    return text.split("## needs you")[1].split("\n## ")[0]
+    return text.split("## needs the operator")[1].split("\n## ")[0]
 
 
 def test_a_stop_on_a_rewritten_spec_line_says_the_step_did_the_work(

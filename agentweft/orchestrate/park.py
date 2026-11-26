@@ -11,7 +11,7 @@ executed here either and this module has never heard of one. it takes what a
 run knows - where it got to, what is left, who it waits for - and writes the
 section the person being waited for has to read. the runner is what calls it,
 and `runner/summary.py` is what writes the file it goes into: every run ends
-with one handoff.md, and this is its "needs you" section when the run stopped
+with one handoff.md, and this is its "needs the operator" section when the run stopped
 short, waiting for someone or not.
 
 the runner already has a Handoff and that is a different thing: what one step
@@ -52,6 +52,7 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
     test-edits check's park on tests the step changed, which an override or
     putting them back decides and nothing else does.
     """
+    who = named(who)
     if question is not None and conflict:
         return contradicted(step, done, left, command, question, replayed,
                             led)
@@ -88,6 +89,14 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
     out.append("to carry on")
     out.append("  " + command)
     return out
+
+
+def named(who):
+    """-> who a park waits for as the section names them: the runner's
+    `user` is the operator."""
+    from agentweft.runner import stops
+
+    return stops.OPERATOR if who == stops.WAS_OPERATOR else who
 
 
 def ran_and_left(out, done, left, step=None):

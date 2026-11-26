@@ -23,7 +23,7 @@ provider:
         NEEDS: the request makes a division by 0 an error, and TASK.md:4 says no function in calc raises. what does div(a, 0) do?
 expect:
   invariants: all
-  outcome: "needs you: ruling"
+  outcome: "needs the operator: ruling"
   steps:
     match: strict
     path:

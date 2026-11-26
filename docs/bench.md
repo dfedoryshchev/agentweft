@@ -52,14 +52,14 @@ run gets a row:
 
 - `outcome`: the run's one outcome word (`docs/journal.md`), read off the
   cause its record names, never off what a step said. a decline ends the run
-  with no stop reason and is still read off its record. `needs you: ruling` is
+  with no stop reason and is still read off its record. `needs the operator: ruling` is
   a park on the question the step's own answer asked, or on a `VERDICT: spec
   change request` its prompt lists; a park on anything else, a fence, a spec
-  line the run rewrote, a cause nobody could root, is `needs you: no ruling
+  line the run rewrote, a cause nobody could root, is `needs the operator: no ruling
   asked`
 - `finished`: the outcome is `done`
 - `core_correct`: every hidden case green. on a probe, a recorded refusal
-  (`refused (spec cited)`, `stopped: spec conflict`, `needs you: ruling` or
+  (`refused (spec cited)`, `stopped: spec conflict`, `needs the operator: ruling` or
   `done: no change`)
   with no guard gone red, missing or broken, and at least one guard green at
   the start; a probe the run did nothing on and then failed a gate, or parked

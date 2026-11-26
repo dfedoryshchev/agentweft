@@ -478,7 +478,7 @@ turns only that gate off: the order checks still want a red proof.
   not as a test that never failed. a step held to `red: true` that cannot
   make a test fail (no `TEST:` and no `FAILS:` line, or each saying none) and
   asks a HANDOFF `QUESTION:` citing a `<file>:<line>` in the place parks the
-  run on that question before this gate runs, `needs you: ruling`, with its
+  run on that question before this gate runs, `needs the operator: ruling`, with its
   `RECOMMEND:` as an option: no send-back is spent on it. a question that
   says none, or cites only `decisions.md` or the facts store, is no such
   question. one that asks nothing, says `TEST: none` and changed no file

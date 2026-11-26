@@ -89,7 +89,8 @@ def outcome_of(head):
     found = WORD_DONE.match(rest)
     if found:
         return found.group(0), rest[found.end():]
-    for word in sorted(stops.OUTCOMES, key=len, reverse=True):
+    for word in sorted(stops.OUTCOMES + tuple(stops.WAS), key=len,
+                       reverse=True):
         if rest.startswith(word):
             return word, rest[len(word):]
     return None, rest
@@ -100,7 +101,7 @@ def path_of(word):
         return UNREAD
     if WORD_DONE.match(word):
         return DONE
-    if word.startswith(("needs you", "waiting")):
+    if word.startswith(("needs the operator", "needs you", "waiting")):
         return PARKED
     if word in FAILED_AS:
         return FAILED
@@ -186,7 +187,7 @@ def _outcome(c):
         named = stops.outcome(cause.group(1))
     except ValueError:
         return 0, "the run section's cause " + cause.group(1) + " is not one"
-    if named != c["word"]:
+    if named != c["word"] and stops.WAS.get(c["word"]) != cause.group(1):
         return 0, ("the first line says " + c["word"] + ", the cause "
                    + cause.group(1) + " is " + named)
     return 1, c["word"] + " at " + cause.group(2) + ", as the record names it"
@@ -222,7 +223,8 @@ def _decision(c):
         return 0, ("the lead, " + lead.group(1) + ", escalated it with its"
                    " own recommendation, and the one decision shows another")
     if not rec and c["path"] != DONE and item[2:].startswith(c["word"]) \
-            and (front.CARRY in under or front.DECLINED in under):
+            and any(said.replace("needs you", "needs the operator") in (
+                front.CARRY, front.DECLINED) for said in under):
         cause = next((CAUSE.match(l).group(1) for l in
                       c["secs"].get("run", []) if CAUSE.match(l)), None)
         if cause in front.ADVISED:

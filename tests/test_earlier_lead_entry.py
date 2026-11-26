@@ -77,7 +77,7 @@ def test_a_rewrite_of_a_line_an_earlier_leads_entry_quotes_parks(
     assert called == ["tester.md", "worker.md"]
     folder = sf.folders()[-1]
     assert json.loads(sf.read(folder / "manifest.json"))["outcome"] == \
-        "needs you: ruling"
+        "needs the operator: ruling"
     question = sf.read(folder / "question.md")
     assert 'TASK.md:3 - was "' + sf.LINE + '"' in question
 

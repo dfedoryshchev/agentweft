@@ -35,7 +35,7 @@ provider:
                 assert sub(3, 1) == 4
 expect:
   invariants: all
-  outcome: "needs you: ruling"
+  outcome: "needs the operator: ruling"
   steps:
     match: strict
     path:

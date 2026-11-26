@@ -17,7 +17,8 @@ when a step found the request contradicts a spec line it quoted or the run's
 change could not be signed off against its branch, `failed at` for
 everything else. `<when>` is when the run started, on every line it writes.
 
-the run's outcome, the word a program reads, is `done` (with the count of
+a park is headed `needs the operator`: the person the run waits for is the
+operator, never "you". the run's outcome, the word a program reads, is `done` (with the count of
 checks nobody could decide, when there were any), `done in part` for a run
 that got through with requested work left undone, or the one OUTCOME maps
 the cause to. it is the first thing after the run id in handoff.md and on the
@@ -83,9 +84,9 @@ PART = "done in part"
 # than ending runs under a word nobody chose
 OUTCOME = {GATE: "stopped: gate failed",
            REFUSED: "stopped: guard refused",
-           PARKED: "needs you: ruling",
+           PARKED: "needs the operator: ruling",
            OUTAGE: "waiting: provider limit",
-           BUDGET: "needs you: budget",
+           BUDGET: "needs the operator: budget",
            EXCEPTION: "stopped: tool fault",
            INTERRUPT: "stopped: interrupted",
            NO_ANSWER: "stopped: tool fault",
@@ -97,6 +98,11 @@ OUTCOME = {GATE: "stopped: gate failed",
            OFF_TASK: "stopped: off task",
            NO_CHANGE: "done: no change"}
 OUTCOMES = (DONE, PART) + tuple(sorted(set(OUTCOME.values())))
+# what an older record's head and manifest say for the same causes, still
+# read so a run written before the words changed is read as it was meant
+WAS = {"needs you: ruling": PARKED, "needs you: budget": BUDGET}
+OPERATOR = "the operator"
+WAS_OPERATOR = "user"
 
 EXIT_OK = 0
 EXIT_STOP = 2

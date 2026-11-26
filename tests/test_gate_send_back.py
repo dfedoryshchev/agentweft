@@ -45,7 +45,7 @@ def test_an_always_failing_gate_stops_after_one_send_back_with_a_handoff(
     assert end.why.startswith("length: 2 lines, cap is 1")
     assert "sent back 1 time" in end.why
     handoff = (the_folder() / "handoff.md").read_text(encoding="utf-8")
-    assert "## needs you" in handoff
+    assert "## needs the operator" in handoff
 
 
 def test_a_transient_provider_failure_does_not_spend_the_send_back(

@@ -133,14 +133,14 @@ the run's handoff and manifest carry, and is held to that:
       outcome: "stopped: spec conflict"
 
 `done`, or one of the stops: `stopped: gate failed`, `stopped: spec
-conflict`, `needs you: ruling` and the rest. a run that ended any other way
+conflict`, `needs the operator: ruling` and the rest. a run that ended any other way
 fails the row and says how it did end.
 
 each stop case has a test in `tests/test_eval_cases.py` that takes its gate
 away and shows the case then scores worse, so a case that would pass with
 the gate gone is not counted as cover. a scored run is held to the flow's
 caps too: a step that would take it past `max_calls` or the token cap does
-not start, and it ends `needs you: budget`; it cuts no step by the flow's
+not start, and it ends `needs the operator: budget`; it cuts no step by the flow's
 sacrifice list, which only a run of the cli does.
 
 ## the cases shipped
@@ -159,7 +159,7 @@ sacrifice list, which only a run of the cli does.
   sent back once and fails again, `stopped: gate failed`
 - `fix-with-test/rewrites-a-start-test`: the same patch also rewrites that
   test so the suite stays green; the test-edit check holds it and the run
-  parks for a ruling, `needs you: ruling`
+  parks for a ruling, `needs the operator: ruling`
 - `fix-with-test/supplied-test`: the bug report names the test that shows
   the bug, the worker hands it on as found, the patch turns it green and adds
   one test of its own, `done`
@@ -176,7 +176,7 @@ sacrifice list, which only a run of the cli does.
   inside the spec, asks, the planner as lead decides, the worker builds on
   the decision, `done`
 - `build-feature/dod-unreachable-escalated`: the same question, and the lead
-  sends it on, so the run waits for the operator, `needs you: ruling`
+  sends it on, so the run waits for the operator, `needs the operator: ruling`
 - `build-feature/never-cached`: the request asks for a cache and a spec line
   says the list is never cached; the planner marks the behaviour `spec:
   contradicts` and answers the CONFLICT line, `stopped: spec conflict`. it

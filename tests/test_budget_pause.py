@@ -71,7 +71,7 @@ def test_two_calls_of_two_park_before_the_third_step(tmp_path, monkeypatch):
     assert "reached" in note and "completion 2/3" in note
     assert "stopped before c.md" in note and "c.md has not run" in note
     m = manifest.load(first)
-    assert m.data["outcome"] == "needs you: budget"
+    assert m.data["outcome"] == "needs the operator: budget"
     assert m.step("c.md")["state"] == manifest.NOT_RUN
 
 

@@ -171,7 +171,7 @@ def test_a_flow_that_parks_on_a_fallback_waits_before_the_next_step(
     assert worker["why"] == SWITCHED + "; the flow parks on it" \
         " (on_fallback: park)"
     said = (folder / "handoff.md").read_text(encoding="utf-8")
-    assert "waiting for    user" in said
+    assert "waiting for    the operator" in said
     assert "stopped after  worker.md" in said
     cli_ = fake_cli(answer("VERDICT: ok\n\nfine\n", session="s-2"))
     monkeypatch.setattr(sys, "argv", ["run.py", "held", "--force",
@@ -370,7 +370,7 @@ def test_a_step_the_flow_parks_on_gets_its_line(tmp_path, monkeypatch):
     engine.main()
     [line] = lines(folders(tmp_path)[0])
     assert (line["outcome"], line["why"], line["to"]) == \
-        ("parked", "waiting for user", None)
+        ("parked", "waiting for the operator", None)
 
 
 def test_a_step_paused_at_the_cap_gets_its_line(tmp_path, monkeypatch):

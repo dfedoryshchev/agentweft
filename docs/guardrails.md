@@ -14,7 +14,7 @@ the reason it is in here at all is at the bottom.
 checked before every step. near it the run pauses rather than stopping: it
 parks before the step, writes `parked at <step>` with the cause `budget` to
 the journal, keeps what it has, leaves a `handoff.md` and exits 2 as any stop
-does. its outcome is `needs you: budget`, and the why says how far it got:
+does. its outcome is `needs the operator: budget`, and the why says how far it got:
 
     reached, completion 2/3 steps, call cap: 2 of 2 calls spent, and the next step takes 1
     reaching, completion 1/3 steps, token cap: 10750 of 12000 spent, 89% (~10750 estimated)
@@ -438,7 +438,7 @@ after every step the runner reads them against how the run found them:
   spec, so the spec is not the fix's to move.
 - `additions` (build-feature): a new line passes, and `gates.md` says how
   many were added. a line the run started with that is removed or rewritten
-  parks the run for a ruling, cause `parked`, outcome `needs you: ruling`,
+  parks the run for a ruling, cause `parked`, outcome `needs the operator: ruling`,
   with each line quoted in `question.md` as it was and as it is now:
 
       - TASK.md:3 - was "the report lists students in the order given.", now "the report lists students alphabetically."

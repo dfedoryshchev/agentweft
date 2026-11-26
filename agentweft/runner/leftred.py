@@ -175,7 +175,8 @@ def red_now(left):
 
 
 def lines(left):
-    """-> the lines the "needs you" section gets, [] when there is nothing
+    """-> the lines the "needs the operator" section gets, [] when there is
+    nothing
     to say: no test changed, or every new one is green and nothing was put
     back."""
     if not left:

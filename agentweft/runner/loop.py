@@ -246,8 +246,8 @@ def go(leg):
              checked=(), worked=None, stopped_for=None, asked=None,
              rerun=False, kind=None, by=""):
         """every way a run ends short goes out through here: the step's line
-        and why.md say why, handoff.md says all of it with a "needs you"
-        section when someone is waited for, and the journal line carries the
+        and why.md say why, handoff.md says all of it with a "needs the
+        operator" section when someone is waited for, and the journal line carries the
         cause, what the run spent and where the handoff is. `at` is the step
         the run stopped at, when that is not the one that ran. `handed` is
         the step whose output `at` was handed, for a park before `at` ran:
@@ -333,7 +333,7 @@ def go(leg):
                                resume_command(flow, run_id, run.caps),
                                why=why + "," if told is None else told,
                                again=again, handed=handed)
-            print("parked at " + at + ", waiting for " + waiting)
+            print("parked at " + at + ", waiting for " + park.named(waiting))
         else:
             told = why
             carry = resume_command(flow, run_id, run.caps)
@@ -929,7 +929,8 @@ def go(leg):
                     why = (trace.switched_said(step, fell)
                            + "; the flow parks on it (on_fallback: park),")
                 return stop(stops.PARKED,
-                            why.rstrip(",") or "waiting for " + waiting,
+                            why.rstrip(",") or "waiting for "
+                            + park.named(waiting),
                             "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
                             waiting=waiting, told=why, kind=trace.HELD)

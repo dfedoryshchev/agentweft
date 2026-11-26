@@ -175,7 +175,7 @@ def test_a_rewritten_spec_line_parks_for_a_ruling_quoting_it(
     assert code == stops.exit_code(stops.PARKED)
     folder = folders()[-1]
     kept = json.loads(read(folder / "manifest.json"))
-    assert kept["outcome"] == "needs you: ruling"
+    assert kept["outcome"] == "needs the operator: ruling"
     assert "cause      parked" in read(folder / "why.md")
     question = read(folder / "question.md")
     assert 'TASK.md:3 - was "' + LINE + '"' in question

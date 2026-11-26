@@ -8,7 +8,7 @@ step, and one more line when it ends:
     2026-01-22 09:14  weekly digest  running  0s  weekly-digest-2026-01-22-091402
     2026-01-22 09:14  weekly digest  ok  42s  weekly-digest-2026-01-22-091402  weekly-digest-2026-01-22-1.md  5 calls, 600 tokens counted (input 500, output 100), $0.0010 priced, reported $0.0010 (cli x5)  weekly-digest-2026-01-22-091402/handoff.md
     2026-01-22 18:02  ops-check  failed at reviewer.md  11s  ops-check-2026-01-22-180207  gate failed  3 calls, ~900 tokens estimated, unpriced: no model named x3 (cli x3)  regex: no line starts with "- ["  ops-check-2026-01-22-180207/handoff.md
-    2026-01-22 18:40  ops-check  parked at planner.md  9s  ops-check-2026-01-22-184011  parked  1 call, ~300 tokens estimated, unpriced: no model named x1 (cli x1)  waiting for user  ops-check-2026-01-22-184011/handoff.md
+    2026-01-22 18:40  ops-check  parked at planner.md  9s  ops-check-2026-01-22-184011  parked  1 call, ~300 tokens estimated, unpriced: no model named x1 (cli x1)  waiting for the operator  ops-check-2026-01-22-184011/handoff.md
 
 the columns are split by two spaces: when the run started, the flow, how it
 ended, how long it took, the run id. a finished run then has the file it
@@ -151,15 +151,17 @@ there:
   each step added are carried over a resume with the rest of the run's state.
 
 the retro files each item as a `critical` nice-to-do. a stop is the one
-outcome its cause maps to:
+outcome its cause maps to (a park is headed `needs the operator`; a record
+written before that, headed `needs you`, with a `## needs you` section and
+`waiting for    user`, is still read and carried on the same way):
 
 | cause | outcome |
 |---|---|
 | `gate failed` | `stopped: gate failed` |
 | `refused` | `stopped: guard refused` |
-| `parked` | `needs you: ruling` |
+| `parked` | `needs the operator: ruling` |
 | `provider outage` | `waiting: provider limit` |
-| `budget` | `needs you: budget` |
+| `budget` | `needs the operator: budget` |
 | `exception` | `stopped: tool fault` |
 | `no answer` | `stopped: tool fault` |
 | `interrupt` | `stopped: interrupted` |
@@ -707,7 +709,7 @@ not instructions.
 ## the handoff
 
 every run ends with `runs/<run-id>/handoff.md`, finished or stopped, and the
-last thing it prints is the top of that file, its "needs you" section, and
+last thing it prints is the top of that file, its "needs the operator" section, and
 then `handoff: <path>`. sections are separated by blank lines and `## `
 headings, never by `|`.
 
@@ -851,7 +853,7 @@ it answers, in order:
   the tree (`nothing in the tree changed`, or the files it changed are `not
   taken as done`); a refusal that cites the spec says `the work the task
   asked for` is not done, and a stop with no step left after it points at
-  needs you. a finished run has no such line. then what was not verified (a
+  needs the operator. a finished run has no such line. then what was not verified (a
   line a later step answered, by the same typed link as a question, is left
   out here and kept in the full record's `## not verified` with ` - answered
   by ...` after it; so is a line keyed on one of the three standard checks
@@ -1128,7 +1130,7 @@ and the red-first proof of each leg, every pass marked with its leg
 (`red first: gate-proven on worker.md in leg 1 (...)`). a leg whose folder
 is gone is said under "not verified" instead of read. with `investigate:` on, the investigator's CAUSE, SITES, FEEDS and RULED
 OUT lines go under "carry forward", its REPRO under "tests and checks", its
-RELATED under "doubts" and its DECISIONS under "needs you".
+RELATED under "doubts" and its DECISIONS under "needs the operator".
 
 ## the week
 
@@ -1209,7 +1211,7 @@ been picked up since:
 its spend is the whole task's so far, every leg included.
 
 a run that stops without waiting for anyone (a gate, the cap, a crash) leaves
-its `handoff.md` too (above): its "needs you" section carries the cause, what
+its `handoff.md` too (above): its "needs the operator" section carries the cause, what
 ran, what is left, the step that runs again, and the command that carries on,
 which is also the file's last line.
 
@@ -1226,16 +1228,16 @@ a step can say who the run waits for once it is done:
 
 the planner runs, its output is written, its gates are checked, and then the
 run stops. the journal says `parked at planner.md` where a death says `failed
-at planner.md`, and the run's `handoff.md` (above) opens with a "needs you"
+at planner.md`, and the run's `handoff.md` (above) opens with a "needs the operator"
 section:
 
-    # park demo park-demo-2026-08-27-173348: needs you: ruling at planner.md - waiting for user
+    # park demo park-demo-2026-08-27-173348: needs the operator: ruling at planner.md - waiting for the operator
 
     park demo ran planner.md in 0.0s.
     ...
 
-    ## needs you
-    waiting for    user
+    ## needs the operator
+    waiting for    the operator
     stopped after  planner.md
 
     nothing failed. planner.md finished and its checks passed. the flow
@@ -1266,7 +1268,7 @@ alone is approval, and editing it is a correction the rest of the run works
 from.
 
 `pause` on the last step of a flow does nothing: the run finishes, and its
-handoff has no "needs you" section. there is nothing behind that step for a
+handoff has no "needs the operator" section. there is nothing behind that step for a
 person to hold up.
 
 ## when a step asks for a ruling
@@ -1286,7 +1288,7 @@ sees under it:
 question.) the run parks there, before that step's gates run: a step that
 stopped to ask has produced nothing to gate. a step that changed the place
 before it asked did produce something, so its gates run on that first, and
-the "needs you" section says it did the work, then asked, and whether those
+the "needs the operator" section says it did the work, then asked, and whether those
 gates passed or which one failed. a step that asked without changing
 anything itself, after the run's earlier steps (or its own earlier go) left a
 product file changed since the run started, is not said to have asked
@@ -1313,7 +1315,7 @@ under it as `also open`. otherwise the
 journal
 says `parked at <step>`, `why.md` says `kind       ruling`, the step is
 `parked for a ruling` in the manifest, the question is in
-`runs/<run-id>/question.md`, and the handoff's "needs you" section shows it
+`runs/<run-id>/question.md`, and the handoff's "needs the operator" section shows it
 and ends with the command that answers it:
 
     python run.py fix-with-test --resume <run-id> --answer "numbers"
@@ -1516,7 +1518,7 @@ that lets the work through.
 the runner asks one of its own when a step in a flow with `spec_files:
 additions` removes or rewrites a line of the spec the run started with
 (`docs/guardrails.md`, "the spec files"). the run parks after that step's
-gates, cause `parked`, outcome `needs you: ruling`, `gates.md` has a failed
+gates, cause `parked`, outcome `needs the operator: ruling`, `gates.md` has a failed
 `spec-files` line, and `question.md` quotes each line as it was and as it is
 now (`TASK.md:3 - was "...", now "..."` or `now removed`); the leg's
 `manifest.json` keeps those lines in `stopped.runner`. `--answer
@@ -1592,7 +1594,7 @@ words under it still go into the question the other lines stop on.
 when the quote is there, the run stops before that step's gates: the journal
 says `stopped at <step>` with cause `conflict`, the outcome is `stopped: spec
 conflict`, exit 2, and the question is in `question.md` and in the handoff's
-"needs you" section with the two commands that answer it:
+"needs the operator" section with the two commands that answer it:
 
     python run.py build-feature --resume <run-id> --answer "override: <the new rule>"
     python run.py build-feature --resume <run-id> --answer "request: <what to do instead>"
@@ -1653,7 +1655,7 @@ conflict. git only says the file changed. so on every stop, whatever the
 cause, the runner runs the tests the run added or changed since it started
 (the start snapshot) once each, with the flow's first one-test command, in a
 fresh python and with no model asked. each that is not green is named, in the
-handoff's "needs you" section and so on the console, and the `changed:` line
+handoff's "needs the operator" section and so on the console, and the `changed:` line
 counts them:
 
     changed: 1 file, 0 commits (from git, below); 1 test the run added or changed is red.
@@ -1676,7 +1678,7 @@ a test the run started with is run too when the stop's question names it
 (`tests/test_stats.py::test_mean_text`, as a `WRONG TEST:` claim on a start
 test is quoted): a fix that turns a wrong start test red leaves it red now,
 and the reader of the summary should not have to find that in the question.
-each that is not green is listed under its own heading in "needs you", and
+each that is not green is listed under its own heading in "needs the operator", and
 the `suite:` line says so, before `red first`:
 
     suite: 1 of 1 gates passed; red now: tests/test_old.py::test_old (a test the run started with); red first: ...

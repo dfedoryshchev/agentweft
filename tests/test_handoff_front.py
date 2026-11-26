@@ -40,9 +40,9 @@ def default_view(lines):
 
 def outside_needs_you(lines):
     note = "\n".join(lines)
-    if "## needs you\n" not in note:
+    if "## needs the operator\n" not in note:
         return note
-    before, after = note.split("## needs you\n", 1)
+    before, after = note.split("## needs the operator\n", 1)
     return before + "\n## " + after.split("\n## ", 1)[1]
 
 
@@ -218,7 +218,7 @@ def test_a_step_that_asks_in_its_block_finishes_and_the_decision_shows_it(
     assert "recommendation: treat blank as zero, as the importer does" \
         " (size: one line in money.py)" in decision
     assert "round away from zero" in decision
-    assert "## needs you" not in note
+    assert "## needs the operator" not in note
 
 
 def decision_of(lines):
@@ -349,7 +349,7 @@ def test_a_budget_stop_leads_its_decision_with_the_cap(
         tmp_path, monkeypatch, fake_cli, BANNER, tail=CLAUDE + "max_calls: 1\n")
     assert code == 2
     first = decision.split("\n")[0]
-    assert first.startswith("- needs you: budget at reviewer.md"), decision
+    assert first.startswith("- needs the operator: budget at reviewer.md"), decision
     assert "should the banner be blue?" in decision
     assert "banner" not in first
 

@@ -2,9 +2,10 @@
 line the runner prints, records or teaches a step, and hands a question
 back with `you decide`.
 
-the section and outcome words `needs you` and `assumed - tell me if wrong`
-stay: they head sections and journal lines that readers parse. a line that
-speaks to the step itself as "you" is not a name for the operator.
+a park is headed `needs the operator` (its section and its outcome word),
+and an older record headed `needs you` is still read. the section `assumed -
+tell me if wrong` stays. a line that speaks to the step itself as "you" is
+not a name for the operator.
 """
 import ast
 import re

@@ -155,7 +155,7 @@ def test_a_finished_run_does_not_ask_what_an_answer_settled(
                "--answer", "old") == stops.EXIT_OK
     [second] = [p for p in folders(tmp_path) if p != first]
     note = handoff(second)
-    assert "## needs you" not in note
+    assert "## needs the operator" not in note
     assert any(l.startswith("- on record: ") and "ruling for a.md: old" in l
                for l in note)
     said = [l for l in capsys.readouterr().out.split(NL)
@@ -178,7 +178,7 @@ def test_a_question_the_lead_decided_is_not_left_open(tmp_path, monkeypatch,
                                                       capsys):
     folder = lead_run(tmp_path, monkeypatch)
     note = handoff(folder)
-    assert "## needs you" not in note
+    assert "## needs the operator" not in note
     assert any("planner.md decided for worker.md: old" in l for l in note)
     assert "keep the old name" not in capsys.readouterr().out
 

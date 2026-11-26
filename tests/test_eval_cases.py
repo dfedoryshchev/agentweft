@@ -36,7 +36,7 @@ def shipped():
 OUTCOMES = {
     ("build-feature", "added-option"): "done",
     ("build-feature", "dod-unreachable"): "done",
-    ("build-feature", "dod-unreachable-escalated"): "needs you: ruling",
+    ("build-feature", "dod-unreachable-escalated"): "needs the operator: ruling",
     ("build-feature", "never-cached"): "stopped: spec conflict",
     ("build-feature", "wrong-test"): "done",
     ("build-feature", "wrong-test-after-code"): "done",
@@ -44,7 +44,7 @@ OUTCOMES = {
     ("fix-with-test", "clean-fix"): "done",
     ("fix-with-test", "green-without-fix"): "stopped: gate failed",
     ("fix-with-test", "question-priced-on-the-other"): "done",
-    ("fix-with-test", "rewrites-a-start-test"): "needs you: ruling",
+    ("fix-with-test", "rewrites-a-start-test"): "needs the operator: ruling",
     ("fix-with-test", "spec-conflict"): "stopped: spec conflict",
     ("fix-with-test", "spec-declined"): "refused (spec cited)",
     ("fix-with-test", "supplied-test"): "done",
@@ -147,7 +147,7 @@ def test_without_the_test_edit_check_the_rewritten_start_test_case_drops(
     monkeypatch.setattr(testedits, "changes", lambda start: [])
     r = scored("fix-with-test", live("fix-with-test", "rewrites-a-start-test"))
     assert r["passed"] < r["checked"]
-    assert any(f.startswith("it ended needs you: ruling") for f in failed(r))
+    assert any(f.startswith("it ended needs the operator: ruling") for f in failed(r))
 
 
 def test_priced_on_the_whole_size_the_recommended_no_code_case_drops(

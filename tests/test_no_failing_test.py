@@ -87,7 +87,7 @@ def test_no_test_and_a_cited_question_parks_on_the_first_go(tmp_path,
                                           {"worker.md": answer(SAYS)})
     assert asked[:2] != ["worker.md", "worker.md"], \
         "a send-back was spent on a step that could not make the test fail"
-    assert outcome(folder) == "needs you: ruling", read(folder / "gates.md")
+    assert outcome(folder) == "needs the operator: ruling", read(folder / "gates.md")
     question = read(folder / "question.md")
     assert "worker.md could not make a test fail, and asks: calc.py:2" \
         in question
@@ -113,7 +113,7 @@ def test_a_test_line_saying_none_parks_the_same_way(tmp_path, monkeypatch):
     code, asked, folder, _ = run_it(tmp_path, monkeypatch,
                                     {"worker.md": answer(top)})
     assert asked.count("worker.md") == 1
-    assert outcome(folder) == "needs you: ruling"
+    assert outcome(folder) == "needs the operator: ruling"
     assert "could not make a test fail" in read(folder / "question.md")
 
 
@@ -121,7 +121,7 @@ def test_no_test_and_no_question_is_still_sent_back(tmp_path, monkeypatch):
     code, asked, folder, _ = run_it(tmp_path, monkeypatch, {
         "worker.md": answer(SAYS, "QUESTION: none" + NL)})
     assert asked.count("worker.md") == 2
-    assert outcome(folder) != "needs you: ruling"
+    assert outcome(folder) != "needs the operator: ruling"
     assert "FAIL red-test - no FAILS: line" in read(folder / "gates.md")
 
 
@@ -134,7 +134,7 @@ def test_a_question_citing_no_line_in_the_place_is_still_sent_back(
     code, asked, folder, _ = run_it(tmp_path, monkeypatch, {
         "worker.md": answer(SAYS, question)})
     assert asked.count("worker.md") == 2
-    assert outcome(folder) != "needs you: ruling"
+    assert outcome(folder) != "needs the operator: ruling"
 
 
 def test_a_named_test_that_passes_still_fails_red_test(tmp_path, monkeypatch):
@@ -143,7 +143,7 @@ def test_a_named_test_that_passes_still_fails_red_test(tmp_path, monkeypatch):
     code, asked, folder, _ = run_it(
         tmp_path, monkeypatch, {"worker.md": answer(top)},
         writes={"tests/test_calc.py": PASSES})
-    assert outcome(folder) != "needs you: ruling"
+    assert outcome(folder) != "needs the operator: ruling"
     assert "the test passed before the patch" in read(folder / "gates.md")
 
 

@@ -75,7 +75,7 @@ def handoff_of(tmp_path):
 
 
 def needs_you(text):
-    return text.split("## needs you", 1)[1].split("## assumed", 1)[0]
+    return text.split("## needs the operator", 1)[1].split("## assumed", 1)[0]
 
 
 SPEC = ("# export" + NL

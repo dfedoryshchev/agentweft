@@ -234,7 +234,7 @@ def test_a_parked_run_names_its_task_and_resumes_on_it_without_being_told(
     assert "- task: " + FOREIGN + " (all of it in runs/" + first.name \
         + "/task.md)\n" in handoff
     assert " on: " + FOREIGN + ".\n" in handoff
-    needs = handoff.split("## needs you\n")[1].split("\n## ")[0]
+    needs = handoff.split("## needs the operator\n")[1].split("\n## ")[0]
     assert needs.rstrip("\n").split("\n")[-2] == "to carry on"
 
     asked.clear()

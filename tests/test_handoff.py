@@ -1252,14 +1252,14 @@ def test_a_run_that_parks_still_writes_the_handoff_with_the_park_reason(
     assert engine.main() == 2
     folder = run_dir(tmp_path)
     note = (folder / summary.FILE).read_text(encoding="utf-8")
-    assert note.startswith("# parks " + folder.name + ": needs you: ruling at worker.md")
-    assert "## needs you" in note
-    assert "waiting for    user" in note
+    assert note.startswith("# parks " + folder.name + ": needs the operator: ruling at worker.md")
+    assert "## needs the operator" in note
+    assert "waiting for    the operator" in note
     assert "python run.py parks --resume " + folder.name in note
     assert "rent.md may be stale" in note
     printed = capsys.readouterr().out.rstrip("\n").split("\n")
     assert printed[-1] == "handoff: " + str(folder / summary.FILE)
-    assert "## needs you" in printed
+    assert "## needs the operator" in printed
 
 
 def test_a_gate_stop_and_a_budget_stop_write_the_handoff_too(tmp_path,
@@ -1269,7 +1269,7 @@ def test_a_gate_stop_and_a_budget_stop_write_the_handoff_too(tmp_path,
                 extra="max_calls: 1\n")
     assert engine.main() == 2
     note = (run_dir(tmp_path) / summary.FILE).read_text(encoding="utf-8")
-    assert ": needs you: budget at " in note.split("\n")[0]
+    assert ": needs the operator: budget at " in note.split("\n")[0]
     assert "call cap" in note
 
 
@@ -1289,12 +1289,12 @@ def test_a_needs_line_reaches_the_needs_you_section_before_any_gate(
         "      reply:", 1), encoding="utf-8")
     assert engine.main() == 2
     note = (run_dir(tmp_path) / summary.FILE).read_text(encoding="utf-8")
-    needs = note.split("## needs you\n")[1].split("\n## ")[0]
+    needs = note.split("## needs the operator\n")[1].split("\n## ")[0]
     assert "- patcher asks: keep the string or change it?" in needs
     assert "  cites: TASK.md:158 - a string with 2 decimals" in needs
     assert "  option: B: change" in needs
     # the gate would fail on the NEEDS line; the question stops the run first
-    assert ": needs you: ruling at patcher.md" in note.split("\n")[0]
+    assert ": needs the operator: ruling at patcher.md" in note.split("\n")[0]
 
 
 def test_the_next_prompt_starts_with_what_the_step_before_handed_over(
@@ -1644,7 +1644,7 @@ def test_the_park_section_says_what_ran_what_is_left_and_how_to_carry_on():
                                              ("worker.md", 12)],
                        ["reviewer.md"], "python run.py demo --resume demo-1")
     text = "\n".join(lines)
-    assert "waiting for    user" in text
+    assert "waiting for    the operator" in text
     assert "stopped after  worker.md" in text
     assert "nothing failed." in text
     assert "  planner.md      3s" in text and "  reviewer.md" in text
@@ -1700,7 +1700,7 @@ def test_a_stop_at_the_last_step_and_a_declined_one_say_what_is_not_done():
     lines = stopped_build({"cause": stops.PARKED, "why": "",
                            "at": "reviewer.md"}, needs)
     assert ("- not done: the run stopped at reviewer.md with no step left"
-            " to run after it; what carries it on is under needs you") \
+            " to run after it; what carries it on is under needs the operator") \
         in not_done_of(lines)
     needs = park.refused("worker.md", "TASK.md:3 - no network", [])
     lines = stopped_build({"cause": stops.DECLINED, "why": "TASK.md:3",

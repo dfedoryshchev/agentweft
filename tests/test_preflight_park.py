@@ -97,7 +97,7 @@ def test_park_stops_before_the_next_step_and_says_so(tmp_path, monkeypatch,
     asked = go(tmp_path, monkeypatch, "park")
     assert steps_asked(asked) == ["planner.md", "worker.md"]
     said = capsys.readouterr().out
-    assert "parked at worker.md, waiting for user" in said
+    assert "parked at worker.md, waiting for the operator" in said
     assert "parked at worker.md" in journal()
     assert "src/hooks.ts (0.94)" in journal()
     assert "PARKED  hotpark  at worker.md" in index()
@@ -149,7 +149,7 @@ def test_no_ranking_parks_a_step_set_to_park_before_it_runs(tmp_path,
     assert steps_asked(asked) == ["planner.md"]
     said = capsys.readouterr().out
     assert "no risk map: server is down" in said
-    assert "parked at worker.md, waiting for user" in said
+    assert "parked at worker.md, waiting for the operator" in said
     assert "worker.md was not checked: no ranking to check against" in journal()
     assert "stopped before worker.md" in handoff()
     kept = manifest.load(the_run())
@@ -185,7 +185,7 @@ def test_a_resumed_run_past_the_planner_does_not_run_a_park_step_unchecked(
     assert steps_asked(asked) == []
     said = capsys.readouterr().out
     assert "no ranking to check against" in said
-    assert "parked at worker.md, waiting for user" in said
+    assert "parked at worker.md, waiting for the operator" in said
 
 
 def test_carrying_on_from_a_no_ranking_park_runs_the_step_and_does_not_park_again(
@@ -239,7 +239,7 @@ def test_a_plan_naming_a_hot_file_parks_before_the_step_that_would_act_on_it(
     assert steps_asked(asked) == ["planner.md"]
     said = capsys.readouterr().out
     assert "preflight: worker.md was handed 1 hot file(s)" in said
-    assert "parked at worker.md, waiting for user" in said
+    assert "parked at worker.md, waiting for the operator" in said
     assert "before it ran" in journal()
     assert "src/hooks.ts (0.94)" in journal()
     kept = manifest.load(the_run())
