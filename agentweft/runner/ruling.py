@@ -689,12 +689,13 @@ FIX = re.compile(r"""^\s*-\s*behaviour:\s*fix:\s*[`'"]?([^\s:`'",]+):(\d+)""",
                  re.I)
 
 
-def already_at(mark, workdir, start=None):
+def already_at(mark, workdir, start=None, now=False):
     """-> (the spec line, the code line) of a `spec: breaks <file>:<line>,
     already at <file>:<line> "<quote>"` mark whose quote is on that code
     line as the run found it, QUOTE_WORDS words of it or the line whole;
-    None for any other mark, a quote that is not there, and a code line in
-    the spec file itself or a file of the runner's own."""
+    with `now`, as the file is now instead. None for any other mark, a
+    quote that is not there, and a code line in the spec file itself or a
+    file of the runner's own."""
     from agentweft.guardrails.snapshot import is_runners
 
     m = ALREADY.match(mark or "")
@@ -704,7 +705,7 @@ def already_at(mark, workdir, start=None):
     rel, n, quote = path_of(m.group(3)), int(m.group(4)), flat(m.group(5))
     if not quote or rel == path_of(m.group(1)) or is_runners(rel):
         return None
-    lines, _ = lines_of(workdir, rel, n, n, start)
+    lines, _ = lines_of(workdir, rel, n, n, None if now else start)
     if lines is None:
         return None
     found = flat(lines[n - 1])

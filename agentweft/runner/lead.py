@@ -200,7 +200,8 @@ def finding_brief(asker, question):
             + "'s work.\n\nanswer each by its number with one of:\n- a line"
             " `FIX <n>: <spec file>:<line> for <the path it is broken on>`"
             " and under it a line `spec: breaks <spec file>:<line>, already"
-            " at <file>:<line> \"<the code line, word for word>\"`, when the"
+            " at <file>:<line> \"<the code line, word for word>\"`, the code"
+            " line quoted as printed below or as the file reads now, when the"
             " code breaks that spec line there: the run shows it broken with"
             " a test and fixes it, so the line holds for the old path and the"
             " new\n- a line `DECIDED <n>: <what stands>` with a line `why:"
@@ -213,6 +214,29 @@ def finding_brief(asker, question):
             " only the operator can decide it; a bare `ESCALATE: <why>`"
             " sends them all.\n\nwhat " + asker + " found:\n\n" + question
             + "\n")
+
+
+ANSWER_N = re.compile(r"^[\s*_`-]*(FIX|DECIDED|STALE|ESCALATE)\s+(\d+)[\s*_`]*:"
+                      r"\s*(.*?)\s*$", re.I)
+MARK_UNDER = re.compile(r"^\s*(?:-\s*)?spec:\s*breaks\b", re.I)
+
+
+def finding_answers(output):
+    """-> {number: the lead's answer to that finding as it wrote it} of a
+    `finding_brief` answer, a FIX with the mark on the line under it; the
+    first answer to a number wins."""
+    seen = verbs.visible(output or "")
+    out = {}
+    for i, (_, line) in enumerate(seen):
+        m = ANSWER_N.match(line)
+        if not m or int(m.group(2)) in out:
+            continue
+        said = m.group(1).upper() + " " + m.group(2) + ": " + m.group(3)
+        after = next((l.strip() for _, l in seen[i + 1:] if l.strip()), "")
+        if m.group(1).upper() == "FIX" and MARK_UNDER.match(after):
+            said += "; " + after.lstrip("- ")
+        out[int(m.group(2))] = said
+    return out
 
 
 def sibling_wanted(lead, marks):

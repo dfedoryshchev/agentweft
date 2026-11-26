@@ -453,8 +453,12 @@ decided by its first words. the lead answers each with `FIX <n>: <spec
 line> for <the path>` and the `spec: breaks ..., already at ...` mark under
 it, `DECIDED <n>:` with a `why:`, `STALE <n>: <spec file>:<line> "<the
 line>" -> "<the line as it should read>"` when the code is right and the spec
-line is out of date, or `ESCALATE <n>:`. a mark whose quote is on
-the code line and whose two lines are the finding's sends the run back to the
+line is out of date, or `ESCALATE <n>:`. the step that found the line may
+have changed it, so the lead is told it may quote the code line as printed
+or as the file reads now. a mark whose quote is on the code line as the run
+found it or as the run leaves it, and whose two lines are the finding's
+(a cite of another line parks, even with its quote true there), sends the
+run back to the
 step held to a red test for the sibling test, and is then shown and fixed as a
 planned one is; a decision goes on record as the lead's, unless it or its
 why names a test the run started with, which sends it up as the test
@@ -463,6 +467,9 @@ the finding's spec line, reads as quoted when the run started and gets a new
 text is listed on the head among the questions, with the line and the text
 proposed, and the run goes on without waiting on it; an escalation, a
 mark or a stale line read any other way and an answer in no taught form park.
+a lead answer the runner did not hold stays on the head: the park's
+recommendation is the lead's answer as it wrote it, with the runner's
+reason for not holding it beside the lead's name.
 a lead the run cannot pay for leaves the finding in the handoff and the run
 goes on. an item that cites no spec line stays under "found beside the change"
 with no call.

@@ -331,10 +331,18 @@ def held_pairs(run):
     for h in (getattr(run, "adjacent", None) or {}).values():
         out.add((h["spec"], h["at"]))
     for m in getattr(run, "not_broken", None) or ():
-        held = ruling.already_at(m, run.workdir, getattr(run, "start", None))
+        held = either_at(m, run.workdir, getattr(run, "start", None))
         if held:
             out.add(held)
     return out
+
+
+def either_at(mark, workdir, start):
+    """-> `ruling.already_at` of a lead's mark on a finding, its quote on
+    the code line as the run found it or as the run leaves it: the step
+    that found it may have changed that line itself."""
+    return ruling.already_at(mark, workdir, start) or ruling.already_at(
+        mark, workdir, start, now=True)
 
 
 def findings(run, step, out):
@@ -465,7 +473,8 @@ def finding_pass(run, step, found, given, where, folder):
     one numbered ask, once per (spec line, code line) per run. for each the
     lead answers `FIX <n>: <spec line> for <the path>` with its mark under
     it, `DECIDED <n>:` with a why, or `ESCALATE <n>:`. a mark whose quote is
-    on the code line and whose two lines are the finding's is held on
+    on the code line as the run found it or as it leaves it (`either_at`)
+    and whose two lines are the finding's is held on
     `run.adjacent` to be shown red by a sibling test and fixed ("fix"); a
     decision goes on record as the lead's (""); an escalation, a mark
     that is not read that way and a finding answered in no taught form park
@@ -511,14 +520,15 @@ def finding_pass(run, step, found, given, where, folder):
                 stale.append(held)
         elif n in fixes:
             mark = fixes[n][1]
-            held_at = ruling.already_at(mark, run.workdir, start)
+            held_at = either_at(mark, run.workdir, start)
             named = (fixes[n][0].split() or [""])[0].strip("`'\",")
             if held_at is None or held_at not in found[n - 1][1] or \
                     ruling.path_of(named) != held_at[0]:
                 wrong.append(str(n) + " is marked " + (mark or "with no mark")
                              + ", which is a plain `spec: breaks`: its quote"
-                             " is not on the code line it names, or its lines"
-                             " are not the finding's")
+                             " is not on the code line it names as the run"
+                             " found it or as it is now, or its lines are not"
+                             " the finding's")
             else:
                 marks[mark] = held_at
         elif n not in decided:

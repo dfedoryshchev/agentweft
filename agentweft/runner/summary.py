@@ -638,7 +638,9 @@ def a_pass(step, role, seconds, block, gates, ungated, outcome, said,
     (`writes_of`); `case` is the case a reviewer routed to it, as its line
     keeps it (`wouldpass.held`), None for a pass that added none. `ruled` is
     the DECIDED line of a lead's pass whose decision the runner put on
-    record (outcome `decided`), "" for any other pass, and `would` its
+    record (outcome `decided`), "" for any other pass, `answers` a lead's
+    numbered answers to findings on a pass the runner did not hold (outcome
+    `overruled` or `escalated`, `lead.finding_answers`), and `would` its
     WOULD PASS and CATCH lines (`wouldpass.read`). `went_on` is the question
     the run went on past, the pass's work green, "" when there was none.
     `leads` says the pass is the flow's lead's, whose work is the plan."""
@@ -649,6 +651,8 @@ def a_pass(step, role, seconds, block, gates, ungated, outcome, said,
             "gates": gates, "ungated": ungated, "outcome": outcome,
             "verbs": verbs.parse(said), "asks": verbs.every_needs(said),
             "ruled": ruled or "",
+            "answers": lead.finding_answers(said)
+            if outcome in ("overruled", "escalated") else {},
             "would": wouldpass.read(said),
             "redo_why": redo_why(said) if outcome == "redo" else "",
             "facts": facts or {}, "case": case, "went_on": went_on or "",

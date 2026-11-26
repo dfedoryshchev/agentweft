@@ -199,8 +199,9 @@ SIBLING_TESTER = tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL
 
 
 def found_by_the_worker(tmp_path, monkeypatch, lead_says, item=FOUND_ITEM,
-                        reviewer=tl.OK, left=LEFT, start=()):
-    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+                        reviewer=tl.OK, left=LEFT, start=(),
+                        before=None):
+    monkeypatch.setattr(tl, "BEFORE", before or ab.BROKEN)
     answers = {"planner.md": [tl.PLAN] + list(lead_says),
                "tester.md": [tl.TESTER, SIBLING_TESTER],
                "worker.md": [tl.WORKER + handoff_with(item), tl.WORKER],
@@ -322,6 +323,64 @@ def test_a_lead_mark_whose_quote_is_not_on_the_code_line_parks(tmp_path,
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
     assert code == stops.EXIT_STOP
     assert "spec: breaks TASK.md:3" in ab.question(folder)
+
+
+def one_decision(folder):
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    return head.split("## the one decision")[1].split(NL + "## ")[0]
+
+
+def test_a_refused_lead_mark_stays_on_the_head_with_the_reason(tmp_path,
+                                                               monkeypatch):
+    _, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS.replace("a - b", "a * b")])
+    assert code == stops.EXIT_STOP
+    said = one_decision(folder)
+    assert "none given" not in said
+    rec = [l for l in said.split(NL) if "recommendation (" in l]
+    assert len(rec) == 1, said
+    assert "the flow's lead; the runner did not hold it: 1 is marked" \
+        in rec[0]
+    assert ('FIX 1: TASK.md:3 for add, which returns a minus b; spec: breaks'
+            ' TASK.md:3, already at calc.py:2 "return a * b"') in rec[0]
+
+
+CAST = "def add(a, b):" + NL + "    return int(a) - int(b)" + NL
+
+
+def test_a_lead_mark_quoting_the_line_as_the_run_leaves_it_holds(
+        tmp_path, monkeypatch):
+    """the worker's own change rewrote the cited line and left the breach on
+    it; the lead quotes the line as it now reads: the mark holds, the sibling
+    test is red on the start commit and the run ends with the fix."""
+    asked, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS], before=CAST)
+    assert code == stops.EXIT_OK, ab.question(folder)
+    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
+                     "tester.md", "worker.md", "reviewer.md",
+                     "reviewer-runs.md", tl.RETRO]
+    names = ab.gate_names(folder)
+    assert ("tester.md", "sibling-red") in names
+    assert ("runner", "already-broken") in names
+
+
+def test_a_lead_mark_on_a_line_that_is_not_the_findings_parks(tmp_path,
+                                                              monkeypatch):
+    """the quote is on calc.py:6 as the run leaves it, but the finding cites
+    calc.py:2."""
+    mark = ("FIX 1: TASK.md:3 for mul" + NL + "spec: breaks TASK.md:3, already"
+            ' at calc.py:6 "return a * b"' + NL)
+    asked, _, code, folder, _ = found_by_the_worker(tmp_path, monkeypatch,
+                                                    [mark])
+    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
+    assert code == stops.EXIT_STOP
+    assert "its lines are not the finding's" in ab.question(folder)
+
+
+def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():
+    from agentweft.runner import lead
+    brief = lead.finding_brief("worker.md", "NEEDS: 1. x")
+    assert "quoted as printed below or as the file reads now" in brief
 
 
 def test_a_lead_answer_in_no_taught_form_parks(tmp_path, monkeypatch):

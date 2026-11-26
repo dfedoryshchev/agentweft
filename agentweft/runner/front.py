@@ -230,10 +230,27 @@ def block_rec(p, cited):
     return "", ""
 
 
+REFUSED = re.compile(r"the flow's lead did not decide it: (\S+) did not settle"
+                     r" what \S+ found: (.*?)\. so it is the operator's\.?\s*$",
+                     re.S)
+
+
 def lead_rec(said, passes):
     """-> (the lead's role, rec, size) when the lead escalated the question
     `said` and recommended an answer, else None: its own RECOMMEND, or the
-    one its block gives the question it escalated."""
+    one its block gives the question it escalated. a lead's answer to what
+    a step found that the runner did not hold is its recommendation too,
+    as it wrote it, with the runner's reason: (role, rec, "", why)."""
+    m = REFUSED.search(said or "")
+    if m:
+        mine = [p for p in passes if p["step"] == m.group(1)
+                and p.get("answers")]
+        if not mine:
+            return None
+        answers = mine[-1]["answers"]
+        return (mine[-1]["role"], "; ".join(
+            answers[n] for n in sorted(answers)), "",
+            " ".join(m.group(2).split()))
     m = ESCALATED.search(said or "")
     if not m:
         return None
@@ -284,8 +301,10 @@ def stopped_on(stopped, asking=(), passes=()):
     led = lead_rec(said, passes)
     if led:
         beside = (role, rec, size) if rec else None
+        by = led[0] + ", the flow's lead" + (
+            "; the runner did not hold it: " + led[3] if len(led) > 3 else "")
         return point(role, text, v.cites, led[1], led[2], v.options, kind,
-                     by=led[0] + ", the flow's lead", beside=beside)
+                     by=by, beside=beside)
     return point(role, text, v.cites, rec, size, v.options, kind)
 
 
