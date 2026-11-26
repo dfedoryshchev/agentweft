@@ -1167,19 +1167,20 @@ def beside_said(found, files=None):
     return out
 
 
+# the second form is what an older record's check wrote
 BROKEN_AT = re.compile(r"^(\S+) red on the start commit \(([^)]*)\), green"
-                       r" now, red again with `([^`]+)` put back as found:"
-                       r" (\S+) already broken at (\S+)$")
+                       r" (on the code as the run leaves it|now, red again"
+                       r" with `[^`]+` put back as found): (\S+) already"
+                       r" broken at (\S+)$")
 
 
 def already_broken(passes):
     """-> each spec line the code already broke for a sibling path that the
     run fixed test-first, as `found_beside` gives a defect: read off the
     runner's own `already-broken` check at the end of the run, its test red
-    on the start commit, green on the change and red again with the marked
-    function put back, and the test's assert lines after it, for the person
-    to hold beside the spec line. it never says the test asserts what the
-    spec line says."""
+    on the start commit and green on the change, and the test's assert
+    lines after it, for the person to hold beside the spec line. it never
+    says the test asserts what the spec line says."""
     out = []
     for p in passes:
         for g in p.get("gates") or ():
@@ -1191,8 +1192,7 @@ def already_broken(passes):
                 if m:
                     found = {"defect": m.group(4) + " already broken at "
                              + m.group(5) + ", red on the start commit ("
-                             + m.group(2) + "), green now, red again with `"
-                             + m.group(3) + "` put back as found",
+                             + m.group(2) + "), green " + m.group(3),
                              "fixed": True, "test": m.group(1), "asserts": 0}
                     out.append((found, ["runner"]))
                 elif found is not None and part.startswith("    "):

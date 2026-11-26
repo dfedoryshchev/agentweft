@@ -991,31 +991,6 @@ FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
 DEFS = FUNCS + (ast.ClassDef,)
 
 
-def function_at(text, n):
-    """-> (the names from the module down to the innermost function of
-    python `text` that holds line `n`, its first line with its decorators,
-    its last line, its indent), None when no function holds it. raises
-    SyntaxError or ValueError when `text` does not parse."""
-    found = []
-
-    def walk(node, names):
-        for child in ast.iter_child_nodes(node):
-            last = getattr(child, "end_lineno", None)
-            if not hasattr(child, "lineno") or last is None:
-                continue
-            first = min([child.lineno] + [
-                d.lineno for d in getattr(child, "decorator_list", ())])
-            if not first <= n <= last:
-                continue
-            here = names + (child.name,) if isinstance(child, DEFS) else names
-            if isinstance(child, FUNCS):
-                found[:] = [(here, first, last, child.col_offset)]
-            walk(child, here)
-
-    walk(ast.parse(text), ())
-    return found[0] if found else None
-
-
 def function_named(text, names):
     """-> (first line with decorators, last line, indent) of the function
     `names` names in python `text`, None when it has none by that name.
@@ -1041,20 +1016,6 @@ def function_named(text, names):
     return walk(ast.parse(text), names)
 
 
-def put_back(now, was, names, at):
-    """-> `now` with the function `names` names written back as `was` holds
-    it (`at` from `function_at`), everything else as it is, or None when
-    `now` has no function by that name."""
-    found = function_named(now, names)
-    if found is None:
-        return None
-    lines, old = now.split("\n"), was.split("\n")[at[1] - 1:at[2]]
-    shift = found[2] - at[3]
-    moved = [(" " * shift + l if shift > 0 else l[min(-shift, len(l) - len(
-        l.lstrip(" "))):]) if l.strip() else l for l in old]
-    return "\n".join(lines[:found[0] - 1] + moved + lines[found[1]:])
-
-
 def assert_lines(workdir, test):
     """-> the source of each `assert` statement of the test function `test`
     names, one flat line each, [] when it cannot be read."""
@@ -1077,7 +1038,6 @@ def assert_lines(workdir, test):
 
 KEPT = Path("kept")
 RECORD = "kept.json"
-REPLACED = chr(0xFFFD)
 
 
 def digest(data):
@@ -1142,64 +1102,49 @@ def left(rel, copy, why):
     return []
 
 
+def green_now(run, test, timeout=120):
+    """-> "" when `test` runs on the code as the run leaves it and passes,
+    by every value of a parametrized one, else why not: it could not run,
+    no result of it is there, or one did not pass."""
+    from agentweft.guardrails import redorder, starttests
+
+    fm = getattr(run, "fm", None)
+    cmd = redorder.test_command(fm) if fm is not None else None
+    if ".py::" not in test or not cmd:
+        return test + " could not be run alone"
+    found, why = starttests.run_tests(starttests.base_of(cmd), [test],
+                                      run.workdir, timeout)
+    if found is None:
+        return (test + " could not be run on the code as the run leaves it: "
+                + why)
+    states = [s[0] for k, s in found.items()
+              if k == test or k.startswith(test + "[")]
+    if not states:
+        return test + " is not there in the code as the run leaves it"
+    if any(s != "PASSED" for s in states):
+        return test + " does not pass on the code as the run leaves it"
+    return ""
+
+
 def sibling_fixed(run, h):
     """-> (the `already-broken` line for the mark held in `h`, "") when the
-    run's change shows it fixed, else (None, why not). red on the start
-    commit for its outcome shows the test exercises code that was there;
-    the test must also pass on the code as the run leaves it, and fail
-    again with the function holding the marked code line put back as the
-    run found it, everything else as the run left it."""
-    from . import wouldpass
-
-    rel, _, n = h["at"].rpartition(":")
+    run's change shows it fixed, else (None, why not). the test, as the run
+    leaves it, must be red on the start commit for its outcome on the code
+    the mark names (`sibling_red`, run again here, so a test changed after
+    the test writer's proof is proved as it ends), and pass on the code as
+    the run leaves it. where the change lives is the lead's decision and is
+    not checked."""
     test = h["test"]
-    was = ruling.as_found(run.workdir, rel, getattr(run, "start", None))
-    now = ruling.now_of(run.workdir, rel)
-    if was is None or now is None or REPLACED in was + now:
-        return None, "cannot read the function at " + h["at"]
-    try:
-        at = function_at(was, int(n))
-    except (SyntaxError, ValueError):
-        return None, "cannot read the function at " + h["at"]
-    if at is None:
-        return None, h["at"] + " is in no function, so nothing ties it to" \
-            " the change"
-    name = ".".join(at[0])
-    if wouldpass.alone(run, [test]) is not False:
-        return None, test + " does not pass on the code as the run leaves it"
-    try:
-        mutated = put_back(now, was, at[0], at)
-    except (SyntaxError, ValueError):
-        return None, rel + " does not parse as the run leaves it"
-    if mutated is None:
-        return None, ("`" + name + "` is not a function in " + rel
-                      + " as the run leaves it")
-    try:
-        ast.parse(mutated)
-    except (SyntaxError, ValueError):
-        return None, "`" + name + "` cannot be put back in " + rel
-    target = Path(run.workdir) / rel
-    data, wrote = target.read_bytes(), mutated.encode("utf-8")
-    folder = getattr(run, "folder", None)
-    if folder:
-        keep(folder, rel, data, wrote)
-    try:
-        target.write_bytes(wrote)
-        red = wouldpass.alone(run, [test])
-    finally:
-        target.write_bytes(data)
-        if folder:
-            unkept(folder, rel)
-    if red is not True:
-        return None, (test + (" still passes" if red is False
-                              else " could not be run") + " with `" + name
-                      + "` put back as found, so the change there is not"
-                      " the fix")
-    return (test + " red on the start commit (" + h.get("how", "")
-            + "), green now, red again with `" + name + "` put back as"
-            " found: " + h["spec"] + " already broken at " + h["at"]
-            + "".join("\n    " + a for a in assert_lines(run.workdir,
-                                                         test))), ""
+    how, why = sibling_red(run, test, [h["at"]])
+    if not how:
+        return None, why
+    why = green_now(run, test)
+    if why:
+        return None, why
+    return (test + " red on the start commit (" + how + "), green on the"
+            " code as the run leaves it: " + h["spec"] + " already broken at "
+            + h["at"] + "".join("\n    " + a for a in assert_lines(
+                run.workdir, test))), ""
 
 
 def sibling_unfixed(run):

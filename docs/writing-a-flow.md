@@ -411,23 +411,24 @@ sibling path shares (a common error writer, the argument parser, the top of
 `main`) reaches the marked line on its way, and passes the check as a
 sibling's test would. the test's assert lines, printed in the handoff, are
 where that shows, for you to read.
-before the run ends, the test must pass, and it must fail again with the function holding the named code line (python, read
-by name) put back as the run found it inside the file as the run left it;
+before the run ends, the test as the run leaves it is run on the start
+commit again the same way (so a test changed after the test writer's check
+is proved as it ends), and it must pass on the code as the run leaves it;
 then the runner's own line holds an `already-broken` check and the handoff
 lists the item first under the defects fixed beside the change, with the
-test's assert lines. a function the file no longer has, a file that does not
-parse, a code line in no function, or a test that still passes with the
-function put back parks on the mark as a plain `breaks`, the effect that
+test's assert lines. where the fix lives is the lead's to decide, and no
+check puts a function back: a fix in the marked function, in a helper it
+calls or in the function that calls it is shown the same way. a test gone
+from the tree, one that does not pass at the end, or one no longer red on
+the start commit parks on the mark as a plain `breaks`, the effect that
 failed under the question, and no `already-broken` is written. the runner
 checks the test runs the named line and fails on the start commit for its
-outcome, passes now and fails again with the function put back; never that
-the test asserts what the spec line says. while the function is put back,
-the file is copied to `kept/` in the run folder (outside its `tmp/`, the one
-folder there a step may write) and the runner records which file it is and
-the hashes of the copy and of what it wrote. a resume of a run stopped in
-that moment puts back only that file, only from that copy and only when the
-file still holds what the check wrote; otherwise it leaves the file and
-says where the copy is. a fresh run in the same place does not look. a mark
+outcome and passes now; never that the test asserts what the spec line
+says. a run folder written by an older version that stopped while a
+function was put back holds a copy under `kept/`; a resume of it puts back
+only that file, only from that copy and only when the file still holds what
+that check wrote; otherwise it leaves the file and says where the copy is.
+a fresh run in the same place does not look. a mark
 still held when the run ends with no test of the run that showed it broken
 parks as a plain `breaks` too, never passes. the marks a run holds, the
 marks taken off as not shown broken, the ASSUMED items that answered a step

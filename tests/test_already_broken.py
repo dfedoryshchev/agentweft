@@ -11,13 +11,14 @@ checkout of the start commit on an assertion or on an error raised in a
 product file the run started with, and that run executes the marked code
 line (`sibling-red` on its line); a missing name, an error raised in the
 test file, a marked line never reached, a pass, or a test the run did not
-add parks there, before any code is written. at the end: the test passes,
-and fails again with the function holding the marked code line put back as
-the run found it, everything else as the run left it; then the runner's own
-line holds `already-broken` and the handoff lists it first among the defects
-fixed beside the change, with the test's assert lines. any miss parks on the
-mark as a plain `breaks`, the failed effect named, and nothing passes. the
-runner never checks the test asserts what the spec line says.
+add parks there, before any code is written. at the end: the test as the
+run leaves it is red on the start commit the same way again, and passes on
+the code as the run leaves it, wherever the change was made; then the
+runner's own line holds `already-broken` and the handoff lists it first
+among the defects fixed beside the change, with the test's assert lines.
+any miss parks on the mark as a plain `breaks`, the failed effect named,
+and nothing passes. the runner never checks the test asserts what the spec
+line says.
 """
 import json
 import subprocess
@@ -110,8 +111,8 @@ def test_a_line_already_broken_for_a_sibling_is_fixed_test_first(
     assert code == stops.EXIT_OK
     first = beside_first(folder)
     assert first.startswith("- runner: TASK.md:3 already broken at calc.py:2,"
-                            " red on the start commit (assertion), green now,"
-                            " red again with `add` put back as found")
+                            " red on the start commit (assertion), green on"
+                            " the code as the run leaves it")
     assert "the test asserts: assert add(2, 1) == 3" in first
     assert "fixed, shown by " + SIBLING_ID in first
     names = gate_names(folder)
@@ -242,64 +243,116 @@ HELPER = ("def add(a, b):" + NL + "    return _sum(a, b)" + NL + NL + NL
           + "def _sum(a, b):" + NL + "    return a + b" + NL + MUL)
 
 
-@pytest.mark.parametrize("before, mark, fixed", [
-    (GUARDED, 'spec: breaks TASK.md:3, already at calc.py:3 "return r"',
-     "def add(a, b):" + NL + "    r = a + b" + NL + "    return r" + NL + MUL),
-    (BROKEN, MARK, HELPER),
-], ids=["a fix above the line inside the function",
-        "a helper elsewhere called from the function"])
-def test_a_fix_inside_the_marked_function_is_shown(tmp_path, monkeypatch,
-                                                   before, mark, fixed):
-    """the function holding the marked line is the unit: a change above the
-    line in it, or a call it makes to new code, goes out with the function
-    when it is put back."""
-    asked, _, code, folder, _ = run(tmp_path, monkeypatch, plan=plan_of(mark),
-                                    before=before, fixed=fixed)
-    assert code == stops.EXIT_OK, question(folder)
-    assert asked == ALL + [tl.RETRO]
-    assert "red again with `add` put back as found" in beside_first(folder)
-
-
 TWO = (CORRECT + NL + NL + "def sub(a, b):" + NL + "    return add(a, b)"
        + NL)
 SUB_FIXED = (CORRECT + NL + NL + "def sub(a, b):" + NL
              + "    return add(a, -b)" + NL + MUL)
 SUB_ID = "tests/test_mul.py::test_sub_sibling"
+SHARED = ("def add(a, b):" + NL + "    return _sum(a, b)" + NL + NL + NL
+          + "def _sum(a, b):" + NL + "    return a - b" + NL)
+SHARED_FIXED = ("def add(a, b):" + NL + "    return _sum(a, b)" + NL + NL + NL
+                + "def _sum(a, b):" + NL + "    return a + b" + NL + MUL)
 
 
-def test_a_fix_in_another_function_of_the_file_parks_at_the_end(
-        tmp_path, monkeypatch):
-    """the mark names add's line and the change fixes sub, which calls add:
-    the named test runs add's line and is red on the start commit, green
-    now, but add put back as found leaves it green. the tester's `sibling-red` stays on its line; no
-    `already-broken` is written anywhere."""
+@pytest.mark.parametrize("before, mark, fix, fixed, sibling", [
+    (GUARDED, 'spec: breaks TASK.md:3, already at calc.py:3 "return r"',
+     "TASK.md:3 for add",
+     "def add(a, b):" + NL + "    r = a + b" + NL + "    return r" + NL + MUL,
+     ("add(2, 1) == 3", "test_add_sibling", "add")),
+    (BROKEN, MARK, "TASK.md:3 for add", HELPER,
+     ("add(2, 1) == 3", "test_add_sibling", "add")),
+    (TWO, SOUND, "TASK.md:3 for sub", SUB_FIXED,
+     ("sub(3, 1) == 2", "test_sub_sibling", "sub")),
+    (SHARED, 'spec: breaks TASK.md:3, already at calc.py:2'
+     ' "return _sum(a, b)"', "TASK.md:3 for add", SHARED_FIXED,
+     ("add(2, 1) == 3", "test_add_sibling", "add")),
+    (BROKEN, MARK, "TASK.md:3 for add",
+     "def plus(a, b):" + NL + "    return a + b" + NL + NL + NL + "add = plus"
+     + MUL, ("add(2, 1) == 3", "test_add_sibling", "add")),
+], ids=["a fix above the line inside the function",
+        "a helper elsewhere called from the function",
+        "a fix in the calling function, the marked one untouched",
+        "a fix in the shared helper the marked line calls",
+        "the marked function rebound to another"])
+def test_a_fix_wherever_the_change_puts_it_is_shown(
+        tmp_path, monkeypatch, before, mark, fix, fixed, sibling):
+    """the proof is the test, red on the start commit on the code the mark
+    names and green on the code as the run leaves it; where the fix lives is
+    the lead's decision and nothing puts a function back to check it."""
+    body, name, imports = sibling
+    test = "tests/test_mul.py::" + name
     asked, _, code, folder, _ = run(
-        tmp_path, monkeypatch, plan=plan_of(SOUND, "TASK.md:3 for sub"),
-        before=TWO, fixed=SUB_FIXED,
-        tester=tl.TESTER + "SIBLING TEST: " + SUB_ID + NL,
-        tests=with_sibling("sub(3, 1) == 2", "test_sub_sibling", "sub"))
-    assert code == stops.EXIT_STOP
-    assert asked == ALL
-    said = question(folder)
-    assert "does not show it fixed" in said
-    assert SUB_ID + " still passes with `add` put back as found" in said
-    assert SOUND in said
+        tmp_path, monkeypatch, plan=plan_of(mark, fix), before=before,
+        fixed=fixed, tester=tl.TESTER + "SIBLING TEST: " + test + NL,
+        tests=with_sibling(body, name, imports))
+    assert code == stops.EXIT_OK, question(folder)
+    assert asked == ALL + [tl.RETRO]
+    first = beside_first(folder)
+    assert "red on the start commit (assertion), green on the code as the" \
+        " run leaves it" in first
+    assert "fixed, shown by " + test in first
     names = gate_names(folder)
     assert ("tester.md", "sibling-red") in names
-    assert "already-broken" not in [n[1] for n in names]
-    assert "already-broken" not in (folder / "gates.md").read_text(
-        encoding="utf-8")
+    assert ("runner", "already-broken") in names
 
 
-def test_a_marked_function_gone_from_the_final_file_parks(tmp_path,
-                                                          monkeypatch):
-    rebound = ("def plus(a, b):" + NL + "    return a + b" + NL + NL + NL
-               + "add = plus" + MUL)
-    asked, _, code, folder, _ = run(tmp_path, monkeypatch, fixed=rebound)
-    assert code == stops.EXIT_STOP
-    assert asked == ALL
-    assert "`add` is not a function in calc.py as the run leaves it" \
-        in question(folder)
+def started_with(tmp_path, now, sibling="add(2, 1) == 3"):
+    """-> `started`, the place's calc.py as `now` leaves it and the sibling
+    test asserting `sibling`, or no sibling test when it is None."""
+    place = started(tmp_path)
+    project = tmp_path / "place"
+    (project / "calc.py").write_text(now, encoding="utf-8")
+    test = project / "tests" / "test_mul.py"
+    if sibling is None:
+        test.unlink()
+    else:
+        test.write_text(with_sibling(sibling), encoding="utf-8")
+    return place
+
+
+HELD = {"spec": "TASK.md:3", "at": "calc.py:2", "test": SIBLING_ID,
+        "how": "assertion"}
+
+
+@pytest.mark.parametrize("now, sibling, why", [
+    (BROKEN + MUL, "add(2, 1) == 3",
+     " does not pass on the code as the run leaves it"),
+    (FIXED, None, " is not a test this run added"),
+    (FIXED, "add(2, 1) == 1", " passes on the code as the run found it"),
+], ids=["the sibling test red at the end",
+        "the sibling test gone at the end",
+        "the sibling test rewritten to pass on the start commit"])
+def test_a_mark_the_end_does_not_show_fixed_parks(tmp_path, now, sibling,
+                                                  why):
+    place = started_with(tmp_path, now, sibling)
+    said, wrong = asking.sibling_fixed(place, dict(HELD))
+    assert said is None
+    assert wrong == SIBLING_ID + why
+
+
+def test_the_finish_proof_reads_the_end_and_the_start_and_writes_nothing(
+        tmp_path):
+    place = started_with(tmp_path, FIXED)
+    calc = tmp_path / "place" / "calc.py"
+    before = calc.read_bytes()
+    said, wrong = asking.sibling_fixed(place, dict(HELD))
+    assert wrong == ""
+    assert said.split(NL)[0] == (
+        SIBLING_ID + " red on the start commit (assertion), green on the code"
+        " as the run leaves it: TASK.md:3 already broken at calc.py:2")
+    assert calc.read_bytes() == before
+
+
+def test_an_older_record_of_the_proof_still_reads_on_the_head():
+    old = (SIBLING_ID + " red on the start commit (assertion), green now, red"
+           " again with `add` put back as found: TASK.md:3 already broken at"
+           " calc.py:2")
+    from agentweft.runner import summary
+    [(found, by)] = summary.already_broken([{"gates": [
+        {"gate": "already-broken", "ok": True, "detail": old}]}])
+    assert by == ["runner"]
+    assert found["test"] == SIBLING_ID
+    assert found["defect"].startswith("TASK.md:3 already broken at calc.py:2")
 
 
 def test_a_test_the_run_did_not_add_cannot_be_the_sibling(tmp_path,
@@ -395,12 +448,17 @@ def test_a_resume_after_the_end_park_carries_on_with_no_proof_run_again(
     and neither
     proves the mark nor writes `already-broken`. what the operator answered
     is the ruling on it."""
+    real = asking.green_now
+    monkeypatch.setattr(asking, "green_now",
+                        lambda run, test, timeout=120: test + " is held red")
     asked, _, code, folder, _ = run(
         tmp_path, monkeypatch, plan=plan_of(SOUND, "TASK.md:3 for sub"),
         before=TWO, fixed=SUB_FIXED,
         tester=tl.TESTER + "SIBLING TEST: " + SUB_ID + NL,
         tests=with_sibling("sub(3, 1) == 2", "test_sub_sibling", "sub"))
     assert code == stops.EXIT_STOP
+    assert SUB_ID + " is held red" in question(folder)
+    monkeypatch.setattr(asking, "green_now", real)
     monkeypatch.setattr(sys, "argv", [
         "run.py", "build-feature", "--force", "--flows", str(tl.FLOWS),
         "--resume", folder.name, "--answer", "the add line is fine as it is"])
