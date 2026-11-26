@@ -50,7 +50,10 @@ fails. a judge that finds the request is really a change to the spec says so
 as a value, not as prose under an ok.
 
 a `CONFLICT: <file>:<line> "<quote>"` line, with `request: <the request's
-words>` on the line after it, is read first. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
+words>` on the line after it, is read first. a spec sentence that wraps may
+be cited line by line, `<file>:<line> "<quote>" (continues at
+<file>:<line> "<quote>")` or `<file>:<line> "<quote>" / <file>:<line>
+"<quote>"`: two cites, each quote checked at its own line. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
 cause `conflict` before any gate runs, so a red test the step marked as
 contradicting the spec is never something the step is sent back to turn
 green. when it is not, a `conflict` result goes in front of the step's gates
@@ -92,7 +95,9 @@ a file, never off the question's words:
   behaviour's `spec` line in none of the five taught forms (`allows`, `adds
   to`, `nothing in the spec`, `contradicts`, `breaks`): no colon, bold, or
   another verb (`break`, `broken`, `violates`) parks it as a mark, with or
-  without a question. an `already
+  without a question. a line saying what the spec leaves open (`spec
+  leaves open: ...`, `spec open: ...`, as the planner is taught to say it
+  on its own line) is no mark, with a cite or without. an `already
   at` mark whose quote is on that code line, with its `fix:` behaviour, is
   fixed test-first instead, the recommendation deciding how; a plain
   `breaks` of that same spec line on the same page is the same breach on
@@ -109,18 +114,24 @@ a file, never off the question's words:
   unasked.
 - a `SPLIT:` line under the question: `the request "<its words>" reads as
   <one>, or as <the other>`, or the same with `TASK.md:<line> "<the
-  line>"`. any such line parks; the stop says whether the quote, three
-  words or more, is in the request or on that one spec line as the run
-  found it.
+  line>"`, a colon after either `as` read the same. any such line parks,
+  in the HANDOFF block or outside it on the page (every one outside it
+  under the first question); the stop says whether the quote, three words
+  or more, is in the request or on that one spec line as the run found it.
 - a line of the block that opens with a key a question carries
   (`QUESTION`, `SETTLED BY`, `SPLIT`, `RECOMMEND`, `SIZE`), with a capital,
   that the block's reader does not take as that key: bulleted, or with
   `-`, `=` or nothing for its colon. the reader drops such a line, so it
-  parks, said `(not read: ...)` under CITES.
+  parks, said `(not read: ...)` under CITES. a DOUBTS item that opens with
+  the word QUESTION and no colon after it is a doubt, not such a key; one
+  that names a QUESTION of the same page by its number (`QUESTION 2 being
+  settled by ... is a stretch`) parks under the first question, the lead
+  doubting its own decision.
 - a `RECOMMEND:` that holds no choice to record: its words, markdown,
   brackets and quotes taken off, empty, `nothing`, opening with a
-  placeholder (`none`, `n/a`, `tbd`, `unknown`, `no recommendation`, `-`,
-  `?`), ending as a question, or handing the answer to someone else in any
+  placeholder (`none`, `n/a`, `tbd`, `unknown`, `no recommendation`, `-`
+  or a run of dashes alone or before a space, `?`; a command line option
+  such as `--limit` is a choice), ending as a question, or handing the answer to someone else in any
   sentence (`The person names a date`, `ask the user`, `the owner's call`,
   `up to the operator`). these words only ever send a question up; any
   other recommendation, however short (`escape it`), is the lead's

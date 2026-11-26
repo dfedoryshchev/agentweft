@@ -553,19 +553,25 @@ def every_unruled(output, workdir, start=None, ruled=None):
         return found
     out = []
     for said, words in found:
-        m = CONFLICT.match(said.strip())
-        if not m:
-            out.append((said, words))
-            continue
-        rel, first, last, quote, _ = cite_of(m)
-        lines, _ = lines_of(workdir, rel, first, last, start)
-        span = placed(lines, first, last, quote) \
-            if lines is not None and quote else None
-        if span is None or any(ruled(rel, lines[n - 1]) is None
-                               for n in range(span[0], span[1] + 1)
-                               if lines[n - 1].strip()):
+        if not all(part_ruled(part, workdir, start, ruled)
+                   for part in conflict_parts(said)):
             out.append((said, words))
     return out
+
+
+def part_ruled(said, workdir, start, ruled):
+    """whether a ruling covers every line one cite of a CONFLICT line
+    quotes (`every_unruled`); a cite that cannot be read is not covered."""
+    m = CONFLICT.match(said.strip())
+    if not m:
+        return False
+    rel, first, last, quote, _ = cite_of(m)
+    lines, _ = lines_of(workdir, rel, first, last, start)
+    span = placed(lines, first, last, quote) \
+        if lines is not None and quote else None
+    return span is not None and all(
+        ruled(rel, lines[n - 1]) is not None
+        for n in range(span[0], span[1] + 1) if lines[n - 1].strip())
 
 
 def placed(lines, first, last, quote):
@@ -589,6 +595,25 @@ def placed(lines, first, last, quote):
     if any(not (a <= least[0] and b >= least[1]) for a, b in found):
         return first, end
     return least
+
+
+ONE_CITE = r"""[`'"]?[^\s:`'"]+:\d+[`'"]?\s+"[^"\n]*\""""
+# a spec sentence that wraps is cited line by line: `... (continues at
+# <file>:<line> "...")` or `... / <file>:<line> "..."`
+TWO_CITES = re.compile(r"^(" + ONE_CITE + r")\s*(?:\(\s*continues\s+at\s+("
+                       + ONE_CITE + r")\s*\)|/\s*(" + ONE_CITE
+                       + r"))\s*(?:\|\s*(.*?))?\s*$", re.I)
+
+
+def conflict_parts(said):
+    """-> the one-line cites a CONFLICT line's words hold: two for a cite
+    over two lines written `<a> (continues at <b>)` or `<a> / <b>`, the
+    request words after a `|` kept on the last; else the words whole."""
+    m = TWO_CITES.match((said or "").strip())
+    if not m:
+        return [said]
+    last = m.group(2) or m.group(3)
+    return [m.group(1), last + (" | " + m.group(4) if m.group(4) else "")]
 
 
 def checked_conflict(said, workdir, start=None):
@@ -636,8 +661,9 @@ def conflict_of(output, workdir, start=None, handed=(), ruled=None,
     an answer with a CONFLICT line for each of several spec lines stops on
     one question citing them all, each quote checked the same way, with the
     request's words from the first of them that carries any, a line a
-    ruling covers included (`request_words`). `held` is read for the marks
-    only (`untyped`)."""
+    ruling covers included (`request_words`). a cite over two lines in
+    either written form (`conflict_parts`) is two cites, each quote checked.
+    `held` is read for the marks only (`untyped`)."""
     if verbs.parse(output).conflict is None:
         return untyped(output, handed, workdir, start, ruled, held)
     found = every_unruled(output, workdir, start, ruled)
@@ -645,13 +671,14 @@ def conflict_of(output, workdir, start=None, handed=(), ruled=None,
         return None
     cites, quotes, words = [], [], ""
     for said, after in found:
-        cite, quote, own, why = checked_conflict(said, workdir, start)
-        if why:
-            return "", why
-        words = words or own or after
-        if cite not in cites:
-            cites.append(cite)
-            quotes.append(quote)
+        for part in conflict_parts(said):
+            cite, quote, own, why = checked_conflict(part, workdir, start)
+            if why:
+                return "", why
+            words = words or own or after
+            if cite not in cites:
+                cites.append(cite)
+                quotes.append(quote)
     return question_of_conflict(cites, quotes,
                                 words or request_words(output)), ""
 
@@ -661,7 +688,7 @@ def request_words(output):
     carries any, ruled or not, or "": the step puts them under its first
     CONFLICT line, which may be one a ruling already covers."""
     for said, after in conflicts(output):
-        m = CONFLICT.match(said.strip())
+        m = CONFLICT.match(conflict_parts(said)[-1].strip())
         words = (flat(m.group(5)) if m else "") or after
         if words:
             return words

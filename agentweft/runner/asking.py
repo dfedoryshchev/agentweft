@@ -668,17 +668,24 @@ SPEC_VERB = re.compile(r"^(?:allows|adds\s+to|nothing|contradicts?|breaks?|"
 # by ruling.BREAKS and ruling.CONTRADICTS
 QUIET = re.compile(r"^(?:allows\s+\S|adds\s+to\s+\S|nothing\s+in\s+the\s+spec"
                    r"\b)", re.I)
+# planner.md teaches "anything the spec leaves open, say so on its own line"
+# with no form: `spec leaves open: ...` and `spec open: ...` are that line
+LEFT_OPEN = re.compile(r"^(?:leaves\s+)?open\s*:", re.I)
 
 
 def unread_spec(line):
     """whether `line` opens as a behaviour's `spec` line and reads as none of
     the five forms the plan is taught: no colon, bold, a verb off the list
-    or out of its form. such a line parks like a mark, never passes."""
+    or out of its form. such a line parks like a mark, never passes. a line
+    saying what the spec leaves open (`spec leaves open: ...`, `spec open:
+    ...`) is none of them and marks nothing, with a cite or without."""
     m = SPEC_KEY.match(line or "")
     if not m or ruling.BREAKS.match(line) or ruling.CONTRADICTS.match(line):
         return False
     if not m.group(1):
         said = m.group(2)
+        if LEFT_OPEN.match(said):
+            return False
         return bool(SPEC_VERB.match(said) or ruling.MARKED.search(said))
     plain = re.match(r"^\s*(?:-\s*)?spec:\s*(.*)$", line.strip(), re.I)
     return not (plain and QUIET.match(plain.group(1)))
@@ -1444,6 +1451,8 @@ UNASKED = "NEEDS: the plan marks a line of the spec broken and asks nothing" \
 UNREAD = "NEEDS: the plan holds a line the runner cannot read in any form it" \
     " was taught"
 UNREAD_SAID = " (not read: not in the form taught for it)"
+BESIDE = "NEEDS: the plan splits a line of the request or the spec outside" \
+    " its HANDOFF block"
 ASK_KEY = re.compile(r"^\s*(?:[-*+]\s*)?[*_`]*\s*(QUESTION|SETTLED\s+BY|SPLIT|"
                      r"RECOMMEND|SIZE|CONSULT)\b[*_`]*\s*(?:[:=]|-\s|$)", re.I)
 ASK_BARE = re.compile(r"^\s*(?:[-*+]\s*)?[*_`]*\s*(QUESTION|SETTLED BY|SPLIT|"
@@ -1457,18 +1466,29 @@ def unread_asking(output):
     with a capital, that the block's reader does not take as that key: a
     bulleted one, one with `-` or `=` or nothing for its colon. the reader
     drops such a line, so a risk it would have typed is lost; it parks
-    instead."""
+    instead. a DOUBTS item that opens with the word QUESTION and no colon
+    or sign after it (`- QUESTION 2 being settled by ... is a stretch`) is
+    a doubt that names a question, as the handoff teaches, not a key; any
+    other key word there still parks."""
     from . import verbs
-    from .handoff import ASKING, bounds
+    from .handoff import ASKING, KEYS, bounds
 
     shown = verbs.visible(output)
     span, _ = bounds(shown)
     if span is None:
         return []
-    out = []
+    out, section = [], None
     for _, line in shown[span[0] + 1:span[1]]:
+        head = verbs.key_of(line)
+        if head is not None and head[0] in KEYS and not head[2]:
+            section = head[0]
+        elif head is not None and head[0] in ASKING and not head[2]:
+            section = None
         m = ASK_KEY.match(line) or ASK_BARE.match(line)
         if not m or not m.group(1)[0].isupper():
+            continue
+        if section == "DOUBTS" and m.group(1) == "QUESTION" \
+                and not ASK_KEY.match(line) and line.lstrip()[:1] in "-*+":
             continue
         head = verbs.key_of(line)
         if head is not None and head[0] in ASKING and not head[2]:
@@ -1484,7 +1504,7 @@ HANDED_ON = re.compile(r"\bask\s+" + WHO + r"\b|\b" + WHO + r"'s\s+(?:call|"
                        r"choice|decision)\b|\bup\s+to\s+" + WHO + r"\b", re.I)
 NO_CHOICE = re.compile(r"^(?:none|n/a|na|tbd|tbc|unknown|unsure|unclear|"
                        r"undecided|no\s+recommendation|not\s+sure|nothing\s+to"
-                       r"\s+recommend|-+|\?+)(?:$|[^a-z0-9/])")
+                       r"\s+recommend|-+|\?+)(?:$|[^a-z0-9/-])")
 
 
 def no_recommendation(rec):
@@ -1601,15 +1621,16 @@ def test_at(source, rel, n):
     return walk(tree.body, rel)
 
 
-SPLIT_READS = re.compile(r"^\s*reads\s+as\s+(.+?),?\s+or\s+as\s+(\S.*)$",
-                         re.I)
+SPLIT_READS = re.compile(r"^\s*reads\s+as\s*:?\s+(.+?)[,.;]?\s+or\s+as\s*:?"
+                         r"\s+(\S.*)$", re.I)
 
 
 def split_checked(run, split):
     """-> where a SPLIT line's quote was found, `the request` or a spec
     line's cite, or "" when the line cannot be checked: its words must be
     QUOTE_WORDS or more of the request as handed or of one spec line as the
-    run found it, followed by `reads as <one>, or as <another>`."""
+    run found it, followed by `reads as <one>, or as <another>`, a colon
+    after either `as` read the same."""
     m = ruling.REQUEST_QUOTE.match(split)
     if m:
         rest = split[m.end():]
@@ -1650,7 +1671,8 @@ def lead_parks(run, step, out, consulting=()):
       naming the test letting it change;
     - a typed `SPLIT:` line: two readings of the request's words or of one
       spec line, the quote checked where it can be (`split_checked`), any
-      SPLIT line parking;
+      SPLIT line parking, in the HANDOFF block or outside it (every one
+      outside it under the first question, or alone);
     - no recommendation (`no_recommendation`);
     - a DEPARTS line after a hand-back whose new answer or why names a test
       the run started with (`departing`): the test question, the new
@@ -1664,8 +1686,15 @@ def lead_parks(run, step, out, consulting=()):
     answered = answered_here(run)
     marks = marked(run, step, out, answered)
     questions = lead_questions(run, step, out, answered)
+    mine = step == getattr(run, "lead", None)
     unread = [line + UNREAD_SAID for line in unread_asking(out.output)] \
-        if step == getattr(run, "lead", None) else []
+        if mine else []
+    # planner.md teaches the SPLIT "on a line of its own under the question"
+    # and never names the block, so a typed one outside it is the lead's
+    # risk too
+    beside, off = splits_beside(out.output) if mine else ([], [])
+    unread += [line + UNREAD_SAID for line in off]
+    unread += self_doubts(out) if mine and questions else []
     # a hand-back to the park lets the marked lines change, so only marks
     # read in their taught form, with nothing unread beside them, are kept
     kept = ruling.marks_asked(marks, run.workdir, getattr(run, "start", None)) \
@@ -1681,6 +1710,17 @@ def lead_parks(run, step, out, consulting=()):
             else UNREAD
         return "\n".join([head, "CITES:"] + ["- " + m for m in alone]), \
             kept if len(alone) == len(marks) else None
+    if beside:
+        for asked, rec, cites, size, settled, _ in questions:
+            said = risk_of(run, step, asked, cites, rec, size,
+                           [asked, settled, rec] + cites, "")
+            if said[0]:
+                return said
+        asked, rec, cites, size = questions[0][:4] if questions else (
+            BESIDE, "", [], "")
+        said = asked_as(asked, cites, rec, size).split("\n")
+        said[1:1] = [split_line(run, s) for s in beside]
+        return "\n".join(said), None
     for asked, rec, cites, size, settled, split in questions:
         said = risk_of(run, step, asked, cites, rec, size,
                        [asked, settled, rec] + cites, split)
@@ -1693,6 +1733,20 @@ def lead_parks(run, step, out, consulting=()):
         if said[0]:
             return said
     return "", None
+
+
+OWN_QUESTION = re.compile(r"^QUESTION\s+(\d+)\b(?!\s*[:=])")
+
+
+def self_doubts(out):
+    """-> each DOUBTS item of the lead's own page that names one of the
+    page's own QUESTIONs by its number (`QUESTION 2 being settled by ... is
+    a stretch`): the lead doubts what it would decide, so it goes to the
+    operator, the item under the first question."""
+    count = len(out.block.get("questions") or [])
+    return ["DOUBTS: " + d for d in out.block.get("doubts") or []
+            if (OWN_QUESTION.match(d.strip())
+                and 1 <= int(OWN_QUESTION.match(d.strip()).group(1)) <= count)]
 
 
 def risk_of(run, step, asked, cites, rec, size, texts, split):
@@ -1722,15 +1776,21 @@ def risk_of(run, step, asked, cites, rec, size, texts, split):
                " again with the tests as they are"]), \
             ruling.edits_asked(ids + files)
     if split and not ruling.says_none(split):
-        where = split_checked(run, split)
         said = asked_as(asked, cites, rec, size).split("\n")
-        said.insert(1, "SPLIT: " + split + (
-            " (the quote is in the request)" if where == ruling.THE_REQUEST
-            else " (the quote is on " + where + ")" if where
-            else " (not checked: no quote of the request or of one spec"
-            " line, then reads as <one>, or as <another>)"))
+        said.insert(1, split_line(run, split))
         return "\n".join(said), None
     return "", None
+
+
+def split_line(run, split):
+    """-> the SPLIT line as the operator gets it, with where its quote was
+    found or that it was not checked (`split_checked`)."""
+    where = split_checked(run, split)
+    return "SPLIT: " + split + (
+        " (the quote is in the request)" if where == ruling.THE_REQUEST
+        else " (the quote is on " + where + ")" if where
+        else " (not checked: no quote of the request or of one spec line,"
+        " then reads as <one>, or as <another>)")
 
 
 def parts_of(question):

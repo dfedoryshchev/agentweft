@@ -309,6 +309,51 @@ def test_a_patcher_held_by_a_spec_pinned_test_ends_on_a_conflict(
     assert (place / "export.py").read_bytes() == before["export.py"]
 
 
+WRAPPED_SPEC = ("# export" + NL + "in the JSON export, `amount` is a string"
+                + NL + "with 2 decimals, never a number." + NL)
+TWO_LINES = 'TASK.md:2 "in the JSON export, `amount` is a string"'
+SECOND = 'TASK.md:3 "with 2 decimals, never a number."'
+
+
+@pytest.mark.parametrize("cite", [
+    TWO_LINES + " (continues at " + SECOND + ")",
+    TWO_LINES + " / " + SECOND,
+], ids=["continues at", "a slash between the cites"])
+def test_a_worker_conflict_cited_over_two_lines_stops_as_a_conflict(
+        tmp_path, monkeypatch, cite):
+    """the shipped fix flow's first step cites a spec sentence that wraps,
+    line by line: the run stops on the conflict with both lines cited,
+    each quote checked, and no other step or lead is asked."""
+    a_place(tmp_path / "project", {
+        "TASK.md": WRAPPED_SPEC, "export.py": EXPORT, "conftest.py": "",
+        "tests/test_export.py": EXPORT_TEST})
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": ["CONFLICT: " + cite + NL
+                                             + "request: amounts are JSON"
+                                             " numbers" + NL]}),
+                        lambda step, n: None, "--task", BUG)
+    assert asked == ["worker.md"]
+    assert code == stops.EXIT_STOP
+    assert end(tmp_path).cause == "conflict"
+    [folder] = folders(tmp_path)
+    question = (folder / "question.md").read_text(encoding="utf-8")
+    assert "TASK.md:2" in question and "TASK.md:3" in question
+
+
+def test_a_conflict_over_two_lines_with_the_second_misquoted_fails_the_step(
+        tmp_path, monkeypatch):
+    a_place(tmp_path / "project", {
+        "TASK.md": WRAPPED_SPEC, "export.py": EXPORT, "conftest.py": "",
+        "tests/test_export.py": EXPORT_TEST})
+    said = ("CONFLICT: " + TWO_LINES + " / " + SECOND.replace("never", "not")
+            + NL + "request: amounts are JSON numbers" + NL)
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [said]}),
+                        lambda step, n: None, "--task", BUG)
+    assert end(tmp_path).cause != "conflict"
+    assert asked[0] == "worker.md"
+
+
 def test_a_conflict_stops_the_run_before_any_step_is_asked_for_breadth(
         tmp_path, monkeypatch):
     bug_place(tmp_path)
