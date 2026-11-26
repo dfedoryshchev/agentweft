@@ -296,6 +296,63 @@ def test_a_fix_wherever_the_change_puts_it_is_shown(
     assert ("runner", "already-broken") in names
 
 
+PAIR = (BROKEN + NL + NL + "def sub(a, b):" + NL + "    return a + b" + NL
+        + NL + NL + "def neg(a):" + NL + "    return a" + NL)
+PAIR_FIXED = (CORRECT + NL + NL + "def sub(a, b):" + NL + "    return a - b"
+              + NL + NL + NL + "def neg(a):" + NL + "    return -a" + NL + MUL)
+SUB_MARK = 'spec: breaks TASK.md:3, already at calc.py:6 "return a + b"'
+NEG_MARK = 'spec: breaks TASK.md:3, already at calc.py:10 "return a"'
+SUB_TEST = "tests/test_mul.py::test_sub_sibling"
+TWO_TESTS = (with_sibling("add(2, 1) == 3") + NL + NL
+             + "def test_sub_sibling():" + NL + "    from calc import sub" + NL
+             + NL + "    assert sub(3, 1) == 2" + NL)
+
+
+def plan_marking(*marks):
+    return NL.join(["- behaviour: mul(2, 3) is 6", "  file: calc.py"]
+                   + ["  " + m for m in marks]
+                   + ["- behaviour: fix: TASK.md:3 for add, sub and neg",
+                      "  file: calc.py", "  spec: allows TASK.md:3", ""])
+
+
+def test_each_mark_is_proved_by_the_sibling_test_named_for_it(tmp_path,
+                                                              monkeypatch):
+    """one SIBLING TEST line per mark, each test reaching only its own
+    function's line: every line is read and each mark is proved by its own
+    test, so the run builds and both are shown fixed at the end."""
+    asked, _, code, folder, _ = run(
+        tmp_path, monkeypatch, plan=plan_marking(MARK, SUB_MARK),
+        before=PAIR, fixed=PAIR_FIXED, tests=TWO_TESTS,
+        tester=tl.TESTER + "SIBLING TEST: " + SIBLING_ID + NL
+        + "SIBLING TEST: " + SUB_TEST + NL)
+    assert code == stops.EXIT_OK, question(folder)
+    assert asked == ALL + [tl.RETRO]
+    gates = (folder / "gates.md").read_text(encoding="utf-8")
+    tester = gates.split("## tester.md")[-1].split("## ")[0]
+    assert SIBLING_ID + " red on the start commit (assertion): TASK.md:3" \
+        " already broken at calc.py:2" in tester
+    assert SUB_TEST + " red on the start commit (assertion): TASK.md:3" \
+        " already broken at calc.py:6" in tester
+    handoff = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert "shown by " + SIBLING_ID in handoff
+    assert "shown by " + SUB_TEST in handoff
+
+
+def test_a_mark_no_named_sibling_test_reaches_parks_alone(tmp_path,
+                                                          monkeypatch):
+    asked, _, code, folder, _ = run(
+        tmp_path, monkeypatch, plan=plan_marking(MARK, SUB_MARK, NEG_MARK),
+        before=PAIR, fixed=PAIR_FIXED, tests=TWO_TESTS,
+        tester=tl.TESTER + "SIBLING TEST: " + SIBLING_ID + NL
+        + "SIBLING TEST: " + SUB_TEST + NL)
+    assert code == stops.EXIT_STOP
+    assert asked == ["planner.md", "tester.md"]
+    said = question(folder)
+    assert said.split("CITES:")[1].strip() == "- " + NEG_MARK
+    assert SIBLING_ID + " never reaches calc.py:10 on the start commit" in said
+    assert SUB_TEST + " never reaches calc.py:10 on the start commit" in said
+
+
 def started_with(tmp_path, now, sibling="add(2, 1) == 3"):
     """-> `started`, the place's calc.py as `now` leaves it and the sibling
     test asserting `sibling`, or no sibling test when it is None."""

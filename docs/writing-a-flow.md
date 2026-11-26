@@ -386,9 +386,13 @@ run fixes that breach test-first rather than asking, the lead's
 recommendation deciding how, and a plain `spec: breaks` of the same spec
 line on the same page is that breach on the new path, fixed with it. the
 test writer names
-the sibling's test on a `SIBLING TEST:` line, and once its red-test gate
-passes the runner runs that test alone in a checkout of the start commit,
-with the run's test changes laid in. it must be a test this run added, and
+the sibling's test on a `SIBLING TEST:` line, one line per test when the
+marks sit on several code lines, and once its red-test gate passes the
+runner runs each named test alone in a checkout of the start commit, with
+the run's test changes laid in. each mark is proved by the first named test
+that does all of the below for its code line; a mark none of them proves
+parks alone, with why each test does not, and the marks proved beside it
+keep their test. a test must be one this run added, and
 red there on an assertion or on an error raised in a product file the run
 started with, and that run must execute the named code line (any line of
 the statement holding it), seen by a line probe python loads at its start

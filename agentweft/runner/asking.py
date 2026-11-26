@@ -827,14 +827,18 @@ def carry_state(run):
 
 
 def sibling_named(output):
-    """-> the test id on the answer's `SIBLING TEST:` line, or ""."""
+    """-> the test id on each `SIBLING TEST:` line of the answer, in order,
+    each once; [] when there is none."""
     from . import verbs
 
+    out = []
     for _, line in verbs.visible(output):
         head = verbs.key_of(line)
         if head is not None and head[0] == SIBLING and head[1]:
-            return head[1].strip("`'\" ")
-    return ""
+            test = head[1].strip("`'\" ")
+            if test and test not in out:
+                out.append(test)
+    return out
 
 
 def not_shown(run, marks, why):
@@ -857,10 +861,13 @@ def not_shown(run, marks, why):
 def sibling_proved(run, step, out):
     """-> None when nothing waits on a sibling test, else (the gate result
     `sibling-red`, "") or (None, the question the run parks on). it is read
-    once a test writer's red-test gate passed and a mark waits on its proof:
-    the test on the step's `SIBLING TEST:` line must be red on the start
-    commit for its outcome (`sibling_red`). no such line, or a test that is
-    not, makes each mark a plain `spec: breaks` that goes to the person."""
+    once a test writer's red-test gate passed and a mark waits on its proof.
+    every test on the step's `SIBLING TEST:` lines is run once on the start
+    commit (`red_reached`), and each mark is proved by the first of them
+    that is red there for its outcome and reaches the mark's code line. a
+    mark no named test proves is a plain `spec: breaks` that goes to the
+    person, alone with why each test does not prove it; the marks proved
+    beside it keep their test. no such line parks every mark."""
     from agentweft.guardrails.gates.base import Result
 
     waiting = [(m, h) for m, h in (getattr(run, "adjacent", None)
@@ -870,18 +877,40 @@ def sibling_proved(run, step, out):
             for g in out.meta.get("gates") or ()):
         return None
     named = sibling_named(out.output)
-    how, why = sibling_red(run, named, [h["at"] for _, h in waiting]) \
-        if named else (None, step + " names no " + SIBLING + " line")
-    if how:
-        for _, h in waiting:
-            h["test"] = named
-            h["how"] = how
-        keep_state(run)
-        return Result(SIBLING_RED, True, "; ".join(
-            named + " red on the start commit (" + how + "): " + h["spec"]
-            + " already broken at " + h["at"] for _, h in waiting)), ""
-    return None, not_shown(run, [m for m, _ in waiting],
-                           why + ", so it is not shown broken there")
+    if not named:
+        return None, not_shown(run, [m for m, _ in waiting], step
+                               + " names no " + SIBLING + " line, so it is"
+                               " not shown broken there")
+    ats = []
+    for _, h in waiting:
+        if h["at"] not in ats:
+            ats.append(h["at"])
+    tried, proof = [], {}
+    for test in named:
+        if all(a in proof for a in ats):
+            break
+        how, why, left = red_reached(run, test, ats)
+        tried.append((test, how, why, left))
+        for a in ats:
+            if how and a not in left and a not in proof:
+                proof[a] = (test, how)
+    for _, h in waiting:
+        if h["at"] in proof:
+            h["test"], h["how"] = proof[h["at"]]
+    keep_state(run)
+    unproved = [(m, h) for m, h in waiting if h["at"] not in proof]
+    if unproved:
+        missed = [h["at"] for _, h in unproved]
+        whys = [why if not how else unreached(
+            test, [a for a in missed if a in left], left)
+            for test, how, why, left in tried]
+        return None, not_shown(run, [m for m, _ in unproved],
+                               "; ".join(whys) + ", so it is not shown"
+                               " broken there")
+    return Result(SIBLING_RED, True, "; ".join(
+        h["test"] + " red on the start commit (" + h["how"] + "): "
+        + h["spec"] + " already broken at " + h["at"]
+        for _, h in waiting)), ""
 
 
 SIBLING_RED = "sibling-red"
@@ -900,21 +929,52 @@ def sibling_red(run, test, ats):
     error, a pass, no start commit, a marked line it never reached or that
     no probe could see (a file that is not python, a python that skipped
     the probe)."""
+    how, why, left = red_reached(run, test, ats)
+    if not how:
+        return None, why
+    if left:
+        return None, unreached(test, ats, left)
+    return how, ""
+
+
+def unreached(test, ats, left):
+    """-> why `test` is not shown to reach those code lines of `ats` that
+    are keys of `left` (`red_reached`): a line no probe could see first,
+    then a run no probe loaded in, then the lines it never ran."""
+    said = [(a, left[a]) for a in ats if a in left]
+    blind = [(a, w[1]) for a, w in said if w[0] == "blind"]
+    if blind:
+        return (test + " cannot be shown to reach " + blind[0][0]
+                + " on the start commit: " + blind[0][1])
+    unseen = [a for a, w in said if w[0] == "unseen"]
+    if unseen:
+        return (test + " ran where no line probe loaded, so nothing shows it"
+                " reaches " + ", ".join(unseen))
+    return (test + " never reaches " + ", ".join(a for a, _ in said)
+            + " on the start commit, so it is not a test of the code the mark"
+            " names")
+
+
+def red_reached(run, test, ats):
+    """-> (how `test` failed on the start commit as `sibling_red` reads it,
+    "", {code line of `ats` it is not shown to reach: (`blind` and why |
+    `unseen` | `missed`, "")}) or (None, why it is not red there that way,
+    {}): one run of the test, read for each line apart."""
     from agentweft.guardrails import reached, redorder, worktree
     from agentweft.guardrails.gates import redfirst_gate as rf
     from agentweft.guardrails.snapshot import is_test, is_tooling
 
     start = getattr(run, "start", None)
     if start is None or not getattr(start, "start", None):
-        return None, "the run has no start commit to run " + test + " on"
+        return None, "the run has no start commit to run " + test + " on", {}
     if test.split("[")[0] not in (start.new_test_ids() or ()):
-        return None, test + " is not a test this run added"
+        return None, test + " is not a test this run added", {}
     if not ats:
-        return None, "no code line is named for " + test + " to reach"
+        return None, "no code line is named for " + test + " to reach", {}
     fm = getattr(run, "fm", None)
     cmd = redorder.test_command(fm) if fm is not None else None
     if ".py::" not in test or not cmd:
-        return None, test + " could not be run alone"
+        return None, test + " could not be run alone", {}
     try:
         with worktree.temporary(start.root, start.start) as tree:
             start.lay_out(tree, start.test_changes())
@@ -927,40 +987,36 @@ def sibling_red(run, test, ats):
             output = r.stdout + "\n" + r.stderr if r is not None else ""
             at = rf.raised_at(output, where) if r is not None else None
     except ValueError:
-        return None, test + " could not be run on the start commit"
+        return None, test + " could not be run on the start commit", {}
     if r is None:
-        return None, test + " could not be run on the start commit: " + why
+        return None, (test + " could not be run on the start commit: "
+                      + why), {}
     if r.returncode == 0:
-        return None, test + " passes on the code as the run found it"
+        return None, test + " passes on the code as the run found it", {}
     if r.returncode != 1 or not redorder.failed_only(output):
         return None, (test + " does not run to an outcome on the start"
-                      " commit (exit " + str(r.returncode) + ")")
+                      " commit (exit " + str(r.returncode) + ")"), {}
     kind = rf.kind_of(output)
     product = at is not None and at[0] in start.product \
         and not is_test(at[0]) and not is_tooling(at[0])
     if kind in rf.MISSES and not product:
         return None, (test + " is red on the start commit on a missing name"
-                      " (" + kind + "), so it is a test of the new path")
+                      " (" + kind + "), so it is a test of the new path"), {}
     if kind != "assertion" and (not kind or not product):
         return None, (test + " is red on the start commit by "
                       + (kind or "an error pytest does not name")
                       + (" raised in " + at[0] if at else "")
-                      + ", not in the code as the run found it")
-    if blind:
-        return None, (test + " cannot be shown to reach " + blind[0][0]
-                      + " on the start commit: " + blind[0][1])
-    if hits is None:
-        return None, (test + " ran where no line probe loaded, so nothing"
-                      " shows it reaches " + ", ".join(a for a, _ in targets))
-    missed = [a for i, (a, _) in enumerate(targets) if i not in hits]
-    if missed:
-        return None, (test + " never reaches " + ", ".join(missed)
-                      + " on the start commit, so it is not a test of the"
-                      " code the mark names")
+                      + ", not in the code as the run found it"), {}
+    left = dict((a, ("blind", w)) for a, w in blind)
+    for i, (a, _) in enumerate(targets):
+        if hits is None:
+            left[a] = ("unseen", "")
+        elif i not in hits:
+            left[a] = ("missed", "")
     if kind == "assertion":
-        return "assertion", ""
+        return "assertion", "", left
     return (kind + " raised at " + start.from_place(at[0]) + ":"
-            + str(at[1])), ""
+            + str(at[1])), "", left
 
 
 def watched(where, ats):
