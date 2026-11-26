@@ -81,8 +81,15 @@ def led(tmp_path):
 
 
 def head(tmp_path):
+    """-> the one decision, without the lines of the operator's answers that
+    lead it."""
+    from agentweft.runner import front
+
     text = (folder(tmp_path) / "handoff.md").read_text(encoding="utf-8")
-    return text.split("## the one decision")[1].split(NL + "##")[0]
+    lines = text.split("## the one decision")[1].split(NL + "##")[0].split(NL)
+    while len(lines) > 2 and lines[1].startswith(front.ANSWERED):
+        lines = lines[:1] + lines[3:]
+    return NL.join(lines)
 
 
 def test_every_recommendation_it_stopped_on_is_on_record_before_the_lead_goes(

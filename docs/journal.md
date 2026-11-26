@@ -711,11 +711,15 @@ headings, never by `|`.
 
 the top is the default view, held to about 900 tokens (four characters to a
 token); a list that does not fit is cut to a line ending `more in the full
-record below`, and when that is not enough the heading and the lines under it
-are cut to width too (a long task line or stop reason is in full below). the
-`suite:` line, the question under the one decision, each question
-under `also open:`, the lead's own decisions and every recommendation are
-never cut: a decision cut short is one the operator cannot make from the top.
+record below`, and its preview lines are cut to width; when that is not
+enough the view runs over. the heading, the run line, the `suite:`, `changed:`
+and `tests:` lines, the line on what a stop left, each defect found beside the
+change and left, the question under the one decision, each question under
+`also open:`, the operator's answers, the lead's own decisions and every
+recommendation are never cut to fit: a line cut short is one that can say the
+opposite of its end. only a heading line past 600 characters (a tool's whole
+output as a stop's reason, a task written on one line) is held to its last
+space before that, ending ` (the rest in the full record below)`.
 it answers, in order:
 
 - **what came of it**: the heading, the run's outcome, then on a stop where
@@ -751,10 +755,23 @@ it answers, in order:
   line under the `QUESTION:` or `NEEDS:`; a doubt from an older block that
   carries them after a pipe is still read); the
   first is in full, the rest one line each under
-  `also open:`. a question of its own the lead decided
-  (`writing-a-flow.md`, section 8) comes first, before anything else: `-
+  `also open:`; an open question of the flow's lead's own page gives its
+  recommendation as `recommendation (planner, the flow's lead, on its own
+  question; the run did not record it as decided): ...`, whatever that
+  recommendation says of itself. an answer the operator gave with `--answer`
+  in this run or a leg before it comes first of all, `- the operator
+  answered: <the question's first line>` and `  the answer: <the answer> (on
+  record in decisions.md, <when>)` under it, a `you decide` as much as any.
+  then a question of its own the lead decided
+  (`writing-a-flow.md`, section 8): `-
   decided by the lead: <the question>`, its decision on the line under it,
-  the operator's to overrule, then the rung of the ladder that took it,
+  the operator's to overrule (`it rules no spec line or test`, or, when a
+  test or spec file the run started with changed under it, `the test or spec
+  file the run started with changed under it: <each>, each under rulings
+  below`: one the passing test-edits or spec-files check ties to its own
+  entry, or, for a decision under the operator's hand-back, a test the check
+  ties to the hand-back's entry that the decision's question or answer names
+  by its function name), then the rung of the ladder that took it,
   read off the reason the runner recorded (`rung: the lead, planner.md, on a
   question of its own page`; `rung: the lead, planner.md, after asking the
   architect`, with what the architect would answer otherwise when it said;

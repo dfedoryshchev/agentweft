@@ -480,8 +480,9 @@ def test_a_question_an_answer_settled_is_not_open_on_the_leg_after_it():
                       " keep\nEND HANDOFF\n", "escalated")]
     ruled = [answered("worker.md", "f-0", ASKED_ROUND, "keep: as it is")]
     lines = a_leg_after(earlier, [a_pass("worker", "done\n")], ruled)
-    assert decision_of(lines).strip() == "- none: nothing waits on you.", \
-        decision_of(lines)
+    said = decision_of(lines).strip().split("\n")
+    assert said[0].startswith(front.ANSWERED), said
+    assert said[2:] == ["- none: nothing waits on you."], said
     assert "## open questions" not in lines
 
 
@@ -515,8 +516,9 @@ def test_a_new_question_on_another_line_stays_open_after_an_answer():
         "END HANDOFF", "QUESTION: may mul take three numbers? TASK.md:7\n"
         "END HANDOFF"))
     lines = a_leg_after(earlier, [later], ruled)
-    assert decision_of(lines).startswith(
-        "- may mul take three numbers? TASK.md:7"), decision_of(lines)
+    said = decision_of(lines).split("\n")
+    assert said[0].startswith(front.ANSWERED), said
+    assert said[2].startswith("- may mul take three numbers? TASK.md:7"), said
 
 
 def test_a_recommendation_under_a_needs_is_its_own():
@@ -571,14 +573,17 @@ def test_a_doubt_left_after_a_send_back_says_how_many_times():
     assert "the CSV header may carry a BOM (worker, 2 times)" in top, top
 
 
-def test_a_long_task_line_and_stop_reason_still_fit_the_budget():
+def test_a_head_line_past_its_ceiling_says_where_the_rest_is():
     lines = summary.build("f-1", "f", "round " * 1000, [a_pass("worker", block(
         did=["money.py: rounds half up"]))], NO_GIT, [], "1 call",
         stopped={"cause": stops.GATE, "why": "pytest said " + "x" * 3000,
                  "at": "worker.md"})
     top = default_view(lines)
-    assert front.tokens(top) <= front.BUDGET, front.tokens(top)
     assert lines[0].startswith("# f f-1: stopped: gate failed at worker.md")
+    run = [l for l in top if l.startswith("f ran ")][0]
+    assert run.endswith("round" + front.REST)
+    assert len(run) <= front.HEAD_MOST + len(front.REST)
+    assert "x" * 3000 not in "\n".join(top)
     assert "x" * 3000 in "\n".join(lines[len(top):])
 
 

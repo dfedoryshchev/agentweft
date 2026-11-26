@@ -195,7 +195,8 @@ def _outcome(c):
 def _decision(c):
     if not c["order"] or c["order"][0] != "the one decision":
         return 0, "the one decision is not the first section"
-    found = items(c["secs"]["the one decision"])
+    found = [f for f in items(c["secs"]["the one decision"])
+             if not f[0].startswith(front.ANSWERED)]
     led = [f for f in found if f[0].startswith(front.LED)]
     found = [f for f in found if f not in led]
     if not found and led:

@@ -328,6 +328,10 @@ def stopped_also(stopped, waits, asking=()):
     return out
 
 
+UNRECORDED = (", the flow's lead, on its own question; the run did not record"
+              " it as decided")
+
+
 def questions(passes, extra=(), asking=None, settled=()):
     """-> (the open questions as points, the ids of the doubts taken in
     as questions) from every pass, then `extra` points the runner adds.
@@ -335,7 +339,10 @@ def questions(passes, extra=(), asking=None, settled=()):
     None takes them from every pass. `settled` is the questions a ruling on
     record answered, as points: one of them asked again is not open, and a
     doubt that asks it is not a doubt either. each point a pass raised keeps
-    the pass's place in `passes` under `at`; an `extra` point has none."""
+    the pass's place in `passes` under `at`; an `extra` point has none. a
+    question of the flow's lead's own block, open here, has its
+    recommendation said as the lead's on a question the run did not record
+    as decided (UNRECORDED), whatever the recommendation says of itself."""
     out, taken = [], set()
     here = [None]
 
@@ -363,7 +370,8 @@ def questions(passes, extra=(), asking=None, settled=()):
         for q in b.get("questions") or []:
             if q.get("question"):
                 add(point(p["role"], q["question"], (), q.get("recommend"),
-                          q.get("size")))
+                          q.get("size"), by=p["role"] + UNRECORDED
+                          if p.get("lead") and q.get("recommend") else ""))
         for n, item in enumerate(b["doubts"]):
             text, rec, size = parts(item)
             if is_question(text, rec):
@@ -480,6 +488,20 @@ def _cut(line, width):
     return line[:width - 3].rstrip() + "..."
 
 
+HEAD_MOST = 600
+REST = " (the rest in the full record below)"
+
+
+def _held(line):
+    """-> a head line whole, unless it runs past HEAD_MOST characters (a
+    whole tool output as a stop's reason, a task written on one line): then
+    up to the last space before that, saying where the rest is."""
+    if len(line) <= HEAD_MOST:
+        return line
+    cut = line.rfind(" ", 0, HEAD_MOST)
+    return line[:cut if cut > 0 else HEAD_MOST].rstrip() + REST
+
+
 def _list(items, most, width, indent="- "):
     out = [_cut(indent + i, width) for i in items[:most]]
     if len(items) > most:
@@ -490,6 +512,9 @@ def _list(items, most, width, indent="- "):
 LED = "- decided by the lead: "
 LED_SO = ("  its decision: {rec} (on record in decisions.md; it rules no spec"
           " line or test, and is the operator's to overrule)")
+LED_RULES = ("  its decision: {rec} (on record in decisions.md; the {what} changed"
+             " under it: {names}, each under rulings below; it is the"
+             " operator's to overrule)")
 LED_BY = "  settled by "
 LED_HANDED = "- decided under the operator's hand-back: "
 LED_DEPARTS = "- departs from the recommendation it stopped on: "
@@ -555,8 +580,12 @@ SPREAD = ("- a spec line restating the ruled rename changed: {cites} changed"
           " of {stamp}; each is listed under that ruling in the record")
 
 
+ANSWERED = "- the operator answered: "
+THE_ANSWER = "  the answer: {answer} (on record in decisions.md, {stamp})"
+
+
 def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
-              broken=()):
+              broken=(), answers=()):
     """the questions, the lead's own decisions and every recommendation are
     printed whole whatever the width: a cut one is a choice the person
     cannot make from the head. a stop's own reason may be a tool's whole
@@ -565,8 +594,13 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
     (`spread`), comes first: whoever reads that line reads a changed
     contract. a spec line found out of date (`stale`) and a fact whose last
     check read broken (`broken`) are questions the run did not wait on,
-    listed after the lead's decisions."""
+    listed after the lead's decisions. an answer the operator gave in the
+    run (`answers`) comes first of all: every decision after it was taken
+    with it in hand."""
     out = ["## the one decision"]
+    for question, answer, when in answers:
+        out.append(ANSWERED + question)
+        out.append(THE_ANSWER.format(answer=answer, stamp=when))
     for stamp, a, b, cites in spread:
         out.append(SPREAD.format(cites=", ".join(cites), a=a, b=b,
                                  stamp=stamp))
@@ -574,7 +608,12 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
             led, key=lambda d: not (len(d) > 3 and d[3])):
         out.append(LED_DEPARTS + question if rest and rest[0] else
                    LED_HANDED + question if handed(by) else LED + question)
-        out.append(LED_SO.format(rec=rec))
+        ruled = rest[2] if len(rest) > 2 else ()
+        out.append(LED_RULES.format(
+            rec=rec, what="test or spec file the run started with"
+            if len(ruled) == 1 else "tests and spec files the run started"
+            " with", names=", ".join(ruled)) if ruled
+            else LED_SO.format(rec=rec))
         if by:
             out.append(LED_BY + by)
         rung = rest[1] if len(rest) > 1 else ""
@@ -639,14 +678,16 @@ def is_check(role):
     return (role or "").startswith("the ")
 
 
-def _section(title, groups, most, width):
+def _section(title, groups, most, width, whole=()):
+    """`whole` holds the labels of the groups whose items are never cut to
+    the width."""
     out = ["## " + title]
     for label, items in groups:
         if not items:
             continue
         if label:
             out.append(_cut(label, width))
-        out.extend(_list(items, most, width))
+        out.extend(_list(items, most, None if label in whole else width))
     if len(out) == 1:
         out.append("- none")
     return out
@@ -674,8 +715,14 @@ def gaps(found, spec_changed=(), lead=True):
 LEFT = "## left undone"
 
 
+BESIDE_LEFT = "found beside the change, not fixed:"
+# the labels of the not-done groups whose items print whole: the line on
+# what a stop left has no label
+WHOLE = (None, BESIDE_LEFT)
+
+
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
-         spread=(), stale=(), broken=(), part=()):
+         spread=(), stale=(), broken=(), part=(), answers=()):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, cut until it fits BUDGET. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
@@ -686,28 +733,29 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     handoff: each is listed first under the one decision, with the line that
     settled it, before what waits on the person. `stale` is the spec lines
     found out of date (`stale_lines`), `broken` the facts whose last check
-    read broken (`broken_lines`). the head is
-    cut too, last, when cutting the lists is not enough: a long task line or
-    stop reason is in full in the record below. `part` is the requested work
-    a run that got through left undone, listed whole before anything else.
-    the suite line, the work left undone and the decisions are never cut, so
-    a view that cannot fit them runs over."""
+    read broken (`broken_lines`). `part` is the requested work a run that
+    got through left undone, listed whole before anything else. `answers`
+    is [(the question, the operator's answer, its stamp)] given in this run
+    or a leg before it, listed first under the one decision. the head, the
+    work left undone, the decisions, the line on what a stop left and each
+    defect found beside the change are never cut to fit (a cut one says the
+    opposite of what its end would), so a view that cannot fit them runs
+    over; only a head line past HEAD_MOST characters is held to it
+    (`_held`)."""
     out = []
-    for most, width, cut in [step + (False,) for step in STEPS] + [
-            step + (True,) for step in STEPS]:
-        out = [_cut(l, width) if not l.startswith(SUITE) else l
-               for l in head] if cut else list(head)
+    for most, width in STEPS:
+        out = [l if l.startswith(SUITE) else _held(l) for l in head]
         out.append("")
         if part:
             out.append(LEFT)
             out.extend("- " + item for item in part)
             out.append("")
         out.extend(_decision(found, most, width, stop, led, spread, stale,
-                             broken))
+                             broken, answers))
         out.append("")
         out.extend(_section("why", why, most, width))
         out.append("")
-        out.extend(_section("not done", not_done, most, width))
+        out.extend(_section("not done", not_done, most, width, WHOLE))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))

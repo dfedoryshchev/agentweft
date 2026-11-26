@@ -83,9 +83,19 @@ def folder(tmp_path):
     return runs[-1]
 
 
-def decision(found):
+def decision(found, answers=False):
+    """-> the one decision of the run's handoff; without the lines of the
+    operator's answers that lead it, unless `answers`."""
     text = (found / "handoff.md").read_text(encoding="utf-8")
-    return text.split("## the one decision")[1].split(NL + "##")[0]
+    said = text.split("## the one decision")[1].split(NL + "##")[0]
+    if answers:
+        return said
+    from agentweft.runner import front
+
+    lines = said.split(NL)
+    while len(lines) > 2 and lines[1].startswith(front.ANSWERED):
+        lines = lines[:1] + lines[3:]
+    return NL.join(lines)
 
 
 def parks(place, monkeypatch, planner):

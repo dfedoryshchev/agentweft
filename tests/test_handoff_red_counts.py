@@ -11,7 +11,7 @@ a command a step ran for several checks is printed once and named after.
 import sys
 
 sys.path.insert(0, ".")
-from agentweft.runner import handoff, stops, summary
+from agentweft.runner import front, handoff, stops, summary
 
 NO_GIT = {"git": False}
 NL = chr(10)
@@ -158,7 +158,7 @@ def test_a_long_suite_line_is_never_cut():
     lines = summary.build("f-1", "f", "add it " + "z" * 4000, passes + [
         a_pass("worker.md", did("built it"), gates=[failed])], NO_GIT, [],
         "1 call")
-    assert lines[2].endswith("..."), lines[2]
+    assert lines[2].endswith(front.REST), lines[2]
     line = suite(lines)
     assert line.endswith("y" * 300 + "."), line
 

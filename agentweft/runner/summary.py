@@ -2449,7 +2449,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                   front.doubts(every, taken)]
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
                     for l in investigate.listed(dug, "RELATED")]),
-                ("found beside the change, not fixed:",
+                (front.BESIDE_LEFT,
                  [f["defect"] + ("" if f["fixed"] is False
                                  else ", fixed or not, not said")
                   + ("; " + in_part(f) if in_part(f) else "")
@@ -2472,9 +2472,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     view = front.view(out, found, why, not_done,
                       front.gaps(found, changes.get("spec_changed", []),
                                  lead=not stop), stop=stop,
-                      led=lead_own_decisions(decided, every, run_id),
+                      led=lead_own_decisions(decided, every, run_id, gates),
                       spread=spread_lines(gates), stale=stale,
-                      broken=conventions_broken(every), part=part)
+                      broken=conventions_broken(every), part=part,
+                      answers=answers_given(decided, every, run_id))
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))
@@ -2948,8 +2949,9 @@ def gate_answered(text, asked, passes):
     have passed and run every test the item names by its whole id, file and
     node (`ran_whole`), showing each test it replayed in a test file the
     item names whole, and every test it names by a bare function name (any
-    test when it names none); a green line is also the last command gate's
-    when it passed."""
+    test when it names no test and no file: a line naming only a product
+    file, `the None branch in stats.py`, is answered by no replay); a green
+    line is also the last command gate's when it passed."""
     found = handoff.not_shown(text)
     if found is None or asked is None:
         return ""
@@ -2971,6 +2973,8 @@ def gate_answered(text, asked, passes):
         if replayed and replayed[1]["ok"] else []
     red = key == handoff.RED_NOT_SHOWN
     ids, bare = named_ids(rest)
+    if not ids and not bare and TEST_FILE.search(rest):
+        return "" if red else by_suite
     shown = [t["test"] for t in tests
              if (t.get("before") == "red" if red else t.get("after") == "green")]
     held = [t for t in shown if not (ids or bare)
@@ -2991,14 +2995,60 @@ def gate_answered(text, asked, passes):
     return "" if red else by_suite
 
 
-def lead_own_decisions(decided, passes, run_id):
+def lead_own_decisions(decided, passes, run_id, gates=()):
     """-> [(the question, the decision, the line that settled it or "",
-    whether it departs from the recommendation it stopped on)] the lead
-    decided of
-    its own handoff in this run or a leg before it (`lead.own`)."""
+    whether it departs from the recommendation it stopped on, its rung, the
+    tests and spec files the run started with that changed under it)] the
+    lead decided of its own handoff in this run or a leg before it
+    (`lead.own`). what changed under it is read off the passing test-edits
+    and spec-files checks (`held_by`, `spec_held_by`): a test or spec file
+    tied to the decision's own entry, and, for a decision taken under the
+    operator's hand-back, a test tied to the hand-back's entry that the
+    decision's question or answer names by its function name."""
     runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
-    return [found[1:] for found in map(lead.own, decided or [])
-            if found and found[0] in runs]
+    decided = list(decided or [])
+    held, tied = held_by(gates, decided), spec_held_by(gates, decided)
+    handed = [d for d in decided if ruling.handed_back(ruling.answered(d))
+              and (ruling.settled(d) or ("",))[0] in runs]
+    out = []
+    for d in decided:
+        found = lead.own(d)
+        if not found or found[0] not in runs:
+            continue
+        named = named_tests(found[1] + " " + found[2])
+        ruled = []
+        for path, kept in held.items():
+            for test, by, _ in kept:
+                if (by is d or found[3] and front.handed(found[3])
+                        and by in handed and named & named_tests(test)) \
+                        and test not in ruled:
+                    ruled.append(test)
+        ruled.extend(path for path, by in tied.items() if d in by
+                     and path not in ruled)
+        out.append(tuple(found[1:]) + (ruled,))
+    return out
+
+
+def answers_given(decided, passes, run_id):
+    """-> [(the question, the answer, its stamp)] for each answer the
+    operator gave with --answer in this run or a leg before it, oldest
+    first: the question's first line, both flat, the answer without the
+    runner's sentence of what it lets change."""
+    runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
+    out = []
+    for d in decided or []:
+        answer = ruling.answered(d)
+        found = ruling.settled(d)
+        if not answer or not found or found[0] not in runs:
+            continue
+        asked = next((l for l in found[1].split("\n") if l.strip()), "")
+        said = answer.rstrip().split("\n")
+        if len(said) > 1 and (said[-1].startswith("this authorises changing ")
+                              or said[-1] == ruling.scope("", ruling.REQUEST)):
+            said = said[:-1]
+        out.append((stops.flat(asked), stops.flat("\n".join(said)),
+                    d.at.strftime(stops.STAMP)))
+    return out
 
 
 def still_open(passes, stopped):

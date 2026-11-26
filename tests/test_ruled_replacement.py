@@ -136,6 +136,9 @@ def test_a_line_restating_the_ruled_rename_changes_by_it_under_the_ruling(
     assert "docs/consumers.md:3 (ruling " + stamp + "; the same replacement" \
         " `qty` to `quantity` as the ruled lines)" in handoff
     decision = handoff.split("## the one decision" + NL, 1)[1]
+    assert decision.startswith("- the operator answered: NEEDS: the request"
+                               " contradicts docs/api.md:3")
+    decision = NL.join(decision.split(NL)[2:])
     assert decision.startswith(
         "- a spec line restating the ruled rename changed: docs/consumers.md:3"
         " changed by the replacement `qty` to `quantity` the ruled lines made, under the"

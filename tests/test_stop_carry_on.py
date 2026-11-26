@@ -158,7 +158,10 @@ def test_a_finished_run_does_not_ask_what_an_answer_settled(
     assert "## needs you" not in note
     assert any(l.startswith("- on record: ") and "ruling for a.md: old" in l
                for l in note)
-    assert "keep the old name" not in capsys.readouterr().out
+    said = [l for l in capsys.readouterr().out.split(NL)
+            if "keep the old name" in l]
+    assert said == ["- the operator answered: NEEDS: keep the old name or the"
+                    " new one?"], said
 
 
 def lead_run(tmp_path, monkeypatch):
