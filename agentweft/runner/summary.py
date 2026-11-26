@@ -1159,6 +1159,8 @@ def beside_said(found, files=None):
     """-> how a found defect stands: fixed and by which test, or not. a
     test named for a fix whose file is not among `files`, the paths the run
     changed (None outside git), says so."""
+    if in_part(found):
+        return in_part(found)
     if found["fixed"] is None:
         return "fixed or not, not said"
     if not found["fixed"]:
@@ -1198,7 +1200,9 @@ def already_broken(passes):
                     found = {"defect": m.group(4) + " already broken at "
                              + m.group(5) + ", red on the start commit ("
                              + m.group(2) + "), green " + m.group(3),
-                             "fixed": True, "test": m.group(1), "asserts": 0}
+                             "fixed": True, "test": m.group(1), "asserts": 0,
+                             "at": code_line(m.group(5)),
+                             "spec": m.group(4)}
                     out.append((found, ["runner"]))
                 elif found is not None and part.startswith("    "):
                     found["defect"] += ("; the test asserts: "
@@ -1229,6 +1233,72 @@ def found_beside(blocks):
             if role not in home[1]:
                 home[1].append(role)
     return out
+
+
+CODE_AT = re.compile(r"(?<![\w./\\-])([\w./\\-]+\.(\w+)):(\d+)(?![\w.:-])")
+
+
+def code_line(text):
+    """-> `path:line` with `/` for `\\` and no leading `./`."""
+    path, _, n = (text or "").rpartition(":")
+    path = path.replace("\\", "/")
+    return (path[2:] if path.startswith("./") else path) + ":" + n
+
+
+def code_lines(text):
+    """-> the `path:line` of each code line `text` cites, first seen first;
+    a spec file's line (`.md`) is none."""
+    out = []
+    for m in CODE_AT.finditer(text or ""):
+        if m.group(2).lower() == "md":
+            continue
+        at = code_line(m.group(1) + ":" + m.group(3))
+        if at not in out:
+            out.append(at)
+    return out
+
+
+def reconciled(beside):
+    """-> `beside` (`already_broken` then `found_beside`), each defect a
+    step found and left unfixed held to the runner's own check: one whose
+    every cited code line the runner showed fixed (its sibling test red on
+    the start commit, green at the end) is that fix, and the step joins the
+    roles beside it; one with some of its lines shown keeps its place,
+    carrying the lines shown (`shown`, [(line, test)]) and the ones not
+    (`unshown`). a defect that cites no code line, or a spec line the
+    runner's check is not for, stays as the step left it."""
+    fixed = dict((f["at"], (f, roles)) for f, roles in beside if f.get("at"))
+    out = []
+    for f, roles in beside:
+        if f.get("at") or f["fixed"]:
+            out.append((f, roles))
+            continue
+        spec = front.refs(f["defect"])
+        ats = code_lines(f["defect"])
+        shown = [a for a in ats if a in fixed and (
+            not spec or front.shares(spec, [fixed[a][0]["spec"]]))]
+        if not shown:
+            out.append((f, roles))
+            continue
+        if len(shown) == len(ats):
+            for a in shown:
+                home = fixed[a][1]
+                home.extend(r for r in roles if r not in home)
+            continue
+        out.append((dict(f, shown=[(a, fixed[a][0]["test"]) for a in shown],
+                         unshown=[a for a in ats if a not in shown]), roles))
+    return out
+
+
+def in_part(found):
+    """-> what the runner's check showed of a defect fixed at some of its
+    lines (`reconciled`), "" for any other."""
+    if not found.get("shown"):
+        return ""
+    return ("fixed at " + ", ".join(a + " (shown by " + t + ")"
+                                    for a, t in found["shown"])
+            + " by the runner's check; not shown fixed at "
+            + ", ".join(found["unshown"]))
 
 
 WRITING = ("tests", "product", "spec")
@@ -2332,13 +2402,13 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = already_broken(every) + found_beside(blocks)
+    beside_it = reconciled(already_broken(every) + found_beside(blocks))
     why.append(("also fixed beside the change:",
                 [f["defect"] + (", shown by " + f["test"] if f["test"]
                                 else ", no test names it")
                  + " (" + ", ".join(roles) + ")"
                  for f, roles in beside_it if f["fixed"]]))
-    left_out, settled_later = [], {}
+    settled_later, opened = {}, []
     for n, (role, b) in enumerate(blocks):
         if _present(b):
             for i in b["not_verified"]:
@@ -2346,11 +2416,30 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                     i, n, every, on_record)
                 if by:
                     settled_later[(n, i)] = by
-                    continue
-                line = role + ": " + i
-                if all(front.norm(i) != front.norm(l.split(": ", 1)[1])
-                       for l in left_out):
-                    left_out.append(line)
+                else:
+                    opened.append((n, i))
+    doubted = [(n, k, d) for n, (role, b) in enumerate(blocks)
+               if _present(b) for k, d in enumerate(
+                   front.parts(item) for item in b["doubts"])
+               if (id(b), k) not in taken]
+    pool = opened + [(n, d[0]) for n, _, d in doubted]
+    for n, i in opened:
+        by = reason_answered(i, n, every, on_record, pool)
+        if by:
+            settled_later[(n, i)] = by
+    for n, k, d in doubted:
+        by = reason_answered(d[0], n, every, on_record, pool)
+        if by:
+            taken.add((id(blocks[n][1]), k))
+            later.append(({"role": blocks[n][0], "text": d[0]}, by))
+    left_out = []
+    for n, i in opened:
+        if (n, i) in settled_later:
+            continue
+        line = blocks[n][0] + ": " + i
+        if all(front.norm(i) != front.norm(l.split(": ", 1)[1])
+               for l in left_out):
+            left_out.append(line)
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
                 ("not verified:", left_out + [step + " unproven: " + line
@@ -2363,6 +2452,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 ("found beside the change, not fixed:",
                  [f["defect"] + ("" if f["fixed"] is False
                                  else ", fixed or not, not said")
+                  + ("; " + in_part(f) if in_part(f) else "")
                   + " (" + ", ".join(roles) + ")"
                   for f, roles in beside_it if not f["fixed"]]),
                 ("a fact's check broken at the end of the run:",
@@ -2758,6 +2848,97 @@ def answered_by(text, asked, passes, record):
     return ""
 
 
+def names_role(text, role):
+    """whether `text` names `role` as a word (`worker`, `the worker's`)."""
+    return bool(role) and re.search(r"(?<![\w-])" + re.escape(role)
+                                    + r"(?:'s)?(?![\w-])", text or "",
+                                    re.I) is not None
+
+
+def reason_answered(text, asked, passes, record, still):
+    """-> what answered an item the `asked`th of `passes` left open (a NOT
+    VERIFIED line or a doubt), "" when nothing did: a later pass of another
+    role whose reason names the asking role and whose `led to:` is a test
+    the record holds, with the suite green after that pass (`suite_after`).
+    the reason must point at this item: the asking role has no other item
+    open in `still`, [(n, text)] of every item still open, or this item is
+    the only one of them sharing a backquoted name with the reason."""
+    role = passes[asked]["role"]
+    mine = [i for n, i in still if passes[n]["role"] == role]
+    if text not in mine:
+        return ""
+    for n in range(asked + 1, len(passes)):
+        p = passes[n]
+        b = p["block"]
+        if p["role"] == role or not _present(b):
+            continue
+        for item in b.get("because") or []:
+            r = handoff.reason(item)
+            said = r["reason"] + " " + r["from"]
+            if not r["led_to"] or LED.match(r["led_to"]) \
+                    or not named_tests(r["led_to"]) \
+                    or not names_role(said, role):
+                continue
+            names = set(CODE.findall(said))
+            sharing = [i for i in mine if names & set(CODE.findall(i))]
+            if len(mine) > 1 and sharing != [text]:
+                continue
+            if held_at(r["led_to"], b, record, p) in ("", LED_NOWHERE):
+                continue
+            green = suite_after(passes, n)
+            if green:
+                return (pass_label(passes, n) + ": its reason names "
+                        + role + "'s item and led to " + r["led_to"]
+                        + ", and " + green)
+    return ""
+
+
+def suite_after(passes, asked):
+    """-> the run of the suite that answers a `suite not run` said on the
+    `asked`th of `passes`, "" when the newest at or after it did not pass:
+    the newest command gate, or the suite of the step that wrote the code
+    run again once a reviewer's case was in, which ran after the gates of
+    the pass whose case it was (`wouldpass.held`)."""
+    for n in range(len(passes) - 1, asked - 1, -1):
+        p = passes[n]
+        ran = (p.get("case") or {}).get("suite") \
+            if isinstance(p.get("case"), dict) else None
+        if isinstance(ran, dict):
+            return ("the suite run again once the case was in, on "
+                    + pass_label(passes, n) + ": " + str(ran.get("said") or "")
+                    if ran.get("ok") is True else "")
+        for g in reversed(p["gates"]):
+            if g["gate"] == "command" and not g.get("skipped"):
+                return ("the command gate on " + pass_label(passes, n) + ": "
+                        + g["detail"] + (" (" + g["command"] + ")"
+                                         if g.get("command") else "")
+                        if g["ok"] else "")
+    return ""
+
+
+def red_on_start(passes, asked, rest):
+    """-> the passing red-test gate on the `asked`th of `passes` or a later
+    one that ran on the start commit every test a `red ... not shown` item
+    names by its id or bare name, "" when none did or the item names no
+    test."""
+    ids, bare = named_ids(rest)
+    ids = set(i for i in ids if "::" in i)
+    if not ids and not bare:
+        return ""
+    for n in range(len(passes) - 1, asked - 1, -1):
+        for g in reversed(passes[n]["gates"]):
+            if g["gate"] != "red-test" or not g["ok"] or g.get("skipped") \
+                    or not g["detail"].startswith("red") \
+                    or ON_START not in g["detail"] or not g.get("command"):
+                continue
+            ran = named_ids(g["command"])[0]
+            if all(any(ran_whole(t, i) for t in ran) for i in ids) \
+                    and bare <= named_tests(" ".join(ran)):
+                return ("the red-test gate on " + pass_label(passes, n)
+                        + ": " + g["detail"] + " (" + g["command"] + ")")
+    return ""
+
+
 def gate_answered(text, asked, passes):
     """-> the gate of the run that answered a NOT VERIFIED item keyed on one
     of `handoff.NOT_SHOWN`, "" when none did. `asked` is the place of the
@@ -2774,15 +2955,13 @@ def gate_answered(text, asked, passes):
         return ""
     key, rest = found
     later = list(enumerate(passes))[asked:]
-    suite = next(((n, g) for n, p in reversed(later)
-                  for g in reversed(p["gates"]) if g["gate"] == "command"
-                  and not g.get("skipped")), None)
-    by_suite = ("the command gate on " + pass_label(passes, suite[0]) + ": "
-                + suite[1]["detail"] + (" (" + suite[1]["command"] + ")"
-                                        if suite[1].get("command") else "")
-                if suite and suite[1]["ok"] else "")
+    by_suite = suite_after(passes, asked)
     if key == handoff.SUITE_NOT_RUN:
         return by_suite
+    if key == handoff.RED_NOT_SHOWN:
+        on_start = red_on_start(passes, asked, rest)
+        if on_start:
+            return on_start
     replayed = next(((n, g) for n, p in reversed(later)
                      for g in reversed(p["gates"])
                      if g["gate"] == "red-first" and not g.get("skipped")

@@ -230,7 +230,7 @@ def test_a_workers_finding_on_a_spec_line_is_marked_by_the_lead_and_fixed(
     assert ("tester.md", "sibling-red") in names
     assert ("runner", "already-broken") in names
     assert ab.beside_first(folder).startswith(
-        "- runner: TASK.md:3 already broken at calc.py:2")
+        "- runner, worker: TASK.md:3 already broken at calc.py:2")
 
 
 ACCENTED = "    return a - b  # " + chr(0xE9) + "cart"

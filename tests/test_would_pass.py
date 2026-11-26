@@ -110,8 +110,10 @@ def test_a_reviewer_whose_case_fails_on_the_code_caught_it(tmp_path,
     assert (reviewer["step"], reviewer["outcome"], reviewer["won"]) == (
         "reviewer.md", "routed", "none")
     assert said[4]["step"] == "tester.md"
+    suite = said[4]["case"].pop("suite")
     assert said[4]["case"] == {"seq": reviewer["seq"], "step": "reviewer.md",
                                "red": True, "won": "caught"}
+    assert suite["ok"] is False and suite["said"].startswith("FAIL command")
     assert won_of(folder)[3] == ("reviewer.md", "caught")
     assert handed_won(folder)[0] == "caught"
 
@@ -139,7 +141,9 @@ def test_a_reviewer_whose_case_passes_on_the_code_caught_a_test_gap(
     assert (reviewer["step"], reviewer["outcome"], reviewer["won"]) == (
         "reviewer.md", "routed", "none")
     assert said[4]["case"] == {"seq": reviewer["seq"], "step": "reviewer.md",
-                               "red": False, "won": "caught-test-gap"}
+                               "red": False, "won": "caught-test-gap",
+                               "suite": {"ok": True,
+                                         "said": "PASS command - exit 0"}}
     assert won_of(folder)[3] == ("reviewer.md", "caught-test-gap")
     assert handed_won(folder)[0] == "caught-test-gap"
 

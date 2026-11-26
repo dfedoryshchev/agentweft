@@ -40,6 +40,10 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
                      unwired_lines)
 
 
+SIBLING_CHECK = "the runner's check of the sibling test, after "
+SIBLING_END = "the runner's check at the end of the run, after "
+
+
 def roles_of(run, todo):
     out = {}
     for step in todo:
@@ -239,7 +243,7 @@ def go(leg):
     def stop(cause, why, outcome, entry=None, index=None, waiting=None,
              told=None, at=None, handed=None, question=None, replayed=False,
              checked=(), worked=None, stopped_for=None, asked=None,
-             rerun=False, kind=None):
+             rerun=False, kind=None, by=""):
         """every way a run ends short goes out through here: the step's line
         and why.md say why, handoff.md says all of it with a "needs you"
         section when someone is waited for, and the journal line carries the
@@ -260,6 +264,8 @@ def go(leg):
         stop at a step whose work is not done (it asked, and the lead's
         answer was not held): carrying on runs it again. `kind` is what
         parked it (`trace.ASKED` or `trace.HELD`), for the step's `won`.
+        `by` names the runner's own check that raised the question, "" for
+        a question a step raised.
 
         -> the exit code.
         """
@@ -345,8 +351,8 @@ def go(leg):
                                carry, why=told, cause=cause, handed=handed)
         note = leave({"cause": cause, "why": why, "at": at,
                       "question": question, "checked": list(checked),
-                      "by": "the start-tests check, after " + at
-                      if replayed else ""}, needs)
+                      "by": by or ("the start-tests check, after " + at
+                                   if replayed else "")}, needs)
         if index:
             write_index(index)
         ending.journal(fm["name"], stops.status(cause, at), started,
@@ -812,7 +818,7 @@ def go(leg):
                             "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", question=proof[1],
-                            kind=trace.ASKED)
+                            kind=trace.ASKED, by=SIBLING_CHECK + step)
 
             found = findings(run, step, out) if honest else []
             if found:
@@ -1004,7 +1010,8 @@ def go(leg):
                         "parked",
                         entry=trail.open(came_from, [], used, came_from),
                         index="PARKED  " + flow + "  at " + came_from,
-                        waiting="user", question=unfixed, kind=trace.ASKED)
+                        waiting="user", question=unfixed, kind=trace.ASKED,
+                        by=SIBLING_END + came_from)
         signed = signoff.check(run.workdir, run.signoff)
         if signed.state in (signoff.CONFLICT, signoff.UNCHECKED):
             cause = stops.MOVED if signed.state == signoff.CONFLICT \

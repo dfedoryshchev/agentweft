@@ -781,7 +781,12 @@ it answers, in order:
   park`, a `REFUSED:` with no spec line cited, a spec change request, or the
   runner, and with the `RECOMMEND:` and `SIZE:` that question carries (the
   runner's own question on a step that could not make a test fail carries
-  the step's). a stop that asked nothing (a gate, the cap, an outage, a crash, a
+  the step's). a question the runner's own check raised names that check as
+  its raiser, never the step it stopped at (`raised by the start-tests
+  check, after worker.md`, `the runner's check of the sibling test, after
+  tester.md`, `the runner's check at the end of the run, after
+  reviewer-runs.md`), and with no recommendation reads `recommendation: none,
+  a check of the runner raised it, no step`. a stop that asked nothing (a gate, the cap, an outage, a crash, a
   refusal that cites the spec) leads with the stop itself, where and why;
   on the cap, a provider limit or an interrupt a `recommendation:` line
   under it says what that cause asks for with the command (raise the cap
@@ -841,12 +846,32 @@ it answers, in order:
   `green with the change not shown:` by that replay, read the same way, or the
   last command gate, ` - answered by the command gate on patcher.md, pass 2
   of the run: exit 0 (<command>)`; the key is read where the line opens,
-  never from its words), the gates' unproven checks, and the
-  doubts left as they are, each once: by its words, or by the spec line it
-  cites, with the roles that raised it, and how many times when one role
-  raised it again after a send-back, so a doubt that was not fixed says so;
-  then each defect a step found beside the change and left (`found beside the
-  change, not fixed:`), and each fact whose check the run's last look at it
+  never from its words; the suite a reviewer's case made the runner run
+  again, after the gates of the test writer's pass that added it, is the
+  newest run of the suite once it ran, ` - answered by the suite run again
+  once the case was in, on tester.md, pass 5 of the run: PASS command - exit
+  0`, and a `red without the change not shown:` line naming its tests by id or
+  bare name is answered by a passing red-test gate that ran each of them on
+  the start commit, on its step or a later one), the gates' unproven checks,
+  and the doubts left as they are, each once: by its words, or by the spec
+  line it cites, with the roles that raised it, and how many times when one
+  role raised it again after a send-back, so a doubt that was not fixed says
+  so. a not-verified line or a doubt is answered too by a later step of
+  another role whose reason names the asking role (`the worker`, `worker's`)
+  and leads to a test the record holds, the suite passing at or after that
+  step, when the reason points at that item: the asking role has no other
+  item open, or this one is the only one of them sharing a backquoted name
+  with the reason (` - answered by patcher.md, pass 2 of the run: its reason
+  names worker's item and led to <test>, and the command gate on ...`); a
+  doubt answered so is listed under `## answered in the run`. then each
+  defect a step found beside the change and left (`found beside the change,
+  not fixed:`); one whose every cited code line the runner's own check
+  showed fixed (`already-broken`, its sibling test red on the start commit
+  and green at the end, the spec line the same when the defect cites one) is
+  that fix, and the step joins the roles on its line under `also fixed beside
+  the change:`; one shown fixed at some of its lines only stays here, with
+  `; fixed at <file>:<line> (shown by <test>) by the runner's check; not shown
+  fixed at <file>:<line>`, and each fact whose check the run's last look at it
   found broken or could not run (`a fact's check broken at the end of the
   run:`, `docs/guardrails.md`, "a fact's check").
 - **product gaps**: each spec line an open question turns on, and each spec

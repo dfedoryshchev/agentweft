@@ -628,7 +628,15 @@ def recommended(c):
     if c["options"]:
         return "recommendation: none given; options: " + " / ".join(
             c["options"])
+    if c["roles"] and all(is_check(r) for r in c["roles"]):
+        return "recommendation: none, a check of the runner raised it, no step"
     return "recommendation: none given by a step that raised it"
+
+
+def is_check(role):
+    """whether `role` names one of the runner's own checks (`the start-tests
+    check, after ...`) rather than a step's role."""
+    return (role or "").startswith("the ")
 
 
 def _section(title, groups, most, width):

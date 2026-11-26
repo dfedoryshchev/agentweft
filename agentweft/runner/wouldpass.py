@@ -139,11 +139,16 @@ def held(case_for, results, alone=None):
     run on its own (`alone`), false when the suite passed or the case did
     not fail, None when the suite failed and the case could not be run on
     its own. only a red case is a wrong implementation the reviewer
-    caught."""
+    caught. `suite` is how that suite ran, kept when it ran: `ok` as
+    `green` reads it, and what each gate said."""
     failed = any(not r.ok and not getattr(r, "skipped", False)
                  and not getattr(r, "host", "") for r in results or ())
     red = alone if failed else False
-    return {"seq": case_for.get("seq"), "step": case_for["named"], "red": red}
+    out = {"seq": case_for.get("seq"), "step": case_for["named"], "red": red}
+    if results:
+        out["suite"] = {"ok": green(results),
+                        "said": "; ".join(repr(r) for r in results)}
+    return out
 
 
 def alone(run, new, timeout=120):
