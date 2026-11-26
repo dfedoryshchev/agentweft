@@ -39,7 +39,7 @@ convention and say so under ASSUMED.
 say how it fails and where the tests are, each on its own line, before them:
 
     FAILS: <the error the unpatched code gives>
-    TEST: <the test file, relative to where you are>
+    TEST: <the test file, relative to where you are; several apart by commas>
 
 then the tests, and nothing else before the handoff block. in the block, DID
 names each cause as you understand it.

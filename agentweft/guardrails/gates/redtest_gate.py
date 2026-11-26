@@ -19,8 +19,10 @@ class RedTestGate(Gate):
     fix-with-test says the test must fail before the patch. with a `command` the claim is not enough. the worker names the test on a
     `TEST:` line, as a file or as `file::name` (whatever the command takes to
     run one test), or in prose as "file - name", "file, name" or "name in
-    file", which is run as `file::name` once the file defines that name. a
-    line that reads as none of these fails quoting it. the file has to be
+    file", which is run as `file::name` once the file defines that name, or
+    several files or ids apart by spaces or commas, each of which has to be
+    red run alone. a line that reads as none of these fails quoting it and
+    naming the forms. the file has to be
     there in the run's place, and the command
     is run there with `{test}` replaced by the whole of it. red is the exit a
     failing test gives (`expect`, default 1, which is pytest's), not any
@@ -93,6 +95,8 @@ class RedTestGate(Gate):
             if name and not defines(path, name):
                 return self.fail(name + " is not a test in "
                                  + named.split("::")[0])
+            if want_red and len(named.split()) > 1:
+                return self.each_red(argv, named.split(), place, said)
             given = named
             named = self.added_in(named, place) if want_red \
                 else self.as_given(named)
@@ -106,6 +110,32 @@ class RedTestGate(Gate):
                     " run started with)"
                 return r
         return self.checked(argv, place, want_red, said)
+
+    def each_red(self, cmd, items, place, said):
+        """-> red only when each test the line named is red run alone
+        through the flow's command: one run of them all is red when any one
+        fails. a whole file that also holds tests the run started with is
+        run as the tests the step added there, as one named alone is."""
+        ids, narrowed, last = [], False, None
+        for one in items:
+            run = self.added_in(one, place)
+            narrowed = narrowed or run != one
+            argv = [w for a in cmd for w in (run.split() if a == "{test}"
+                                             else [a])]
+            r = self.checked(argv, place, True, said)
+            if not r.ok:
+                r.detail = one + ": " + r.detail
+                return r
+            ids.extend(run.split())
+            last = r
+        last.detail = last.detail + ", each of the " + str(len(items)) \
+            + " tests named run alone: " + " ".join(items)
+        if narrowed:
+            last.named = ids
+            last.detail = last.detail + " (" + " ".join(ids) + ": the tests" \
+                " the step added to the files named, which also hold tests" \
+                " the run started with)"
+        return last
 
     def checked(self, argv, place, want_red, said):
         if want_red and self.product_moved():
@@ -231,6 +261,9 @@ FILE_THEN_NAME = re.compile(
 NAME_IN_FILE = re.compile(
     r"^(?P<name>" + NAME + r")\s+in\s+(?P<file>" + FILE + r")$")
 ID = re.compile(r"^" + FILE + r"(?:::" + NAME + r")+$")
+ONE = re.compile(r"^" + FILE + r"(?:::[^\s,]+)?$")
+FORMS = ("write the " + TEST + " line as file or file::name, or name several"
+         " of those, one per test, apart by spaces or commas")
 
 
 def read_test(text):
@@ -239,8 +272,10 @@ def read_test(text):
     `named` is what `{test}` becomes: the line as written when it is one
     token (a file or a node id), or `file::name` when the file and the name
     were written apart ("file - name", "file, name", "file :: name", "name
-    in file"). `name` is set only then, for the caller to look for in the
-    file. a line that reads as neither is `why`, never a guessed id.
+    in file"), or several files or node ids apart by spaces or commas,
+    joined by one space. `name` is set only for a name written apart, for
+    the caller to look for in the file. a line that reads as none of these
+    is `why`, never a guessed id.
     """
     for line in text.splitlines():
         line = line.strip()
@@ -251,14 +286,21 @@ def read_test(text):
         if not bare:
             return "", "", ""
         if not any(c.isspace() for c in bare):
+            parts = bare.split(",")
+            # a parameter id may hold a comma: split only when every part
+            # is a file or a node id of its own
+            if len(parts) > 1 and all(ONE.match(p) for p in parts):
+                return " ".join(parts), "", ""
             return said.strip("`"), "", ""
         if all(ID.match(w) for w in bare.split()):
             return " ".join(bare.split()), "", ""
         m = FILE_THEN_NAME.match(bare) or NAME_IN_FILE.match(bare)
         if m:
             return m["file"] + "::" + m["name"], m["name"], ""
-        return "", "", ("cannot read " + repr(said) + " as a test: write the"
-                        " " + TEST + " line as file or file::name")
+        several = [w for w in re.split(r"[\s,]+", bare) if w]
+        if len(several) > 1 and all(ONE.match(w) for w in several):
+            return " ".join(several), "", ""
+        return "", "", ("cannot read " + repr(said) + " as a test: " + FORMS)
     return "", "", ""
 
 

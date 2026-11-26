@@ -271,12 +271,13 @@ def test_a_test_line_is_read(said, named):
     assert named in got
 
 
-def test_a_test_line_naming_several_files_is_refused_today_a_known_gap():
-    """the flow's test command takes several files; the TEST reader does
-    not yet, and says how to write the line."""
+def test_a_test_line_naming_several_files_names_each():
+    """fix-with-test/worker.md teaches several files apart by commas; each
+    is a test the gate runs red alone."""
     got, _, why = redtest_gate.read_test(
         "TEST: tests/test_calc.py, tests/test_more.py" + NL)
-    assert not got and why
+    assert why == ""
+    assert got.split() == ["tests/test_calc.py", "tests/test_more.py"]
 
 
 @pytest.mark.parametrize("said, named", [

@@ -192,7 +192,7 @@ class Order(object):
             files, named = [], ""
             if r.gate == "red-test" and r.detail.startswith("red, exit"):
                 named = named_test(output or "")
-                files = [named.split("::")[0]]
+                files = [n.split("::")[0] for n in named.split()]
             elif r.gate == "red-first" and r.tests:
                 files = [t["test"].split("::")[0] for t in r.tests
                          if t["before"] == "red"]
@@ -203,7 +203,7 @@ class Order(object):
                 there = self.supplied()
                 found = [there[k] for k in keys if k in there]
                 source = "supplied"
-                if found and not self.red_at_start(named):
+                if found and not self.red_at_start(named.split()):
                     found = []
             if found:
                 # a supplied red was there at the start, so every test the

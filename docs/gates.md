@@ -448,8 +448,12 @@ turns only that gate off: the order checks still want a red proof.
   and the command runs there with `{test}` replaced by the whole line. a line
   written as prose, `file - name` (any dash), `file, name`, `file :: name` or
   `name in file`, runs as `file::name`, and fails if the file defines no such
-  name; a line that reads as none of these fails quoting it. a line of
-  several ids, each `file::name`, runs them all, one argument each. a whole
+  name; a line that reads as none of these fails quoting it and naming the
+  forms it takes. a line of several tests, each a file or a `file::name`,
+  apart by spaces or commas, is red only when each runs red alone through
+  the command (one run of them all is red when any one fails), and the pass
+  says `each of the <n> tests named run alone`; held green, they run in one
+  go, one argument each. a whole
   file named red that also holds tests the run started with runs as the ids
   of the tests the step added or changed in it, the pass naming them, and
   the step's `TEST:` line is handed on as those ids with a line saying what
