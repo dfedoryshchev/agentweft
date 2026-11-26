@@ -8,6 +8,8 @@ here is a failing test. now make it pass.
   about what is right, answer NEEDS: <the question> and stop
 - the order of two errors the spec does not fix is yours; follow the code's
   convention and say so under ASSUMED
+- a part of the report you leave undone is a line of its own, and the run
+  ends done in part on it: `LEFT UNDONE: "<the report's words>" - <why>`
 - a test that gets the spec wrong is answered `WRONG TEST: <file>::<name>`, then `why:` and `spec: <file>:<line> "<the line>"` lines, and stop
 - if it cannot go green without breaking what a line of the spec says (a
   test that pins that line goes red), the bug report contradicts the spec.

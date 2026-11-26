@@ -18,8 +18,9 @@ change could not be signed off against its branch, `failed at` for
 everything else. `<when>` is when the run started, on every line it writes.
 
 the run's outcome, the word a program reads, is `done` (with the count of
-checks nobody could decide, when there were any) or the one OUTCOME maps the
-cause to. it is the first thing after the run id in handoff.md and on the
+checks nobody could decide, when there were any), `done in part` for a run
+that got through with requested work left undone, or the one OUTCOME maps
+the cause to. it is the first thing after the run id in handoff.md and on the
 console, and `outcome` in manifest.json.
 
 two columns can follow, each read off the end of the line by what it looks
@@ -75,6 +76,9 @@ WAITING = (PARKED, OUTAGE, BUDGET, OFF_TASK)
 AGAIN = (OUTAGE, BUDGET)
 
 DONE = "done"
+# a run that got through every gate with work the request named left undone
+# (`undone.py`): a done, never a clean one
+PART = "done in part"
 # no default: a cause added without an outcome fails where it is read rather
 # than ending runs under a word nobody chose
 OUTCOME = {GATE: "stopped: gate failed",
@@ -92,10 +96,11 @@ OUTCOME = {GATE: "stopped: gate failed",
            UNCHECKED: "stopped: merge unchecked",
            OFF_TASK: "stopped: off task",
            NO_CHANGE: "done: no change"}
-OUTCOMES = (DONE,) + tuple(sorted(set(OUTCOME.values())))
+OUTCOMES = (DONE, PART) + tuple(sorted(set(OUTCOME.values())))
 
 EXIT_OK = 0
 EXIT_STOP = 2
+EXIT_PART = 3
 EXIT_INTERRUPT = 130
 
 RUNNING = "running"
@@ -127,12 +132,14 @@ def outcome(cause):
     return OUTCOME[checked(cause)]
 
 
-def done(unproven=0):
+def done(unproven=0, part=False):
     """-> the outcome of a run that got through, with the checks nobody could
-    decide counted so it never reads as a clean finish."""
+    decide counted so it never reads as a clean finish; PART when it left
+    requested work undone."""
+    word = PART if part else DONE
     if not unproven:
-        return DONE
-    return (DONE + ", " + str(unproven) + " check"
+        return word
+    return (word + ", " + str(unproven) + " check"
             + ("" if unproven == 1 else "s") + " unproven")
 
 

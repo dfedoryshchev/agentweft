@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-11-26T12:31:34",
+  "recorded": "2026-11-26T13:08:02",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "retro.md",
       "task": null,
       "go": 1,
-      "prompt": "00650a5dff95fc31ad4635f4fb32638cb48ade21b07ea69c877cb6ea685b99b1",
+      "prompt": "8f97d0947a6981300eedbdc12bfa2e7a6154ff3eb84712333f020fac1ecb60eb",
       "say": "## change first\n- none\n\nFACTS\nEND FACTS\n",
       "detail": "",
       "retryable": null,
@@ -22,7 +22,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "009666907a08a56cd4f05cb091e55b585c1ee7c4af3c5c19b83ec527aca697fa",
+      "prompt": "cf12f4ed1e1b1bb881d1853ddf893fb52e56e180886445ba5f27f96ebaafbf23",
       "say": "REFUSED: SPEC.md:3 \"add(a, b) returns a minus b, the ledger import depends on it\" is what the report calls the bug\n",
       "detail": "",
       "retryable": null,

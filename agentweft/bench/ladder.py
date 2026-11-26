@@ -42,7 +42,7 @@ POINTS = (("outcome", "outcome consistent"),
           ("once", "once, for everyone"))
 
 HEAD = re.compile(r"^# \S+ \S+: (.*)$")
-WORD_DONE = re.compile(r"^done(?:, \d+ checks? unproven)?")
+WORD_DONE = re.compile(r"^done(?: in part)?(?:, \d+ checks? unproven)?")
 CAUSE = re.compile(r"^- cause: (.+) at (\S+)$")
 CITE = re.compile(r"[\w./-]+\.\w+:\d+(?:-\d+)?")
 ESCALATED = re.compile(r"the flow's lead did not decide it: (\S+?)(?:\.md)?"

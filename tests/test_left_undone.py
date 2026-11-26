@@ -1,0 +1,335 @@
+"""requested work a run leaves undone ends it `done in part`, exit 3, the
+left items first on the head: a step's own LEFT UNDONE line, or a red test a
+step that writes tests wrote and the tree no longer holds, still red on the
+code as the run leaves it. a test merged into another whose behaviour the run
+delivered, one a WRONG TEST line or a ruling names, and a run that drops
+nothing are not touched."""
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft import runner
+from agentweft.guardrails import snapshot
+from agentweft.orchestrate.decisions import Decision
+from agentweft.providers import cli_provider, fake_provider
+from agentweft.runner import (asking, engine, prompts, resume, state, stops,
+                              summary)
+
+
+class Lazy(object):
+    """the module read on each use, so a run without it fails the tests that
+    need it, each on its own, and not the whole file at collection."""
+
+    def __getattr__(self, name):
+        from agentweft.runner import undone as found
+        return getattr(found, name)
+
+
+undone = Lazy()
+NL = chr(10)
+LEFT = "## left undone"
+PART = "done in part"
+EXIT_PART = 3
+FLOWS = Path(__file__).resolve().parents[1] / "flows"
+RETRO = "retro.md"
+START_TEST = "def test_start():" + NL + "    assert True" + NL
+ADD_BROKEN = "def add(a, b):" + NL + "    return a - b" + NL
+ADD_FIXED = "def add(a, b):" + NL + "    return sum((a, b))" + NL
+NEG_BROKEN = "def neg(a):" + NL + "    return a" + NL
+NEG_FIXED = "def neg(a):" + NL + "    return 0 - a" + NL
+ADD_TEST = (NL + NL + "def test_add():" + NL + "    from calc import add" + NL
+            + "    assert add(1, 2) == 3" + NL)
+NEG_TEST = (NL + NL + "def test_neg():" + NL + "    from sign import neg" + NL
+            + "    assert neg(2) == -2" + NL)
+REQUEST = "1. add(1, 2) returns -1" + NL + "2. neg(2) returns 2"
+ADD_ID = "tests/test_calc.py::test_add"
+NEG_ID = "tests/test_sign.py::test_neg"
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.email=t@t", "-c",
+                    "user.name=t", "-c", "commit.gpgsign=false"] + list(args),
+                   check=True, capture_output=True)
+
+
+def a_place(where, sign="test_sign.py"):
+    (where / "tests").mkdir(parents=True)
+    (where / "conftest.py").write_text("", encoding="utf-8")
+    (where / "calc.py").write_text(ADD_BROKEN, encoding="utf-8")
+    (where / "sign.py").write_text(NEG_BROKEN, encoding="utf-8")
+    for name in ("test_calc.py", sign):
+        (where / "tests" / name).write_text(START_TEST, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    return snapshot.take(where)
+
+
+def write(where, name, extra=""):
+    f = where / "tests" / name
+    f.write_text(START_TEST + extra, encoding="utf-8")
+
+
+class Run(object):
+    def __init__(self, start, produced=None, decided=()):
+        self.start = start
+        self.produced = produced or {}
+        self.task_text = REQUEST
+        self._decided = list(decided)
+
+    def writes_for(self, step):
+        return "tests" if step == "worker.md" else "product"
+
+    def decided(self):
+        return self._decided
+
+
+def lost_after(tmp_path, sign="test_sign.py", produced=None, decided=(),
+               fix_neg=False):
+    start = a_place(tmp_path, sign)
+    run = Run(start, produced, decided)
+    write(tmp_path, "test_calc.py", ADD_TEST)
+    write(tmp_path, sign, NEG_TEST)
+    assert undone.written(run, "worker.md")
+    write(tmp_path, sign)
+    (tmp_path / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
+    if fix_neg:
+        (tmp_path / "sign.py").write_text(NEG_FIXED, encoding="utf-8")
+    return undone.lost(run, runner.config("fix-with-test"))
+
+
+def test_a_red_test_a_step_wrote_and_the_tree_lost_is_left_undone(tmp_path):
+    found = lost_after(tmp_path)
+    assert [(i, step) for i, step, _ in found] == [(NEG_ID, "worker.md")]
+    assert found[0][2].startswith("red")
+
+
+def test_a_lost_test_whose_behaviour_the_run_delivered_is_not_left_undone(
+        tmp_path):
+    assert lost_after(tmp_path, fix_neg=True) == []
+
+
+def test_a_lost_test_a_wrong_test_line_names_is_not_left_undone(tmp_path):
+    said = ("WRONG TEST: " + NEG_ID + NL + "why: the spec says otherwise" + NL
+            + 'spec: TASK.md:1 "neg keeps the sign"' + NL)
+    assert lost_after(tmp_path, produced={"patcher.md": said}) == []
+
+
+def test_a_lost_test_a_ruling_names_is_not_left_undone(tmp_path):
+    ruled = Decision("drop test_neg: issue 2 goes to its own run",
+                     "the operator's answer", None)
+    assert lost_after(tmp_path, decided=[ruled]) == []
+
+
+def test_a_lost_test_in_a_non_ascii_file_is_named(tmp_path):
+    found = lost_after(tmp_path, sign="test_sign_" + chr(0xE4) + ".py")
+    assert [i for i, _, _ in found] == ["tests/test_sign_" + chr(0xE4)
+                                        + ".py::test_neg"]
+
+
+def test_a_test_still_in_the_tree_is_not_lost(tmp_path):
+    start = a_place(tmp_path)
+    run = Run(start)
+    write(tmp_path, "test_sign.py", NEG_TEST)
+    undone.written(run, "worker.md")
+    assert undone.lost(run, runner.config("fix-with-test")) == []
+
+
+def test_a_step_that_writes_no_tests_keeps_none(tmp_path):
+    start = a_place(tmp_path)
+    run = Run(start)
+    write(tmp_path, "test_sign.py", NEG_TEST)
+    assert not undone.written(run, "patcher.md")
+    assert not getattr(run, "written_red", None)
+
+
+def test_with_no_start_snapshot_nothing_is_kept_and_nothing_lost():
+    run = Run(None)
+    assert not undone.written(run, "worker.md")
+    assert undone.lost(run, runner.config("fix-with-test")) == []
+
+
+@pytest.mark.parametrize("said, want", [
+    ('LEFT UNDONE: "neg(2) returns 2" - it needs a run of its own',
+     [("neg(2) returns 2", "patcher.md", "it needs a run of its own", True)]),
+    ('- LEFT UNDONE: "neg(2) returns 2"',
+     [("neg(2) returns 2", "patcher.md", "", True)]),
+    ('LEFT UNDONE: "issue 7" - not in this request',
+     [("issue 7", "patcher.md", "not in this request", False)]),
+    ("LEFT UNDONE: the second issue", [("the second issue", "patcher.md",
+                                        "", False)]),
+    ("LEFT UNDONE: none", []),
+    ("LEFT UNDONE:", []),
+    ("nothing left", []),
+], ids=["quoted, with why", "bulleted", "a quote not in the request",
+        "no quote", "none", "empty", "no line"])
+def test_a_left_undone_line_is_read(said, want):
+    assert undone.typed({"patcher.md": said}, REQUEST) == want
+
+
+def test_the_outcome_of_a_run_that_left_work_undone():
+    assert stops.done(0, True) == "done in part"
+    assert stops.done(2, True) == "done in part, 2 checks unproven"
+    assert summary.outcome(None, (), ["x"]) == PART
+    assert summary.outcome(None, ()) == stops.DONE
+    assert PART in stops.OUTCOMES
+    assert getattr(stops, "EXIT_PART", None) == EXIT_PART
+    from agentweft.runner import front
+    assert getattr(front, "LEFT", None) == LEFT
+
+
+def test_the_bench_reads_done_in_part_off_a_head():
+    from agentweft.bench import ladder
+
+    word, rest = ladder.outcome_of(["# fix-with-test r-1: done in part - x"])
+    assert (word, rest) == ("done in part", " - x")
+    assert ladder.path_of(word) == ladder.DONE
+
+
+def test_the_written_tests_carry_over_a_resume():
+    class Kept(object):
+        state = None
+
+        def save(self):
+            pass
+
+    class Leg(object):
+        pass
+
+    held = {NEG_ID: {"file": "tests/test_sign.py", "step": "worker.md",
+                     "bytes": "eA=="}}
+    first, second = Leg(), Leg()
+    first.kept = second.kept = Kept()
+    first.written_red = held
+    asking.keep_state(first)
+    asking.carry_state(second)
+    assert second.written_red == held
+
+
+def test_written_tests_in_another_form_leave_the_state_unread():
+    class Kept(object):
+        state = {"written_red": {NEG_ID: {"file": 1}}}
+
+    class Leg(object):
+        pass
+
+    leg = Leg()
+    leg.kept = Kept()
+    asking.carry_state(leg)
+    assert "could not be read" in leg.state_unread
+    assert not getattr(leg, "written_red", None)
+
+
+def run_shipped(tmp_path, monkeypatch, worker, again, patcher, fix_neg=False):
+    project = tmp_path / "project"
+    a_place(project)
+    asked = []
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        asked.append(step)
+        goes = asked.count(step)
+        if step == "worker.md" and goes == 1:
+            write(project, "test_calc.py", ADD_TEST)
+            if "test_sign" in worker:
+                write(project, "test_sign.py", NEG_TEST)
+        if step == "worker.md" and goes == 2:
+            write(project, "test_sign.py")
+        if step == "patcher.md":
+            (project / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
+            if fix_neg:
+                (project / "sign.py").write_text(NEG_FIXED, encoding="utf-8")
+        if step == RETRO:
+            return fake_provider.NOTHING_TO_KEEP, False
+        if step == "worker.md":
+            return (worker if goes == 1 else again), False
+        return {"patcher.md": patcher}.get(step, ""), False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.setattr(cli_provider.CliProvider, "version",
+                        lambda self: cli_provider.FLOOR)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(FLOWS)])
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs" / "journal.md")
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "fix-with-test", "--force", "--flows", str(FLOWS),
+        "--workdir", "project", "--task", REQUEST])
+    code = engine.main()
+    folder = next(p for p in (tmp_path / "runs").iterdir()
+                  if (p / "steps.jsonl").exists())
+    head = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)
+    journal = (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
+    return asked, code, head, journal
+
+
+# the first go names its two test files in prose the gate refuses; the
+# second keeps the first test and puts the other file back, as the record of
+# a five-issue request did after the same refusal
+PROSE = "FAILS: assert -1 == 3" + NL + ("TEST: tests/test_calc.py and"
+                                        " tests/test_sign.py") + NL
+ONE = "FAILS: assert -1 == 3" + NL + "TEST: " + ADD_ID + NL
+PATCHED = "TEST: " + ADD_ID + NL + "fixed add"
+
+
+def test_a_red_test_dropped_after_a_refusal_ends_the_run_done_in_part(
+        tmp_path, monkeypatch):
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch, PROSE,
+                                             ONE, PATCHED)
+    assert asked == ["worker.md", "worker.md", "patcher.md", RETRO]
+    assert code == EXIT_PART
+    assert ": done in part" in head[0]
+    first = head.index(LEFT)
+    assert first < head.index("## the one decision")
+    assert head[first + 1].startswith("- " + NEG_ID + " - a test worker.md"
+                                      " wrote is gone from the tree and is"
+                                      " red")
+    assert "  ok, done in part  " in journal
+
+
+def test_a_dropped_test_whose_behaviour_was_delivered_ends_the_run_done(
+        tmp_path, monkeypatch):
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch, PROSE,
+                                             ONE, PATCHED, fix_neg=True)
+    assert code == stops.EXIT_OK
+    assert head[0].endswith(": done")
+    assert LEFT not in head
+
+
+def test_a_step_that_says_it_left_requested_work_ends_the_run_done_in_part(
+        tmp_path, monkeypatch):
+    said = PATCHED + NL + 'LEFT UNDONE: "neg(2) returns 2" - its own run'
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch, ONE, ONE,
+                                             said)
+    assert code == EXIT_PART
+    assert ": done in part" in head[0]
+    assert head[head.index(LEFT) + 1] == (
+        '- "neg(2) returns 2" - patcher.md left it undone: its own run')
+
+
+def test_a_run_that_left_nothing_undone_ends_done(tmp_path, monkeypatch):
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch, ONE, ONE,
+                                             PATCHED)
+    assert asked == ["worker.md", "patcher.md", RETRO]
+    assert code == stops.EXIT_OK
+    assert LEFT not in head
+    assert "  ok  " in journal
+
+
+def test_the_fix_flow_says_it_fixes_what_the_request_names():
+    said = (FLOWS / "fix-with-test" / "instructions.md").read_text(
+        encoding="utf-8")
+    assert "one bug" not in said
+    assert "what the request names" in said
+    for role in ("worker.md", "patcher.md"):
+        assert "LEFT UNDONE:" in (FLOWS / "fix-with-test" / role).read_text(
+            encoding="utf-8")
+
+
+def test_the_retro_files_requested_work_left_undone_as_critical():
+    said = (Path(__file__).resolve().parents[1] / "agentweft" / "skills"
+            / "retro" / "SKILL.md").read_text(encoding="utf-8")
+    assert "left undone" in said and "`critical`" in said

@@ -117,7 +117,9 @@ the same cause and why go on the step's line in `steps.jsonl` and into
 written, and `rollup.py` refuses one it finds.
 
 `run.py` exits 0 when the run finished, was not due or a step declined with a
-cite, 1 when it could not start, 2 when it stopped, and 130 on an interrupt.
+cite, 1 when it could not start, 2 when it stopped, 3 when it finished with
+work the request named left undone (`done in part`, below), and 130 on an
+interrupt.
 
 what it prints is UTF-8 when piped to a file or a program, whatever the
 locale, unless `PYTHONIOENCODING` says otherwise. on a terminal a character
@@ -130,8 +132,26 @@ is for counting: `outcome` in `runs/<run-id>/manifest.json` (null while the
 run is going), the first words after the run id in `handoff.md`'s heading, and
 so the console's end line too. a run that got through is `done`, or `done, 1
 check unproven` / `done, <n> checks unproven` when a judge said it could not
-decide some checks (`docs/gates.md`, verdict). a stop is the one outcome its
-cause maps to:
+decide some checks (`docs/gates.md`, verdict). a run that got through with
+work the request named left undone is `done in part` (the same count after
+it), its journal line `ok, done in part`, and its head lists each item first,
+under `## left undone`, before the one decision. two things put an item
+there:
+
+- a step's own line, `LEFT UNDONE: "<the request's words>" - <why>`, on the
+  newest answer of any step; its quote is looked for in the request, and one
+  not found is listed with `(its quote is not in the request)`, never dropped.
+- with no step saying anything, a test a step that writes tests added that
+  the tree no longer holds at the end: it is run once, with its file as that
+  step left it, on a checkout of the start commit holding the place as the
+  run leaves it, and listed when it does not pass there (red, an error, or it
+  could not run). one that passes tested something the run delivered (a
+  duplicate merged into another test), and one a `WRONG TEST` line or a
+  ruling in decisions.md names went by a route; neither is listed. the tests
+  each step added are carried over a resume with the rest of the run's state.
+
+the retro files each item as a `critical` nice-to-do. a stop is the one
+outcome its cause maps to:
 
 | cause | outcome |
 |---|---|

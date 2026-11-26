@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-11-26T12:31:36",
+  "recorded": "2026-11-26T13:08:04",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "665894b033c7e4ff1fa4ecda2fd5813b338bbccf7ae48f656602e85a250d33b8",
+      "prompt": "0165cf03c3c3e8dd1e33c8c40bb505c594ca299cecbcaf44467dab73dae162ee",
       "say": "TEST: tests/test_report.py\n\ncalc.py: add returned a - b, it returns a + b now\n",
       "detail": "",
       "retryable": null,
@@ -26,7 +26,7 @@
       "step": "retro.md",
       "task": null,
       "go": 1,
-      "prompt": "1f16ef455b5edb85e85dc45b13b5ec32b20826d350383eeef2eadd9fa5d75a41",
+      "prompt": "4b2010694e43f5e3ac10140d1205e51e5642c161585a344742026218f4c62189",
       "say": "## change first\n- none\n\nFACTS\nEND FACTS\n",
       "detail": "",
       "retryable": null,
@@ -41,7 +41,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "31eaf47e0b52b8677a24ed6803c66b539735a5e8b3d45720da1ba3acde1e5a84",
+      "prompt": "3fce298a60750f0ee653aedbd8acaec02b79bd835cff7fc642914b9fbcda19c1",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_report.py\n",
       "detail": "",
       "retryable": null,

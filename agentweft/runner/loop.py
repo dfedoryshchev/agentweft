@@ -21,9 +21,10 @@ from . import stops
 from . import summary
 from . import trace
 from . import worktrees
-from . import wouldpass, wrongtest
+from . import undone, wouldpass, wrongtest
 from .asking import (RUNNER, asked_file, assumed_answer, finding_pass,
-                     findings, goes_on, lead_decides, lead_parks, lead_pass,
+                     findings, goes_on, keep_state, lead_decides, lead_parks,
+                     lead_pass,
                      rides, sibling_proved, sibling_unfixed, test_writer,
                      to_lead, worked_then_asked)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
@@ -128,15 +129,25 @@ def go(leg):
 
     def leave(stopped=None, needs=None, signed=()):
         """write the run's handoff.md from what the runner knows, and hand
-        back (its path, its lines)."""
+        back (its path, its lines). a run that got through is read for the
+        requested work it left undone (`undone.items`), kept on
+        `run.left_undone` for its exit code."""
         lap.to("handoff")
         # a warm call still in flight is ended, and charged, before anything
         # is written down
         warm.stop_all()
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
+        part = []
+        if not stopped:
+            began = time.monotonic()
+            part = undone.items(run, fm)
+            run.left_undone = part
+            if getattr(run, "lost_ran", False) and trail.closed:
+                trail.timed("left-undone", trail.closed[-1][0].step,
+                            since(began), not part, began=began)
         record.ended(summary.outcome(stopped, summary.unproven(
-            list(earlier) + ran)))
+            list(earlier) + ran), part))
         record.data[chain.FIELD] = trail.head()
         record.save(run.budget)
         began = time.monotonic()
@@ -197,7 +208,8 @@ def go(leg):
                               sized=sized_said,
                               unwired=unwired_lines(run),
                               goal=getattr(run, "goal", None),
-                              stale=getattr(run, "stale", None) or ())
+                              stale=getattr(run, "stale", None) or (),
+                              part=part)
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
             went = len(trail.closed)
@@ -692,6 +704,8 @@ def go(leg):
             lap.to("after")
             entry.gates = out.meta.get("gates", [])
             entry.ungated = out.meta.get("ungated")
+            if undone.written(run, step):
+                keep_state(run)
             entry.conformance = out.meta.pop("conformance", None)
             entry.past_end = out.meta.pop("past_end", None)
             spec_asks = out.meta.pop("spec_ruling", None)

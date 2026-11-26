@@ -1,0 +1,168 @@
+"""requested work a run leaves undone, so a run that got through every gate
+does not end `done` on part of what it was asked.
+
+two things say it. a step's own line, `LEFT UNDONE: "<the request's words>"
+- <why>`, read from the newest answer of every step: the step says it will
+not do that part, whether or not its quote is found in the request (the quote
+found or not is said beside it). and, with no step having to say anything, a
+red test the run wrote and then lost: every test a step that writes tests
+added (`snapshot.new_test_ids`) is kept with its file's bytes as that step
+left it (`written`); at the end each one the tree no longer holds is run once,
+its file as written laid over a checkout of the start commit holding the
+place as the run leaves it (`lost`). one that passes there tested something
+the run delivered (a duplicate merged into another test, a rename); one that
+does not, or cannot be run, is work the run dropped. a test a WRONG TEST
+line or a ruling on record names is not dropped: it went by a route.
+
+either makes the outcome `done in part` (`stops.PART`), the left items listed
+first on the head, and the exit `stops.EXIT_PART`.
+"""
+import base64
+import re
+
+from agentweft.guardrails import redorder, snapshot, worktree
+from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
+
+from . import wrongtest
+
+KEY = "LEFT UNDONE:"
+LINE = re.compile(r"^\W*LEFT UNDONE:\s*(.*)$", re.M)
+QUOTE = re.compile(r'^"([^"]+)"\s*(?:[-,;:]\s*)?(.*)$')
+NOTHING = ("none", "nothing", "-", "n/a")
+
+
+def written(run, step):
+    """keep each test `step` added that the run has not kept yet, with its
+    file's bytes as the step left it, when the step writes tests. -> whether
+    one was kept. nothing for a run with no start to compare with."""
+    start = getattr(run, "start", None)
+    writes = getattr(run, "writes_for", None)
+    if start is None or not getattr(start, "hashed", False) \
+            or not callable(writes) or writes(step) != "tests":
+        return False
+    held = run.__dict__.setdefault("written_red", {})
+    changes = start.test_changes()
+    files = dict((start.from_place(rel), now) for rel, now in changes)
+    added = False
+    for i in start.new_test_ids(changes):
+        path = i.partition("::")[0]
+        if i not in held and path in files:
+            held[i] = {"file": path, "step": step,
+                       "bytes": base64.b64encode(files[path]).decode("ascii")}
+            added = True
+    return added
+
+
+def typed(produced, request):
+    """-> [(what, step, why, found)] for each LEFT UNDONE line of the newest
+    answer of every step: `found` is whether its quote is in the request."""
+    out = []
+    for step, said in (produced or {}).items():
+        for m in LINE.finditer(said or ""):
+            rest = m.group(1).strip()
+            if not rest or rest.lower().rstrip(".") in NOTHING:
+                continue
+            q = QUOTE.match(rest)
+            what, why = (q.group(1), q.group(2).strip()) if q else (rest, "")
+            found = bool(q) and _flat(what) in _flat(request)
+            out.append((what, step, why, found))
+    return out
+
+
+def lost(run, fm, timeout=120):
+    """-> [(test id, the step that wrote it, what it did now)] for each test
+    a step that writes tests added, that the tree no longer holds, that no
+    WRONG TEST line or ruling names, and that does not pass on the code as
+    the run leaves it."""
+    start = getattr(run, "start", None)
+    held = getattr(run, "written_red", None) or {}
+    if not held or start is None or not start.hashed:
+        return []
+    gone = [i for i in held if not there_now(start, i)
+            and not routed(run, i)]
+    if not gone:
+        return []
+    cmd = redorder.test_command(fm)
+    if not cmd or not start.start:
+        why = "not run: " + ("the flow names no command that runs one test"
+                             if not cmd else "no start commit to set the end"
+                             " out on")
+        return [(i, held[i]["step"], why) for i in gone]
+    runner = RedFirstGate(command=cmd, timeout=timeout)
+    out = []
+    run.lost_ran = True
+    try:
+        with worktree.temporary(start.root, start.start) as tree:
+            start.lay_out(tree, as_left(start))
+            there = start.place_in(tree)
+            for i in gone:
+                f = there / held[i]["file"]
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_bytes(base64.b64decode(held[i]["bytes"]))
+                did, kind = runner.one(cmd, i, there)
+                if did != "green":
+                    out.append((i, held[i]["step"],
+                                did + (" (" + kind + ")" if kind else "")))
+    except ValueError as e:
+        return [(i, held[i]["step"], "not run: " + str(e)) for i in gone]
+    return out
+
+
+def there_now(start, test):
+    """whether the place still holds `test`, an id or a file run whole."""
+    path, _, name = test.partition("::")
+    f = start.place / path
+    if not f.is_file():
+        return False
+    if not name:
+        return True
+    found = snapshot.test_ids(f.read_bytes(), path)
+    return bool(found) and test in found
+
+
+def as_left(start):
+    """-> [(path from the top of the repo, bytes)] of every test and product
+    file the run changed, as it is now."""
+    out = list(start.test_changes())
+    for name in start.product_changed():
+        f = start.place / name
+        if f.is_file():
+            out.append(((start.place / name).relative_to(start.root)
+                        .as_posix(), f.read_bytes()))
+    return out
+
+
+def routed(run, test):
+    """whether a WRONG TEST line of any answer of the run, or a ruling on
+    record, names `test`: it was replaced by a route, not dropped."""
+    for said in (getattr(run, "produced", None) or {}).values():
+        if any(wrongtest.same_test(name, test)
+               for name, _, _ in wrongtest.claims(said or "")):
+            return True
+    name = test.partition("::")[2].split("[")[0]
+    decided = run.decided() if hasattr(run, "decided") else []
+    for d in decided:
+        why = d.why if isinstance(d.why, str) else "\n".join(d.why or ())
+        said = (d.decided or "") + "\n" + why
+        if test in said or (name and re.search(
+                r"\b" + re.escape(name) + r"\b", said)):
+            return True
+    return False
+
+
+def items(run, fm):
+    """-> the head's lines for the work the run left undone, [] for none."""
+    out = []
+    for what, step, why, found in typed(getattr(run, "produced", None),
+                                        getattr(run, "task_text", "") or ""):
+        out.append('"' + what + '" - ' + step + " left it undone"
+                   + (": " + why if why else "")
+                   + ("" if found else " (its quote is not in the request)"))
+    for i, step, did in lost(run, fm):
+        out.append(i + " - a test " + step + " wrote is gone from the tree"
+                   " and is " + did + " on the code as the run leaves it")
+    return out
+
+
+def _flat(text):
+    return " ".join((text or "").replace("`", "").lower().split())

@@ -184,7 +184,9 @@ def remember(flow, run, run_id, ended, saved=None):
 
 def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
            origin=None, signed=(), ticks=None):
-    """the end of a run that got through every step. -> the exit code.
+    """the end of a run that got through every step. -> the exit code:
+    `stops.EXIT_PART` when it left requested work undone (`leave` keeps it
+    on `run.left_undone`), else `stops.EXIT_OK`.
 
     what is saved and printed is the last step's answer without its HANDOFF
     block: the block is on the step's line and in handoff.md, which `leave`
@@ -246,6 +248,7 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     # rather than a second one after an `ok`.
     # code-review runs per diff, several times an hour. it drowns the weekly
     # rollup and none of it is interesting a day later.
+    part = getattr(run, "left_undone", None)
     if fm.get("journal", True):
         status = "ok"
         if pick_up:
@@ -254,8 +257,10 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
             status = "ok, " + str(len(broken)) + " promise(s) broken"
         if skipped:
             status = status + ", " + str(len(skipped)) + " promise(s) not checked"
+        if part:
+            status = status + ", " + stops.PART
         journal(fm["name"], status, started, run=run_id, saved=path.name,
                 spend=run.budget.summary(), origin=origin,
                 handoff=run_id + "/" + summary.FILE, ticks=ticks)
     show(note)
-    return stops.EXIT_OK
+    return stops.EXIT_PART if part else stops.EXIT_OK

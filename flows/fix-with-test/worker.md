@@ -14,6 +14,11 @@ write the minimum that fails for the reason the report gives, and nothing
 more: the other cases the fix will reach are written after it is green, by
 the step that makes it green, once nothing has stopped the run. take what the
 test expects from the report or the spec, never from what the code gives back.
+when the report names several defects, each gets a failing test of its own,
+and every file they are in goes on the TEST line. a part of the report you
+leave undone is a line of its own, and the run ends done in part on it:
+
+    LEFT UNDONE: "<the report's words>" - <why>
 
 before you write it, find every place the report's symptom can come from:
 follow the input from where the product reads it to where the symptom shows

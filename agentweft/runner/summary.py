@@ -615,12 +615,13 @@ def unproven(passes):
     return out
 
 
-def outcome(stopped, unsure=()):
-    """-> the run's one outcome (`stops.OUTCOMES`, or `done` with the count
-    of checks nobody could decide)."""
+def outcome(stopped, unsure=(), part=()):
+    """-> the run's one outcome (`stops.OUTCOMES`, or `done` / `done in
+    part` with the count of checks nobody could decide). `part` is the work
+    the run left undone (`undone.items`)."""
     if stopped:
         return stops.outcome(stopped["cause"])
-    return stops.done(len(unsure))
+    return stops.done(len(unsure), bool(part))
 
 
 def redo_why(said):
@@ -1592,10 +1593,10 @@ def without_reasons(text):
     return "\n".join(out)
 
 
-def ended(stopped, unsure=()):
+def ended(stopped, unsure=(), part=()):
     """-> the words after the run id: the outcome first, then for a stop
     where and why."""
-    out = outcome(stopped, unsure)
+    out = outcome(stopped, unsure, part)
     if not stopped:
         return out
     why = stopped.get("why") or ""
@@ -2189,7 +2190,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           found="", order="", left=None, suite=(), chained=None,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
-          told=(), police=(), sized=(), unwired=(), goal=None, stale=()):
+          told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
+          part=()):
     """-> the lines of handoff.md.
 
     `passes` is this run's passes in order and `before` the ones of the run
@@ -2225,7 +2227,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     def or class the run added that nothing in the product calls
     (`gating.unwired_lines`), printed under "changed". `stale` is each spec
     line the lead found out of date (`asking.finding_pass`), a question on
-    the head the run did not wait on.
+    the head the run did not wait on. `part` is the requested work a run
+    that got through left undone (`undone.items`), listed first.
     """
     every = list(before) + list(passes)
     blocks = [(p["role"], p["block"]) for p in every]
@@ -2233,7 +2236,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     dug = investigate.sections(found)
     first_line = (task or "").strip().split("\n")[0] if task else ""
     unsure = unproven(every)
-    out = ["# " + flow_name + " " + run_id + ": " + ended(stopped, unsure)]
+    out = ["# " + flow_name + " " + run_id + ": "
+           + ended(stopped, unsure, part)]
     head = headed(every)
     if head and head["block"]["did"] and not stopped:
         out[0] = out[0] + " - " + head["block"]["did"][0]
@@ -2380,7 +2384,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                  lead=not stop), stop=stop,
                       led=lead_own_decisions(decided, every, run_id),
                       spread=spread_lines(gates), stale=stale,
-                      broken=conventions_broken(every))
+                      broken=conventions_broken(every), part=part)
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))

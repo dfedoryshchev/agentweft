@@ -663,8 +663,11 @@ def gaps(found, spec_changed=(), lead=True):
     return out
 
 
+LEFT = "## left undone"
+
+
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
-         spread=(), stale=(), broken=()):
+         spread=(), stale=(), broken=(), part=()):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, cut until it fits BUDGET. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
@@ -677,14 +680,20 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     found out of date (`stale_lines`), `broken` the facts whose last check
     read broken (`broken_lines`). the head is
     cut too, last, when cutting the lists is not enough: a long task line or
-    stop reason is in full in the record below. the suite line and the
-    decisions are never cut, so a view that cannot fit them runs over."""
+    stop reason is in full in the record below. `part` is the requested work
+    a run that got through left undone, listed whole before anything else.
+    the suite line, the work left undone and the decisions are never cut, so
+    a view that cannot fit them runs over."""
     out = []
     for most, width, cut in [step + (False,) for step in STEPS] + [
             step + (True,) for step in STEPS]:
         out = [_cut(l, width) if not l.startswith(SUITE) else l
                for l in head] if cut else list(head)
         out.append("")
+        if part:
+            out.append(LEFT)
+            out.extend("- " + item for item in part)
+            out.append("")
         out.extend(_decision(found, most, width, stop, led, spread, stale,
                              broken))
         out.append("")

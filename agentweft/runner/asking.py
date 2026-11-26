@@ -777,9 +777,10 @@ def keep_state(run):
     on: the marks waiting on or shown by a sibling test (`run.adjacent`),
     the marks not shown broken (`run.not_broken`), the ASSUMED items that
     answered a step (`run.assumed_led`), the findings put to the lead
-    (`run.found`), the questions a consult was asked on (`run.consulted`)
-    and the spec lines the lead found out of date (`run.stale`). nothing is
-    written for a run that holds none."""
+    (`run.found`), the questions a consult was asked on (`run.consulted`),
+    the spec lines the lead found out of date (`run.stale`) and the tests a
+    step that writes tests added (`run.written_red`, `undone.written`).
+    nothing is written for a run that holds none."""
     kept = getattr(run, "kept", None)
     if kept is None or not hasattr(kept, "state"):
         return
@@ -795,6 +796,9 @@ def keep_state(run):
     stale = getattr(run, "stale", None)
     if stale:
         state["stale"] = [dict(s) for s in stale]
+    written = getattr(run, "written_red", None)
+    if written:
+        state["written_red"] = dict((i, dict(w)) for i, w in written.items())
     kept.state = state
     kept.save()
 
@@ -829,6 +833,12 @@ def carry_state(run):
                                             ("at", "line", "proposed"))
                 for s in stale):
             raise ValueError("its stale lines are not in the form written")
+        written = state.get("written_red") or {}
+        if not isinstance(written, dict) or not all(
+                isinstance(w, dict) and all(isinstance(w.get(k), str) for k in
+                                            ("file", "step", "bytes"))
+                for w in written.values()):
+            raise ValueError("its written tests are not in the form written")
     except ValueError as e:
         run.state_unread = ("the marks the run picked up held could not be"
                             " read (" + str(e) + ")")
@@ -841,6 +851,8 @@ def carry_state(run):
     run.consulted = set(held["consulted"])
     if stale:
         run.stale = [dict(s) for s in stale]
+    if written:
+        run.written_red = dict((i, dict(w)) for i, w in written.items())
 
 
 def sibling_named(output):

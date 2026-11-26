@@ -1,3 +1,3 @@
 # instructions - fix with test
 
-fixes one bug, a failing test first.
+fixes what the request names, a failing test first for each.
