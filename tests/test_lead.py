@@ -343,14 +343,13 @@ def test_a_conflict_never_goes_to_the_lead(tmp_path, monkeypatch):
         encoding="utf-8")
 
 
-def test_fix_with_test_asks_its_lead_and_a_lead_with_no_answer_parks(
+def test_fix_with_test_names_no_lead_so_its_question_parks_with_no_call(
         tmp_path, monkeypatch):
     answers = {"worker.md": [NEEDS]}
     asked, _, code, folder, _ = run_it(tmp_path, monkeypatch,
                                        "fix-with-test", answers, {},
                                        task="mul is missing from calc")
-    assert asked[:2] == ["worker.md", "architect.md"]
-    assert "worker.md" not in asked[2:]
+    assert asked == ["worker.md"]
     assert code == stops.EXIT_STOP
     assert (folder / "question.md").read_text(
         encoding="utf-8").startswith("NEEDS: should mul round")
@@ -358,7 +357,7 @@ def test_fix_with_test_asks_its_lead_and_a_lead_with_no_answer_parks(
 
 def test_the_shipped_flows_name_their_lead():
     assert config("build-feature").get("lead") == "planner"
-    assert config("fix-with-test").get("lead") == "architect"
+    assert config("fix-with-test").get("lead") == "none"
 
 
 def base(**more):

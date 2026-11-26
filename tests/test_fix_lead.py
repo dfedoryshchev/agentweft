@@ -1,5 +1,7 @@
-"""fix-with-test names a lead that is no step of its route: the architect
-role, called only when a step asks.
+"""fix-with-test ships with no lead: a question its steps cannot go on
+without parks for the operator. a copy of the flow that names `lead:
+architect` gets a lead that is no step of its route, called only when a step
+asks.
 
 a question a step cannot go on without goes to it before the operator, the
 way build-feature's planner takes one. it raises no question of its own, it
@@ -8,11 +10,14 @@ a call: a CONFLICT line, a question that names a test the run started with,
 a typed SPLIT beside it.
 """
 import json
+import shutil
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec
-from agentweft.runner import stops
+from agentweft.runner import engine, stops
 from agentweft.runner.config import config
 
 from test_lead import FLOWS, NL, run_it
@@ -48,6 +53,21 @@ CONFLICT = ('CONFLICT: TASK.md:3 "mul(a, b) returns a times b"' + NL
             + "request: mul should add" + NL)
 
 
+@pytest.fixture
+def led(tmp_path, monkeypatch):
+    """a copy of the shipped flows whose fix-with-test names `lead:
+    architect`, the runs below read."""
+    flows = tmp_path / "flows-led"
+    shutil.copytree(FLOWS, flows)
+    yml = flows / "fix-with-test" / "flow.yaml"
+    text = yml.read_text(encoding="utf-8")
+    assert "lead: none" in text
+    yml.write_text(text.replace("lead: none", "lead: architect"),
+                   encoding="utf-8")
+    monkeypatch.setitem(run_it.__globals__, "FLOWS", flows)
+    return flows
+
+
 def fix(tmp_path, monkeypatch, answers, writes=None, task=BUG, start=()):
     return run_it(tmp_path, monkeypatch, "fix-with-test", answers,
                   writes or {}, task=task, start=start)
@@ -58,14 +78,50 @@ def steps_of(folder):
         folder / "steps.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-def test_the_shipped_fix_flow_names_the_architect_as_its_lead():
-    assert config("fix-with-test").get("lead") == "architect"
+def test_the_shipped_fix_flow_names_no_lead():
+    assert config("fix-with-test").get("lead") == "none"
     assert spec.lead_of(config("fix-with-test").raw) is None
-    assert spec.off_lead(config("fix-with-test").raw) == LEAD
+    assert spec.off_lead(config("fix-with-test").raw) is None
+
+
+def test_the_shipped_fix_flow_parks_a_question_with_no_lead_call(tmp_path,
+                                                                 monkeypatch):
+    asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
+        "worker.md": [NO_RED_ASKS], LEAD: [CLOSE]})
+    assert asked == ["worker.md"]
+    assert code == stops.EXIT_STOP
+    assert LEAD not in [s for s, _ in steps_of(folder)]
+
+
+def test_you_decide_to_a_park_of_the_shipped_fix_flow_keeps_the_park(
+        tmp_path, monkeypatch, capsys):
+    """the operator hands the call back, and the flow names no lead to take
+    it: the run keeps waiting, no leg starts, and it says why."""
+    asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
+        "worker.md": [NO_RED_ASKS], LEAD: [CLOSE]})
+    assert code == stops.EXIT_STOP
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "fix-with-test", "--force", "--flows", str(FLOWS),
+        "--resume", folder.name, "--answer", "you decide"])
+    assert engine.main() == stops.EXIT_STOP
+    assert asked == ["worker.md"]
+    assert "this flow names no lead to decide it, so the answer you decide" \
+        " decides nothing and the run stays parked" in capsys.readouterr().out
+    assert [p for p in (tmp_path / "runs").iterdir() if p.is_dir()] == [
+        folder]
+
+
+def test_a_copy_naming_the_architect_has_it_as_its_lead(led):
+    from agentweft.flow import reader
+    raw = spec.load(reader.read((led / "fix-with-test" / "flow.yaml")
+                                .read_text(encoding="utf-8"))).raw
+    assert spec.lead_of(raw) is None
+    assert spec.off_lead(raw) == LEAD
 
 
 def test_the_lead_decides_a_no_red_question_and_the_run_ends_in_one_leg(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, led):
     asked, sent, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS, NOTHING_TO_TEST], LEAD: [CLOSE]})
     assert asked[:3] == ["worker.md", LEAD, "worker.md"]
@@ -79,7 +135,8 @@ def test_the_lead_decides_a_no_red_question_and_the_run_ends_in_one_leg(
 
 
 def test_the_lead_is_handed_the_request_and_where_the_spec_is(tmp_path,
-                                                             monkeypatch):
+                                                             monkeypatch,
+                                                             led):
     asked, sent, _, _, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS, NOTHING_TO_TEST], LEAD: [CLOSE]})
     prompt = sent[asked.index(LEAD)]
@@ -91,7 +148,8 @@ def test_the_lead_is_handed_the_request_and_where_the_spec_is(tmp_path,
 
 
 def test_a_question_the_lead_escalates_waits_for_the_operator(tmp_path,
-                                                              monkeypatch):
+                                                              monkeypatch,
+                                                              led):
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS], LEAD: [ESCALATE]})
     assert asked[:2] == ["worker.md", LEAD]
@@ -104,7 +162,8 @@ def test_a_question_the_lead_escalates_waits_for_the_operator(tmp_path,
 
 
 def test_a_lead_answer_in_no_taught_form_waits_for_the_operator(tmp_path,
-                                                                monkeypatch):
+                                                                monkeypatch,
+                                                                led):
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS], LEAD: ["close it, i think" + NL]})
     assert code == stops.EXIT_STOP
@@ -113,7 +172,8 @@ def test_a_lead_answer_in_no_taught_form_waits_for_the_operator(tmp_path,
         folder / "question.md").read_text(encoding="utf-8")
 
 
-def test_an_empty_lead_answer_waits_for_the_operator(tmp_path, monkeypatch):
+def test_an_empty_lead_answer_waits_for_the_operator(tmp_path, monkeypatch,
+                                                     led):
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS], LEAD: [""]})
     assert code == stops.EXIT_STOP
@@ -121,7 +181,7 @@ def test_an_empty_lead_answer_waits_for_the_operator(tmp_path, monkeypatch):
     assert (folder / "question.md").exists()
 
 
-def test_a_lead_that_changes_a_file_is_not_held(tmp_path, monkeypatch):
+def test_a_lead_that_changes_a_file_is_not_held(tmp_path, monkeypatch, led):
     asked, _, code, folder, project = fix(
         tmp_path, monkeypatch, {"worker.md": [NO_RED_ASKS], LEAD: [CLOSE]},
         writes={LEAD: [("calc.py", "def add(a, b):" + NL + "    return 3" + NL)]})
@@ -132,7 +192,8 @@ def test_a_lead_that_changes_a_file_is_not_held(tmp_path, monkeypatch):
 
 
 def test_a_question_naming_a_start_test_never_costs_a_lead_call(tmp_path,
-                                                                monkeypatch):
+                                                                monkeypatch,
+                                                                led):
     asked, _, code, folder, _ = fix(
         tmp_path, monkeypatch, {"worker.md": [ON_A_START_TEST]},
         start=[("tests/test_old.py", OLD_TEST)])
@@ -142,7 +203,7 @@ def test_a_question_naming_a_start_test_never_costs_a_lead_call(tmp_path,
         folder / "question.md").read_text(encoding="utf-8")
 
 
-def test_a_conflict_never_reaches_the_lead(tmp_path, monkeypatch):
+def test_a_conflict_never_reaches_the_lead(tmp_path, monkeypatch, led):
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [CONFLICT]}, task="mul should add")
     assert LEAD not in asked
@@ -151,23 +212,11 @@ def test_a_conflict_never_reaches_the_lead(tmp_path, monkeypatch):
         encoding="utf-8").split(NL)[0]
 
 
-def test_a_copy_of_the_flow_with_no_lead_parks_at_once(tmp_path,
-                                                       monkeypatch):
-    import shutil
-
+def test_the_led_copy_is_the_flow_the_runs_read(tmp_path, monkeypatch, led):
     from agentweft.runner import prompts
 
-    flows = tmp_path / "flows-none"
-    shutil.copytree(FLOWS / "fix-with-test", flows / "fix-with-test")
-    yml = flows / "fix-with-test" / "flow.yaml"
-    yml.write_text(yml.read_text(encoding="utf-8").replace(
-        "lead: architect", "lead: none"), encoding="utf-8")
-    monkeypatch.setitem(run_it.__globals__, "FLOWS", flows)
-    asked, _, code, _, _ = fix(tmp_path, monkeypatch, {
-        "worker.md": [NO_RED_ASKS], LEAD: [CLOSE]})
-    assert prompts.FLOW_ROOT == [str(flows)]
-    assert asked == ["worker.md"]
-    assert code == stops.EXIT_STOP
+    fix(tmp_path, monkeypatch, {"worker.md": [NO_RED_ASKS], LEAD: [CLOSE]})
+    assert prompts.FLOW_ROOT == [str(led)]
 
 
 def flow(**more):

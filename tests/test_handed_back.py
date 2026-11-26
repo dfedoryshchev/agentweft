@@ -200,7 +200,7 @@ def test_a_golden_of_a_flow_with_no_lead_shows_no_hand_back():
     golden = Path(__file__).resolve().parent / "golden"
     assert YOU_DECIDE.replace('"', '\\"') not in (
         golden / "code-review" / "ruling.json").read_text(encoding="utf-8")
-    assert YOU_DECIDE.replace('"', '\\"') in (
+    assert YOU_DECIDE.replace('"', '\\"') not in (
         golden / "fix-with-test" / "ruling-resume.json").read_text(
             encoding="utf-8")
     assert YOU_DECIDE.replace('"', '\\"') in (
