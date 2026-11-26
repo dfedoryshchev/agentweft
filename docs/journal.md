@@ -464,10 +464,12 @@ and `continued`
     question asked late.
   - `caught-test-gap`: a reviewer whose routed case passed on the code and
     was shown red on the start commit by the test writer's red-test gate. the
-    reviewer's own line was written before that, so the test writer's line
-    keeps it on its `case` (`"won": "caught-test-gap"`, or `caught` when the
-    case failed on the code), and the handoff and the retro read the
-    reviewer's pass by it.
+    test writer's line keeps it on its `case` (`"won": "caught-test-gap"`, or
+    `caught` when the case failed on the code), and the reviewer's own line
+    is held back until that line is written and then says the same; a run
+    that ends before the case is held writes the reviewer's line as it was.
+    the handoff and the retro read the reviewer's pass by it, and read an
+    older record's reviewer line off the test writer's `case`.
   - `found`, `maintained`, `held`: the pass named an adjacent defect or a
     question nothing settles; the retro wrote or refused facts or tickets; a
     start-tests, command or project gate ran green on it.
@@ -1478,14 +1480,18 @@ or `WOULD PASS: none`. under a verdict that lets the work through, the line
 goes to the nearest step before the reviewer with that role, the one that
 wrote the tests, at the very end of its prompt, and its red-test gate shows
 the new case red on the start commit before the work walks on. the reviewer's
-line in `steps.jsonl` is `routed`, not a redo, with `to` naming that step,
-and `won: none`: naming a case catches nothing yet. the test writer's line
+line in `steps.jsonl` is `routed`, not a redo, with `to` naming that step;
+it is written once the test writer's line that holds the case is, and its
+`won` is that case's (below), or what it was when the run ends before the
+case is held. the test writer's line
 that ends the case keeps `case` (the reviewer's `seq` and `step`, and `red`:
 true when a suite gate of the step that wrote the code failed with the case
 in and the new tests, run on their own with the flow's pytest, failed too;
 false when the suite passed or they did not fail, a file that does not
 collect among them; null when they could not run on their own, as tests in
-another language), and `won`, what the reviewer's pass bought: `caught`
+another language; `suite`, how the suite of the step that wrote the code
+ran once the case was in, `ok` and what each gate said, when it ran), and
+`won`, what the reviewer's pass bought: `caught`
 when `red` is true, `caught-test-gap` when it is false and the test writer's
 red-test gate showed the case red on the start commit, absent otherwise. the
 handoff and the retro read the reviewer's pass by it. the steps after

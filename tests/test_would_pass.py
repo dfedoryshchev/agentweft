@@ -108,7 +108,7 @@ def test_a_reviewer_whose_case_fails_on_the_code_caught_it(tmp_path,
     said = lines(folder)
     reviewer = said[3]
     assert (reviewer["step"], reviewer["outcome"], reviewer["won"]) == (
-        "reviewer.md", "routed", "none")
+        "reviewer.md", "routed", "caught")
     assert said[4]["step"] == "tester.md"
     suite = said[4]["case"].pop("suite")
     assert said[4]["case"] == {"seq": reviewer["seq"], "step": "reviewer.md",
@@ -139,13 +139,46 @@ def test_a_reviewer_whose_case_passes_on_the_code_caught_a_test_gap(
     said = lines(folder)
     reviewer = said[3]
     assert (reviewer["step"], reviewer["outcome"], reviewer["won"]) == (
-        "reviewer.md", "routed", "none")
+        "reviewer.md", "routed", "caught-test-gap")
+    assert [l["seq"] for l in said] == list(range(1, len(said) + 1))
     assert said[4]["case"] == {"seq": reviewer["seq"], "step": "reviewer.md",
                                "red": False, "won": "caught-test-gap",
                                "suite": {"ok": True,
                                          "said": "PASS command - exit 0"}}
     assert won_of(folder)[3] == ("reviewer.md", "caught-test-gap")
     assert handed_won(folder)[0] == "caught-test-gap"
+
+
+def test_the_held_reviewer_line_keeps_the_chain_whole(tmp_path, monkeypatch):
+    from agentweft.runner import chain
+
+    answers = {"planner.md": [PLAN], "tester.md": [TESTER, TESTER],
+               "worker.md": [WORKER], "reviewer.md": [NAMED],
+               "reviewer-runs.md": [OK]}
+    writes = {"tester.md": [("tests/test_mul.py", RIGHT),
+                            ("tests/test_mul.py", MORE)],
+              "worker.md": [("calc.py", AFTER)]}
+    folder = run_it(tmp_path, monkeypatch, answers, writes)[3]
+    read = chain.verify(folder)
+    assert read.broken is None and not read.unchained, read.broken
+    assert read.lines == len(lines(folder))
+
+
+def test_a_run_that_ends_before_the_case_writes_the_reviewer_line_as_it_is(
+        tmp_path, monkeypatch):
+    answers = {"planner.md": [PLAN], "tester.md": [TESTER, TESTER],
+               "worker.md": [WORKER], "reviewer.md": [NAMED],
+               "reviewer-runs.md": [OK]}
+    # the second go writes onto the tests folder itself, which raises in
+    # the step: the run stops before the test writer's line holds a case
+    writes = {"tester.md": [("tests/test_mul.py", RIGHT), ("tests", "x")],
+              "worker.md": [("calc.py", AFTER)]}
+    code, folder = run_it(tmp_path, monkeypatch, answers, writes)[2:4]
+    assert code == stops.EXIT_STOP
+    said = lines(folder)
+    reviewer = [l for l in said if l["step"] == "reviewer.md"]
+    assert [(l["outcome"], l["won"]) for l in reviewer] == [("routed", "none")]
+    assert [l["seq"] for l in said] == sorted(l["seq"] for l in said)
 
 
 def test_a_red_suite_alone_is_not_a_catch_the_case_has_to_fail_itself():

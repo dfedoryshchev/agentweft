@@ -140,6 +140,7 @@ def go(leg):
         # a warm call still in flight is ended, and charged, before anything
         # is written down
         warm.stop_all()
+        trail.flush(every=True)
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
         part = []
@@ -885,7 +886,8 @@ def go(leg):
                         run.workdir, own=state.RUNS)
                 trail.close(entry, trace.ROUTED, why="the tests would pass "
                             + missed[0] + ", back to " + writer
-                            + " for the case", to=writer)
+                            + " for the case", to=writer,
+                            waits=bool(route.on_redo.get(step)))
                 record.mark(step, manifest.REDO, run_id, out.output)
                 record.save(run.budget)
                 run.gate_said[writer] = wouldpass.told(step, *missed)

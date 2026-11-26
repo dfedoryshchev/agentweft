@@ -294,7 +294,7 @@ class Entry(object):
                  "fanned", "gates", "ungated", "handoff", "written", "took",
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
-                 "kind", "calls", "consulted")
+                 "kind", "calls", "consulted", "waits")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -334,6 +334,7 @@ class Entry(object):
         self.kind = None
         # 0 on a line that ran no model (the runner's own), None otherwise
         self.calls = None
+        self.waits = False
         # on a consult's line only: what the runner did with its answer
         self.consulted = None
 
@@ -383,11 +384,13 @@ class Trail(object):
         return entry
 
     def close(self, entry, outcome, why=None, to=None, cause=None,
-              planned=True):
+              planned=True, waits=False):
         """write entry's line, after the line of every entry opened before it
         that is still open: the lead's pass closes inside the pass of the
         step that asked it, and the file keeps the order the steps ran in.
-        a pass that is not `planned` is kept off the budget plan."""
+        a pass that is not `planned` is kept off the budget plan. `waits` is
+        a reviewer's line routed to the test writer, held until the line that
+        holds its case (`flush`)."""
         self.folder.mkdir(parents=True, exist_ok=True)
         if entry in self.unclosed:
             self.unclosed.remove(entry)
@@ -408,8 +411,30 @@ class Trail(object):
             entry.written["went_on"] = entry.went_on
         if entry.written.get("fallback"):
             print(switched_said(entry.step, entry.written["fallback"]))
+        entry.waits = waits
+        won = (entry.written.get("case") or {}).get("won") \
+            if isinstance(entry.written.get("case"), dict) else None
+        for waiting, _ in self.held:
+            if waiting.waits and isinstance(entry.case, dict) \
+                    and entry.case.get("seq") == waiting.seq:
+                if won:
+                    waiting.written["won"] = won
+                waiting.waits = False
         self.held.append((entry, outcome))
-        first = min(e.seq for e in self.unclosed) if self.unclosed else None
+        self.flush()
+
+    def flush(self, every=False):
+        """write each held line no open entry and no waiting line comes
+        before. a reviewer's `routed` line waits for the test writer's line
+        that holds its case, which says what it won (`routed`); `every`
+        writes the waiting ones too, as they are, for a run that ends before
+        that line."""
+        if every:
+            for waiting, _ in self.held:
+                waiting.waits = False
+        stops_at = [e.seq for e in self.unclosed] + [
+            h[0].seq for h in self.held if h[0].waits]
+        first = min(stops_at) if stops_at else None
         ready = sorted((h for h in self.held
                         if first is None or h[0].seq < first),
                        key=lambda h: h[0].seq)
@@ -667,8 +692,10 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
     case is held to the code on the test writer's line (`case`), and the
     reviewer caught something only when that case failed there, and a test
     gap (`caught-test-gap`) when it passed there and the test writer's
-    red-test gate showed it red on the start commit (`summary.passes_of`
-    reads both so).
+    red-test gate showed it red on the start commit (`routed`). the
+    reviewer's own line is written once that line is (`Trail.flush`), with
+    what the case won; `summary.passes_of` reads an older line's off the
+    test writer's.
 
     built-then-asked: a pass that changed the place and then asked
     (`asked`), its work not yet held by any gate.
