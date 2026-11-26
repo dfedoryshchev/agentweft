@@ -104,8 +104,6 @@ def test_powershells_writers_are_refused_too(command, tmp_path):
     "sed -n '1,5p' calc.py",
     "python -c \"print(open('calc.py').read())\"",
     "cat calc.py | head -3",
-    "echo x > /tmp/scratch.txt",
-    "echo x > \"$TMPDIR/scratch.txt\"",
     "# a note > not a redirect\ngit diff",
     "ls > $null",
     "perl -Mstrict -e 'print 1'",
@@ -134,7 +132,7 @@ def test_a_python_heredoc_that_rewrites_a_product_file_is_refused(tmp_path):
     ("linked", "real"), ("real", "linked")],
     ids=["temp through a link, write by its real path",
          "temp by its real path, write through the link"])
-def test_a_write_into_the_system_temp_passes_whichever_way_it_is_spelled(
+def test_a_write_into_the_system_temp_is_seen_whichever_way_it_is_spelled(
         tmp_path, monkeypatch, temp_is, write_to):
     real = tmp_path / "private-temp"
     real.mkdir()
@@ -145,7 +143,121 @@ def test_a_write_into_the_system_temp_passes_whichever_way_it_is_spelled(
     tree = tmp_path / "tree"
     tree.mkdir()
     target = str(paths[write_to] / "scratch.txt")
-    assert check().is_sink(target, str(tree)) is True
+    temps = []
+    assert check().is_sink(target, str(tree), temps=temps) is False
+    assert temps == [target]
+
+
+# the recorded shapes, re-cast: a probe script written by a step that writes
+# nothing, a hunk cut out of a diff after a pipe, and both streams of a loop
+RECORDED = [
+    "cat > /tmp/probe_csv.py <<'EOF'\nimport csv\nprint(csv)\nEOF\n"
+    "python /tmp/probe_csv.py",
+    "cd \"{place}\" && git diff -U0 tests/test_a.py | sed -n '1,8p'"
+    " > /tmp/hunk.patch; cat /tmp/hunk.patch",
+    "for t in 1 2; do python -m calc --until \"$t\" >/tmp/rv_out"
+    " 2>/tmp/rv_err; echo \"exit $?\"; done",
+]
+
+
+@pytest.mark.parametrize("command", RECORDED,
+                         ids=["a heredoc probe", "after a pipe", "in a loop"])
+def test_a_write_into_the_system_temp_is_refused_naming_the_runs_tmp(
+        tmp_path, monkeypatch, command):
+    denials, scratch = run_folder(tmp_path, monkeypatch)
+    place = tmp_path / "place"
+    place.mkdir()
+    code, said = check().decide([str(denials)], bash(
+        command.format(place=place.as_posix()), cwd=place))
+    assert code == 2
+    assert "system's temp folder" in said
+    assert "`" + scratch.as_posix() + "`" in said
+    [line] = [json.loads(l) for l in denials.read_text("utf-8").splitlines()]
+    assert line["outside"] is True and line["path"].startswith("/tmp/")
+    assert check().refused_outside(denials.parent, ["s-1"]) == [line["path"]]
+
+
+@pytest.mark.parametrize("command", [
+    "echo x > \"$TMPDIR/scratch.txt\"",
+    "echo x > $TEMP\\scratch.txt",
+    "cp calc.py /tmp/calc.py.orig",
+    "echo hi | tee /tmp/seen.txt",
+])
+def test_every_spelling_of_the_temp_folder_is_a_write(tmp_path, monkeypatch,
+                                                     command):
+    denials, _ = run_folder(tmp_path, monkeypatch)
+    place = tmp_path / "place"
+    place.mkdir()
+    code, said = check().decide([str(denials)], bash(command, cwd=place))
+    assert code == 2, command
+    assert "system's temp folder" in said
+
+
+def test_with_no_run_folder_a_temp_write_is_refused_as_any_write(tmp_path):
+    code, said = check().decide([], bash("echo x > /tmp/scratch.txt",
+                                         cwd=tmp_path))
+    assert code == 2
+    assert "Write" in said
+
+
+@pytest.mark.parametrize("platform, base", [
+    ("win32", "system"), ("linux", "/tmp"), ("darwin", "/tmp")])
+def test_tmp_is_the_users_temp_folder_on_windows_and_itself_elsewhere(
+        tmp_path, monkeypatch, platform, base):
+    sw = check()
+    monkeypatch.setattr(sw, "PLATFORM", platform)
+    monkeypatch.setattr(sw.tempfile, "gettempdir",
+                        lambda: str(tmp_path / "system"))
+    want = str(tmp_path / "system") if base == "system" else base
+    assert sw.temp_named("/tmp/x.txt") == want + "/x.txt"
+    assert sw.temp_named("$TMPDIR/x.txt") == str(tmp_path / "system") \
+        + "/x.txt"
+    assert sw.temp_named("/tmpx/a") is None
+
+
+def test_a_runs_tmp_under_the_users_temp_folder_takes_bash_tmp_on_windows(
+        tmp_path, monkeypatch):
+    sw = check()
+    monkeypatch.setattr(sw, "PLATFORM", "win32")
+    monkeypatch.setattr(sw.tempfile, "gettempdir", lambda: str(tmp_path))
+    run = tmp_path / "runs" / "r-1"
+    run.mkdir(parents=True)
+    place = tmp_path / "place"
+    place.mkdir()
+    command = "echo x > /tmp/runs/r-1/tmp/notes.txt"
+    assert sw.decide([str(run / "tool-denials.jsonl")],
+                     bash(command, cwd=place)) == (0, "")
+
+
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_a_place_under_tmp_takes_no_shell_write_into_itself(
+        tmp_path, monkeypatch, platform):
+    """a place under /tmp was let a write into itself by a `/tmp/...` path:
+    the temp name was read before the tree."""
+    sw = check()
+    monkeypatch.setattr(sw, "PLATFORM", platform)
+    monkeypatch.setattr(sw.tempfile, "gettempdir", lambda: str(tmp_path))
+    place = tmp_path / "place"
+    place.mkdir()
+    for target in ("/tmp/place/calc.py", str(place / "calc.py"),
+                   str(place).replace("/", "\\") + "\\calc.py"):
+        code, said = sw.decide([], bash("echo x > " + target.replace(
+            "\\", "\\\\"), cwd=place))
+        assert code == 2, target
+
+
+def test_a_write_into_the_runs_tmp_by_a_non_ascii_path_passes(tmp_path,
+                                                             monkeypatch):
+    elsewhere = str(tmp_path / "system-temp")
+    monkeypatch.setattr(check().tempfile, "gettempdir", lambda: elsewhere)
+    run = tmp_path / ("runs-" + chr(0xE9)) / "r-1"
+    run.mkdir(parents=True)
+    place = tmp_path / "place"
+    place.mkdir()
+    command = "echo x > \"" + (run / "tmp" / ("notes-" + chr(0xE9)
+                                             + ".txt")).as_posix() + "\""
+    assert check().decide([str(run / "tool-denials.jsonl")],
+                          bash(command, cwd=place)) == (0, "")
 
 
 def test_a_tree_inside_a_linked_temp_is_still_the_tree(tmp_path,
@@ -517,6 +629,22 @@ def test_a_step_granted_nothing_has_its_refused_writes_counted(
     cli_ = fake_cli(answer("did it\n", session="s-1"))
     refusing(cli_, monkeypatch, "s-1")
     engine.main()
+    [line] = lines(folders(tmp_path)[0])
+    assert line["grant"] is None
+    assert line.get("shell_writes_denied") == 1
+
+
+def test_a_step_that_writes_nothing_and_names_no_tools_gets_the_shell_hook(
+        tmp_path, monkeypatch, fake_cli):
+    """a `writes: none` step with no `tools:` line has every tool, so its
+    shell calls are read like any other step's."""
+    a_flow(tmp_path, monkeypatch, "looking", ["planner\nwrites: none"])
+    cli_ = fake_cli(answer("looked\n", session="s-1"))
+    refusing(cli_, monkeypatch, "s-1")
+    engine.main()
+    matcher, hook = hook_of(cli_.calls[0]["argv"])
+    assert matcher.split("|")[:2] == ["Bash", "PowerShell"]
+    assert hook["args"][1].endswith("guardrails/shellwrite.py")
     [line] = lines(folders(tmp_path)[0])
     assert line["grant"] is None
     assert line.get("shell_writes_denied") == 1

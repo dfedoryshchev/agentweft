@@ -29,6 +29,12 @@ call or an error of its own, is refused too, and its line in the denials file
 says `unread` with the error's kind: a check that crashes and lets the call
 through is no check, and a refusal nobody can count is no record.
 
+a write into the system's temp folder (`/tmp`, which Git Bash maps onto
+the user's temp folder, `$TMPDIR`, `$TEMP`, or the folder by its path) is
+outside the place like any other: refused, the reason naming the run's own
+`tmp/` beside the denials file, where a write is let through, and its line
+marked `outside` with the path.
+
 the same hook also stands on Write, Edit, MultiEdit and NotebookEdit for a
 step that has them in a place: one granted `write` or `edit`, or one granted
 nothing, which has every tool. it holds those tools to two things. each
@@ -102,6 +108,9 @@ OUTSIDE = ("refused: `{0}` is outside the place this step works in, and"
            " nothing outside it is the step's to change. write the project's"
            " files inside the place{1}.")
 SCRATCH_SAID = ", and a scratch file under `{0}`"
+TEMP_SAID = ("refused: `{0}` writes into the system's temp folder, outside the"
+             " place this step works in. a scratch file goes under `{1}`, the"
+             " run's own tmp, written with the Write tool.")
 UNREAD = ("refused: the shell-write check could not read this call ({0}), so"
           " it is not let through. create or change files with the Write or"
           " Edit tool.")
@@ -381,23 +390,50 @@ def program(words):
     return name, words[k + 1:]
 
 
-def is_sink(target, cwd, scratch=None):
+PLATFORM = sys.platform
+
+
+def temp_named(target):
+    """-> `target` with a temp folder's name read as the folder it is, None
+    when it names none. Git Bash on Windows maps `/tmp` onto the user's temp
+    folder; elsewhere `/tmp` is itself."""
+    m = TEMP.match(target)
+    if not m:
+        return None
+    head = m.group(1)
+    base = head if head.lower() == "/tmp" and PLATFORM != "win32" \
+        else tempfile.gettempdir()
+    return base + target[len(head):]
+
+
+def under(path, folder):
+    return path == folder or path.startswith(folder.rstrip(os.sep) + os.sep)
+
+
+def is_sink(target, cwd, scratch=None, temps=None):
+    """whether a write to `target` writes no file of the step's: a device,
+    or the run's own tmp. a write into the system's temp folder, outside the
+    tree, is a write like any other, and its target joins `temps`."""
     t = bare(target).strip()
     if t.lower() in SINKS or t.startswith("/dev/"):
         return True
     if ".." in re.split(r"[\\/]", t):
         return False
-    if TEMP.match(t):
-        return True
-    if scratch and not outside(t, scratch, cwd):
+    named = temp_named(t)
+    path = t if named is None else named
+    if scratch and not outside(path, scratch, cwd):
         return True
     # real paths: a temp folder reached through a link (macos's /var is one)
     # is named either way, by the model and by gettempdir
-    full = os.path.normcase(os.path.realpath(os.path.join(cwd, t)))
-    tmp = os.path.normcase(os.path.realpath(tempfile.gettempdir()))
+    full = os.path.normcase(os.path.realpath(os.path.join(cwd, path)))
     tree = os.path.normcase(os.path.realpath(cwd))
-    in_tree = full == tree or full.startswith(tree + os.sep)
-    return not in_tree and (full == tmp or full.startswith(tmp + os.sep))
+    if temps is not None and not under(full, tree) and (
+            named is not None or any(
+                under(full, os.path.normcase(os.path.realpath(top)))
+                for top in [tempfile.gettempdir()]
+                + (["/tmp"] if PLATFORM != "win32" else []))):
+        temps.append(t)
+    return False
 
 
 def cut(words, upto):
@@ -408,10 +444,10 @@ def is_redirect(token):
     return set(token) <= set("<>&|") and ("<" in token or ">" in token)
 
 
-def writes_in(words, bodies, cwd, scratch=None):
+def writes_in(words, bodies, cwd, scratch=None, temps=None):
     """-> the words of one simple command that write a file, or ""."""
     def sink(target):
-        return is_sink(target, cwd, scratch)
+        return is_sink(target, cwd, scratch, temps)
 
     rest = []
     skip = False
@@ -479,7 +515,7 @@ def writes_in(words, bodies, cwd, scratch=None):
         if not code and "<<" in words:
             code = list(bodies)
         for text in code:
-            hit = writes(text, cwd, scratch)
+            hit = writes(text, cwd, scratch, temps)
             if hit:
                 return hit
     return ""
@@ -516,14 +552,15 @@ def unquoted(word):
     return "".join(out)
 
 
-def writes(command, cwd=None, scratch=None):
+def writes(command, cwd=None, scratch=None, temps=None):
     """-> the part of a shell command that writes a file, "" when none does.
-    a write into `scratch`, the run's own tmp, is let through like one into
-    the system's. raises ValueError when the command cannot be read."""
+    a write into `scratch`, the run's own tmp, is let through; one into the
+    system's temp folder is not, and its target joins `temps`. raises
+    ValueError when the command cannot be read."""
     cwd = cwd or os.getcwd()
     found, bodies = segments(command)
     for words in found:
-        hit = writes_in(words, bodies, cwd, scratch)
+        hit = writes_in(words, bodies, cwd, scratch, temps)
         if hit:
             return hit
     return ""
@@ -700,8 +737,14 @@ def decide(argv, raw):
             command = data["tool_input"]["command"]
             if not isinstance(command, str):
                 raise TypeError("the command is not text")
-            hit = writes(command, data.get("cwd") or None, scratch)
+            temps = []
+            hit = writes(command, data.get("cwd") or None, scratch, temps)
             said = REASON.format(snippet(hit))
+            if hit and temps:
+                more = {"path": temps[0], "outside": True}
+                if scratch:
+                    said = TEMP_SAID.format(snippet(hit),
+                                            scratch.replace("\\", "/"))
         else:
             return 0, ""
     except Exception as e:

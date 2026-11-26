@@ -685,10 +685,8 @@ command by its prefix and "Bash, but not the Bash that writes" has none.
 
 the hook reads the command and exits 2, which the cli takes as a refusal and
 shows the model, for a redirect or a heredoc into a file (`/dev/null`, a
-duplicated descriptor such as `2>&1`, the temp dir and the run's own
-`runs/<run-id>/tmp/` excepted; the temp dir and the place are compared by
-their real paths, so a temp dir reached through a link, as macos's is, counts
-whichever way it is spelled), `tee`, `cp`,
+duplicated descriptor such as `2>&1` and the run's own `runs/<run-id>/tmp/`
+excepted), `tee`, `cp`,
 `mv` and `install`, `sed -i` and `perl -i`, `dd of=`, `truncate`, a
 `python -c` or python heredoc that opens a file to write or calls
 `write_text`, and PowerShell's `Set-Content`, `Add-Content`, `Out-File` and
@@ -707,10 +705,22 @@ crashes and lets the call through is no check. it catches the shell's write
 syntax and the programs whose job is writing, not every program that writes a
 file on the way to something else.
 
+a write into the system's temp folder is outside the place like any other
+and is refused with a reason that names the run's own `runs/<run-id>/tmp/`
+instead: `/tmp`, `$TMPDIR`, `$TEMP`, `$TMP`, `$env:TEMP` or the folder by its
+path, compared by real paths so a temp dir reached through a link, as macos's
+is, counts whichever way it is spelled. on Windows `/tmp` is read as Git
+Bash reads it, the user's temp folder; elsewhere it is `/tmp`. a place that
+is itself under the temp folder is read as the place first, so a write into
+it by its temp path is a shell write into the place, refused as one. a step
+that writes nothing and names no tools has every tool, the shell among them,
+and gets the hook like any other step in a place.
+
 each refusal is one json line in `runs/<run-id>/tool-denials.jsonl`, with the
 session, the tool, the command and the part that writes; a call it could not
-read has an empty part that writes and `unread` with the error's kind. the
-step's line in
+read has an empty part that writes and `unread` with the error's kind, and a
+write into the temp folder has `outside: true` and its `path`, so the step's
+why line names it as a write refused outside the place. the step's line in
 `steps.jsonl` counts its own as `shell_writes_denied`, and counts as
 `shell_trap_recoveries` the model's messages in its transcript that name one
 of the three traps above (`journal.md`).
