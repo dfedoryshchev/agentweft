@@ -26,6 +26,13 @@ class Fatal(Exception):
         self.retries = dict(retries or {})
 
 
+class Blocked(Fatal):
+    """the provider answered without the model running: a prompt hook or a
+    policy in the operator's own settings refused the prompt. not a fault of
+    the run or of agentweft, so it stops under a cause of its own and prints
+    no traceback."""
+
+
 class BadPrompt(Exception):
     """it ran fine and gave me something i cannot use. a redo is the fix, not
     a retry - the same prompt gets the same answer."""

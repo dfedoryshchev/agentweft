@@ -28,7 +28,7 @@ PATHS = (DONE, STOPPED, PARKED, FAILED)
 # a first line with no outcome word on it: nothing on the page can be held
 UNREAD = "unread"
 FAILED_AS = (stops.outcome(stops.GATE), stops.outcome(stops.EXCEPTION),
-             stops.outcome(stops.INTERRUPT))
+             stops.outcome(stops.INTERRUPT), stops.outcome(stops.BLOCKED))
 TRUE = "outcome true"
 POINTS = (("outcome", "outcome consistent"),
           ("decision", "the one decision first and right"),

@@ -92,6 +92,12 @@ list:
   with `reached` or `reaching` and how far it got (`completion 2/3 steps`),
   and the step it parked before has not run (`docs/guardrails.md`).
 - `exception` - something raised; the traceback is printed as well.
+- `provider blocked` - the provider answered a step without the model
+  running (no turn, no output token: a prompt hook or a policy in the
+  operator's own cli settings refused the prompt). nothing in the run broke,
+  so no traceback is printed; the step is not sent back and no retro runs,
+  since both would meet the same block. the why carries the notice's first
+  line, and the head recommends changing the setting, then `--resume`.
 - `interrupt` - Ctrl-C.
 - `no answer` - the step came back empty after its retries. the why carries
   the last thing the provider said.
@@ -172,6 +178,7 @@ written before that, headed `needs you`, with a `## needs you` section and
 | `merge unchecked` | `stopped: merge unchecked` |
 | `off task` | `stopped: off task` |
 | `no change` | `done: no change` |
+| `provider blocked` | `stopped: provider blocked` |
 
 the map is `OUTCOME` in `agentweft/runner/stops.py`, with no default: a cause
 with no outcome is refused where the outcome is read. a step that will not do

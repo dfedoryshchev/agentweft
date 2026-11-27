@@ -64,10 +64,14 @@ OFF_TASK = "off task"
 # a lead's decision of this run: there is nothing to build, and the run ends
 # on it as done
 NO_CHANGE = "no change"
+# the provider answered a step without the model running (0 turns, 0 output
+# tokens: a prompt hook or a policy in the operator's own settings refused
+# it). nothing in the run is wrong, and going again gets the same block
+BLOCKED = "provider blocked"
 
 CAUSES = (GATE, REFUSED, PARKED, OUTAGE, BUDGET, EXCEPTION, INTERRUPT,
           NO_ANSWER, DECLINED, CONFLICT, OVERLAP, MOVED, UNCHECKED, OFF_TASK,
-          NO_CHANGE)
+          NO_CHANGE, BLOCKED)
 
 # the run waits for someone on these: a person for a park or a cap, the
 # provider's limit for an outage
@@ -96,7 +100,8 @@ OUTCOME = {GATE: "stopped: gate failed",
            MOVED: "stopped: target moved",
            UNCHECKED: "stopped: merge unchecked",
            OFF_TASK: "stopped: off task",
-           NO_CHANGE: "done: no change"}
+           NO_CHANGE: "done: no change",
+           BLOCKED: "stopped: provider blocked"}
 OUTCOMES = (DONE, PART) + tuple(sorted(set(OUTCOME.values())))
 # what an older record's head and manifest say for the same causes, still
 # read so a run written before the words changed is read as it was meant
@@ -157,12 +162,14 @@ def exit_code(cause):
 
 def of(error):
     """-> the cause for something raised while a step ran."""
-    from .errors import Outage
+    from .errors import Blocked, Outage
 
     if isinstance(error, KeyboardInterrupt):
         return INTERRUPT
     if isinstance(error, Outage):
         return OUTAGE
+    if isinstance(error, Blocked):
+        return BLOCKED
     return EXCEPTION
 
 

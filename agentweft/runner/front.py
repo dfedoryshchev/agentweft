@@ -44,7 +44,10 @@ DECLINED = ("nothing carries it on; the step's reason is under needs the"
 ADVISED = {stops.BUDGET: "raise the cap and carry on: {command}",
            stops.OUTAGE: "carry on as it is once the limit resets; nothing in"
                          " the run needs changing: {command}",
-           stops.INTERRUPT: "carry on as it is; {at} runs again: {command}"}
+           stops.INTERRUPT: "carry on as it is; {at} runs again: {command}",
+           stops.BLOCKED: "change the setting that blocked the prompt (a"
+                          " prompt hook or a policy in the operator's own cli"
+                          " settings), then carry on: {command}"}
 
 
 def advice(stopped, command):

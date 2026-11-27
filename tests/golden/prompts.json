@@ -119,6 +119,9 @@
     "tester.md go 2 855eeb65317b607b134ef5bda8165e2fa362b67b69a7aae9a78056c2d963eab4",
     "worker.md go 1 2473c73962f535e5834f03f6cd3ba13518822c19f18cd692378a37b4d77283d4"
   ],
+  "build-feature/provider-blocked": [
+    "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625"
+  ],
   "build-feature/redo": [
     "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625",
     "retro.md go 1 13f7315f4387e731fbac7321538a7ac55f67b0c401997aecc90bc9ca13b7432b",
@@ -226,6 +229,9 @@
     "reviewer.md go 1 c3ab7b14ab17d8e8d9b4b4f97e00eb9e6ca751ee0dbf14fd829aa62575da31bf",
     "worker.md go 1 6ec154dc83705028c301c863bfaccee81d924ef48a8ce9222bb3647b4ed9ad79"
   ],
+  "code-review/provider-blocked": [
+    "worker.md go 1 6ec154dc83705028c301c863bfaccee81d924ef48a8ce9222bb3647b4ed9ad79"
+  ],
   "code-review/redo": [
     "retro.md go 1 0609bdbf0f6bfd84e91167eeab4791a20501232d5b0d239b932e4170525328c2",
     "reviewer.md go 1 d868be5e733ee2a788e59dd812f32575b2d37aac752df24b0bec4e577502c0b5",
@@ -311,6 +317,9 @@
     "retro.md go 1 52f80fbfffcf6b896c7c26d2e3a0e393f8043358f7248346de47f8687fa4bf59",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc",
     "worker.md go 2 5374c1b96fa5c842ac49fcd9f22c421f1154862d079475922a42f2a5a38b81ed"
+  ],
+  "fix-with-test/provider-blocked": [
+    "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc"
   ],
   "fix-with-test/question-rides": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
@@ -402,6 +411,9 @@
     "reviewer.md go 1 8a656c6fb09e29156f31cdd433804069837004fdca4b23240dfa3518de2fd433",
     "worker.md go 1 72ee6d7350392a8df24882bc330eb846a8ea76203f7e38f868d5bf4719cf25fa"
   ],
+  "ops-check/provider-blocked": [
+    "planner.md go 1 d47058bdea8e0f7277058f23a6b39720fd213f21c1fc0e40b01f54055907f5b0"
+  ],
   "ops-check/redo": [
     "planner.md go 1 d47058bdea8e0f7277058f23a6b39720fd213f21c1fc0e40b01f54055907f5b0",
     "retro.md go 1 47fde5be48781e66ea38bfe70d1db4583e90655cd7f983d82564f1926e42f8e1",
@@ -459,6 +471,9 @@
   "release-notes/pass": [
     "retro.md go 1 bb4385a0f052454bc71de61dcc6e673d728e8b92093ec8f468b036c3ef1edc5c",
     "reviewer.md go 1 a9508a1069896f09aa19d4f331547c3dc54f9a3c231d0da0527d79f2d9df9a52",
+    "worker.md go 1 23a8f4d1e53c36cb4e75116f4b4a17a99ebf867bd23503c3eff1e0c69cb9216f"
+  ],
+  "release-notes/provider-blocked": [
     "worker.md go 1 23a8f4d1e53c36cb4e75116f4b4a17a99ebf867bd23503c3eff1e0c69cb9216f"
   ],
   "release-notes/redo": [
@@ -534,6 +549,9 @@
     "reviewer.md go 1 9902f52daa627482c8d8690d7aaf1f9df2c0323d32f91d4cfc6aa84ed8962ee9",
     "worker.md task 1 go 1 98717a8d48595c43399f147a0767ddb696272b697b2a8560b2bba8570e32c585",
     "worker.md task 2 go 1 77f5adfaa8e949e0319703ad7875830b3a9924fbacc288aa5977d78c11252854"
+  ],
+  "repo-audit/provider-blocked": [
+    "planner.md go 1 37b65a46d9f62a89090a1e5f7108ec741b43d23dfb1ae915f94bc68be05fa470"
   ],
   "repo-audit/redo": [
     "merge.md go 1 75abd6586e1c49ef0774ab2448791c34d7e04e9963acbf5b47d00f4038e725a6",
@@ -614,6 +632,9 @@
     "reviewer.md go 1 04a422f7a8d01d4486d36a1c0ddf6ed0861efdcabc56bf5991b2d9dfd9519c71",
     "worker.md go 1 5d6218fc1fcddfce690ba70a2f05e093742e9c82e30d215b2570e9249ed0c39d"
   ],
+  "summarise-and-check/provider-blocked": [
+    "worker.md go 1 5d6218fc1fcddfce690ba70a2f05e093742e9c82e30d215b2570e9249ed0c39d"
+  ],
   "summarise-and-check/redo": [
     "retro.md go 1 110fc27a77237bee552e5d827aa62981614ef9a797dc0cb94bfea3ac7161f184",
     "reviewer.md go 1 45f92c97b6675cc7629531146796e7b3770a79824bb7c76c7eed7855e6509dbd",
@@ -688,6 +709,9 @@
     "reviewer.md go 1 c3714f4aeda26261ef25b7fb98097b31db257cf3e6206c224f8c7fb2bf4755de",
     "worker.md task 1 go 1 3eda9289dc1800914f382328b37f4db3c06b7bf98ecee3a63f6d476eab87a0ba",
     "worker.md task 2 go 1 16c5fb34698ec2d3be2d474f56e7741084dcf48b281f86d5838f9d663a47afcf"
+  ],
+  "weekly-digest/provider-blocked": [
+    "planner.md go 1 0aaefa33494342f9e76a18e05f12a24e8890b10abbc5b01484a5efa07f609dc6"
   ],
   "weekly-digest/redo": [
     "merge.md go 1 ce32b15b271a1ddebeab184b308aeec180d6a97cf6efd74f8866fd11a80820fb",

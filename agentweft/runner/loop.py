@@ -42,6 +42,8 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
 
 SIBLING_CHECK = "the runner's check of the sibling test, after "
 SIBLING_END = "the runner's check at the end of the run, after "
+BLOCKED_WHY = ("the provider's own settings blocked the prompt before the"
+               " model ran, so the step was not sent back: ")
 
 
 def roles_of(run, todo):
@@ -1041,10 +1043,14 @@ def go(leg):
                         waiting="the limit to reset")
         if cause == stops.INTERRUPT:
             why = "interrupted while " + at + " was running"
+        elif cause == stops.BLOCKED:
+            why = BLOCKED_WHY + str(e)
         else:
             why = type(e).__name__ + ": " + str(e)
         why = and_forged(why, forged)
         print("stopped at " + at + ": " + why)
-        return stop(cause, why, "crashed", trail.still_open(),
-                    index=("INTERRUPTED  " if cause == stops.INTERRUPT
-                           else "CRASHED  ") + flow + "  at " + at)
+        return stop(cause, why, "blocked" if cause == stops.BLOCKED
+                    else "crashed", trail.still_open(),
+                    index={stops.INTERRUPT: "INTERRUPTED  ",
+                           stops.BLOCKED: "BLOCKED  "}.get(cause, "CRASHED  ")
+                    + flow + "  at " + at)

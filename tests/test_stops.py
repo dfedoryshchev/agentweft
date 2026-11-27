@@ -396,7 +396,7 @@ def test_the_list_is_the_one_the_rollup_counts():
                             "provider outage", "budget", "exception",
                             "interrupt", "no answer", "declined", "conflict",
                             "overlap", "target moved", "merge unchecked",
-                            "off task", "no change")
+                            "off task", "no change", "provider blocked")
 
 
 def run_to_a_stop(tmp_path, monkeypatch, fake_cli, cause):
@@ -425,6 +425,10 @@ def run_to_a_stop(tmp_path, monkeypatch, fake_cli, cause):
     elif cause == "interrupt":
         a_flow(tmp_path, monkeypatch, "f", ["worker", "reviewer"])
         fake_cli(answer("worked\n"), (KeyboardInterrupt(), b"", b""))
+    elif cause == "provider blocked":
+        from test_not_the_models_answer import blocked
+        a_flow(tmp_path, monkeypatch, "f", ["worker", "reviewer"])
+        fake_cli(answer("worked\n"), blocked())
     elif cause == "no answer":
         a_flow(tmp_path, monkeypatch, "f", ["worker", "reviewer"])
         no_waiting(monkeypatch)
@@ -507,7 +511,8 @@ OUTCOME = {"gate failed": "stopped: gate failed",
            "target moved": "stopped: target moved",
            "merge unchecked": "stopped: merge unchecked",
            "off task": "stopped: off task",
-           "no change": "done: no change"}
+           "no change": "done: no change",
+           "provider blocked": "stopped: provider blocked"}
 
 
 def test_every_cause_has_exactly_one_outcome():

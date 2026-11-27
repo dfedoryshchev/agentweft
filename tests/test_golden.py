@@ -118,6 +118,19 @@ def fatal():
         "modelUsage": {}}}
 
 
+def blocked():
+    """a prompt hook in the operator's own cli settings refusing the prompt:
+    a success result, exit 0, with no turn and no token, the notice as its
+    text."""
+    return {"say": "", "writes": {}, "exit": 0, "error": {
+        "type": "result", "subtype": "success", "is_error": False,
+        "result": "UserPromptSubmit operation blocked by hook: a prompt check"
+                  " refused this prompt",
+        "num_turns": 0, "total_cost_usd": 0,
+        "usage": {"input_tokens": 0, "output_tokens": 0},
+        "modelUsage": {}}}
+
+
 INTERRUPTED = {"say": "", "writes": {}, "raise": KeyboardInterrupt}
 # an instruction file written into the place: the next step would start
 # its model there and read it, so the guard refuses to start it
@@ -786,6 +799,7 @@ def stops_of(flow):
     out = {
         "no-answer": ending(flow, [stops.NO_ANSWER], [say("")] * goes),
         "tool-fault": ending(flow, [stops.EXCEPTION], [fatal()]),
+        "provider-blocked": ending(flow, [stops.BLOCKED], [blocked()]),
         "interrupted": ending(flow, [stops.INTERRUPT], [INTERRUPTED]),
         "guard-refused": ending(flow, [stops.REFUSED], [steered(opening[0])]),
         "refused": ending(flow, [stops.DECLINED], [DECLINES],
@@ -886,7 +900,8 @@ class Script(object):
             + "-" + str(n + 1)
         if answer.get("error"):
             out = json.dumps(dict(answer["error"], session_id=session))
-            return types.SimpleNamespace(returncode=1, stdout=out, stderr="")
+            return types.SimpleNamespace(returncode=answer.get("exit", 1),
+                                         stdout=out, stderr="")
         out = json.dumps({"type": "result", "is_error": False,
                           "result": answer["say"], "session_id": session,
                           "total_cost_usd": 0.01,

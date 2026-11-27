@@ -1325,10 +1325,11 @@ def test_police_on_finds_nothing_in_a_shipped_flow(flow, path, tmp_path,
     on = replayed(flow, path, tmp_path, monkeypatch, capsys, True, False)
     off = replayed(flow, path, tmp_path, monkeypatch, capsys, False, False)
     checked = [l["police"] for l in on["steps"] if "police" in l]
-    # a call that raised, was cut short or was refused by the provider's
-    # limit brought back no answer, so there is nothing for police to read
+    # a call that raised, was cut short, was refused by the provider's limit
+    # or was blocked by the provider's own settings before the model ran
+    # brought back no answer, so there is nothing for police to read
     answered = [l for l in on["steps"] if l.get("cause") not in (
-        stops.EXCEPTION, stops.INTERRUPT, stops.OUTAGE)]
+        stops.EXCEPTION, stops.INTERRUPT, stops.OUTAGE, stops.BLOCKED)]
     assert bool(checked) == bool(on["prompts"] and answered), \
         "a step asked and police never ran"
     assert [l["seq"] for l in answered if l["step"] == "retro.md"

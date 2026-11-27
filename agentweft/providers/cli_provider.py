@@ -1252,7 +1252,7 @@ class CliProvider(Provider):
                          "")
             return Reply("", detail="the cli answered without the model (0"
                          " turns, 0 output tokens): " + first[:160],
-                         retryable=False, **said)
+                         retryable=False, blocked=True, **said)
         return Reply(text, **said)
 
     def check(self):

@@ -53,7 +53,7 @@ HELD = (stops.OUTAGE, stops.BUDGET, stops.INTERRUPT, stops.PARKED,
 # a provider that refused a step outright (no credentials, not allowed to run
 # here) refuses the retro the same way; the crashed attempt is still a failed
 # one for the leg that carries the run on
-HOLDS = HELD + (stops.EXCEPTION,)
+HOLDS = HELD + (stops.EXCEPTION, stops.BLOCKED)
 # what the handoff says of a retro another model answered under
 # `on_fallback: park`
 HELD_BACK = ("on_fallback: park holds its facts and tickets: none was kept;"

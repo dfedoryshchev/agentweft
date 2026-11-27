@@ -89,16 +89,21 @@ class Reply(object):
 
     `turns` is how many turns the provider says the call took, None when it
     did not say.
+
+    `blocked` is True for a call the provider answered without the model
+    running (no turn, no output token): the operator's own settings refused
+    the prompt, and going again is refused the same way.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
-                 "writes", "kept", "turns")
+                 "writes", "kept", "turns", "blocked")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
                  models=None, killed=None, metered=None, guess=None,
-                 writes=None, kept=None, turns=None):
+                 writes=None, kept=None, turns=None, blocked=False):
+        self.blocked = blocked
         self.turns = turns
         self.kept = kept
         self.writes = writes

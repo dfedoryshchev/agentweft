@@ -142,7 +142,8 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
         failed[cause] = failed.get(cause, 0) + 1
         if kind is Fatal:
             # going again will not help and it still costs
-            raise Fatal(reply.detail, replies=heard, retries=failed)
+            raise (errors.Blocked if getattr(reply, "blocked", False)
+                   else Fatal)(reply.detail, replies=heard, retries=failed)
         if kind is Outage:
             raise Outage(reply.detail,
                          reply.outage or errors.resets(reply.detail),
