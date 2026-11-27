@@ -107,7 +107,9 @@ print the flows and what one promises. every command reads `--flows`, and
 
     agentweft provider
 
-says whether each configured provider is usable, without spending anything.
+says whether each configured provider is usable, without spending anything:
+the model a step asks for and whether the price table lists it, and whether
+the `python` the coding flows' gates call can start pytest.
 
 the coding flows' gates run `python -m pytest` in your project, with the
 `python` first on your `PATH`, which is the `.venv` one while it is active. it

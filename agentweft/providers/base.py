@@ -187,6 +187,31 @@ def effort_for(opts):
     return os.environ.get("EFFORT", "")
 
 
+CLI_DEFAULT = ("model the cli's default, which the cli names only once a"
+               " step answers (in steps.jsonl and the spend line); set"
+               " MODEL or MODEL_<TIER> to name one here")
+
+
+def model_said(model, default=CLI_DEFAULT):
+    """-> what `python run.py provider` says about the model a step asks
+    for: its name and whether the price table in force lists it, so a run on
+    a model the table lacks is known before it is paid for."""
+    if not model:
+        return default
+    from agentweft.guardrails import prices
+
+    try:
+        table = prices.load()
+    except (OSError, ValueError) as e:
+        return "model " + model + ", the price table could not be read: " \
+            + str(e)
+    if table.rates(model) is not None:
+        return "model " + model + ", in the price table (" + table.named + ")"
+    return ("model " + model + ", not in the price table by that name ("
+            + table.named + "): an alias is priced by the id that answers,"
+            " an id the table lacks runs unpriced")
+
+
 def effort_said(p, default="provider default"):
     """-> what `python run.py provider` says about p's effort."""
     return "effort " + (p.asks_effort() or default)

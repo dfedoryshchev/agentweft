@@ -936,7 +936,18 @@ step.
 for `claude` the line says the version, whether it is logged in and how
 (`claude auth status --json`, started in the place with the step's
 environment, by its exit code and its `authMethod`; the account is never
-printed), the model a step would ask for, or the cli's default, and
+printed), the model a step would ask for and whether the price table in force
+lists it by that name (an alias is priced by the id that answers; an id the
+table lacks runs unpriced), or, with none asked, that the cli's default
+answers and is named only once a step has answered, and
 the effort level, or that the cli's own answers. a
 version below the floor fails the check, because every shipped reviewer
 carries a grant and would be refused. neither question makes a model call.
+the `http` provider's line says its model and the price table's word the
+same way.
+
+for each interpreter a flow's gates start pytest through (`python -m pytest
+...`), a `gates` line says whether that name on `PATH` can start pytest,
+from `<python> -m pytest --version`, a local process and no spend: a
+virtual environment with no pytest in it is a red gate on every paid run,
+and this says so first.

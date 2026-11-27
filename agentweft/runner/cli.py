@@ -349,7 +349,55 @@ def cmd_provider():
                   + (p.connector + " (" + p.name + ", " + p.auth + ")"
                      if p.connector else p.name)
                   + (" " + tier if tier else "") + "  " + detail)
+    for python in gate_pythons():
+        ok, detail = pytest_said(python)
+        print(("  ok   " if ok else "  FAIL ") + "gates  " + python
+              + " -m pytest: " + detail)
     return 0
+
+
+def gate_pythons():
+    """-> each interpreter a gate of the flows here starts pytest through
+    (`python -m pytest ...`), in the order first met."""
+    out = []
+    for name in flows():
+        try:
+            spec = config(name)
+        except Exception:
+            continue
+        for s in spec.steps:
+            for g in s.get("gates") or ():
+                argv = g.get("command") if isinstance(g, dict) else None
+                if isinstance(argv, list) and len(argv) > 2 \
+                        and argv[1:3] == ["-m", "pytest"] \
+                        and argv[0] not in out:
+                    out.append(argv[0])
+    return out
+
+
+def pytest_said(python):
+    """-> (ok, what to say) of whether `python`, as the gates find it on
+    PATH, can start pytest, from `<python> -m pytest --version`: a local
+    process, no model and no spend."""
+    import shutil
+    import subprocess
+
+    exe = shutil.which(python)
+    if exe is None:
+        return False, python + " is not on PATH"
+    try:
+        r = subprocess.run([exe, "-m", "pytest", "--version"],
+                           capture_output=True, encoding="utf-8",
+                           errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return False, "could not start " + exe + ": " + str(e)
+    said = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if l.strip()]
+    if r.returncode != 0:
+        return False, (exe + " cannot start pytest, so every gate that runs"
+                       " the tests is red: pip install pytest into it ("
+                       + (said[-1].strip() if said else "exit "
+                          + str(r.returncode)) + ")")
+    return True, (said[0].strip() if said else "pytest") + " (" + exe + ")"
 
 
 def cmd_spend():

@@ -6,7 +6,7 @@ import httpx
 
 from . import connectors
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, env_for, model_for, register)
+                   effort_said, env_for, model_for, model_said, register)
 
 VERSION = "2023-06-01"
 
@@ -170,4 +170,4 @@ class ApiProvider(Provider):
                 return False, ("no model for tier " + tier + " (config, "
                                + env_for(tier) + " or MODEL)")
             return False, "no model configured (config or MODEL)"
-        return True, self._model() + ", " + effort_said(self)
+        return True, model_said(self._model()) + ", " + effort_said(self)

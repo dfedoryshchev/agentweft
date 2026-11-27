@@ -6,7 +6,7 @@ sys.path.insert(0, ".")
 from agentweft import providers, runner
 from agentweft.flow import spec
 from agentweft.orchestrate import workflow
-from agentweft.providers import cli_provider
+from agentweft.providers import base, cli_provider
 from agentweft.roles import resolver
 from agentweft.runner import cli, prompts
 
@@ -214,9 +214,10 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
     finally:
         prompts.FLOW_ROOT[0] = was
     lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
-    assert lines == ["  ok   api  the-only-one, effort provider default",
-                     "  ok   api mid  the-only-one, effort provider default",
-                     "  ok   api high  the-only-one, effort high"]
+    model = base.model_said("the-only-one")
+    assert lines == ["  ok   api  " + model + ", effort provider default",
+                     "  ok   api mid  " + model + ", effort provider default",
+                     "  ok   api high  " + model + ", effort high"]
 
 
 def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, capsys,
@@ -235,7 +236,8 @@ def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, ca
     finally:
         prompts.FLOW_ROOT[0] = was
     lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
-    assert lines[1] == "  ok   api mid  a-small-one, effort provider default"
+    assert lines[1] == ("  ok   api mid  " + base.model_said("a-small-one")
+                        + ", effort provider default")
     assert lines[2].startswith("  FAIL api high")
     assert "MODEL_HIGH" in lines[2]
 

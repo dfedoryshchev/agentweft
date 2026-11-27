@@ -11,7 +11,8 @@ import uuid
 from pathlib import Path
 
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, less, model_for, number, register)
+                   effort_said, less, model_for, model_said, number,
+                   register)
 
 PIPE = subprocess.PIPE
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -1275,7 +1276,7 @@ class CliProvider(Provider):
         logged, how = self.login()
         ok = ok and logged
         said.append(how)
-        said.append("model " + (self.asks_for() or "the cli's default"))
+        said.append(model_said(self.asks_for()))
         said.append(effort_said(self, "the cli's default"))
         return ok, ", ".join(said)
 
