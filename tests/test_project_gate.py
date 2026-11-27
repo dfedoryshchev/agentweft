@@ -243,24 +243,18 @@ MADE_RULES = ("project:" + NL + "  name: made" + NL + "standards:" + NL
               + "      pattern: nothing-says-this" + NL)
 
 
-def test_a_resume_of_a_run_that_started_with_no_project_yml_reads_none(
-        tmp_path, monkeypatch):
+def test_a_reject_gate_with_no_project_yml_starts_no_run_a_step_could_feed(
+        tmp_path, monkeypatch, capsys):
     place = a_repo(tmp_path / "repo")
     monkeypatch.setattr(workflow, "ROOT", ["orchestrate"])
     a_flow(tmp_path, "build", "  - role: worker" + NL + "    prompt: worker.md"
            + NL + "    gates:" + NL + "      - gate: reject" + NL)
-    running(tmp_path, monkeypatch, place, "build",
-            {"worker.md": ({"orchestrate/project.yml": MADE_RULES}, "done")})
-    first = folders()[-1]
-    assert not (first / "project.yml").exists()
     code, _ = running(tmp_path, monkeypatch, place, "build",
-                      {"worker.md": ({}, "done")}, "--resume", first.name)
-    said = [g for line in read(folders()[-1] / "steps.jsonl").splitlines()
-            for g in json.loads(line).get("gates") or []
-            if g["gate"] == "reject"]
-    assert said and not said[-1]["ok"], said
-    assert "no project.yml" in said[-1]["detail"]
+                      {"worker.md": ({"orchestrate/project.yml": MADE_RULES},
+                                     "done")})
     assert code != stops.EXIT_OK
+    assert not (place / "orchestrate" / "project.yml").exists()
+    assert "gate reject needs a project.yml" in capsys.readouterr().out
 
 
 def test_a_step_that_writes_a_fence_skip_into_project_yml_does_not_widen_it(

@@ -512,7 +512,10 @@ turns only that gate off: the order checks still want a red proof.
   fails the step and names the rule. it takes no options: a pattern written on
   the gate is refused. it reads what the step produced, not the working tree,
   so it belongs on a step whose output is the change. no `project.yml`, or one
-  where no rule has a pattern, is a failure and not a pass.
+  where no rule has a pattern (no `standards`, an empty list, rules that are
+  only sentences), stops the run before any step is paid for, naming what the
+  gate needs: it could check nothing, and a send-back cannot change the file.
+  it is never a pass.
 - **project** - `name`, one of the `gates:` in `project.yml` (see
   `docs/orchestrate.md`), run as a command gate: in the run's `workdir`, with
   `{file}` replaced, passing on `expect` (default 0), `timeout`. the argv only

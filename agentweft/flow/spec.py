@@ -482,7 +482,36 @@ def check_project_gates(steps, place=None, held=None):
             if isinstance(g, dict) and g.get("gate") == "project":
                 bad.extend("step " + str(i) + ": " + c for c in
                            check_project_gate(g.get("name"), place, held))
+            elif isinstance(g, dict) and g.get("gate") == "reject":
+                bad.extend("step " + str(i) + ": " + c for c in
+                           check_reject_gate(place, held))
     return bad
+
+
+def check_reject_gate(place=None, held=None):
+    """-> complaints about a `reject` gate against project.yml now: it
+    checks the immediate_reject rules that carry a pattern, so with none it
+    could check nothing on every pass, and is refused before a step is paid
+    for."""
+    import yaml
+
+    from agentweft.orchestrate import project
+
+    held = held or project.hold(place)
+    if held.text is None:
+        return ["gate reject needs a project.yml at " + str(held.path)
+                + ", where its rules come from"]
+    try:
+        rules = held.read().rejects()
+    except ValueError as e:
+        return [str(e)]
+    except yaml.YAMLError as e:
+        return ["project.yml: " + str(e)]
+    if not rules:
+        return ["gate reject needs an immediate_reject rule with a pattern"
+                " in project.yml; a rule that is only a sentence is handed"
+                " to the role, and nothing is left for the gate to check"]
+    return []
 
 
 def check_project_gate(said, place=None, held=None):
