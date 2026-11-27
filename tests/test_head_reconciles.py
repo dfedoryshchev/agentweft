@@ -101,6 +101,28 @@ def test_an_item_no_reason_points_at_stays_open(tmp_path, monkeypatch,
     assert "- planner: " + planner_nv[0][2:] in head(folder)
 
 
+def test_a_test_in_the_file_named_after_the_items_module_answers_nothing(
+        tmp_path, monkeypatch):
+    # tests/test_calc.py tests calc.py: its path shares `calc` with an item
+    # about calc.py whatever the reason speaks of
+    layout = "- the layout of calc.py - not read"
+    neg = "tests/test_calc.py::test_mul_negative"
+    answers = {"planner.md": [tl.PLAN + block(NOT_VERIFIED=[layout])],
+               "tester.md": [tl.TESTER.replace("test_mul.py", "test_calc.py")
+                             + block(BECAUSE=[
+                                 "- because the planner's plan names a"
+                                 " negative product", "  from: own read",
+                                 "  led to: " + neg])],
+               "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
+               "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_calc.py", TESTS)],
+              "worker.md": [("calc.py", tl.AFTER)]}
+    _, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch, "build-feature",
+                                      answers, writes)
+    assert code == stops.EXIT_OK
+    assert "- planner: " + layout[2:] in head(folder)
+
+
 def test_a_shared_backquoted_name_picks_the_item_among_several(tmp_path,
                                                                monkeypatch):
     nv = ("- `mul(-2, 3)` - not probed in this step",

@@ -905,7 +905,8 @@ it answers, in order:
   and leads to a test the record holds, the suite passing at or after that
   step, when the reason points at that item: this one is the only item of
   the asking role open that shares a backquoted name with the reason, or the
-  role has no other item open and the reason or its test shares a word of
+  role has no other item open and the reason or its test's own name (not
+  its file, which is named after the module it tests) shares a word of
   four letters or more of the item's matter with it, so a reason that names
   the role about something else answers nothing (` - answered by patcher.md, pass 2 of the run: its reason
   names worker's item and led to <test>, and the command gate on ...`); a
