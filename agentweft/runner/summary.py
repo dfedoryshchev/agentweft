@@ -2269,7 +2269,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
-          part=()):
+          part=(), lost=()):
     """-> the lines of handoff.md.
 
     `passes` is this run's passes in order and `before` the ones of the run
@@ -2306,7 +2306,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     (`gating.unwired_lines`), printed under "changed". `stale` is each spec
     line the lead found out of date (`asking.finding_pass`), a question on
     the head the run did not wait on. `part` is the requested work a run
-    that got through left undone (`undone.items`), listed first.
+    that got through left undone (`undone.items`), listed first. `lost` is
+    each test the run wrote and lost (`undone.observed`), under not done.
     """
     every = list(before) + list(passes)
     blocks = [(p["role"], p["block"]) for p in every]
@@ -2449,6 +2450,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             left_out.append(line)
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
+                (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line
                                               for step, line in unsure]),
                 ("doubts, left as they are:",

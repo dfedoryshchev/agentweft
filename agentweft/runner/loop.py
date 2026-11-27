@@ -145,14 +145,15 @@ def go(leg):
         trail.flush(every=True)
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
-        part = []
+        part, seen_lost = [], []
         if not stopped:
             began = time.monotonic()
             part = undone.items(run, fm)
+            seen_lost = undone.observed(run, fm)
             run.left_undone = part
             if getattr(run, "lost_ran", False) and trail.closed:
                 trail.timed("left-undone", trail.closed[-1][0].step,
-                            since(began), not part, began=began)
+                            since(began), not seen_lost, began=began)
         record.ended(summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part))
         record.data[chain.FIELD] = trail.head()
@@ -216,7 +217,7 @@ def go(leg):
                               unwired=unwired_lines(run),
                               goal=getattr(run, "goal", None),
                               stale=getattr(run, "stale", None) or (),
-                              part=part)
+                              part=part, lost=seen_lost)
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
             went = len(trail.closed)

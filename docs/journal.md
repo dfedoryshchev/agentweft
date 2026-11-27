@@ -146,20 +146,23 @@ check unproven` / `done, <n> checks unproven` when a judge said it could not
 decide some checks (`docs/gates.md`, verdict). a run that got through with
 work the request named left undone is `done in part` (the same count after
 it), its journal line `ok, done in part`, and its head lists each item first,
-under `## left undone`, before the one decision. two things put an item
-there:
+under `## left undone`, before the one decision. a step's own line puts an
+item there: `LEFT UNDONE: "<the request's words>" - <why>`, on the newest
+answer of any step; its quote is looked for in the request, and one not found
+is listed with `(its quote is not in the request)`, never dropped.
 
-- a step's own line, `LEFT UNDONE: "<the request's words>" - <why>`, on the
-  newest answer of any step; its quote is looked for in the request, and one
-  not found is listed with `(its quote is not in the request)`, never dropped.
-- with no step saying anything, a test a step that writes tests added that
-  the tree no longer holds at the end: it is run once, with its file as that
-  step left it, on a checkout of the start commit holding the place as the
-  run leaves it, and listed when it does not pass there (red, an error, or it
-  could not run). one that passes tested something the run delivered (a
-  duplicate merged into another test), and one a `WRONG TEST` line or a
-  ruling in decisions.md names went by a route; neither is listed. the tests
-  each step added are carried over a resume with the rest of the run's state.
+a second signal is observed only, so far: with no step saying anything, a
+test a step that writes tests added that the tree no longer holds at the end
+is run once, with its file as that step left it, on a checkout of the start
+commit holding the place as the run leaves it, and listed under not done, as
+what would end the run `done in part`, when it does not pass there (red, an
+error, or it could not run). the outcome and the exit do not change for it:
+a first go whose test could not be collected, replaced on the next go under
+another name or file, is lost too on a run that delivered all it was asked.
+one that passes tested something the run delivered (a duplicate merged into
+another test), and one a `WRONG TEST` line or a ruling in decisions.md names
+went by a route; neither is listed. the tests each step added are carried
+over a resume with the rest of the run's state.
 
 the retro files each item as a `critical` nice-to-do. a stop is the one
 outcome its cause maps to (a park is headed `needs the operator`; a record

@@ -14,8 +14,13 @@ the run delivered (a duplicate merged into another test, a rename); one that
 does not, or cannot be run, is work the run dropped. a test a WRONG TEST
 line or a ruling on record names is not dropped: it went by a route.
 
-either makes the outcome `done in part` (`stops.PART`), the left items listed
-first on the head, and the exit `stops.EXIT_PART`.
+a step's own line makes the outcome `done in part` (`stops.PART`), the left
+items listed first on the head, and the exit `stops.EXIT_PART`. a lost test
+is observed only: it is listed on the head as what would end the run `done in
+part`, and the outcome and the exit stay as they are, because a test an
+earlier go wrote that the gates refused (one that could not be collected) and
+a later go replaced under another name or file is lost too on a run that
+delivered all it was asked.
 """
 import base64
 import re
@@ -151,17 +156,23 @@ def routed(run, test):
 
 
 def items(run, fm):
-    """-> the head's lines for the work the run left undone, [] for none."""
+    """-> the head's lines for the work a step said it left undone, [] for
+    none."""
     out = []
     for what, step, why, found in typed(getattr(run, "produced", None),
                                         getattr(run, "task_text", "") or ""):
         out.append('"' + what + '" - ' + step + " left it undone"
                    + (": " + why if why else "")
                    + ("" if found else " (its quote is not in the request)"))
-    for i, step, did in lost(run, fm):
-        out.append(i + " - a test " + step + " wrote is gone from the tree"
-                   " and is " + did + " on the code as the run leaves it")
     return out
+
+
+def observed(run, fm):
+    """-> the head's lines for each lost test (`lost`), which would end the
+    run `done in part` and do not."""
+    return [i + " - a test " + step + " wrote is gone from the tree and is "
+            + did + " on the code as the run leaves it"
+            for i, step, did in lost(run, fm)]
 
 
 def _flat(text):

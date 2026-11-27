@@ -1,9 +1,10 @@
-"""requested work a run leaves undone ends it `done in part`, exit 3, the
-left items first on the head: a step's own LEFT UNDONE line, or a red test a
+"""requested work a step says it left undone (its LEFT UNDONE line) ends the
+run `done in part`, exit 3, the left items first on the head. a red test a
 step that writes tests wrote and the tree no longer holds, still red on the
-code as the run leaves it. a test merged into another whose behaviour the run
-delivered, one a WRONG TEST line or a ruling names, and a run that drops
-nothing are not touched."""
+code as the run leaves it, is observed: listed under not done as what would
+end the run done in part, the outcome and exit unchanged. a test merged into
+another whose behaviour the run delivered, one a WRONG TEST line or a ruling
+names, and a run that drops nothing are not touched."""
 import subprocess
 import sys
 from pathlib import Path
@@ -15,8 +16,8 @@ from agentweft import runner
 from agentweft.guardrails import snapshot
 from agentweft.orchestrate.decisions import Decision
 from agentweft.providers import cli_provider, fake_provider
-from agentweft.runner import (asking, engine, prompts, resume, state, stops,
-                              summary)
+from agentweft.runner import (asking, engine, front, prompts, resume, state,
+                              stops, summary)
 
 
 class Lazy(object):
@@ -275,19 +276,100 @@ ONE = "FAILS: assert -1 == 3" + NL + "TEST: " + ADD_ID + NL
 PATCHED = "TEST: " + ADD_ID + NL + "fixed add"
 
 
-def test_a_red_test_dropped_after_a_refusal_ends_the_run_done_in_part(
+def test_a_red_test_dropped_after_a_refusal_is_observed_and_the_run_ends_done(
         tmp_path, monkeypatch):
     asked, code, head, journal = run_shipped(tmp_path, monkeypatch, PROSE,
                                              ONE, PATCHED)
     assert asked == ["worker.md", "worker.md", "patcher.md", RETRO]
-    assert code == EXIT_PART
-    assert ": done in part" in head[0]
-    first = head.index(LEFT)
-    assert first < head.index("## the one decision")
-    assert head[first + 1].startswith("- " + NEG_ID + " - a test worker.md"
-                                      " wrote is gone from the tree and is"
-                                      " red")
-    assert "  ok, done in part  " in journal
+    assert code == stops.EXIT_OK
+    assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
+    assert LEFT not in head
+    seen = head.index(front.LOST_SEEN)
+    assert head.index("## not done") < seen
+    assert head[seen + 1].startswith("- " + NEG_ID + " - a test worker.md"
+                                     " wrote is gone from the tree and is"
+                                     " red")
+    assert "  ok  " in journal
+
+
+# a first go pytest cannot collect is sent back by the red-test gate; the
+# second puts its test under another name or in the file its siblings are in;
+# the run delivers all it was asked, and the lost first test, laid back, still
+# cannot be collected: observed, never the outcome
+BAD_ID = "tests/test_bug.py::test_add_bug"
+BAD_FILE = ("from calc import add_numbers" + NL + NL + NL
+            + "def test_add_bug():" + NL + "    assert add_numbers(1, 2) == 3"
+            + NL)
+
+
+def first_uncollected(project):
+    (project / "tests" / "test_bug.py").write_text(BAD_FILE, encoding="utf-8")
+    return "FAILS: assert -1 == 3" + NL + "TEST: " + BAD_ID + NL
+
+
+def moved_beside_its_siblings(project):
+    (project / "tests" / "test_bug.py").unlink()
+    write(project, "test_calc.py", ADD_TEST)
+    return ONE, ADD_ID
+
+
+def renamed_in_its_file(project):
+    (project / "tests" / "test_bug.py").write_text(
+        "from calc import add" + NL + NL + NL + "def test_add_returns_sum():"
+        + NL + "    assert add(1, 2) == 3" + NL, encoding="utf-8")
+    named = "tests/test_bug.py::test_add_returns_sum"
+    return "FAILS: assert -1 == 3" + NL + "TEST: " + named + NL, named
+
+
+@pytest.mark.parametrize("second", [moved_beside_its_siblings,
+                                    renamed_in_its_file],
+                         ids=["moved beside its siblings",
+                              "renamed in its own file"])
+def test_a_first_go_replaced_under_another_name_leaves_a_delivering_run_done(
+        tmp_path, monkeypatch, second):
+    project = tmp_path / "project"
+    a_place(project)
+    asked, named = [], []
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        asked.append(step)
+        goes = asked.count(step)
+        if step == "worker.md" and goes == 1:
+            return first_uncollected(project), False
+        if step == "worker.md":
+            said, test = second(project)
+            named.append(test)
+            return said, False
+        if step == "patcher.md":
+            (project / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
+            return "TEST: " + named[-1] + NL + "fixed add", False
+        if step == RETRO:
+            return fake_provider.NOTHING_TO_KEEP, False
+        return "", False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.setattr(cli_provider.CliProvider, "version",
+                        lambda self: cli_provider.FLOOR)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(FLOWS)])
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs" / "journal.md")
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "fix-with-test", "--force", "--flows", str(FLOWS),
+        "--workdir", "project", "--task", "add(1, 2) returns -1"])
+    code = engine.main()
+    folder = next(p for p in (tmp_path / "runs").iterdir()
+                  if (p / "steps.jsonl").exists())
+    head = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)
+    assert asked == ["worker.md", "worker.md", "patcher.md", RETRO]
+    assert code == stops.EXIT_OK, head[:12]
+    assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
+    assert LEFT not in head
+    seen = head.index(front.LOST_SEEN)
+    assert head[seen + 1].startswith("- " + BAD_ID + " - a test worker.md"
+                                     " wrote is gone from the tree and is"
+                                     " error")
 
 
 def test_a_dropped_test_whose_behaviour_was_delivered_ends_the_run_done(
