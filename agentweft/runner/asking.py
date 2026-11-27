@@ -1706,7 +1706,6 @@ def lead_parks(run, step, out, consulting=()):
     # risk too
     beside, off = splits_beside(out.output) if mine else ([], [])
     unread += [line + UNREAD_SAID for line in off]
-    unread += self_doubts(out) if mine and questions else []
     # a hand-back to the park lets the marked lines change, so only marks
     # read in their taught form, with nothing unread beside them, are kept
     kept = ruling.marks_asked(marks, run.workdir, getattr(run, "start", None)) \
@@ -1745,20 +1744,6 @@ def lead_parks(run, step, out, consulting=()):
         if said[0]:
             return said
     return "", None
-
-
-OWN_QUESTION = re.compile(r"^QUESTION\s+(\d+)\b(?!\s*[:=])")
-
-
-def self_doubts(out):
-    """-> each DOUBTS item of the lead's own page that names one of the
-    page's own QUESTIONs by its number (`QUESTION 2 being settled by ... is
-    a stretch`): the lead doubts what it would decide, so it goes to the
-    operator, the item under the first question."""
-    count = len(out.block.get("questions") or [])
-    return ["DOUBTS: " + d for d in out.block.get("doubts") or []
-            if (OWN_QUESTION.match(d.strip())
-                and 1 <= int(OWN_QUESTION.match(d.strip()).group(1)) <= count)]
 
 
 def risk_of(run, step, asked, cites, rec, size, texts, split):

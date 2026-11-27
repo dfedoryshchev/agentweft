@@ -168,10 +168,12 @@ LEAD_PAGES = [
     ("a DOUBTS bullet naming a question the page does not have",
      plan(NOTHING) + block(Q, doubts="- QUESTION 4 of the last run is gone"
                            + NL), DECIDED, ""),
+    # a doubt is no typed risk: the question is decided and the doubt is
+    # shown on the head with the others
     ("a DOUBTS bullet doubting the page's own question by its number",
      plan(NOTHING) + block(Q, doubts="- QUESTION 1 being settled by the code"
                            "'s order is a stretch, the spec says nothing" + NL),
-     ASKS_UP, "- DOUBTS: QUESTION 1 being settled by the code's order"),
+     DECIDED, ""),
     ("a QUESTION in no taught form still parks unread",
      plan(NOTHING) + block("QUESTION - " + ASKED + NL + "RECOMMEND: " + REC
                            + NL), ASKS_UP, asking.UNREAD_SAID.strip(" ()")),

@@ -123,10 +123,8 @@ a file, never off the question's words:
   that the block's reader does not take as that key: bulleted, or with
   `-`, `=` or nothing for its colon. the reader drops such a line, so it
   parks, said `(not read: ...)` under CITES. a DOUBTS item that opens with
-  the word QUESTION and no colon after it is a doubt, not such a key; one
-  that names a QUESTION of the same page by its number (`QUESTION 2 being
-  settled by ... is a stretch`) parks under the first question, the lead
-  doubting its own decision.
+  the word QUESTION and no colon after it is a doubt, not such a key, and is
+  shown on the head with the other doubts.
 - a `RECOMMEND:` that holds no choice to record: its words, markdown,
   brackets and quotes taken off, empty, `nothing`, opening with a
   placeholder (`none`, `n/a`, `tbd`, `unknown`, `no recommendation`, `-`
