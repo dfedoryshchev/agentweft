@@ -443,8 +443,20 @@ class RedFirstGate(Gate):
     printed = None
     held = ""
     held_before = ""
+    # each "<test> skipped, not run" seen on this run of the gate (`batch`)
+    would = None
 
     def run(self, text):
+        """the gate's result, with `would` set to each test red without the
+        fix that the results file names as skipped with it: observed only,
+        the result is what it would be without it."""
+        self.would = []
+        r = self.proves(text)
+        if self.would:
+            r.would = list(dict.fromkeys(self.would))
+        return r
+
+    def proves(self, text):
         self.printed, self.held, self.held_before = {}, "", ""
         if not (text or "").strip():
             return self.fail("the step answered nothing")
@@ -494,13 +506,14 @@ class RedFirstGate(Gate):
         except ValueError as e:
             return self.broke("could not replay without the fix: " + str(e))
         self.printed = {}
-        after = self.side(cmd, ids, start.place)
+        red = set(i for i in ids if before[i][0] == "red")
+        after = self.side(cmd, ids, start.place, skips=red)
         self.held = ""
         bad = [i for i in ids if after[i][0] != "green"]
         fault = hostfault.same(self.printed.get(i, after[i][0]) for i in bad)
         if fault:
             self.printed = {}
-            after.update(self.side(cmd, bad, start.place))
+            after.update(self.side(cmd, bad, start.place, skips=red))
             bad = [i for i in bad if after[i][0] != "green"]
             self.held = hostfault.same(self.printed.get(i, after[i][0])
                                        for i in bad)
@@ -541,7 +554,7 @@ class RedFirstGate(Gate):
                 return self.fail(f + ", " + came + ", is not the file its red"
                                  " was shown on: a test the fix changed shows"
                                  " nothing about the fix")
-            after = self.one(cmd, f, start.place)[0]
+            after = self.side(cmd, [f], start.place, skips={f})[f][0]
             if after != "green":
                 r = self.fail(f + ", " + came + ", does not pass with the"
                               " fix: " + after)
@@ -550,14 +563,14 @@ class RedFirstGate(Gate):
         return self.ok(came + ", green with the fix: "
                        + ", ".join(sorted(carried)))
 
-    def side(self, cmd, ids, where, adds=None):
+    def side(self, cmd, ids, where, adds=None, skips=()):
         """-> {id: what `one` would say of it} for every id in `where`. with
         a `results` file the ids run together, and an id the file does not
-        settle runs on its own."""
+        settle runs on its own. `skips` is passed to `batch`."""
         said = {}
         for _ in range(2 if self.opts.get("results") else 0):
             read, stopped = self.batch(cmd, [i for i in ids if i not in said],
-                                       where, adds)
+                                       where, adds, skips)
             said.update(read)
             # a collection error stops pytest before any other file runs,
             # so the rest get one more batch rather than a process each
@@ -568,11 +581,12 @@ class RedFirstGate(Gate):
                 said[i] = self.one(cmd, i, where, adds)
         return said
 
-    def batch(self, cmd, ids, where, adds=None):
+    def batch(self, cmd, ids, where, adds=None, skips=()):
         """-> ({id: (red | green | error, kind)} for the ids the results
         file settles, whether a module of them failed to collect). an id
         the file does not name, or names as skipped or as an error in setup,
-        is left out."""
+        is left out; one of `skips` (the ids red without the fix) every case
+        of which it names as skipped is also added to `would`."""
         if not ids:
             return {}, False
         timeout = int(self.opts.get("timeout", 120)) * len(ids)
@@ -598,11 +612,12 @@ class RedFirstGate(Gate):
                     said[i] = self.could_not_run(text, adds, False, where) or (
                         "red", kind_of(text))
                     self.keep(i, text)
-            elif ran and all(c[2] == "skipped" for c in ran):
-                # exit 0 on its own: a skip a step put in the runner's own
-                # config (a top-level conftest, which no writes kind holds)
-                # would read as the fix passing it
-                said[i] = (SKIPPED, "")
+            elif ran and i in skips and self.would is not None \
+                    and all(c[2] == "skipped" for c in ran):
+                # run alone, its exit 0 reads as the fix passing it, and a
+                # step can put the skip in the runner's own config (a
+                # top-level conftest, which no writes kind holds)
+                self.would.append(i + " " + SKIPPED)
         return said, stopped
 
     def keep(self, test, output):

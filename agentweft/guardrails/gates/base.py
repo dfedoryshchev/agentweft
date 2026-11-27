@@ -64,12 +64,14 @@ class Result(object):
     no command takes the step's word, a quote gate given no quote held
     nothing to its source), True for the rest. `failing` is the test ids a
     failed command's own output named red, every one it counted, None when
-    it named none or not all of them.
+    it named none or not all of them. `would` is each thing the gate saw
+    that would have stopped the run and, observed only, did not change what
+    it decided.
     """
 
     __slots__ = ("gate", "ok", "_detail", "unproven", "tests", "skipped",
                  "broke", "issue", "seconds", "began", "named", "host",
-                 "ran", "failing")
+                 "ran", "failing", "would")
 
     @property
     def detail(self):
@@ -95,6 +97,7 @@ class Result(object):
         self.host = ""
         self.ran = True
         self.failing = None
+        self.would = ()
 
     def __bool__(self):
         return self.ok

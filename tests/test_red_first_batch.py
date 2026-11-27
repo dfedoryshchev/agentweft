@@ -269,11 +269,11 @@ def test_one_test_run_with_a_results_command_leaves_no_file_in_the_place(
     assert git(place, "status", "--porcelain") == status
 
 
-def test_a_skipped_test_is_not_green_in_the_results_and_green_alone(
+def test_a_skipped_test_is_left_out_of_the_results_and_read_green_alone(
         tmp_path):
-    # the results file tells a skip apart; a command with no results file
-    # has only its exit, so `one` alone still reads a skip as green, and a
-    # proved file's module code moving drops the proof for that reason
+    # the floor a resumed red proof leans on: a skip is observed at most
+    # (test_skipped_not_green), never read as not green, so a proved file's
+    # module code moving drops the proof
     place = a_repo(tmp_path / "repo")
     (place / "tests" / "test_old.py").write_text(
         "import pytest" + NL + NL + "pytestmark = pytest.mark.skip('later')"
@@ -281,9 +281,7 @@ def test_a_skipped_test_is_not_green_in_the_results_and_green_alone(
         encoding="utf-8")
     g = redfirst_gate.RedFirstGate(command=JUNIT, results="junit")
     said, stopped = g.batch(JUNIT, ["tests/test_old.py::test_old"], place)
-    assert said == {"tests/test_old.py::test_old": (redfirst_gate.SKIPPED,
-                                                    "")}
-    assert not stopped
+    assert said == {} and not stopped
     assert g.one(JUNIT, "tests/test_old.py::test_old", place) == ("green", "")
 
 

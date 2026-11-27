@@ -625,14 +625,21 @@ that file and labelled by the rules above: a failure is red, or an error
 when it is one of the could-not-run errors the fix does not explain; a
 module that could not be collected gives every id in it the verdict a run of
 that id alone would give. pytest stops a whole run on a collection error, so
-when one is read, the ids it did not reach get one more batch. an id every
-case of which the file names as skipped is `skipped, not run`, never green:
-its exit alone would read as a pass, and a skip a step wrote into the test
-runner's own config (a conftest at the top of the place, which no `writes:`
-kind holds) would then show the fix green. an id the file does not settle
-(not in it, skipped beside cases that ran, an error in setup, not a python
+when one is read, the ids it did not reach get one more batch. an id the
+file does not settle (not in it, skipped, an error in setup, not a python
 id, or a file that is missing or not xml) runs on its own, as without
-`results`: a results file that cannot be read never reads as a pass. the one-test checks
+`results`: a results file that cannot be read never reads as a pass.
+
+a test red without the fix, or supplied or carried in red, every case of
+which the file names as skipped with the fix is observed only, the gate's
+verdict unchanged: its exit alone reads as a pass, and a skip a
+step wrote into the test runner's own config (a conftest at the top of the
+place, which no `writes:` kind holds) would show the fix green. the gate's
+line in `steps.jsonl` and `gates.jsonl` carries `would: ["<test> skipped,
+not run"]`, and the head lists each first under not done, below `would stop
+the run, observed only (the outcome is not changed for it):`. a test that
+was not red without the fix (one skipped on this platform, an `xfail`) is
+not observed. the one-test checks
 elsewhere that take a red-first command (the supplied red test, the tests
 left red) point `{results}` at a throwaway path. with `results`, red is a
 failure in the file, not the `expect` exit.

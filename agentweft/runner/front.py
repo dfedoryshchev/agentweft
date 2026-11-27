@@ -722,9 +722,11 @@ LEFT = "## left undone"
 BESIDE_LEFT = "found beside the change, not fixed:"
 LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")
+WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"
+              " for it):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, BESIDE_LEFT, LOST_SEEN)
+WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP)
 
 
 INNER = re.compile(r"<[^<>]+>")

@@ -584,12 +584,14 @@ def _gates(results, commands, names):
             tests = g.get("tests")
             skipped = g.get("skipped")
             issue = g.get("issue")
+            would = g.get("would")
         else:
             gate, ok, detail = g.gate, g.ok, g.detail
             unsure = g.unproven
             tests = getattr(g, "tests", None)
             skipped = getattr(g, "skipped", False)
             issue = trace.issue_of(g)
+            would = getattr(g, "would", ())
         nth = taken.get(gate, 0)
         taken[gate] = nth + 1
         at = [i for i, name in enumerate(names) if name == gate]
@@ -601,6 +603,8 @@ def _gates(results, commands, names):
             kept["unproven"] = list(unsure)
         if issue:
             kept["issue"] = issue
+        if would:
+            kept["would"] = list(would)
         out.append(kept)
     return out
 
@@ -2263,6 +2267,16 @@ def changed_lines(changes):
     return out
 
 
+def would_stop(passes):
+    """-> what the newest red-first gate of `passes` that ran observed would
+    stop the run (`Result.would`), [] for nothing."""
+    for p in reversed(passes):
+        for g in reversed(p.get("gates") or []):
+            if g.get("gate") == "red-first" and not g.get("skipped"):
+                return list(g.get("would") or [])
+    return []
+
+
 def build(run_id, flow_name, task, passes, changes, decided, spend,
           stopped=None, needs=None, command=None, before=(), started=None,
           found="", order="", left=None, suite=(), chained=None,
@@ -2450,6 +2464,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             left_out.append(line)
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
+                (front.WOULD_STOP, would_stop(every)),
                 (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line
                                               for step, line in unsure]),

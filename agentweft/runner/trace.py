@@ -452,14 +452,17 @@ class Trail(object):
         for done, _ in ready:
             for g in done.gates:
                 self.timed(g.gate, done.step, g.seconds, g.ok, done.seq,
-                           issue_of(g), getattr(g, "began", None))
+                           issue_of(g), getattr(g, "began", None),
+                           getattr(g, "would", ()))
 
-    def timed(self, gate, step, seconds, ok, seq=None, issue="", began=None):
+    def timed(self, gate, step, seconds, ok, seq=None, issue="", began=None,
+              would=()):
         """write one gate's seconds to gates.jsonl, and what it could not do
         when there was something. a gate the runner did not time and that
         says no issue has no line. `began` is when it started, None when
-        nothing said: it is then taken to have ended now."""
-        if seconds is None and not issue:
+        nothing said: it is then taken to have ended now. `would` is what
+        the gate observed would stop the run (`Result.would`)."""
+        if seconds is None and not issue and not would:
             return
         if seconds is not None:
             self.gate_seconds = self.gate_seconds + seconds
@@ -469,6 +472,8 @@ class Trail(object):
                 "seconds": seconds}
         if issue:
             line["issue"] = issue
+        if would:
+            line["would"] = list(would)
         self.folder.mkdir(parents=True, exist_ok=True)
         with open(self.folder / GATES, "a", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")
@@ -508,6 +513,8 @@ def gate_line(g):
         out["broke"] = True
     if getattr(g, "ran", True) is False:
         out["ran"] = False
+    if getattr(g, "would", ()):
+        out["would"] = list(g.would)
     said = issue_of(g)
     if said:
         out["issue"] = said
