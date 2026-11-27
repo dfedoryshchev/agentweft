@@ -8,7 +8,9 @@ early days. the shape is settled, the edges are not.
     pytest
 
 they run on the fake provider, so nothing is called and nothing costs anything.
-the suite is about 5,150 tests, about an hour run serially on linux.
+the whole suite run serially takes long (`pytest --collect-only -q` counts
+it); run the test files that name what you changed while you work, and the
+whole suite before a change goes in.
 
 a change that moves what a shipped flow does fails its golden in
 `tests/golden/`. read the changed lines it prints, then rewrite that golden

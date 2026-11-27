@@ -163,7 +163,11 @@ def operators(name):
     the suite runs from may hold one, and a test sets the one it needs."""
     upper = name.upper()
     return (settings.class_of(upper) not in (None, settings.STEERS)
-            or upper.startswith(settings.TIERED + ("AWS_",)))
+            or upper.startswith(settings.TIERED + ROUTE_PREFIXES))
+
+
+# the names the bedrock, vertex and foundry routes are read from
+ROUTE_PREFIXES = ("AWS_", "GOOGLE_", "AZURE_", "CLOUD_ML_", "VERTEX_REGION_")
 
 
 @pytest.fixture(autouse=True, scope="session")
