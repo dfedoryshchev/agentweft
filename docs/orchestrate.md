@@ -8,7 +8,13 @@ are told to read. here it is at least a file that can be parsed.
     python run.py workflow
 
 prints the phases, who is in each one, what it is meant to produce, and where it
-stops.
+stops. it only prints: nothing here runs a phase.
+
+no phase has a flow of its own. of the shipped flows, `build-feature` (a
+plan, failing tests, the code, two reviewers) covers ground the planning,
+tests, implementation and technical review phases name, and `code-review`
+reviews a diff; nothing ships for research, the feature doc, product review
+(the end-to-end seats) or delivery.
 
 ## why it is in this repo
 
