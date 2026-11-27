@@ -10,6 +10,11 @@ step, and one more line when it ends:
     2026-01-22 18:02  ops-check  failed at reviewer.md  11s  ops-check-2026-01-22-180207  gate failed  3 calls, ~900 tokens estimated, unpriced: no model named x3 (cli x3)  regex: no line starts with "- ["  ops-check-2026-01-22-180207/handoff.md
     2026-01-22 18:40  ops-check  parked at planner.md  9s  ops-check-2026-01-22-184011  parked  1 call, ~300 tokens estimated, unpriced: no model named x1 (cli x1)  waiting for the operator  ops-check-2026-01-22-184011/handoff.md
 
+nothing prunes `runs/`. a run folder is safe to delete by hand once nothing
+waits on it (no park to carry on); a run that made its own worktree is
+removed with `python run.py worktree remove <run-id>` first, which refuses
+one holding work no branch has unless given `--force`.
+
 the columns are split by two spaces: when the run started, the flow, how it
 ended, how long it took, the run id. a finished run then has the file it
 saved and what it spent; a stopped run has its cause, what it spent and why.
