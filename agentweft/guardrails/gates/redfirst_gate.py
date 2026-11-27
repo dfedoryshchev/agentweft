@@ -39,6 +39,7 @@ PIN_OK = re.compile(r"^PIN OK:(.*)$")
 PIN_ROLES = ("planner", "architect", "ba")
 RESULTS = "{results}"
 FORMATS = ("junit",)
+SKIPPED = "skipped, not run"
 
 
 def kind_of(output):
@@ -597,6 +598,11 @@ class RedFirstGate(Gate):
                     said[i] = self.could_not_run(text, adds, False, where) or (
                         "red", kind_of(text))
                     self.keep(i, text)
+            elif ran and all(c[2] == "skipped" for c in ran):
+                # exit 0 on its own: a skip a step put in the runner's own
+                # config (a top-level conftest, which no writes kind holds)
+                # would read as the fix passing it
+                said[i] = (SKIPPED, "")
         return said, stopped
 
     def keep(self, test, output):
