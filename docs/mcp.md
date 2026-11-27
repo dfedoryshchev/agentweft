@@ -15,8 +15,11 @@ outputs, and start one of a small list of flows.
 **resources**
 
 - `flows://journal` - the run journal
+- `flows://rollup` - what `python rollup.py` prints
+- `flows://gates` - the `gates.md` of the ten newest runs that have one, each
+  under its run id
 - `flows://run/<run-id>` - every file one run left, its per-pass step files
-  and `steps.jsonl` included, concatenated
+  and `steps.jsonl` included, concatenated; the twenty newest runs are listed
 
 **tools**
 
@@ -30,8 +33,9 @@ outputs, and start one of a small list of flows.
 
 ## the allowlist
 
-`ALLOWED` in `mcp/server.py` is the list of flows the tool will start. it is
-short on purpose. repo-audit has a twenty six call ceiling and an agent that
+`ALLOWED` in `mcp/server.py` is the list of flows the tool will start:
+`weekly-digest`, `ops-check` and `summarise-and-check`. it lives in the code
+only; no setting or file changes it. it is short on purpose. repo-audit has a twenty six call ceiling and an agent that
 can start it in a loop is a bill, not a feature.
 
 reading is unrestricted. reading is the half i actually use.
