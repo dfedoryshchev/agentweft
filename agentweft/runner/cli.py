@@ -116,7 +116,8 @@ init      asks the provider, a model per tier, the permission mode, the
           attribution trailer, the caps, end-to-end tests, what a run commits
           and the spec globs, writes them to .env and prints the quick
           start. --yes takes every default; an .env already there is only
-          rewritten with --force, and keeps the keys init does not ask about
+          rewritten with --force, and keeps the keys init does not ask about.
+          `agentweft init --help` prints this part alone
 --force   ignore the schedule
 --resume  pick up a run that did not finish, read from its own manifest: the
           one named, or the newest of that flow. one that died starts again

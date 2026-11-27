@@ -181,8 +181,34 @@ def kept(path, owned):
     return out
 
 
+HELP = """usage: agentweft init [--yes] [--force]
+
+asks the provider, a model per tier, the permission mode, the attribution
+trailer, the caps, end-to-end tests, what a run commits and the spec globs,
+writes them to .env in this folder and prints the quick start.
+
+--yes     take every default and ask nothing
+--force   rewrite the keys init asks about in an .env already here, and
+          keep the rest"""
+
+FLAGS = ("--yes", "--force")
+NO_ANSWERS = ("init asks its questions on stdin and the input ended before"
+              " the last answer, so nothing was written. `agentweft init"
+              " --yes` takes every default and asks nothing")
+
+
 def cmd_init():
     """python run.py init [--yes] [--force]"""
+    given = sys.argv[2:]
+    if "--help" in given or "-h" in given:
+        print(HELP)
+        return 0
+    wrong = [a for n, a in enumerate(given) if a not in FLAGS
+             and a != "--flows" and not (n and given[n - 1] == "--flows")]
+    if wrong:
+        print("init takes --yes and --force, not " + ", ".join(wrong)
+              + "\n\n" + HELP)
+        return 1
     yes = "--yes" in sys.argv
     force = "--force" in sys.argv
     path = Path(FILE)
@@ -191,8 +217,13 @@ def cmd_init():
               " `agentweft init --force` rewrites the keys init asks about and"
               " leaves the rest")
         return 1
-    answers = [(q.name, q.default if yes else q.ask()) for q in QUESTIONS]
-    prices = PRICES.default if yes else PRICES.ask()
+    try:
+        answers = [(q.name, q.default if yes else q.ask()) for q in QUESTIONS]
+        prices = PRICES.default if yes else PRICES.ask()
+    except EOFError:
+        print()
+        print(NO_ANSWERS)
+        return 1
     owned = [name for name, _ in answers]
     lines = ["# written by agentweft init. `agentweft init --force` asks again"]
     lines += [l for l in kept(path, owned) if not l.startswith("# written by")]

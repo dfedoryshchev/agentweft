@@ -176,6 +176,64 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
     assert hashes(place) == edited
 
 
+@pytest.mark.parametrize("flag", ["--help", "-h"])
+def test_init_help_prints_help_and_asks_nothing(place, monkeypatch, capsys,
+                                                flag):
+    asked = answers(monkeypatch)
+    assert agentweft(monkeypatch, "init", flag) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: agentweft init [--yes] [--force]")
+    assert "--yes     take every default" in out
+    assert asked == []
+    assert not (place / ".env").exists()
+
+
+def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
+        place, monkeypatch, capsys):
+    left = ["cli", ""]
+
+    def ends(prompt=""):
+        if not left:
+            raise EOFError("EOF when reading a line")
+        return left.pop(0)
+    monkeypatch.setattr(builtins, "input", ends)
+    assert agentweft(monkeypatch, "init") == 1
+    out = capsys.readouterr().out
+    assert init.NO_ANSWERS in out
+    assert not (place / ".env").exists()
+
+
+def test_init_refuses_a_flag_it_does_not_take(place, monkeypatch, capsys):
+    asked = answers(monkeypatch)
+    assert agentweft(monkeypatch, "init", "--yse") == 1
+    out = capsys.readouterr().out
+    assert "init takes --yes and --force, not --yse" in out
+    assert asked == []
+    assert not (place / ".env").exists()
+
+
+def test_init_still_takes_flows_beside_its_flags(place, monkeypatch):
+    assert agentweft(monkeypatch, "init", "--yes", "--flows",
+                     str(REPO / "examples")) == 0
+    assert (place / ".env").is_file()
+
+
+@pytest.mark.parametrize("args", [["init", "--help"], ["init"]])
+def test_init_from_a_shell_with_no_input_prints_no_traceback(tmp_path, args):
+    r = subprocess.run([sys.executable, str(REPO / "run.py")] + args,
+                       cwd=tmp_path, stdin=subprocess.DEVNULL,
+                       capture_output=True, encoding="utf-8", timeout=60)
+    assert "Traceback" not in r.stdout + r.stderr
+    assert "EOFError" not in r.stdout + r.stderr
+    if args == ["init"]:
+        assert r.returncode == 1
+        assert "agentweft init --yes" in r.stdout
+    else:
+        assert r.returncode == 0
+        assert r.stdout.startswith("usage: agentweft init")
+    assert not (tmp_path / ".env").exists()
+
+
 def test_the_permission_modes_offered_are_the_ones_claude_takes():
     assert init.PERMISSION_MODES == ("dontAsk", "acceptEdits", "auto",
                                      "bypassPermissions", "manual", "plan")

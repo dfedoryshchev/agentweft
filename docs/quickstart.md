@@ -42,7 +42,10 @@ run reads them:
   agentweft starts outside the run's place and its repo, or when `PRICES` in your
   environment names it (`guardrails.md`, "what it cost in money")
 
-`agentweft init --yes` takes every default and asks nothing. an `.env` that is
+`agentweft init --yes` takes every default and asks nothing, and is the one to
+use where nothing can answer (a script, a pipe that ends early): there init
+stops at the first question left unanswered, writes nothing and says so.
+`agentweft init --help` prints what it asks and takes. an `.env` that is
 already there is left alone; `--force` rewrites the keys init asks about and
 keeps the rest. the settings are `AGENTWEFT_<KEY>` lines: edit `.env`, or set
 the same name in the environment and leave it out of `.env`, which wins when
