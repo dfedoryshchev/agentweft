@@ -189,8 +189,9 @@ SAID = set()
 def where_from(path=None):
     """-> the table: the one named, else `PRICES`, else `./prices.yaml`
     unless agentweft started in the run's place or the repo it is in (a
-    cheaper table there would loosen the money cap, and those files are the
-    project's), else the shipped one. a `./prices.yaml` left unread that way
+    table there with lower rates would understate what the run cost, and
+    those files are the project's; no cap reads it, the caps count calls
+    and tokens), else the shipped one. a `./prices.yaml` left unread that way
     is said once: with the place not known at the start, it can be the
     person's own."""
     from agentweft.runner import settings

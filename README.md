@@ -98,9 +98,9 @@ flow uses it. a flow with nothing to add to a role does not need a file for it.
 - **a flow is a spec.** the invariants are handed to every role, so the thing
   doing the work and the thing checking it are told the same rule in the same
   words - and then checked afterwards, because being told is not being checked.
-- **roles argue.** the reviewer did not write the output and its prompt says
-  so. it can send the work back, twice at most, and then it has to look at what
-  came back.
+- **the checker did not write the work.** the reviewer's prompt says so. it
+  can send the work back, twice at most, and then it has to look at what came
+  back.
 - **gates are programs, not prompts.** a regex either matched or it did not.
   the `command` gate runs anything with a cli, so a check does not have to be
   code in here.
@@ -117,12 +117,12 @@ flow uses it. a flow with nothing to add to a role does not need a file for it.
   gets the prompt and the check only.
 - **every run is written down.** one line per run, every step's output on disk,
   and a run that dies can be picked up where it fell over.
-- **nothing costs money without a cap.** a flow declares its own ceiling and
-  the run stops at it, mid flow, keeping what it has. it is charged what the
-  provider counted, every retry included, and a total with an estimate in it
-  says so. a dated price table you can edit turns the tokens into money,
-  printed beside what the provider said it cost; a model the table does not
-  list says it has no price instead of costing nothing.
+- **nothing costs money without a cap.** a flow declares its own ceiling, in
+  calls and tokens, and the run stops at it, mid flow, keeping what it has.
+  it is charged what the provider counted, every retry included, and a total
+  with an estimate in it says so. a dated price table you can edit turns the
+  tokens into money, printed beside what the provider said it cost; a model
+  the table does not list says it has no price instead of costing nothing.
 
 ## a repo you did not write
 

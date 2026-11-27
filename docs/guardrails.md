@@ -255,7 +255,8 @@ environment names one anywhere; else a `prices.yaml` in the directory you run
 from is read instead, unless that directory is the run's place, inside it,
 or in the git repo the place is in (`--workdir`, else where agentweft
 starts): a table there is the project's,
-and a cheaper one would loosen the money cap, so the shipped table stands.
+and one with lower rates would understate what the run cost, so the shipped
+table stands. no cap reads the table: the caps count calls and tokens.
 when the place is not known as agentweft starts (a flow's `workdir:`, a
 resume started without `--workdir`), the directory you run from counts as
 the place too. whenever a `prices.yaml` in the directory you run from is

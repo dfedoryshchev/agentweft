@@ -269,8 +269,9 @@ in force, what it assumed and doubts, what it verified and how, what it read
 `role` is what a step IS and `prompt` is only where its words are kept, so one
 role can be two steps with a file each. that is how a flow runs a reviewer
 twice from two fixed positions - one told to cut, one told to say what is
-missing - and it is worth doing because one reviewer asked for a balanced view
-gives you a balanced view. both steps get the role's contract out of
+missing. that is a shape a flow can take, not a measured gain: no run here
+has compared two fixed positions with one reviewer. both steps get the
+role's contract out of
 `roles/library/`; what differs is the flow's own file. a pair like that wants
 a step after it that ends the argument, which is `reports` below.
 `examples/personas` is the whole shape in four steps.
