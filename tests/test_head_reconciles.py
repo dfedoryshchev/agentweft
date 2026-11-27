@@ -87,14 +87,18 @@ def test_an_item_a_later_steps_reason_answers_with_a_test_is_answered(
                    "  from: own read", "  led to: " + NEG]),
     ((UNPROBED,), ["- because the planner left a negative product unprobed",
                    "  from: own read", "  led to: nothing"]),
+    (("- the layout of calc.py - not read",),
+     ["- because the planner's plan names a negative product",
+      "  from: own read", "  led to: " + NEG]),
 ], ids=["the asking step has another item open and no shared name",
         "the reason names no step",
-        "the reason led to no test"])
+        "the reason led to no test",
+        "the reason names the asking step on another matter"])
 def test_an_item_no_reason_points_at_stays_open(tmp_path, monkeypatch,
                                                 planner_nv, because):
     _, _, code, folder, _ = build(tmp_path, monkeypatch, planner_nv, because)
     assert code == stops.EXIT_OK
-    assert "- planner: " + UNPROBED[2:] in head(folder)
+    assert "- planner: " + planner_nv[0][2:] in head(folder)
 
 
 def test_a_shared_backquoted_name_picks_the_item_among_several(tmp_path,

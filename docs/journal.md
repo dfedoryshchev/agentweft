@@ -903,9 +903,11 @@ it answers, in order:
   so. a not-verified line or a doubt is answered too by a later step of
   another role whose reason names the asking role (`the worker`, `worker's`)
   and leads to a test the record holds, the suite passing at or after that
-  step, when the reason points at that item: the asking role has no other
-  item open, or this one is the only one of them sharing a backquoted name
-  with the reason (` - answered by patcher.md, pass 2 of the run: its reason
+  step, when the reason points at that item: this one is the only item of
+  the asking role open that shares a backquoted name with the reason, or the
+  role has no other item open and the reason or its test shares a word of
+  four letters or more of the item's matter with it, so a reason that names
+  the role about something else answers nothing (` - answered by patcher.md, pass 2 of the run: its reason
   names worker's item and led to <test>, and the command gate on ...`); a
   doubt answered so is listed under `## answered in the run`. then each
   defect a step found beside the change and left (`found beside the change,

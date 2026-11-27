@@ -2866,14 +2866,31 @@ def names_role(text, role):
                                     re.I) is not None
 
 
+PLAIN_WORDS = frozenset(
+    "planner worker tester patcher reviewer architect lead runner because"
+    " from read left test tests step steps this that with have will case"
+    " item none only into than then what when which while would could"
+    " should there their them they were been does done".split())
+
+
+def topic_words(text):
+    """-> the words of four letters or more in `text`, a test id's parts
+    included, that are not the plain words of every reason (`PLAIN_WORDS`)."""
+    return set(w for w in re.split(r"[^a-z0-9]+", (text or "").lower())
+               if len(w) >= 4 and w not in PLAIN_WORDS)
+
+
 def reason_answered(text, asked, passes, record, still):
     """-> what answered an item the `asked`th of `passes` left open (a NOT
     VERIFIED line or a doubt), "" when nothing did: a later pass of another
     role whose reason names the asking role and whose `led to:` is a test
     the record holds, with the suite green after that pass (`suite_after`).
-    the reason must point at this item: the asking role has no other item
-    open in `still`, [(n, text)] of every item still open, or this item is
-    the only one of them sharing a backquoted name with the reason."""
+    the reason must point at this item: it shares a backquoted name with it
+    and no other item of the asking role open in `still`, [(n, text)] of
+    every item still open, does; or the item is the role's only one open and
+    the reason or its test shares a word of the item's matter with it
+    (`topic_words`), so a reason that names the role about something else
+    answers nothing."""
     role = passes[asked]["role"]
     mine = [i for n, i in still if passes[n]["role"] == role]
     if text not in mine:
@@ -2893,6 +2910,10 @@ def reason_answered(text, asked, passes, record, still):
             names = set(CODE.findall(said))
             sharing = [i for i in mine if names & set(CODE.findall(i))]
             if len(mine) > 1 and sharing != [text]:
+                continue
+            if len(mine) == 1 and not sharing and not (
+                    topic_words(text) & topic_words(said + " "
+                                                    + r["led_to"])):
                 continue
             if held_at(r["led_to"], b, record, p) in ("", LED_NOWHERE):
                 continue
