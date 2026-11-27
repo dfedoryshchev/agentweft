@@ -105,7 +105,8 @@ def test_project_with_a_project_yml_that_does_not_check_fails(tmp_path,
     r = gates.build({"gate": "project", "name": "lint"},
                     where=tmp_path).run("x")
     assert not r and r.broke
-    assert r.detail.startswith("project.yml: missing project")
+    assert r.detail.startswith("project.yml: needs a top-level `project:`"
+                               " block with at least `name:`")
 
 
 def test_project_with_a_project_yml_that_does_not_read_fails(tmp_path,

@@ -70,10 +70,14 @@ def test_a_typo_at_the_top_level_is_refused_and_not_ignored():
 
 
 def test_the_file_has_to_say_which_project_it_is_for():
-    assert "missing project" in project.check({})
+    said = ("needs a top-level `project:` block with at least `name:` under"
+            " it, as in orchestrate/project.example.yml")
+    assert said in project.check({})
     # a bare `project:` is in the file and answers for nothing
-    assert "missing project" in project.check({"project": None})
-    assert "project: missing name" in project.check({"project": {}})
+    assert said in project.check({"project": None})
+    assert ("project: needs a `name:`, as in orchestrate/project.example.yml"
+            in project.check({"project": {}}))
+    assert not any(c.startswith("missing ") for c in project.check({}))
     assert "project: unknown key language" in \
         project.check({"project": {"name": "x", "language": "python"}})
 
@@ -192,7 +196,8 @@ def test_a_reject_rule_with_a_pattern_is_refused_when_it_cannot_be_checked():
 def test_the_whole_file_is_refused_at_once_in_the_flow_loaders_words():
     with pytest.raises(ValueError) as caught:
         project.load({"conventions": {}, "coverage": {"overall": 120}})
-    assert str(caught.value) == ("project.yml: missing project; "
+    assert str(caught.value) == ("project.yml: " + project.NEEDS["project"]
+                                 + "; "
                                  "unknown key conventions; "
                                  "coverage: overall should be 0 to 100")
 

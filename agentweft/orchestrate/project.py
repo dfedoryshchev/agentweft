@@ -41,6 +41,11 @@ from agentweft.flow import reader, spec
 from . import workflow
 
 REQUIRED = ("project",)
+# "missing project" read as the project itself being missing
+NEEDS = {"project": "needs a top-level `project:` block with at least"
+                    " `name:` under it, as in orchestrate/project.example.yml"}
+NEEDS_NAME = ("project: needs a `name:`, as in"
+              " orchestrate/project.example.yml")
 KNOWN = ("project", "read_first", "standards", "coverage", "gates", "roles",
          "fence", "spec", "connectors", "env")
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -214,7 +219,7 @@ def _check_project(bad, block):
         return
     _unknown(bad, "project: ", block, PROJECT_KNOWN)
     if "name" not in block:
-        bad.append("project: missing name")
+        bad.append(NEEDS_NAME)
     elif not isinstance(block["name"], str):
         bad.append("project: name should be str")
     if block.get("stack") is not None:
@@ -373,7 +378,7 @@ def check(raw):
         # it is in the file and answers for nothing, which is the same hole as
         # leaving it out and would otherwise pass.
         if raw.get(key) is None:
-            bad.append("missing " + key)
+            bad.append(NEEDS[key])
     # the one block whose presence is the switch, so a bare `fence:` would
     # otherwise read as a fence and run as none.
     if "fence" in raw and raw["fence"] is None:
