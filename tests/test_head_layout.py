@@ -60,7 +60,7 @@ def test_no_head_line_and_no_defect_found_beside_the_change_is_cut():
     top = top_of(crowded())
     head = top[:top.index("## the one decision")]
     assert [l for l in head if l.endswith("...")] == []
-    assert top[0] == "# f f-1: done - " + LONG
+    assert top[0] == "# f f-1: done"
     beside = top[top.index("found beside the change, not fixed:") + 1]
     assert beside == "- calc.py:9 " + LONG + " (worker)"
     assert any(front.MORE in l for l in top)
@@ -78,7 +78,7 @@ def test_a_short_run_prints_as_before():
         "worker", block(did=["money.py: rounds half up"]))], NO_GIT, [],
         "1 call")
     assert top_of(lines)[:4] == [
-        "# f f-1: done - money.py: rounds half up", "",
+        "# f f-1: done", "",
         "f ran worker.md in 1.0s on: round the amounts.",
         "suite: no gates ran; red first: not proven by a gate."]
 

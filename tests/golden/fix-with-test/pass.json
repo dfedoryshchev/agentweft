@@ -14,7 +14,7 @@
     "fix-with-test-<day>-1.md  fix-with-test  2 steps"
   ],
   "handoff": [
-    "# fix-with-test fix-with-test-<run>: done - add returns a + b; it subtracted",
+    "# fix-with-test fix-with-test-<run>: done",
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 4 of 4 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
@@ -514,7 +514,7 @@
     "+    return total",
     "started retro.md",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
-    "# fix-with-test fix-with-test-<run>: done - add returns a + b; it subtracted",
+    "# fix-with-test fix-with-test-<run>: done",
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 4 of 4 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",

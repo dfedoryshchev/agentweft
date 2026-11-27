@@ -33,8 +33,8 @@ from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
 from agentweft.guardrails import skips, specfiles, testedits
 
-from . import (front, handoff, investigate, lead, leftred, manifest, ruling,
-               stops, trace, verbs, wouldpass)
+from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
+               ruling, stops, trace, verbs, wouldpass)
 
 FILE = "handoff.md"
 NEEDS = "## needs the operator"
@@ -882,16 +882,22 @@ def _present(block):
     return block.get("state") in (handoff.PRESENT, handoff.PARTIAL)
 
 
-def headed(passes):
-    """-> the pass whose first DID heads the handoff: the last working pass
-    that is not a test writer adding the one case a reviewer routed back,
-    since that case is not what the run was for; `working` when every
-    working pass is one."""
-    for p in reversed(passes):
-        if p["role"] not in JUDGING and _present(p["block"]) \
-                and not p.get("case"):
-            return p
-    return working(passes)
+TITLE_MOST = 3
+
+
+def title(changes):
+    """-> what the run changed, from git, for the head's first line: the
+    files by name, the first TITLE_MOST of them and how many more; "" when
+    the place is not a git checkout. a step's own words never go here: the
+    last one to speak may be the one that only re-checked the change."""
+    if not changes.get("git"):
+        return ""
+    files = [f[0].replace("\\", "/") for f in changes.get("files") or []]
+    if not files:
+        return "no file changed"
+    more = len(files) - TITLE_MOST
+    return "changed " + ", ".join(files[:TITLE_MOST]) + (
+        " and " + str(more) + " more" if more > 0 else "")
 
 
 def working(passes):
@@ -2310,9 +2316,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     unsure = unproven(every)
     out = ["# " + flow_name + " " + run_id + ": "
            + ended(stopped, unsure, part)]
-    head = headed(every)
-    if head and head["block"]["did"] and not stopped:
-        out[0] = out[0] + " - " + head["block"]["did"][0]
+    if not stopped and title(changes):
+        out[0] = out[0] + " - " + title(changes)
     out.append("")
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
@@ -2477,7 +2482,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                       led=lead_own_decisions(decided, every, run_id, gates),
                       spread=spread_lines(gates), stale=stale,
                       broken=conventions_broken(every), part=part,
-                      answers=answers_given(decided, every, run_id))
+                      answers=answers_given(decided, every, run_id),
+                      spans=front.taught([prompts.flow_path(flow_name)]))
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))

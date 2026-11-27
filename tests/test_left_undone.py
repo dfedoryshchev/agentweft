@@ -295,7 +295,9 @@ def test_a_dropped_test_whose_behaviour_was_delivered_ends_the_run_done(
     asked, code, head, journal = run_shipped(tmp_path, monkeypatch, PROSE,
                                              ONE, PATCHED, fix_neg=True)
     assert code == stops.EXIT_OK
-    assert head[0].endswith(": done")
+    word, _, changed = head[0].partition(": ")[2].partition(" - ")
+    assert word == "done", head[0]
+    assert changed.startswith("changed "), head[0]
     assert LEFT not in head
 
 

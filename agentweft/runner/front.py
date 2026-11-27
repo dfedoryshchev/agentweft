@@ -23,6 +23,7 @@ one the same way. a question a ruling on record answered is not open, nor
 one a later step answered by a typed link (`summary.answered_by`).
 """
 import re
+from pathlib import Path
 
 from . import handoff, stops, verbs
 
@@ -721,8 +722,67 @@ BESIDE_LEFT = "found beside the change, not fixed:"
 WHOLE = (None, BESIDE_LEFT)
 
 
+INNER = re.compile(r"<[^<>]+>")
+SOME_WORD = re.compile(r"[A-Za-z0-9]")
+TAUGHT_AT = (Path(__file__).resolve().parent.parent / "fragments",
+             Path(__file__).resolve().parent.parent / "roles" / "library")
+TEMPLATED = ("the step's question repeats its prompt's template, not filled"
+             " in; what it answered is in the full record below")
+
+
+def taught(folders=()):
+    """-> every placeholder of two words or more, `<the line, word for
+    word>`, the prompts in `folders` and the shipped fragments and roles
+    teach, as `norm` reads it."""
+    out = set()
+    for folder in TAUGHT_AT + tuple(Path(f) for f in folders if f):
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.glob("*.md")):
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            out.update(norm(s) for s in INNER.findall(text)
+                       if len(s.split()) >= 2)
+    return out
+
+
+def templated(text, spans):
+    """whether `text` is a line of a prompt's own answer template rather
+    than an answer: it holds a taught placeholder of `spans` word for word,
+    or every letter in it sits inside `<...>`."""
+    found = INNER.findall(text or "")
+    if not found:
+        return False
+    if any(norm(s) in spans for s in found if len(s.split()) >= 2):
+        return True
+    left = text
+    while INNER.search(left):
+        left = INNER.sub("", left)
+    return not SOME_WORD.search(left)
+
+
+def untemplated(found, why, not_done, product_gaps, spans):
+    """-> the four lists with every templated item dropped. the question a
+    stopped run waits on is kept, said as a template, so a park never reads
+    as nothing waiting."""
+    kept = []
+    for n, c in enumerate(found):
+        if not templated(c["text"], spans):
+            kept.append(c)
+        elif n == 0 and c["kind"] in WAITS:
+            kept.append(dict(c, text=TEMPLATED, refs=[]))
+
+    def clean(groups):
+        return [(label, [i for i in items if not templated(i, spans)])
+                for label, items in groups]
+    return (kept, clean(why), clean(not_done),
+            [g for g in product_gaps if not templated(g, spans)])
+
+
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
-         spread=(), stale=(), broken=(), part=(), answers=()):
+         spread=(), stale=(), broken=(), part=(), answers=(), spans=None):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, cut until it fits BUDGET. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
@@ -741,7 +801,11 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     defect found beside the change are never cut to fit (a cut one says the
     opposite of what its end would), so a view that cannot fit them runs
     over; only a head line past HEAD_MOST characters is held to it
-    (`_held`)."""
+    (`_held`). no item that is a line of a prompt's answer template
+    (`templated`, against `spans`, else `taught()`) is printed."""
+    found, why, not_done, product_gaps = untemplated(
+        found, why, not_done, product_gaps,
+        taught() if spans is None else spans)
     out = []
     for most, width in STEPS:
         out = [l if l.startswith(SUITE) else _held(l) for l in head]

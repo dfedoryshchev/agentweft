@@ -724,11 +724,19 @@ recommendation are never cut to fit: a line cut short is one that can say the
 opposite of its end. only a heading line past 600 characters (a tool's whole
 output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
+no item on it is a line of a prompt's own answer template: one holding a
+placeholder of two words or more the shipped fragments, roles or the flow's
+own prompts teach (`<what you did not check>`), or made only of placeholders
+(`<file>:<line> "<the line>"`), stays in the full record. a question a
+stopped run waits on that is such a line is said to be one, never dropped.
 it answers, in order:
 
 - **what came of it**: the heading, the run's outcome, then on a stop where
-  and why; only a run that got through adds the last working step's first
-  DID line, so a stop never leads with "fixed". then what ran, the `suite:`
+  and why; only a run that got through adds what git shows it changed
+  (`changed calc.py, test_calc.py`, three files by name and how many more,
+  or `no file changed`), never a step's own words: the last step to speak
+  may be one that only re-checked the change. a place that is not a git
+  checkout gets the outcome alone. then what ran, the `suite:`
   line (gates passed, the checks the runner made outside the gates and the
   red-first proof) and the `changed:` line. the red-first proof counts the
   tests the replay ran apart, read from the run's red proof: `shown on
@@ -994,7 +1002,9 @@ five sections are written by the runner alone:
   one, so what is named is a floor.
 - **read**: per pass, the files and ranges its session's transcript shows it
   read (a Read call by offset and limit, a `cat`, `head`, `tail` or `sed -n`
-  target in a shell call), with the step's own READ lines under it as `said:`.
+  target in a shell call; a target holding `$`, a backquote or `%NAME%` is a
+  name the shell fills in, never listed as a file), with the step's own READ
+  lines under it as `said:`.
   a READ line is held to every file it names at its head (`a.py, b.py - why`,
   the lines and closing punctuation left off; a line that starts with a
   command, `git diff <sha> of src/ and TASK.md - why`, names the words

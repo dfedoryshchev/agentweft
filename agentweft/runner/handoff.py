@@ -877,6 +877,9 @@ def _relative(path, root):
         return path
 
 
+EXPANDS = re.compile(r"[$`]|%\w+%")
+
+
 def _shell_reads(command):
     """-> [(path, range)] a shell command reads with cat, head, tail or
     `sed -n`; a sed without -n edits, so it is not a read."""
@@ -891,7 +894,8 @@ def _shell_reads(command):
         if not words:
             continue
         tool = words[0].replace("\\", "/").rsplit("/", 1)[-1]
-        args = words[1:]
+        # `$f` in a loop is a name the shell fills in later, not a file
+        args = [a for a in words[1:] if not EXPANDS.search(a)]
         if tool in READERS:
             out.extend((a, "") for a in args if not a.startswith("-"))
         elif tool in ("head", "tail"):

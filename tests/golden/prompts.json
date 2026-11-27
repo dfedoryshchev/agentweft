@@ -20,7 +20,7 @@
     "architect.md go 1 2e4a316d9cd1e94d5e8714c0b063e4346b34771285743983a1931d691dc6308b",
     "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625",
     "planner.md go 2 e9375cbc586fca893b2c7008f3b9119329e886282a8273e40dcc9494a5c19ab1",
-    "retro.md go 1 e16e775d28e9e611fff32cde98a2f970188656dd93cc36b8db08d0a03bc01d87",
+    "retro.md go 1 1703c902d96c41d1cac449dbc142d44c95e45098fcdcde08ac502c5a703359d3",
     "reviewer-runs.md go 1 de04a56699c7d584cd95bd487f6fc60eb01e8e1ff90f2183152bccedac56099b",
     "reviewer.md go 1 dadadf4169e7caf745ee036296d6d6e720493815b98837ce841e0fda764da466",
     "tester.md go 1 f32ad187b2d9b63b1c08fcaa863b886997ead35be439f1f48c25fbc4ccccd475",
@@ -33,7 +33,7 @@
   "build-feature/escalated-resume": [
     "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625",
     "planner.md go 2 ba67a6cef7057bccf04f5e26fceb874fbc5848df5a50fb6b603cfced46b1fa48",
-    "retro.md go 1 a61c255376ed25d2d746c58b67eeb949484502879abb57d19573e921bd4206ec",
+    "retro.md go 1 cc5151d830351d97be91be292ac22a224a64ee31e47d9cbaadcada8f37034b89",
     "reviewer-runs.md go 1 0d1e1220a22620e24cf7850df1127b1b4781d2dc9425f22875a56be614a597b6",
     "reviewer.md go 1 7fb3e0cd8acc076560425b1b3285ac8a4ec4cf9d4d283b671be170e8a0776883",
     "tester.md go 1 1ce0c4104b702220ea8805aad572c9c1bbed7870e6d639bbed1034a8ecdb6323",
@@ -67,7 +67,7 @@
   ],
   "build-feature/lead-decides-unsettled": [
     "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625",
-    "retro.md go 1 b21ec5646908d9ca35c8a88065d5c56991864c217555810f7aa041d7055fa662",
+    "retro.md go 1 eca85e41735dcaaf29c14018b7e8ee7b99de267877f4ebe2ba013ec9051f18d2",
     "reviewer-runs.md go 1 de04a56699c7d584cd95bd487f6fc60eb01e8e1ff90f2183152bccedac56099b",
     "reviewer.md go 1 dadadf4169e7caf745ee036296d6d6e720493815b98837ce841e0fda764da466",
     "tester.md go 1 f32ad187b2d9b63b1c08fcaa863b886997ead35be439f1f48c25fbc4ccccd475",
@@ -75,7 +75,7 @@
   ],
   "build-feature/lead-settles": [
     "planner.md go 1 8ca327eafba5114856acb0e0f1297a0c027c82fc4bd931868b80f2e0dbd01625",
-    "retro.md go 1 8fec000ec369870b4de3282bd69a1d3d8fcef08e1139231edae34ef36948f0e9",
+    "retro.md go 1 e39d41f70ceed1864ada46b460fca46f603ed4b32dfe8f07fc6bf20a49bba506",
     "reviewer-runs.md go 1 de04a56699c7d584cd95bd487f6fc60eb01e8e1ff90f2183152bccedac56099b",
     "reviewer.md go 1 dadadf4169e7caf745ee036296d6d6e720493815b98837ce841e0fda764da466",
     "tester.md go 1 f32ad187b2d9b63b1c08fcaa863b886997ead35be439f1f48c25fbc4ccccd475",
@@ -250,14 +250,14 @@
   ],
   "fix-with-test/capped-resume": [
     "patcher.md go 1 d138eb7caf7e2632ad11e921cf6a761e435f406bb3f907acb57e7587c29dcd8d",
-    "retro.md go 1 8f53f29111268195894b6af672e1db02933ad7b1c383be29ca26b67dc8305000",
+    "retro.md go 1 9d23d3598e75c7ac69b80cddf58a7f24faf473eac095c8d4609d2cf972596221",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc"
   ],
   "fix-with-test/chained-resume": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
     "patcher.md go 2 d138eb7caf7e2632ad11e921cf6a761e435f406bb3f907acb57e7587c29dcd8d",
     "patcher.md go 3 d138eb7caf7e2632ad11e921cf6a761e435f406bb3f907acb57e7587c29dcd8d",
-    "retro.md go 1 003bd3cb6ce7bf957d427e23d434ba1ff2d113e9fff12891ffec6a27a8e45cf5",
+    "retro.md go 1 ac515ef922ebc3d6c072b432ed4830e1163228c03a411f2921eca59c64ebd95a",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc"
   ],
   "fix-with-test/conflict": [
@@ -304,7 +304,7 @@
   ],
   "fix-with-test/pass": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
-    "retro.md go 1 a20cf43a81d3adc937c9ab8660c26dde4377ea006ad1c5cd6c33c4f6f68cd813",
+    "retro.md go 1 3fc277369078cad5b642153e708cfe4913bf727ae1f81e7d929a0c3c50bfd317",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc"
   ],
   "fix-with-test/product-before-red": [
@@ -314,7 +314,7 @@
   ],
   "fix-with-test/question-rides": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
-    "retro.md go 1 c205755605a7c561c688fe392d5c664cb7fe6019a3e52ff3ed6f8e58586f0d7b",
+    "retro.md go 1 7d1fc1036dd80d58472204ea1b33343851654182a6b0874c73b5900d901d23b9",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc"
   ],
   "fix-with-test/refused": [
@@ -324,13 +324,13 @@
   "fix-with-test/resume-carried": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
     "patcher.md go 2 57bfd893ac6fb43e15c94ec9635cb374c5d4ac9b99793004b046bac3b9d5ba53",
-    "retro.md go 1 238748beb87074dce46b7819c961b019da544af833167a997a023a03b164c159",
+    "retro.md go 1 793cc4ca371ca7f4a9c5093f6f7a0d74d519f29fb4218e5453ad785d4ee6dae8",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc",
     "worker.md go 2 ff054c2530584ec5a968af2f2c077da8aea951c9a98957bd32925b98ef738af6"
   ],
   "fix-with-test/ruling-resume": [
     "patcher.md go 1 b8cc5f19603d35ef9e48bece7c951a609093743d320dd9e5532365f166fc9e53",
-    "retro.md go 1 fc08a276788c3ea21734c8716f378ead10df02e622fbc1300324930a2e1cb974",
+    "retro.md go 1 f01a033193da8e528fc9e4bacfd9e1ab5827d8399f4a3a8070a7bfc910c60e93",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc",
     "worker.md go 2 ccd7287f181856e6cabfded03079eb551078c06f4bd10385cbfbc78cadccec8a"
   ],
@@ -346,7 +346,7 @@
   ],
   "fix-with-test/task-file": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
-    "retro.md go 1 f39efd42a0d5eb61b289d00c464e7dd9e97aac7209c3f40054df60d687d3881f",
+    "retro.md go 1 d6b112aa0f65aae4ca56da7aab8003d76800b34736bce2b755fcedf3fee81126",
     "worker.md go 1 99d9db64d1f4aff63c2fb7e07be35bfc84a6628e5c782291ff33c5e83aae474d"
   ],
   "fix-with-test/tool-fault": [
@@ -359,7 +359,7 @@
   "fix-with-test/wrong-test": [
     "patcher.md go 1 2e23962f53e804c29d511e1c6f7c6b0fb8f1ff78c52cbcad473689e5b6a73621",
     "patcher.md go 2 9b36f5705bcd393357186e2211efd6e7cbdf9dada3adaa7fe4e11cb633e887ad",
-    "retro.md go 1 0b95b85ea5637bbe9674b1bd85e430aceccffe12837b34e71abdf57d2f079976",
+    "retro.md go 1 d626a12bc1389e92851dc9ca8adfb8d04b3a7a80980f110a21e78f8b447c6aa1",
     "worker.md go 1 9f553bcb623607ec6ebe95bf84bf72338c8cbb4ba51409cd5d068a51a2fe6acc",
     "worker.md go 2 e22544550269295fffe616e2e494203a3bbd2b2dd3f4ae30a077c95e29540400"
   ],

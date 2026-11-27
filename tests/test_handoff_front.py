@@ -93,9 +93,9 @@ def test_a_stop_opens_with_its_outcome_and_never_a_fixed_lead():
     assert "not taken as done" in why
 
 
-def test_a_finished_run_leads_with_what_it_did_and_says_nothing_waits():
+def test_a_finished_run_heads_with_its_outcome_and_says_nothing_waits():
     lines = build([a_pass("worker", block(did=["money.py: rounds half up"]))])
-    assert lines[0] == "# f f-1: done - money.py: rounds half up"
+    assert lines[0] == "# f f-1: done"
     top = default_view(lines)
     assert any(l.startswith("suite: ") for l in top[:6])
     decision = "\n".join(top).split("## the one decision\n")[1]
@@ -211,7 +211,8 @@ def test_a_step_that_asks_in_its_block_finishes_and_the_decision_shows_it(
     assert engine.main() == 0
     note = (the_folder() / "handoff.md").read_text(encoding="utf-8")
     lines = note.split("\n")
-    assert ": done - money.py: rounds half up" in lines[0]
+    assert ": done" in lines[0]
+    assert "rounds half up" not in lines[0]
     top = "\n".join(default_view(lines))
     decision = top.split("## the one decision\n")[1].split("\n## ")[0]
     assert decision.count("blank amount") == 1

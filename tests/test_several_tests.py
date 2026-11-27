@@ -198,4 +198,6 @@ def test_the_shipped_fix_flow_takes_two_red_tests_in_two_files(tmp_path,
     assert sorted(proof["tests"]) == ["tests/test_calc.py",
                                       "tests/test_sign.py"]
     head = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
-    assert head.endswith(": done")
+    word, _, changed = head.partition(": ")[2].partition(" - ")
+    assert word == "done", head
+    assert changed.startswith("changed "), head
