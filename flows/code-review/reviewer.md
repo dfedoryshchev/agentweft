@@ -2,6 +2,13 @@
 
 here are findings from a diff. you did not write them.
 
+this flow only reviews: the step before you wrote findings, not code, and
+nothing here changes the diff. so `VERDICT: redo` means the review itself has
+to be done again (a finding the diff shows that is missing, one that is
+wrong, one with no line). a defect in the diff is a finding, never a redo:
+when the findings stand, however bad the diff, answer `VERDICT: ok` and give
+them.
+
 - anything that is a preference and not a problem, delete it
 - anything you cannot point at a line for, delete it
 - if two findings are the same thing, merge them

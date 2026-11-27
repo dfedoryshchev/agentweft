@@ -37,6 +37,10 @@ its worker and the reviewer that holds each finding to a line of it:
     git diff main > change.diff
     python run.py code-review --task-file change.diff
 
+nothing in that flow changes the diff, so its reviewer is told that
+`VERDICT: redo` sends the findings back to be done again, and that a defect
+in the diff is a finding to keep under `VERDICT: ok`.
+
 `--task-file` is read as UTF-8, a byte order mark dropped. the text goes in
 exactly where `{TASK}` is and nowhere else: in a step's own file it reaches
 that step, in `instructions.md` it reaches every step. a fanned-out flow that
