@@ -245,7 +245,7 @@ def test_the_quick_start_init_prints_ends_green(place, monkeypatch, capsys):
     fake = [l.strip() for l in printed.splitlines()
             if l.strip().startswith("agentweft minimal")]
     assert len(fake) == 1
-    argv = shlex.split(fake[0], posix=os.name != "nt")
+    argv = shlex.split(fake[0])
     assert agentweft(monkeypatch, *argv[1:]) == 0
     assert ": done" in capsys.readouterr().out
 
@@ -256,10 +256,39 @@ def test_the_real_task_line_init_prints_finds_its_flow(place, monkeypatch,
     line = [l.strip() for l in capsys.readouterr().out.splitlines()
             if l.strip().startswith("agentweft fix-with-test")]
     assert len(line) == 1
-    argv = shlex.split(line[0], posix=os.name != "nt")
+    argv = shlex.split(line[0])
     assert "--flows" in argv
     flows = Path(argv[argv.index("--flows") + 1])
     assert (flows / "fix-with-test" / "flow.yaml").is_file()
+
+
+DRIVE = "E" + ":"
+
+
+@pytest.mark.parametrize("where", [
+    DRIVE + "\\src\\agentweft\\{}",
+    DRIVE + "\\a person\\agentweft\\{}",
+    "/srv/a person/agentweft/{}",
+    "/opt/agentweft/{}"])
+def test_the_printed_commands_survive_bash_whatever_the_path(monkeypatch,
+                                                            where):
+    monkeypatch.setattr(init, "found", lambda folder, flow:
+                        where.format(folder))
+    printed = [l.strip() for l in init.quick_start()
+               if l.strip().startswith("agentweft ")]
+    assert len(printed) == 2
+    for line, folder in zip(printed, ("examples", "flows")):
+        argv = shlex.split(line)
+        said = argv[argv.index("--flows") + 1]
+        assert said == where.format(folder).replace("\\", "/")
+        assert "\\" not in line
+
+
+def test_a_flows_folder_beside_you_is_printed_bare(monkeypatch):
+    monkeypatch.setattr(init, "found", lambda folder, flow: folder)
+    printed = [l.strip() for l in init.quick_start()
+               if l.strip().startswith("agentweft minimal")]
+    assert printed == ["agentweft minimal --force --flows examples"]
 
 
 def test_a_run_where_its_flows_folder_is_not_says_so(place, monkeypatch,

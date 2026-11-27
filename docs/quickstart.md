@@ -86,7 +86,8 @@ rest in your shell, or run agentweft from a folder of your own with
 
 it ends by printing the next two commands. installed with `-e` and run
 anywhere else, it adds `--flows` and the clone's folder to each, so both work
-from there.
+from there. the folder is printed with forward slashes and in double quotes,
+so the line pastes as it is into bash, cmd or powershell.
 
 ## 2. a green run, without a model
 

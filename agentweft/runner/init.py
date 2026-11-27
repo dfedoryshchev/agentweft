@@ -6,6 +6,7 @@ choices are asked once, each with the answer the runner would have used anyway
 as its default, and written where `load_env` already reads: the model per tier
 as `MODEL_<TIER>`, the rest as `AGENTWEFT_<KEY>` (`settings.py`).
 """
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -142,8 +143,16 @@ def found(folder, flow):
     return ""
 
 
+PLAIN = re.compile(r"^[A-Za-z0-9_./:@+-]+$")
+
+
 def quoted(path):
-    return '"' + path + '"' if " " in path else path
+    """-> `path` as a command line takes it in bash, cmd and powershell
+    alike: forward slashes, in double quotes unless it is plain. a
+    backslash outside quotes is eaten by bash."""
+    path = path.replace("\\", "/")
+    return path if PLAIN.match(path) and not path.startswith("/") \
+        and ":" not in path else '"' + path + '"'
 
 
 def quick_start():
