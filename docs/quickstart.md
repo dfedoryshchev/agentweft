@@ -5,6 +5,9 @@ key and cost nothing.
 
 ## 1. install it and answer init
 
+    cd agentweft
+    python -m venv .venv
+    source .venv/bin/activate          (windows: .venv\Scripts\activate)
     pip install -e .
     agentweft init
 
@@ -101,13 +104,20 @@ print the flows and what one promises. every command reads `--flows`, and
     agentweft provider
 
 says whether each configured provider is usable, without spending anything.
+
+the coding flows' gates run `python -m pytest` in your project, with the
+`python` first on your `PATH`, which is the `.venv` one while it is active. it
+needs pytest and whatever your project's tests import: `pip install pytest`
+there first, or the first gate is red on a run you paid for.
+
 then point a coding flow at your project with what you want done:
 
     agentweft fix-with-test --workdir ../my-project --task "add(1, 2) returns -1"
     agentweft build-feature --workdir ../my-project --task-file spec.md
 
 `fix-with-test` writes a failing test for the bug, then the patch.
-`build-feature` writes the failing tests for a spec, then the code. a flow
+`build-feature` writes the failing tests for a spec, then the code. both take
+`--task` or `--task-file`. a flow
 says where the task goes by writing `{TASK}` in its own words; one that has no
 `{TASK}` refuses a task, and one that has it will not start without one.
 `docs/flows.md` has the rest.

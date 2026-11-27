@@ -18,20 +18,34 @@ it started as a pile of prompts i was pasting into a terminal twice a week.
 
 ## five minutes
 
+from the top of the clone, in a virtual environment of its own:
+
+    cd agentweft
+    python -m venv .venv
+    source .venv/bin/activate          (windows: .venv\Scripts\activate)
     pip install -r requirements.txt
-    python run.py list
+    python run.py list --flows examples
     python run.py minimal --force --flows examples
 
 the examples run on a fake provider, so that works with no key and no setup.
 `docs/quickstart.md` goes further.
 
-pointed at a task instead of a copy of the flow per task:
+pointed at a task instead of a copy of the flow per task, still from the top
+of the clone:
 
     python run.py fix-with-test --workdir ../my-project --task "add(1, 2) returns -1"
     python run.py fix-with-test --workdir ../my-project --task-file bug.md
+    python run.py build-feature --workdir ../my-project --task "add mul(a, b) to calc.py"
     python run.py build-feature --workdir ../my-project --task-file spec.md
 
-the text goes where the flow wrote `{TASK}` (`docs/flows.md`). `fix-with-test`
+the gates of those two flows run `python -m pytest` in your project, with the
+`python` first on your `PATH`: with the environment above active, that is the
+`.venv` one, which has no pytest until you add it. so `pip install pytest`
+there, and whatever your project's tests import, or the first gate is red on a
+run you paid for.
+
+both flows take `--task` or `--task-file`. the text goes where the flow wrote
+`{TASK}` (`docs/flows.md`). `fix-with-test`
 writes a failing test for a bug, then the patch. `build-feature` writes the
 failing tests for a spec, then the code, with the whole suite run before its
 two reviewers see it: one reads it against the spec, one runs what the tests
