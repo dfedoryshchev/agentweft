@@ -697,7 +697,8 @@ the change with them says so on a `NEEDS:` line. it reads each command a
 shell does, so a `\"` inside double quotes, a `$'...'` or a quote inside a
 substitution never turns a read into a refusal, a `<<` inside quotes or an
 arithmetic `$((...))` opens no heredoc, an arithmetic `$((3 > 2))` writes
-nothing, and operators written together (`;>`, `)>`) are read one by one.
+nothing while a command substituted inside one (`$(( $(>f) 1 ))`) is read
+like any other, and operators written together (`;>`, `)>`) are read one by one.
 a command `eval` builds and a script file a shell runs are not read. a call
 it cannot read (a quote left open, input
 that is not a call) and an error of its own are refused too: a check that

@@ -446,6 +446,28 @@ def test_joined_operators_quoted_markers_and_shell_c_that_write_nothing_pass(
     assert check().decide([], bash(command, cwd=tmp_path)) == (0, ""), command
 
 
+@pytest.mark.parametrize("command", [
+    "echo $(( $(>out.txt) 1 ))",
+    "echo \"$(( $(>out.txt) 1 ))\"",
+    "echo $(( `>out.txt` 1 ))",
+    "x=$(( $(tee out.txt <<<y) + 0 ))",
+])
+def test_a_write_in_a_substitution_inside_an_arithmetic_is_seen(command,
+                                                                tmp_path):
+    code, said = check().decide([], bash(command, cwd=tmp_path))
+    assert code == 2, command
+    assert "Write tool" in said
+
+
+@pytest.mark.parametrize("command", [
+    "echo $(( $(wc -l < in.txt) + 1 ))",
+    "echo \"$(( $(date +%s) > 5 ))\"",
+])
+def test_a_substitution_inside_an_arithmetic_that_writes_nothing_passes(
+        command, tmp_path):
+    assert check().decide([], bash(command, cwd=tmp_path)) == (0, ""), command
+
+
 def test_a_call_the_check_cannot_read_is_noted_as_unread(tmp_path):
     sw = check()
     denials = tmp_path / sw.FILE

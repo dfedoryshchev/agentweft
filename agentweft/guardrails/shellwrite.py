@@ -195,6 +195,16 @@ def arithmetic(inner):
         and ";" not in inner and not ARITH_WORDS.search(inner)
 
 
+def substituted(body, inner):
+    """put on `inner` the text inside `$(...)` at `body`: the whole of it
+    when it is a command, and when it is an arithmetic each command a
+    `$(...)` or backquotes inside it run, which can write as any other."""
+    if arithmetic(body):
+        tokens(body, inner)
+    else:
+        inner.append(body)
+
+
 def single_end(text, i):
     """-> the index of the `'` that closes a quote opened before `i`."""
     end = text.find("'", i)
@@ -239,8 +249,7 @@ def double_end(text, i, inner):
             return i
         if c == "$" and text[i + 1:i + 2] == "(":
             end = paren_end(text, i + 2)
-            if not arithmetic(text[i + 2:end]):
-                inner.append(text[i + 2:end])
+            substituted(text[i + 2:end], inner)
             i = end + 1
             continue
         if c == "`":
@@ -325,8 +334,7 @@ def tokens(text, inner):
             i = end + 1
         elif c == "$" and text[i + 1:i + 2] == "(":
             end = paren_end(text, i + 2)
-            if not arithmetic(text[i + 2:end]):
-                inner.append(text[i + 2:end])
+            substituted(text[i + 2:end], inner)
             word.append(text[i:end + 1])
             i = end + 1
         elif c == "`":
