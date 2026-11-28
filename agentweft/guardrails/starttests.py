@@ -46,8 +46,10 @@ check on a sibling test and the run of a reviewer's case use too) reads each
 test's outcome from the junit file pytest is told to write, through the
 reader the red-first gate uses (`redfirst_gate.junit_cases`), keyed by the
 id pytest gave the test: an id may hold a space, ` - `, brackets or letters
-the console cannot print. what a red test said is its line of pytest's
-summary, else the file's message. a run that pytest ends with an exit other
+the console cannot print. a test the place marks to fail is XFAIL or XPASS,
+as its summary line says (junit writes it as skipped or passed), never a
+plain pass. what a red test said is its line of pytest's summary, else the
+file's message. a run that pytest ends with an exit other
 than 0 or 1, that writes a results file it cannot read, or that writes none
 and prints no summary, could not run. a pytest that writes no results file
 and prints its summary (its junit plugin turned off in the place) is read
@@ -71,10 +73,13 @@ LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (\S+)(?: - (.*))?$")
 RED = ("FAILED", "ERROR")
 PYTEST = ["python", "-m", "pytest"]
 TIMEOUT = 300
-# the junit outcomes a test has; a skipped one, an xfail among them, did not
-# run against the product and is left out, as the summary reading left it
+# the junit outcomes a test has; a skipped one did not run against the
+# product and is left out, as the summary reading left it. junit writes a
+# test the place marks to fail as skipped when it fails and as passed when it
+# passes, so those two are told by their summary line (`marked_in`)
 STATES = {"passed": "PASSED", "failure": "FAILED", "error": "ERROR"}
-READ_FROM = "results: junit"
+MARKED = {"skipped": "XFAIL", "passed": "XPASS"}
+READ_FROM = "results: junit, marked to fail"
 SUMMARY_READ = ("read from pytest's summary lines: the place's pytest takes no"
                 " results file")
 
@@ -154,6 +159,20 @@ def said_in(text, state, test):
     return ""
 
 
+def marked_in(text, state, test):
+    """whether the `-rA` summary in `text` names `test` as `state` (XFAIL or
+    XPASS), a test the place marks to fail."""
+    head = state + " " + test
+    seen = False
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if SUMMARY.match(line):
+            seen = True
+        elif seen and (line == head or line.startswith(head + " - ")):
+            return True
+    return False
+
+
 def dotted(rel):
     """-> the module a test file at `rel`, a path from the place, is named
     by in junit, as pytest names it."""
@@ -166,8 +185,10 @@ def read_results(cases, files, printed=""):
     (`junit_cases`) of a run of `files`, ids or files from the place: a case
     is placed on the file whose module its classname names (the longest
     when one is inside another), its classes after it; a collection error
-    on its file. a red test said its summary line in `printed`, else the
-    first `E` line of the file's text. two cases of one id (a failure, then
+    on its file. a test the place marks to fail is XFAIL or XPASS when its
+    summary line in `printed` says so; another skipped test is left out. a
+    red test said its summary line in `printed`, else the first `E` line of
+    the file's text. two cases of one id (a failure, then
     an error in teardown) read as the red one. a case on no file named is
     kept by its junit names, which no id reads as."""
     mods = {}
@@ -178,8 +199,7 @@ def read_results(cases, files, printed=""):
     by_length = sorted(mods, key=len, reverse=True)
     out = {}
     for classname, name, outcome, text in cases:
-        state = STATES.get(outcome)
-        if state is None:
+        if outcome not in STATES and outcome not in MARKED:
             continue
         if not classname:
             test = mods.get(name, name)
@@ -192,7 +212,10 @@ def read_results(cases, files, printed=""):
                 test = "::".join([mods[mod]] + [
                     c for c in classname[len(mod) + 1:].split(".") if c]
                     + [name])
-        if test in out and out[test][0] in RED:
+        state = STATES.get(outcome)
+        if outcome in MARKED and marked_in(printed, MARKED[outcome], test):
+            state = MARKED[outcome]
+        if state is None or test in out and out[test][0] in RED:
             continue
         said = ""
         if state in RED:

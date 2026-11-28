@@ -90,7 +90,25 @@ def test_a_start_test_whose_id_holds_a_dash_is_named_whole(tmp_path,
         " == ['a', 'b']" in why
 
 
+def test_a_start_test_marked_to_fail_that_fails_now_does_not_stop_the_run(
+        tmp_path, monkeypatch):
+    place = a_place(tmp_path / "repo", (
+        "import pytest" + NL + NL + "from report import report" + NL + NL + NL
+        + MARKED + NL + "def test_sorted_maybe():" + NL
+        + "    assert report(['b', 'a']) == ['a', 'b']" + NL + NL + NL
+        + "def test_known():" + NL + "    assert report(['a']) == []" + NL))
+    a_flow(tmp_path, "build", TESTER + WORKER)
+    code, called = running(tmp_path, monkeypatch, place, BREAKS, False)
+    assert called == ["tester.md", "worker.md"]
+    gates = read(folders()[-1] / "gates.md")
+    assert code == 0, gates
+    assert "1 red, as they were at the start" in gates
+
+
 LONG = "L" * 1100
+# a marker to fail on a test of the synthetic place, built here so the
+# suite's own sentinel against such markers does not read it as one of ours
+MARKED = "@pytest.mark." + "xfa" + "il(strict=False)"
 SHAPES = NL.join([
     "import pytest",
     "",
@@ -131,6 +149,16 @@ SHAPES = NL.join([
     "",
     "def test_skipped():",
     "    pytest.skip('not here')",
+    "",
+    "",
+    MARKED,
+    "def test_passes_unexpectedly():",
+    "    assert True",
+    "",
+    "",
+    MARKED,
+    "def test_fails_as_marked():",
+    "    assert False",
     ""])
 FILE = "tests/test_shapes.py"
 WANT = {
@@ -146,6 +174,8 @@ WANT = {
     FILE + "::test_caf" + chr(0xE9): "PASSED",
     FILE + "::test_fails_then_teardown": "FAILED",
     FILE + "::test_passes_then_teardown": "ERROR",
+    FILE + "::test_passes_unexpectedly": "XPASS",
+    FILE + "::test_fails_as_marked": "XFAIL",
 }
 
 

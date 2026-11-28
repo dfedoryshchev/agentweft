@@ -892,7 +892,10 @@ records it as a `start-tests` line in `gates.md`:
 - each test's outcome is read from that junit file, with the red-first
   gate's reader, by the id pytest gave the test: an id holding a space,
   ` - `, brackets, classes, non-ascii letters, an escaped newline or a
-  thousand characters is read whole, never dropped or cut short. what a red
+  thousand characters is read whole, never dropped or cut short. a test the
+  place marks to fail (`xfail`, not strict) is read as its summary line
+  says, xfail or xpass, never as a plain pass, so it is never a test green
+  at the start that the run turned red. what a red
   test said comes from its summary line, else from the file. a pytest exit
   other than 0 or 1, a results file that does not parse or holds no test,
   or no file and no summary, is a run that could not happen: the line fails
