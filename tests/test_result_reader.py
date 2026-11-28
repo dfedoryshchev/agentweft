@@ -159,6 +159,17 @@ SHAPES = NL.join([
     MARKED,
     "def test_fails_as_marked():",
     "    assert False",
+    "",
+    "",
+    MARKED,
+    "def test_marked_caf" + chr(0xE9) + "():",
+    "    assert False",
+    "",
+    "",
+    MARKED,
+    "@pytest.mark.parametrize('v', ['a - b', 'c d'])",
+    "def test_marked_p(v):",
+    "    assert False",
     ""])
 FILE = "tests/test_shapes.py"
 WANT = {
@@ -176,6 +187,9 @@ WANT = {
     FILE + "::test_passes_then_teardown": "ERROR",
     FILE + "::test_passes_unexpectedly": "XPASS",
     FILE + "::test_fails_as_marked": "XFAIL",
+    FILE + "::test_marked_caf" + chr(0xE9): "XFAIL",
+    FILE + "::test_marked_p[a - b]": "XFAIL",
+    FILE + "::test_marked_p[c d]": "XFAIL",
 }
 
 
@@ -221,6 +235,18 @@ def test_every_shape_of_id_and_exit_is_read_to_the_id_pytest_gave(tmp_path):
         found, why = starttests.run_tests(base, files, there, 120)
         assert found is None, (code, found)
         assert why.startswith("pytest exited " + str(code)), why
+
+
+def test_every_shape_is_read_the_same_in_a_shell_that_asks_for_colour(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("PY_COLORS", "1")
+    monkeypatch.setenv("FORCE_COLOR", "1")
+    there = a_folder(tmp_path, {FILE: SHAPES})
+    found, why = starttests.run_tests(starttests.base_of(None), [FILE], there,
+                                      120)
+    assert why == ""
+    assert dict((t, s) for t, (s, _) in found.items()) == WANT
+    assert found[FILE + "::test_p[fails - here]"][1] == "assert 7 != 7"
 
 
 def test_a_run_that_leaves_no_results_file_could_not_run(tmp_path):
