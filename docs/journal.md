@@ -928,7 +928,10 @@ it answers, in order:
   that fix, and the step joins the roles on its line under `also fixed beside
   the change:`. that check reads the newest red-first record of the test (red
   without the change and green with it, the test and the product files still
-  as that gate ran them; a case added beside the test leaves it as it was)
+  as that gate ran them: the test's own code, any fixture or test it uses
+  whatever its name, the conftest.py and pytest.ini files over it and every
+  file of the test tree that is not a test module, such as a helper or a
+  data file; a case added beside the test leaves it as it was)
   and runs no test; with no such record it runs the test again, and a mark
   it cannot show fixed so is listed under `would stop the run, observed only
   (the outcome is not changed for it):` as `the runner could not show

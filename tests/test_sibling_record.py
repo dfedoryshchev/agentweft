@@ -4,7 +4,9 @@ once a test writer has proved a mark's sibling test red on the start commit
 (`sibling-red`), the red-first gate of the step that writes the code runs that
 test red without the fix and green with it. the runner keeps that record on
 the mark, with what decides how the test runs (its file as code with every
-other test left out, and the conftest files over it) and the product files,
+other test left out but those it uses, a fixture never counted as a test,
+the conftest and pytest.ini files over it, and the test tree's helpers and
+data files) and the product files,
 as the gate ran them. at the end of the run the mark is shown fixed by that
 record when the test and the product are still as the gate ran them: no test
 runs, and the runner's `already-broken` line says where it was read off. a
@@ -106,6 +108,94 @@ def test_a_sibling_test_changed_after_its_record_that_no_longer_shows_the_mark_i
         " TASK.md:3 already broken at calc.py:2 fixed" in said
     journal = (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
     assert "  build-feature  ok" in journal
+
+
+def judged_after(tmp_path, files, then):
+    """-> (the fingerprint of the sibling test over `files`, the one after
+    `then` is written over them)."""
+    import subprocess
+    from agentweft.guardrails import snapshot
+
+    place = tmp_path / "place"
+    for rel, text in files.items():
+        (place / rel).parent.mkdir(parents=True, exist_ok=True)
+        (place / rel).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(place)], check=True)
+    before = asking.judged(snapshot.take(place), ab.SIBLING_ID)
+    for rel, text in then.items():
+        (place / rel).write_text(text, encoding="utf-8")
+    return before, asking.judged(snapshot.take(place), ab.SIBLING_ID)
+
+
+SIBLING_WITH = ("import pytest" + NL + NL + NL + "@pytest.fixture" + NL
+                + "def test_input():" + NL + "    return {}" + NL + NL + NL
+                + "def test_add_sibling(test_input):" + NL
+                + "    from helpers import shows" + NL
+                + "    assert shows(test_input)" + NL)
+OTHER_TEST = NL + NL + "def test_other():" + NL + "    assert 1" + NL
+
+
+def test_a_fixture_named_like_a_test_is_part_of_what_decides_the_sibling(
+        tmp_path):
+    before, after = judged_after(
+        tmp_path, {"tests/test_mul.py": SIBLING_WITH,
+                   "tests/helpers.py": "def shows(v):" + NL + "    return 1"
+                   + NL},
+        {"tests/test_mul.py": SIBLING_WITH.replace("return {}",
+                                                   "return {'a': 1}")})
+    assert before and after and before != after
+
+
+def test_a_helper_in_the_test_tree_is_part_of_what_decides_the_sibling(
+        tmp_path):
+    before, after = judged_after(
+        tmp_path, {"tests/test_mul.py": SIBLING_WITH,
+                   "tests/helpers.py": "def shows(v):" + NL + "    return v"
+                   + NL},
+        {"tests/helpers.py": "def shows(v):" + NL + "    return True" + NL})
+    assert before and after and before != after
+
+
+def test_another_test_added_beside_the_sibling_leaves_its_fingerprint(
+        tmp_path):
+    before, after = judged_after(
+        tmp_path, {"tests/test_mul.py": SIBLING_WITH,
+                   "tests/helpers.py": "def shows(v):" + NL + "    return v"
+                   + NL},
+        {"tests/test_mul.py": SIBLING_WITH + OTHER_TEST})
+    assert before and before == after
+
+
+def helped(sibling_says):
+    """-> a tester write that puts tests/helpers.py, whose `shows` returns
+    `sibling_says`, beside the sibling test that asks it."""
+    def write(project):
+        (project / "tests" / "helpers.py").write_text(
+            "def shows(v):" + NL + "    return " + sibling_says + NL,
+            encoding="utf-8")
+        return ab.with_sibling("__import__('helpers').shows(add(2, 1))")
+    return write
+
+
+def test_a_helper_changed_after_the_record_sends_the_mark_to_the_check_again(
+        tmp_path, monkeypatch):
+    answers = {"planner.md": [ab.PLAN],
+               "tester.md": [tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID
+                             + NL, CASE_SAID],
+               "worker.md": [tl.WORKER], "reviewer.md": [ROUTED],
+               "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_mul.py", helped("v == 3")),
+                            ("tests/test_mul.py", lambda project: helped(
+                                "True")(project) + CASE)],
+              "worker.md": [("calc.py", ab.FIXED)]}
+    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    asked, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch,
+                                          "build-feature", answers, writes)
+    assert code == stops.EXIT_OK
+    said = runner_gates(folder)
+    assert "read off the red-first gate" not in said, said
+    assert "would stop the run, observed only: the runner could not show" \
+        " TASK.md:3 already broken at calc.py:2 fixed" in said
 
 
 def test_an_observed_line_is_printed_under_its_own_label():
