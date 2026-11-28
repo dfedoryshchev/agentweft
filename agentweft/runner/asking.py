@@ -1204,10 +1204,12 @@ def green_now(run, test, timeout=120):
                 + why)
     states = [s[0] for k, s in found.items()
               if k == test or k.startswith(test + "[")]
+    read = " (" + starttests.SUMMARY_READ + ")" \
+        if getattr(found, "summary", False) else ""
     if not states:
-        return test + " is not there in the code as the run leaves it"
+        return test + " is not there in the code as the run leaves it" + read
     if any(s != "PASSED" for s in states):
-        return test + " does not pass on the code as the run leaves it"
+        return test + " does not pass on the code as the run leaves it" + read
     return ""
 
 

@@ -875,10 +875,23 @@ records it as a `start-tests` line in `gates.md`:
   is judged on the ruled file. a file with one change no ruling covers, or
   one that only gained tests, stays as the run found it.
 - one pytest run over all of them, no model: the flow's red-test or red-first
-  command up to `pytest` (else `python -m pytest`), with `-rA` and
-  `--continue-on-collection-errors`. product files whose hashes are what they
-  were at the start mean nothing is run, and so does a run with no python
-  test module at the start.
+  command up to `pytest` (else `python -m pytest`), with `-rA`,
+  `--continue-on-collection-errors` and `--junitxml` to a throwaway path.
+  product files whose hashes are what they were at the start mean nothing is
+  run, and so does a run with no python test module at the start.
+- each test's outcome is read from that junit file, with the red-first
+  gate's reader, by the id pytest gave the test: an id holding a space,
+  ` - `, brackets, classes, non-ascii letters, an escaped newline or a
+  thousand characters is read whole, never dropped or cut short. what a red
+  test said comes from its summary line, else from the file. a pytest exit
+  other than 0 or 1, a results file that does not parse or holds no test,
+  or no file and no summary, is a run that could not happen: the line fails
+  like a gate, never passes, and never names a test as gone. a pytest that
+  writes no results file and prints its summary (its junit plugin turned off
+  in the place) is read from the summary lines, as before, and the line ends
+  `read from pytest's summary lines: the place's pytest takes no results
+  file`. the same reader decides the suite baseline, the runner's finish
+  check on a sibling test and the run of a reviewer's case.
 - a test green when the run started and red now (failed, errored, or in a
   file that no longer collects) stops the run `stopped: spec conflict`, cause
   `conflict`, naming the test id and its assertion (`docs/journal.md`). which
@@ -1115,9 +1128,11 @@ tests, the red ones with what they said, the flaky ones, and `from: run` or
   replay runs the start state for itself and nothing is kept.
 - cached by what decides it: the start commit, a hash of the files loose at
   the start (none for a clean tree), the command that starts pytest, the
-  python version and the lock files at the start. the cache is a
-  `baseline-<key>.json` under the runs root, so a second run on the same
-  commit reads it and runs nothing.
+  python version, the lock files at the start and how the outcomes are read
+  (from the junit results file, as the replay above reads them), so a record
+  read another way is never read again. the cache is a `baseline-<key>.json`
+  under the runs root, so a second run on the same commit reads it and runs
+  nothing. a baseline read from pytest's summary lines says `summary: true`.
 - a test red at the start is run again alone, up to three times, in the same
   checkout. one that passes on a retry is flaky: it is not read as green at
   the start, so it is never blamed on the run either.

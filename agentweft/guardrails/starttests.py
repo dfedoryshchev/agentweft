@@ -40,14 +40,29 @@ came back red, unless the flow asked for it as the run starts. with
 the commits a step makes change nothing here: the start commit is the one
 the snapshot kept, and the product is read from the files. product files
 whose hashes are what they were at the start mean there is nothing to run.
+
+every run of tests here (`run_tests`, which the suite baseline, the finish
+check on a sibling test and the run of a reviewer's case use too) reads each
+test's outcome from the junit file pytest is told to write, through the
+reader the red-first gate uses (`redfirst_gate.junit_cases`), keyed by the
+id pytest gave the test: an id may hold a space, ` - `, brackets or letters
+the console cannot print. what a red test said is its line of pytest's
+summary, else the file's message. a run that pytest ends with an exit other
+than 0 or 1, that writes a results file it cannot read, or that writes none
+and prints no summary, could not run. a pytest that writes no results file
+and prints its summary (its junit plugin turned off in the place) is read
+from its summary lines, as before, and the line says so.
 """
 import os
+import posixpath
 import re
 import subprocess
+import tempfile
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import hostfault, worktree
 from agentweft.guardrails.gates.base import Result, fresh_python
+from agentweft.guardrails.gates.redfirst_gate import E_LINE, junit_cases
 from agentweft.guardrails.snapshot import TEST_MODULE, _read, changed
 
 NAME = "start-tests"
@@ -56,6 +71,24 @@ LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (\S+)(?: - (.*))?$")
 RED = ("FAILED", "ERROR")
 PYTEST = ["python", "-m", "pytest"]
 TIMEOUT = 300
+# the junit outcomes a test has; a skipped one, an xfail among them, did not
+# run against the product and is left out, as the summary reading left it
+STATES = {"passed": "PASSED", "failure": "FAILED", "error": "ERROR"}
+READ_FROM = "results: junit"
+SUMMARY_READ = ("read from pytest's summary lines: the place's pytest takes no"
+                " results file")
+
+
+class Outcomes(dict):
+    """{test id or file: (PASSED | FAILED | ERROR, what it said)}; `summary`
+    is true when they were read from pytest's summary lines, not its results
+    file."""
+
+    summary = False
+
+    def __init__(self, found=(), summary=False):
+        dict.__init__(self, found)
+        self.summary = summary
 
 
 class Replay(object):
@@ -90,7 +123,9 @@ def base_of(cmd):
 
 def outcomes(text):
     """-> {test id or file: (PASSED | FAILED | ERROR | XFAIL | XPASS, what it
-    said)} read from pytest's `-rA` short summary."""
+    said)} read from pytest's `-rA` short summary: the reading for a pytest
+    that writes no results file. an id holding a space is not read, and one
+    holding ` - ` is read short."""
     out = {}
     seen = False
     for line in (text or "").splitlines():
@@ -105,12 +140,76 @@ def outcomes(text):
     return out
 
 
-def run_tests(base, files, there, timeout):
-    """-> ({id: (state, said)}, "") for one pytest run of `files` in
-    `there`, or (None, why it could not run)."""
+def said_in(text, state, test):
+    """-> what the `-rA` summary line of `test`, red as `state`, says after
+    the id, "" when no line names it or it says nothing."""
+    head = state + " " + test
+    seen = False
+    for line in (text or "").splitlines():
+        line = line.strip()
+        if SUMMARY.match(line):
+            seen = True
+        elif seen and line.startswith(head + " - "):
+            return line[len(head) + 3:].strip()
+    return ""
+
+
+def dotted(rel):
+    """-> the module a test file at `rel`, a path from the place, is named
+    by in junit, as pytest names it."""
+    rel = posixpath.normpath(rel.replace("\\", "/"))
+    return re.sub(r"\.py$", "", rel.replace("/", "."))
+
+
+def read_results(cases, files, printed=""):
+    """-> {test id or file: (state, what it said)} from `cases`
+    (`junit_cases`) of a run of `files`, ids or files from the place: a case
+    is placed on the file whose module its classname names (the longest
+    when one is inside another), its classes after it; a collection error
+    on its file. a red test said its summary line in `printed`, else the
+    first `E` line of the file's text. two cases of one id (a failure, then
+    an error in teardown) read as the red one. a case on no file named is
+    kept by its junit names, which no id reads as."""
+    mods = {}
+    for f in files:
+        rel = posixpath.normpath(f.partition("::")[0].replace("\\", "/"))
+        if rel.endswith(".py"):
+            mods[dotted(rel)] = rel
+    by_length = sorted(mods, key=len, reverse=True)
+    out = {}
+    for classname, name, outcome, text in cases:
+        state = STATES.get(outcome)
+        if state is None:
+            continue
+        if not classname:
+            test = mods.get(name, name)
+        else:
+            mod = next((m for m in by_length if classname == m
+                        or classname.startswith(m + ".")), None)
+            if mod is None:
+                test = classname + "::" + name
+            else:
+                test = "::".join([mods[mod]] + [
+                    c for c in classname[len(mod) + 1:].split(".") if c]
+                    + [name])
+        if test in out and out[test][0] in RED:
+            continue
+        said = ""
+        if state in RED:
+            said = said_in(printed, state, test)
+            if not said:
+                first = E_LINE.findall(text or "")[:1]
+                said = first[0].strip() if first else ""
+        out[test] = (state, said)
+    return out
+
+
+def pytest_ran(base, extra, files, there, timeout):
+    """-> (the finished pytest run of `files` in `there`, "") with the
+    runner's options and `extra`, or (None, why it could not start)."""
     argv = list(base) + ["-q", "-rA", "--tb=short", "-p", "no:cacheprovider",
                          "--continue-on-collection-errors", "--rootdir",
-                         str(there)] + list(files)
+                         str(there)] + list(extra) + list(files)
     path = [str(there), str(Path(there) / "src")]
     if os.environ.get("PYTHONPATH"):
         path.append(os.environ["PYTHONPATH"])
@@ -127,12 +226,44 @@ def run_tests(base, files, there, timeout):
     except OSError as e:
         return None, ("could not start " + " ".join(base) + ": "
                       + hostfault.named(e))
+    return r, ""
+
+
+def exited(r, why=""):
+    tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+    return "pytest exited " + str(r.returncode) + why + ": " + tail[0][:200]
+
+
+def run_tests(base, files, there, timeout):
+    """-> (Outcomes of each test id, "") for one pytest run of `files` in
+    `there`, read from the junit file it is told to write (`read_results`),
+    or (None, why it could not run): it could not start, it ended with an
+    exit other than 0 or 1, it wrote a results file that does not parse or
+    holds no test, or it wrote none and printed no summary. a run that wrote
+    no file and printed its summary is a pytest that takes no results file
+    (its junit plugin turned off in the place): read from its summary lines
+    (`outcomes`), said on its Outcomes."""
+    with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
+        path = Path(tmp) / "results.xml"
+        r, why = pytest_ran(base, ["--junitxml=" + str(path)], files, there,
+                            timeout)
+        if r is None:
+            return None, why
+        written = path.is_file()
+        cases = junit_cases(path) if written else None
+    # pytest exits 4 on a test id whose file does not load: that file's
+    # error is an outcome, the run is not a usage error
+    unloaded = any(not c[0] and c[2] == "error" for c in cases or ())
+    if r.returncode not in (0, 1) and not unloaded:
+        return None, exited(r)
+    if cases:
+        return Outcomes(read_results(cases, files, r.stdout)), ""
+    if written:
+        return None, exited(r, " and its results file could not be read")
     found = outcomes(r.stdout)
-    if r.returncode not in (0, 1) and not found:
-        tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
-        return None, ("pytest exited " + str(r.returncode) + ": "
-                      + tail[0][:200])
-    return found, ""
+    if not found:
+        return None, exited(r, " and left no results file")
+    return Outcomes(found, summary=True), ""
 
 
 def lay_out_now(start, tree, as_left=()):
@@ -302,7 +433,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
                                  " the first run failed on " + fault + ")"))
     if not red:
         return Replay(Result(NAME, True, ok_line(after)))
-    return Replay(Result(NAME, False, said_of(red)), red)
+    return Replay(Result(NAME, False, said_of(red, after)), red)
 
 
 def ok_line(after):
@@ -312,9 +443,14 @@ def ok_line(after):
             + " the run started with pass against the product as it is now")
     if red:
         line = line + "; " + str(red) + " red, as they were at the start"
+    if getattr(after, "summary", False):
+        line = line + "; " + SUMMARY_READ
     return line
 
 
-def said_of(red):
-    return "; ".join(t + " was green when the run started and is red now: "
+def said_of(red, after=None):
+    line = "; ".join(t + " was green when the run started and is red now: "
                      + said for t, said in red)
+    if getattr(after, "summary", False):
+        line = line + "; " + SUMMARY_READ
+    return line

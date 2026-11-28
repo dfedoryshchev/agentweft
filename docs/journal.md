@@ -1670,6 +1670,9 @@ has it (`docs/gates.md`). the why names the test and its assertion:
 
     spec conflict: tests/test_report.py::test_alphabetical was green when the run started and is red now: AssertionError: assert ['b', 'a'] == ['a', 'b']
 
+the test id is the one pytest gave it, read from its results file, so a
+parametrized case is named whole whatever its id holds
+(`tests/test_report.py::test_alphabetical[b - a]`, `[two names]`).
 `gates.md` has it as a failed `start-tests` line, and the question lists each
 such test. `override:` lets the change stand only if it names each test or
 quotes the spec line that decides it: the step runs again, and its replay
