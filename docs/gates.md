@@ -465,8 +465,18 @@ turns only that gate off: the order checks still want a red proof.
   once a step has changed one (the code was written, then the test went
   back to be fixed), on a temporary checkout of the start commit holding
   the place as it started plus the run's test changes, and the pass says
-  `on the start commit, without the product code written since`. a place
-  with no start commit runs it in the `workdir`. `red: false` (or
+  `on the start commit, without the product code written since`. there a
+  test file can fail to load (pytest exits 4 or 2, not `expect`), and the
+  output is read by the red-first gate's own classifier: a file the run
+  added or changed that cannot be imported for a name the change adds (not
+  in the start tree, in the code now) is red, `red by a missing name the
+  change adds (<error>), exit <n>`, as the red-first gate reads the same
+  file. any other file that does not load still fails, saying `<file> did
+  not load on the start commit, so no test in it ran: <error>`, then why: a
+  missing name the change does not add, or a file the run did not add or
+  change; a syntax error says its error. exit 1 is read as before, a
+  missing fixture included, and exit 5 still fails. a place with no start
+  commit runs it in the `workdir`. `red: false` (or
   `"false"`, `no`, `0`) wants exit 0, in the `workdir`, and a step with no
   `TEST:` line of its own is held to the one the newest
   earlier step in the run named (red never borrows one: the step that says a

@@ -1,7 +1,7 @@
 import os
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import worktree
 from agentweft.guardrails.snapshot import changed, test_ids
@@ -103,12 +103,13 @@ class RedTestGate(Gate):
             ids = named.split()
             argv = [w for a in argv for w in (ids if a == "{test}" else [a])]
             if named != given:
-                r = self.checked(argv, place, want_red, said)
+                r = self.checked(argv, place, want_red, said, ids)
                 r.named = ids
                 r.detail = r.detail + " (" + named + ": the tests the step" \
                     " added to " + given + ", which also holds tests the" \
                     " run started with)"
                 return r
+            return self.checked(argv, place, want_red, said, ids)
         return self.checked(argv, place, want_red, said)
 
     def each_red(self, cmd, items, place, said):
@@ -122,7 +123,7 @@ class RedTestGate(Gate):
             narrowed = narrowed or run != one
             argv = [w for a in cmd for w in (run.split() if a == "{test}"
                                              else [a])]
-            r = self.checked(argv, place, True, said)
+            r = self.checked(argv, place, True, said, run.split())
             if not r.ok:
                 r.detail = one + ": " + r.detail
                 return r
@@ -137,9 +138,9 @@ class RedTestGate(Gate):
                 " the run started with)"
         return last
 
-    def checked(self, argv, place, want_red, said):
+    def checked(self, argv, place, want_red, said, ids=()):
         if want_red and self.product_moved():
-            return self.on_start(argv, said)
+            return self.on_start(argv, said, ids)
         return self.judged(argv, place, want_red, said, {})
 
     def added_in(self, named, place):
@@ -186,13 +187,16 @@ class RedTestGate(Gate):
             return False
         return bool(changed(s.product, s.product_now()))
 
-    def on_start(self, argv, said):
+    def on_start(self, argv, said, ids=()):
         """run the test on a checkout of the start commit holding the place
-        as it started and the run's test changes, and no other change."""
+        as it started and the run's test changes, and no other change. a
+        test file of `ids` that does not load there is read as the red-first
+        gate reads it (`unloaded`)."""
         s = self.start
         try:
             with worktree.temporary(s.root, s.start) as tree:
-                s.lay_out(tree, s.test_changes())
+                changes = s.test_changes()
+                s.lay_out(tree, changes)
                 there = s.place_in(tree)
                 # an editable install puts the person's own tree on sys.path,
                 # and the checkout would import the changed code from there
@@ -200,7 +204,9 @@ class RedTestGate(Gate):
                 if os.environ.get("PYTHONPATH"):
                     path.append(os.environ["PYTHONPATH"])
                 r = self.judged(argv, there, True, said,
-                                {"PYTHONPATH": os.pathsep.join(path)})
+                                {"PYTHONPATH": os.pathsep.join(path)},
+                                lambda output: self.unloaded(
+                                    output, ids, there, changes))
         except ValueError as e:
             return self.broke("could not set out the start to run it on: "
                               + str(e))
@@ -208,7 +214,46 @@ class RedTestGate(Gate):
             " code written since)"
         return r
 
-    def judged(self, argv, place, want_red, said, extra):
+    def unloaded(self, output, ids, there, changes):
+        """-> (what the test failed on, "") when the start commit at `there`
+        could not load a test file of `ids` for a name the change adds, as
+        the red-first gate's classifier reads the same output
+        (`RedFirstGate.could_not_run`); ("", why, said so a step can act on
+        it) when a file did not load for another cause, or is not a test
+        file the run added or changed (`changes`); ("", "") when no file
+        failed to load."""
+        from .redfirst_gate import (ERROR_NAME, MISSES, E_LINE, RedFirstGate,
+                                    fix_adds, kind_of, raised_in)
+
+        kind = kind_of(output)
+        if not kind:
+            return "", ""
+        s = self.start
+        mine = set(PurePosixPath(s.from_place(rel)).as_posix()
+                   for rel, _ in changes)
+        files = sorted(set(PurePosixPath(i.split("::")[0].replace(
+            "\\", "/")).as_posix() for i in ids))
+        state, kind = RedFirstGate().could_not_run(
+            output, lambda out: fix_adds(out, there, s.place), True, there)
+        lines = [e.strip() for e in E_LINE.findall(output)]
+        first = ([e for e in lines if ERROR_NAME.match(e)][:1] or lines[:1]
+                 or [kind])[0]
+        loaded = raised_in(output, there) or ", ".join(files) or "the test"
+        if state == "red" and files and all(f in mine for f in files):
+            return "by a missing name the change adds (" + kind + ")", ""
+        why = loaded + " did not load on the start commit, so no test in it" \
+            " ran: " + first
+        if state == "red":
+            return "", why + "; " + ", ".join(
+                f for f in files if f not in mine) + " is not a test file" \
+                " this run added or changed, so it shows nothing the run wrote"
+        if kind in MISSES:
+            return "", why + "; a missing name is red only when the start" \
+                " tree lacks it and the code now has it, the name the change" \
+                " adds"
+        return "", why
+
+    def judged(self, argv, place, want_red, said, extra, unloaded=None):
         try:
             with fresh_python(dict(os.environ, **extra)) as env:
                 r = subprocess.run(argv, capture_output=True, text=True,
@@ -229,8 +274,12 @@ class RedTestGate(Gate):
             return self.ok(said + ", exit " + str(code))
         if want_red and code == 0:
             return self.fail("the test passed before the patch")
+        label, why = unloaded(r.stdout + "\n" + r.stderr) if unloaded \
+            else ("", "")
+        if label:
+            return self.ok(said + " " + label + ", exit " + str(code))
         return self.fail("exit " + str(code) + ", wanted " + str(want) + ": "
-                         + tail(r.stderr or r.stdout))
+                         + (why or tail(r.stderr or r.stdout)))
 
 
 def truth(value):
