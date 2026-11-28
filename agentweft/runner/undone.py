@@ -12,7 +12,10 @@ its file as written laid over a checkout of the start commit holding the
 place as the run leaves it (`lost`). one that passes there tested something
 the run delivered (a duplicate merged into another test, a rename); one that
 does not, or cannot be run, is work the run dropped. a test a WRONG TEST
-line or a ruling on record names is not dropped: it went by a route.
+line or a ruling on record names is not dropped: it went by a route. one
+whose function a test file of the tree holds word for word under another
+name or file is not dropped either, and is not run: it was renamed or moved,
+which a stopped run, its code unfinished, could not tell by running it.
 
 a step's own line makes the outcome `done in part` (`stops.PART`), the left
 items listed first on the head, and the exit `stops.EXIT_PART`. a lost test
@@ -23,6 +26,7 @@ a later go replaced under another name or file is lost too on a run that
 delivered all it was asked. it is read on a run that stopped too, and listed
 there as what would have ended it so had it got through.
 """
+import ast
 import base64
 import re
 
@@ -85,7 +89,7 @@ def lost(run, fm, timeout=120):
     if not held or start is None or not start.hashed:
         return []
     gone = [i for i in held if not there_now(start, i)
-            and not routed(run, i)]
+            and not routed(run, i) and not moved(start, i, held[i])]
     if not gone:
         return []
     cmd = redorder.test_command(fm)
@@ -124,6 +128,37 @@ def there_now(start, test):
         return True
     found = snapshot.test_ids(f.read_bytes(), path)
     return bool(found) and test in found
+
+
+def bodies(data, name=None):
+    """-> the ast dump of each test function in python source `data`, or of
+    the one called `name`, without its name: what it asks for, runs and is
+    marked with. [] when it does not parse."""
+    try:
+        tree = ast.parse(data)
+    except (SyntaxError, ValueError):
+        return []
+    out = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and \
+                node.name.startswith("test") and name in (None, node.name):
+            out.append(ast.dump(ast.Module(body=[node.args] + node.body
+                                           + node.decorator_list,
+                                           type_ignores=[])))
+    return out
+
+
+def moved(start, test, kept):
+    """whether the function of `test`, as its step wrote it (`kept`), is in
+    a test file of the tree now under another name or file, word for word:
+    a rename or a move, not a loss."""
+    name = test.partition("::")[2].split("::")[-1].split("[")[0]
+    if not name:
+        return False
+    was = bodies(base64.b64decode(kept["bytes"]), name)
+    if len(was) != 1:
+        return False
+    return any(was[0] in bodies(data) for _, data in start.test_changes())
 
 
 def as_left(start):

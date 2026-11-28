@@ -131,6 +131,32 @@ def test_a_lost_test_in_a_non_ascii_file_is_named(tmp_path):
                                         + ".py::test_neg"]
 
 
+RENAMED_NEG = NEG_TEST.replace("def test_neg(", "def test_neg_keeps_sign(")
+
+
+@pytest.mark.parametrize("where", ["test_sign.py", "test_calc.py"],
+                         ids=["renamed in its own file",
+                              "moved and renamed into another file"])
+def test_a_test_renamed_or_moved_with_its_body_is_not_lost(tmp_path, where):
+    start = a_place(tmp_path)
+    run = Run(start)
+    write(tmp_path, "test_sign.py", NEG_TEST)
+    assert undone.written(run, "worker.md")
+    write(tmp_path, "test_sign.py")
+    write(tmp_path, where, RENAMED_NEG)
+    assert undone.lost(run, runner.config("fix-with-test")) == []
+
+
+def test_a_test_whose_body_changed_where_it_went_is_still_read(tmp_path):
+    start = a_place(tmp_path)
+    run = Run(start)
+    write(tmp_path, "test_sign.py", NEG_TEST)
+    assert undone.written(run, "worker.md")
+    write(tmp_path, "test_sign.py", RENAMED_NEG.replace("== -2", "is not None"))
+    found = undone.lost(run, runner.config("fix-with-test"))
+    assert [i for i, _, _ in found] == [NEG_ID]
+
+
 def test_a_test_still_in_the_tree_is_not_lost(tmp_path):
     start = a_place(tmp_path)
     run = Run(start)
