@@ -916,7 +916,15 @@ it answers, in order:
   showed fixed (`already-broken`, its sibling test red on the start commit
   and green at the end, the spec line the same when the defect cites one) is
   that fix, and the step joins the roles on its line under `also fixed beside
-  the change:`; one shown fixed at some of its lines only stays here, with
+  the change:`. that check reads the newest red-first record of the test (red
+  without the change and green with it, the test and the product files still
+  as that gate ran them; a case added beside the test leaves it as it was)
+  and runs no test; with no such record it runs the test again, and a mark
+  it cannot show fixed so is listed under `would stop the run, observed only
+  (the outcome is not changed for it):` as `the runner could not show
+  <spec line> already broken at <file>:<line> fixed: <why>`, the outcome,
+  the journal word and the exit unchanged; one shown fixed at some of its
+  lines only stays here, with
   `; fixed at <file>:<line> (shown by <test>) by the runner's check; not shown
   fixed at <file>:<line>`, and each fact whose check the run's last look at it
   found broken or could not run (`a fact's check broken at the end of the

@@ -293,11 +293,9 @@ def test_a_question_the_runners_sibling_check_raised_is_the_runners(
 
 def test_a_question_the_runners_end_check_raised_is_the_runners(
         tmp_path, monkeypatch):
-    from agentweft.runner import asking
+    from agentweft.runner import loop
 
-    monkeypatch.setattr(asking, "green_now", lambda run, test, timeout=120:
-                        test + " does not pass on the code as the run leaves"
-                        " it")
+    monkeypatch.setattr(loop, "sibling_proved", lambda run, step, out: None)
     asked, _, code, folder, _ = ab.run(tmp_path, monkeypatch)
     assert code == stops.EXIT_STOP
     assert asked == ab.ALL

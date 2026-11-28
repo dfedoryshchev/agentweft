@@ -1213,6 +1213,112 @@ def green_now(run, test, timeout=120):
     return ""
 
 
+def pruned(body, names):
+    """-> the statements of `body` with every test but the one `names`
+    (its classes, then its function) left out: what else in a test file
+    decides how that test runs."""
+    from agentweft.guardrails.snapshot import collected
+
+    out = []
+    for node in body:
+        if isinstance(node, FUNCS) and node.name.startswith("test") \
+                and [node.name] != names:
+            continue
+        if isinstance(node, ast.ClassDef) and collected(node):
+            if len(names) < 2 or node.name != names[0]:
+                continue
+            node.body = pruned(node.body, names[1:])
+        out.append(node)
+    return out
+
+
+def judged(start, test):
+    """-> one sha256 of what decides how `test`, an id from the place, runs:
+    its file as code with every other test it defines left out (`pruned`),
+    and each conftest.py over it; None when the file is not there or does
+    not parse. a case added beside the test leaves it as it was."""
+    from agentweft.guardrails import redorder
+    from agentweft.guardrails.snapshot import _read, _sha
+
+    rel, _, name = test.partition("::")
+    try:
+        tree = ast.parse((Path(start.place) / rel).read_text(
+            encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return None
+    tree.body = pruned(tree.body, name.split("[")[0].split("::"))
+    parts = [ast.dump(tree)]
+    for conf in redorder.over([rel]):
+        data = _read(Path(start.place) / conf)
+        parts.append(conf + "\0" + ("" if data is None else _sha(data)))
+    return _sha("\n".join(parts).encode("utf-8"))
+
+
+def product_seen(start):
+    """-> one sha256 of the product files as they are now."""
+    from agentweft.guardrails.snapshot import _sha
+
+    return _sha(json.dumps(sorted(start.product_now().items()))
+                .encode("utf-8"))
+
+
+def red_first_held(run, results, step):
+    """keep on each mark a sibling test proved (`run.adjacent`) what the
+    passing red-first gate among `results`, the gates of `step`, held of
+    that test (its id, or the id of its function for one value of a
+    parametrized test): red without the fix and green with it, with what
+    decided the test (`judged`) and the product (`product_seen`) as that
+    gate ran them. a gate that holds the test otherwise, or not at all,
+    takes the record off: the newest one decides. -> whether a mark
+    changed."""
+    gate = next((r for r in results or () if getattr(r, "gate", None)
+                 == "red-first" and r.ok and not getattr(r, "skipped", False)),
+                None)
+    start = getattr(run, "start", None)
+    if gate is None or start is None or not getattr(start, "hashed", False):
+        return False
+    moved = False
+    for h in (getattr(run, "adjacent", None) or {}).values():
+        if not h.get("test"):
+            continue
+        ran = next((t for t in getattr(gate, "tests", None) or ()
+                    if t.get("test") in (h["test"], h["test"].split("[")[0])),
+                   None)
+        seen = judged(start, ran["test"]) if ran else None
+        if ran and ran.get("before") == "red" and ran.get("after") == \
+                "green" and seen:
+            h["record"] = {"step": step, "test": ran["test"], "judged": seen,
+                           "product": product_seen(start)}
+        elif "record" in h:
+            h.pop("record")
+        else:
+            continue
+        moved = True
+    return moved
+
+
+def record_fixed(run, h):
+    """-> the `already-broken` line for the mark held in `h` read off the
+    newest red-first record of its test (`red_first_held`), "" when there is
+    none, or the test (`judged`) or the product is not as that gate ran
+    them. no test runs."""
+    held = h.get("record")
+    start = getattr(run, "start", None)
+    if not isinstance(held, dict) or not held.get("judged") or start is None:
+        return ""
+    if judged(start, held["test"]) != held["judged"] \
+            or product_seen(start) != held.get("product"):
+        return ""
+    return (held["test"] + " red on the start commit (" + h["how"] + "),"
+            " green on the code as the run leaves it: " + h["spec"]
+            + " already broken at " + h["at"]
+            + "".join("\n    " + a for a in assert_lines(run.workdir,
+                                                         held["test"]))
+            + "\n  read off the red-first gate of " + held["step"] + ": red"
+            " without the change and green with it, the test and the product"
+            " as that gate ran them")
+
+
 def sibling_fixed(run, h):
     """-> (the `already-broken` line for the mark held in `h`, "") when the
     run's change shows it fixed, else (None, why not). the test, as the run
@@ -1234,42 +1340,52 @@ def sibling_fixed(run, h):
                 run.workdir, test))), ""
 
 
+UNSHOWN = "the runner could not show {mark} fixed: {why}"
+
+
 def sibling_unfixed(run):
     """-> (the `already-broken` result of every mark a sibling test proved
-    red and the change shows fixed (`sibling_fixed`) or None, the question
-    the run parks on or ""): any mark not shown fixed is a plain `spec:
-    breaks` for the operator, and then nothing passes. a mark no test of
-    the run showed broken is one, and so is a run whose carried marks could
-    not be read (`carry_state`)."""
+    red, or None, the question the run parks on or ""). a mark is shown
+    fixed by the newest red-first record of its test (`record_fixed`); one
+    with no such record is checked again by running its test
+    (`sibling_fixed`), and one that check cannot show fixed is observed
+    only: kept on `run.sibling_seen` as what would have stopped the run, on
+    the result's `would`, and nothing parks on it. a mark no test of the run
+    showed broken parks as a plain `spec: breaks` for the operator, and so
+    does a run whose carried marks could not be read (`carry_state`)."""
     from agentweft.guardrails.gates.base import Result
 
+    run.sibling_seen = []
     unread = getattr(run, "state_unread", "")
     if unread:
         return None, ("NEEDS: " + unread + ", so the run cannot show a"
                       " spec line it held as already broken fixed")
-    fixed, left, untested = [], [], []
+    fixed, untested = [], []
     for m, h in list((getattr(run, "adjacent", None) or {}).items()):
         if not h.get("test"):
             untested.append(m)
             continue
-        said, why = sibling_fixed(run, h)
+        said = record_fixed(run, h)
+        if not said:
+            said, why = sibling_fixed(run, h)
+            if not said:
+                run.sibling_seen.append(UNSHOWN.format(
+                    mark=h["spec"] + " already broken at " + h["at"],
+                    why=why))
         if said:
             fixed.append(said)
-        else:
-            left.append((m, why))
     if untested:
-        return None, not_shown(
-            run, untested + [m for m, _ in left],
-            "no test of the run showed it broken there" + (
-                ", or the change does not show it fixed (" + "; ".join(
-                    w for _, w in left) + ")" if left else ""))
-    if left:
-        return None, not_shown(run, [m for m, _ in left],
-                               "the change does not show it fixed ("
-                               + "; ".join(w for _, w in left) + ")")
-    if not fixed:
+        return None, not_shown(run, untested,
+                               "no test of the run showed it broken there")
+    if not fixed and not run.sibling_seen:
         return None, ""
-    return Result(ALREADY, True, "\n".join(fixed)), ""
+    r = Result(ALREADY, True, "\n".join(
+        fixed + [WOULD + s for s in run.sibling_seen]))
+    r.would = list(run.sibling_seen)
+    return r, ""
+
+
+WOULD = "would stop the run, observed only: "
 
 
 def answer_settles(run, said):

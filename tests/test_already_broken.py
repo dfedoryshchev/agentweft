@@ -11,13 +11,15 @@ checkout of the start commit on an assertion or on an error raised in a
 product file the run started with, and that run executes the marked code
 line (`sibling-red` on its line); a missing name, an error raised in the
 test file, a marked line never reached, a pass, or a test the run did not
-add parks there, before any code is written. at the end: the test as the
-run leaves it is red on the start commit the same way again, and passes on
-the code as the run leaves it, wherever the change was made; then the
-runner's own line holds `already-broken` and the handoff lists it first
-among the defects fixed beside the change, with the test's assert lines.
-any miss parks on the mark as a plain `breaks`, the failed effect named,
-and nothing passes. the runner never checks the test asserts what the spec
+add parks there, before any code is written. at the end: the red-first
+record of the test shows it red without the change and green with it
+(`test_sibling_record.py`), or, with no such record, the test as the run
+leaves it is red on the start commit the same way again and passes on the
+code as the run leaves it, wherever the change was made; then the runner's
+own line holds `already-broken` and the handoff lists it first among the
+defects fixed beside the change, with the test's assert lines. a mark that
+check cannot show fixed is observed only; a mark no test showed broken parks
+as a plain `breaks`. the runner never checks the test asserts what the spec
 line says.
 """
 import json
@@ -500,22 +502,23 @@ def test_a_marked_line_no_probe_can_see_is_never_shown_reached(tmp_path, at,
 
 def test_a_resume_after_the_end_park_carries_on_with_no_proof_run_again(
         tmp_path, monkeypatch):
-    """the mark the run stopped on at its end is carried as not shown
-    broken: a resume answered on it runs the last step again and finishes,
-    and neither
-    proves the mark nor writes `already-broken`. what the operator answered
-    is the ruling on it."""
-    real = asking.green_now
-    monkeypatch.setattr(asking, "green_now",
-                        lambda run, test, timeout=120: test + " is held red")
+    """the mark the run stopped on at its end, no test of it having shown
+    it broken, is carried as not shown broken: a resume answered on it runs
+    the last step again and finishes, and neither proves the mark nor
+    writes `already-broken`. what the operator answered is the ruling on
+    it."""
+    from agentweft.runner import loop
+
+    real = loop.sibling_proved
+    monkeypatch.setattr(loop, "sibling_proved", lambda run, step, out: None)
     asked, _, code, folder, _ = run(
         tmp_path, monkeypatch, plan=plan_of(SOUND, "TASK.md:3 for sub"),
         before=TWO, fixed=SUB_FIXED,
         tester=tl.TESTER + "SIBLING TEST: " + SUB_ID + NL,
         tests=with_sibling("sub(3, 1) == 2", "test_sub_sibling", "sub"))
     assert code == stops.EXIT_STOP
-    assert SUB_ID + " is held red" in question(folder)
-    monkeypatch.setattr(asking, "green_now", real)
+    assert "no test of the run showed it broken there" in question(folder)
+    monkeypatch.setattr(loop, "sibling_proved", real)
     monkeypatch.setattr(sys, "argv", [
         "run.py", "build-feature", "--force", "--flows", str(tl.FLOWS),
         "--resume", folder.name, "--answer", "the add line is fine as it is"])

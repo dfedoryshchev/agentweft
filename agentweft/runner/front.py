@@ -729,6 +729,31 @@ WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP)
 
 
+class Observed(str):
+    """a not-done line observed only, printed under `label`, one of the
+    observed groups of WHOLE, whichever group it was handed in with."""
+
+    def __new__(cls, text, label):
+        out = str.__new__(cls, text)
+        out.label = label
+        return out
+
+
+def observed(not_done):
+    """-> the [(label, [items])] of `not_done` with each Observed item moved
+    to the end of its own label's group."""
+    moved = [i for _, items in not_done for i in items
+             if isinstance(i, Observed)]
+    out = [(label, [i for i in items if not isinstance(i, Observed)]
+            + [i for i in moved if i.label == label])
+           for label, items in not_done]
+    held = set(label for label, _ in not_done)
+    for label in dict.fromkeys(i.label for i in moved):
+        if label not in held:
+            out.append((label, [i for i in moved if i.label == label]))
+    return out
+
+
 INNER = re.compile(r"<[^<>]+>")
 SOME_WORD = re.compile(r"[A-Za-z0-9]")
 TAUGHT_AT = (Path(__file__).resolve().parent.parent / "fragments",
@@ -813,6 +838,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
+    not_done = observed(not_done)
     out = []
     for most, width in STEPS:
         out = [l if l.startswith(SUITE) else _held(l) for l in head]
