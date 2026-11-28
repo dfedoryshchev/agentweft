@@ -172,7 +172,10 @@ case moved into another test, or written again under another name), is
 listed the same way: `tester.md removed the case reviewer.md sent for:
 <id>`. both readers run on a run that stopped too (not on an interrupt),
 listed under `would end the run done in part had it got through, observed
-only (it stopped first):`, the outcome unchanged.
+only (it stopped first):`, the outcome unchanged. a reader that raises is
+one line under `could not be read, observed only (the outcome is not changed
+for it):`, `could not compute <what>: <the error>`, and the run still writes
+its handoff and its journal line.
 
 the retro files each item as a `critical` nice-to-do. a stop is the one
 outcome its cause maps to (a park is headed `needs the operator`; a record

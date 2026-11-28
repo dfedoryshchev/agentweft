@@ -56,6 +56,16 @@ def roles_of(run, todo):
     return out
 
 
+def observed_or_why(reader):
+    """-> (the lines an observed reader gives, "") or ([], what it raised):
+    an observed reader never decides how a run ends, so its error never
+    costs a run its handoff or its journal line."""
+    try:
+        return list(reader()), ""
+    except Exception as e:
+        return [], type(e).__name__ + ": " + str(e)
+
+
 def completion(record, order):
     passed = [s for s in record.data["steps"] if s["state"] == manifest.PASSED]
     return str(len(passed)) + "/" + str(len(order)) + " steps"
@@ -140,7 +150,7 @@ def go(leg):
         `run.left_undone` for its exit code. any run but an interrupted one
         is read for the tests it wrote and lost (`undone.observed`) and the
         routed cases its writer removed (`wouldpass.removed`), observed
-        only."""
+        only; a reader that raises is a line that it could not be read."""
         lap.to("handoff")
         # a warm call still in flight is ended, and charged, before anything
         # is written down
@@ -148,10 +158,20 @@ def go(leg):
         trail.flush(every=True)
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
-        part, seen_lost = [], []
+        part, seen_lost, unread = [], [], []
         if not stopped or stopped.get("cause") != stops.INTERRUPT:
             began = time.monotonic()
-            seen_lost = undone.observed(run, fm) + wouldpass.removed(run)
+            for what, reader in (
+                    ("the tests the run wrote and lost",
+                     lambda: undone.observed(run, fm)),
+                    ("the routed cases removed",
+                     lambda: wouldpass.removed(run))):
+                found, why = observed_or_why(reader)
+                seen_lost += found
+                if why:
+                    unread.append(front.Observed(
+                        "could not compute " + what + ": " + why,
+                        front.NOT_READ))
             if stopped:
                 seen_lost = [front.Observed(s, front.STOPPED_SEEN)
                              for s in seen_lost]
@@ -160,7 +180,8 @@ def go(leg):
                 run.left_undone = part
             if getattr(run, "lost_ran", False) and trail.closed:
                 trail.timed("left-undone", trail.closed[-1][0].step,
-                            since(began), not seen_lost, began=began)
+                            since(began), not seen_lost and not unread,
+                            began=began)
         record.ended(summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part))
         record.data[chain.FIELD] = trail.head()
@@ -226,7 +247,8 @@ def go(leg):
                               stale=getattr(run, "stale", None) or (),
                               part=part, lost=list(seen_lost) + [
                                   front.Observed(s, front.WOULD_STOP)
-                                  for s in getattr(run, "sibling_seen", ())])
+                                  for s in getattr(run, "sibling_seen", ())]
+                              + unread)
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
             went = len(trail.closed)

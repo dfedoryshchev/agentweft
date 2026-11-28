@@ -132,6 +132,61 @@ def run_stopped(tmp_path, monkeypatch):
         encoding="utf-8").split(NL)
 
 
+def broken(*args, **kwargs):
+    raise RuntimeError("no checkout")
+
+
+def journal_of(tmp_path):
+    return (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
+
+
+def test_a_lost_test_reader_that_fails_leaves_the_stop_its_handoff(
+        tmp_path, monkeypatch):
+    from agentweft.runner import undone
+
+    monkeypatch.setattr(undone, "lost", broken)
+    asked, code, head = run_stopped(tmp_path, monkeypatch)
+    assert code == stops.exit_code(stops.GATE), head[:3]
+    assert "stopped: gate failed" in head[0]
+    seen = head.index(front.NOT_READ)
+    assert head[seen + 1] == ("- could not compute the tests the run wrote"
+                              " and lost: RuntimeError: no checkout")
+    assert front.STOPPED_SEEN not in head
+    assert "  fix-with-test  failed at " in journal_of(tmp_path)
+
+
+def test_a_routed_case_reader_that_fails_leaves_the_stop_its_handoff(
+        tmp_path, monkeypatch):
+    from agentweft.runner import wouldpass
+
+    monkeypatch.setattr(wouldpass, "removed", broken)
+    asked, code, head, journal = routed(tmp_path, monkeypatch, tl.TEST,
+                                        CASE_SAID)
+    assert code == stops.exit_code(stops.GATE), head[:3]
+    assert "stopped: gate failed" in head[0]
+    seen = head.index(front.NOT_READ)
+    assert head[seen + 1] == ("- could not compute the routed cases removed:"
+                              " RuntimeError: no checkout")
+    assert not [line for line in head if REMOVED in line]
+    assert "  build-feature  failed at " in journal
+
+
+def test_a_reader_that_fails_on_a_run_that_got_through_leaves_it_done(
+        tmp_path, monkeypatch):
+    from agentweft.runner import wouldpass
+
+    monkeypatch.setattr(wouldpass, "removed", broken)
+    asked, code, head, journal = routed(
+        tmp_path, monkeypatch, tl.TEST,
+        "FAILS: ImportError" + NL + "TEST: tests/test_mul.py::test_mul" + NL)
+    assert code == stops.EXIT_OK, head[:3]
+    assert head[0].partition(": ")[2].startswith("done"), head[0]
+    seen = head.index(front.NOT_READ)
+    assert head[seen + 1] == ("- could not compute the routed cases removed:"
+                              " RuntimeError: no checkout")
+    assert "  build-feature  ok" in journal
+
+
 def test_a_test_the_run_wrote_and_lost_is_read_on_a_stopped_run(
         tmp_path, monkeypatch):
     asked, code, head = run_stopped(tmp_path, monkeypatch)
