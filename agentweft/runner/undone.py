@@ -20,7 +20,8 @@ is observed only: it is listed on the head as what would end the run `done in
 part`, and the outcome and the exit stay as they are, because a test an
 earlier go wrote that the gates refused (one that could not be collected) and
 a later go replaced under another name or file is lost too on a run that
-delivered all it was asked.
+delivered all it was asked. it is read on a run that stopped too, and listed
+there as what would have ended it so had it got through.
 """
 import base64
 import re

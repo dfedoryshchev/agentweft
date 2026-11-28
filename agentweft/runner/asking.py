@@ -778,9 +778,10 @@ def keep_state(run):
     the marks not shown broken (`run.not_broken`), the ASSUMED items that
     answered a step (`run.assumed_led`), the findings put to the lead
     (`run.found`), the questions a consult was asked on (`run.consulted`),
-    the spec lines the lead found out of date (`run.stale`) and the tests a
-    step that writes tests added (`run.written_red`, `undone.written`).
-    nothing is written for a run that holds none."""
+    the spec lines the lead found out of date (`run.stale`), the tests a
+    step that writes tests added (`run.written_red`, `undone.written`) and
+    the cases a reviewer sent for with each go of their writer (`run.cases`,
+    `wouldpass.case`). nothing is written for a run that holds none."""
     kept = getattr(run, "kept", None)
     if kept is None or not hasattr(kept, "state"):
         return
@@ -799,6 +800,10 @@ def keep_state(run):
     written = getattr(run, "written_red", None)
     if written:
         state["written_red"] = dict((i, dict(w)) for i, w in written.items())
+    cases = getattr(run, "cases", None)
+    if cases:
+        state["cases"] = [dict(c, goes=[dict(g) for g in c["goes"]])
+                          for c in cases]
     kept.state = state
     kept.save()
 
@@ -839,6 +844,14 @@ def carry_state(run):
                                             ("file", "step", "bytes"))
                 for w in written.values()):
             raise ValueError("its written tests are not in the form written")
+        cases = state.get("cases") or []
+        if not isinstance(cases, list) or not all(
+                isinstance(c, dict) and isinstance(c.get("writer"), str)
+                and isinstance(c.get("step"), str)
+                and isinstance(c.get("goes"), list) and all(
+                    isinstance(g, dict) and isinstance(g.get("ids"), list)
+                    for g in c["goes"]) for c in cases):
+            raise ValueError("its routed cases are not in the form written")
     except ValueError as e:
         run.state_unread = ("the marks the run picked up held could not be"
                             " read (" + str(e) + ")")
@@ -853,6 +866,9 @@ def carry_state(run):
         run.stale = [dict(s) for s in stale]
     if written:
         run.written_red = dict((i, dict(w)) for i, w in written.items())
+    if cases:
+        run.cases = [dict(c, goes=[dict(g) for g in c["goes"]])
+                     for c in cases]
 
 
 def sibling_named(output):

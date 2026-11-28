@@ -724,9 +724,11 @@ LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")
 WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"
               " for it):")
+STOPPED_SEEN = ("would end the run done in part had it got through, observed"
+                " only (it stopped first):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP)
+WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN)
 
 
 class Observed(str):

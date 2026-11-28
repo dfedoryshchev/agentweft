@@ -137,7 +137,10 @@ def go(leg):
         """write the run's handoff.md from what the runner knows, and hand
         back (its path, its lines). a run that got through is read for the
         requested work it left undone (`undone.items`), kept on
-        `run.left_undone` for its exit code."""
+        `run.left_undone` for its exit code. any run but an interrupted one
+        is read for the tests it wrote and lost (`undone.observed`) and the
+        routed cases its writer removed (`wouldpass.removed`), observed
+        only."""
         lap.to("handoff")
         # a warm call still in flight is ended, and charged, before anything
         # is written down
@@ -146,11 +149,15 @@ def go(leg):
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
         part, seen_lost = [], []
-        if not stopped:
+        if not stopped or stopped.get("cause") != stops.INTERRUPT:
             began = time.monotonic()
-            part = undone.items(run, fm)
-            seen_lost = undone.observed(run, fm)
-            run.left_undone = part
+            seen_lost = undone.observed(run, fm) + wouldpass.removed(run)
+            if stopped:
+                seen_lost = [front.Observed(s, front.STOPPED_SEEN)
+                             for s in seen_lost]
+            else:
+                part = undone.items(run, fm)
+                run.left_undone = part
             if getattr(run, "lost_ran", False) and trail.closed:
                 trail.timed("left-undone", trail.closed[-1][0].step,
                             since(began), not seen_lost, began=began)
@@ -717,6 +724,12 @@ def go(leg):
             entry.gates = out.meta.get("gates", [])
             entry.ungated = out.meta.get("ungated")
             tests_kept = undone.written(run, step)
+            if case_for and step == case_for["writer"]:
+                wouldpass.wrote(case_for["record"], case_for["before"],
+                                run.start, entry.seq, any(
+                                    getattr(g, "gate", None) == "red-test"
+                                    and g.ok for g in entry.gates))
+                tests_kept = True
             if red_first_held(run, entry.gates, step) or tests_kept:
                 keep_state(run)
             entry.conformance = out.meta.pop("conformance", None)
@@ -906,6 +919,7 @@ def go(leg):
                                 "coder": coder, "missed": missed,
                                 "before": wouldpass.ids(run.start),
                                 "again": False}
+                    case_for["record"] = wouldpass.case(case_for, run)
                 out = given.get(writer, EMPTY)
                 came_from = step
                 step = writer

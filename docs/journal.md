@@ -164,6 +164,16 @@ another test), and one a `WRONG TEST` line or a ruling in decisions.md names
 went by a route; neither is listed. the tests each step added are carried
 over a resume with the rest of the run's state.
 
+a case a reviewer sent for (`WOULD PASS`) is kept with each go of the step it
+went to and the test ids that go added, and whether its red-test gate held
+them red. a test written for the case that the tree no longer holds, that no
+`WRONG TEST` line or ruling names and that no later go held red replaced (the
+case moved into another test, or written again under another name), is
+listed the same way: `tester.md removed the case reviewer.md sent for:
+<id>`. both readers run on a run that stopped too (not on an interrupt),
+listed under `would end the run done in part had it got through, observed
+only (it stopped first):`, the outcome unchanged.
+
 the retro files each item as a `critical` nice-to-do. a stop is the one
 outcome its cause maps to (a park is headed `needs the operator`; a record
 written before that, headed `needs you`, with a `## needs you` section and

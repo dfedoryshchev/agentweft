@@ -23,6 +23,13 @@ reads `routed`, never a redo, and the test writer's line keeps `case`: the
 reviewer caught something only when the case failed on the code. once a run: a
 reviewer that names another one the next time is read and not sent. a redo
 is the reviewer's verdict on the code and goes where `on_redo` says.
+
+each go of the test writer for the case is kept with the ids it added
+(`case`, `wrote`), in the run's kept state. at the end, stopped or not, a test
+it wrote for the case that the tree no longer holds, that no WRONG TEST line
+or ruling names and that no later go held red replaced, is listed under not
+done with the step that removed it (`removed`), observed only: the outcome
+stays as it is.
 """
 from . import verbs
 
@@ -94,6 +101,56 @@ def added(before, start):
     if before is None or now is None:
         return None
     return sorted(i for i, code in now.items() if before.get(i) != code)
+
+
+def case(case_for, run):
+    """-> the record of the case `case_for` routes, kept on `run.cases` so
+    it outlives the route: the reviewer's seq and step, the test writer,
+    and each of the writer's goes for it (`wrote`)."""
+    record = {"seq": case_for.get("seq"), "step": case_for["named"],
+              "writer": case_for["writer"], "goes": []}
+    held = getattr(run, "cases", None)
+    if held is None:
+        held = run.cases = []
+    held.append(record)
+    return record
+
+
+def wrote(record, before, start, seq, red):
+    """put on `record` (`case`) a go of its writer, at `seq`: the test ids
+    new or changed since `before` (`added`), and `red`, whether that go's
+    red-test gate passed, so it showed them red on the start commit."""
+    record["goes"].append({"seq": seq, "ids": added(before, start) or [],
+                           "red": bool(red)})
+
+
+def removed(run):
+    """-> a line for each test a routed case's writer wrote for it that the
+    tree no longer holds, no WRONG TEST line or ruling names, and no later
+    go of that writer replaced: a go whose red-test gate passed on ids the
+    tree still holds (a case moved into another test, or written again
+    under another name)."""
+    from . import undone
+
+    start = getattr(run, "start", None)
+    if start is None or not getattr(start, "hashed", False):
+        return []
+    out = []
+    for record in getattr(run, "cases", None) or ():
+        goes = record.get("goes") or []
+        for n, go in enumerate(goes):
+            for test in go.get("ids") or ():
+                if undone.there_now(start, test) or undone.routed(run, test):
+                    continue
+                if any(later.get("red") and later.get("ids") and all(
+                        undone.there_now(start, i) for i in later["ids"])
+                       for later in goes[n + 1:]):
+                    continue
+                line = (record["writer"] + " removed the case "
+                        + record["step"] + " sent for: " + test)
+                if line not in out:
+                    out.append(line)
+    return out
 
 
 def none_added(step, wrong, catch):
