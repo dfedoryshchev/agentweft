@@ -419,20 +419,28 @@ sibling path shares (a common error writer, the argument parser, the top of
 `main`) reaches the marked line on its way, and passes the check as a
 sibling's test would. the test's assert lines, printed in the handoff, are
 where that shows, for you to read.
-before the run ends, the test as the run leaves it is run on the start
-commit again the same way (so a test changed after the test writer's check
-is proved as it ends), and it must pass on the code as the run leaves it;
-then the runner's own line holds an `already-broken` check and the handoff
-lists the item first under the defects fixed beside the change, with the
-test's assert lines. where the fix lives is the lead's to decide, and no
-check puts a function back: a fix in the marked function, in a helper it
-calls or in the function that calls it is shown the same way. a test gone
-from the tree, one that does not pass at the end, or one no longer red on
-the start commit parks on the mark as a plain `breaks`, the effect that
-failed under the question, and no `already-broken` is written. the runner
-checks the test runs the named line and fails on the start commit for its
-outcome and passes now; never that the test asserts what the spec line
-says. a run folder written by an older version that stopped while a
+before the run ends, the mark is shown fixed by the newest red-first record
+of its test: the red-first gate ran it red without the change and green with
+it, and the test (its own code, any fixture or test it uses, the conftest.py
+and pytest.ini files over it, the test tree's helpers and data files) and
+the product files are still as that gate ran them. no test runs then; a case
+added beside the test leaves the record as it was. with no such record (the
+test changed after it, or no red-first gate ran on it), the test as the run
+leaves it is run on the start commit again the same way, and it must pass
+on the code as the run leaves it. either way the runner's own line holds an
+`already-broken` check and the handoff lists the item first under the
+defects fixed beside the change, with the test's assert lines. where the fix
+lives is the lead's to decide, and no check puts a function back: a fix in
+the marked function, in a helper it calls or in the function that calls it
+is shown the same way. a test gone from the tree, one that does not pass at
+the end, or one no longer red on the start commit is observed only: the
+handoff lists it under not done, as `would stop the run, observed only (the
+outcome is not changed for it):` `the runner could not show <spec line>
+already broken at <file>:<line> fixed: <why>`, the runner's `already-broken`
+line carries the same words after `would stop the run, observed only: `,
+and the outcome, the journal word and the exit stay as they are. the runner checks the test runs the named line and fails on the start
+commit for its outcome and passes now; never that the test asserts what the
+spec line says. a run folder written by an older version that stopped while a
 function was put back holds a copy under `kept/`; a resume of it puts back
 only that file, only from that copy and only when the file still holds what
 that check wrote; otherwise it leaves the file and says where the copy is.

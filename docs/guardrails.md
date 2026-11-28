@@ -330,7 +330,9 @@ none, `journal.md`). `none` is a step the record shows no
 effect of. a reviewer whose routed case the next test writer shows red on the
 start commit reads as `caught-test-gap` in the handoff (`caught` when the
 case also fails on the code), since its line was written before the case
-was. the retro in `handoff.md` puts every step's money and seconds against
+was; a case the test writer then removed keeps that label, and the handoff
+names the removal under not done, observed only (`docs/journal.md`). the
+retro in `handoff.md` puts every step's money and seconds against
 it, with the total spent on `won none`, the first place to look for a step to
 cut, and beside it, never in it, the spend that bought clarity (`checked` and
 `held`) with its count of checks. it also
