@@ -473,8 +473,9 @@ mark under a FIX is read, up to the next numbered answer or the first line
 after a blank one that is no mark. a mark whose quote is on the code line
 it names as the run found it is held there; one whose quote is on that line
 only as the file is now is held at the one line of the file as the run
-found it that holds the quote (or the line the change rewrote in place),
-so its sibling test is run on the start commit where the breach was. the
+found it that holds the quote (or the line the change rewrote in place; a
+line added beside a changed one is not), so its sibling test is run on the
+start commit where the breach was. the
 mark is held whichever line of the file it names: a fix at the line the
 breach starts from (one print site for several raises) is the lead's to
 choose, and a mark on no line the finding cites carries `(the lead's mark

@@ -261,6 +261,31 @@ def test_every_mark_under_a_fix_is_read_and_placed_or_observed(
         assert part in line and "lines are not the finding's" not in line
 
 
+ESCAPED = 'raise ValueError(f"invalid --width: {esc(args.width)}")'
+BESIDE = 'raise ValueError(f"invalid --sep: {args.sep}")'
+
+
+@pytest.mark.parametrize("quote, placed", [
+    (ESCAPED, "a.py:" + str(at(START, WIDTH))), (BESIDE, None)],
+    ids=["the line changed in place", "a line added beside it"])
+def test_a_line_the_run_added_beside_a_changed_line_is_not_placed(
+        place, quote, placed):
+    """the change rewrites the --width raise and adds a --sep raise under
+    it: one block of changed lines, where the added line is the one most
+    like the old raise yet was never that line."""
+    where, start = place
+    n = at(START, WIDTH)
+    now = START[:n - 1] + ["        " + ESCAPED, "    if args.sep:",
+                           "        " + BESIDE] + START[n:]
+    (where / "a.py").write_text(NL.join(now) + NL, encoding="utf-8")
+    got, why = asking.placed_at(mark("a.py:" + str(at(now, quote)), quote),
+                                str(where), start)
+    if placed:
+        assert got == ("TASK.md:3", placed), why
+    else:
+        assert got is None and "no breach the run started with" in why, got
+
+
 ANSWERS = [
     ("a FIX with no mark", "FIX 1: TASK.md:3 for `--limit`" + NL + NL
      + "the plan follows" + NL, "", "1 is answered FIX with no mark under it"),

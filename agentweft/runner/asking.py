@@ -444,24 +444,31 @@ def changed_from(was, workdir, rel, n):
     added, or `rel` cannot be read now: the run may rewrite the breach's
     own line and leave the breach on it. in a block of lines the change
     replaced, it is the one replaced line most like line `n`, half alike
-    or more."""
+    or more, when line `n` is also the line of the block most like it: a
+    line added beside the one changed was never that line."""
     import difflib
 
     now, _ = ruling.lines_of(workdir, rel, n, n, None)
     if now is None:
         return []
+
+    def best(line, among, pool):
+        alike = sorted((difflib.SequenceMatcher(
+            None, pool[i].strip(), line.strip()).ratio(), i) for i in among)
+        if alike[-1][0] >= 0.5 and (len(alike) < 2
+                                    or alike[-2][0] < alike[-1][0]):
+            return alike[-1][1]
+        return None
+
     for tag, a, b, c, d in difflib.SequenceMatcher(
             None, was, now, autojunk=False).get_opcodes():
         if not c <= n - 1 < d or tag not in ("equal", "replace"):
             continue
         if tag == "equal":
             return [str(a + n - c)]
-        alike = sorted((difflib.SequenceMatcher(
-            None, was[i].strip(), now[n - 1].strip()).ratio(), i)
-            for i in range(a, b))
-        if alike[-1][0] >= 0.5 and (len(alike) < 2
-                                    or alike[-2][0] < alike[-1][0]):
-            return [str(alike[-1][1] + 1)]
+        i = best(now[n - 1], range(a, b), was)
+        if i is not None and best(was[i], range(c, d), now) == n - 1:
+            return [str(i + 1)]
     return []
 
 
