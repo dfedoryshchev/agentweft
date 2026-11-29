@@ -126,7 +126,8 @@ LEAD_PAGES = [
      + NL + block(Q), DECIDED, ""),
     ("a spec line in no taught form still parks unread",
      plan(NOTHING) + "- spec breaks the order at TASK.md:4" + NL + block(Q),
-     ASKS_UP, "- spec breaks the order at TASK.md:4"),
+     ASKS_UP, "- " + asking.UNREAD_SPEC
+     + "spec breaks the order at TASK.md:4"),
     ("QUESTION, SETTLED BY none, RECOMMEND, SIZE", plan(NOTHING) + block(Q),
      DECIDED, ""),
     ("SETTLED BY a line of the place", plan(NOTHING) + block(Q.replace(

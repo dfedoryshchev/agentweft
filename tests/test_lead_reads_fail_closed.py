@@ -170,7 +170,81 @@ def test_an_unread_spec_line_with_no_question_parks_alone(tmp_path):
                           "  spec: break docs/api.md:2")
     said, ruled = routed(place, text)
     assert said.startswith(asking.UNREAD)
-    assert "- spec: break docs/api.md:2" in said.split(NL)
+    assert "- " + asking.UNREAD_SPEC + "spec: break docs/api.md:2" \
+        in said.split(NL)
+
+
+ORDER = ("Which error is printed when two options are both invalid?"
+         " docs/api.md:4 orders them only as a group")
+KEEP = "keep the order the code has, and pin it with one test"
+
+
+def assumed(line):
+    return ["ASSUMED:", line, "  if wrong: one more line moves"]
+
+
+def test_a_handoff_sentence_opening_with_spec_and_a_cite_is_no_mark(
+        tmp_path):
+    """an ASSUMED item is prose, not a plan behaviour's `spec` line: it
+    opening with the word and citing a line leaves the lead's question the
+    lead's to decide."""
+    place = a_place(tmp_path)
+    text = page(*(assumed("- Spec text goes under docs/api.md:3 only, with no"
+                          " extra line in section 1")
+                  + asking_(ORDER, "none", KEEP)))
+    said, ruled = routed(place, text)
+    assert said == "" and len(ruled) == 1, said
+    assert ruled[0][0].endswith(": " + KEEP)
+
+
+@pytest.mark.parametrize("where", ["plan", "handoff", "elsewhere"])
+@pytest.mark.parametrize("line", [
+    "spec breaks docs/api.md:2", "Spec violates docs/api.md:2 for an LF",
+    "spec contradicts docs/api.md:2",
+])
+def test_a_spec_verb_off_its_form_parks_wherever_it_sits(tmp_path, where,
+                                                         line):
+    place = a_place(tmp_path)
+    text = page(*asking_(ORDER, "none", KEEP))
+    if where == "plan":
+        text = text.replace("  spec: nothing in the spec", "  " + line)
+    elif where == "handoff":
+        text = text.replace("- planned it", "- planned it" + NL + "ASSUMED:"
+                            + NL + "- " + line)
+    else:
+        text = line + NL + text
+    said, ruled = routed(place, text)
+    assert parks(said, ruled), (where, line)
+    assert asking.UNREAD_SPEC + line in said
+
+
+@pytest.mark.parametrize("line", ["spec docs/api.md:2", "Spec docs/api.md:2",
+                                  "- spec docs/api.md:2 holds"])
+def test_a_bare_cite_spec_line_in_a_plan_behaviour_still_parks(tmp_path,
+                                                                line):
+    place = a_place(tmp_path)
+    text = page(*asking_(ORDER, "none", KEEP)).replace(
+        "  spec: nothing in the spec", "  " + line)
+    said, ruled = routed(place, text)
+    assert parks(said, ruled), line
+    assert "read as a spec line not in a taught form: " + line.lstrip(
+        "- ") in said
+
+
+def test_an_unread_spec_line_put_to_the_operator_once_is_known_as_answered():
+    from agentweft.runner import ruling
+    line = "spec: break docs/api.md:2"
+    asked = [["NEEDS: how is the LF written?", "CITES:",
+              "- " + asking.UNREAD_SPEC + line]]
+    assert asking.answered_marks(asked) == ruling.mark_lines(line)
+
+
+def test_a_bare_cite_spec_sentence_outside_the_plan_is_no_mark(tmp_path):
+    place = a_place(tmp_path)
+    text = "Spec text for this sits at docs/api.md:3." + NL + page(
+        *asking_(ORDER, "none", KEEP))
+    said, ruled = routed(place, text)
+    assert said == "" and len(ruled) == 1, said
 
 
 @pytest.mark.parametrize("mark", [

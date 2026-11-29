@@ -843,6 +843,8 @@ def answered_marks(answered):
     for lines in answered:
         for line in lines:
             mark = line.strip().lstrip("-").strip()
+            if mark.startswith(UNREAD_SPEC):
+                mark = mark[len(UNREAD_SPEC):]
             if ruling.BREAKS.match(mark) or ruling.CONTRADICTS.match(mark) \
                     or unread_spec(mark):
                 out |= ruling.mark_lines(mark)
@@ -862,12 +864,15 @@ QUIET = re.compile(r"^(?:allows\s+\S|adds\s+to\s+\S|nothing\s+in\s+the\s+spec"
 LEFT_OPEN = re.compile(r"^(?:leaves\s+)?open\s*:", re.I)
 
 
-def unread_spec(line):
+def unread_spec(line, planned=True):
     """whether `line` opens as a behaviour's `spec` line and reads as none of
     the five forms the plan is taught: no colon, bold, a verb off the list
     or out of its form. such a line parks like a mark, never passes. a line
     saying what the spec leaves open (`spec leaves open: ...`, `spec open:
-    ...`) is none of them and marks nothing, with a cite or without."""
+    ...`) is none of them and marks nothing, with a cite or without. a line
+    with no colon and no spec verb that only cites a line is read so only
+    where the plan writes its `spec` lines (`planned`): the same words in a
+    HANDOFF item or other prose are a sentence that opens with the word."""
     m = SPEC_KEY.match(line or "")
     if not m or ruling.BREAKS.match(line) or ruling.CONTRADICTS.match(line):
         return False
@@ -875,16 +880,50 @@ def unread_spec(line):
         said = m.group(2)
         if LEFT_OPEN.match(said):
             return False
-        return bool(SPEC_VERB.match(said) or ruling.MARKED.search(said))
+        return bool(SPEC_VERB.match(said)
+                    or planned and ruling.MARKED.search(said))
     plain = re.match(r"^\s*(?:-\s*)?spec:\s*(.*)$", line.strip(), re.I)
     return not (plain and QUIET.match(plain.group(1)))
 
 
+BEHAVIOUR = re.compile(r"^(\s*)-\s*behaviour\s*:", re.I)
+PLAN_KEY = re.compile(r"^\s*(?:-\s*)?(?:file|spec)\b", re.I)
+
+
+def plan_lines(shown):
+    """-> the indexes of `shown` (`verbs.visible`) that sit in a behaviour
+    entry of the plan, outside the HANDOFF block: the `- behaviour:` line and
+    each line after it, up to a blank one, that is indented deeper than its
+    dash or opens with `file` or `spec`."""
+    from .handoff import bounds
+
+    span, _ = bounds(shown)
+    out, dash = set(), None
+    for n, (_, line) in enumerate(shown):
+        if span is not None and span[0] <= n <= span[1]:
+            dash = None
+            continue
+        m = BEHAVIOUR.match(line)
+        if m:
+            dash = len(m.group(1))
+        elif dash is None or not line.strip() or (
+                len(line) - len(line.lstrip()) <= dash
+                and not PLAN_KEY.match(line)):
+            dash = None
+            continue
+        out.add(n)
+    return out
+
+
 def unread_specs(output):
-    """-> the lines of `output` that `unread_spec` finds, as written."""
+    """-> the lines of `output` that `unread_spec` finds, as written, the
+    plan's own lines read as `planned` (`plan_lines`)."""
     from . import verbs
-    return [line.strip().lstrip("-").strip() for _, line in
-            verbs.visible(output) if unread_spec(line)]
+
+    shown = verbs.visible(output)
+    planned = plan_lines(shown)
+    return [line.strip().lstrip("-").strip() for n, (_, line) in
+            enumerate(shown) if unread_spec(line, n in planned)]
 
 
 def marked(run, step, out, answered=()):
@@ -929,8 +968,11 @@ def marked(run, step, out, answered=()):
     for m in unread_specs(out.output):
         cited = ruling.mark_lines(m)
         if not (cited and cited <= put):
-            found.append(m)
+            found.append(UNREAD_SPEC + m)
     return found
+
+
+UNREAD_SPEC = "read as a spec line not in a taught form: "
 
 
 SIBLING = "SIBLING TEST"

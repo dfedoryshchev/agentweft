@@ -95,7 +95,13 @@ a file, never off the question's words:
   behaviour's `spec` line in none of the five taught forms (`allows`, `adds
   to`, `nothing in the spec`, `contradicts`, `breaks`): no colon, bold, or
   another verb (`break`, `broken`, `violates`) parks it as a mark, with or
-  without a question. a line saying what the spec leaves open (`spec
+  without a question, listed as `read as a spec line not in a taught form:
+  <the line>`. a line that opens with the word `spec`, has no colon and no
+  spec verb and only cites a line is read so only inside a `- behaviour:`
+  entry of the plan, where the plan writes its `spec` lines; the same words
+  in a HANDOFF item (an ASSUMED sentence opening "Spec text goes under
+  TASK.md:43") or other prose mark nothing. a spec verb off its form parks
+  wherever it sits on the page. a line saying what the spec leaves open (`spec
   leaves open: ...`, `spec open: ...`, as the planner is taught to say it
   on its own line) is no mark, with a cite or without. an `already
   at` mark whose quote is on that code line, with its `fix:` behaviour, is
