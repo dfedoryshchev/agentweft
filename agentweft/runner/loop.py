@@ -882,6 +882,7 @@ def go(leg):
                 writer = test_writer(run, route, step) if how == "fix" \
                     else None
                 if writer:
+                    from .asking import as_placed
                     print(run.lead + " marks what " + step + " found as a"
                           " spec line already broken, sent to " + writer
                           + " for its test")
@@ -894,8 +895,8 @@ def go(leg):
                     record.mark(step, manifest.REDO, run_id, out.output)
                     record.save(run.budget)
                     run.gate_said[writer] = lead.sibling_wanted(
-                        run.lead, [m for m, h in run.adjacent.items()
-                                   if not h["test"]])
+                        run.lead, [as_placed(m, h) for m, h
+                                   in run.adjacent.items() if not h["test"]])
                     out = given.get(writer, EMPTY)
                     came_from = step
                     step = writer

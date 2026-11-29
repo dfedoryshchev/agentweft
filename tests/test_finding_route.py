@@ -1,0 +1,362 @@
+"""what a step found beside the change, after the run built, goes to the lead
+and comes back as the lead answered it, read in the tree the step saw.
+
+the finder cites the files as they are now, so its lines are read there and
+printed saying so; the lead's marks under a FIX are each read and held at the
+line the breach was on when the run started, whichever line of the file the
+lead names; an answer the runner cannot take is observed only, never a park,
+and only the lead's own escalation parks. each shape is one small place of
+this file whose change moved the lines the breach sits on.
+"""
+import subprocess
+import sys
+import types
+
+import pytest
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+from agentweft.guardrails import snapshot
+from agentweft.runner import asking, handoff
+
+NL = chr(10)
+LF = "chr(10)"
+TASK = ["# a", "",
+        "every command exits 0 on success and 2 on any error, with one line"
+        " on stderr.",
+        "--limit takes a whole number.", "--width takes a whole number."]
+CHECK = ["def check(args):",
+         "    if args.limit is not None:",
+         "        if not args.limit.isdigit():",
+         '            raise ValueError(f"invalid --limit: {args.limit}")',
+         "        args.limit = int(args.limit)",
+         "    if args.width is not None:",
+         "        if not args.width.isdigit():",
+         '            raise ValueError(f"invalid --width: {args.width}")',
+         "        args.width = int(args.width)",
+         "    return args"]
+MAIN = ["", "", "def main(args):", "    try:", "        check(args)",
+        "    except ValueError as e:", '        _stderr(f"error: {e}")',
+        "        return 2", "    if args.dry:", "        return 2",
+        "    return 0", "", "", "def _stderr(text):",
+        "    sys.stderr.write(text + chr(10))"]
+START = ["import sys", "", ""] + CHECK + MAIN
+SEP = ["    if args.sep is not None and len(args.sep) != 1:",
+       '        raise ValueError("invalid --sep: " + args.sep.replace(chr(10),'
+       ' "?"))']
+NOW = START[:4] + SEP + START[4:]
+LIMIT = 'raise ValueError(f"invalid --limit: {args.limit}")'
+WIDTH = 'raise ValueError(f"invalid --width: {args.width}")'
+ROOT = '_stderr(f"error: {e}")'
+ADDED = 'raise ValueError("invalid --sep: "'
+ACCENT = "caf" + chr(0xE9) + ".py"
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.email=t@t", "-c",
+                    "user.name=t", "-c", "commit.gpgsign=false",
+                    "-c", "core.quotepath=false"] + list(args),
+                   check=True, capture_output=True)
+
+
+def at(lines, text):
+    """-> the line number of `lines` that holds `text`."""
+    [n] = [i for i, l in enumerate(lines, 1) if text in l]
+    return n
+
+
+@pytest.fixture
+def place(tmp_path):
+    where = tmp_path / "place"
+    (where / "tests").mkdir(parents=True)
+    (where / "pkg").mkdir()
+    (where / "TASK.md").write_text(NL.join(TASK) + NL, encoding="utf-8")
+    (where / "a.py").write_text(NL.join(START) + NL, encoding="utf-8")
+    (where / "pkg" / ACCENT).write_text(
+        "def size(v):" + NL + '    raise ValueError(f"invalid size: {v}")'
+        + NL, encoding="utf-8")
+    (where / "tests" / "test_a.py").write_text(
+        "def test_one():" + NL + "    assert True" + NL, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    start = snapshot.take(where)
+    (where / "a.py").write_text(NL.join(NOW) + NL, encoding="utf-8")
+    (where / "pkg" / ACCENT).write_text(
+        "import sys" + NL + NL + "def size(v):" + NL
+        + '    raise ValueError(f"invalid size: {v}")' + NL, encoding="utf-8")
+    return where, start
+
+
+class Out(object):
+    def __init__(self, output):
+        self.output = output
+        self.block = handoff.parse(output)
+        self.meta = {}
+
+
+def run_of(place, answer=None):
+    where, start = place
+    run = types.SimpleNamespace(
+        lead="planner.md", workdir=str(where), start=start, kept=None,
+        led={}, cut={}, produced={}, task_text="add --sep",
+        budget=types.SimpleNamespace(ahead=lambda n: None))
+    run.ruled = []
+    run.rule = lambda *a, **k: run.ruled.append(a)
+    return run
+
+
+def found_by(*items):
+    return ("reviewed" + NL + "HANDOFF" + NL + "DID:" + NL + "- ran it" + NL
+            + "ADJACENT:" + NL + "".join(items) + "END HANDOFF" + NL)
+
+
+def item(cites):
+    return ("- `invalid --limit` and `invalid --width` print a value holding"
+            " LF as is, against TASK.md:3, at " + cites + NL + "  fixed: no"
+            + NL + "  test: none" + NL)
+
+
+def mark(where, quote, spec="TASK.md:3"):
+    return "spec: breaks " + spec + ", already at " + where + ' "' + quote \
+        + '"'
+
+
+def lead_answers(run, monkeypatch, page, found=None):
+    monkeypatch.setattr(asking, "lead_go", lambda run, head, given, last,
+                        folder: (Out(page), ""))
+    found = found or [("a finding", [("TASK.md:3", "a.py:" + str(at(
+        NOW, LIMIT)))])]
+    return asking.finding_pass(run, "reviewer-runs.md", found, {}, "r", None)
+
+
+def held(run):
+    return sorted((m, h["at"]) for m, h in (getattr(run, "adjacent", None)
+                                            or {}).items())
+
+
+def test_a_findings_cites_are_read_as_the_file_is_now(place):
+    run = run_of(place)
+    now = "a.py:" + str(at(NOW, LIMIT)) + " and a.py:" + str(at(NOW, WIDTH))
+    found = asking.findings(run, "reviewer-runs.md", Out(found_by(item(now))))
+    assert [p for _, ps in found for p in ps] == [
+        ("TASK.md:3", "a.py:" + str(at(NOW, LIMIT))),
+        ("TASK.md:3", "a.py:" + str(at(NOW, WIDTH)))]
+    asked = asking.finding_question(run, found).split(NL)
+    assert "- a.py:" + str(at(NOW, LIMIT)) + ' "' + LIMIT + '" (' \
+        + asking.NOW + ")" in asked
+    assert "- a.py:" + str(at(NOW, WIDTH)) + ' "' + WIDTH + '" (' \
+        + asking.NOW + ")" in asked
+
+
+def test_a_cite_only_the_start_commit_has_is_read_there(place):
+    where, _ = place
+    run = run_of(place)
+    (where / "a.py").write_text("import sys" + NL, encoding="utf-8")
+    cite = "a.py:" + str(at(START, LIMIT))
+    found = asking.findings(run, "reviewer-runs.md", Out(found_by(item(cite))))
+    asked = asking.finding_question(run, found).split(NL)
+    assert "- " + cite + ' "' + LIMIT + '" (' + asking.FOUND + ")" in asked
+
+
+def test_a_lead_fix_on_the_moved_lines_is_held_where_the_breach_was(
+        place, monkeypatch):
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit` and `--width` values that hold LF"
+            + NL + mark("a.py:" + str(at(NOW, LIMIT)), LIMIT) + NL
+            + mark("a.py:" + str(at(NOW, WIDTH)), WIDTH) + NL + NL
+            + "DEPARTS: the escape covers both now" + NL)
+    head, how, asked = lead_answers(run, monkeypatch, page)
+    assert (how, asked) == ("fix", "")
+    assert sorted(h for _, h in held(run)) == sorted([
+        "a.py:" + str(at(START, LIMIT)), "a.py:" + str(at(START, WIDTH))])
+    assert all(h["route"] == asking.FINDING for h in run.adjacent.values())
+    assert not getattr(run, "finding_seen", None)
+    assert "passed" not in head.meta
+
+
+def test_a_mark_held_as_it_is_now_reaches_its_line_on_the_start_commit(
+        place):
+    """the sibling test runs on the start commit, where the breach sat two
+    lines higher than the lead's mark names."""
+    where, start = place
+    (where / "tests" / "test_width.py").write_text(NL.join([
+        "import sys", "from argparse import Namespace", "from pathlib import"
+        " Path", "", "sys.path.insert(0, str(Path(__file__).resolve().parent"
+        ".parent))", "", "from a import check", "", "",
+        "def test_width_with_lf_is_one_line():", "    try:",
+        "        check(Namespace(sep=None, limit=None, width='1' + " + LF
+        + " + 'x'))", "    except ValueError as e:",
+        "        assert " + LF + " not in str(e)"]) + NL, encoding="utf-8")
+    run = run_of(place)
+    run.fm = types.SimpleNamespace(steps=[{"gates": [
+        {"gate": "red-test",
+         "command": [sys.executable, "-m", "pytest", "-q", "{test}"]}]}])
+    test = "tests/test_width.py::test_width_with_lf_is_one_line"
+    named = "a.py:" + str(at(NOW, WIDTH))
+    placed, why = asking.placed_at(mark(named, WIDTH), str(where), start)
+    assert placed == ("TASK.md:3", "a.py:" + str(at(START, WIDTH))), why
+    assert asking.red_reached(run, test, [placed[1]]) == ("assertion", "", {})
+    how, _, left = asking.red_reached(run, test, [named])
+    assert how == "assertion" and left == {named: ("missed", "")}
+
+
+SHAPES = [
+    ("the line as found", [mark("a.py:" + str(at(START, LIMIT)), LIMIT)],
+     "fix", ["a.py:" + str(at(START, LIMIT))], []),
+    ("the line as now, moved", [mark("a.py:" + str(at(NOW, LIMIT)), LIMIT)],
+     "fix", ["a.py:" + str(at(START, LIMIT))], []),
+    ("the root print site", [mark("a.py:" + str(at(NOW, ROOT)), ROOT)],
+     "fix", ["a.py:" + str(at(START, ROOT))], []),
+    ("two marks", [mark("a.py:" + str(at(NOW, LIMIT)), LIMIT),
+                   mark("a.py:" + str(at(NOW, WIDTH)), WIDTH)],
+     "fix", ["a.py:" + str(at(START, LIMIT)), "a.py:" + str(at(START, WIDTH))],
+     []),
+    ("two marks the other way", [mark("a.py:" + str(at(NOW, WIDTH)), WIDTH),
+                                 mark("a.py:" + str(at(NOW, LIMIT)), LIMIT)],
+     "fix", ["a.py:" + str(at(START, LIMIT)), "a.py:" + str(at(START, WIDTH))],
+     []),
+    ("three marks", [mark("a.py:" + str(at(NOW, LIMIT)), LIMIT),
+                     mark("a.py:" + str(at(NOW, WIDTH)), WIDTH),
+                     mark("a.py:" + str(at(NOW, ROOT)), ROOT)],
+     "fix", ["a.py:" + str(at(START, LIMIT)), "a.py:" + str(at(START, WIDTH)),
+             "a.py:" + str(at(START, ROOT))], []),
+    ("a quote on two start lines",
+     [mark("a.py:" + str(at(NOW, "if args.dry") + 1), "return 2")],
+     "", [], ["so the runner cannot tell which"]),
+    ("a quote only on a line the run added",
+     [mark("a.py:" + str(at(NOW, ADDED)), ADDED)],
+     "", [], ["no breach the run started with"]),
+    ("a mark in a test file", [mark("tests/test_a.py:2", "assert True")],
+     "", [], ["is a test, spec or runner's file"]),
+    ("a mark in the spec file", [mark("TASK.md:4",
+                                      "--limit takes a whole number.")],
+     "", [], ["is a test, spec or runner's file"]),
+    ("a cite past the file's end", [mark("a.py:99", LIMIT)],
+     "", [], ["its quote is not on a.py:99"]),
+    ("a plain breaks", ["spec: breaks TASK.md:3"], "", [],
+     ["it is a plain `spec: breaks`"]),
+    ("a Windows separator and a non-ASCII path",
+     [mark("pkg" + chr(92) + ACCENT + ":4",
+           'raise ValueError(f"invalid size: {v}")')],
+     "fix", ["pkg/" + ACCENT + ":2"], []),
+]
+
+
+@pytest.mark.parametrize("name, marks, how, ats, seen", SHAPES,
+                         ids=[s[0] for s in SHAPES])
+def test_every_mark_under_a_fix_is_read_and_placed_or_observed(
+        place, monkeypatch, name, marks, how, ats, seen):
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit` values that hold LF" + NL
+            + NL.join(marks) + NL)
+    _, said, asked = lead_answers(run, monkeypatch, page)
+    assert (said, asked) == (how, "")
+    assert sorted(h for _, h in held(run)) == sorted(ats)
+    observed = getattr(run, "finding_seen", None) or []
+    assert len(observed) == len(seen)
+    for line, part in zip(observed, seen):
+        assert line.startswith("the runner could not take planner.md's answer"
+                               " to what reviewer-runs.md found: 1 is marked")
+        assert part in line and "lines are not the finding's" not in line
+
+
+ANSWERS = [
+    ("a FIX with no mark", "FIX 1: TASK.md:3 for `--limit`" + NL + NL
+     + "the plan follows" + NL, "", "1 is answered FIX with no mark under it"),
+    ("a DECIDED", "DECIDED 1: leave it" + NL + "why: not this task" + NL, "",
+     ""),
+    ("a STALE that does not hold", 'STALE 1: TASK.md:3 "no such words" ->'
+     ' "other words"' + NL, "", "1 is called stale, but TASK.md:3"),
+    ("no taught form", "it is fine, I think" + NL, "",
+     "1 was answered in no form the lead is taught"),
+    ("a FIX line naming another spec line",
+     "FIX 1: TASK.md:4 for `--limit`" + NL + mark(
+         "a.py:" + str(at(NOW, LIMIT)), LIMIT) + NL, "",
+     "1 is marked on TASK.md:3, and its FIX line names TASK.md:4"),
+]
+
+
+@pytest.mark.parametrize("name, page, how, seen", ANSWERS,
+                         ids=[a[0] for a in ANSWERS])
+def test_an_answer_the_runner_cannot_take_is_observed_never_a_stop(
+        place, monkeypatch, name, page, how, seen):
+    run = run_of(place)
+    head, said, asked = lead_answers(run, monkeypatch, page)
+    assert (said, asked) == (how, "")
+    assert not held(run)
+    observed = getattr(run, "finding_seen", None) or []
+    assert [seen in o for o in observed] == ([True] if seen else [])
+    assert observed == (getattr(run, "sibling_seen", None) or [])
+    assert "passed" not in head.meta
+
+
+def test_the_leads_escalation_still_parks(place, monkeypatch):
+    run = run_of(place)
+    head, said, asked = lead_answers(run, monkeypatch,
+                                     "ESCALATE 1: the operator's call" + NL)
+    assert said == "park"
+    assert "1 escalated: the operator's call" in head.meta["passed"]
+    assert asked.startswith("NEEDS: ")
+
+
+def test_a_finding_on_lines_a_held_mark_names_is_not_asked_again(place):
+    run = run_of(place)
+    run.adjacent = {"m": {"spec": "TASK.md:3", "test": None,
+                          "at": "a.py:" + str(at(START, LIMIT))}}
+    cite = "a.py:" + str(at(NOW, LIMIT))
+    assert asking.findings(run, "reviewer-runs.md",
+                           Out(found_by(item(cite)))) == []
+
+
+def test_a_finding_put_to_the_lead_is_known_by_its_lines_text(
+        place, monkeypatch):
+    where, _ = place
+    run = run_of(place)
+    lead_answers(run, monkeypatch, "DECIDED 1: leave it" + NL + "why: x" + NL)
+    moved = ["# moved", ""] + NOW
+    (where / "a.py").write_text(NL.join(moved) + NL, encoding="utf-8")
+    cite = "a.py:" + str(at(moved, LIMIT))
+    assert asking.findings(run, "reviewer-runs.md",
+                           Out(found_by(item(cite)))) == []
+
+
+def gates_passed(text):
+    out = Out(text)
+    out.meta["gates"] = [types.SimpleNamespace(gate="red-test", ok=True)]
+    return out
+
+
+@pytest.mark.parametrize("route, parks", [
+    (asking.FINDING, False), (None, True)], ids=["after a finding",
+                                                 "in the plan"])
+def test_an_unproved_sibling_mark_parks_only_on_the_plans_route(
+        place, route, parks):
+    run = run_of(place)
+    h = {"spec": "TASK.md:3", "at": "a.py:" + str(at(START, LIMIT)),
+         "test": None}
+    if route:
+        h["route"] = route
+    m = mark("a.py:" + str(at(START, LIMIT)), LIMIT)
+    run.adjacent = {m: h}
+    said = asking.sibling_proved(run, "tester.md", gates_passed("TEST: x"))
+    assert m in run.not_broken and not run.adjacent
+    if parks:
+        assert said[0] is None and said[1].startswith("NEEDS: ")
+        assert not getattr(run, "finding_seen", None)
+    else:
+        assert said is None
+        [line] = run.finding_seen
+        assert line.startswith(m + " is taken off as not shown broken:")
+
+
+def test_an_untested_mark_after_a_finding_is_observed_at_the_end(place):
+    run = run_of(place)
+    m = mark("a.py:" + str(at(START, LIMIT)), LIMIT)
+    run.adjacent = {m: {"spec": "TASK.md:3", "test": None,
+                        "at": "a.py:" + str(at(START, LIMIT)),
+                        "route": asking.FINDING}}
+    run.finding_seen = ["seen before"]
+    assert asking.sibling_unfixed(run) == (None, "")
+    assert run.sibling_seen[0] == "seen before"
+    assert run.sibling_seen[1].startswith(m + " is taken off")

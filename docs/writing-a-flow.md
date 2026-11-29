@@ -457,31 +457,51 @@ the resumed run at its end.
 
 a step other than the lead that finds such a line is heard too. an ADJACENT
 item of its handoff, not shown fixed by a test, that cites a single line of a
-spec file and a single line of a product file, both as the run found them,
-goes to the lead once its gates passed, all of that step's items in one
-numbered ask with the two lines printed as found, once per spec line and
-code line in a run; so does a DOUBTS line that names a question the lead
-decided by its first words. the lead answers each with `FIX <n>: <spec
-line> for <the path>` and the `spec: breaks ..., already at ...` mark under
-it, `DECIDED <n>:` with a `why:`, `STALE <n>: <spec file>:<line> "<the
-line>" -> "<the line as it should read>"` when the code is right and the spec
-line is out of date, or `ESCALATE <n>:`. the step that found the line may
-have changed it, so the lead is told it may quote the code line as printed
-or as the file reads now. a mark whose quote is on the code line as the run
-found it or as the run leaves it, and whose two lines are the finding's
-(a cite of another line parks, even with its quote true there), sends the
-run back to the
-step held to a red test for the sibling test, and is then shown and fixed as a
-planned one is; a decision goes on record as the lead's, unless it or its
-why names a test the run started with, which sends it up as the test
-question with the decision as its recommendation; a stale line that is
-the finding's spec line, reads as quoted when the run started and gets a new
-text is listed on the head among the questions, with the line and the text
-proposed, and the run goes on without waiting on it; an escalation, a
-mark or a stale line read any other way and an answer in no taught form park.
-a lead answer the runner did not hold stays on the head: the park's
-recommendation is the lead's answer as it wrote it, with the runner's
-reason for not holding it beside the lead's name.
+spec file and a single line of a product file goes to the lead once its
+gates passed, all of that step's items in one numbered ask, once per pair
+of lines in a run (known by the text of each line, so a change that moves
+them asks nothing twice); so does a DOUBTS line that names a question the
+lead decided by its first words. the step ran on the tree as it is now, so
+its cites are read there, and on the start commit only where the file as
+it is now has no such line; the ask prints each cited line with `(as the
+file is now)` or `(as the run found it)` after it. the lead answers each
+with `FIX <n>: <spec line> for <the path>` and the `spec: breaks ...,
+already at ...` marks under it, `DECIDED <n>:` with a `why:`, `STALE <n>:
+<spec file>:<line> "<the line>" -> "<the line as it should read>"` when the
+code is right and the spec line is out of date, or `ESCALATE <n>:`. every
+mark under a FIX is read, up to the next numbered answer or the first line
+after a blank one that is no mark. a mark whose quote is on the code line
+it names as the run found it is held there; one whose quote is on that line
+only as the file is now is held at the one line of the file as the run
+found it that holds the quote (or the line the change rewrote in place),
+so its sibling test is run on the start commit where the breach was. the
+mark is held whichever line of the file it names: a fix at the line the
+breach starts from (one print site for several raises) is the lead's to
+choose, and a mark on no line the finding cites carries `(the lead's mark
+is on <file>:<line> as the run found it, not a line the finding cites)` on
+the runner's `already-broken` line. each held mark sends the run back to
+the step held to a red test for the sibling test, told the line as the run
+found it, and is then shown and fixed as a planned one is; a decision goes
+on record as the lead's, unless it or its why names a test the run started
+with, which sends it up as the test question with the decision as its
+recommendation; a stale line that is the finding's spec line, reads as
+quoted when the run started and gets a new text is listed on the head
+among the questions, with the line and the text proposed, and the run goes
+on without waiting on it. only the lead's escalation parks. the run has
+built and its gates passed, so an answer the runner cannot take never stops
+it: a mark in no `already at` form, a quote on neither tree, a quote on no
+line or on several lines of the file as the run found it, a mark in a test,
+spec or runner's file, a FIX line naming another spec line than its mark,
+a FIX with no mark, a stale line that does not hold and an answer in no
+taught form are each listed under not done as `would stop the run,
+observed only (the outcome is not changed for it):` `the runner could not
+take <lead>'s answer to what <step> found: <the one cause>`, and the
+finding stays under "found beside the change". a mark held this way that
+its sibling test does not show broken (no `SIBLING TEST:` line, a test
+that does not reach the line or is not red on the start commit), or that
+no test of the run showed broken by the end, is taken off and listed the
+same way (`<the mark> is taken off as not shown broken: <why>`), where a
+mark the plan held parks.
 a lead the run cannot pay for leaves the finding in the handoff and the run
 goes on. an item that cites no spec line stays under "found beside the change"
 with no call.

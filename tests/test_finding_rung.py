@@ -261,7 +261,8 @@ def test_a_lead_the_run_cannot_pay_for_leaves_the_finding_and_goes_on(
               [("TASK.md:3", "calc.py:2")])]
     assert asking.finding_pass(run, "worker.md", found, {}, "r", None) == (
         None, "", "")
-    assert ("TASK.md:3", "calc.py:2") in run.found
+    assert ("TASK.md", "mul(a, b) returns a times b", "calc.py",
+            "return a - b") in run.found
 
 
 def test_a_finding_citing_no_spec_line_costs_no_lead_call(tmp_path,
@@ -316,33 +317,33 @@ def test_a_finding_the_lead_escalates_parks(tmp_path, monkeypatch):
     assert "TASK.md:3" in ab.question(folder)
 
 
-def test_a_lead_mark_whose_quote_is_not_on_the_code_line_parks(tmp_path,
-                                                               monkeypatch):
+AFTER_FINDING = ["planner.md", "tester.md", "worker.md", "planner.md",
+                 "reviewer.md", "reviewer-runs.md", tl.RETRO]
+
+
+def not_done(folder):
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    return head.split("## not done")[1].split(NL + "## ")[0]
+
+
+def test_a_lead_mark_whose_quote_is_not_on_the_code_line_is_observed(
+        tmp_path, monkeypatch):
+    """the run has built and its gates passed: the runner's reading of the
+    lead's answer never stops it. the one cause that failed is on the head
+    under not done, and the finding stays printed beside the change."""
     asked, _, code, folder, _ = found_by_the_worker(
         tmp_path, monkeypatch, [LEAD_MARKS.replace("a - b", "a * b")])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
-    assert "spec: breaks TASK.md:3" in ab.question(folder)
-
-
-def one_decision(folder):
-    head = (folder / "handoff.md").read_text(encoding="utf-8")
-    return head.split("## the one decision")[1].split(NL + "## ")[0]
-
-
-def test_a_refused_lead_mark_stays_on_the_head_with_the_reason(tmp_path,
-                                                               monkeypatch):
-    _, _, code, folder, _ = found_by_the_worker(
-        tmp_path, monkeypatch, [LEAD_MARKS.replace("a - b", "a * b")])
-    assert code == stops.EXIT_STOP
-    said = one_decision(folder)
-    assert "none given" not in said
-    rec = [l for l in said.split(NL) if "recommendation (" in l]
-    assert len(rec) == 1, said
-    assert "the flow's lead; the runner did not hold it: 1 is marked" \
-        in rec[0]
-    assert ('FIX 1: TASK.md:3 for add, which returns a minus b; spec: breaks'
-            ' TASK.md:3, already at calc.py:2 "return a * b"') in rec[0]
+    assert code == stops.EXIT_OK
+    assert asked == AFTER_FINDING
+    said = not_done(folder)
+    assert "would stop the run, observed only (the outcome is not changed" \
+        " for it):" + NL + "- the runner could not take planner.md's answer" \
+        " to what worker.md found: 1 is marked spec: breaks TASK.md:3," \
+        ' already at calc.py:2 "return a * b": its quote is not on calc.py:2' \
+        " as the run found it or as it is now" in said
+    assert "lines are not the finding's" not in said
+    assert "found beside the change, not fixed:" + NL + "- add returns a" \
+        " minus b" in said
 
 
 CAST = "def add(a, b):" + NL + "    return int(a) - int(b)" + NL
@@ -364,17 +365,37 @@ def test_a_lead_mark_quoting_the_line_as_the_run_leaves_it_holds(
     assert ("runner", "already-broken") in names
 
 
-def test_a_lead_mark_on_a_line_that_is_not_the_findings_parks(tmp_path,
-                                                              monkeypatch):
-    """the quote is on calc.py:6 as the run leaves it, but the finding cites
-    calc.py:2."""
+def test_a_lead_mark_on_a_line_the_run_added_is_observed(tmp_path,
+                                                         monkeypatch):
+    """the quote is on calc.py:6 as the run leaves it, a line the worker
+    added: no breach the run started with, so nothing is held for it."""
     mark = ("FIX 1: TASK.md:3 for mul" + NL + "spec: breaks TASK.md:3, already"
             ' at calc.py:6 "return a * b"' + NL)
     asked, _, code, folder, _ = found_by_the_worker(tmp_path, monkeypatch,
                                                     [mark])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
-    assert "its lines are not the finding's" in ab.question(folder)
+    assert asked == AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert "so it is no breach the run started with" in not_done(folder)
+
+
+def test_a_lead_mark_on_a_line_the_finding_does_not_cite_is_held(
+        tmp_path, monkeypatch):
+    """the finding cites the line it saw; the lead fixes where the breach
+    starts. the mark is held whichever line of the file it names, with a
+    note on the runner's line."""
+    item = ("- add returns a minus b, against TASK.md:3, at calc.py:6" + NL
+            + "  fixed: no" + NL + "  test: none" + NL)
+    asked, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS], item=item)
+    assert code == stops.EXIT_OK, ab.question(folder)
+    assert asked.count("tester.md") == 2
+    assert ("runner", "already-broken") in ab.gate_names(folder)
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert ("- runner: PASS already-broken - tests/test_mul.py::"
+            "test_add_sibling red on the start commit (assertion), green on"
+            " the code as the run leaves it: TASK.md:3 already broken at"
+            " calc.py:2 (the lead's mark is on calc.py:2 as the run found it,"
+            " not a line the finding cites)") in head
 
 
 def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():
@@ -383,11 +404,12 @@ def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():
     assert "quoted as printed below or as the file reads now" in brief
 
 
-def test_a_lead_answer_in_no_taught_form_parks(tmp_path, monkeypatch):
-    asked, _, code, _, _ = found_by_the_worker(
+def test_a_lead_answer_in_no_taught_form_is_observed(tmp_path, monkeypatch):
+    asked, _, code, folder, _ = found_by_the_worker(
         tmp_path, monkeypatch, ["it is fine, I think" + NL])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
+    assert asked == AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert "1 was answered in no form the lead is taught" in not_done(folder)
 
 
 def test_the_same_finding_from_a_later_step_costs_no_second_call(

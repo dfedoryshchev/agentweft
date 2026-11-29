@@ -60,20 +60,23 @@ def test_a_stale_line_by_a_windows_path_on_a_non_ascii_line(tmp_path,
     assert 'TASK.md:3 "' + line + '"' in head_of(folder)
 
 
-def test_a_stale_line_whose_quote_is_not_the_line_parks(tmp_path,
-                                                         monkeypatch):
-    asked, _, code, _, _ = fr.found_by_the_worker(
+def test_a_stale_line_whose_quote_is_not_the_line_is_observed(tmp_path,
+                                                               monkeypatch):
+    asked, _, code, folder, _ = fr.found_by_the_worker(
         tmp_path, monkeypatch, [STALE.replace("a times b\"", "a plus b\"", 1)])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
+    assert asked == fr.AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert "1 is called stale, but TASK.md:3" in fr.not_done(folder)
 
 
-def test_a_stale_line_on_a_file_that_is_no_spec_parks(tmp_path, monkeypatch):
-    asked, _, code, _, _ = fr.found_by_the_worker(
+def test_a_stale_line_on_a_file_that_is_no_spec_is_observed(tmp_path,
+                                                            monkeypatch):
+    asked, _, code, folder, _ = fr.found_by_the_worker(
         tmp_path, monkeypatch,
         ['STALE 1: calc.py:2 "return a - b" -> "return a + b"' + NL])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
+    assert asked == fr.AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert "1 is called stale, but calc.py:2" in fr.not_done(folder)
 
 
 def test_the_stale_lines_a_run_holds_are_carried_by_its_record(tmp_path):

@@ -323,8 +323,8 @@ MARK = ('spec: breaks TASK.md:4, already at calc.py:4 "raise ValueError(f'
 
 def test_a_finding_mark_quoting_the_line_as_found_holds(place):
     where, start = place
-    assert asking.either_at(MARK, str(where), start) == ("TASK.md:4",
-                                                         "calc.py:4")
+    assert asking.placed_at(MARK, str(where), start) == (
+        ("TASK.md:4", "calc.py:4"), "")
 
 
 def test_a_finding_mark_quoting_the_line_as_the_run_leaves_it_holds(
@@ -336,10 +336,10 @@ def test_a_finding_mark_quoting_the_line_as_the_run_leaves_it_holds(
     try:
         calc.write_text(NL.join(code) + NL, encoding="utf-8")
         left = MARK.replace("{v}", "{v!r}")
-        assert asking.either_at(left, str(where), start) == ("TASK.md:4",
-                                                             "calc.py:4")
-        assert asking.either_at(MARK.replace("--limit", "--other"),
-                                str(where), start) is None
+        assert asking.placed_at(left, str(where), start) == (
+            ("TASK.md:4", "calc.py:4"), "")
+        assert asking.placed_at(MARK.replace("--limit", "--other"),
+                                str(where), start)[0] is None
     finally:
         calc.write_text(NL.join(CODE) + NL, encoding="utf-8")
 
