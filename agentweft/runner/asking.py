@@ -624,8 +624,8 @@ def finding_pass(run, step, found, given, where, folder):
     it or them, `DECIDED <n>:` with a why, or `ESCALATE <n>:`. every mark
     under a FIX (`lead_fixes`) the runner can place (`placed_at`) is held on
     `run.adjacent`, at the line as the run found it, whichever line of the
-    file it is, to be shown red by a sibling test and fixed ("fix"); a mark
-    on no line the finding cites says so on its line at the end. a decision
+    file it is, to be shown red by a sibling test and fixed ("fix"), with
+    the finding's lines it was the lead's fix for (`answered`). a decision
     goes on record as the lead's (""). an escalation parks them all
     ("park"), and so does a decision that names a test the run started with,
     as the test question (`decided_risk`), what the record keeps of it on
@@ -677,6 +677,7 @@ def finding_pass(run, step, found, given, where, folder):
             if not fixes[n][1]:
                 untaken.append(str(n) + " is answered FIX with no mark under"
                                " it")
+            taken = {}
             for mark in fixes[n][1]:
                 held, why = placed_at(mark, run.workdir, start)
                 if held is None:
@@ -686,8 +687,11 @@ def finding_pass(run, step, found, given, where, folder):
                                    + ", and its FIX line names "
                                    + (named or "no spec line"))
                 else:
-                    marks[mark] = held + (beside_finding(
-                        run, held, found[n - 1][1]),)
+                    taken[mark] = held
+            for mark, held in taken.items():
+                led = marks.get(mark, held + ([],))[2]
+                marks[mark] = held + (led + [
+                    c for c in answered(found[n - 1][1]) if c not in led],)
         elif n not in decided:
             untaken.append(str(n) + " was answered in no form the lead is"
                            " taught")
@@ -727,14 +731,14 @@ def finding_pass(run, step, found, given, where, folder):
     adjacent = getattr(run, "adjacent", None)
     if adjacent is None:
         adjacent = run.adjacent = {}
-    for mark, (spec, at, note) in marks.items():
+    for mark, (spec, at, led) in marks.items():
         h = adjacent.setdefault(mark, {"spec": spec, "at": at, "test": None,
                                        "route": FINDING})
-        if note and "note" not in h:
-            h["note"] = note
+        if h.get("route") == FINDING:
+            was = [c for c in h.get("led") or () if isinstance(c, str)]
+            h["led"] = was + [c for c in led if c not in was]
         print(head + ", the flow's lead, marks what " + step + " found as a"
-              " spec line already broken: " + mark + (
-                  " (" + note + ")" if note else ""))
+              " spec line already broken: " + mark)
     keep_state(run)
     return out, "fix" if marks else "", ""
 
@@ -744,16 +748,21 @@ UNTAKEN = "the runner could not take {lead}'s answer to what {step} found: {why}
 NOT_SHOWN = "{mark} is taken off as not shown broken: {why}"
 
 
-def beside_finding(run, held, pairs):
-    """-> "" when the code line a lead's mark is held at (`placed_at`) is a
-    line the finding cites, by its text (`found_key`), else a note saying it
-    is not: the lead may fix where the breach starts rather than where it
-    was seen."""
-    lines = set(found_key(run, p)[2:] for p in pairs)
-    if found_key(run, held, now=False)[2:] in lines:
-        return ""
-    return ("the lead's mark is on " + held[1] + " as the run found it, not a"
-            " line the finding cites")
+LED = "the lead's fix for what was found at "
+NO_CODE_LINE = "no code line"
+
+
+def answered(pairs):
+    """-> the finding's code lines, as the finder cited them: the lead's
+    word that its mark is the fix, shown beside the finding, never as the
+    finding fixed. the mark is held at its line as the run found the file
+    and the finder cited the tree it saw, so the runner pairs no cite with
+    the mark's line."""
+    code = []
+    for p in pairs:
+        if p[1] not in code:
+            code.append(p[1])
+    return code
 
 
 def seen_only(run, line):
@@ -1658,7 +1667,14 @@ def sibling_fixed(run, h):
 
 
 def noted(h):
-    return " (" + h["note"] + ")" if h.get("note") else ""
+    """-> the line under a held mark's `already-broken` line for a mark held
+    after a finding: the finding's lines it was the lead's fix for
+    (`answered`), or none, so the head reads the first line whole and never
+    takes such a mark as a fix of the finding."""
+    if h.get("route") != FINDING:
+        return ""
+    led = [c for c in h.get("led") or () if isinstance(c, str)]
+    return "\n  " + LED + (", ".join(led) or NO_CODE_LINE)
 
 
 UNSHOWN = "the runner could not show {mark} fixed: {why}"

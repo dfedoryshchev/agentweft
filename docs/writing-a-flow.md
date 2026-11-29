@@ -475,12 +475,19 @@ it names as the run found it is held there; one whose quote is on that line
 only as the file is now is held at the one line of the file as the run
 found it that holds the quote (or the line the change rewrote in place; a
 line added beside a changed one is not), so its sibling test is run on the
-start commit where the breach was. the
-mark is held whichever line of the file it names: a fix at the line the
-breach starts from (one print site for several raises) is the lead's to
-choose, and a mark on no line the finding cites carries `(the lead's mark
-is on <file>:<line> as the run found it, not a line the finding cites)` on
-the runner's `already-broken` line. each held mark sends the run back to
+start commit where the breach was. the mark is held whichever line of the
+file it names: a fix at the line the breach starts from (one print site for
+several raises) is the lead's to choose. under the runner's `already-broken`
+line, every such mark carries `the lead's fix for what was found at
+<file>:<line>, ...`, the lines the finding cited (`no code line` when it
+cited none). the mark is held at its line as the run found the file and the
+finding cites the file as the step saw it, so the runner pairs neither with
+the other: no mark held after a finding takes a finding off the head's
+`found beside the change, not fixed:`, and a finding a fixed mark was the
+lead's fix for is listed there with `; the runner's check shows <spec line>
+fixed at <file>:<line> as the run found the file (<test>); it does not place
+the lines cited here on that file, so it does not say this is fixed`. each
+held mark sends the run back to
 the step held to a red test for the sibling test, told the line as the run
 found it, and is then shown and fixed as a planned one is; a decision goes
 on record as the lead's, unless it or its why names a test the run started

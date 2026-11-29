@@ -286,6 +286,134 @@ def test_a_line_the_run_added_beside_a_changed_line_is_not_placed(
         assert got is None and "no breach the run started with" in why, got
 
 
+BOTH = [("a finding", [("TASK.md:3", "a.py:" + str(at(NOW, LIMIT))),
+                       ("TASK.md:3", "a.py:" + str(at(NOW, WIDTH)))])]
+NOW_LIMIT, NOW_WIDTH = "a.py:" + str(at(NOW, LIMIT)), "a.py:" + str(
+    at(NOW, WIDTH))
+
+
+BOTH_NOW = [NOW_LIMIT, NOW_WIDTH]
+
+
+MARKS = [[ROOT], [LIMIT], [LIMIT, WIDTH], [LIMIT, ROOT]]
+MARK_IDS = ["one mark where the breach starts", "one mark on a cited line",
+            "a mark on each cited line", "a cited line and the root"]
+
+
+@pytest.mark.parametrize("quotes", MARKS, ids=MARK_IDS)
+def test_every_held_mark_carries_only_the_lead_s_fix_line(
+        place, monkeypatch, quotes):
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit` and `--width`" + NL + NL.join(
+        mark("a.py:" + str(at(NOW, q)), q) for q in quotes) + NL)
+    _, said, _ = lead_answers(run, monkeypatch, page, found=BOTH)
+    assert said == "fix"
+    for h in run.adjacent.values():
+        assert h["led"] == BOTH_NOW and "answers" not in h \
+            and "note" not in h
+        assert asking.noted(h) == NL + "  " + asking.LED + ", ".join(BOTH_NOW)
+
+
+def test_a_cited_line_that_reads_as_the_marks_is_not_it_when_two_lines_do(
+        place, monkeypatch):
+    """`return 2` is on two lines of a.py: a mark on the one under `if
+    args.dry` is no fix of a finding at the one under `except`."""
+    run = run_of(place)
+    dry = "a.py:" + str(at(START, "if args.dry") + 1)
+    caught = "a.py:" + str(at(NOW, "except ValueError") + 2)
+    page = ("FIX 1: TASK.md:3 for the exit code" + NL + mark(dry, "return 2")
+            + NL)
+    _, said, _ = lead_answers(run, monkeypatch, page,
+                              found=[("a finding", [("TASK.md:3", caught)])])
+    assert said == "fix"
+    [h] = run.adjacent.values()
+    assert (h["at"], h.get("answers"), h["led"]) == (dry, None, [caught])
+
+
+def runner_line(h, test="tests/test_a.py::test_x"):
+    return (test + " red on the start commit (assertion), green on the code"
+            " as the run leaves it: " + h["spec"] + " already broken at "
+            + h["at"] + asking.noted(h) + NL + "    assert x")
+
+
+def finding(text, cites):
+    return {"defect": text + ", against TASK.md:3, at " + cites,
+            "fixed": False, "test": ""}
+
+
+@pytest.mark.parametrize("quotes", MARKS, ids=MARK_IDS)
+def test_no_mark_held_after_a_finding_moves_a_finding_off_not_done(
+        place, monkeypatch, quotes):
+    """two steps cite one `path:line` string, each as it saw the file, and a
+    third cites both lines: every finding stays as its step left it, whatever
+    the lead marked and the run fixed."""
+    from agentweft.runner import summary
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit` and `--width`" + NL + NL.join(
+        mark("a.py:" + str(at(NOW, q)), q) for q in quotes) + NL)
+    _, said, _ = lead_answers(run, monkeypatch, page, found=BOTH)
+    assert said == "fix"
+    passes = [{"gates": [{"gate": "already-broken", "ok": True,
+                          "detail": runner_line(h)}]}
+              for h in run.adjacent.values()]
+    fixed = summary.already_broken(passes)
+    assert [f["at"] for f, _ in fixed] == [h["at"] for h in
+                                           run.adjacent.values()]
+    assert all(f["defect"].endswith("; the test asserts: assert x")
+               for f, _ in fixed)
+    found = [(finding("raw LF in --limit", NOW_LIMIT), ["reviewer"]),
+             (finding("LF in the limit error", NOW_LIMIT), ["reviewer-runs"]),
+             (finding("raw LF", NOW_LIMIT + " and " + NOW_WIDTH), ["worker"])]
+    got = summary.reconciled(fixed + [(dict(f), list(r)) for f, r in found])
+    assert [roles for f, roles in got if f["fixed"]] == [["runner"]] * len(
+        fixed)
+    assert [(f["defect"], roles) for f, roles in got if not f["fixed"]] == [
+        (f["defect"], r) for f, r in found]
+    assert all(not f.get("shown") and summary.marked(f) for f, _ in got
+               if not f["fixed"])
+
+
+def test_a_mark_held_after_a_finding_that_cites_no_code_line_moves_nothing():
+    from agentweft.runner import summary
+    h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+         "led": []}
+    assert asking.noted(h) == NL + "  " + asking.LED + asking.NO_CODE_LINE
+    fixed = summary.already_broken([{"gates": [{
+        "gate": "already-broken", "ok": True, "detail": runner_line(h)}]}])
+    assert fixed[0][0]["led"] == []
+    got = summary.reconciled(fixed + [(finding("raw LF", "a.py:30"),
+                                       ["reviewer-runs"])])
+    assert [roles for _, roles in got] == [["runner"], ["reviewer-runs"]]
+    assert not summary.marked(got[1][0])
+
+
+def test_the_head_gives_a_finding_its_marks_fate_never_its_fix():
+    """a finding-route mark is held at its line as the run found it, the
+    finder cites the tree it saw: a line number they share is no match, and
+    the lead's word that its mark is the fix is shown beside the finding,
+    never as the finding fixed."""
+    from agentweft.runner import summary
+
+    def head(led, *found):
+        h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+             "led": led}
+        passes = [{"gates": [{"gate": "already-broken", "ok": True,
+                              "detail": runner_line(h)}]}]
+        return summary.reconciled(summary.already_broken(passes) + [
+            (dict(f), ["reviewer-runs"]) for f in found])
+
+    got = head(["a.py:33"], finding("raw LF in --sep", "a.py:30"))
+    assert [roles for _, roles in got] == [["runner"], ["reviewer-runs"]]
+    assert not summary.marked(got[1][0]) and not got[1][0].get("shown")
+    got = head(["a.py:7", "a.py:11"], finding("raw LF", "a.py:7 and a.py:11"))
+    assert got[1][1] == ["reviewer-runs"] and not summary.in_part(got[1][0])
+    assert summary.marked(got[1][0]) == (
+        "the runner's check shows TASK.md:3 fixed at a.py:30 as the run found"
+        " the file (tests/test_a.py::test_x); it does not place the lines"
+        " cited here on that file, so it does not say this is fixed")
+    assert summary.beside_said(got[1][0]).startswith("not fixed; the runner's")
+
+
 ANSWERS = [
     ("a FIX with no mark", "FIX 1: TASK.md:3 for `--limit`" + NL + NL
      + "the plan follows" + NL, "", "1 is answered FIX with no mark under it"),

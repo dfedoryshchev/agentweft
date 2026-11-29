@@ -944,7 +944,12 @@ it answers, in order:
   the journal word and the exit unchanged; one shown fixed at some of its
   lines only stays here, with
   `; fixed at <file>:<line> (shown by <test>) by the runner's check; not shown
-  fixed at <file>:<line>`, and each fact whose check the run's last look at it
+  fixed at <file>:<line>`. a mark the lead held for a finding raised after
+  the build shows no finding fixed: the finding stays here with `; the
+  runner's check shows <spec line> fixed at <file>:<line> as the run found
+  the file (<test>); it does not place the lines cited here on that file, so
+  it does not say this is fixed` (`docs/writing-a-flow.md`); and each fact
+  whose check the run's last look at it
   found broken or could not run (`a fact's check broken at the end of the
   run:`, `docs/guardrails.md`, "a fact's check").
 - **product gaps**: each spec line an open question turns on, and each spec

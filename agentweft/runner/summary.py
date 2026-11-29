@@ -1171,6 +1171,9 @@ def beside_said(found, files=None):
     """-> how a found defect stands: fixed and by which test, or not. a
     test named for a fix whose file is not among `files`, the paths the run
     changed (None outside git), says so."""
+    if marked(found):
+        return beside_said(dict(found, marked=()), files) + "; " + marked(
+            found)
     if in_part(found):
         return in_part(found)
     if found["fixed"] is None:
@@ -1191,6 +1194,7 @@ BROKEN_AT = re.compile(r"^(\S+) red on the start commit \(([^)]*)\), green"
                        r" (on the code as the run leaves it|now, red again"
                        r" with `[^`]+` put back as found): (\S+) already"
                        r" broken at (\S+)$")
+LEAD_FIX = "  the lead's fix for what was found at"
 
 
 def already_broken(passes):
@@ -1216,6 +1220,8 @@ def already_broken(passes):
                              "at": code_line(m.group(5)),
                              "spec": m.group(4)}
                     out.append((found, ["runner"]))
+                elif found is not None and part.startswith(LEAD_FIX):
+                    found["led"] = code_lines(part[len(LEAD_FIX):])
                 elif found is not None and part.startswith("    "):
                     found["defect"] += ("; the test asserts: "
                                         if not found["asserts"] else "; ") \
@@ -1277,9 +1283,15 @@ def reconciled(beside):
     the start commit, green at the end) is that fix, and the step joins the
     roles beside it; one with some of its lines shown keeps its place,
     carrying the lines shown (`shown`, [(line, test)]) and the ones not
-    (`unshown`). a defect that cites no code line, or a spec line the
+    (`unshown`). a mark held after a finding (its `the lead's fix for what
+    was found at` line) shows no line of any finding fixed: it is held at its
+    line as the run found the file, a finder cites the tree it saw, and the
+    runner places neither on the other. a finding such a fixed mark was the
+    lead's fix for keeps its place, carrying the mark (`marked`, [(spec line,
+    line, test)]). a defect that cites no code line, or a spec line the
     runner's check is not for, stays as the step left it."""
-    fixed = dict((f["at"], (f, roles)) for f, roles in beside if f.get("at"))
+    fixed = dict((f["at"], (f, roles)) for f, roles in beside
+                 if f.get("at") and "led" not in f)
     out = []
     for f, roles in beside:
         if f.get("at") or f["fixed"]:
@@ -1287,6 +1299,11 @@ def reconciled(beside):
             continue
         spec = front.refs(f["defect"])
         ats = code_lines(f["defect"])
+        led = [(e["spec"], e["at"], e["test"]) for e, _ in beside
+               if any(a in (e.get("led") or ()) for a in ats) and (
+                   not spec or front.shares(spec, [e["spec"]]))]
+        if led:
+            f = dict(f, marked=led)
         shown = [a for a in ats if a in fixed and (
             not spec or front.shares(spec, [fixed[a][0]["spec"]]))]
         if not shown:
@@ -1311,6 +1328,19 @@ def in_part(found):
                                     for a, t in found["shown"])
             + " by the runner's check; not shown fixed at "
             + ", ".join(found["unshown"]))
+
+
+def marked(found):
+    """-> what the runner's check shows of the marks held after a finding
+    that were the lead's fix for it (`reconciled`), "" for any other: two
+    facts it holds, never that the finding is fixed."""
+    if not found.get("marked"):
+        return ""
+    return ("the runner's check shows " + ", and ".join(
+        spec + " fixed at " + at + " as the run found the file (" + test + ")"
+        for spec, at, test in found["marked"])
+            + "; it does not place the lines cited here on that file, so it"
+            " does not say this is fixed")
 
 
 WRITING = ("tests", "product", "spec")
@@ -2477,6 +2507,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  [f["defect"] + ("" if f["fixed"] is False
                                  else ", fixed or not, not said")
                   + ("; " + in_part(f) if in_part(f) else "")
+                  + ("; " + marked(f) if marked(f) else "")
                   + " (" + ", ".join(roles) + ")"
                   for f, roles in beside_it if not f["fixed"]]),
                 ("a fact's check broken at the end of the run:",

@@ -230,7 +230,15 @@ def test_a_workers_finding_on_a_spec_line_is_marked_by_the_lead_and_fixed(
     assert ("tester.md", "sibling-red") in names
     assert ("runner", "already-broken") in names
     assert ab.beside_first(folder).startswith(
-        "- runner, worker: TASK.md:3 already broken at calc.py:2")
+        "- runner: TASK.md:3 already broken at calc.py:2")
+    assert ("- add returns a minus b, against TASK.md:3, at calc.py:2; " + FATE
+            + " (worker)") in not_done(folder)
+
+
+FATE = ("the runner's check shows TASK.md:3 fixed at calc.py:2 as the run"
+        " found the file (tests/test_mul.py::test_add_sibling); it does not"
+        " place the lines cited here on that file, so it does not say this is"
+        " fixed")
 
 
 ACCENTED = "    return a - b  # " + chr(0xE9) + "cart"
@@ -381,8 +389,8 @@ def test_a_lead_mark_on_a_line_the_run_added_is_observed(tmp_path,
 def test_a_lead_mark_on_a_line_the_finding_does_not_cite_is_held(
         tmp_path, monkeypatch):
     """the finding cites the line it saw; the lead fixes where the breach
-    starts. the mark is held whichever line of the file it names, with a
-    note on the runner's line."""
+    starts. the mark is held whichever line of the file it names, with the
+    lead's word under the runner's line."""
     item = ("- add returns a minus b, against TASK.md:3, at calc.py:6" + NL
             + "  fixed: no" + NL + "  test: none" + NL)
     asked, _, code, folder, _ = found_by_the_worker(
@@ -394,8 +402,71 @@ def test_a_lead_mark_on_a_line_the_finding_does_not_cite_is_held(
     assert ("- runner: PASS already-broken - tests/test_mul.py::"
             "test_add_sibling red on the start commit (assertion), green on"
             " the code as the run leaves it: TASK.md:3 already broken at"
-            " calc.py:2 (the lead's mark is on calc.py:2 as the run found it,"
-            " not a line the finding cites)") in head
+            " calc.py:2") in head
+    assert "the lead's mark is on" not in head
+    assert "the lead's fix for what was found at calc.py:6" in head
+
+
+def test_a_held_mark_off_the_findings_lines_is_on_the_head_beside_it(
+        tmp_path, monkeypatch):
+    """the head reads the runner's already-broken line for what the run fixed
+    beside the change; the line under it must not hide that fix from it, and
+    the finding is shown with the mark's fate beside it, never as fixed."""
+    item = ("- add returns a minus b, against TASK.md:3, at calc.py:6" + NL
+            + "  fixed: no" + NL + "  test: none" + NL)
+    _, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS], item=item)
+    assert code == stops.EXIT_OK, ab.question(folder)
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    beside = head.split("## found beside the change")[1].split(NL + "## ")[0]
+    assert ("TASK.md:3 already broken at calc.py:2, red on the start commit"
+            " (assertion), green on the code as the run leaves it") in beside
+    assert ("- add returns a minus b, against TASK.md:3, at calc.py:6; " + FATE
+            + " (worker)") in not_done(folder)
+
+
+NEG = NL + NL + "def neg(a):" + NL + "    return a" + NL
+
+
+def test_a_lone_mark_off_the_findings_line_leaves_the_finding_not_done(
+        tmp_path, monkeypatch):
+    """the lead's one mark is add's line and the run fixes add; the finding
+    is neg's line, which the run leaves as it found it."""
+    monkeypatch.setattr(ab, "FIXED", "def add(a, b):" + NL + "    return a + b"
+                        + NL + NEG + ab.MUL)
+    item = ("- neg returns a, not minus a, against TASK.md:3, at calc.py:6"
+            + NL + "  fixed: no" + NL + "  test: none" + NL)
+    _, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS], item=item,
+        left=ab.BROKEN + NEG + ab.MUL, before=ab.BROKEN + NEG)
+    assert code == stops.EXIT_OK, ab.question(folder)
+    assert ("    return a" + NL + NL) in (tmp_path / "project" / "calc.py"
+                                         ).read_text(encoding="utf-8")
+    left = not_done(folder)
+    assert ("- neg returns a, not minus a, against TASK.md:3, at calc.py:6; "
+            + FATE + " (worker)") in left
+
+
+PLUS = NL + NL + "def plus(a, b):" + NL + "    return a - b" + NL
+
+
+def test_a_mark_on_another_line_that_reads_as_the_cited_one_leaves_it_not_done(
+        tmp_path, monkeypatch):
+    """the lead's one mark is add's line and the run fixes add; the finding
+    is plus's line, which reads the same and is left as found."""
+    monkeypatch.setattr(ab, "FIXED", "def add(a, b):" + NL + "    return a + b"
+                        + NL + PLUS + ab.MUL)
+    item = ("- plus returns a minus b, against TASK.md:3, at calc.py:6"
+            + NL + "  fixed: no" + NL + "  test: none" + NL)
+    _, _, code, folder, _ = found_by_the_worker(
+        tmp_path, monkeypatch, [LEAD_MARKS], item=item,
+        left=ab.BROKEN + PLUS + ab.MUL, before=ab.BROKEN + PLUS)
+    assert code == stops.EXIT_OK, ab.question(folder)
+    assert (tmp_path / "project" / "calc.py").read_text(
+        encoding="utf-8").count("return a - b") == 1
+    left = not_done(folder)
+    assert ("- plus returns a minus b, against TASK.md:3, at calc.py:6; "
+            + FATE + " (worker)") in left
 
 
 def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():
