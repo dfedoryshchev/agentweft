@@ -35,11 +35,25 @@ bytes and exec bits, or a link's target, or removes a file or link that
 was not there; a new folder is left, and an unheld path is never written
 or removed. a fault inside the fence, or the place failing to list after
 the go, puts back every change it had not yet put back. a place whose held
-bytes come to more than `HOLD_TOTAL` is not held at all, and says so.
+bytes come to more than `HOLD_TOTAL` is not held at all, and says so. a put
+back never writes or removes through a folder on the way that is a link or
+a junction.
+
+when the retro's call keeps a journal (`guardrails/shellwrite.py`: the edit
+tools' hook keeps each file's bytes, or its absence, before the call writes
+it), the fence holds the journaled paths only, each from its journaled copy,
+whatever git or the tree says of it later. any other path that moved is
+another writer's: said, as `left`, and never touched. a journal that cannot
+be read puts back every change the fence held. the journal costs by the
+retro's edits, so a place over `HOLD_TOTAL` still has the retro's writes
+held (its test edits put back, with no read of the tree to run them
+against), and since it is on disk, a journal with no closing line is a
+retro cut off before its fence ran, which `undo` puts back.
 """
 import ast
 import difflib
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -47,6 +61,7 @@ import time
 from pathlib import Path
 
 from agentweft.guardrails import briefing, factsguard, retroedits
+from agentweft.guardrails.shellwrite import JOURNAL_FILE, PRE
 from agentweft.guardrails.snapshot import (SKIP_DIRS, TEST_MODULE,
                                            TOOLING_DIRS, WHOLE_FILE, _git,
                                            is_runners, is_spec, is_test)
@@ -154,6 +169,20 @@ NOT_SAVED = "what was there could not be saved first, so it was not put back: "
 TESTS_CHANGED = "running the tests the retro left changed {}"
 TOO_BIG = ("the place is too big for the fence to hold ({} MiB), so nothing"
            " the retro changed is held")
+LINKED_WAY = ("{} on its way is a link, so a put back would land where it"
+              " points")
+# under the run folder: the journal the retro's call keeps
+JOURNAL = "retro-journal"
+NOT_JOURNALED = ("no tool of the retro's wrote it, so another writer did: it"
+                 " stays as found")
+JOURNAL_UNREAD = ("the journal of what the retro's tools wrote could not be"
+                  " read, so nothing it changed is kept: ")
+JOURNAL_ONLY = ("the place is too big for the fence to read whole ({} MiB), so"
+                " only what the retro's tools wrote is held")
+NOT_SAID = ("the tree could not be listed after the retro's go, so what"
+            " else moved is not said: ")
+CUT_OFF = ("the retro was cut off before its fence ran, so each file it"
+           " wrote is put back")
 
 
 class Unlisted(Exception):
@@ -177,9 +206,10 @@ class Before(object):
     commit; the paths already changed before the run, the ones git ignores
     and git's own files; the runner's own folder, left out. `over` is the
     held bytes when they came to more than HOLD_TOTAL, and then nothing is
-    held."""
+    held. `journaled` is the paths whose copy came from the retro's
+    journal; `listed` false reads no path of the place."""
 
-    def __init__(self, place, own=None, start=None):
+    def __init__(self, place, own=None, start=None, listed=True):
         self.place = Path(place).resolve()
         self.own = None
         if own is not None:
@@ -204,9 +234,10 @@ class Before(object):
         self.ignored = set()
         self.control = set()
         self.seen = {}
+        self.journaled = set()
         self.over = 0
         total = 0
-        for rel in sorted(self.listing()):
+        for rel in sorted(self.listing() if listed else ()):
             seen = self.look(rel)
             self.seen[rel] = seen
             total += len(seen.data or b"")
@@ -641,6 +672,9 @@ def put_back(before, rel):
     path = before.place / rel
     if was.state == UNHELD:
         return NOTHING_KEPT
+    way = linked_way(before.place, rel)
+    if way:
+        return LINKED_WAY.format(way)
     try:
         now = look(path, hold=False)
         if was.state == ABSENT:
@@ -664,6 +698,16 @@ def put_back(before, rel):
         return ""
     except OSError as e:
         return type(e).__name__ + ": " + str(e)
+
+
+def linked_way(place, rel):
+    """-> the first folder on the way to `rel` below the place that is a
+    link or a junction, "" for none."""
+    parts = rel.split("/")[:-1]
+    for n in range(1, len(parts) + 1):
+        if look(Path(place).joinpath(*parts[:n]), hold=False).kind == LINK:
+            return "/".join(parts[:n])
+    return ""
 
 
 def mode_back(path, mode):
@@ -1086,7 +1130,7 @@ def join(fenced, before, explained, record):
 
 
 def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
-         record=None, folder=None):
+         record=None, folder=None, journal=None):
     """-> Fenced for what the retro changed since `before`. `refuse` says
     why none of it may stay (the retro failed, the run did not finish): each
     change is put back with it. `tests` is what the test gate reads
@@ -1094,9 +1138,14 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     answer's EDITS block (`upkeep.edits_of`), held against `record`
     (`factsguard.Record`); with none, nothing is asked of it. `folder` is
     the run folder each put-back saves what it found in; with none,
-    nothing is saved."""
+    nothing is saved. `journal` is the journal folder the retro's call
+    kept: then the fence holds what it journaled, and says the rest."""
     fenced = Fenced()
     fenced.folder = folder
+    if journal is not None:
+        journaled(fenced, before, journal, cap, refuse, tests, explained,
+                  record)
+        return fenced
     if before is None:
         fenced.note = NOT_KEPT
         return fenced
@@ -1128,6 +1177,167 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
         failed(fenced, before, moved, FAULT + type(e).__name__ + ": "
                + str(e))
     return fenced
+
+
+class JournalUnread(Exception):
+    """the retro's journal, a line of it or the bytes it kept, could not be
+    read."""
+
+
+def open_journal(folder, place):
+    """-> the journal folder under the run folder `folder` for the retro's
+    call in `place`, opened with a line naming the place; None when it
+    cannot be made."""
+    where = Path(folder) / JOURNAL
+    try:
+        where.mkdir(parents=True, exist_ok=True)
+        (where / JOURNAL_FILE).write_text(json.dumps(
+            {"opened": str(Path(place).resolve())}) + "\n", encoding="utf-8")
+    except OSError:
+        return None
+    return where
+
+
+def close_journal(where):
+    """end the journal `where` with its closing line: its fence ran."""
+    try:
+        with open(str(Path(where) / JOURNAL_FILE), "a",
+                  encoding="utf-8") as f:
+            f.write(json.dumps({"closed": True}) + "\n")
+    except OSError:
+        pass
+
+
+def journal_of(where):
+    """-> (the place, {path: what it was before the retro's tools first
+    wrote it}, whether the journal was closed) of the journal folder
+    `where`. raises JournalUnread when the journal, its opening line, a
+    line or the bytes one names cannot be read."""
+    try:
+        raw = (Path(where) / JOURNAL_FILE).read_text(encoding="utf-8")
+        lines = [json.loads(l) for l in raw.splitlines() if l.strip()]
+    except (OSError, ValueError) as e:
+        raise JournalUnread(type(e).__name__ + ": " + str(e))
+    if not lines or not isinstance(lines[0], dict) \
+            or not isinstance(lines[0].get("opened"), str):
+        raise JournalUnread("it has no opening line")
+    pre, closed = {}, False
+    for item in lines[1:]:
+        if isinstance(item, dict) and item.get("closed") is True:
+            closed = True
+            continue
+        rel = item.get("path") if isinstance(item, dict) else None
+        if not isinstance(rel, str) or not rel:
+            raise JournalUnread("a line names no path")
+        if rel in pre:
+            continue
+        if item.get("kind") == "absent":
+            pre[rel] = Seen()
+            continue
+        sha = item.get("sha256")
+        data = _read(Path(where) / PRE / str(sha)) \
+            if item.get("kind") == FILE else None
+        if data is None or _sha(data) != sha \
+                or not isinstance(item.get("mode"), int):
+            raise JournalUnread("no copy of " + rel + " can be read")
+        pre[rel] = Seen(FILE, item["mode"], len(data), data=data, state=HELD)
+    return Path(lines[0]["opened"]), pre, closed
+
+
+def interrupted(where):
+    """whether the journal folder `where` holds writes no fence ran over:
+    there are copies in it and no closing line, or it cannot be read."""
+    if not (Path(where) / JOURNAL_FILE).exists():
+        return False
+    try:
+        _, pre, closed = journal_of(where)
+    except JournalUnread:
+        return True
+    return bool(pre) and not closed
+
+
+def moves_of(before, pre):
+    """-> (path, what the journal kept, what it is now) for each journaled
+    path that is not what the journal kept, sorted."""
+    out = []
+    for rel in sorted(pre):
+        now = look(before.place / rel)
+        if not same(pre[rel], now):
+            out.append((rel, pre[rel], now))
+    return out
+
+
+def undo(where, folder=None, start=None, why=CUT_OFF):
+    """-> Fenced for the journal folder `where` of a retro whose fence never
+    ran: each path its tools wrote put back as the journal kept it, what
+    is there saved first under `folder`, said with `why`."""
+    fenced = Fenced()
+    fenced.folder = folder
+    try:
+        place, pre, _ = journal_of(where)
+        before = Before(place, start=start, listed=False)
+    except (JournalUnread, OSError, ValueError) as e:
+        fenced.note = JOURNAL_UNREAD + str(e)
+        return fenced
+    before.seen.update(pre)
+    before.journaled = set(pre)
+    failed(fenced, before, moves_of(before, pre), why)
+    return fenced
+
+
+def journaled(fenced, before, where, cap, refuse, tests, explained, record):
+    """hold what the journal `where` says the retro's tools wrote, each path
+    from its journaled copy; say any other path that moved as another
+    writer's, never touched. with no whole read of the place (none could be
+    made, or it is over the total), the journal alone is held and every
+    test edit put back."""
+    names = [i["path"] for i in (explained or (None, ""))[0] or ()]
+    try:
+        place, pre, _ = journal_of(where)
+    except JournalUnread as e:
+        why = JOURNAL_UNREAD + str(e)
+        if before is None or before.over:
+            fenced.note = why
+            return
+        try:
+            moved = before.moved(names)
+        except Exception:
+            moved = before.compare(names=names)
+        failed(fenced, before, moved, why)
+        return
+    whole = before is not None and not before.over
+    if before is not None and before.over:
+        fenced.note = JOURNAL_ONLY.format(max(1, before.over >> 20))
+    elif before is None:
+        fenced.note = NOT_KEPT
+        try:
+            before = Before(place, start=getattr(tests, "start", None),
+                            listed=False)
+        except (OSError, ValueError) as e:
+            fenced.note = JOURNAL_UNREAD + type(e).__name__ + ": " + str(e)
+            return
+    if not whole:
+        tests = None
+    spelt = dict((os.path.normcase(r), r) for r in before.seen)
+    pre = dict((spelt.get(os.path.normcase(r), r), s) for r, s in pre.items())
+    before.seen.update(pre)
+    before.journaled = set(pre)
+    others = []
+    if whole:
+        try:
+            others = [m for m in before.moved(names) if m[0] not in pre]
+        except Exception as e:
+            fenced.note = NOT_SAID + type(e).__name__ + ": " + str(e)
+    wrote = moves_of(before, pre)
+    try:
+        for rel, was, now in others:
+            leave(entry_of(fenced, before, rel, was, now,
+                           class_of(before, rel)[0]), NOT_JOURNALED)
+        held(fenced, before, wrote, cap, refuse, tests, explained, record,
+             first=wrote + others)
+    except Exception as e:
+        failed(fenced, before, moves_of(before, pre), FAULT + type(e).__name__
+               + ": " + str(e))
 
 
 def unheld(before):
@@ -1199,6 +1409,8 @@ def entry_of(fenced, before, rel, was, now, kind):
 def left_as_is(before, rel, was, now):
     """-> why a change at `rel` is left as the go left it, "" when the
     fence held what was there."""
+    if rel in before.journaled:
+        return ""
     if rel in before.ignored:
         return IGNORED
     if was.state != UNHELD:
@@ -1226,7 +1438,8 @@ def failed(fenced, before, moved, why):
             restore(fenced, before, entry, why)
 
 
-def held(fenced, before, moved, cap, refuse, tests, explained, record):
+def held(fenced, before, moved, cap, refuse, tests, explained, record,
+         first=None):
     for rel, was, now in moved:
         kind, why = class_of(before, rel)
         if kind == TEST and tests is not None:
@@ -1279,7 +1492,7 @@ def held(fenced, before, moved, cap, refuse, tests, explained, record):
         join(fenced, before, explained, record)
     if tests is not None:
         hold_tests(fenced, before, tests)
-        again(fenced, before, moved)
+        again(fenced, before, moved if first is None else first)
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != NOTE,
                                                 e["path"]))
     for entry in kept[cap:]:

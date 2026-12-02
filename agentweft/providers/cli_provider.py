@@ -133,13 +133,15 @@ def based(name):
     return upper.startswith("ANTHROPIC_") and upper.endswith("BASE_URL")
 
 
-def hook_args(denials, kept=(), places=(), whole=(), retro=False):
+def hook_args(denials, kept=(), places=(), whole=(), retro=False,
+              journal=None):
     """-> the shell-write check's arguments after its own path. each of
     `kept` is a file no tool may write, or a folder, written ending in `/`,
     no tool may write inside. `places` are the spellings of the place an
     edit tool may not write outside of. each of `whole` is a path no tool
     may write, nor anything under it. `retro` holds the edit tools to what
-    the retro's fence can put back."""
+    the retro's fence can put back, and `journal` is the folder the check
+    keeps each file's bytes in before such a call writes it."""
     from agentweft.guardrails import shellwrite
 
     args = []
@@ -153,6 +155,8 @@ def hook_args(denials, kept=(), places=(), whole=(), retro=False):
         args = args + [shellwrite.PLACE, Path(place).as_posix()]
     for path in whole:
         args = args + [shellwrite.KEEP_ALL, Path(path).as_posix()]
+    if journal is not None:
+        args = args + [shellwrite.JOURNAL, Path(journal).as_posix()]
     return args + ([shellwrite.RETRO] if retro else [])
 
 
@@ -183,13 +187,15 @@ def places_in(where):
                                Path(where).resolve()]))
 
 
-def retro_hook(where, denials, keep=(), whole=()):
+def retro_hook(where, denials, keep=(), whole=(), journal=None):
     """-> the shell-write check's arguments for the retro's call in `where`:
     a step's own, with `keep` (the paths the retro's fence could not hold)
-    and `whole` (the repos of their own inside the place) added, and the
-    retro's checks on."""
+    and `whole` (the repos of their own inside the place) added, the
+    retro's checks on, and `journal`, when given, the folder each file's
+    bytes are kept in before the call writes it."""
     return hook_args(denials, kept_in(where) + list(keep), places_in(where),
-                     whole_in(where) + list(whole), retro=True)
+                     whole_in(where) + list(whole), retro=True,
+                     journal=journal)
 
 
 def shell_hook(denials, kept=(), tools=None, places=(), whole=(), args=None):
@@ -928,11 +934,14 @@ class CliProvider(Provider):
     seen_version = None
     version_said = ""
     # the step about to ask (`at`), and for the retro's call the paths its
-    # fence could not hold and the repos of their own inside the place,
-    # handed by the runner before the call
+    # fence could not hold, the repos of their own inside the place and the
+    # journal folder, handed by the runner before the call; `journaled` is
+    # the journal once a call's hook was handed it
     step_at = None
     retro_keep = ()
     retro_whole = ()
+    retro_journal = None
+    journaled = None
 
     @classmethod
     def capabilities(cls):
@@ -1350,7 +1359,8 @@ class CliProvider(Provider):
             settings["hooks"] = shell_hook(
                 None, tools=hooked, args=retro_hook(
                     self.where, self.denials, self.retro_keep,
-                    self.retro_whole))
+                    self.retro_whole, self.retro_journal))
+            self.journaled = self.retro_journal
         elif hooked:
             edits = "Write" in hooked
             settings["hooks"] = shell_hook(

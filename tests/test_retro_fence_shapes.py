@@ -715,6 +715,206 @@ def _f44(tmp_path, monkeypatch):
     assert (where / "app.py").read_text(encoding="utf-8") == theirs
 
 
+def shipped(tmp_path, monkeypatch, files, writes, during=None, after=None):
+    """-> (the Fenced, what `after` read off the place right after the
+    fence) of a run of a shipped flow whose stub retro writes `writes`
+    through the call's hook, with `during` run on the place, as another
+    writer, while the retro's go is on."""
+    import yaml
+    from pathlib import Path
+
+    from agentweft.evals import harness
+    from agentweft.providers import fake_provider
+    from test_retro_hook import BUGGY, FIXED, FLOW, TEST
+
+    root = tmp_path / "evals"
+    case = root / FLOW / "cases" / "shape"
+    put_all(case / "place", dict({"calc.py": BUGGY}, **files))
+    replies = {
+        "worker.md": [{"say": "FAILS: assert -1 == 3" + NL
+                       + "TEST: test_calc.py" + NL + NL + TEST,
+                       "writes": {"test_calc.py": TEST}}],
+        "patcher.md": [{"say": "TEST: test_calc.py" + NL + NL
+                        + "-    return a - b" + NL + "+    return a + b" + NL,
+                        "writes": {"calc.py": FIXED}}],
+        "retro.md": [{"say": fake_provider.NOTHING_TO_KEEP,
+                      "writes": writes}]}
+    (case / "case.yaml").write_text(yaml.safe_dump(
+        {"task": "add(1, 2) returns -1", "place": "place",
+         "provider": {"provider": "fake", "replies": replies},
+         "expect": {"invariants": "all"}}), encoding="utf-8")
+    monkeypatch.setattr(harness, "ROOT", root)
+    monkeypatch.setattr(harness, "LAST", root / ".last.json")
+    seen = {}
+    real_hold, real_ask = retrofence.hold, fake_provider.FakeProvider.ask
+
+    def hold(before, *args, **kwargs):
+        out = real_hold(before, *args, **kwargs)
+        seen["out"] = out
+        seen["after"] = after(before.place) if after else None
+        return out
+
+    def ask(self, prompt, timeout=None):
+        got = real_ask(self, prompt, timeout)
+        if during and getattr(self.now, "step", None) == fake_provider.RETRO:
+            during(Path(self.where))
+        return got
+    monkeypatch.setattr(retrofence, "hold", hold)
+    monkeypatch.setattr(fake_provider.FakeProvider, "ask", ask)
+    assert harness.run_flow_for(FLOW, harness.load_case(case))[2] == ""
+    return seen["out"], seen["after"]
+
+
+def text_at(path):
+    return path.read_text(encoding="utf-8") if path.is_file() else None
+
+
+@line("e47 a new file the go then hides with an ignore line is removed")
+def _e47(tmp_path, monkeypatch):
+    out, after = shipped(
+        tmp_path, monkeypatch, {".gitignore": "*.log" + NL},
+        {"evil.py": "import os" + NL, ".gitignore": "*.log" + NL + "evil.py"
+         + NL}, after=lambda w: (text_at(w / "evil.py"),
+                                 text_at(w / ".gitignore")))
+    assert after == (None, "*.log" + NL)
+    assert gates(out)["evil.py"] == ("product", "restored")
+
+
+def folder_link(target, at):
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(at))
+    else:
+        os.symlink(str(target), str(at), target_is_directory=True)
+
+
+@line("e48 a folder swapped for a link or junction during the go is never"
+      " written through")
+def _e48(tmp_path, monkeypatch):
+    import shutil
+
+    away = tmp_path / "away"
+    put_all(away, {"a.md": "theirs" + NL})
+
+    def swap(w):
+        shutil.rmtree(str(w / "docs"))
+        folder_link(away, w / "docs")
+    out, _ = shipped(tmp_path, monkeypatch, {"docs/a.md": "ours" + NL},
+                     {"NOTES.md": "n" + NL}, during=swap)
+    assert (away / "a.md").read_text(encoding="utf-8") == "theirs" + NL
+    assert gates(out)["docs/a.md"][1] == "left"
+
+
+def by_tools(where, writes):
+    """-> (the run folder, the journal) after the retro's tools wrote
+    `writes` through the call's hook, which keeps each copy first."""
+    from agentweft.guardrails import shellwrite
+    from agentweft.providers import cli_provider, fake_provider
+
+    run = where.parent / "runs" / "run-1"
+    opened = retrofence.open_journal(run, where)
+    fake_provider.write_into(where, writes, cli_provider.retro_hook(
+        where, run / shellwrite.FILE, journal=opened))
+    return run, opened
+
+
+def journal_held(where, writes, other=None, **kwargs):
+    """-> (the journal, the Fenced) of a journaled go: the retro's tools
+    write `writes`, then another writer `other`."""
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    run, opened = by_tools(where, writes)
+    put_all(where, other or {})
+    return opened, retrofence.hold(before, folder=run, journal=opened,
+                                   **kwargs)
+
+
+@line("e49 a journaled go holds what the retro's tools wrote and leaves"
+      " another writer's file as found")
+def _e49(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    theirs = "x = 1" + NL + "# the operator's own line" + NL
+    _, out = journal_held(where, {"README.md": "# x, said" + NL,
+                                  "new.py": "y = 1" + NL},
+                          other={"app.py": theirs})
+    assert gates(out) == {"README.md": ("doc", "kept"),
+                          "new.py": ("product", "restored"),
+                          "app.py": ("product", "left")}
+    assert whys(out)["app.py"] == retrofence.NOT_JOURNALED
+    assert (where / "app.py").read_text(encoding="utf-8") == theirs
+    assert not (where / "new.py").exists()
+    assert "saved" not in dict((e["path"], e) for e in out.entries)["app.py"]
+
+
+@line("e50 a journal a runner left open puts back every write it holds")
+def _e50(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    run, opened = by_tools(where, {"app.py": "x = 2" + NL,
+                                   "docs/new.md": "n" + NL})
+    assert retrofence.interrupted(opened)
+    out = retrofence.undo(opened, folder=run)
+    assert dict((k, v[1]) for k, v in gates(out).items()) == {
+        "app.py": "restored", "docs/new.md": "restored"}
+    assert set(whys(out).values()) == {retrofence.CUT_OFF}
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+    assert not (where / "docs" / "new.md").exists()
+    retrofence.close_journal(opened)
+    assert not retrofence.interrupted(opened)
+
+
+@line("e51 over the total, or no read of the place: a journaled go still"
+      " holds what the retro's tools wrote")
+def _e51(tmp_path, monkeypatch):
+    writes = {"app.py": "x = 2" + NL, "README.md": "# x, said" + NL,
+              "tests/test_new.py": "def test_new():" + NL + "    pass" + NL}
+    with monkeypatch.context() as m:
+        m.setattr(retrofence, "HOLD_TOTAL", 10)
+        where = place(tmp_path / "over")
+        _, out = journal_held(where, writes,
+                              other={"pkg/notes.md": "theirs" + NL},
+                              tests=retrofence.Tests(start=snapshot.take(
+                                  where)))
+    assert out.note.startswith(retrofence.JOURNAL_ONLY[:30])
+    assert gates(out) == {"app.py": ("product", "restored"),
+                          "README.md": ("doc", "kept"),
+                          "tests/test_new.py": ("test", "restored")}
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+    assert (where / "pkg" / "notes.md").read_text(encoding="utf-8") \
+        == "theirs" + NL
+    where = place(tmp_path / "unlisted")
+    shot = snapshot.take(where)
+    run, opened = by_tools(where, writes)
+    out = retrofence.hold(None, folder=run, journal=opened,
+                          tests=retrofence.Tests(start=shot))
+    assert out.note == retrofence.NOT_KEPT
+    assert gates(out) == {"app.py": ("product", "restored"),
+                          "README.md": ("doc", "kept"),
+                          "tests/test_new.py": ("test", "restored")}
+
+
+@line("f52 a journal that cannot be read puts every held change back")
+def _f52(tmp_path, monkeypatch):
+    import shutil
+
+    for n, spoil in enumerate([
+            lambda j: shutil.rmtree(str(j / retrofence.PRE)),
+            lambda j: (j / retrofence.JOURNAL_FILE).unlink()]):
+        where = place(tmp_path / str(n))
+        before = retrofence.keep(where, own=where / "runs",
+                                 start=snapshot.take(where))
+        run, opened = by_tools(where, {"app.py": "x = 2" + NL,
+                                       "README.md": "# x, said" + NL})
+        spoil(opened)
+        out = retrofence.hold(before, folder=run, journal=opened)
+        assert gates(out) == {"app.py": ("product", "restored"),
+                              "README.md": ("doc", "restored")}, n
+        assert all(w.startswith(retrofence.JOURNAL_UNREAD)
+                   for w in whys(out).values())
+        assert (where / "README.md").read_text(encoding="utf-8") \
+            == START["README.md"]
+
+
 # G. the test gate: what a retro's test edit is held to
 
 REPORT = "def report(names):" + NL + "    return sorted(names)" + NL
@@ -956,6 +1156,15 @@ NAMES = [
     " it changed",
     "f41 a fault in the second read puts every held change back",
     "f44 a run folder that cannot hold what a put back found: left, said",
+    "e47 a new file the go then hides with an ignore line is removed",
+    "e48 a folder swapped for a link or junction during the go is never"
+    " written through",
+    "e49 a journaled go holds what the retro's tools wrote and leaves"
+    " another writer's file as found",
+    "e50 a journal a runner left open puts back every write it holds",
+    "e51 over the total, or no read of the place: a journaled go still"
+    " holds what the retro's tools wrote",
+    "f52 a journal that cannot be read puts every held change back",
     "g45 a start conftest given an autouse fixture goes back, a new module"
     " beside it stays",
     "g45 a new conftest that deselects goes back",

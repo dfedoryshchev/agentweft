@@ -825,7 +825,9 @@ during the go reads the same as the retro's; when it cannot be saved, the
 path is not put back and its line says so. the runner hands the edit tools'
 hook the paths the fence holds no copy of, and the folders git lists as one
 path and the links to a folder, so the retro's call is refused a write
-there before it is made. a retro whose go failed, or
+there before it is made. a put-back never writes or removes through a
+folder on its way that is a link or a junction: the path is left, and says
+so. a retro whose go failed, or
 that `on_fallback: park` holds back, has every change put back. each path
 is a line under "what the runner did with the edits" in retro.md and an
 entry of `edits` in the `facts` field of the retro's steps.jsonl line
@@ -919,8 +921,30 @@ the step fence is. a retro that means to get out can: a test it writes runs
 as the operator, so the tools it is granted are not the end of what it can
 do. the second read catches what such a run leaves in the listed tree; it
 does not catch a write outside the place, inside an ignored folder, or one
-that puts a file's time back. and another writer's change while the retro
-runs reads as the retro's: it is put back, with what it held saved.
+that puts a file's time back. and where the retro's call keeps no journal,
+another writer's change while the retro runs reads as the retro's: it is
+put back, with what it held saved.
+
+the write journal. when the retro's call goes through the edit tools' hook
+(`providers.md`), the runner opens `runs/<run-id>/retro-journal/` before the
+call and the hook keeps there, before each write it lets through, what the
+path held: its bytes and exec bits, or that it was absent. the fence then
+holds the journaled paths only, each against its journaled copy, whatever
+git or the tree says of the path later: a new file the go then hides with
+an ignore line is still removed. any other path that moved is another
+writer's, a `left` line (`no tool of the retro's wrote it, so another
+writer did: it stays as found`), never touched and never a ticket. a
+journal that cannot be read (no opening line, a line that is not json, a
+copy whose sha does not match) puts back every change the fence held. the
+journal costs by the retro's edits, not by the place: over 256 MiB, or when
+the place could not be read before the go, what the retro's tools wrote is
+still held from the journal, its test edits put back since there is no
+read of the tree to run them against. the runner closes the journal once
+the fence ran; a journal with copies and no closing line is a retro cut off
+before its fence (`retrofence.interrupted`), and `retrofence.undo` puts back
+every path it wrote, saving what is there first. the runner does not call
+it on its own start. a test the retro left still runs as the
+operator, so the second read above holds what that run changes.
 
 ### a nice-to-do
 

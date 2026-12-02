@@ -309,6 +309,93 @@ def test_a_long_path_prefix_and_no_path_are_refused(tmp_path):
     assert code == 2 and "could not read" in said
 
 
+# the journal: what each path held before the retro's call wrote it
+
+
+def journal_of(place, tmp_path):
+    from agentweft.guardrails import retrofence
+
+    return retrofence.open_journal(tmp_path / "runs" / "r-1", place)
+
+
+def journal_lines(opened):
+    raw = (opened / shellwrite.JOURNAL_FILE).read_text(encoding="utf-8")
+    return [json.loads(l) for l in raw.splitlines()][1:]
+
+
+def test_each_path_s_first_copy_is_kept_before_the_write(tmp_path):
+    place, denials = a_repo(tmp_path)
+    was = (place / "README.md").read_bytes()
+    opened = journal_of(place, tmp_path)
+    given = [shellwrite.JOURNAL, str(opened)]
+    passes(place, denials, place / "README.md", "Edit")
+    assert journal_lines(opened) == []
+    for path, tool in ((place / "README.md", "Edit"),
+                       (place / "docs" / (CAFE + ".md"), "Write"),
+                       (place / "README.md", "Write")):
+        assert shellwrite.decide(argv(place, denials) + given,
+                                 edit(str(path), tool, cwd=place)) == (0, "")
+        if path.name == "README.md":
+            path.write_text("# changed" + NL, encoding="utf-8")
+    first, new = journal_lines(opened)
+    assert (first["path"], first["kind"]) == ("README.md", "file")
+    held = (opened / shellwrite.PRE / first["sha256"]).read_bytes()
+    assert held == was
+    assert new == {"path": "docs/" + CAFE + ".md", "kind": "absent"}
+
+
+def test_a_write_with_no_journal_to_keep_its_copy_is_refused(tmp_path):
+    place, denials = a_repo(tmp_path)
+    code, said = shellwrite.decide(
+        argv(place, denials) + [shellwrite.JOURNAL, str(tmp_path / "none")],
+        edit(str(place / "README.md"), cwd=place))
+    assert code == 2 and "copy" in said
+    [got] = denied(denials)
+    assert got["retro"] == "journal"
+
+
+def test_a_refused_write_and_a_scratch_file_keep_no_copy(tmp_path):
+    place, denials = a_repo(tmp_path)
+    opened = journal_of(place, tmp_path)
+    given = [shellwrite.JOURNAL, str(opened)]
+    assert shellwrite.decide(argv(place, denials) + given,
+                             edit(str(place / ".env"), cwd=place))[0] == 2
+    assert shellwrite.decide(argv(place, denials) + given, edit(
+        str(denials.parent / shellwrite.SCRATCH / "n.md"),
+        cwd=place)) == (0, "")
+    assert journal_lines(opened) == []
+
+
+def test_the_retro_s_call_is_handed_its_journal_and_another_step_is_not(
+        fake_cli, tmp_path):
+    place, _ = a_repo(tmp_path)
+    opened = journal_of(place, tmp_path)
+    cli_ = fake_cli(answer("ok" + NL))
+    p = claude(grant=WRITES)
+    p.where, p.denials = place, place.parent / shellwrite.FILE
+    p.retro_journal = opened
+    p.at("worker.md", None)
+    p.ask("x")
+    assert p.journaled is None
+    assert shellwrite.JOURNAL not in hook_of(cli_.calls[0]["argv"])[1]
+    p.at(fake_provider.RETRO, None)
+    p.ask("x")
+    _, args = hook_of(cli_.calls[1]["argv"])
+    assert (shellwrite.JOURNAL, opened.as_posix()) in list(zip(args,
+                                                              args[1:]))
+    assert p.journaled == opened
+
+
+def test_the_stub_s_retro_keeps_each_copy_in_its_journal(tmp_path):
+    place, denials = a_repo(tmp_path)
+    opened = journal_of(place, tmp_path)
+    p = a_stub(place, denials, {"README.md": "# r, said" + NL})
+    p.retro_journal = opened
+    p.ask("x")
+    assert p.journaled == opened
+    assert [l["path"] for l in journal_lines(opened)] == ["README.md"]
+
+
 def test_the_skips_are_the_platform_s_fixed_lines():
     assert len(POSIX_ONLY) == 4 and len(WINDOWS_ONLY) == 4
     assert SKIPPED == (POSIX_ONLY if WINDOWS else WINDOWS_ONLY)

@@ -698,6 +698,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     writes = could_write(used)
     before = fence_before(run, used)
     used.retro_keep, used.retro_whole = retrofence.unheld(before)
+    opened = retrofence.open_journal(folder, run.workdir) if writes else None
+    used.retro_journal, used.journaled = opened, None
     tried = trace.Attempt()
     used.at(STEP, None)
     if hasattr(run, "read_auth"):
@@ -741,7 +743,10 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             "the retro's go failed" if why else
             "on_fallback: park holds the retro's changes" if held_back else
             retrofence.UNDONE if outcome != stops.DONE else ""),
-            tests=gate, explained=explained, record=record, folder=folder)
+            tests=gate, explained=explained, record=record, folder=folder,
+            journal=opened if getattr(used, "journaled", None) else None)
+        if opened is not None:
+            retrofence.close_journal(opened)
         if gate is not None and hasattr(trail, "gate_seconds"):
             trail.gate_seconds += gate.seconds
     if not why and not held_back:
@@ -927,7 +932,7 @@ def message(done, fenced=None):
 def handed_edits(fenced, went, sha, patch, run_id):
     """-> the handoff's lines for the retro's edits: each kept one with its
     why and gap, process notes first, the line that undoes them, then each
-    put back with its reason and where it went."""
+    put back or left with its reason and where it went."""
     out = []
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != retrofence.NOTE,
                                                 e["path"]))
@@ -944,8 +949,10 @@ def handed_edits(fenced, went, sha, patch, run_id):
     for e in fenced.entries:
         if e["gate"] == retrofence.KEPT:
             continue
-        out.append("- put back " + e["path"] + " (+" + str(e["added"]) + " -"
-                   + str(e["removed"]) + "): " + e["why"]
+        out.append(("- left " if e["gate"] == retrofence.LEFT
+                    else "- put back ") + e["path"] + " (+"
+                   + str(e["added"]) + " -" + str(e["removed"]) + "): "
+                   + e["why"]
                    + ("; " + went[e["path"]] if went.get(e["path"]) else ""))
     return out
 
@@ -979,7 +986,8 @@ def fall_back(store, record, fenced, done, run_id):
                 out[path] = "proposed in " + retrofence.PATCH
             continue
         if e["class"] in NO_TICKET or e["why"].startswith(
-                retrofence.SECRET) or e["why"] == retrofence.UNDONE:
+                retrofence.SECRET) or e["why"] in (retrofence.UNDONE,
+                                                   retrofence.NOT_JOURNALED):
             continue
         if path in filed:
             out[path] = "the FACTS block's ticket carries it"

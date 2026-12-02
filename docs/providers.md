@@ -870,10 +870,16 @@ its spelling stays inside), a target that is there and is no plain file, a
 folder, a link or a device (`not a file`), a file over 1 MiB (`over the
 cap`), a path git ignores, by `git check-ignore` with agentweft's own git
 start (`ignored`), and on Windows a name with a stream, `a.md:b` (`stream`).
-a git that cannot answer refuses the call as unread. the shipped retro is
-granted `read` only, so it gets no hook and none of this moves its call.
-the stub provider puts the retro's scripted writes to the same check, with
-the same arguments, before it writes them, and a refused one is not made.
+a git that cannot answer refuses the call as unread. the call is also handed
+`--journal runs/<run-id>/retro-journal`: for each path in the place it lets
+an edit tool write, the hook first keeps what the path held (its bytes and
+exec bits, or that it is absent) in that journal, the first write to a path
+only, and a journal that is not there or cannot take the copy refuses the
+write (`journal`). the retro's fence puts back from it (`guardrails.md`). the
+shipped retro is granted `read` only, so it gets no hook and none of this
+moves its call. the stub provider puts the retro's scripted writes to the
+same check, with the same arguments, before it writes them, and a refused
+one is not made.
 
 a `claude` step in a place with facts (`journal.md`, "what is known about a
 file") is also handed a PostToolUse hook on Read, Edit and Grep, beside the

@@ -64,15 +64,19 @@ class FakeProvider(Provider):
     step's gates look at it. a retro it has no list for is answered
     NOTHING_TO_KEEP, whatever else it would say. the retro's writes pass the
     check the cli's retro call is held by first (`cli_provider.retro_hook`),
-    so a write the cli would refuse is not made.
+    so a write the cli would refuse is not made, and one it lets through
+    has what the file held kept in the retro's journal first.
     """
 
     name = "fake"
     adapter = "stub"
-    # for the retro's call, the paths its fence could not hold and the repos
-    # of their own inside the place, as the cli is handed them
+    # for the retro's call, the paths its fence could not hold, the repos of
+    # their own inside the place and the journal folder, as the cli is
+    # handed them; `journaled` is the journal once the retro's call ran
     retro_keep = ()
     retro_whole = ()
+    retro_journal = None
+    journaled = None
 
     @classmethod
     def capabilities(cls):
@@ -108,6 +112,8 @@ class FakeProvider(Provider):
     def ask(self, prompt, timeout=None):
         scripted = self.scripted()
         retro = getattr(self.now, "step", None) == RETRO
+        if retro:
+            self.journaled = self.retro_journal
         if scripted is not None:
             text, writes = scripted
             if retro and writes:
@@ -115,7 +121,7 @@ class FakeProvider(Provider):
 
                 writes = write_into(self.where, writes, retro_hook(
                     self.where, self.denials, self.retro_keep,
-                    self.retro_whole))
+                    self.retro_whole, self.retro_journal))
             else:
                 write_into(self.where, writes)
             return Reply(text, writes=writes)

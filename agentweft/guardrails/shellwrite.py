@@ -63,10 +63,22 @@ ignored refuses the call as unread. for that call the runner also passes
 the paths its fence could not hold as `--keep`, and the repos of their own
 inside the place (a submodule, a nested repo) as `--keep-all`.
 
+handed `--journal <folder>` too, the hook keeps, for each path in the place
+it lets an edit tool write, what the path held before that write: one json
+line in the folder's journal (the path, `absent` or a file's exec bits and
+the sha of its bytes) and the bytes under `pre/`, by their sha. the first
+write to a path keeps its copy; a later one keeps nothing more. the runner
+opens the journal before the call, and a journal that is not there, or that
+cannot take the copy, refuses the write: a write with no copy kept could not
+be put back. the retro's fence puts back from this journal
+(`guardrails/retrofence.py`), and since it is on disk, a runner that dies
+during the retro leaves it to the next start.
+
 the module runs as a script, by path, in a process of its own, so nothing at
 its top level may import from the package.
 """
 import datetime
+import hashlib
 import json
 import os
 import posixpath
@@ -85,6 +97,9 @@ KEEP = "--keep"
 KEEP_ALL = "--keep-all"
 PLACE = "--place"
 RETRO = "--retro"
+JOURNAL = "--journal"
+JOURNAL_FILE = "journal.jsonl"
+PRE = "pre"
 SCRATCH = "tmp"
 # the biggest file the retro's fence keeps a copy of to put back
 HOLD_MAX = 1 << 20
@@ -147,6 +162,9 @@ IGNORED = ("refused: git ignores `{0}`, so the runner holds no copy of it and"
            " would list.")
 STREAM = ("refused: `{0}` names a stream of a file (the part after `:`), which"
           " no listing of the place shows. write the file by its own name.")
+NO_COPY = ("refused: the runner could not keep a copy of `{0}` before this"
+           " write ({1}), so a change to it could not be put back. say the"
+           " change it needs in your answer.")
 UNREAD = ("refused: the shell-write check could not read this call ({0}), so"
           " it is not let through. create or change files with the Write or"
           " Edit tool.")
@@ -642,9 +660,10 @@ def note(path, data, hit, more=None):
 def arguments(argv):
     """-> (the denials file or None, [the files no tool may write], [the
     place's spellings], [the paths no tool may write, nor anything under
-    them], whether this is the retro's call)."""
+    them], whether this is the retro's call, the journal folder or None)."""
     denials, kept, places, whole, retro = None, [], [], [], False
-    into = {KEEP: kept, PLACE: places, KEEP_ALL: whole}
+    journal = []
+    into = {KEEP: kept, PLACE: places, KEEP_ALL: whole, JOURNAL: journal}
     i = 0
     while i < len(argv):
         if argv[i] == RETRO:
@@ -658,7 +677,7 @@ def arguments(argv):
         if denials is None:
             denials = argv[i]
         i = i + 1
-    return denials, kept, places, whole, retro
+    return denials, kept, places, whole, retro, (journal or [None])[-1]
 
 
 DRIVE = re.compile(r"^[A-Za-z]:/")
@@ -877,10 +896,49 @@ def unholdable(data, places):
     return "", "", ""
 
 
+def journal(folder, data, places):
+    """keep, in the journal `folder` the runner opened, what the path an
+    edit tool call writes holds before the write: its bytes and exec bits,
+    or that it is absent. a path kept already keeps its first copy, and a
+    path outside every place is not kept. raises OSError or ValueError when
+    the journal is not there or cannot take the copy."""
+    given = data["tool_input"]
+    path = given.get("file_path") or given.get("notebook_path")
+    root, rel = within(as_written(path, data.get("cwd") or places[0]),
+                       places)
+    if not rel:
+        return
+    log = os.path.join(folder, JOURNAL_FILE)
+    with open(log, "r", encoding="utf-8") as f:
+        lines = [json.loads(l) for l in f.read().splitlines() if l.strip()]
+    case = (lambda p: p.casefold()) if PLATFORM == "win32" else (lambda p: p)
+    if any(isinstance(l, dict) and case(str(l.get("path"))) == case(rel)
+           for l in lines):
+        return
+    full = os.path.join(root, *rel.split("/"))
+    try:
+        st = os.lstat(full)
+    except (FileNotFoundError, NotADirectoryError):
+        entry = {"path": rel, "kind": "absent"}
+    else:
+        with open(full, "rb") as f:
+            held = f.read()
+        sha = hashlib.sha256(held).hexdigest()
+        blob = os.path.join(folder, PRE, sha)
+        if not os.path.isfile(blob):
+            os.makedirs(os.path.dirname(blob), exist_ok=True)
+            with open(blob, "wb") as f:
+                f.write(held)
+        entry = {"path": rel, "kind": "file", "sha256": sha,
+                 "mode": st.st_mode & 0o111 if os.name != "nt" else 0}
+    with open(log, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
 def decide(argv, raw):
     """-> (exit code, what to print on stderr) for one PreToolUse call. 0 lets
     it run, 2 refuses it."""
-    denials, kept, places, whole, retro = arguments(argv)
+    denials, kept, places, whole, retro, copies = arguments(argv)
     scratch = scratch_of(denials)
     more = None
     data = None
@@ -907,6 +965,16 @@ def decide(argv, raw):
                 hit, kind, said = unholdable(data, places)
                 if hit:
                     more = {"path": hit, "retro": kind}
+            if not hit and retro and places and copies:
+                try:
+                    journal(copies, data, places)
+                except (OSError, ValueError) as e:
+                    given = data["tool_input"]
+                    hit = given.get("file_path") or given.get(
+                        "notebook_path")
+                    more = {"path": hit, "retro": "journal"}
+                    said = NO_COPY.format(path_snippet(hit),
+                                          type(e).__name__)
         elif tool in TOOLS:
             command = data["tool_input"]["command"]
             if not isinstance(command, str):
