@@ -516,7 +516,11 @@ same way (`<the mark> is taken off as not shown broken: <why>`), where a
 mark the plan held parks.
 a lead the run cannot pay for leaves the finding in the handoff and the run
 goes on. an item that cites no spec line stays under "found beside the change"
-with no call.
+with no call. once the run has written product code, the lead's pass on a
+finding and the one pass it sends the test writer on are work the plan did
+not hold: their calls are counted apart from the call cap, so the flow's own
+steps after them still have the calls the cap left them (`guardrails.md`,
+the spend cap).
 
 the retro may not ticket a spec file: a change to one is the operator's. its
 nice-to-do (or doc edit) on a spec file whose evidence quotes one line of it

@@ -425,6 +425,7 @@ def go(leg):
 
     switched = False
     case_for = None
+    apart_for = None
     seen_head = (run.signoff or {}).get("head")
     stands = getattr(leg, "stands", None)
     if stands:
@@ -518,6 +519,7 @@ def go(leg):
             run.look()
             before[step] = snapshot.fingerprint(run.workdir, own=state.RUNS)
             lap.to("step")
+            spent = run.budget.calls
             if step == run.fan:
                 out = run_fanout(run, out)
             else:
@@ -528,6 +530,9 @@ def go(leg):
                     extra = "\n\nthe last run was " + str(seen) + \
                         ". only tell me what is different since then."
                 out = run.step(step, previous=out, extra=extra)
+            if step == apart_for:
+                run.budget.apart(run.budget.calls - spent)
+            apart_for = None
             lap.to("trail")
             run.gate_said.pop(step, None)
             step_dir = state.RUNS / run_id
@@ -865,8 +870,11 @@ def go(leg):
             found = findings(run, step, out) if honest else []
             if found:
                 run.lead_held = None
+                built, spent = bool(run.code_by), run.budget.calls
                 head, how, question = finding_pass(run, step, found, given,
                                                    run_id, step_dir)
+                if built:
+                    run.budget.apart(run.budget.calls - spent)
                 if head is not None:
                     lead_pass(trail, run, head, step, how != "park")
                 if how == "park":
@@ -900,6 +908,7 @@ def go(leg):
                     out = given.get(writer, EMPTY)
                     came_from = step
                     step = writer
+                    apart_for = writer if built else None
                     continue
 
             unproven = investigate.unrooted(step, out.output)

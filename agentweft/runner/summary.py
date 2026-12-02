@@ -31,7 +31,7 @@ from agentweft.guardrails.snapshot import TEST_PATH, is_test  # noqa: F401
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
-from agentweft.guardrails import skips, specfiles, testedits
+from agentweft.guardrails import budget, skips, specfiles, testedits
 
 from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
                ruling, stops, trace, verbs, wouldpass)
@@ -2307,6 +2307,10 @@ def would_stop(passes):
     return []
 
 
+APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.APART)
+                        + r"\)")
+
+
 def build(run_id, flow_name, task, passes, changes, decided, spend,
           stopped=None, needs=None, command=None, before=(), started=None,
           found="", order="", left=None, suite=(), chained=None,
@@ -2409,6 +2413,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append(tests_line(changes))
     if headline:
         out.append(headline)
+    creep = APART_SAID.search(spend or "")
+    if creep:
+        out.append("scope creep: " + budget.plural(int(creep.group(1)), "call")
+                   + " on " + budget.APART + ".")
 
     still = still_open(every, stopped)
     owed = rulings(changes, decided, spec_files, gates)

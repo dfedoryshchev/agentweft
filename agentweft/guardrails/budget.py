@@ -30,6 +30,8 @@ class OverBudget(Exception):
 REACHED = "reached"
 REACHING = "reaching"
 NEAR = 0.8
+FOUND = "what was found after the build"
+APART = FOUND + ", counted apart from the call cap"
 
 
 # rough, and deliberately so. i want an order of magnitude, not an invoice.
@@ -75,6 +77,7 @@ class Budget(object):
         # goes the provider turned away and counted at 0 tokens, such as the
         # account's limit: nothing was worked on, so they are not calls
         self.refused_calls = 0
+        self.apart_calls = 0
         # the run may end on a retro (`retro: true` or `conditional`), which
         # the steps leave a call for
         self.retro = False
@@ -125,7 +128,7 @@ class Budget(object):
 
     KEPT = ("calls", "by_provider", "counted", "counted_calls", "estimated",
             "estimated_calls", "unreported", "priced_calls", "unpriced",
-            "reported_calls", "refused_calls")
+            "reported_calls", "refused_calls", "apart_calls")
     MONEY = ("usd", "usd_estimated", "reported")
 
     def saved(self):
@@ -272,9 +275,24 @@ class Budget(object):
                        + " estimated")
         return ", ".join(why)
 
+    def apart(self, calls):
+        """count `calls` the run has already spent as spent apart from the
+        call cap: the finding route's own passes after the build, work the
+        plan did not hold. they stay among `calls`, priced and reported, and
+        the token cap reads them; never more than the run spent."""
+        with self.lock:
+            self.apart_calls = min(self.calls,
+                                   self.apart_calls + max(0, int(calls)))
+
+    @property
+    def capped_calls(self):
+        """what the call cap reads: every call but those counted apart."""
+        return self.calls - self.apart_calls
+
     def over(self):
-        if self.max_calls and self.calls > self.max_calls:
-            return "call cap: " + str(self.calls) + " > " + str(self.max_calls)
+        if self.max_calls and self.capped_calls > self.max_calls:
+            return ("call cap: " + str(self.capped_calls) + " > "
+                    + str(self.max_calls))
         if self.max_tokens and self.capped > self.max_tokens:
             return ("token cap: " + str(self.capped) + " > "
                     + str(self.max_tokens) + " (" + self.token_parts() + ")")
@@ -295,16 +313,23 @@ class Budget(object):
         a step does not start on the call `kept` leaves for the retro either;
         `retro` is the retro asking, which may spend it. tokens are only
         known once a step has answered, so the token cap gets a warning as
-        well, once `near` of it is spent.
+        well, once `near` of it is spent. the calls counted `apart` are not
+        the cap's.
         """
         keep = 0 if retro else self.kept()
         with self.lock:
-            if self.max_calls and self.calls + charge + keep > self.max_calls:
-                why = ("call cap: " + str(self.calls) + " of "
+            calls = self.capped_calls
+            if self.max_calls and calls + charge + keep > self.max_calls:
+                why = ("call cap: " + str(calls) + " of "
                        + str(self.max_calls) + " calls spent, and the next"
                        " step takes " + str(charge))
-                if self.calls + charge <= self.max_calls:
+                if calls + charge <= self.max_calls:
                     why = why + "; " + str(keep) + " is kept for the retro"
+                if self.apart_calls:
+                    why = (why + "; " + plural(self.apart_calls, "more call")
+                           + " " + ("was" if self.apart_calls == 1 else "were")
+                           + " spent on " + FOUND + ", counted apart from the"
+                           " cap")
                 return REACHED, why
             if not self.max_tokens:
                 return None
@@ -338,7 +363,9 @@ class Budget(object):
                    if self.refused_calls else "")
         if not self.calls:
             return "0 calls, " + refused + "0 tokens"
-        out = plural(self.calls, "call") + ", " + refused
+        out = plural(self.calls, "call") + (
+            " (" + str(self.apart_calls) + " on " + APART + ")"
+            if self.apart_calls else "") + ", " + refused
         estimate = "~" + str(self.estimated) + " tokens estimated"
         if self.counted_calls and self.estimated_calls:
             out = (out + self.metered() + ", " + self.split()

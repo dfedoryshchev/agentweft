@@ -44,6 +44,27 @@ only at the end. a run waiting on the cap
 holds its retro as any wait does; the leg that carries it on under a raised
 cap keeps the call again and spends it at its end.
 
+the finding route is not in the plan. once the run has written product
+code, a step's finding on a spec line goes to the lead, and a FIX sends the
+step that writes tests back for its sibling test (`writing-a-flow.md`): the
+lead's pass and that one pass of the test writer are work the plan did not
+hold. their calls are counted apart: they are among the run's calls,
+charged, priced and reported like any other, the token cap reads them, and
+the call cap does not, so the flow's own steps after them (its reviewers,
+then the retro) still have the calls the cap left them. the passes that
+follow the route are the flow's own and count as ever, so a route that sends
+the work round again still reaches the cap. the spend line says how many,
+the handoff's head carries them on a `scope creep:` line, and a cap reached
+after them says so in its why:
+
+    15 calls (2 on what was found after the build, counted apart from the call cap), ...
+    call cap: 12 of 13 calls spent, and the next step takes 1; 1 is kept for the retro; 2 more calls were spent on what was found after the build, counted apart from the cap
+
+a finding raised before the run has written product code is the plan's own
+work, and its calls count toward the cap. a resumed run carries the count
+on, and counts more apart once a step of its own leg has written product
+code.
+
 the cap is for the task, not for one go at it: a resumed run starts at what
 the run it picks up had spent, and one still at its cap is refused, so a budget
 park carries on only once the cap is raised. raise it for that resume with
