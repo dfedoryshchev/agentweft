@@ -44,8 +44,8 @@ def refused(hook, path, place):
     would before the tool ran."""
     from agentweft.guardrails import shellwrite
 
-    call = json.dumps({"session_id": None, "hook_event_name": "PreToolUse",
-                       "tool_name": "Write", "cwd": str(place),
+    call = json.dumps({"session_id": None, "tool_name": "Write",
+                       "cwd": str(place),
                        "tool_input": {"file_path": str(path)}})
     return shellwrite.decide(hook, call)[0] != 0
 

@@ -377,6 +377,8 @@ def look_only(monkeypatch):
                         classmethod(lambda cls: held))
     monkeypatch.setattr(fake_provider.FakeProvider, "command", "claude",
                         raising=False)
+    monkeypatch.setattr(fake_provider.FakeProvider, "hands_to",
+                        lambda self, command: command == "claude")
     calls = []
 
     def counted(name, real):

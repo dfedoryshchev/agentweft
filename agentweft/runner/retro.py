@@ -832,7 +832,7 @@ def could_write(used):
     able = used.capabilities()
     if not able.get("edits_files"):
         return False
-    held = able.get("grants") == "enforced" and cli_provider.is_claude(
+    held = able.get("grants") == "enforced" and used.hands_to(
         used.command or "")
     return not (held and cli_provider.looks_only(used.grant))
 
