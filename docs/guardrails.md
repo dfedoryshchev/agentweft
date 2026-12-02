@@ -53,7 +53,10 @@ charged, priced and reported like any other, the token cap reads them, and
 the call cap does not, so the flow's own steps after them (its reviewers,
 then the retro) still have the calls the cap left them. the passes that
 follow the route are the flow's own and count as ever, so a route that sends
-the work round again still reaches the cap. the spend line says how many,
+the work round again still reaches the cap. no more calls are counted apart
+than the cap itself: past that the route's calls are the cap's, so a route
+that keeps finding something new ends the run at twice its cap at most
+(`max_calls: 13` spends 26 at most). the spend line says how many,
 the handoff's head carries them on a `scope creep:` line, and a cap reached
 after them says so in its why:
 

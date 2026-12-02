@@ -279,10 +279,13 @@ class Budget(object):
         """count `calls` the run has already spent as spent apart from the
         call cap: the finding route's own passes after the build, work the
         plan did not hold. they stay among `calls`, priced and reported, and
-        the token cap reads them; never more than the run spent."""
+        the token cap reads them; never more than the run spent, nor more
+        than the call cap itself: past that they are the cap's, so a route
+        that keeps finding ends the run at twice its cap at most."""
         with self.lock:
-            self.apart_calls = min(self.calls,
-                                   self.apart_calls + max(0, int(calls)))
+            top = min(self.calls, self.max_calls) if self.max_calls \
+                else self.calls
+            self.apart_calls = min(top, self.apart_calls + max(0, int(calls)))
 
     @property
     def capped_calls(self):

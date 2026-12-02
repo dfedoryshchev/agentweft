@@ -198,6 +198,71 @@ def test_a_finding_after_the_build_leaves_the_flow_its_review_and_retro(
     assert "  build-feature  ok" in journal
 
 
+RULES = 12
+RULED = (ab.tl.SPEC + "".join("rule " + str(n) + " holds" + NL
+                              for n in range(4, 4 + RULES)))
+
+
+def at(n):
+    return "TASK.md:" + str(n) + ", at calc.py:2"
+
+
+def finds(n, said=ab.tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL):
+    return (said + NL + "HANDOFF" + NL + "DID:" + NL + "- wrote the sibling"
+            + NL + "ADJACENT:" + NL + "- rule " + str(n) + " broken, against "
+            + at(n) + NL + "  fixed: no" + NL + "  test: none" + NL
+            + "END HANDOFF" + NL)
+
+
+def marks(n):
+    return ("FIX 1: TASK.md:" + str(n) + " for add, which returns a minus b"
+            + NL + "spec: breaks TASK.md:" + str(n) + ', already at calc.py:2'
+            ' "return a - b"' + NL)
+
+
+def test_a_finding_route_that_keeps_finding_still_ends_at_twice_the_cap(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    rules = list(range(4, 4 + RULES))
+    answers = {"planner.md": [tl.PLAN] + [marks(n) for n in rules],
+               "tester.md": [tl.TESTER] + [finds(n) for n in rules[1:]]
+               + [tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL],
+               "worker.md": [tl.WORKER, tl.WORKER + "- calc.py: add fixed"
+                             + NL],
+               "reviewer.md": [found("- rule 4 broken, against " + at(4) + NL
+                                     + "  fixed: no" + NL + "  test: none"
+                                     + NL), tl.OK],
+               "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_mul.py", tl.TEST)]
+              + [("tests/test_mul.py", ab.with_sibling("add(2, 1) == 3"))
+                 for _ in rules],
+              "worker.md": [("calc.py", ab.BROKEN + ab.MUL),
+                            ("calc.py", ab.FIXED)]}
+    asked, _, code, folder, _ = tl.run_it(
+        tmp_path, monkeypatch, "build-feature", answers, writes,
+        start=[("TASK.md", RULED)])
+    spent = manifest.load(folder).spend
+    assert spent["calls"] <= 26, (spent, asked)
+    assert spent["apart_calls"] == 13, spent
+    assert code == stops.EXIT_STOP
+    why = (folder / "why.md").read_text(encoding="utf-8")
+    assert "cause      budget" in why
+    assert ("13 more calls were spent on what was found after the build,"
+            " counted apart from the cap") in why
+
+
+def test_no_more_calls_are_counted_apart_than_the_cap_itself():
+    b = capped()
+    charged(b, 20)
+    b.apart(18)
+    assert b.apart_calls == 13
+    assert Budget().apart_calls == 0
+    free = Budget()
+    charged(free, 20)
+    free.apart(18)
+    assert free.apart_calls == 18
+
+
 def test_the_flows_own_redos_still_stop_at_its_cap(tmp_path, monkeypatch):
     asked, _, code, folder, _ = the_capped_run(
         tmp_path, monkeypatch,
