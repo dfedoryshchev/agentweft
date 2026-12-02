@@ -754,6 +754,14 @@ is written; a refused one is not written and its reason is kept:
 
 ### what the retro changes in the tree
 
+the fence stands only when the retro's call could write: its provider
+edits files and is not the cli holding it to a grant that names no tool
+that writes. the retro's own grant is `read`, so on the cli the fence
+does not stand: nothing is read before or after the go, nothing is put back
+and no line is written, and a file someone else changes while the retro
+runs stays as they left it. the scripted provider the tests use, and a
+command that is not `claude`, hold no grant, so the fence stands for them.
+
 the cli can take a tool away but cannot hold an edit to a path, so the
 runner reads the retro's changes off the files' bytes
 (`guardrails/retrofence.py`): before the retro's go it keeps the bytes of

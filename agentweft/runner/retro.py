@@ -14,10 +14,10 @@ the role (`roles/library/retro.md`) is handed this run's facts; the skill
 (`skills/retro/`) is the procedure. the FACTS block is the one part the
 runner acts on (`runner/upkeep.py`): it writes each fact and ticket that
 holds against the record into facts/ and proposes the rest; the runner
-changes no other file of the tree for it. what the retro's go itself left
-changed in the tree is read off the files' bytes and held to a fence
-(`guardrails/retrofence.py`): a doc or a process note stays, anything else
-is put back as it was before the go. none of it
+changes no other file of the tree for it. when the retro's call could
+write, what its go left changed in the tree is read off the files' bytes
+and held to a fence (`guardrails/retrofence.py`): a doc or a process note
+stays, anything else is put back as it was before the go. none of it
 is staged: under `commits: wip` or `squash`, on a run
 whose steps all passed, it is one commit of its own, `retro: ...`, after
 the task's. a retro that fails is its own line in steps.jsonl, never a
@@ -694,9 +694,9 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                         evidence(run, trail, earlier, looked),
                         duplicates.lines(store.alike)),
                   record=view(folder))
-    before = retrofence.keep(run.workdir, own=state.RUNS,
-                             start=getattr(run, "start", None))
     used = run.by_step.get(STEP, run.provider)
+    writes = could_write(used)
+    before = fence_before(run, used)
     tried = trace.Attempt()
     used.at(STEP, None)
     if hasattr(run, "read_auth"):
@@ -727,18 +727,20 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     done = Maintained()
     held_back = HELD_BACK if not why and parks_on_fallback(
         getattr(run, "fm", None)) and trace.fallback([tried]) else None
-    try:
-        gate, explained, record = test_gate(run, said), upkeep.edits_of(
-            said), record_of(run, trail, earlier)
-        broke = ""
-    except Exception as e:
-        gate = explained = record = None
-        broke = retrofence.FAULT + type(e).__name__ + ": " + str(e)
-    fenced = retrofence.hold(before, refuse=broke or (
-        "the retro's go failed" if why else
-        "on_fallback: park holds the retro's changes" if held_back else
-        retrofence.UNDONE if outcome != stops.DONE else ""),
-        tests=gate, explained=explained, record=record)
+    fenced = retrofence.Fenced()
+    if writes:
+        try:
+            gate, explained, record = test_gate(run, said), upkeep.edits_of(
+                said), record_of(run, trail, earlier)
+            broke = ""
+        except Exception as e:
+            gate = explained = record = None
+            broke = retrofence.FAULT + type(e).__name__ + ": " + str(e)
+        fenced = retrofence.hold(before, refuse=broke or (
+            "the retro's go failed" if why else
+            "on_fallback: park holds the retro's changes" if held_back else
+            retrofence.UNDONE if outcome != stops.DONE else ""),
+            tests=gate, explained=explained, record=record)
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
@@ -816,6 +818,30 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                 f.write("\n" + CRITICAL_HEAD + "\n\n" + "\n".join(led) + "\n")
     if not why:
         print("retro: " + str(folder / FILE))
+
+
+def could_write(used):
+    """-> whether the retro's call on `used` could change a file of the
+    place: a provider that edits files, unless the cli holds it to a grant
+    that names no tool that writes."""
+    from agentweft.providers import cli_provider
+
+    able = used.capabilities()
+    if not able.get("edits_files"):
+        return False
+    held = able.get("grants") == "enforced" and cli_provider.is_claude(
+        used.command or "")
+    return not (held and cli_provider.looks_only(used.grant))
+
+
+def fence_before(run, used):
+    """-> the fence's Before of the place for the retro's call on `used`,
+    None when that call could not write (nothing is read) or the place
+    cannot be read."""
+    if not could_write(used):
+        return None
+    return retrofence.keep(run.workdir, own=state.RUNS,
+                           start=getattr(run, "start", None))
 
 
 def test_gate(run, said):

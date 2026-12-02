@@ -2,9 +2,12 @@
 and held to a fence: a doc or a process note stays, anything else is put
 back as it was before the go, a new file removed."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import retrofence, snapshot
@@ -360,6 +363,112 @@ def test_a_fault_reading_the_run_for_the_fence_puts_the_edit_back(
     [entry] = last_line()["facts"]["edits"]
     assert entry["gate"] == "restored"
     assert entry["why"].startswith(retrofence.FAULT)
+
+
+def look_only(monkeypatch):
+    """the scripted provider made to hold its grant as the cli does, so the
+    retro's grant `read` gives its call no tool that writes; -> the calls
+    the fence's keep and hold took."""
+    from agentweft.providers import fake_provider
+
+    held = dict(fake_provider.FakeProvider.capabilities(), grants="enforced")
+    monkeypatch.setattr(fake_provider.FakeProvider, "capabilities",
+                        classmethod(lambda cls: held))
+    monkeypatch.setattr(fake_provider.FakeProvider, "command", "claude",
+                        raising=False)
+    calls = []
+
+    def counted(name, real):
+        def call(*args, **kwargs):
+            calls.append(name)
+            return real(*args, **kwargs)
+        return call
+    for name in ("keep", "hold"):
+        monkeypatch.setattr(retrofence, name,
+                            counted(name, getattr(retrofence, name)))
+    return calls
+
+
+def test_a_look_only_retro_leaves_what_another_writer_changed_as_found(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+    calls = look_only(monkeypatch)
+    theirs = recorded("logcount/cli.py") + "# the operator's" + NL
+    assert the_run(tmp_path, monkeypatch, place, {
+        "logcount/cli.py": theirs, "README.md": fixed_readme()}) \
+        == stops.EXIT_OK
+    assert (place / "logcount" / "cli.py").read_text(encoding="utf-8") \
+        == theirs
+    assert (place / "README.md").read_text(encoding="utf-8") \
+        == fixed_readme()
+    assert "edits" not in (last_line().get("facts") or {})
+    assert retro.EDITS_HEAD not in retro_page()
+    assert calls == []
+    assert not (folders()[-1] / retrofence.PATCH).exists()
+
+
+def test_a_look_only_retro_on_an_unfinished_run_touches_nothing(
+        tmp_path, monkeypatch):
+    from test_commit_modes import COUNT, COUNT_SAID, TESTER, a_place
+
+    place = a_place(tmp_path / "repo")
+    (place / "README.md").write_text("# report" + NL, encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "docs")
+    calls = look_only(monkeypatch)
+    code = run_build(tmp_path, monkeypatch, place,
+                     TESTER + WORKER + "retro: true" + NL, {
+                         "tester.md": ({"tests/test_count.py": COUNT},
+                                       COUNT_SAID),
+                         "worker.md": ({}, ""),
+                         "retro.md": ({"README.md": "# report, theirs" + NL},
+                                      NOTHING)})
+    assert code != stops.EXIT_OK
+    assert (place / "README.md").read_text(encoding="utf-8") \
+        == "# report, theirs" + NL
+    assert "edits" not in (last_line().get("facts") or {})
+    assert calls == []
+
+
+def test_the_fence_stands_only_for_a_call_that_could_write(tmp_path):
+    from agentweft.flow.spec import SPEC_GRANT
+    from agentweft.providers import base
+
+    def made(config, grant):
+        return base.build(config, where=str(tmp_path), grant=grant,
+                          connectors={})
+
+    claude = {"provider": "cli", "command": "claude"}
+    other = {"provider": "cli", "command": "my-agent"}
+    fake = {"provider": "fake"}
+    assert [retro.could_write(made(c, g)) for c, g in [
+        (claude, retro.GRANT), (claude, ["read", "grep"]),
+        (claude, SPEC_GRANT), (claude, None), (other, retro.GRANT),
+        (fake, retro.GRANT), (fake, None)]] == [
+        False, False, True, True, True, True, True]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a POSIX pipe")
+def test_a_look_only_retro_never_opens_a_pipe_in_a_place_outside_git(
+        tmp_path):
+    import threading
+    import types
+    from agentweft.providers import base
+
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    put_all(loose, {"NOTES.md": "a" + NL})
+    os.mkfifo(str(loose / "pipe"))
+    used = base.build({"provider": "cli", "command": "claude"},
+                      where=str(loose), grant=retro.GRANT, connectors={})
+    run = types.SimpleNamespace(workdir=loose, start=None)
+    got = []
+    reader = threading.Thread(target=lambda: got.append(
+        retro.fence_before(run, used)), daemon=True)
+    reader.start()
+    reader.join(20)
+    assert not reader.is_alive()
+    assert got == [None]
 
 
 def test_a_file_in_a_folder_is_named_with_slashes_and_put_back_exactly(
