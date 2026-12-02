@@ -86,6 +86,7 @@ NO_GAP = "not said"
 UNDONE = ("the run did not finish, so the tree is not the retro's to edit:"
           " a later leg rewrites what a doc or test would describe")
 PATCH = "retro.patch"
+SECRET = "it adds what looks like a secret: "
 NOT_KEPT = ("the tree could not be read before the retro's go, so what it"
             " changed is not held")
 
@@ -300,6 +301,27 @@ class Fenced(object):
                 out.append("- put back " + e["path"] + size + ": "
                            + e["why"])
         return out + list(self.dropped)
+
+
+def ticket_fields(fenced, rel, because):
+    """-> the `edit:` fields (now, after, because) of the nice-to-do an edit
+    put back would have been: its first changed line as it was and as the
+    retro left it; for lines only added, the line before them and that line
+    with the first of them. no now when there is no such line."""
+    out = {"because": because}
+    was, has = fenced.was.get(rel), fenced.has.get(rel)
+    moved = first_change(was, has) if was is not None else None
+    if moved is None:
+        return out
+    n, old, new = moved
+    if old.strip():
+        out.update(now=old.strip(), after=new.strip())
+        return out
+    then = text_of(was)
+    prev = then[n - 2].strip() if n >= 2 else ""
+    if prev:
+        out.update(now=prev, after=(prev + " " + new.strip()).strip())
+    return out
 
 
 def hunks(name, was, has):
@@ -661,7 +683,7 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
         elif not why:
             secret = factsguard.secret_in("\n".join(added_lines(was, has)))
             if secret:
-                why = "it adds what looks like a secret: " + secret
+                why = SECRET + secret
         if why:
             restore(fenced, before, entry, why)
     if explained is not None:

@@ -729,11 +729,14 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         getattr(run, "fm", None)) and trace.fallback([tried]) else None
     fenced = retrofence.hold(before, refuse=(
         "the retro's go failed" if why else
-        "on_fallback: park holds the retro's changes" if held_back else ""),
+        "on_fallback: park holds the retro's changes" if held_back else
+        retrofence.UNDONE if outcome != stops.DONE else ""),
         tests=test_gate(run, said), explained=upkeep.edits_of(said),
         record=record_of(run, trail, earlier))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
+    went = fall_back(store, record_of(run, trail, earlier), fenced, done,
+                     run_id) if not why and not held_back else {}
     for item in fenced.stale:
         if all(item["at"] != s["at"] for s in done.stale):
             done.stale.append(item)
@@ -747,7 +750,10 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     run.ticketed = [s for id in done.tickets
                     for s in getattr(store.held(id), "scopes", None) or []]
     files = upkeep.files_changed(done, store.touched[touched:], store.root)
-    kept = committed(run, [p for p, _ in files], done) if files else None
+    edits = [e["path"] for e in fenced.kept()]
+    kept = committed(run, [p for p, _ in files] + edits, done, fenced) \
+        if files or edits else None
+    patch = retrofence.write_out(fenced, before, folder)
     entry = trail.open(STEP, [tried], used, None, output=said or None)
     entry.police = seen
     entry.held = held_back
@@ -783,9 +789,11 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     for line in edited:
         print("retro edits: " + line[2:])
     changes = []
-    if files:
-        changes = ([upkeep.COMMITTED if kept[0] else upkeep.CHANGES, ""]
-                   + ([kept[1]] if kept[1] else [])
+    if files or fenced.entries:
+        changes = ([upkeep.COMMITTED if kept and kept[0] else upkeep.CHANGES,
+                    ""] + ([kept[1]] if kept and kept[1] else [])
+                   + handed_edits(fenced, went, kept[0] if kept else None,
+                                  patch, run_id)
                    + [line for _, line in files])
         for line in changes[2:]:
             print("retro changed: " + line[2:])
@@ -832,12 +840,12 @@ def defect_of(said):
     return ""
 
 
-def committed(run, paths, done):
+def committed(run, paths, done, fenced=None):
     """-> (the sha of the retro's own commit or None, a line on it or "").
     under `commits: none` nothing is committed. otherwise the retro's files
-    are one commit after the task's, made only once every step has passed:
-    a run that stops short goes on in a leg whose step commits would come
-    after it."""
+    and the edits the fence kept are one commit after the task's, made only
+    once every step has passed: a run that stops short goes on in a leg
+    whose step commits would come after it."""
     from . import commits
 
     who = getattr(run, "committer", None)
@@ -847,27 +855,110 @@ def committed(run, paths, done):
         return None, ("- not committed: the run stopped before every step"
                       " passed, and the leg that carries it on commits after"
                       " it; left unstaged")
+    subject = message(done, fenced)
+    body = "\n".join(e["path"] + ": " + (e.get("because") or "no why given")
+                     + " (gap: " + (e.get("gap") or retrofence.NO_GAP) + ")"
+                     for e in (fenced.kept() if fenced is not None else []))
     try:
         sha = who.retro([(Path(store_root(run)) / p) for p in paths],
-                        message(done))
+                        subject + ("\n\n" + body if body else ""))
     except ValueError as e:
         return None, "- not committed: " + str(e) + "; left unstaged"
     if not sha:
         return None, ""
-    return sha, ("- " + sha[:12] + " " + message(done) + ", on "
-                 + str(who.branch))
+    return sha, ("- " + sha[:12] + " " + subject + ", on " + str(who.branch))
 
 
 def store_root(run):
     return getattr(getattr(run, "facts", None), "root", None) or run.workdir
 
 
-def message(done):
-    """-> the retro commit's subject: what it kept current."""
+def message(done, fenced=None):
+    """-> the retro commit's subject: what it kept current, the files the
+    retro edited named first."""
     n = len(done.written) + len(done.changed) + len(done.counted)
-    said = str(n) + " fact" + ("" if n == 1 else "s") if n \
-        else "the facts' proposals"
+    names = [e["path"] for e in fenced.kept()] if fenced is not None else []
+    if not names:
+        said = str(n) + " fact" + ("" if n == 1 else "s") if n \
+            else "the facts' proposals"
+        return "retro: kept " + said + " current"
+    if n:
+        names.append(str(n) + " fact" + ("" if n == 1 else "s"))
+    said = names[0] if len(names) == 1 else \
+        ", ".join(names[:-1]) + " and " + names[-1]
     return "retro: kept " + said + " current"
+
+
+def handed_edits(fenced, went, sha, patch, run_id):
+    """-> the handoff's lines for the retro's edits: each kept one with its
+    why and gap, process notes first, the line that undoes them, then each
+    put back with its reason and where it went."""
+    out = []
+    kept = sorted(fenced.kept(), key=lambda e: (e["class"] != retrofence.NOTE,
+                                                e["path"]))
+    for e in kept:
+        out.append("- " + e["path"] + " (+" + str(e["added"]) + " -"
+                   + str(e["removed"]) + "): "
+                   + (e.get("because") or "no why given") + "; gap: "
+                   + (e.get("gap") or retrofence.NO_GAP))
+    if kept and sha:
+        out.append("- undo: git revert " + sha[:12])
+    elif kept and patch is not None:
+        out.append("- undo: git apply -R runs/" + run_id + "/"
+                   + retrofence.PATCH)
+    for e in fenced.entries:
+        if e["gate"] == retrofence.KEPT:
+            continue
+        out.append("- put back " + e["path"] + " (+" + str(e["added"]) + " -"
+                   + str(e["removed"]) + "): " + e["why"]
+                   + ("; " + went[e["path"]] if went.get(e["path"]) else ""))
+    return out
+
+
+# what the fence puts back that no ticket may carry: the store's walls, a
+# file that is the person's, and an edit that held a secret
+NO_TICKET = (retrofence.REFUSED, retrofence.DIRTY, retrofence.NO_START)
+
+
+def fall_back(store, record, fenced, done, run_id):
+    """-> {path: where the edit went} for each edit the fence put back: the
+    nice-to-do today's retro would have written for it, from its first
+    changed line (`upkeep.edit`), or the line in facts/PROPOSED.md; a spec
+    line is asked on the head; an instruction file's text is proposed in
+    retro.patch. one the FACTS block already ticketed is left to that
+    ticket."""
+    out = {}
+    if store.off:
+        return out
+    filed = set(s for id in done.tickets
+                for s in getattr(store.held(id), "scopes", None) or [])
+    for e in fenced.entries:
+        path = e["path"]
+        if e["gate"] == retrofence.KEPT:
+            continue
+        if e["class"] == retrofence.SPEC:
+            out[path] = "asked on the head"
+            continue
+        if e["class"] == retrofence.INSTRUCTION:
+            if path in fenced.proposed:
+                out[path] = "proposed in " + retrofence.PATCH
+            continue
+        if e["class"] in NO_TICKET or e["why"].startswith(
+                retrofence.SECRET) or e["why"] == retrofence.UNDONE:
+            continue
+        if path in filed:
+            out[path] = "the FACTS block's ticket carries it"
+            continue
+        fields = retrofence.ticket_fields(fenced, path, e.get("because")
+                                          or e["why"])
+        before = list(done.tickets)
+        done.present = True
+        upkeep.edit(store, record, path, fields, done,
+                    "change put back to " + path, run_id)
+        new = [i for i in done.tickets if i not in before]
+        out[path] = ("ticket " + new[0]) if new else (
+            "not a ticket: " + done.refused[-1][1] if done.refused else "")
+    return out
 
 
 FAILED_CALL = "the call failed"

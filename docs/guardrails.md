@@ -795,6 +795,31 @@ the path is read as a scope is (`\` as `/`, no leading `./`). a kept edit's
 line in retro.md carries its why and gap, and its entry in `edits` its why
 (`because`) and gap.
 
+only a run whose outcome is `done` keeps an edit: on any other, every
+change is put back, since a later leg rewrites what a doc or test would
+describe. what is kept is presented by the run's commit mode. under
+`commits: wip` or `squash` it is in the one `retro:` commit after the
+task's (after the squash), beside the store files, its subject naming the
+edited files first (`retro: kept README.md and 2 facts current`) and its
+body one line per edit, `<file>: <why> (gap: <gap>)`; `git revert <sha>`
+undoes it. under `commits: none` the edits stay in the work tree, never
+staged, and the run folder keeps `retro.patch`, one diff from the bytes
+before the retro's go to the bytes it left, kept edits only, paths from the
+top of the repo, so `git apply -R runs/<id>/retro.patch` undoes the retro
+and leaves the task's own changes, in the same file too; an instruction
+file's text heads it as `# ` lines, proposed, never applied. beside it
+`retro-edits.json` holds one entry per changed path: path, class, sha256
+before and after, lines added and removed, why, gap and evidence, kept or
+restored with the reason. a leg that carries the run on reads the kept ones
+there as the runner's, so no step after is charged with them. the handoff
+lists the kept edits under the retro's changes, notes first, with the undo
+line, then each edit put back and where it went: the nice-to-do it became
+(from its first changed line, the ticket an `edit:` item makes, or its
+refusal in facts/PROPOSED.md), the FACTS block's own ticket on the file,
+the head's question for a spec line, or the proposal in retro.patch. an
+edit put back for the store's walls, the person's dirty file, a place with
+no start commit, a secret or an unfinished run becomes nothing more.
+
 the test gate. a test file the retro changed is put back when it is a file
 the run started with and the change touches a test it started with (a
 start test is the person's; a non-python one the run started with is put

@@ -62,6 +62,8 @@ from agentweft.guardrails import snapshot
 from agentweft.orchestrate import facts
 
 FILE = "facts.json"
+# the retro's own edits, one entry per path its go changed
+EDITS_FILE = "retro-edits.json"
 # new facts one run may write; more is a trail nobody reads
 CAP = 3
 EVIDENCE = re.compile(r"\bevidence:\s*(.*)$", re.S)
@@ -1393,18 +1395,29 @@ def store_files(root):
 
 def applied_in(folders):
     """-> {path from the place: sha256} of every file outside facts/ the
-    runner changed for a retro in the run folders `folders`, the last write
-    of each: a step after it that leaves those bytes changed nothing."""
+    runner changed for a retro in the run folders `folders`, and of every
+    edit the retro made there that the fence kept (`EDITS_FILE`), the last
+    write of each: a step after it that leaves those bytes changed
+    nothing."""
     out = {}
     for folder in folders:
         try:
             data = json.loads((Path(folder) / FILE).read_text(
                 encoding="utf-8"))
         except (OSError, ValueError):
-            continue
+            data = None
         for w in (data.get("applied") or []) if isinstance(data, dict) \
                 else []:
             if isinstance(w, dict) and w.get("path") and w.get("sha256"):
+                out[w["path"]] = w["sha256"]
+        try:
+            edits = json.loads((Path(folder) / EDITS_FILE).read_text(
+                encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        for w in edits if isinstance(edits, list) else []:
+            if isinstance(w, dict) and w.get("gate") == "kept" \
+                    and w.get("path") and w.get("sha256"):
                 out[w["path"]] = w["sha256"]
     return out
 
