@@ -25,7 +25,7 @@ COUNT = {"type": "integer", "minimum": 0}
 
 SCHEMA = {
     "$schema": DRAFT,
-    "$id": "https://agentweft.dev/schemas/connectors-1.json",
+    "$id": "urn:agentweft:connectors:1",
     "title": "agentweft connectors file",
     "type": "object",
     "x-unknown": "is not a key of the connectors file",

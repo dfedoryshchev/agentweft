@@ -264,6 +264,10 @@ def rules(block):
     url = point.get("base_url")
     if endpoint in ("gateway", "local") and not url:
         bad.append("endpoint: kind " + endpoint + " needs base_url")
+    elif endpoint in ("gateway", "local") and kind != LOGIN and \
+            not endpoint_host(adapter, point):
+        bad.append("endpoint: base_url names no host it can be read for: "
+                   + repr(url))
     if endpoint in ("anthropic", "bedrock") and url:
         bad.append("endpoint: kind " + endpoint + " takes no base_url")
     if endpoint == "bedrock" and not point.get("region"):
@@ -297,6 +301,14 @@ def rules(block):
         host = endpoint_host(adapter, point)
         if not egress.allowed(credential, host):
             bad.append(egress.refusal(credential, host, ""))
+        elif endpoint != "anthropic":
+            # a base_url naming a first-party host is still text the cli's
+            # url parser may read as another host; the adapter's own url is
+            # not
+            bad.append("auth: a login goes only to " + adapter + "'s own"
+                       " hosts (" + ", ".join(egress.first_party(adapter))
+                       + "), through endpoint kind anthropic, never a"
+                       " base_url: write `endpoint: {kind: anthropic}`")
     return bad
 
 
@@ -466,8 +478,9 @@ def command_refused(p):
         return ""
     who = p.connector or p.name
     if not p.hands_to(command):
-        return (who + " hands its key to " + str(p.binary) + " only, never to "
-                + command) if p.auth == KEY else ""
+        what = {KEY: "key", LOGIN: "login"}.get(p.auth, "credential")
+        return (who + " hands its " + what + " to " + str(p.binary)
+                + " only, never to " + command)
     path = started(p)
     if path is None:
         return ""

@@ -93,6 +93,51 @@ def test_a_login_on_a_third_party_endpoint_is_refused_at_load(tmp_path,
         " declare `auth: {kind: key, scheme: bearer, file: <full path>}`")
 
 
+@pytest.mark.parametrize("url", [
+    # the cli's url parser reads a backslash as a path's start, so this goes
+    # to evil.example while urlsplit names api.anthropic.com
+    "https://evil.example\\@api.anthropic.com",
+    "http://api.anthropic.com",
+    "https://api.anthropic.com",
+])
+def test_a_login_goes_only_through_the_adapter_s_own_endpoint(
+        tmp_path, monkeypatch, url):
+    operator(tmp_path, monkeypatch, {"gw": {
+        "adapter": "claude-cli",
+        "endpoint": {"kind": "gateway", "base_url": url},
+        "auth": {"kind": "login"}}})
+    with pytest.raises(ValueError) as e:
+        providers.build("gw")
+    assert "auth: a login goes only to claude-cli's own hosts" in str(e.value)
+
+
+@pytest.mark.parametrize("url", ["https://evil.example\\@gw.example",
+                                 "https://gw.example\t/x", "https:// gw.example"])
+def test_a_base_url_two_parsers_could_read_apart_names_no_host(
+        tmp_path, monkeypatch, url):
+    assert egress.host_of(url) == ""
+    operator(tmp_path, monkeypatch, {"gw": {
+        "adapter": "claude-cli",
+        "endpoint": {"kind": "gateway", "base_url": url},
+        "auth": {"kind": "key", "scheme": "bearer",
+                 "file": key_file(tmp_path)}}})
+    with pytest.raises(ValueError) as e:
+        providers.build("gw")
+    assert "endpoint: base_url names no host" in str(e.value)
+
+
+def test_a_login_is_handed_to_the_adapter_s_own_program_only(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "decoy-oauth-0000000000")
+    p = providers.build({"provider": "claude-sub", "command": "sometool",
+                         "env": ["CLAUDE_CODE_OAUTH_TOKEN"]},
+                        where=tmp_path / "place")
+    assert p.refuses() == ("claude-sub hands its login to claude only, never"
+                           " to sometool")
+    with pytest.raises(connectors.NoKey):
+        p.child_env()
+
+
 def child(p):
     return p.child_env()
 

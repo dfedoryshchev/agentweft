@@ -159,7 +159,7 @@ def test_every_connector_s_cli_scrubs_its_own_children(child_env, tmp_path,
     assert child_env(connector="mine")[SCRUB] == "set"
     assert child_env(connector="sub", auth="login")[SCRUB] == "set"
     assert SCRUB not in child_env()
-    assert SCRUB not in child_env(command="sometool", connector="mine")
+    assert SCRUB not in child_env(command="sometool")
     monkeypatch.setenv(SCRUB, "decoy-held")
     assert child_env(connector="mine")[SCRUB] == "decoy-held"
     assert child_env(connector="keyed", auth="key",

@@ -222,8 +222,11 @@ login lives and never by a secret (`cloud: aws` is the one cloud built):
 where a credential may go is decided in one place (`providers/egress.py`),
 asked once a call by every adapter: a `login` goes only to the adapter's own
 first-party host (`api.anthropic.com`), and no key or kind widens that, so a
-connector with a login on any other endpoint is refused when the file is
-read; a `key` goes only to the host of the connector that declares it; a
+connector with a login on any endpoint but `{kind: anthropic}` is refused
+when the file is read, a `base_url` naming that host included; a login, key
+or cloud chain is handed to `claude` only, never to another `command:`. a
+`base_url` holding a backslash, a space or a control character names no host
+and is refused. a `key` goes only to the host of the connector that declares it; a
 `cloud-chain` only to its cloud's endpoint for the declared region
 (`bedrock-runtime.<region>.amazonaws.com`); `none` carries nothing. an http
 call never follows a redirect with the credential on it. `models` maps the tier words `light`,
@@ -231,7 +234,8 @@ call never follows a redirect with the credential on it. `models` maps the tier 
 effort; until a flow asks by those words, a step's `low`, `mid` and `high`
 read `light`, `standard` and `strong`. a step that asks a tier its connector
 does not map is refused, never sent to another; a model a step names by id
-wins over the map. on a built-in's name your file may set only `models`.
+wins over the map. on a built-in's name your file may set only `models` and
+`binary`.
 `select: default` names the connector a flow that names none runs on (the
 first, when it is a list); with none named such a flow runs as it always did,
 under `inherit` (below).

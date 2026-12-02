@@ -20,7 +20,14 @@ CLOUD_HOSTS = {"aws": "bedrock-runtime.{region}.amazonaws.com"}
 
 
 def host_of(url):
-    """-> the lower-case host of `url`, "" when it names none."""
+    """-> the lower-case host of `url`, "" when it names none or holds a
+    character another url parser reads otherwise."""
+    # urlsplit takes the host after a backslash's `@`, where the cli's url
+    # parser starts the path at the backslash; no host needs a space or a
+    # control character, so those go with it
+    if not isinstance(url, str) or "\\" in url or any(
+            c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        return ""
     try:
         return (urlsplit(url).hostname or "").lower()
     except ValueError:
