@@ -80,6 +80,16 @@ CONVENTION = "convention"
 HOSTED = (CONVENTION, GATE_ISSUE)
 # what a fact kept without its refused check says of it
 UNCHECKED = "unchecked"
+# the kinds an anchor holds: an account of one place, which the heal marks
+# stale when its lines move
+ANCHOR_HELD = ("why", "decision")
+HELD_KINDS = ANCHOR_HELD + ("convention",)
+TAUTOLOGY = "tautology"
+NO_WORKING_CHECK = ("no check that holds on the tree and finds more than its"
+                    " own line stands behind this convention")
+NOTHING_HOLDS = ("nothing a program can re-read holds it: no anchor, no check"
+                 " that holds, and no ruling stamp or gate exit for a"
+                 " decision")
 REFUSED_CHECK = "its check was refused: "
 PIPED = "the check holds a pipe character, which no taught format carries"
 # a refused check's reason as stored when it names a path on the machine: the
@@ -911,12 +921,13 @@ class Store(object):
         if said and self.anchor_for(said) is None:
             return "the anchor " + said.split()[0] + " is not lines of the file"
         said = "" if getattr(p, "exempt", "") else p.get("check").strip()
+        anchor = p.get("anchor").strip()
+        p.dropped = ""
         if said:
             why, form = self.check_refusal(said, scopes)
             if not why and "|" in said:
                 why, form = "check holds a |, which no taught format carries", \
                     PIPED
-            anchor = p.get("anchor").strip()
             hit = "" if why else facts.anchored_hit(
                 self.root, said, anchor or evidence_lines(p.get("source")))
             if hit:
@@ -926,12 +937,18 @@ class Store(object):
                               " text, not the claim")
             if why and (not form or every_of(p)):
                 return why
-            if why:
+            if why and kind in ANCHOR_HELD and anchor:
+                p.dropped, said = TAUTOLOGY if hit else (
+                    ON_MACHINE if machine_path(form) else form), ""
+            elif why and kind == "decision" and held_by_record(p):
+                p.unheld, said = True, ""
+            elif why:
                 p.unchecked, said = ON_MACHINE if machine_path(form) \
                     else form, ""
         why = every_refusal(p, said)
         if why:
             return why
+        p.unheld_by = unheld(p, said, anchor)
         old = p.get("supersedes").strip()
         if old and not [f for f in self.read() if f.id == old
                         and f.status in (facts.LIVE, facts.STALE)]:
@@ -1185,9 +1202,10 @@ class Store(object):
             fact.fields.append(("anchor", str(self.anchor_for(said))))
         unchecked = getattr(p, "unchecked", "")
         exempt = getattr(p, "exempt", "") if p.get("check").strip() else ""
+        dropped = getattr(p, "dropped", "") or getattr(p, "unheld", False)
         for key in ("check", "supersedes"):
-            if p.get(key).strip() and not (key == "check"
-                                           and (unchecked or exempt)):
+            if p.get(key).strip() and not (key == "check" and (
+                    unchecked or exempt or dropped)):
                 fact.fields.append((key, p.get(key).strip()))
         if exempt:
             fact.fields.append((UNCHECKED, exempt))
@@ -1434,6 +1452,36 @@ def every_of(p):
     if not found:
         return ""
     return min(found, key=lambda m: m.start()).group(0).split()[0].lower()
+
+
+def anchor_held(fact):
+    """whether a stored fact is a why or decision its anchor holds, with
+    the line of a check refused for its form: the anchor is its holder."""
+    return fact.kind in ANCHOR_HELD and bool(fact.get("anchor")) \
+        and fact.get(UNCHECKED).startswith(REFUSED_CHECK)
+
+
+def held_by_record(p):
+    """whether a fact's evidence is a ruling stamp or a gate's exit code:
+    something the run's record holds, not a line of the tree."""
+    m = EVIDENCE.search(p.get("source") or "")
+    said = m.group(1).strip() if m else ""
+    return bool(STAMPED.match(said) or RAN.match(said))
+
+
+def unheld(p, said, anchor):
+    """-> why nothing a program can re-read holds a fact about to be
+    written, "" when something does: a convention with no check that holds
+    (NO_WORKING_CHECK); a why or decision with no anchor, no check that
+    holds and, for a decision, no ruling stamp or gate exit as evidence
+    (NOTHING_HOLDS). observed: such a fact is still written."""
+    kind = p.get("kind").strip()
+    if kind == CONVENTION and not said:
+        return NO_WORKING_CHECK
+    if kind in ANCHOR_HELD and not said and not anchor and not (
+            kind == "decision" and held_by_record(p)):
+        return NOTHING_HOLDS
+    return ""
 
 
 def every_refusal(p, said):

@@ -267,21 +267,48 @@ def test_python_none_a_flag_and_a_word_part_are_not_universal_words(
     assert why == "" and fact is not None
 
 
-@pytest.mark.parametrize("claim, check, kind", [
-    ("parse never prints", CHECK, "convention"),
-    ("parse raises ValueError on an empty line", None, "convention"),
-    ("parse allocates its words with split", None, "convention"),
-    ("every caller counts on the raise", None, "why"),
-    ("parse raises only because the caller prints", None, "why"),
-    ("no test pins which of two errors wins", None, "decision"),
+@pytest.mark.parametrize("claim, check, kind, anchor", [
+    ("parse never prints", CHECK, "convention", ""),
+    ("every caller counts on the raise", None, "why", "pkg/parse.py:3-6"),
+    ("parse raises only because the caller prints", None, "why",
+     "pkg/parse.py:3-6"),
+    ("no test pins which of two errors wins", None, "decision",
+     "pkg/parse.py:3-6"),
     ("parse checks the line only per call, so any caller can skip it", None,
-     "defect"),
-    ("parse raises ValueError on an empty line", FOUND, "convention")])
+     "defect", ""),
+    ("parse raises ValueError on an empty line", FOUND, "convention", "")])
 def test_a_fact_that_claims_no_every_or_never_or_holds_it_is_written(
-        tmp_path, claim, check, kind):
+        tmp_path, claim, check, kind, anchor):
     store, record = a_store(tmp_path)
-    fact, why = store.add(claimed(claim, check, kind), record)
+    p = claimed(claim, check, kind)
+    if anchor:
+        p.fields["anchor"] = anchor
+    fact, why = store.add(p, record)
     assert why == "" and fact is not None
+
+
+@pytest.mark.parametrize("claim", [
+    "parse raises ValueError on an empty line",
+    "parse allocates its words with split"])
+def test_a_convention_with_no_check_is_written_and_marked_unheld(tmp_path,
+                                                                claim):
+    store, record = a_store(tmp_path)
+    p = claimed(claim, None, "convention")
+    fact, why = store.add(p, record)
+    assert why == "" and fact is not None
+    assert p.unheld_by == factsguard.NO_WORKING_CHECK
+
+
+@pytest.mark.parametrize("claim, kind", [
+    ("every caller counts on the raise", "why"),
+    ("no test pins which of two errors wins", "decision")])
+def test_a_why_nothing_holds_is_written_and_marked_unheld(tmp_path, claim,
+                                                         kind):
+    store, record = a_store(tmp_path)
+    p = claimed(claim, None, kind)
+    fact, why = store.add(p, record)
+    assert why == "" and fact is not None
+    assert p.unheld_by == factsguard.NOTHING_HOLDS
 
 
 DECIDED = "parse must raise on an empty line, so the caller prints it once"
@@ -300,14 +327,40 @@ DECIDED = "parse must raise on an empty line, so the caller prints it once"
 def test_a_true_fact_refused_only_for_its_check_is_kept_without_it(
         tmp_path, check, refused):
     store, record = a_store(tmp_path)
-    fact, why = store.add(claimed(DECIDED, check, "decision"), record)
+    p = claimed(DECIDED, check, "decision")
+    p.fields["anchor"] = "pkg/parse.py:3-6"
+    fact, why = store.add(p, record)
     assert why == "" and fact is not None
     assert fact.get("check") == ""
-    assert fact.get("unchecked") == "its check was refused: " + refused
-    [kept] = facts.read(tmp_path)
-    assert kept.get("unchecked") == fact.get("unchecked")
+    assert fact.get("unchecked") == ""
+    assert p.dropped == refused
     assert "|" not in (tmp_path / "facts" / "pkg" / "parse.py.md").read_text(
         encoding="utf-8")
+
+
+def test_a_gate_issue_refused_only_for_its_check_still_says_unchecked(
+        tmp_path):
+    store, record = a_store(tmp_path)
+    fact, why = store.add(claimed(
+        "the suite gate runs only the files the step names",
+        "pytest -q tests", "gate-issue"), record)
+    assert why == "" and fact is not None
+    assert fact.get("unchecked") == ("its check was refused: the check cannot"
+                                     " run: only a grep runs as a fact's"
+                                     " check, never pytest")
+
+
+def test_a_decision_on_a_ruling_with_a_refused_check_is_kept_by_the_stamp(
+        tmp_path):
+    put(tmp_path, "pkg/parse.py", CODE)
+    store = factsguard.Store(tmp_path)
+    record = factsguard.Record(tmp_path, stamps=["2026-11-30 11:52"])
+    p = claimed(DECIDED, "pytest -q tests", "decision")
+    p.fields["source"] = "seq 2 worker.md; evidence: decisions.md 2026-11-30" \
+        " 11:52"
+    fact, why = store.add(p, record)
+    assert why == "" and fact is not None
+    assert (fact.get("check"), fact.get("unchecked")) == ("", "")
 
 
 @pytest.mark.parametrize("claim, check, kind, refused", [
@@ -353,10 +406,11 @@ def test_a_refused_checks_reason_never_carries_a_machine_path_into_the_fact(
     store, record = a_store(tmp_path)
     said = "the check cannot run: pkg/parse.py: denied: " + DRIVE + "/x/y.py"
     monkeypatch.setattr(store, "check_refusal", lambda *a: (said, said))
-    fact, why = store.add(claimed(DECIDED, CHECK, "decision"), record)
+    p = claimed(DECIDED, CHECK, "decision")
+    p.fields["anchor"] = "pkg/parse.py:3-6"
+    fact, why = store.add(p, record)
     assert why == "" and fact is not None
-    assert fact.get("unchecked") == ("its check was refused: it names a path"
-                                     " on the machine it ran on")
+    assert p.dropped == "it names a path on the machine it ran on"
     assert DRIVE not in stored(tmp_path)
 
 
@@ -380,10 +434,9 @@ PINNED = ("the check only finds the fact's own anchored line, pkg/parse.py:5,"
 
 @pytest.mark.parametrize("kind, check", [
     ("decision", FOUND),
-    ("convention", FOUND),
     ("why", 'grep -n -w "ValueError" pkg/parse.py exits 0'),
     ("why", 'grep -n "raise ValueError(.empty.)" pkg/parse.py exits 0')])
-def test_a_check_that_only_greps_the_facts_own_anchored_line_is_refused(
+def test_a_check_that_only_greps_the_facts_own_anchored_line_is_dropped(
         tmp_path, kind, check):
     store, record = a_store(tmp_path)
     p = claimed("parse raises ValueError on an empty line", check, kind)
@@ -391,7 +444,20 @@ def test_a_check_that_only_greps_the_facts_own_anchored_line_is_refused(
     fact, why = store.add(p, record)
     assert why == "" and fact is not None
     assert fact.get("check") == ""
+    assert fact.get("unchecked") == ""
+    assert p.dropped == factsguard.TAUTOLOGY
+
+
+def test_a_convention_whose_check_only_greps_its_own_line_stays_unchecked(
+        tmp_path):
+    store, record = a_store(tmp_path)
+    p = claimed("parse raises ValueError on an empty line", FOUND,
+                "convention")
+    p.fields["anchor"] = "pkg/parse.py:3-6"
+    fact, why = store.add(p, record)
+    assert why == "" and fact.get("check") == ""
     assert fact.get("unchecked") == "its check was refused: " + PINNED
+    assert p.unheld_by == factsguard.NO_WORKING_CHECK
 
 
 @pytest.mark.parametrize("anchor, check", [
@@ -420,22 +486,23 @@ def test_with_no_anchor_a_check_that_only_greps_its_evidence_line_is_refused(
     assert fact.get("unchecked") == (
         "its check was refused: the check only finds the fact's own evidence"
         " line, pkg/parse.py:5, so it holds the code's text, not the claim")
+    assert p.unheld_by == factsguard.NOTHING_HOLDS
 
 
-def test_the_retro_and_a_later_step_are_told_the_check_was_refused(tmp_path):
+def test_the_retro_is_told_the_check_was_dropped_and_a_step_is_not(tmp_path):
     from agentweft.runner import brief, upkeep
 
     store, record = a_store(tmp_path)
     done = upkeep.Maintained()
-    upkeep.execute(store, record, [("fact", "", dict(claimed(
-        DECIDED, 'grep -n "raise" pkg/cli.py exits 1', "decision").fields))],
-        done, "r-1")
-    said = ("its check was refused: the check reads pkg/cli.py, which is not"
-            " in the fact's scope")
+    fields = dict(claimed(DECIDED, 'grep -n "raise" pkg/cli.py exits 1',
+                          "decision").fields, anchor="pkg/parse.py:3-6")
+    upkeep.execute(store, record, [("fact", "", fields)], done, "r-1")
+    said = "the check reads pkg/cli.py, which is not in the fact's scope"
     assert done.lines == ["- wrote F-0001 (pkg/parse.py, decision): " + DECIDED
-                          + " (kept without its check; " + said + ")"]
+                          + " (check dropped: " + said + ")"]
+    assert done.record()["checks_dropped"] == ["F-0001"]
     [fact] = facts.read(tmp_path)
-    assert "  unchecked: " + said in brief.Brief(tmp_path).fact_chunk(fact)
+    assert "unchecked:" not in brief.Brief(tmp_path).fact_chunk(fact)
 
 
 # --- run after a step that changes the scope ------------------------------

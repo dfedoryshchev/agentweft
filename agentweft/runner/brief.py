@@ -388,7 +388,10 @@ class Brief(object):
 
     def fact_chunk(self, fact):
         """-> one fact as a step reads it: id, scope, kind and label, the
-        claim, its why and source, and its anchored lines when it is live."""
+        claim, its why and source, and its anchored lines when it is live.
+        an anchored why or decision is held by its anchor, so the line on a
+        check refused for its form is not handed with it."""
+        from agentweft.guardrails import factsguard
         from agentweft.orchestrate import facts
 
         what = ", ".join([fact.kind or "fact"] + ([fact.label]
@@ -404,7 +407,7 @@ class Brief(object):
         out = [head + ": " + fact.claim, "  why: " + fact.why]
         if fact.get("source"):
             out.append("  source: " + fact.get("source"))
-        if fact.get("unchecked"):
+        if fact.get("unchecked") and not factsguard.anchor_held(fact):
             out.append("  unchecked: " + fact.get("unchecked"))
         at = facts.anchor_of(fact)
         if at is not None and fact.status == facts.LIVE:

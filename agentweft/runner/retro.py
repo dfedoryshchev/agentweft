@@ -1051,6 +1051,29 @@ def escalated(run, folder, store, done, run_id):
     return lines, passes
 
 
+def scoped(run, trail, earlier, store, done):
+    """observing: a line per why, decision or convention written whose
+    scope is neither a file the run changed nor one a step's handed item
+    names (`handed`); nothing is refused for it. outside git what changed
+    is not known, so nothing is said."""
+    found = changed_files(run)
+    if found is None:
+        return
+    changed = set(relative(run, found))
+    said = "\n".join(handed(recorded(trail, earlier, False)))
+    for id in list(done.written):
+        fact = store.held(id)
+        if fact is None or fact.kind not in factsguard.HELD_KINDS:
+            continue
+        for scope in fact.scopes:
+            if scope in changed or re.search(
+                    r"(?<![\w./-])" + re.escape(scope) + r"(?![\w-])", said):
+                continue
+            done.would.append({"id": id, "scope": scope})
+            done.lines.append("- would refuse " + id + ": the run did not"
+                              " touch or discuss " + scope)
+
+
 def kept_up(run, trail, earlier, store, said, run_id):
     """-> what the runner did with the answer's FACTS block. a fault of its
     own is said in the block's note, never raised: the retro's outcome is
@@ -1063,8 +1086,10 @@ def kept_up(run, trail, earlier, store, said, run_id):
                               " was not acted on")
         return done
     try:
-        return upkeep.maintain(store, record_of(run, trail, earlier), said,
+        done = upkeep.maintain(store, record_of(run, trail, earlier), said,
                                run_id)
+        scoped(run, trail, earlier, store, done)
+        return done
     except (OSError, ValueError, KeyError, TypeError) as e:
         done = Maintained()
         done.present = True

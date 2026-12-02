@@ -121,6 +121,15 @@ class Maintained(object):
         self.escalated = []
         # each spec line a ticket found out of date, put to the operator
         self.stale = []
+        # the facts written whose check only found their own anchored line
+        # or could not run, kept by their anchor without it
+        self.dropped = []
+        # each fact on a file the run neither changed nor discussed, which
+        # a scope rule would refuse: observed only
+        self.would = []
+        # each why or decision written that no anchor, working check or
+        # ruling holds, which the held rule would refuse: observed only
+        self.unheld = []
 
     def record(self):
         """-> the `facts` field of the retro's steps.jsonl line."""
@@ -137,6 +146,12 @@ class Maintained(object):
             out["stale"] = [dict(s) for s in self.stale]
         if self.pins:
             out["pins"] = self.pins
+        if self.dropped:
+            out["checks_dropped"] = list(self.dropped)
+        if self.would:
+            out["would_refuse"] = [dict(w) for w in self.would]
+        if self.unheld:
+            out["unheld"] = list(self.unheld)
         if self.note:
             out["block"] = self.note
         if self.fault:
@@ -498,13 +513,16 @@ def execute(store, record, items, done, run_id, today=None, pins=None):
                 continue
             fields, restated = ruling_alone(store.root, fields)
             before = store.new + store.tickets_new
-            fact, why = store.add(Proposal(fields, MERGE if merges else ""),
-                                  record, origin="retro")
+            p = Proposal(fields, MERGE if merges else "")
+            fact, why = store.add(p, record, origin="retro")
             if fact is None:
                 refuse(done, what, why + put_to_operator(store.root, fields,
                                                          done))
             else:
-                kept(store, done, fact, before, run_id)
+                kept(store, done, fact, before, run_id,
+                     getattr(p, "dropped", ""))
+                if getattr(p, "unheld_by", "") and fact.id in done.written:
+                    done.unheld.append(fact.id)
                 if merges:
                     cap.took(fact, done)
                 if restated and fact.id in done.written:
@@ -707,18 +725,23 @@ def put_to_operator(root, fields, done):
     return "; put to the operator as a question on the head: " + item["at"]
 
 
-def kept(store, done, fact, before, run_id):
-    """note a fact `store.add` gave back: written new, or counted again."""
+def kept(store, done, fact, before, run_id, dropped=""):
+    """note a fact `store.add` gave back: written new, or counted again.
+    `dropped` is the form of the check its anchor holds it without."""
     if store.new + store.tickets_new > before:
         done.written.append(fact.id)
         if fact.kind == facts.NICE:
             done.tickets.append(fact.id)
+        if dropped:
+            done.dropped.append(fact.id)
         unchecked = fact.get("unchecked")
         done.lines.append("- wrote " + fact.id + " ("
                           + ", ".join(fact.scopes) + ", " + fact.kind
                           + "): " + fact.claim
                           + (" (kept without its check; " + unchecked + ")"
-                             if unchecked else ""))
+                             if unchecked else "")
+                          + (" (check dropped: " + dropped + ")" if dropped
+                             else ""))
         return
     if fact.id not in done.counted:
         done.counted.append(fact.id)

@@ -719,11 +719,7 @@ is written; a refused one is not written and its reason is kept:
    <file>:<line>, so it holds the code's text, not the claim`, `evidence
    line` for the second): one
    matching line holds it, so it never fails on a wrong change and fails on
-   every harmless edit of that line. one that cannot run, or runs and
-   holds, leaves a fact that held every other test: it is written without the check, with `unchecked: its
-   check was refused: <why>`, which the retro's line, the handoff and every
-   step handed the fact read too. a convention under 9 is not: its check is
-   what holds it.
+   every harmless edit of that line. what happens next is 10.
 9. a `convention` whose claim says every, each, all, always, never, none,
    nowhere, only, single, sole, any or no is written only with a check that
    holds on the tree, and one a line against the claim breaks: `exits 1`, a
@@ -734,9 +730,27 @@ is written; a refused one is not written and its reason is kept:
    every one, is refused (`a convention that says every is kept only with a
    check that holds on the tree ...`). a why, decision or defect saying the
    same words is not held to it: it explains one place and is kept by its
-   evidence, and a true one of those kinds (a premise such as "correct
-   only for values of 0 or more", "no test pins it") often has no grep that
-   could hold it.
+   anchor or evidence as 10 says, and a true one of those kinds (a premise
+   such as "correct only for values of 0 or more", "no test pins it") often
+   has no grep that could hold it.
+10. a fact is kept only where a program can re-read what holds it. a `why`
+   or `decision` with an anchor is held by it (the heal marks it stale when
+   its lines move): a check refused for its form is dropped, not written,
+   and the retro's line says `check dropped: tautology` (or the form) and
+   lists it under `checks_dropped`; no `unchecked:` is written or handed. a
+   `decision` with no anchor whose evidence is a decisions.md stamp or a
+   gate's exit code is held by that, and a check refused for its form is
+   dropped from it the same way. a fact of any other shape whose check is
+   refused for its form is written without it, with `unchecked: its check
+   was refused: <why>`, as before. a fact already stored as an anchored why
+   or decision with such an `unchecked:` line is handed to a step without
+   that line. observed, never refused: a `convention` with no check that
+   holds, and a `why` or `decision` with no anchor, no check that holds and
+   no stamp or gate exit, is written and its id listed under `unheld` on
+   the retro's line; in a git place, a why, decision or convention written
+   on a file the run neither changed nor named in a step's handed items is
+   a line `would refuse <id>: the run did not touch or discuss <file>` and
+   an entry of `would_refuse`.
 
 ### what the retro changes in the tree
 
