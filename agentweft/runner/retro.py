@@ -697,6 +697,7 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     used = run.by_step.get(STEP, run.provider)
     writes = could_write(used)
     before = fence_before(run, used)
+    used.retro_keep, used.retro_whole = retrofence.unheld(before)
     tried = trace.Attempt()
     used.at(STEP, None)
     if hasattr(run, "read_auth"):
@@ -740,7 +741,7 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             "the retro's go failed" if why else
             "on_fallback: park holds the retro's changes" if held_back else
             retrofence.UNDONE if outcome != stops.DONE else ""),
-            tests=gate, explained=explained, record=record)
+            tests=gate, explained=explained, record=record, folder=folder)
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,

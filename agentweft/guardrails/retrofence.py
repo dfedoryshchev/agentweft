@@ -138,6 +138,10 @@ NOT_REGULAR = "it is no longer the regular file it was"
 MODE = "its exec bits moved"
 MODE_BACK = "its exec bits put back"
 NEW_FOLDER = "a new folder is left as it is"
+# under the run folder: what a put-back found before it overwrote or removed
+SAVED = "retro-put-back"
+NOT_SAVED = "what was there could not be saved first, so it was not put back: "
+TESTS_CHANGED = "running the tests the retro left changed {}"
 TOO_BIG = ("the place is too big for the fence to hold ({} MiB), so nothing"
            " the retro changed is held")
 
@@ -458,6 +462,8 @@ class Fenced(object):
         self.stale = []
         self.note = ""
         self.dropped = []
+        # the run folder a put-back saves what it found in, None for none
+        self.folder = None
 
     def kept(self):
         return [e for e in self.entries if e["gate"] == KEPT]
@@ -470,7 +476,7 @@ class Fenced(object):
                                             "removed", "gate"))
             if e["why"]:
                 line["why"] = e["why"]
-            for key in ("would", "because", "gap"):
+            for key in ("would", "because", "gap", "saved"):
                 if e.get(key):
                     line[key] = e[key]
             out.append(line)
@@ -495,7 +501,9 @@ class Fenced(object):
                 out.append("- left " + e["path"] + size + ": " + e["why"])
             else:
                 out.append("- put back " + e["path"] + size + ": "
-                           + e["why"])
+                           + e["why"] + ("; what was there is saved in "
+                                         + e["saved"] if e.get("saved")
+                                         else ""))
         return out + list(self.dropped)
 
 
@@ -579,7 +587,8 @@ def entries_of(fenced):
                 "sha256": e["after"], "added": e["added"],
                 "removed": e["removed"], "gate": e["gate"]}
         for key, field in (("because", "why"), ("gap", "gap"),
-                           ("evidence", "evidence"), ("would", "would")):
+                           ("evidence", "evidence"), ("would", "would"),
+                           ("saved", "saved")):
             if e.get(key):
                 item[field] = e[key]
         if e["gate"] != KEPT:
@@ -651,9 +660,45 @@ def mode_back(path, mode):
     os.chmod(str(path), (os.stat(str(path)).st_mode & ~0o111) | mode)
 
 
+def save(fenced, before, rel):
+    """keep what is at `rel` now under the run folder's SAVED folder, before
+    a put-back overwrites or removes it: a file's bytes, a link's target as
+    `<name>.link`, a folder whole. -> (the saved path from the run folder or
+    "", why it could not be saved or "")."""
+    was = before.seen.get(rel) or Seen()
+    path = before.place / rel
+    now = look(path, hold=False)
+    if fenced.folder is None or was.state == UNHELD \
+            or now.kind in (None, OTHER):
+        return "", ""
+    name = "/".join([SAVED] + ["_" if p == ".." else p
+                               for p in rel.split("/")])
+    dest = Path(fenced.folder) / name
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if now.kind == LINK:
+            name += ".link"
+            dest = Path(fenced.folder) / name
+            dest.write_text(os.readlink(str(path)), encoding="utf-8")
+        elif now.kind == FOLDER:
+            if dest.exists():
+                shutil.rmtree(str(dest))
+            shutil.copytree(str(path), str(dest), symlinks=True)
+        else:
+            shutil.copyfile(str(path), str(dest))
+    except OSError as e:
+        return "", NOT_SAVED + type(e).__name__ + ": " + str(e)
+    return name, ""
+
+
 def restore(fenced, before, entry, why):
-    """put the path of `entry` back, said with `why`; a put-back that
-    cannot be made leaves the path as it is, and says why."""
+    """put the path of `entry` back, said with `why`, once what is there is
+    saved; a put-back that cannot be made, or whose finding cannot be
+    saved first, leaves the path as it is, and says why."""
+    saved, cannot = save(fenced, before, entry["path"])
+    if cannot:
+        leave(entry, why + "; " + cannot)
+        return
     try:
         failed = put_back(before, entry["path"])
     except Exception as e:
@@ -661,6 +706,8 @@ def restore(fenced, before, entry, why):
     entry["why"] = why if not failed else (
         why + "; it could not be put back (" + failed + ")")
     entry["gate"] = RESTORED if not failed else LEFT
+    if saved and not failed:
+        entry["saved"] = saved
 
 
 def leave(entry, why):
@@ -870,14 +917,17 @@ def join(fenced, before, explained, record):
 
 
 def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
-         record=None):
+         record=None, folder=None):
     """-> Fenced for what the retro changed since `before`. `refuse` says
     why none of it may stay (the retro failed, the run did not finish): each
     change is put back with it. `tests` is what the test gate reads
     (`Tests`); with none, every test file is put back. `explained` is the
     answer's EDITS block (`upkeep.edits_of`), held against `record`
-    (`factsguard.Record`); with none, nothing is asked of it."""
+    (`factsguard.Record`); with none, nothing is asked of it. `folder` is
+    the run folder each put-back saves what it found in; with none,
+    nothing is saved."""
     fenced = Fenced()
+    fenced.folder = folder
     if before is None:
         fenced.note = NOT_KEPT
         return fenced
@@ -898,9 +948,72 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     try:
         held(fenced, before, moved, cap, refuse, tests, explained, record)
     except Exception as e:
+        seen = set(rel for rel, _, _ in moved)
+        try:
+            moved = before.moved(names)
+        except Exception:
+            try:
+                moved = before.compare(seen, names)
+            except Exception:
+                pass
         failed(fenced, before, moved, FAULT + type(e).__name__ + ": "
                + str(e))
     return fenced
+
+
+def unheld(before):
+    """-> (the paths, absolute, of the files the fence holds no copy of,
+    the ones git ignores and git's own left to the hook's own checks; the
+    paths of the folders git lists as
+    one path and of the links to a folder) for the edit tools' hook to
+    refuse before the retro's call; ((), ()) for no Before."""
+    if before is None:
+        return (), ()
+    keep, whole = [], []
+    for rel, seen in sorted(before.seen.items()):
+        if rel in before.ignored or rel in before.control:
+            continue
+        path = str(before.place / rel)
+        if seen.kind == FOLDER or (seen.kind == LINK
+                                   and os.path.isdir(path)):
+            whole.append(path)
+        elif seen.state == UNHELD:
+            keep.append(path)
+    return tuple(keep), tuple(whole)
+
+
+def again(fenced, before, moved):
+    """read the place again after the test gate ran the tests the retro
+    left: a path that moved since the first read is put back as it was
+    before the go, and so is every test edit still kept."""
+    first = dict((rel, now) for rel, _, now in moved)
+    entries = dict((e["path"], e) for e in fenced.entries)
+
+    def moved_since(rel, was, now):
+        if rel not in first:
+            return True
+        if entries.get(rel, {}).get("mode") and now.mode == was.mode \
+                and data_of(now) == data_of(first[rel]):
+            return False
+        return not same(first[rel], now)
+    later = [(rel, was, now) for rel, was, now in before.moved()
+             if moved_since(rel, was, now)]
+    if not later:
+        return
+    why = TESTS_CHANGED.format(later[0][0])
+    for rel, was, now in later:
+        entry = entries.get(rel)
+        if entry is None:
+            entry = entry_of(fenced, before, rel, was, now,
+                             class_of(before, rel)[0])
+        left = left_as_is(before, rel, was, now)
+        if left:
+            leave(entry, left)
+        elif entry["gate"] != LEFT:
+            restore(fenced, before, entry, why)
+    for entry in fenced.entries:
+        if entry["class"] == TEST and entry["gate"] == KEPT:
+            restore(fenced, before, entry, why)
 
 
 def entry_of(fenced, before, rel, was, now, kind):
@@ -997,6 +1110,7 @@ def held(fenced, before, moved, cap, refuse, tests, explained, record):
         join(fenced, before, explained, record)
     if tests is not None:
         hold_tests(fenced, before, tests)
+        again(fenced, before, moved)
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != NOTE,
                                                 e["path"]))
     for entry in kept[cap:]:

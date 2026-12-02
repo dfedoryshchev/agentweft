@@ -817,7 +817,15 @@ or removed, and is a `left` line if the retro removed it. a fault inside
 the fence, or in reading the run for it, and the place failing to list
 again after the go, put back every change not yet put back, docs too. a
 put-back that fails leaves its path as it is, says why, and the rest are
-still put back. a retro whose go failed, or
+still put back. before a put-back overwrites or removes anything, what is
+there is saved under the run folder's `retro-put-back/` (a file's bytes, a
+link's target as `<name>.link`, a folder whole) and its line ends `what was
+there is saved in retro-put-back/<path>`, since another writer's change
+during the go reads the same as the retro's; when it cannot be saved, the
+path is not put back and its line says so. the runner hands the edit tools'
+hook the paths the fence holds no copy of, and the folders git lists as one
+path and the links to a folder, so the retro's call is refused a write
+there before it is made. a retro whose go failed, or
 that `on_fallback: park` holds back, has every change put back. each path
 is a line under "what the runner did with the edits" in retro.md and an
 entry of `edits` in the `facts` field of the retro's steps.jsonl line
@@ -884,6 +892,20 @@ whether a re-proof would allow the change (`would: allow`: its tests pass
 on the tree and are red on the start commit's product code; else `would:
 refuse` with why). that reading is recorded only; the proof stays as the
 gate proved it.
+
+after the test gate the fence reads the place again: running the tests the
+retro left runs code it wrote, so a path that moved since the first read
+(a golden file a test rewrote, a file it made) is put back as it was before
+the go, and every test edit still kept goes back with `running the tests
+the retro left changed <path>`, naming the first.
+
+the fence is for mistakes and for a model following text it read, the way
+the step fence is. a retro that means to get out can: a test it writes runs
+as the operator, so the tools it is granted are not the end of what it can
+do. the second read catches what such a run leaves in the listed tree; it
+does not catch a write outside the place, inside an ignored folder, or one
+that puts a file's time back. and another writer's change while the retro
+runs reads as the retro's: it is put back, with what it held saved.
 
 ### a nice-to-do
 

@@ -472,6 +472,46 @@ def test_a_look_only_retro_never_opens_a_pipe_in_a_place_outside_git(
     assert got == [None]
 
 
+def test_the_paths_the_fence_could_not_hold_are_named_for_the_hook(
+        tmp_path, monkeypatch):
+    where = a_repo(tmp_path / "repo", dict(START, **{
+        "data.bin": "x" + NL, "docs/big.md": "b" * 40 + NL}))
+    a_repo(where / "sub", {"x.md": "x" + NL})
+    git(where, "add", "sub")
+    git(where, "commit", "-qm", "sub")
+    a_repo(where / "inner", {"y.md": "y" + NL})
+    monkeypatch.setattr(retrofence, "HOLD_MAX", 16)
+    unreadable(monkeypatch, "data.bin")
+    before = retrofence.keep(where, start=snapshot.take(where))
+    keep, whole = retrofence.unheld(before)
+    top = before.place
+    assert sorted(keep) == [str(top / "data.bin"), str(top / "docs" / "big.md")]
+    assert sorted(whole) == [str(top / "inner"), str(top / "sub")]
+    assert retrofence.unheld(None) == ((), ())
+
+
+def test_the_retro_hands_its_call_what_the_fence_could_not_hold(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+    handed, seen = [], {}
+
+    def unheld(before):
+        handed.append(before)
+        return (str(place / "k"),), (str(place / "w"),)
+    monkeypatch.setattr(retrofence, "unheld", unheld)
+    real = retro.ask
+
+    def ask(run, text, used):
+        seen["keep"] = getattr(used, "retro_keep", None)
+        seen["whole"] = getattr(used, "retro_whole", None)
+        return real(run, text, used)
+    monkeypatch.setattr(retro, "ask", ask)
+    assert the_run(tmp_path, monkeypatch, place, {}) == stops.EXIT_OK
+    assert len(handed) == 1 and handed[0] is not None
+    assert seen == {"keep": (str(place / "k"),),
+                    "whole": (str(place / "w"),)}
+
+
 def test_a_file_in_a_folder_is_named_with_slashes_and_put_back_exactly(
         tmp_path):
     where = a_repo(tmp_path / "repo", START)

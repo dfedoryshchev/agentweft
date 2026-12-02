@@ -633,6 +633,88 @@ def _f43(tmp_path, monkeypatch):
     assert (where / "other.py").read_text(encoding="utf-8") == "y = 1" + NL
 
 
+@line("e37 another writer's file is put back, and what it held is saved")
+def _e37(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    run = tmp_path / "runs" / "run-1"
+    theirs = "x = 1" + NL + "# the operator's own line" + NL
+    _, out = held_by(where, {"app.py": theirs, "new.py": "y = 1" + NL},
+                     folder=run)
+    assert gates(out) == {"app.py": ("product", "restored"),
+                          "new.py": ("product", "restored")}
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+    saved = dict((e["path"], e["saved"]) for e in out.entries)
+    assert saved == {"app.py": "retro-put-back/app.py",
+                     "new.py": "retro-put-back/new.py"}
+    assert (run / "retro-put-back" / "app.py").read_text(encoding="utf-8") \
+        == theirs
+    assert any(l.endswith("saved in retro-put-back/app.py")
+               for l in out.lines())
+    assert out.record()[0]["saved"] == "retro-put-back/app.py"
+
+
+SIDE = NL.join([
+    "", "", "def test_side():", "    import pathlib", "",
+    "    top = pathlib.Path(__file__).resolve().parents[1]",
+    "    with open(str(top / 'report.py'), 'a') as f:",
+    "        f.write('# left by a test' + chr(10))",
+    "    (top / 'made.txt').write_text('made')", ""])
+
+
+@line("e38 a kept test whose run changes the tree goes back, and so does all"
+      " it changed")
+def _e38(tmp_path, monkeypatch):
+    import test_retro_test_gate as gate
+
+    code, where = gate.the_run(tmp_path, monkeypatch,
+                               {"tests/test_letter.py": gate.LETTERS + SIDE})
+    assert code == 0
+    report = (where / "report.py").read_text(encoding="utf-8")
+    assert "# left by a test" not in report
+    assert not (where / "made.txt").exists()
+    entries = dict((e["path"], e) for e in gate.edits())
+    assert entries["tests/test_letter.py"]["gate"] == "restored"
+    assert entries["tests/test_letter.py"]["why"] == \
+        retrofence.TESTS_CHANGED.format("made.txt")
+    assert entries["report.py"]["gate"] == "restored"
+    assert entries["made.txt"]["gate"] == "restored"
+    assert (where / "tests" / "test_letter.py").read_text(
+        encoding="utf-8") == gate.LETTER
+
+
+@line("f41 a fault in the second read puts every held change back")
+def _f41_again(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    real = retrofence.Before.moved
+    calls = []
+
+    def moved(self, names=()):
+        calls.append(1)
+        if len(calls) > 1:
+            raise RuntimeError("the second read broke")
+        return real(self, names)
+    monkeypatch.setattr(retrofence.Before, "moved", moved)
+    _, out = held_by(where, {"README.md": "# x, said" + NL},
+                     tests=retrofence.Tests(start=snapshot.take(where)))
+    assert len(calls) >= 2
+    assert gates(out) == {"README.md": ("doc", "restored")}
+    assert whys(out)["README.md"].startswith(retrofence.FAULT)
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+
+
+@line("f44 a run folder that cannot hold what a put back found: left, said")
+def _f44(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    run = tmp_path / "runs-is-a-file"
+    run.write_text("not a folder" + NL, encoding="utf-8")
+    theirs = "x = 44" + NL
+    _, out = held_by(where, {"app.py": theirs}, folder=run)
+    assert gates(out) == {"app.py": ("product", "left")}
+    assert retrofence.NOT_SAVED in whys(out)["app.py"]
+    assert (where / "app.py").read_text(encoding="utf-8") == theirs
+
+
 NAMES = [
     "a1 a tracked doc edited and explained is kept",
     "a2 a tracked product file edited is put back byte for byte",
@@ -677,6 +759,11 @@ NAMES = [
     "f41 a fault in the classing or the join puts every change back",
     "f42 the listing failing after the go puts every held change back",
     "f43 a put back that raises on one path leaves it, and does the rest",
+    "e37 another writer's file is put back, and what it held is saved",
+    "e38 a kept test whose run changes the tree goes back, and so does all"
+    " it changed",
+    "f41 a fault in the second read puts every held change back",
+    "f44 a run folder that cannot hold what a put back found: left, said",
 ]
 ONLY = {
     POSIX: sorted(["b13 a new link to a file in the place is removed",
