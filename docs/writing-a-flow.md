@@ -559,7 +559,16 @@ read by the reader the lead's own question goes through: a NEEDS that names a
 test the run started with, or carries a typed `SPLIT:` line beside it (one in
 no taught form parks unread), goes to you with no lead call, and a decision
 that names a start test comes to you as the test question, the decision its
-recommendation, before any step acts on it. a
+recommendation, before any step acts on it. a question names a test only by
+the test itself: its id (`tests/test_cli.py::test_one`, a test of that file
+as the run found it), a cite whose lines hold a test there (its decorators
+included), or a test module named whole. a cite of a fixture's or a helper's
+lines, `conftest.py`, a helper module or `__init__.py` of the test tree
+names no test, so the lead is asked and the handoff lists the mention under
+`would hold a question from the lead, observed only`; a change the decision
+then makes to such a file is the test-edits check's. a cite past a file's
+end, a file that cannot be read back or does not parse, and a data file of
+the test tree are still the test question. a
 question or
 a mark you already answered in this run, with
 `--answer`, is not asked again: a mark whose every cited line a mark of the

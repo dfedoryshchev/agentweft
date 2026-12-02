@@ -728,18 +728,22 @@ STOPPED_SEEN = ("would end the run done in part had it got through, observed"
                 " only (it stopped first):")
 NOT_READ = ("could not be read, observed only (the outcome is not changed for"
             " it):")
+WOULD_HOLD = ("would hold a question from the lead, observed only (the outcome"
+              " is not changed for it):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ)
+WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
+         WOULD_HOLD)
 
 
 class Observed(str):
     """a not-done line observed only, printed under `label`, one of the
-    observed groups of WHOLE, whichever group it was handed in with."""
+    observed groups of WHOLE, whichever group it was handed in with; a line
+    already observed keeps its own."""
 
     def __new__(cls, text, label):
         out = str.__new__(cls, text)
-        out.label = label
+        out.label = getattr(text, "label", label)
         return out
 
 

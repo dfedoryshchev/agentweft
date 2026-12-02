@@ -109,11 +109,23 @@ a file, never off the question's words:
   `breaks` of that same spec line on the same page is the same breach on
   the new path and is fixed with it.
 - the question, a line it cites, its `SETTLED BY:` or its `RECOMMEND:`
-  names a test file the run started with. the start snapshot types the
-  file, and a name matches it however it is spelt: a bare file name (by its
-  last parts), `./`, either separator, an absolute path, any case. with no
-  hashed snapshot, any name the snapshot's path rule takes for a test, in
-  any case, counts. it parks as the
+  names a test the run started with: a test id (`<file>::<name>`, a test of
+  that file as the run found it), a cite with a line inside a test (its
+  decorators included), or a test module named whole. the start snapshot
+  types the file, and a name matches it however it is spelt: a bare file
+  name (by its last parts), `./`, either separator, an absolute path, any
+  case. a cite whose lines hold no test (a fixture, a helper, a constant)
+  and a python file of the test tree that holds none (`conftest.py`, a
+  helper module, `__init__.py`) name no test: the lead decides, a change
+  then made to that file is the test-edits check's, and the head lists the
+  mention under `would hold a question from the lead, observed only (the
+  outcome is not changed for it):`. a cite past a file's end, a file that
+  cannot be read back or does not parse, a module whose tests are made as
+  it loads and a file of the test tree in another form (a data file, a
+  `*.test.ts`) count by the file. with no hashed snapshot, a name the
+  snapshot's path rule takes for a test, in any case, counts but a python
+  file not named as a test module. the same reading holds another step's
+  NEEDS and the lead's decision of it. it parks as the
   test question, naming the test whose code holds a cited line, and an
   `override:` answer naming that test lets the change to it stand at the
   test-edits check, so a recommendation never designs around a start test

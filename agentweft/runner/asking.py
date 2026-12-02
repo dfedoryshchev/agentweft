@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from agentweft.guardrails import rulings
+from agentweft.guardrails.snapshot import TEST_MODULE as snapshot_module
 
 from . import consult, lead, ruling, trace
 from .gating import (and_forged, check_step, cited_past_end, gate_why,
@@ -298,7 +299,11 @@ def each_to_lead(run, step, question, given, where, folder, out):
         return out, "", lead.passed(question, wrong)
     asked = lead.parts(question)
     for n in wanted:
-        files, ids = start_tests(run, list(decided[n]))
+        dropped = []
+        files, ids = start_tests(run, list(decided[n]), dropped)
+        if not files:
+            no_test_seen(run, head + "'s decision of " + step + "'s question "
+                         + str(n), dropped)
         if files:
             run.lead_held = ruling.edits_asked(ids + files)
             wrong = (head + " decided " + str(n) + " on " + ", ".join(
@@ -1692,10 +1697,12 @@ def sibling_unfixed(run):
     does a run whose carried marks could not be read (`carry_state`); one
     held after a finding is taken off and observed only (`unshown`).
     `run.sibling_seen` starts from what the finding route observed
-    (`seen_only`)."""
+    (`seen_only`) and the questions not held for a start test file that
+    holds no test (`no_test_seen`)."""
     from agentweft.guardrails.gates.base import Result
 
-    run.sibling_seen = list(getattr(run, "finding_seen", None) or ())
+    run.sibling_seen = list(getattr(run, "finding_seen", None) or ()) \
+        + list(getattr(run, "held_seen", None) or ())
     unread = getattr(run, "state_unread", "")
     if unread:
         return None, ("NEEDS: " + unread + ", so the run cannot show a"
@@ -1995,40 +2002,92 @@ def no_recommendation(rec):
     return any(PERSON_HOLDS.match(s) for s in re.split(r"[.;:!?\n]", said))
 
 
-def start_tests(run, texts):
-    """-> the test files the run started with that `texts` name, each as a
-    path from the place, and the test ids of the lines they cite there:
-    the start snapshot types a file as a test (`snapshot.is_test` on the
-    place as it is when the run has none), never a word. a name matches a
-    start test however it is spelt: a bare file name, `./`, either
-    separator, an absolute path, any case. with no hashed snapshot to read,
-    any name the snapshot's path rule would take for a test, in any case,
-    is taken as one."""
+CITED = re.compile(r":\d+(?:-\d+)?$")
+
+
+def start_tests(run, texts, dropped=None):
+    """-> the test files the run started with that `texts` name as a test,
+    each as a path from the place, and the ids of the tests they name: a
+    question is a start-test question only where it names a test, by its id
+    (`<file>::<name>`, a test of that file as the run found it), by a cite
+    with a line inside a test (`test_at`), or by a test module named whole.
+    a cite whose lines hold no test (a fixture, a helper, a constant) and a
+    file of the test tree that holds none (`conftest.py`, a helper module,
+    `__init__.py`) name no test: each such mention goes on `dropped`. a cite
+    past the end of a start test file, a file that cannot be read back or
+    does not parse, and any other file of the test tree (a data file) are
+    held by their file. the start snapshot types a file as a test
+    (`snapshot.is_test`), never a word, and a name matches a start test
+    however it is spelt: a bare file name, `./`, either separator, an
+    absolute path, any case. with no hashed snapshot to read, a name the
+    snapshot's path rule takes for a test, in any case, is held unless it
+    is a python file not named as a test module."""
     from agentweft.guardrails.snapshot import is_runners
 
     start = getattr(run, "start", None)
     known = start_paths(start) if getattr(start, "hashed", False) else None
     files, ids = [], []
     for text in texts:
-        names = [(m.group(1), int(m.group(2)))
-                 for m in ruling.MARKED.finditer(text or "")]
-        names += [(n, None) for n in ruling.NAME.findall(text or "")]
-        for name, line in names:
-            rel = re.sub(r":\d+(?:-\d+)?$", "",
-                         ruling.path_of(name.split("::")[0]))
+        names = [(m.group(1), (int(m.group(2)), int(m.group(3) or m.group(2))),
+                  m.group(0)) for m in ruling.MARKED.finditer(text or "")]
+        names += [(n, None, n) for n in ruling.NAME.findall(text or "")
+                  if not CITED.search(ruling.path_of(n))]
+        for name, lines, said in names:
+            rel = CITED.sub("", ruling.path_of(name.split("::")[0]))
             if not rel or is_runners(rel):
                 continue
-            found = test_named(rel, known)
-            for path in found:
-                if path not in files:
-                    files.append(path)
-                if line is None:
-                    continue
-                source = ruling.as_found(run.workdir, path, start)
-                at = test_at(source, path, line) if source else None
-                if at and at not in ids:
-                    ids.append(at)
+            for path in test_named(rel, known):
+                held, at = test_read(run, path, name, lines, known is None)
+                if held:
+                    if path not in files:
+                        files.append(path)
+                    ids.extend(a for a in at if a not in ids)
+                elif dropped is not None:
+                    mention = path + said[len(name):] if lines else (
+                        path + "::" + name.split("::", 1)[1]
+                        if "::" in name else path)
+                    if mention not in dropped:
+                        dropped.append(mention)
     return files, ids
+
+
+def test_read(run, path, name, lines, by_name):
+    """-> (whether the start test file `path`, named as `name` with the
+    `lines` (first, last) it cites or None, is named as a test, [the ids it
+    names]). see `start_tests`."""
+    from agentweft.guardrails import snapshot
+
+    base = path.replace("\\", "/").rsplit("/", 1)[-1]
+    python = base.casefold().endswith(".py")
+    module = bool(TEST_MODULE.search(base))
+    if python and not module and (snapshot.is_tooling(base)
+                                  or base == "__init__.py" or by_name):
+        return False, []
+    if not python:
+        return True, []
+    source = ruling.as_found(run.workdir, path, getattr(run, "start", None))
+    first = test_at(source, path, lines[0]) if source and lines else None
+    if by_name:
+        return True, [first] if first else []
+    tests = snapshot.test_ids(source, path) if source is not None else None
+    if tests is None:
+        return True, []
+    if not tests:
+        return module, []
+    if "::" in name:
+        asked = [p.split("[", 1)[0] for p in name.split("::")[1:]]
+        return any(t.split("::")[-len(asked):] == asked for t in tests), []
+    if lines is None:
+        return True, []
+    count = len(source.split("\n")) - (1 if source.endswith("\n") else 0)
+    if not 1 <= lines[0] <= lines[1] <= count:
+        return True, []
+    held = first or any(test_at(source, path, n)
+                        for n in range(lines[0] + 1, lines[1] + 1))
+    return bool(held), [first] if first else []
+
+
+TEST_MODULE = re.compile(snapshot_module.pattern, re.I)
 
 
 def start_paths(start):
@@ -2070,8 +2129,9 @@ def test_named(rel, known):
 
 
 def test_at(source, rel, n):
-    """-> the id of the pytest test whose code holds line `n` of `source`,
-    or None."""
+    """-> the id of the pytest test whose code, its decorators included
+    (a `parametrize` line holds its cases), holds line `n` of `source`, or
+    None."""
     import ast as parsed
 
     try:
@@ -2082,7 +2142,9 @@ def test_at(source, rel, n):
     def walk(body, prefix):
         for node in body:
             if isinstance(node, FUNCS) and node.name.startswith("test") \
-                    and node.lineno <= n <= (node.end_lineno or node.lineno):
+                    and min([node.lineno] + [d.lineno for d in
+                                             node.decorator_list]) <= n \
+                    <= (node.end_lineno or node.lineno):
                 return prefix + "::" + node.name
             if isinstance(node, parsed.ClassDef):
                 found = walk(node.body, prefix + "::" + node.name)
@@ -2181,10 +2243,11 @@ def lead_parks(run, step, out, consulting=()):
             else UNREAD
         return "\n".join([head, "CITES:"] + ["- " + m for m in alone]), \
             kept if len(alone) == len(marks) else None
+    own = step + "'s own question"
     if beside:
         for asked, rec, cites, size, settled, _ in questions:
             said = risk_of(run, step, asked, cites, rec, size,
-                           [asked, settled, rec] + cites, "")
+                           [asked, settled, rec] + cites, "", own)
             if said[0]:
                 return said
         asked, rec, cites, size = questions[0][:4] if questions else (
@@ -2194,19 +2257,20 @@ def lead_parks(run, step, out, consulting=()):
         return "\n".join(said), None
     for asked, rec, cites, size, settled, split in questions:
         said = risk_of(run, step, asked, cites, rec, size,
-                       [asked, settled, rec] + cites, split)
+                       [asked, settled, rec] + cites, split, own)
         if said[0]:
             return said
         if no_recommendation(rec) and lead.key(asked) not in consulting:
             return asked_as(asked, cites, rec, size), None
     for _, asked, _, now, why in departing(run, out):
-        said = risk_of(run, step, asked, [], now, "", [now, why], "")
+        said = risk_of(run, step, asked, [], now, "", [now, why], "",
+                       step + "'s new answer after the hand-back")
         if said[0]:
             return said
     return "", None
 
 
-def risk_of(run, step, asked, cites, rec, size, texts, split):
+def risk_of(run, step, asked, cites, rec, size, texts, split, who=""):
     """-> (the question as the operator gets it, what the run's record keeps
     of it or None) when the program finds a typed risk the team cannot
     settle, else ("", None). the one reader every entry of a question goes
@@ -2216,8 +2280,13 @@ def risk_of(run, step, asked, cites, rec, size, texts, split):
     - TEST: `texts` name a test the run started with (`start_tests`): the
       test question, an `override:` naming the test letting it change;
     - SPLIT: a typed `SPLIT:` line that is not none, its quote checked where
-      it can be (`split_checked`)."""
-    files, ids = start_tests(run, texts)
+      it can be (`split_checked`).
+    a start test file `texts` name only where it holds no test is observed
+    only, said as `who`'s (`no_test_seen`)."""
+    dropped = []
+    files, ids = start_tests(run, texts, dropped)
+    if not files and who:
+        no_test_seen(run, who, dropped)
     if files:
         named = ids or files
         return "\n".join(
@@ -2303,7 +2372,8 @@ def needs_risk(run, step, question, output):
         return "\n".join([question.rstrip("\n")] + [
             "UNREAD: " + u + UNREAD_SAID for u in unread]), None
     return risk_of(run, step, asked, cites, "", "", [question],
-                   typed[0] if typed else "")
+                   typed[0] if typed else "", step + "'s question to "
+                   + (getattr(run, "lead", None) or "the lead"))
 
 
 def decided_risk(run, step, question, decided, why):
@@ -2312,10 +2382,37 @@ def decided_risk(run, step, question, decided, why):
     started with: it goes up as the test question, the lead's decision its
     recommendation, before any step acts on it; ("", None) else."""
     asked, cites = parts_of(question)
-    files, _ = start_tests(run, [decided, why])
+    dropped = []
+    files, _ = start_tests(run, [decided, why], dropped)
     if not files:
+        no_test_seen(run, (getattr(run, "lead", None) or "the lead")
+                     + "'s decision of " + step + "'s question", dropped)
         return "", None
     return risk_of(run, step, asked, cites, decided, "", [decided, why], "")
+
+
+def no_test_seen(run, who, dropped):
+    """keep each mention of `dropped`, a start test file named only where
+    it holds no test, as observed only: the question is not held for it.
+    on `run.held_seen` and `run.sibling_seen`, which the head lists under
+    not done (`sibling_unfixed` starts that list from both), said once."""
+    from . import front
+
+    for mention in dropped:
+        line = front.Observed(who + " names " + mention + ", which the run"
+                              " started with and which holds no test there",
+                              front.WOULD_HOLD)
+        held = getattr(run, "held_seen", None)
+        if held is None:
+            held = run.held_seen = []
+        if line in held:
+            continue
+        held.append(line)
+        seen = getattr(run, "sibling_seen", None)
+        if seen is None:
+            seen = run.sibling_seen = []
+        seen.append(line)
+        print(front.WOULD_HOLD + " " + line)
 
 
 def asked_as(asked, cites, rec, size):
