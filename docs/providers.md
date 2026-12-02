@@ -140,8 +140,10 @@ the reviewer is not:
 
 ## connectors
 
-a connector is a provider block with a name, declared once and picked by
-that name on a step, beside the step's model:
+a connector is a named route to a model: an adapter (the wire the call is
+made on), an endpoint, an auth (which credential, by kind, never its value),
+a model per tier, and what the adapter can do. it is declared once, by you,
+and a step picks it by that name, beside the step's model:
 
     steps:
       - role: planner
@@ -154,71 +156,89 @@ that name on a step, beside the step's model:
 
 three are built in and need no declaring:
 
-    claude-sub   provider: cli, auth: subscription
-    claude-api   provider: cli, auth: api-key (reads the file AGENTWEFT_KEY_FILE names)
-    stub         provider: fake
+    claude-sub   adapter: claude-cli, endpoint: {kind: anthropic}, auth: {kind: login}
+    claude-api   adapter: claude-cli, endpoint: {kind: anthropic}, auth: {kind: key}
+                 (reads the file AGENTWEFT_KEY_FILE names)
+    stub         adapter: stub, auth: {kind: none}
 
-more are declared under `connectors:` in the flow or in `project.yml`, each a
-provider block (every key the provider takes) plus `auth` and `key_file`:
+every other connector is declared in YOUR connectors file, never in a flow
+or in `project.yml`: the file `AGENTWEFT_CONNECTORS` names, else
+`connectors.yml` in your config folder (`$XDG_CONFIG_HOME/agentweft`, else
+`%APPDATA%\agentweft` on Windows, else `~/.config/agentweft`):
 
+    version: 1
     connectors:
       cheap:
-        provider: cli
-        model: m-cheap
+        adapter: claude-cli
+        endpoint: {kind: anthropic}
+        auth: {kind: login}
+        models:
+          light:    {model: <a model id>}
+          standard: {model: <a model id>, effort: medium}
       mine:
-        provider: cli
-        auth: api-key
-        key_file: ~/.config/agentweft/other-key
+        adapter: claude-cli
+        endpoint: {kind: anthropic}
+        auth: {kind: key, file: ~/.config/agentweft/other-key}
+        max_turns: 30
+      local:
+        adapter: anthropic-messages
+        endpoint: {kind: local, base_url: http://127.0.0.1:8080}
+        auth: {kind: none}
+        models:
+          standard: {model: <a model id>}
+    select:
+      default: cheap
 
-a declaration merges over the built-in of its name; the flow's declaration
-merges over `project.yml`'s. a name that is a provider's own (`cli`, `api`,
-`fake`) is refused, and so is a step naming a connector there is not, before
-anything is asked, with the names there are. an inline block (`provider:
-{provider: cli, ...}`) works as it always did, and the flow's `provider:` may
-be a connector's name too.
+the file is held to a JSON Schema shipped with agentweft (`python -m
+agentweft.providers.schema` prints it) and read when a run starts; a file
+that does not fit refuses the run, the file and every complaint named. the
+adapters are `claude-cli` (the `claude` command), `anthropic-messages` (the
+http api, the **api** provider above) and `stub`. `claude-cli` takes the
+`anthropic` endpoint and a `login` or `key` auth; `anthropic-messages` takes
+`anthropic`, `gateway` or `local` (with a `base_url`; the request goes to
+`<base_url>/v1/messages`) and a `key` or `none` auth, never a login; the stub
+goes nowhere and carries nothing. `models` maps the tier words `light`,
+`standard`, `strong` and `frontier` to a model id and, if you like, an
+effort; until a flow asks by those words, a step's `low`, `mid` and `high`
+read `light`, `standard` and `strong`. a step that asks a tier its connector
+does not map is refused, never sent to another; a model a step names by id
+wins over the map. on a built-in's name your file may set only `models`.
+`select: default` names the connector a flow that names none runs on (the
+first, when it is a list); with none named such a flow runs as it always did,
+under `inherit` (below).
 
-where a credential comes from and where it goes is yours to say, never the
-project's. `project.yml` is the repo's file: a clone ships one, and a step
-can write it for the next run. so a connector `project.yml` declares may set
-only a listed key: a provider (`cli` or `api`; the stub is a flow's, never
-the project's), a model or tier, an effort, `auth: subscription` or
-`inherit`, and the provider's tuning (`max_turns` no looser than yours,
-`max_tokens`; `orchestrate.md`). on a built-in's name (`claude-sub`,
-`claude-api`, `stub`) it may set only `model`, `tier`, `effort` and
-`max_turns`, where the built-in takes them: what a built-in runs on and which
-login it uses stay as shipped. any other key is refused at load, the file and
-the key named; `auth: api-key`,
-`key_file`, `command`, `url` (the **api** provider's endpoint) and `env`
-(which of your variables reach the model's process) are said in the flow you
-run or in your own environment.
+a flow or `project.yml` that declares `connectors:` is refused at load: where
+a credential comes from and where it goes is yours to say, and `project.yml`
+is the repo's file, which a clone ships and a step can write for the next
+run. an old spelling in your file is refused with the new one named:
+`provider: cli` (`adapter: claude-cli`; `api` is `anthropic-messages`, `fake`
+is `stub`), `auth: subscription` (`auth: {kind: login}`), `auth: api-key` and
+`key_file:` (`auth: {kind: key, file: <full path>}`), `auth: inherit`
+(removed: every connector declares its credential). an inline block
+(`provider: {provider: cli, ...}`) may name no `auth`, `key_file` or
+`endpoint`: a credential is declared only on a connector.
 
-the key file of a connector with `auth: api-key` is its own `key_file`, said
-in the flow, else the file `AGENTWEFT_KEY_FILE` names: set it in your shell,
+the key file of a connector with `auth: {kind: key}` is the auth's `file`,
+said in your connectors file, else the file `AGENTWEFT_KEY_FILE` names: set it in your shell,
 or in the `.env` that `agentweft init` writes where you start agentweft. a
 `.env` inside the place is the project's file, so a key file named there
 refuses the run before any process starts, with that `.env` named
 (`quickstart.md`).
 
 a credential goes to the `claude` cli and to the **api** provider's own
-request, and to no other command. so a built-in connector's `command` is
-never declared again (`claude-api: {command: python}` is refused at load, with
-that reason), a declared connector with `auth: api-key` whose `command` is not
-`claude` is refused at load, and a connector with `subscription` or `api-key`
-whose `claude` lies inside the place (`tools/claude`, `./claude.cmd`) or in
+request, and to no other command. a connector names no `command`: a
+`claude-cli` connector starts `claude`, and one with `login` or `key` whose
+`claude` lies inside the place (`node_modules/.bin/claude.exe`) or in
 agentweft's runs folder (a run's `tmp` is the steps' scratch, and it outlives
 the run) is refused before its call: a step could have written it. a bare
 `claude` is judged where `PATH` finds it, once per run, and the file found is
 the step line's `command_path` (`journal.md`), so a `PATH` that moved shows.
-`claude` is told by its file name (`claude`, `claude.cmd`, `/usr/bin/claude`),
-the same test the provider uses for its flags, so a wrapper named `claude`
-outside both folders is handed the credential like the cli; and the lookup
-is python's `shutil.which` over `PATH`, which on Windows can differ from the
-system's own search for a bare name; a `command` written as a full path
-outside both folders is the one exact way to say which file starts.
+the lookup is python's `shutil.which` over `PATH`, which on Windows can
+differ from the system's own search for a bare name.
 
 every `claude` step loads your own settings only, never the place's (below,
-"a grant reaches the cli"). as a belt beside that, a step on `subscription`
-or `api-key` with no grant is started with `--settings` naming
+"a grant reaches the cli"). as a belt beside that, a step on `login`
+or `key` with no grant is started with `--settings` naming
 `ANTHROPIC_BASE_URL` (the command line ranks above every settings file but
 your organisation's managed ones): the value your own settings file's `env`
 block gives, else the run's environment's, else the api's own host. a step
@@ -228,7 +248,7 @@ step as it always did, and your own settings decide where it goes.
 
 `auth` decides the credential the step's process is handed, and no other:
 
-- `subscription`: `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are taken
+- `login`: `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN` are taken
   out, and with them the switches the cli would log in with ahead of its
   login (`CLAUDE_CODE_USE_BEDROCK`, `_MANTLE`, `_ANTHROPIC_AWS`, `_VERTEX`,
   `_ANTHROPIC_GOOGLE_CLOUD`, `_FOUNDRY`, the gateway mode's `_GATEWAY` with
@@ -243,7 +263,7 @@ step as it always did, and your own settings decide where it goes.
   one of those switches is also set to `""` in the `--settings` the step is
   started with, which sits above your settings file: the cli reads an empty
   switch as off, so a route your file switches on is off for the step.
-- `api-key`: the same names and both login tokens
+- `key`: the same names and both login tokens
   (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`) are taken
   out, and `ANTHROPIC_API_KEY` is the key read from the key file when the call
   starts, never before, never on the command line, never written into the
@@ -252,27 +272,28 @@ step as it always did, and your own settings decide where it goes.
   and a step waiting on a gate or a sibling often waits longer (the
   subscription gets the hour on its own). the name is checked against the
   cli's env-vars reference (it needs 2.1.242 or later; a
-  `FORCE_PROMPT_CACHING_5M` named in the block's `env:` overrides it).
-- `inherit` (the default, and every inline block that says no `auth`): the
-  credentials the run holds, under "what the command's process holds"; a
-  named connector on `inherit` also gets the subprocess scrub (below), an
-  inline block only on a cloud route or a name you list for every step.
+  `FORCE_PROMPT_CACHING_5M` listed in `AGENTWEFT_PROVIDER_ENV` overrides it).
+- `none`: nothing is carried (the stub, or an `anthropic-messages` connector
+  to a local server).
+- `inherit`, which no one writes: a step on no connector (an inline block, or
+  the flow's default when your file selects none) gets the credentials the
+  run holds, under "what the command's process holds", and the subprocess
+  scrub only on a cloud route or a name you list for every step.
 
 which `claude` steps are started with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`:
 
-- a step on a named connector (a built-in or one declared under
-  `connectors:`), whatever its `auth`, `inherit` included; when the run's own
-  environment already sets the name, its value is kept.
-- a step whose `auth` is `api-key`, named or written inline, always gets `1`.
+- a step on a connector (a built-in or one in your connectors file); when the
+  run's own environment already sets the name, its value is kept.
+- a step whose `auth` is `key` always gets `1`.
 - any other step on a cloud route that is switched on (in your environment or
   your settings file's `env` block), or run while `AGENTWEFT_PROVIDER_ENV`
   lists a name: the route's names and a listed key reach `claude` ("what the
   command's process holds"), and the scrub keeps the keys among them out of
   the commands the model runs. a value the run's environment sets is kept, so
   `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` turns it off.
-- a provider block written inline with `subscription` or `inherit`, and the
-  flow's default provider when it names no connector, get nothing otherwise:
-  they run as they did before connectors.
+- a provider block written inline, and the flow's default provider when it
+  names no connector, get nothing otherwise: they run as they did before
+  connectors.
 
 the cli then takes credentials out of the environment of the shell commands,
 hooks and stdio MCP servers it starts, so a key the step was handed, or one
@@ -306,14 +327,14 @@ step's read tools are not fenced to the place, which is why the key is also
 redacted wherever it shows up (below). a step
 whose key file is missing or empty is refused before its call, with the
 path in the reason, and the run stops there; nothing falls back to another
-login. the **api** provider takes `auth: api-key` the same way, reading the
-file instead of `API_KEY`; it has no subscription login. **fake** has no
-login, so its auth is `inherit`.
+login. an `anthropic-messages` connector takes `auth: {kind: key}` the same
+way, reading the file instead of `API_KEY`, and posts to its own endpoint,
+never to `API_URL`; it has no login. the stub has no login, so its auth is
+`none`.
 
 two connectors in one run never see each other's credential: the key is read
 from its file into the one call's environment and is never put in the
-runner's own, and a `subscription` step strips any key the run was started
-with.
+runner's own, and a `login` step strips any key the run was started with.
 
 every step's line in `steps.jsonl` says its `connector` and `auth`, and a
 step on a `claude` connector the cli's own `authMethod`, read once per
@@ -325,7 +346,7 @@ the `authMethod` is also checked against the connector's `auth` before the
 step's first call, and a step whose cli would log in another way is refused,
 with both named:
 
-- `subscription` runs only on `claude.ai` (the `/login` subscription), or on
+- `login` runs only on `claude.ai` (the `/login` subscription), or on
   `oauth_token` while the step's environment holds `CLAUDE_CODE_OAUTH_TOKEN`
   (a `claude setup-token` subscription token). anything else is refused:
   `api_key` (a key in an `env` block of the operator's settings, or one saved
@@ -334,13 +355,13 @@ with both named:
   `third_party` (a cloud provider switch in the settings). the cli ranks
   each of those above its login, and none is an environment name the strip
   can reach.
-- `api-key` runs only on `api_key`; `claude.ai`, `oauth_token` or
+- `key` runs only on `api_key`; `claude.ai`, `oauth_token` or
   `api_key_helper` there means the key never reached the cli.
 - a status that could not be read (not logged in, not JSON, no
   `authMethod`) is refused too: nothing says which credential would pay.
-- `inherit` is never refused, and nothing is checked for a command other
-  than `claude`, which is handed no credential, or for the **api** provider,
-  which sends the key file's key itself.
+- `inherit` and `none` are never refused, and nothing is checked for a
+  command other than `claude`, which is handed no credential, or for an
+  `anthropic-messages` connector, which sends the key file's key itself.
 
 the values are the ones the cli prints today (2.1.323: `claude.ai`,
 `api_key`, `api_key_helper`, `oauth_token`, `third_party`, `none`); a value
@@ -372,7 +393,7 @@ on an api key:
 the prompt cache: on a subscription the cli asks for the hour-long cache on
 its own; on an api key it asks for 5 minutes unless told otherwise, and a
 step that waits longer than that between its goes (a gate, a sibling, a
-person) reads its whole prompt again at the uncached rate. so an `api-key`
+person) reads its whole prompt again at the uncached rate. so a `key`
 connector's call is started with `CLAUDE_CODE_PROMPT_CACHE_TTL=1h`. the
 api bills an hour's cache write above a 5-minute one; the hour keeps runs on
 the key comparable with runs on the subscription. the **api** provider marks
@@ -381,11 +402,11 @@ a carried-on step's prompt with the hour lifetime itself (above).
 ### what is not supported yet
 
 - other provider families. every connector today reaches one family: the
-  `claude` cli on a login or a key, the http api, or the stub. a step cannot yet pick
-  a model of another family, and no provider declares its capabilities; a
-  later provider that lacks a feature is meant to say so loudly, never to
-  drop it.
-- taking a key helper out. `subscription` takes the key and token
+  `claude` cli on a login or a key, the http api, or the stub. a step cannot
+  yet pick a model of another family. each adapter declares its capabilities
+  (`edits_files`, `grants`, `sessions`, `effort`, `usage`, `cost`,
+  `served_model`), and a step is not yet checked against them before it runs.
+- taking a key helper out. `login` takes the key and token
   variables out of the environment, but an `apiKeyHelper`, an `env` block in
   the operator's own settings file (which every step but one that only looks
   loads, `--setting-sources user`), a saved Console key or a profile still ranks
@@ -400,7 +421,7 @@ a carried-on step's prompt with the hour lifetime itself (above).
   which one: an `env` block setting `ANTHROPIC_API_KEY` in your own settings
   file can replace the key the step was handed (the cli applies such a block
   over the environment it starts with), and the cli prints no key id. the
-  step line's `claude-api:api-key` is the credential agentweft handed; the
+  step line's `claude-api:key` is the credential agentweft handed; the
   Console's usage page for the key is the truth of what paid.
 - the gates take provider credentials out by name: a key copied into a
   variable of another name reaches them.
@@ -896,8 +917,8 @@ writes that block over the shell's values; an empty switch there turns a
 shell's route off. nothing else of the block is handed: not a model, not a
 key helper, not a key.
 
-a name the command needs beyond that is listed in the provider block in the
-flow (a connector `project.yml` declares may not list one):
+a name the command needs beyond that is listed in an inline provider block
+in the flow (a connector lists none):
 
     provider:
       provider: cli
@@ -911,7 +932,7 @@ step only this way, and only from the run's environment: one kept only in
 your settings file's `env` block reaches the steps that act (the cli loads
 the file) and not the ones that only look.
 
-all of this is `auth: inherit`. a connector's `subscription` or `api-key`
+all of this is `auth: inherit`. a connector's `login` or `key`
 then takes the credentials out as under "connectors", a listed name
 included. a step handed a switched-on route or a listed name also gets the
 subprocess scrub ("connectors", which steps get it).

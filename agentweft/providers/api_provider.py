@@ -9,6 +9,8 @@ from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
                    effort_said, env_for, model_for, model_said, register)
 
 VERSION = "2023-06-01"
+FIRST_PARTY_URL = "https://api.anthropic.com/v1/messages"
+MESSAGES_PATH = "/v1/messages"
 
 # a step that carries its session on marks the end of each prompt for the
 # cache, with the long lifetime: its next go may be a whole step away
@@ -38,6 +40,13 @@ class ApiProvider(Provider):
     rots quietly."""
 
     name = "api"
+    adapter = "anthropic-messages"
+
+    @classmethod
+    def capabilities(cls):
+        return {"edits_files": False, "grants": "none",
+                "sessions": "in_memory", "effort": True, "usage": "reported",
+                "cost": "priced", "served_model": "reported"}
 
     def __init__(self, **opts):
         Provider.__init__(self, **opts)
@@ -107,19 +116,32 @@ class ApiProvider(Provider):
 
     def key(self):
         """-> the key a request carries: the connector's key file, read now,
-        or `API_KEY`. raises NoKey when the file cannot hand one."""
-        if self.auth == connectors.API_KEY:
+        none for a connector that carries none, else `API_KEY`. raises NoKey
+        when the file cannot hand one."""
+        if self.auth == connectors.KEY:
             return connectors.key_of(self)
+        if self.auth == connectors.NONE:
+            return ""
         return os.environ.get("API_KEY", "")
+
+    def url(self):
+        """-> where a request goes: the connector's endpoint, else the
+        block's `url` or `API_URL`."""
+        endpoint = self.endpoint
+        if endpoint is None:
+            return self.opts.get("url") or os.environ.get("API_URL", "")
+        if endpoint.get("kind") == "anthropic":
+            return FIRST_PARTY_URL
+        return endpoint["base_url"].rstrip("/") + MESSAGES_PATH
 
     def post(self, messages, timeout, effort=None, cap=None):
         try:
             key = self.key()
         except connectors.NoKey as e:
             return Reply("", detail=str(e), retryable=False)
-        if not key:
+        if not key and self.auth != connectors.NONE:
             return Reply("", detail="no API_KEY set", retryable=False)
-        url = self.opts.get("url") or os.environ.get("API_URL", "")
+        url = self.url()
         if effort is None:
             effort = self.asks_effort()
         cap = cap or self.output_limit() or self._cap(effort)
@@ -132,10 +154,12 @@ class ApiProvider(Provider):
             # setting and means wait forever for the body. connect was honored,
             # so it never failed - it just never came back. the flow said 300
             # and meant 300 to answer the phone and unlimited to talk.
+            headers = {"anthropic-version": VERSION,
+                       "content-type": "application/json"}
+            if key:
+                headers["x-api-key"] = key
             r = httpx.post(url, json=body, timeout=httpx.Timeout(timeout),
-                           headers={"x-api-key": key,
-                                    "anthropic-version": VERSION,
-                                    "content-type": "application/json"})
+                           headers=headers)
         except httpx.HTTPError as e:
             lost = isinstance(e, (httpx.TimeoutException, httpx.NetworkError,
                                   httpx.RemoteProtocolError))
@@ -162,7 +186,7 @@ class ApiProvider(Provider):
         refused = self.refuses()
         if refused:
             return False, refused
-        if self.auth != connectors.API_KEY and not os.environ.get("API_KEY"):
+        if self.auth == connectors.INHERIT and not os.environ.get("API_KEY"):
             return False, "no API_KEY set"
         if not self._model():
             tier = self.opts.get("tier")

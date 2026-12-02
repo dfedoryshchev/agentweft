@@ -49,6 +49,13 @@ class FakeProvider(Provider):
     """
 
     name = "fake"
+    adapter = "stub"
+
+    @classmethod
+    def capabilities(cls):
+        return {"edits_files": True, "grants": "none", "sessions": "none",
+                "effort": False, "usage": "none", "cost": "unknown",
+                "served_model": "none"}
 
     def __init__(self, **opts):
         Provider.__init__(self, **opts)

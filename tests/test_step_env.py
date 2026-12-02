@@ -11,7 +11,9 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft import providers
-from agentweft.providers import cli_provider
+from agentweft.providers import cli_provider, connectors
+
+BY_AUTH = {"login": "claude-sub", "key": "claude-api"}
 
 SAYS_ITS_ENV = r"""
 import json, os, sys
@@ -47,8 +49,17 @@ def child_env(tmp_path, monkeypatch):
         Popen=lambda argv, **kw: subprocess.Popen(real(argv), **kw),
         TimeoutExpired=subprocess.TimeoutExpired))
 
-    def ask(command="claude", **opts):
-        p = providers.build(dict(opts, provider="cli", command=command))
+    def ask(command="claude", auth=None, connector=None, key_file=None,
+            **opts):
+        if auth is None and connector is None:
+            p = providers.build(dict(opts, provider="cli", command=command))
+        else:
+            if key_file:
+                monkeypatch.setenv("AGENTWEFT_KEY_FILE", key_file)
+            block = connectors.block_of(BY_AUTH[auth or "login"])
+            if connector:
+                block["connector"] = connector
+            p = providers.build(dict(block, command=command, **opts))
         r = p.ask("go", timeout=60)
         assert r.text, r.detail
         return json.loads(r.text)
@@ -113,8 +124,8 @@ def test_two_connectors_never_see_each_other_s_credential(child_env, tmp_path,
     key = tmp_path / "keys" / "k.txt"
     key.parent.mkdir()
     key.write_text("decoy-file-key-for-tests\n", encoding="utf-8")
-    api = child_env(auth="api-key", key_file=str(key))
-    sub = child_env(auth="subscription")
+    api = child_env(auth="key", key_file=str(key))
+    sub = child_env(auth="login")
     assert api["ANTHROPIC_API_KEY"] == "decoy-file-key-for-tests"
     assert "CLAUDE_CODE_PROMPT_CACHE_TTL" in api
     assert "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB" in api
@@ -131,7 +142,7 @@ def test_two_connectors_never_see_each_other_s_credential(child_env, tmp_path,
 def test_a_listed_name_does_not_bring_a_stripped_credential_back(
         child_env, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "decoy-runner-key")
-    seen = child_env(auth="subscription", env=["ANTHROPIC_API_KEY"])
+    seen = child_env(auth="login", env=["ANTHROPIC_API_KEY"])
     assert "ANTHROPIC_API_KEY" not in seen
 
 
@@ -146,12 +157,12 @@ def test_every_connector_s_cli_scrubs_its_own_children(child_env, tmp_path,
     key.write_text("decoy-file-key-for-tests\n", encoding="utf-8")
     # the fake echoes "set" for a value with no decoy- prefix: the runner's 1
     assert child_env(connector="mine")[SCRUB] == "set"
-    assert child_env(connector="sub", auth="subscription")[SCRUB] == "set"
+    assert child_env(connector="sub", auth="login")[SCRUB] == "set"
     assert SCRUB not in child_env()
     assert SCRUB not in child_env(command="sometool", connector="mine")
     monkeypatch.setenv(SCRUB, "decoy-held")
     assert child_env(connector="mine")[SCRUB] == "decoy-held"
-    assert child_env(connector="keyed", auth="api-key",
+    assert child_env(connector="keyed", auth="key",
                      key_file=str(key))[SCRUB] == "set"
 
 
@@ -258,7 +269,7 @@ def test_a_connector_that_takes_the_route_away_takes_its_names_too(
     monkeypatch.setenv(switch, "1")
     for name, value in WHERE[switch].items():
         monkeypatch.setenv(name, value)
-    sub = child_env(auth="subscription")
+    sub = child_env(auth="login")
     assert switch not in sub
     for name in WHERE[switch]:
         assert name not in sub, name
@@ -278,7 +289,7 @@ def test_a_vertex_region_for_any_model_reaches_a_step_on_vertex(
     a_settings_file(tmp_path, monkeypatch, {"env": {
         "VERTEX_REGION_CLAUDE_9_SONNET": "decoy-from-file"}})
     assert child_env()["VERTEX_REGION_CLAUDE_9_SONNET"] == "decoy-from-file"
-    sub = child_env(auth="subscription")
+    sub = child_env(auth="login")
     assert NEWER not in sub and "VERTEX_REGION_CLAUDE_9_SONNET" not in sub
 
 
@@ -287,7 +298,7 @@ GATEWAY = {"CLAUDE_CODE_USE_GATEWAY": "1",
            "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR": "decoy-7"}
 
 
-@pytest.mark.parametrize("auth", ["subscription", "api-key"])
+@pytest.mark.parametrize("auth", ["login", "key"])
 def test_a_connector_takes_the_gateway_away_with_its_token(
         child_env, tmp_path, monkeypatch, auth):
     for name, value in GATEWAY.items():
@@ -382,7 +393,7 @@ def test_a_connector_off_the_route_takes_none_of_the_settings_route(
         child_env, tmp_path, monkeypatch):
     a_settings_file(tmp_path, monkeypatch, {"env": {
         "CLAUDE_CODE_USE_BEDROCK": "1", "AWS_PROFILE": "decoy-profile"}})
-    sub = child_env(auth="subscription")
+    sub = child_env(auth="login")
     assert "CLAUDE_CODE_USE_BEDROCK" not in sub
     assert "AWS_PROFILE" not in sub
 
@@ -416,7 +427,7 @@ def test_an_operator_listed_name_does_not_bring_a_stripped_credential_back(
     monkeypatch.setenv("ANTHROPIC_API_KEY", "decoy-runner-key")
     monkeypatch.setenv("CLAUDE_CODE_USE_BEDROCK", "1")
     monkeypatch.setenv("AWS_PROFILE", "decoy-profile")
-    sub = child_env(auth="subscription")
+    sub = child_env(auth="login")
     for name in listed.split(","):
         assert name not in sub, name
 

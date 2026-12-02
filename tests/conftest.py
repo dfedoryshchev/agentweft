@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import redact
-from agentweft.providers import cli_provider
+from agentweft.providers import cli_provider, connectors
 from agentweft.runner import handoff, settings, state
 
 
@@ -358,7 +358,11 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
     monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
     # a value one test's key file handed would be redacted in the next test
     monkeypatch.setattr(redact, "HANDED", set(), raising=False)
-    # nor the key file the machine's own environment names
+    # nor the key file the machine's own environment names, nor the
+    # operator's own connectors file
     monkeypatch.delenv("AGENTWEFT_KEY_FILE", raising=False)
+    monkeypatch.delenv("AGENTWEFT_CONNECTORS", raising=False)
+    monkeypatch.setattr(connectors, "OPERATOR_FOLDER",
+                        [tmp_path / "operator-config"])
     monkeypatch.setattr(settings, "PLACE_ENV", {}, raising=False)
     monkeypatch.setattr(settings, "STARTED_IN_PLACE", None, raising=False)

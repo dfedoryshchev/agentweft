@@ -279,6 +279,10 @@ def again(status):
 
 class Provider(object):
     name = "provider"
+    # the adapter a connector names this by, None for a provider no connector
+    # can name; and the program a credential may be handed to, None for none
+    adapter = None
+    binary = None
     reads_place = False
     where = None
     command = None
@@ -307,6 +311,10 @@ class Provider(object):
     connector = None
     auth = "inherit"
     key_file = None
+    # how a key is handed and where the connector's calls go, None for a step
+    # on no connector
+    scheme = None
+    endpoint = None
     # what the provider itself says it logs in with, None when not read
     auth_method = None
     # the file a command handed a credential starts, resolved, None when not
@@ -315,6 +323,25 @@ class Provider(object):
 
     def __init__(self, **opts):
         self.opts = opts
+
+    @classmethod
+    def capabilities(cls):
+        """-> what the adapter can do, by the keys of
+        `connectors.CAPABILITIES`. a step that needs one it lacks is
+        refused, never run without it."""
+        return {"edits_files": False, "grants": "none", "sessions": "none",
+                "effort": False, "usage": "none", "cost": "unknown",
+                "served_model": "none"}
+
+    def hands_to(self, command):
+        """-> whether `command` is this adapter's own binary, the one
+        program a credential may be handed to."""
+        return False
+
+    def method_refused(self):
+        """-> why the step may not start because the provider says it logs
+        in another way than its auth, "" when it may or cannot say."""
+        return ""
 
     def granted(self):
         """-> what the run record keeps about the step's grant: None when the
@@ -392,10 +419,14 @@ class Provider(object):
 
 
 registry = {}
+# by the name a connector's `adapter:` gives
+adapters = {}
 
 
 def register(cls):
     registry[cls.name] = cls
+    if cls.adapter:
+        adapters[cls.adapter] = cls
     return cls
 
 
@@ -403,7 +434,12 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     """the provider a step talks to, and which class of model it should ask for.
 
     `config` is a provider block or a connector's name, and `connectors` the
-    ones the run declares beside the built-ins (`connectors.py`).
+    ones the operator's file declares beside the built-ins (`connectors.py`),
+    read from that file when None. nothing named is the operator's
+    `select: default` when the file names one.
+
+    a connector's model map answers a tier with its model and effort; a model
+    named on the block wins over it, and a tier it does not map is refused.
 
     the tier is not part of the provider block on purpose. the block says HOW
     to ask - which provider, which url, how many tokens - and the tier says
@@ -422,7 +458,14 @@ def build(config, tier="", where=None, grant=None, connectors=None):
 
     from . import connectors as named
 
+    if connectors is None:
+        connectors = named.declared()
+    if not config:
+        config = named.default_name() or {}
     config = named.block_of(config, connectors)
+    refused = named.inline_refused(config)
+    if refused:
+        raise ValueError(refused)
     name = settings.get("provider", flow=config)
     if name not in registry and name in named.merged(connectors):
         config = dict(named.block_of(name, connectors),
@@ -431,15 +474,16 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     if name not in registry:
         raise ValueError("unknown provider: " + str(name) + ". there is: "
                          + ", ".join(sorted(registry)))
-    bad = named.check_block(config.get("connector") or "the provider block",
-                            dict(config, provider=name)) \
-        if any(k in config for k in ("auth", "key_file")) else []
-    if bad:
-        raise ValueError("; ".join(bad))
     opts = dict(config)
     opts.pop("provider", None)
     own = {k: opts.pop(k, None) for k in named.OWN}
-    if tier:
+    if tier and own["models"] is not None:
+        entry = named.mapped(own["connector"], own["models"], tier)
+        if not opts.get("model"):
+            opts["model"] = entry["model"]
+        if entry.get("effort") and not opts.get("effort"):
+            opts["effort"] = entry["effort"]
+    elif tier:
         opts["tier"] = tier
     p = registry[name](**opts)
     p.where = where
@@ -447,4 +491,6 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     p.connector = own["connector"]
     p.auth = own["auth"] or named.INHERIT
     p.key_file = own["key_file"]
+    p.scheme = own["scheme"]
+    p.endpoint = own["endpoint"]
     return p

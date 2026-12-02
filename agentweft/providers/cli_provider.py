@@ -820,14 +820,59 @@ def end_group(pgid):
     return killed
 
 
+LOGIN_METHOD = "claude.ai"
+TOKEN_METHOD = "oauth_token"
+TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
+KEY_METHOD = "api_key"
+
+
 @register
 class CliProvider(Provider):
     """the original. shells out to the cli, which is how this started."""
 
     name = "cli"
+    adapter = "claude-cli"
+    binary = "claude"
     reads_place = True
     seen_version = None
     version_said = ""
+
+    @classmethod
+    def capabilities(cls):
+        return {"edits_files": True, "grants": "enforced",
+                "sessions": "fork", "effort": True, "usage": "reported",
+                "cost": "reported", "served_model": "reported"}
+
+    def hands_to(self, command):
+        return isinstance(command, str) and is_claude(command)
+
+    def method_refused(self):
+        """-> why the step may not start because `claude auth status` says
+        it logs in another way than the connector's auth, "" when it may. the
+        cli ranks a key helper, an `env` block in the person's settings and a
+        named profile above its login, and none of those is an environment
+        name to strip. `oauth_token` is also a profile's, so it is the login
+        only while the step's environment holds the login's own token."""
+        if not is_claude(self.command):
+            return ""
+        from . import connectors
+
+        said = self.auth_method
+        if self.auth == connectors.KEY:
+            if said == KEY_METHOD:
+                return ""
+            fix = "the key from its key file did not reach the cli"
+        else:
+            token = any(k.upper() == TOKEN_VAR and v.strip()
+                        for k, v in os.environ.items())
+            if said == LOGIN_METHOD or (said == TOKEN_METHOD and token):
+                return ""
+            fix = ("a key helper, an env block in the settings, a saved key or"
+                   " a profile ranks above the login: take it out, or pick a"
+                   " connector with auth: {kind: key}")
+        return ((self.connector or self.name) + " has auth: {kind: "
+                + self.auth + "}, and `claude auth status` says it logs in"
+                " with " + (said or "nothing it could read") + ": " + fix)
 
     def __init__(self, **opts):
         Provider.__init__(self, **opts)
@@ -871,9 +916,9 @@ class CliProvider(Provider):
 
     def credential(self, env):
         """-> env holding the connector's own credential and no other:
-        `subscription` strips every key, token and switch the cli would log
-        in with ahead of its login; `api-key` strips those and the login
-        tokens too, and hands it the key file's key. raises NoKey when the
+        `login` strips every key, token and switch the cli would log in with
+        ahead of its login; `key` strips those and the login tokens too, and
+        hands it the key file's key. raises NoKey when the
         key cannot be read or the command may not be handed a credential
         (`connectors.command_refused`)."""
         from . import connectors
@@ -884,12 +929,12 @@ class CliProvider(Provider):
         if refused:
             raise connectors.NoKey(refused)
         gone = KEYS + AHEAD + ROUTE_NAMES + ROUTE_SECRETS
-        if self.auth == connectors.API_KEY:
+        if self.auth == connectors.KEY:
             gone = gone + LOGINS
         under = tuple(p for ps in ROUTE_PREFIXES.values() for p in ps)
         out = {k: v for k, v in env.items() if k.upper() not in gone
                and not k.upper().startswith(under)}
-        if self.auth == connectors.API_KEY:
+        if self.auth == connectors.KEY:
             out[KEY_VAR] = connectors.key_of(self)
             out.update(ON_KEY)
         return out

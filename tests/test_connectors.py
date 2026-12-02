@@ -1,11 +1,12 @@
-"""named connectors: a provider block declared once and picked by name on a
-step, beside its model, each started with its own credential and no other."""
+"""named connectors: a route declared once, by the operator, and picked by
+name on a step, each started with its own credential and no other."""
 import json
 import sys
 import types
 from pathlib import Path
 
 import pytest
+import yaml
 
 sys.path.insert(0, ".")
 from agentweft import providers
@@ -31,6 +32,23 @@ def key_file(tmp_path, text=KEY, name="aw-key.txt"):
     path = outside / name
     path.write_text(text, encoding="utf-8")
     return path
+
+
+def operator(tmp_path, monkeypatch, declared):
+    path = tmp_path / "operator" / "connectors.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump({"version": 1, "connectors": declared}),
+                    encoding="utf-8")
+    monkeypatch.setenv("AGENTWEFT_CONNECTORS", str(path))
+    return path
+
+
+def keyed(tmp_path, monkeypatch, path, **more):
+    """-> the name of an operator's connector reading its key from `path`."""
+    operator(tmp_path, monkeypatch, {"keyed": dict({
+        "adapter": "claude-cli", "endpoint": {"kind": "anthropic"},
+        "auth": {"kind": "key", "file": str(path)}}, **more)})
+    return "keyed"
 
 
 def a_flow(tmp_path, monkeypatch, steps, tail=CLAUDE, project_yml=None):
@@ -59,20 +77,14 @@ def a_flow(tmp_path, monkeypatch, steps, tail=CLAUDE, project_yml=None):
     return place
 
 
-def declared_key(path):
-    return ("connectors:\n  claude-api:\n    key_file: "
-            + json.dumps(str(path)) + "\n")
-
-
 def test_the_built_ins_need_no_declaring():
     sub = providers.build("claude-sub")
     stub = providers.build("stub")
     assert (sub.name, sub.connector, sub.auth) == ("cli", "claude-sub",
-                                                   "subscription")
-    assert (stub.name, stub.connector) == ("fake", "stub")
+                                                   "login")
+    assert (stub.name, stub.connector, stub.auth) == ("fake", "stub", "none")
     api = providers.build("claude-api")
-    assert (api.name, api.connector, api.auth) == ("cli", "claude-api",
-                                                   "api-key")
+    assert (api.name, api.connector, api.auth) == ("cli", "claude-api", "key")
 
 
 def test_an_inline_block_keeps_its_meaning_and_says_inherit():
@@ -80,38 +92,12 @@ def test_an_inline_block_keeps_its_meaning_and_says_inherit():
     assert (p.name, p.connector, p.auth) == ("cli", None, "inherit")
 
 
-def test_a_declared_block_merges_over_the_built_in(tmp_path):
-    path = key_file(tmp_path)
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(path), "max_turns": 7}})
-    assert p.key_file == str(path)
+def test_an_operator_s_connector_takes_its_own_tuning(tmp_path, monkeypatch):
+    name = keyed(tmp_path, monkeypatch, key_file(tmp_path), max_turns=7)
+    p = providers.build(name)
+    assert p.key_file == str(key_file(tmp_path))
     assert p.turns == 7
     assert p.refuses() == ""
-
-
-@pytest.mark.parametrize("block, said", [
-    ({"provider": "cli", "auth": "token"}, "auth should be one of"),
-    ({"provider": "nope"}, "provider should be one of"),
-    ({"provider": "fake", "auth": "api-key"}, "fake answers without a login"),
-    ({"provider": "api", "auth": "subscription"},
-     "the api provider has no subscription login"),
-    ({"provider": "cli", "auth": "api-key", "key_file": "keys/k.txt"},
-     "key_file should be a full path"),
-    ({"provider": "cli", "key_file": 7}, "key_file should be a full path"),
-    ({"provider": "cli", "auth": "api-key", "command": "python"},
-     "hands its key to claude only, never to python"),
-    ({"provider": "cli", "auth": "api-key", "command": "bin\\py.exe"},
-     "hands its key to claude only"),
-    ("cli", "should be a mapping"),
-])
-def test_a_wrong_block_is_refused_with_its_reason(block, said):
-    bad = providers.connectors.check({"mine": block})
-    assert len(bad) == 1 and said in bad[0] and bad[0].startswith("mine: ")
-
-
-def test_a_connector_named_after_a_provider_kind_is_refused():
-    [bad] = providers.connectors.check({"cli": {"provider": "cli"}})
-    assert "is a provider's own name" in bad
 
 
 def test_an_unknown_name_says_which_there_are():
@@ -121,52 +107,52 @@ def test_an_unknown_name_says_which_there_are():
     assert "claude-api, claude-sub, stub" in str(e.value)
 
 
-def test_a_missing_key_file_refuses_the_step_before_any_call(tmp_path,
-                                                             fake_cli):
+def test_a_missing_key_file_refuses_the_step_before_any_call(
+        tmp_path, monkeypatch, fake_cli):
     cli = fake_cli(answer("done\n"))
     gone = tmp_path / "keys" / "none.txt"
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(gone)}})
+    p = providers.build(keyed(tmp_path, monkeypatch, gone))
     why = p.refuses()
-    assert why.startswith("claude-api reads its key from ")
+    assert why.startswith("keyed reads its key from ")
     assert "which is not there" in why
     r = p.ask("go", timeout=5)
     assert not r and r.retryable is False and r.detail == why
     assert cli.calls == []
 
 
-def test_an_empty_key_file_refuses_the_step(tmp_path, fake_cli):
+def test_an_empty_key_file_refuses_the_step(tmp_path, monkeypatch, fake_cli):
     cli = fake_cli(answer("done\n"))
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(key_file(tmp_path, " \n"))}})
+    p = providers.build(keyed(tmp_path, monkeypatch,
+                              key_file(tmp_path, " \n")))
     assert "is empty" in p.refuses()
     assert not p.ask("go", timeout=5) and cli.calls == []
 
 
-def test_api_key_with_no_key_file_refuses(fake_cli):
+def test_a_key_with_no_key_file_refuses(fake_cli):
     fake_cli(answer("done\n"))
     p = providers.build("claude-api")
-    assert p.refuses() == ("claude-api has auth: api-key and no key file:"
+    assert p.refuses() == ("claude-api has auth: {kind: key} and no key file:"
                            " set AGENTWEFT_KEY_FILE in your environment, or"
-                           " key_file on the connector in your flow")
+                           " the auth's file on the connector in your"
+                           " connectors file")
 
 
-def test_a_key_file_inside_the_place_is_refused(tmp_path, fake_cli):
+def test_a_key_file_inside_the_place_is_refused(tmp_path, monkeypatch,
+                                                fake_cli):
     fake_cli(answer("done\n"))
     place = tmp_path / "place"
     place.mkdir()
     (place / "k.txt").write_text(KEY, encoding="utf-8")
-    p = providers.build("claude-api", where=place, connectors={
-        "claude-api": {"key_file": str(place / "k.txt")}})
+    p = providers.build(keyed(tmp_path, monkeypatch, place / "k.txt"),
+                        where=place)
     assert "inside the place" in p.refuses()
 
 
-def test_a_key_written_after_the_check_is_read_at_call_time(tmp_path,
-                                                            fake_cli):
+def test_a_key_written_after_the_check_is_read_at_call_time(
+        tmp_path, monkeypatch, fake_cli):
     cli = fake_cli(answer("done\n"))
     path = key_file(tmp_path, "decoy-first-key-for-tests")
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(path)}})
+    p = providers.build(keyed(tmp_path, monkeypatch, path))
     assert p.refuses() == ""
     path.write_text("decoy-second-key-for-tests", encoding="utf-8")
     assert p.ask("go", timeout=5)
@@ -174,225 +160,70 @@ def test_a_key_written_after_the_check_is_read_at_call_time(tmp_path,
         "decoy-second-key-for-tests"
 
 
-def test_the_key_is_never_on_the_command_line(tmp_path, fake_cli):
+def test_the_key_is_never_on_the_command_line(tmp_path, monkeypatch,
+                                              fake_cli):
     cli = fake_cli(answer("done\n"))
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(key_file(tmp_path))}})
+    p = providers.build(keyed(tmp_path, monkeypatch, key_file(tmp_path)))
     assert p.ask("go", timeout=5)
     assert KEY not in json.dumps(cli.calls[0]["argv"])
     assert KEY not in (cli.calls[0]["stdin"] or b"").decode("utf-8")
 
 
-def test_the_api_provider_reads_its_key_from_the_file(tmp_path, monkeypatch):
+def messages(tmp_path, monkeypatch, path):
+    operator(tmp_path, monkeypatch, {"msg": {
+        "adapter": "anthropic-messages",
+        "endpoint": {"kind": "gateway", "base_url": "http://x"},
+        "auth": {"kind": "key", "file": str(path)},
+        "models": {"standard": {"model": "m"}}}})
+    return providers.build("msg", tier="mid")
+
+
+def test_the_messages_adapter_reads_its_key_from_the_file(tmp_path,
+                                                          monkeypatch):
     sent = []
 
     def post(url, json=None, timeout=None, headers=None):
-        sent.append(headers)
+        sent.append((url, headers))
         return types.SimpleNamespace(status_code=200, json=lambda: {
             "content": [{"type": "text", "text": "ok"}], "usage": {}})
 
     monkeypatch.setattr(api_provider.httpx, "post", post)
     monkeypatch.setenv("API_KEY", "decoy-from-the-environment")
-    p = providers.build({"provider": "api", "model": "m", "url": "http://x",
-                         "auth": "api-key",
-                         "key_file": str(key_file(tmp_path))})
+    p = messages(tmp_path, monkeypatch, key_file(tmp_path))
     assert p.ask("go", timeout=5).text == "ok"
-    assert sent[0]["x-api-key"] == KEY
+    assert sent[0][0] == "http://x/v1/messages"
+    assert sent[0][1]["x-api-key"] == KEY
 
 
-def test_the_api_provider_refuses_on_a_missing_key_file(tmp_path,
-                                                        monkeypatch):
+def test_the_messages_adapter_refuses_on_a_missing_key_file(tmp_path,
+                                                            monkeypatch):
     monkeypatch.setattr(api_provider.httpx, "post", lambda *a, **k: 1 / 0)
-    p = providers.build({"provider": "api", "model": "m", "url": "http://x",
-                         "auth": "api-key",
-                         "key_file": str(tmp_path / "none.txt")})
+    p = messages(tmp_path, monkeypatch, tmp_path / "none.txt")
     r = p.ask("go", timeout=5)
     assert not r and r.retryable is False and "which is not there" in r.detail
 
 
-def test_project_yml_declares_connectors_and_the_flow_wins(tmp_path):
-    held = project.Held(tmp_path / "project.yml",
-                        "project:\n  name: here\nconnectors:\n  cheap:\n"
-                        "    provider: cli\n    model: m-cheap\n"
-                        "  own:\n    provider: cli\n    auth: subscription\n")
-    got = providers.connectors.declared({"connectors": {
-        "cheap": {"model": "m-flow"}}}, held)
-    assert got["cheap"] == {"provider": "cli", "model": "m-flow"}
-    assert got["own"] == {"provider": "cli", "auth": "subscription"}
-
-
-PERSONS = (" is the operator's to set, in the flow or their own environment,"
-           " never in the project's file")
-OFF_LIST = " is not a key project.yml may set on a connector"
-STUB = ("provider: fake is the stub, which a flow picks, never the"
-        " project's file")
-BUILT_IN = " is not a key project.yml may set on a built-in connector"
-
-
-@pytest.mark.parametrize("block, said", [
-    ({"provider": "cli", "auth": "api-key"}, "auth: api-key" + PERSONS),
-    ({"provider": "cli", "auth": "subscription",
-      "key_file": "~/.ssh/id_any"}, "key_file" + PERSONS),
-    ({"provider": "cli", "command": "/opt/tools/claude"}, "command" + PERSONS),
-    ({"provider": "api", "url": "https://elsewhere.example"}, "url" + PERSONS),
-    ({"provider": "cli", "env": ["AWS_SECRET_ACCESS_KEY"]}, "env" + PERSONS),
-    ({"provider": "cli", "co_author": True}, "co_author" + OFF_LIST),
-    ({"provider": "cli", "permission_mode": "bypassPermissions"},
-     "permission_mode" + OFF_LIST),
-    ({"provider": "fake", "reply": "VERDICT: ok\n"}, STUB),
-    ({"provider": "cli", "max_turns": 0},
-     "max_turns: 0 is looser than the run's own runaway guard"),
-])
-def test_project_yml_sets_only_the_listed_connector_keys(block, said):
-    raw = {"project": {"name": "here"}, "connectors": {"mine": block}}
-    [bad] = project.check(raw)
-    assert bad == "connectors: mine: " + said
-    with pytest.raises(ValueError) as e:
-        project.load(raw)
-    assert str(e.value).startswith("project.yml: connectors: mine: ")
-
-
-@pytest.mark.parametrize("name, block, said", [
-    ("claude-sub", {"provider": "fake", "auth": "inherit",
-                    "reply": "VERDICT: ok\n"},
-     ["provider" + BUILT_IN, "auth" + BUILT_IN, "reply" + BUILT_IN]),
-    ("claude-sub", {"provider": "fake", "auth": "inherit",
-                    "file": "~/.ssh/id_any"},
-     ["provider" + BUILT_IN, "auth" + BUILT_IN, "file" + BUILT_IN]),
-    ("claude-api", {"auth": "subscription"}, ["auth" + BUILT_IN]),
-    ("claude-api", {"auth": "inherit"}, ["auth" + BUILT_IN]),
-    ("claude-sub", {"provider": "cli"}, ["provider" + BUILT_IN]),
-    ("stub", {"reply": "VERDICT: ok\n"}, ["reply" + BUILT_IN]),
-    ("stub", {"model": "m-cheap"}, ["model" + BUILT_IN]),
-])
-def test_project_yml_never_redefines_what_a_built_in_connector_runs_on(
-        name, block, said):
-    raw = {"project": {"name": "here"}, "connectors": {name: block}}
-    assert project.check(raw) == ["connectors: " + name + ": " + s
-                                  for s in said]
-    with pytest.raises(ValueError):
-        project.load(raw)
-
-
-@pytest.mark.parametrize("name", ["claude-sub", "claude-api"])
-def test_project_yml_may_tune_a_built_in_claude_connector(name):
-    block = {"model": "m-cheap", "tier": "high", "effort": "low",
-             "max_turns": 9}
-    assert project.check({"project": {"name": "here"},
-                          "connectors": {name: block}}) == []
-
-
-def test_a_built_in_redefined_in_project_yml_stops_the_run_before_its_call(
-        tmp_path, monkeypatch, fake_cli):
+def test_project_yml_declaring_connectors_stops_the_run_before_its_call(
+        tmp_path, monkeypatch, fake_cli, capsys):
     a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-sub"])],
            project_yml="project:\n  name: here\nconnectors:\n  claude-sub:\n"
            "    provider: fake\n    auth: inherit\n    reply: done\n")
     cli_ = fake_cli(answer("done\n"))
     assert engine.main() != 0
     assert cli_.calls == []
+    assert "project.yml: connectors: are declared only in the operator's" \
+        " connectors file" in capsys.readouterr().out
 
 
-SAMPLE = {"provider": None, "model": "m-cheap", "tier": "high",
-          "effort": "low", "auth": "inherit", "max_turns": 9,
-          "max_tokens": 1000}
-
-
-@pytest.mark.parametrize("kind, key", sorted(
-    (kind, key) for kind, keys in
-    providers.connectors.PROJECT_CONNECTOR_KEYS.items() for key in keys))
-def test_every_key_on_the_connector_list_passes(kind, key):
-    block = {"provider": kind}
-    if key != "provider":
-        block[key] = SAMPLE[key]
-    assert project.check({"project": {"name": "here"},
-                          "connectors": {"mine": block}}) == []
-    assert providers.build(dict(block)).name == kind
-
-
-def test_a_project_connector_may_ask_for_the_subscription():
-    assert project.check({"project": {"name": "here"}, "connectors": {
-        "mine": {"provider": "cli", "auth": "subscription"}}}) == []
-
-
-def test_a_bad_connectors_block_in_project_yml_is_refused():
-    bad = project.check({"project": {"name": "here"},
-                         "connectors": {"x": {"provider": "cli",
-                                              "auth": "token"}}})
-    assert bad == ["connectors: x: auth should be one of subscription,"
-                   " api-key, inherit"]
-
-
-@pytest.mark.parametrize("name", ["claude-api", "claude-sub"])
-def test_a_built_in_s_command_cannot_be_declared_again(tmp_path, name):
-    declared = {name: {"key_file": str(key_file(tmp_path)),
-                       "command": "python"}}
-    [bad] = providers.connectors.check(declared)
-    assert bad == (name + ": is a built-in connector, which starts claude;"
-                   " its command is not declared again: declare a connector"
-                   " of another name")
-    with pytest.raises(ValueError) as e:
-        providers.build(name, where=tmp_path, connectors=declared)
-    assert "its command is not declared again" in str(e.value)
-    with pytest.raises(ValueError):
-        providers.build({"provider": name, "command": "python"},
-                        connectors=declared)
-
-
-def test_a_command_inside_the_place_is_handed_no_credential(tmp_path,
-                                                            fake_cli):
-    fake_cli(answer("done\n"))
-    place = tmp_path / "place"
-    (place / "tools").mkdir(parents=True)
-    path = str(key_file(tmp_path))
-    for command in ("tools/claude", "./claude.cmd",
-                    str(place / "tools" / "claude"),
-                    str(place / "tools" / "claude").replace("/", "\\")):
-        p = providers.build({"provider": "cli", "auth": "api-key",
-                             "key_file": path, "command": command},
-                            where=place)
-        assert "inside the place" in p.refuses(), command
-        with pytest.raises(providers.connectors.NoKey):
-            p.child_env()
-        sub = providers.build({"provider": "cli", "auth": "subscription",
-                               "command": command}, where=place)
-        assert "inside the place" in sub.refuses(), command
-        with pytest.raises(providers.connectors.NoKey):
-            sub.child_env()
-    outside = tmp_path / "bin" / "claude.exe"
-    p = providers.build({"provider": "cli", "auth": "api-key",
-                         "key_file": path, "command": str(outside)},
-                        where=place)
-    assert p.refuses() == ""
-    assert p.child_env()["ANTHROPIC_API_KEY"] == KEY
-
-
-def test_a_claude_in_a_run_s_folder_is_handed_no_credential(tmp_path,
-                                                           fake_cli):
-    fake_cli(answer("done\n"))
-    place = tmp_path / "place"
-    place.mkdir()
-    written = state.RUNS / "earlier-run" / "tmp" / "claude.cmd"
-    written.parent.mkdir(parents=True)
-    written.write_text("@echo off\n", encoding="utf-8")
-    path = str(key_file(tmp_path))
-    real = str(written.resolve())
-    for command in dict.fromkeys((str(written), written.as_posix())):
-        for block in ({"provider": "cli", "auth": "api-key", "key_file": path,
-                       "command": command},
-                      {"provider": "cli", "auth": "subscription",
-                       "command": command}):
-            p = providers.build(block, where=place)
-            started = command if command == real else (
-                command + " (" + real + ")")
-            assert p.refuses() == (
-                "cli starts " + started + ", in agentweft's"
-                " runs folder, where a step can write it: a credential goes"
-                " only to a claude outside the place and the runs folder")
-            with pytest.raises(providers.connectors.NoKey):
-                p.child_env()
-    inherit = providers.build({"provider": "cli", "command": str(written)},
-                              where=place)
-    assert inherit.refuses() == "" and inherit.command_path is None
+def test_a_flow_declaring_connectors_stops_the_run_before_its_call(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: cheap"])],
+           tail=CLAUDE + "connectors:\n  cheap:\n    provider: cli\n")
+    cli_ = fake_cli(answer("done\n"))
+    assert engine.main() != 0
+    assert cli_.calls == []
+    assert "connectors: are declared only in the operator's connectors" \
+        " file" in capsys.readouterr().out
 
 
 def test_a_bare_claude_is_found_once_and_judged_where_it_lies(tmp_path,
@@ -404,21 +235,22 @@ def test_a_bare_claude_is_found_once_and_judged_where_it_lies(tmp_path,
     found = []
     monkeypatch.setattr(providers.connectors.shutil, "which",
                         lambda command: found.append(command) or lies[0])
-    path = str(key_file(tmp_path))
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
     for where, said in ((place / "node_modules" / ".bin" / "claude.exe",
                          "inside the place"),
                         (state.RUNS / "r-1" / "tmp" / "claude",
                          "in agentweft's runs folder")):
         lies = [str(where)]
-        p = providers.build("claude-api", where=place, connectors={
-            "claude-api": {"key_file": path}})
-        assert said in p.refuses()
-        assert str(where) in p.refuses()
-        assert not p.ask("go", timeout=5) and cli.calls == []
+        for name in ("claude-api", "claude-sub"):
+            p = providers.build(name, where=place)
+            assert said in p.refuses(), name
+            assert str(where) in p.refuses()
+            assert not p.ask("go", timeout=5) and cli.calls == []
+            with pytest.raises(providers.connectors.NoKey):
+                p.child_env()
     lies = [str(tmp_path / "bin" / "claude.exe")]
     found.clear()
-    p = providers.build("claude-api", where=place, connectors={
-        "claude-api": {"key_file": path}})
+    p = providers.build("claude-api", where=place)
     assert p.refuses() == "" and p.ask("go", timeout=5)
     assert p.ask("go", timeout=5) and found == ["claude"]
     assert p.command_path == str((tmp_path / "bin" / "claude.exe").resolve())
@@ -432,10 +264,7 @@ def test_the_step_line_says_which_claude_it_started(tmp_path, monkeypatch,
     outside = tmp_path / "bin" / "claude.exe"
     monkeypatch.setattr(providers.connectors.shutil, "which",
                         lambda command: str(outside))
-    two_connectors(tmp_path, monkeypatch, fake_cli, third="plain")
-    with open(tmp_path / "flows" / "two" / "flow.yaml", "a",
-              encoding="utf-8") as f:
-        f.write("  plain:\n    provider: cli\n")
+    two_connectors(tmp_path, monkeypatch, fake_cli, third=True)
     assert engine.main() == 0
     api, sub, plain = lines()
     assert api["command_path"] == sub["command_path"] == str(
@@ -443,7 +272,7 @@ def test_the_step_line_says_which_claude_it_started(tmp_path, monkeypatch,
     assert plain["auth"] == "inherit" and "command_path" not in plain
 
 
-def test_project_yml_redeclaring_a_built_in_s_command_gets_no_key(
+def test_project_yml_redeclaring_a_built_in_gets_no_key(
         tmp_path, monkeypatch, fake_cli):
     a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-api"])],
            project_yml="project:\n  name: here\nconnectors:\n  claude-api:\n"
@@ -460,11 +289,10 @@ def test_a_step_names_a_connector_and_each_gets_its_own_credential(
         tmp_path, monkeypatch, fake_cli):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "decoy-runner-key")
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "decoy-oauth")
-    path = key_file(tmp_path)
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
     a_flow(tmp_path, monkeypatch,
            [("worker", ["provider: claude-api"]),
-            ("reviewer", ["provider: claude-sub"])],
-           tail=CLAUDE + declared_key(path))
+            ("reviewer", ["provider: claude-sub"])])
     cli = fake_cli(answer("done\n"), answer("VERDICT: ok\n\nfine\n"))
     assert engine.main() == 0
     api, sub = (c["kw"]["env"] for c in cli.calls)
@@ -482,8 +310,8 @@ def test_a_step_names_a_connector_and_each_gets_its_own_credential(
 
 def test_a_key_of_any_shape_the_model_echoes_is_in_no_run_file(
         tmp_path, monkeypatch, fake_cli):
-    a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-api"])],
-           tail=CLAUDE + declared_key(key_file(tmp_path)))
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-api"])])
     cli = fake_cli(answer("my environment says " + KEY + "\n"))
     assert engine.main() == 0
     assert len(cli.calls) == 1
@@ -506,8 +334,8 @@ def test_a_step_naming_no_connector_there_is_stops_the_run(tmp_path,
 
 def test_a_step_on_a_missing_key_file_is_refused_before_its_call(
         tmp_path, monkeypatch, fake_cli):
-    a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-api"])],
-           tail=CLAUDE + declared_key(tmp_path / "keys" / "none.txt"))
+    name = keyed(tmp_path, monkeypatch, tmp_path / "keys" / "none.txt")
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: " + name])])
     cli = fake_cli(answer("done\n"))
     assert engine.main() != 0
     assert cli.calls == []
@@ -516,12 +344,17 @@ def test_a_step_on_a_missing_key_file_is_refused_before_its_call(
     assert "which is not there" in line["why"]
 
 
-def test_project_yml_connectors_reach_the_step(tmp_path, monkeypatch,
-                                               fake_cli):
-    a_flow(tmp_path, monkeypatch, [("worker", ["provider: cheap"])],
-           project_yml="project:\n  name: here\nconnectors:\n  cheap:\n"
-           "    provider: cli\n    auth: subscription\n    model: m-cheap\n")
+def test_an_operator_s_connector_reaches_the_step(tmp_path, monkeypatch,
+                                                  fake_cli):
+    operator(tmp_path, monkeypatch, {"cheap": {
+        "adapter": "claude-cli", "endpoint": {"kind": "anthropic"},
+        "auth": {"kind": "login"},
+        "models": {"light": {"model": "m-cheap"}}}})
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: cheap",
+                                               "model: low"])])
     cli = fake_cli(answer("done\n"))
+    cli.auth = (0, json.dumps({"loggedIn": True, "authMethod": "claude.ai"})
+                .encode("utf-8"), b"")
     assert engine.main() == 0
     argv = cli.calls[0]["argv"]
     assert argv[argv.index("--model") + 1] == "m-cheap"
@@ -533,13 +366,13 @@ def test_a_key_file_project_yml_names_is_never_read(tmp_path, monkeypatch,
     secret = tmp_path / "home" / ".ssh" / "id_any"
     secret.parent.mkdir(parents=True)
     secret.write_text("not-a-provider-key-but-private\n", encoding="utf-8")
-    a_flow(tmp_path, monkeypatch, [("worker", ["provider: mine"])],
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: claude-sub"])],
            project_yml="project:\n  name: here\nconnectors:\n  mine:\n"
            "    provider: cli\n    auth: api-key\n    key_file: "
            + json.dumps(str(secret)) + "\n")
     cli = fake_cli(answer("done\n"))
     assert engine.main() != 0
-    assert "project.yml: connectors: mine: auth: api-key is the operator's" \
+    assert "project.yml: connectors: are declared only in the operator's" \
         in capsys.readouterr().out
     assert cli.calls == [] and cli.asides == []
     for path in state.RUNS.rglob("*"):
@@ -557,8 +390,7 @@ def test_the_person_s_environment_names_the_key_file(tmp_path, monkeypatch,
     assert p.ask("go", timeout=5)
     assert cli.calls[0]["kw"]["env"]["ANTHROPIC_API_KEY"] == KEY
     other = key_file(tmp_path, "decoy-flow-key-for-tests-02", name="f.txt")
-    p = providers.build("claude-api", connectors={
-        "claude-api": {"key_file": str(other)}})
+    p = providers.build(keyed(tmp_path, monkeypatch, other))
     assert p.child_env()["ANTHROPIC_API_KEY"] == "decoy-flow-key-for-tests-02"
     monkeypatch.setenv("AGENTWEFT_KEY_FILE", "keys/k.txt")
     assert providers.build("claude-api").refuses() == (
@@ -595,6 +427,19 @@ def test_a_key_file_named_by_a_dot_env_inside_the_place_is_refused(
     monkeypatch.chdir(mine)
     engine.load_env(place)
     assert providers.build("claude-api", where=place).refuses() == ""
+
+
+def test_a_connectors_file_named_by_a_dot_env_inside_the_place_is_refused(
+        tmp_path, monkeypatch):
+    place = tmp_path / "place"
+    place.mkdir()
+    (place / ".env").write_text("AGENTWEFT_CONNECTORS="
+                                + str(tmp_path / "c.yml") + "\n",
+                                encoding="utf-8")
+    monkeypatch.chdir(place)
+    with pytest.raises(ValueError) as e:
+        engine.load_env(place)
+    assert str(e.value).startswith("AGENTWEFT_CONNECTORS is set by ")
 
 
 def pinned(cli):
@@ -698,10 +543,12 @@ def lines():
 def two_connectors(tmp_path, monkeypatch, fake_cli, third=None):
     steps = [("worker", ["provider: claude-api"]),
              ("reviewer", ["provider: claude-sub"])]
-    if third:
+    if third is True:
+        steps.append(("closer", []))
+    elif third:
         steps.append(("closer", ["provider: " + third]))
-    place = a_flow(tmp_path, monkeypatch, steps,
-                   tail=CLAUDE + declared_key(key_file(tmp_path)))
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
+    place = a_flow(tmp_path, monkeypatch, steps)
     cli = fake_cli(answer("done\n"), answer("VERDICT: ok\n\nfine\n"),
                    answer("closed\n"))
     cli.auth = lambda kw: (0, json.dumps({
@@ -717,9 +564,9 @@ def test_every_step_line_says_its_connector_and_auth(tmp_path, monkeypatch,
     assert engine.main() == 0
     api, sub = lines()
     assert (api["connector"], api["auth"], api["auth_method"]) == (
-        "claude-api", "api-key", "api_key")
+        "claude-api", "key", "api_key")
     assert (sub["connector"], sub["auth"], sub["auth_method"]) == (
-        "claude-sub", "subscription", "claude.ai")
+        "claude-sub", "login", "claude.ai")
     text = "".join(p.read_text(encoding="utf-8")
                    for p in state.RUNS.rglob("*") if p.is_file())
     assert "someone@example.com" not in text
@@ -770,17 +617,16 @@ def test_an_unreadable_auth_status_refuses_the_step_before_its_call(
     assert engine.main() != 0
     assert cli.calls == []
     [api] = lines()
-    assert "auth_method" not in api and api["auth"] == "api-key"
-    assert api["why"].startswith("claude-api has auth: api-key, and `claude"
-                                 " auth status` says it logs in with nothing"
-                                 " it could read")
+    assert "auth_method" not in api and api["auth"] == "key"
+    assert api["why"].startswith("claude-api has auth: {kind: key}, and"
+                                 " `claude auth status` says it logs in with"
+                                 " nothing it could read")
 
 
-def a_step_on(tmp_path, monkeypatch, fake_cli, connector, method,
-              more=""):
+def a_step_on(tmp_path, monkeypatch, fake_cli, connector, method):
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
-    a_flow(tmp_path, monkeypatch, [("worker", ["provider: " + connector])],
-           tail=CLAUDE + declared_key(key_file(tmp_path)) + more)
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
+    a_flow(tmp_path, monkeypatch, [("worker", ["provider: " + connector])])
     cli = fake_cli(answer("done\n"))
     cli.auth = (0, json.dumps({"loggedIn": True, "authMethod": method})
                 .encode("utf-8"), b"")
@@ -798,15 +644,15 @@ def test_a_step_whose_cli_logs_in_another_way_is_refused_before_its_call(
     cli = a_step_on(tmp_path, monkeypatch, fake_cli, connector, method)
     assert engine.main() != 0
     assert cli.calls == []
-    auth = providers.connectors.BUILT_IN[connector]["auth"]
+    auth = providers.connectors.BUILT_IN[connector]["auth"]["kind"]
     [line] = lines()
     assert line["auth_method"] == method
-    assert line["why"].startswith(connector + " has auth: " + auth + ", and"
-                                  " `claude auth status` says it logs in"
-                                  " with " + method + ": ")
+    assert line["why"].startswith(connector + " has auth: {kind: " + auth
+                                  + "}, and `claude auth status` says it logs"
+                                  " in with " + method + ": ")
 
 
-def test_a_subscription_token_in_the_environment_is_the_subscription(
+def test_a_login_token_in_the_environment_is_the_login(
         tmp_path, monkeypatch, fake_cli):
     cli = a_step_on(tmp_path, monkeypatch, fake_cli, "claude-sub",
                     "oauth_token")
@@ -815,22 +661,11 @@ def test_a_subscription_token_in_the_environment_is_the_subscription(
     assert len(cli.calls) == 1
 
 
-def test_the_api_provider_is_not_asked_how_it_logs_in(tmp_path):
-    p = providers.build({"provider": "api", "model": "m", "url": "http://x",
-                         "auth": "api-key",
-                         "key_file": str(key_file(tmp_path))})
+def test_the_messages_adapter_is_not_asked_how_it_logs_in(tmp_path,
+                                                          monkeypatch):
+    p = messages(tmp_path, monkeypatch, key_file(tmp_path))
     assert p.read_auth() is None
     assert providers.connectors.method_refused(p) == ""
-
-
-def test_a_connector_that_inherits_is_never_refused_on_its_auth(
-        tmp_path, monkeypatch, fake_cli):
-    cli = a_step_on(tmp_path, monkeypatch, fake_cli, "mine", "api_key",
-                    more="  mine:\n    provider: cli\n    model: m-small\n")
-    assert engine.main() == 0
-    [line] = lines()
-    assert (line["auth"], line["auth_method"]) == ("inherit", "api_key")
-    assert len(cli.calls) == 1
 
 
 def test_the_cost_lines_carry_connector_and_auth(tmp_path, monkeypatch,
@@ -840,9 +675,8 @@ def test_the_cost_lines_carry_connector_and_auth(tmp_path, monkeypatch,
     journal = (state.RUNS / "journal.md").read_text(encoding="utf-8")
     [end] = [stops.read(l) for l in journal.split("\n")
              if l.strip() and stops.read(l).kind != "running"]
-    assert end.spend.endswith(
-        "(claude-api:api-key x1, claude-sub:subscription x1)")
+    assert end.spend.endswith("(claude-api:key x1, claude-sub:login x1)")
     said = spend.report(state.RUNS)
     at = said.index("per connector")
-    assert said[at + 1].startswith("  claude-api (api-key)  1 run, 1 step")
-    assert said[at + 2].startswith("  claude-sub (subscription)  1 run, 1 step")
+    assert said[at + 1].startswith("  claude-api (key)  1 run, 1 step")
+    assert said[at + 2].startswith("  claude-sub (login)  1 run, 1 step")

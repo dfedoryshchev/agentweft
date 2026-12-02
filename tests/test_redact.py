@@ -38,20 +38,20 @@ def test_text_with_no_key_is_left_as_it_is():
         assert redact.redact(text) == text
 
 
-def handing(tmp_path, value):
+def handing(tmp_path, monkeypatch, value):
     path = tmp_path / "keys" / "k.txt"
     path.parent.mkdir()
     path.write_text(value + "\n", encoding="utf-8")
-    p = providers.build({"provider": "cli", "auth": "api-key",
-                         "key_file": str(path)})
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(path))
+    p = providers.build("claude-api")
     assert connectors.key_of(p) == value
 
 
 def test_the_value_a_key_file_handed_is_redacted_whatever_its_shape(
-        tmp_path):
+        tmp_path, monkeypatch):
     handed = "decoy-gateway-bearer-0001"
     assert redact.redact("x " + handed + " y") == "x " + handed + " y"
-    handing(tmp_path, handed)
+    handing(tmp_path, monkeypatch, handed)
     assert redact.redact("x " + handed + " y") == "x sk-ant-REDACTED y"
     assert redact.redact(SAID) == "the value is sk-ant-REDACTED and nothing" \
         " else\n"
@@ -59,14 +59,15 @@ def test_the_value_a_key_file_handed_is_redacted_whatever_its_shape(
     assert redact.redact(left) is left
 
 
-def test_a_key_file_too_short_to_be_a_key_is_never_handed(tmp_path):
+def test_a_key_file_too_short_to_be_a_key_is_never_handed(tmp_path,
+                                                          monkeypatch):
     path = tmp_path / "keys" / "k.txt"
     path.parent.mkdir()
     path.write_text("password1-is-19char\n", encoding="utf-8")
-    p = providers.build({"provider": "cli", "auth": "api-key",
-                         "key_file": str(path)})
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(path))
+    p = providers.build("claude-api")
     assert p.refuses() == (str(path) + " holds 19 characters, and a key is"
-                           " 20 or more: cli reads its key from it")
+                           " 20 or more: claude-api reads its key from it")
     with pytest.raises(connectors.NoKey):
         connectors.key_of(p)
     assert redact.redact("password1-is-19char") == "password1-is-19char"
