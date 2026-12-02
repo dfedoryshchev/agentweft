@@ -470,7 +470,11 @@ already at ...` marks under it, `DECIDED <n>:` with a `why:`, `STALE <n>:
 <spec file>:<line> "<the line>" -> "<the line as it should read>"` when the
 code is right and the spec line is out of date, or `ESCALATE <n>:`. every
 mark under a FIX is read, up to the next numbered answer or the first line
-after a blank one that is no mark. a mark whose quote is on the code line
+after a blank one that is no mark, and so is every FIX block of one number:
+a lead that writes one block per mark has the marks of each read under that
+number, a mark written twice held once, under the first block's FIX line
+(so a later block's mark on another spec line is observed as one its FIX
+line does not name). a mark whose quote is on the code line
 it names as the run found it is held there; one whose quote is on that line
 only as the file is now is held at the line the file's own line map gives
 for it as the run found the file: the same line where the change left its

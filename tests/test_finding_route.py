@@ -531,6 +531,63 @@ def test_an_answer_the_runner_cannot_take_is_observed_never_a_stop(
     assert "passed" not in head.meta
 
 
+MARK_LIMIT = mark("a.py:" + str(at(NOW, LIMIT)), LIMIT)
+MARK_WIDTH = mark("a.py:" + str(at(NOW, WIDTH)), WIDTH)
+AT_LIMIT = "a.py:" + str(at(START, LIMIT))
+AT_WIDTH = "a.py:" + str(at(START, WIDTH))
+PLAN_AFTER = (NL + "DEPARTS: keep TASK.md:3; both raises are fixed here" + NL
+              + NL + "- behaviour: fix: TASK.md:3 for `--limit`" + NL
+              + "  file: a.py" + NL + "  " + MARK_LIMIT + NL)
+REPEATED = [
+    ("a FIX block per mark, a blank between",
+     "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
+     + "FIX 1: TASK.md:3 for `--width`" + NL + MARK_WIDTH + NL + PLAN_AFTER,
+     [AT_LIMIT, AT_WIDTH], []),
+    ("a FIX block per mark, no blank between",
+     "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL
+     + "FIX 1: TASK.md:3 for `--width`" + NL + MARK_WIDTH + NL,
+     [AT_LIMIT, AT_WIDTH], []),
+    ("the same mark in both blocks",
+     "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
+     + "FIX 1: TASK.md:3 for `--limit` again" + NL + MARK_LIMIT + NL,
+     [AT_LIMIT], []),
+    ("a second block with a mark the runner cannot take",
+     "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
+     + "FIX 1: TASK.md:3 for `--sep`" + NL
+     + mark("a.py:" + str(at(NOW, ADDED)), ADDED) + NL,
+     [AT_LIMIT], ["no breach the run started with"]),
+    ("a second block naming another spec line",
+     "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
+     + "FIX 1: TASK.md:4 for `--width`" + NL
+     + mark("a.py:" + str(at(NOW, WIDTH)), WIDTH, spec="TASK.md:4") + NL,
+     [AT_LIMIT], ["1 is marked on TASK.md:4, and its FIX line names"
+                  " TASK.md:3"]),
+]
+
+
+@pytest.mark.parametrize("name, page, ats, seen", REPEATED,
+                         ids=[r[0] for r in REPEATED])
+def test_every_fix_block_for_one_finding_is_read(place, monkeypatch, name,
+                                                 page, ats, seen):
+    run = run_of(place)
+    _, said, asked = lead_answers(run, monkeypatch, page)
+    assert (said, asked) == ("fix", "")
+    assert sorted(h for _, h in held(run)) == sorted(ats)
+    observed = getattr(run, "finding_seen", None) or []
+    assert len(observed) == len(seen), observed
+    for line, part in zip(observed, seen):
+        assert part in line
+
+
+def test_a_plan_written_straight_under_a_fix_reads_its_marks_as_the_fixs():
+    page = ("FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL
+            + "- behaviour: fix: TASK.md:3 for `--width`" + NL
+            + "  file: a.py" + NL + "  " + MARK_WIDTH + NL + NL
+            + "- behaviour: an unrelated line" + NL + "  " + MARK_LIMIT + NL)
+    assert asking.lead_fixes(page, [1]) == {
+        1: ("TASK.md:3 for `--limit`", [MARK_LIMIT, MARK_WIDTH])}
+
+
 def test_the_leads_escalation_still_parks(place, monkeypatch):
     run = run_of(place)
     head, said, asked = lead_answers(run, monkeypatch,

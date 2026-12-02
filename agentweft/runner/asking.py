@@ -571,14 +571,16 @@ def lead_fixes(output, wanted):
     a lead's answer to findings: every `spec: breaks` line after the FIX
     line, up to the next numbered answer line (`lead.ANSWER_N`) or the
     first line after a blank one that is no mark; a FIX with no mark under
-    it holds none."""
+    it holds none. every FIX block of one number is read, a lead writing
+    one per mark: the marks of a later block are added under that number
+    (a mark already there once), its FIX line the first block's."""
     from . import verbs
 
     seen = verbs.visible(output)
     out = {}
     for i, (_, line) in enumerate(seen):
         m = FIX_N.match(line)
-        if not m or int(m.group(1)) not in wanted or int(m.group(1)) in out:
+        if not m or int(m.group(1)) not in wanted:
             continue
         marks, blank = [], False
         for _, after in seen[i + 1:]:
@@ -591,7 +593,11 @@ def lead_fixes(output, wanted):
                 marks.append(said)
             elif blank:
                 break
-        out[int(m.group(1))] = (m.group(2), marks)
+        n = int(m.group(1))
+        if n in out:
+            out[n][1].extend(x for x in marks if x not in out[n][1])
+        else:
+            out[n] = (m.group(2), marks)
     return out
 
 
