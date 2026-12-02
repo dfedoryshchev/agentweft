@@ -403,11 +403,13 @@ def placed_at(mark, workdir, start):
     lead's `already at` mark, or (None, why it is not placed). a quote on
     the line it names as the run found it holds it there; a quote on that
     line only as the file is now (the step that found it may have moved or
-    changed the line) is placed at the one line of the file as the run
-    found it that holds the quote, so its sibling test is run on the start
-    commit at the line the breach was on. a quote on no such line, or on
-    more than one, a code line in a test, spec or runner's file, and a
-    mark in no `already at` form are not placed."""
+    changed the line) is placed at the line the file's own line map gives
+    for it as the run found the file (`changed_from`), so its sibling test
+    is run on the start commit at the line the breach was on. only a line
+    the map gives nothing for (the run added it) is placed by its quote,
+    at the one line of the file as the run found it that holds it. a quote
+    on no such line, or on more than one, a code line in a test, spec or
+    runner's file, and a mark in no `already at` form are not placed."""
     from agentweft.guardrails.snapshot import is_runners, is_test
 
     m = ruling.ALREADY.match(mark or "")
@@ -428,9 +430,10 @@ def placed_at(mark, workdir, start):
     if was[-1] == "":
         was.pop()
     quote = ruling.flat(m.group(5))
-    at = [str(i) for i, line in enumerate(was, 1) if holds_quote(line, quote)]
+    at = changed_from(was, workdir, rel, int(n))
     if not at:
-        at = changed_from(was, workdir, rel, int(n))
+        at = [str(i) for i, line in enumerate(was, 1)
+              if holds_quote(line, quote)]
     if not at:
         return None, ("its quote is on " + rel + ":" + n + " as it is now and"
                       " on no line of " + rel + " as the run found it, so it"
@@ -445,17 +448,21 @@ def placed_at(mark, workdir, start):
 
 def changed_from(was, workdir, rel, n):
     """-> [the line of `was`, `rel` as the run found it, that line `n` of
-    the file as it is now was changed from in place], [] when line `n` was
-    added, or `rel` cannot be read now: the run may rewrite the breach's
-    own line and leave the breach on it. in a block of lines the change
+    the file as it is now is, by the file's line map], [] when line `n` was
+    added, or `rel` cannot be read now. a line in a block the change left
+    as it was is the same line; the run may also rewrite the breach's own
+    line and leave the breach on it: in a block of lines the change
     replaced, it is the one replaced line most like line `n`, half alike
     or more, when line `n` is also the line of the block most like it: a
-    line added beside the one changed was never that line."""
+    line added beside the one changed was never that line. a line's end
+    (`\\r\\n` or `\\n`) is no change."""
     import difflib
 
     now, _ = ruling.lines_of(workdir, rel, n, n, None)
     if now is None:
         return []
+    was = [line.rstrip("\r") for line in was]
+    now = [line.rstrip("\r") for line in now]
 
     def best(line, among, pool):
         alike = sorted((difflib.SequenceMatcher(

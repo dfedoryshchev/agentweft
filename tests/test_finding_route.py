@@ -221,9 +221,9 @@ SHAPES = [
                      mark("a.py:" + str(at(NOW, ROOT)), ROOT)],
      "fix", ["a.py:" + str(at(START, LIMIT)), "a.py:" + str(at(START, WIDTH)),
              "a.py:" + str(at(START, ROOT))], []),
-    ("a quote on two start lines",
+    ("a moved line whose quote is on two start lines",
      [mark("a.py:" + str(at(NOW, "if args.dry") + 1), "return 2")],
-     "", [], ["so the runner cannot tell which"]),
+     "fix", ["a.py:" + str(at(START, "if args.dry") + 1)], []),
     ("a quote only on a line the run added",
      [mark("a.py:" + str(at(NOW, ADDED)), ADDED)],
      "", [], ["no breach the run started with"]),
@@ -286,7 +286,94 @@ def test_a_line_the_run_added_beside_a_changed_line_is_not_placed(
         assert got is None and "no breach the run started with" in why, got
 
 
-BOTH = [("a finding", [("TASK.md:3", "a.py:" + str(at(NOW, LIMIT))),
+RAISE = '    raise ValueError(f"invalid status: {text}")'
+STATUS = ["def status(text):", "    if not text:", RAISE,
+          "    if text not in ('ok', 'bad'):", RAISE, "    return text",
+          "", "", "def code(text):", "    if not text.isdigit():", RAISE,
+          "    return int(text)"]
+GUARD = ["    if '\\n' in text:", "        text = text.replace('\\n', '?')"]
+
+
+def moved(lines, n, *added):
+    """-> `lines` with `added` put in before line `n`."""
+    return lines[:n - 1] + list(added) + lines[n - 1:]
+
+
+TWO = STATUS[:6]
+ONCE = ["def status(text):", "    pass", "", "", "def code(text):", RAISE]
+OLD = '    raise ValueError(f"invalid status: {text!r}")'
+TAIL = ["    return text", "", "", "def code(text):", "    if not text:",
+        RAISE, "    if text == 'x':", RAISE]
+PLACING = [
+    ("the line in an unchanged block, its text on two start lines",
+     TWO, moved(TWO, 1, "import re", ""), 7, "5"),
+    ("the line in an unchanged block, its text on three start lines",
+     STATUS, moved(STATUS, 2, *GUARD), 7, "5"),
+    ("the line added by the run, its text on one start line",
+     ONCE, moved(ONCE, 2, "    if not text:", RAISE), 3, "6"),
+    ("the line added by the run, its text on two start lines",
+     TWO, moved(TWO, 1, "import re", RAISE), 2, "cannot tell which"),
+    ("the line rewritten in place beside a copy, no mutual best",
+     ["def status(text):", OLD] + TAIL, ["def status(text):", RAISE, RAISE]
+     + TAIL, 2, "cannot tell which"),
+]
+
+
+@pytest.mark.parametrize("was, now, n, placed", [p[1:] for p in PLACING],
+                         ids=[p[0] for p in PLACING])
+def test_a_mark_on_a_line_the_change_moved_is_placed_by_the_line_map(
+        tmp_path, was, now, n, placed):
+    """the file's own line map places the marked line first; the quote is
+    searched only where the map gives no line (the run added it), and there
+    one start line holding it places the mark and several do not."""
+    where = tmp_path / "place"
+    where.mkdir()
+    (where / "TASK.md").write_text(NL.join(TASK) + NL, encoding="utf-8")
+    (where / "b.py").write_text(NL.join(was) + NL, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    start = snapshot.take(where)
+    (where / "b.py").write_text(NL.join(now) + NL, encoding="utf-8")
+    got, why = asking.placed_at(mark("b.py:" + str(n), RAISE.strip()),
+                                str(where), start)
+    if placed.isdigit():
+        assert got == ("TASK.md:3", "b.py:" + placed), why
+    else:
+        assert got is None and placed in why, got
+
+
+@pytest.mark.parametrize("eol_was, eol_now", [("\r\n", "\r\n"),
+                                              ("\r\n", NL)],
+                         ids=["a CRLF file", "a CRLF file saved with LF"])
+def test_a_crlf_file_is_placed_by_its_line_map(tmp_path, eol_was, eol_now):
+    where = tmp_path / "place"
+    where.mkdir()
+    (where / "TASK.md").write_text(NL.join(TASK) + NL, encoding="utf-8")
+    (where / "b.py").write_bytes((eol_was.join(STATUS) + eol_was).encode())
+    git(where, "-c", "core.autocrlf=false", "init", "-q")
+    git(where, "config", "core.autocrlf", "false")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    start = snapshot.take(where)
+    now = moved(STATUS, 2, *GUARD)
+    (where / "b.py").write_bytes((eol_now.join(now) + eol_now).encode())
+    got, why = asking.placed_at(mark("b.py:7", RAISE.strip()), str(where),
+                                start)
+    assert got == ("TASK.md:3", "b.py:5"), why
+
+
+def test_a_renamed_file_is_no_breach_the_run_started_with(place):
+    where, start = place
+    (where / "c.py").write_text((where / "a.py").read_text(encoding="utf-8"),
+                                encoding="utf-8")
+    (where / "a.py").unlink()
+    got, why = asking.placed_at(mark("c.py:" + str(at(NOW, LIMIT)), LIMIT),
+                                str(where), start)
+    assert got is None and "no breach the run started with" in why, got
+
+
+BOTH =[("a finding", [("TASK.md:3", "a.py:" + str(at(NOW, LIMIT))),
                        ("TASK.md:3", "a.py:" + str(at(NOW, WIDTH)))])]
 NOW_LIMIT, NOW_WIDTH = "a.py:" + str(at(NOW, LIMIT)), "a.py:" + str(
     at(NOW, WIDTH))
