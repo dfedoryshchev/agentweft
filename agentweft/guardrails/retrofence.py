@@ -64,6 +64,28 @@ WHY = {
 }
 GONE = "the retro removed it"
 UNREAD = "its bytes could not be read back after the retro's go"
+NOT_GREEN = "the tests the retro left did not pass on the tree as left: "
+NO_COMMAND = "the flow has no test command to run the tests the retro left"
+NO_START_SHOT = ("there is no start snapshot to tell a test the run wrote"
+                 " from one it started with")
+UNPARSED = "its tests could not be read"
+START_TEST = ("it changes a test the run started with ({}): a start test is"
+              " the person's")
+START_FILE = "a test file the run started with, whose tests are not read here"
+PROVEN = "it changes a test the red proof stands on ({})"
+WOULD = "; would allow: red on the start commit's product code and green on" \
+    " the tree"
+WOULD_NOT = "; would not allow: "
+DEFECT = ("it adds a test while the run left a defect in place ({}): a test"
+          " that passes on the tree as left holds the defect, not its fix")
+UNEXPLAINED = "edited, not explained: no EDITS entry names it"
+NOT_CHANGED = "the retro did not change it"
+NO_EVIDENCE = "its evidence does not hold: "
+UNPARSED_BLOCK = "the EDITS block did not parse: "
+NO_GAP = "not said"
+UNDONE = ("the run did not finish, so the tree is not the retro's to edit:"
+          " a later leg rewrites what a doc or test would describe")
+PATCH = "retro.patch"
 NOT_KEPT = ("the tree could not be read before the retro's go, so what it"
             " changed is not held")
 
@@ -93,8 +115,9 @@ class Before(object):
                     .as_posix()
             except ValueError:
                 self.own = None
-        self.git = _git(self.place, "rev-parse", "--show-toplevel") \
-            is not None
+        top = _git(self.place, "rev-parse", "--show-toplevel")
+        self.git = top is not None
+        self.root = Path(top.strip()).resolve() if top else self.place
         self.start = getattr(start, "start", None) if start is not None \
             else None
         self.loose = set()
@@ -238,6 +261,7 @@ class Fenced(object):
         self.proposed = {}
         self.stale = []
         self.note = ""
+        self.dropped = []
 
     def kept(self):
         return [e for e in self.entries if e["gate"] == KEPT]
@@ -250,6 +274,9 @@ class Fenced(object):
                                             "removed", "gate"))
             if e["why"]:
                 line["why"] = e["why"]
+            for key in ("would", "because", "gap"):
+                if e.get(key):
+                    line[key] = e[key]
             out.append(line)
         return out
 
@@ -263,13 +290,102 @@ class Fenced(object):
         for e in order:
             size = " (+" + str(e["added"]) + " -" + str(e["removed"]) + ")"
             if e["gate"] == KEPT:
-                out.append("- kept " + e["path"] + size + ", a " + e["class"])
+                out.append("- kept " + e["path"] + size + ", a " + e["class"]
+                           + (": " + e["because"] + "; gap: "
+                              + (e.get("gap") or NO_GAP)
+                              if e.get("because") else ""))
             elif e["gate"] == LEFT:
                 out.append("- left " + e["path"] + size + ": " + e["why"])
             else:
                 out.append("- put back " + e["path"] + size + ": "
                            + e["why"])
-        return out
+        return out + list(self.dropped)
+
+
+def hunks(name, was, has):
+    """-> the lines of a unified diff of one file, `git apply` can read
+    forward and back, None when either side is not text."""
+    try:
+        then = was.decode("utf-8").splitlines(True) if was is not None \
+            else []
+        now = has.decode("utf-8").splitlines(True) if has is not None \
+            else []
+    except UnicodeDecodeError:
+        return None
+    out = ["diff --git a/" + name + " b/" + name + "\n"]
+    if was is None:
+        out.append("new file mode 100644\n")
+    elif has is None:
+        out.append("deleted file mode 100644\n")
+    out.append(("--- /dev/null" if was is None else "--- a/" + name) + "\n")
+    out.append(("+++ /dev/null" if has is None else "+++ b/" + name) + "\n")
+    for line in list(difflib.unified_diff(then, now, n=3))[2:]:
+        if line.endswith("\n"):
+            out.append(line)
+        else:
+            out.append(line + "\n\\ No newline at end of file\n")
+    return out
+
+
+def patch_of(fenced, before):
+    """-> the text of retro.patch: what an instruction file was given, each
+    line marked `# ` so no patch reader takes it, then the kept edits as one
+    diff from the bytes before the retro's go to the bytes it left, paths
+    from the top of the repo; "" when there is neither."""
+    out = []
+    for rel in sorted(fenced.proposed):
+        out.append("# proposed, not applied: " + rel + "\n")
+        lines = hunks(rel, fenced.was.get(rel), fenced.proposed[rel]) or [
+            "(not text)\n"]
+        out.extend("# " + l.rstrip("\n") + "\n" for l in lines[1:])
+    left = []
+    for entry in fenced.kept():
+        rel = entry["path"]
+        try:
+            name = (before.place / rel).relative_to(before.root).as_posix()
+        except ValueError:
+            name = rel
+        lines = hunks(name, fenced.was.get(rel), fenced.has.get(rel))
+        if lines is None:
+            left.append("# not in the patch, not text: " + rel + "\n")
+            continue
+        out.extend(lines)
+    return "".join(left + out)
+
+
+def entries_of(fenced):
+    """-> what retro-edits.json holds: one entry per changed path."""
+    out = []
+    for e in fenced.entries:
+        item = {"path": e["path"], "class": e["class"], "before": e["before"],
+                "sha256": e["after"], "added": e["added"],
+                "removed": e["removed"], "gate": e["gate"]}
+        for key, field in (("because", "why"), ("gap", "gap"),
+                           ("evidence", "evidence"), ("would", "would")):
+            if e.get(key):
+                item[field] = e[key]
+        if e["gate"] != KEPT:
+            item["restored"] = e["why"]
+        out.append(item)
+    return out
+
+
+def write_out(fenced, before, folder):
+    """write retro.patch and retro-edits.json in the run folder `folder`,
+    each only when it has something to hold. -> the patch's path or None."""
+    import json
+
+    folder = Path(folder)
+    if fenced.entries:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / factsguard.EDITS_FILE).write_text(
+            json.dumps(entries_of(fenced), indent=1) + "\n",
+            encoding="utf-8")
+    text = patch_of(fenced, before) if before is not None else ""
+    if not text:
+        return None
+    (folder / PATCH).write_bytes(text.encode("utf-8"))
+    return folder / PATCH
 
 
 def put_back(before, rel, was):
@@ -303,23 +419,231 @@ def restore(fenced, before, entry, why):
     entry["gate"] = RESTORED if not failed else LEFT
 
 
-def hold(before, cap=PER_RUN, refuse=""):
+class Tests(object):
+    """what the test gate reads: the run's start snapshot, the flow's own
+    test command, the test ids the red proof stands on, and why a test the
+    retro adds would hold a defect the run left in place ("" for none)."""
+
+    def __init__(self, start=None, cmd=None, proven=(), defect="",
+                 timeout=None):
+        self.start = start
+        self.cmd = list(cmd) if cmd else None
+        self.proven = set(proven or ())
+        self.defect = defect
+        self.timeout = timeout
+
+
+def ids_of(data, rel):
+    """-> {test id: its code} of a python test file's bytes, {} for none,
+    None when they do not parse."""
+    from agentweft.guardrails.snapshot import test_ids
+
+    if data is None:
+        return {}
+    return test_ids(data.decode("utf-8", "replace"), rel)
+
+
+def repo_rel(start, before, rel):
+    try:
+        return (before.place / rel).resolve().relative_to(
+            Path(start.root).resolve()).as_posix()
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def started_with(tests, before, rel, was, has):
+    """-> why a test file the retro changed is one the run started with and
+    the change touches what it started with, "" when the run wrote it or the
+    change only adds to it."""
+    start = tests.start
+    if start is None or not getattr(start, "hashed", False):
+        return NO_START_SHOT
+    found = repo_rel(start, before, rel)
+    then = start.before(found) if found else None
+    if then is None:
+        return ""
+    if not rel.endswith(".py"):
+        return START_FILE
+    held, pre, post = ids_of(then, rel), ids_of(was, rel), ids_of(has, rel)
+    if held is None or pre is None or post is None:
+        return UNPARSED
+    hit = [i for i in held if pre.get(i) != post.get(i)]
+    return START_TEST.format(hit[0]) if hit else ""
+
+
+def of_id(outcomes, test):
+    """-> the states pytest gave `test`, its parametrized cases too."""
+    return [state for key, (state, _) in outcomes.items()
+            if key == test or key.startswith(test + "[")]
+
+
+def would_allow(tests, before, rel, has, ids):
+    """-> "" when the proven tests `ids`, as the retro left their file, are
+    red on the start commit's product code, else why not."""
+    from agentweft.guardrails import starttests, worktree
+
+    start = tests.start
+    if start is None or not getattr(start, "start", None):
+        return "there is no start commit to run it on"
+    found = repo_rel(start, before, rel)
+    try:
+        with worktree.temporary(start.root, start.start) as tree:
+            start.lay_out(tree, [(found, has)])
+            out, why = starttests.run_tests(
+                starttests.base_of(tests.cmd), [rel], start.place_in(tree),
+                tests.timeout or starttests.TIMEOUT)
+    except ValueError as e:
+        return "could not check out the start commit: " + str(e)
+    if out is None:
+        return why
+    green = [i for i in ids if of_id(out, i)
+             and not set(of_id(out, i)) & set(starttests.RED)]
+    if green:
+        return "green on the start commit's product code: " + green[0]
+    if not all(of_id(out, i) for i in ids):
+        return "not run on the start commit"
+    return ""
+
+
+def hold_tests(fenced, before, tests):
+    """the test gate over the test files still kept: a start test touched,
+    a test the red proof stands on, a test added beside a defect the run
+    left in place, or any test red, none run or no way to run them, puts
+    the file back; a proven one says whether a re-proof would allow it."""
+    from agentweft.guardrails import starttests
+
+    proven = []
+    for entry in [e for e in fenced.entries
+                  if e["class"] == TEST and e["gate"] == KEPT]:
+        rel = entry["path"]
+        was, has = fenced.was.get(rel), fenced.has.get(rel)
+        why = started_with(tests, before, rel, was, has)
+        if why:
+            restore(fenced, before, entry, why)
+            continue
+        if not rel.endswith(".py"):
+            continue
+        pre, post = ids_of(was, rel), ids_of(has, rel)
+        if pre is None or post is None:
+            restore(fenced, before, entry, UNPARSED)
+            continue
+        hit = sorted(i for i in pre if i in tests.proven
+                     and pre.get(i) != post.get(i))
+        if hit:
+            entry["proven"] = [i for i in hit if i in post]
+            proven.append((entry, hit))
+            continue
+        if tests.defect and any(i not in pre for i in post):
+            restore(fenced, before, entry, DEFECT.format(tests.defect))
+    kept = [e for e in fenced.entries if e["class"] == TEST
+            and e["gate"] == KEPT]
+    if not kept:
+        return
+    if not tests.cmd:
+        for entry, hit in proven:
+            entry["would"] = "refuse"
+            restore(fenced, before, entry, PROVEN.format(", ".join(hit))
+                    + WOULD_NOT + NO_COMMAND)
+        for entry in [e for e in kept if e["gate"] == KEPT]:
+            restore(fenced, before, entry, NO_COMMAND)
+        return
+    files = [e["path"] for e in kept]
+    out, why = starttests.run_tests(starttests.base_of(tests.cmd), files,
+                                    before.place,
+                                    tests.timeout or starttests.TIMEOUT)
+    red = sorted(k for k, (state, _) in (out or {}).items()
+                 if state != "PASSED")
+    if out is None:
+        said = why
+    elif not out:
+        said = "no test ran"
+    else:
+        said = ", ".join(red[:3]) + (" and " + str(len(red) - 3) + " more"
+                                     if len(red) > 3 else "")
+    for entry, hit in proven:
+        mine = [k for k in (out or {}) if k.split("::")[0] == entry["path"]]
+        left_red = [k for k in mine if out[k][0] != "PASSED"]
+        if out is None or not mine or left_red:
+            not_yet = why if out is None else (
+                "red on the tree: " + left_red[0] if left_red
+                else "not run on the tree")
+        else:
+            not_yet = would_allow(tests, before, entry["path"],
+                                  fenced.has.get(entry["path"]),
+                                  entry["proven"])
+        entry["would"] = "refuse" if not_yet else "allow"
+        restore(fenced, before, entry, PROVEN.format(", ".join(hit))
+                + (WOULD_NOT + not_yet if not_yet else WOULD))
+    if out is None or not out or red:
+        for entry in [e for e in kept if e["gate"] == KEPT]:
+            restore(fenced, before, entry, NOT_GREEN + said)
+
+
+def join(fenced, before, explained, record):
+    """hold each change still kept to the answer's EDITS block,
+    `explained` as `upkeep.edits_of` gives it: a block that does not parse
+    puts every one back; a change no entry names is put back; an entry
+    with no why or evidence, or evidence `record` does not hold, puts its
+    change back; an entry naming no change is one dropped line."""
+    entries, why = explained
+    kept = [e for e in fenced.entries if e["gate"] == KEPT]
+    if entries is None and why:
+        for entry in kept:
+            restore(fenced, before, entry, UNPARSED_BLOCK + why)
+        return
+    named = {}
+    for item in entries or ():
+        named.setdefault(item["path"], item)
+    changed = set(e["path"] for e in fenced.entries)
+    for path in named:
+        if path not in changed:
+            fenced.dropped.append("- dropped the EDITS entry for " + path
+                                  + ": " + NOT_CHANGED)
+    for entry in kept:
+        item = named.get(entry["path"])
+        if item is None:
+            restore(fenced, before, entry, UNEXPLAINED)
+            continue
+        for key in ("why", "evidence"):
+            if not item.get(key, "").strip():
+                restore(fenced, before, entry, "its EDITS entry has no "
+                        + key)
+                break
+        else:
+            held = record.holds("evidence: " + item["evidence"]) \
+                if record is not None else "there is no record to check it"
+            if held:
+                restore(fenced, before, entry, NO_EVIDENCE + held)
+                continue
+            entry["because"] = item["why"].strip()
+            entry["gap"] = item.get("gap", "").strip()
+            entry["evidence"] = item["evidence"].strip()
+
+
+def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
+         record=None):
     """-> Fenced for what the retro changed since `before`. `refuse` says
     why none of it may stay (the retro failed, the run did not finish): each
-    change is put back with it."""
+    change is put back with it. `tests` is what the test gate reads
+    (`Tests`); with none, every test file is put back. `explained` is the
+    answer's EDITS block (`upkeep.edits_of`), held against `record`
+    (`factsguard.Record`); with none, nothing is asked of it."""
     fenced = Fenced()
     if before is None:
         fenced.note = NOT_KEPT
         return fenced
     for rel, was, has, readable in before.moved():
         kind, why = class_of(before, rel)
+        if kind == TEST and tests is not None:
+            why = ""
         added, removed = counts(was, has)
         entry = {"path": rel, "class": kind, "added": added,
                  "removed": removed, "before": _sha(was), "after": _sha(has),
                  "gate": KEPT, "why": ""}
         fenced.was[rel], fenced.has[rel] = was, has
         fenced.entries.append(entry)
-        if kind == INSTRUCTION:
+        if kind == INSTRUCTION and not factsguard.secret_in(
+                "\n".join(added_lines(was, has))):
             fenced.proposed[rel] = has
         if kind == SPEC and was is not None and has is not None:
             moved = first_change(was, has)
@@ -340,6 +664,10 @@ def hold(before, cap=PER_RUN, refuse=""):
                 why = "it adds what looks like a secret: " + secret
         if why:
             restore(fenced, before, entry, why)
+    if explained is not None:
+        join(fenced, before, explained, record)
+    if tests is not None:
+        hold_tests(fenced, before, tests)
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != NOTE,
                                                 e["path"]))
     for entry in kept[cap:]:

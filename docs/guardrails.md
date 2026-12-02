@@ -755,9 +755,10 @@ that is new or that is gone. each is held to one class:
   put back, and what the retro wrote is kept as proposed, never applied.
 - a spec file: put back, its first changed line asked of the operator on
   the head, as a stale spec line a ticket finds is.
-- a test, product code, a dependency or build manifest, a file inside a
-  package, anything under facts/, the runner's folder, git's own or a path
-  that looks like a secret: put back.
+- a test file: kept only through the test gate below.
+- product code, a dependency or build manifest, a file inside a package,
+  anything under facts/, the runner's folder, git's own or a path that
+  looks like a secret: put back.
 - a file already changed before the run: put back, since git cannot tell the
   run's part of it from the person's.
 - in a place outside git or with no start commit: every change put back, the
@@ -773,6 +774,22 @@ is a line under "what the runner did with the edits" in retro.md and an
 entry of `edits` in the `facts` field of the retro's steps.jsonl line
 (path, class, lines added and removed, kept or restored, why); a retro that
 changed nothing adds neither.
+
+the test gate. a test file the retro changed is put back when it is a file
+the run started with and the change touches a test it started with (a
+start test is the person's; a non-python one the run started with is put
+back whole), when its tests cannot be read, when it changes a test the red
+proof stands on, or when it adds a test while the retro's own FACTS block
+files a defect the run left in place (a test that passes on the tree as
+left holds the defect, not its fix). the test files still kept then run
+once, with the flow's own test command (the first red-test or red-first
+gate command): any test not passing, none run, the run failing to start or
+a flow with no such command puts every one of them back. a test the red
+proof stands on is put back whatever the run says, and its entry says
+whether a re-proof would allow the change (`would: allow`: its tests pass
+on the tree and are red on the start commit's product code; else `would:
+refuse` with why). that reading is recorded only; the proof stays as the
+gate proved it.
 
 ### a nice-to-do
 

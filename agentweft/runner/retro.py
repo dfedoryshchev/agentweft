@@ -729,7 +729,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         getattr(run, "fm", None)) and trace.fallback([tried]) else None
     fenced = retrofence.hold(before, refuse=(
         "the retro's go failed" if why else
-        "on_fallback: park holds the retro's changes" if held_back else ""))
+        "on_fallback: park holds the retro's changes" if held_back else ""),
+        tests=test_gate(run, said))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     for item in fenced.stale:
@@ -800,6 +801,34 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                 f.write("\n" + CRITICAL_HEAD + "\n\n" + "\n".join(led) + "\n")
     if not why:
         print("retro: " + str(folder / FILE))
+
+
+def test_gate(run, said):
+    """-> what the fence's test gate reads for this run: its start
+    snapshot, the flow's test command, the ids its red proof stands on, and
+    the defect fact the answer files, if any."""
+    from agentweft.guardrails import redorder
+
+    fm = getattr(run, "fm", None)
+    proof = getattr(getattr(run, "order", None), "proof", None) or {}
+    ids = proof.get("ids") or list(proof.get("tests") or {})
+    return retrofence.Tests(
+        start=getattr(run, "start", None),
+        cmd=redorder.test_command(fm) if hasattr(fm, "steps") else None,
+        proven=ids, defect=defect_of(said))
+
+
+def defect_of(said):
+    """-> how the answer's first defect fact is named, "" for none."""
+    items, _ = upkeep.parse(said)
+    for verb, _, fields in items or ():
+        if verb == "fact" and fields.get("kind", "").strip() == upkeep.DEFECT:
+            seq = upkeep.SEQ.match(fields.get("source") or "")
+            return "the defect fact from " + (
+                "seq " + seq.group(1) + (" " + seq.group(2) if seq.group(2)
+                                          else "") if seq
+                else "the retro on " + ", ".join(fields.get("scope") or []))
+    return ""
 
 
 def committed(run, paths, done):
