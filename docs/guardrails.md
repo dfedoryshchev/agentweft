@@ -763,11 +763,31 @@ runs stays as they left it. the scripted provider the tests use, and a
 command that is not `claude`, hold no grant, so the fence stands for them.
 
 the cli can take a tool away but cannot hold an edit to a path, so the
-runner reads the retro's changes off the files' bytes
-(`guardrails/retrofence.py`): before the retro's go it keeps the bytes of
-every file of the place (the runner's own folder, git's own and, in git,
-the files it ignores left out), and after it lists every path whose bytes moved,
-that is new or that is gone. each is held to one class:
+runner reads the retro's changes off the place itself
+(`guardrails/retrofence.py`): before the retro's go it reads every path of
+the place (in git: what git tracks, what it does not, what it ignores at
+its own granularity, an ignored folder being one path it never walks, and
+git's own hooks, config and exclude files; the runner's own folder left
+out), and after it lists every path whose entry moved, that is new or that
+is gone. a path is read by lstat, never through a link, and is in one of
+three states:
+
+- held: a regular file it could read, at most 1 MiB, kept by its bytes and
+  exec bits; or a link, kept by its target.
+- unheld: a folder git lists as one path (a submodule, a nested repo), a
+  file it could not read or over 1 MiB, a pipe or anything else that is not
+  a regular file, a path git ignores.
+- absent.
+
+the fence acts only on what it holds. a change at an unheld path is a
+`left` line that says why (`git ignores it, so nobody can put it back`, or
+the fence held no copy of it), never kept and never touched. a change the
+fence may keep is a regular file now that was absent or a held regular
+file, with its exec bits as they were; a new link, a link retargeted, a
+file become a folder or a link and anything under git's own files is put
+back. the held bytes of a place come to at most 256 MiB: over that nothing
+is held, and one line says the place is too big for the fence to hold.
+each change it may keep is held to one class:
 
 - a doc (a doc by its name, not a spec, a test, a store file, a file that
   ships inside a python package but its README, nor a place a doc is never
@@ -788,13 +808,16 @@ that is new or that is gone. each is held to one class:
 
 a kept file whose added lines look like a secret is put back, a file the
 retro removed is put back, one whose bytes cannot be read back is put back,
-and at most 6 files stay changed, process notes first, then by path.
-putting back writes the bytes kept before the go, or removes a file that
-was not there with the empty folders it made. a path whose bytes could not
-be read before the go (a folder git lists as one path, a file the run may
-not read) is never removed, and is a `left` line if the retro removed it. a
-fault inside the fence, or in reading the run for it, puts back every
-change not yet put back. a retro whose go failed, or
+and at most 6 files stay changed, process notes first, then by path. a
+kept doc whose exec bits moved keeps its edit and has its bits put back.
+putting back writes the held bytes and exec bits, or a link's target, or
+removes a file or link that was not there; a folder is never removed, new
+folders above a removed file included. an unheld path is never written
+or removed, and is a `left` line if the retro removed it. a fault inside
+the fence, or in reading the run for it, and the place failing to list
+again after the go, put back every change not yet put back, docs too. a
+put-back that fails leaves its path as it is, says why, and the rest are
+still put back. a retro whose go failed, or
 that `on_fallback: park` holds back, has every change put back. each path
 is a line under "what the runner did with the edits" in retro.md and an
 entry of `edits` in the `facts` field of the retro's steps.jsonl line

@@ -210,7 +210,8 @@ def test_each_class_outside_the_fence_is_put_back_with_its_reason(tmp_path):
         "CLAUDE.md": ("instruction file", "restored")}
     assert (where / "README.md").read_text(encoding="utf-8").endswith(
         "--all." + NL)
-    assert not (where / "facts").exists()
+    assert not (where / "facts" / "README.md.md").exists()
+    assert (where / "facts").is_dir()
     for rel in ("requirements.txt", "pkg/notes.md", "CLAUDE.md"):
         assert (where / rel).read_text(encoding="utf-8") == START[rel]
     assert out.proposed == {"CLAUDE.md": b"notes, rewritten" + NL.encode()}

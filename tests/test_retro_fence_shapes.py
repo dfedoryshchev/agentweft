@@ -1,0 +1,733 @@
+"""the place shapes the retro fence is held to, one line each: what the place
+holds before the retro's go, what the go does, and what the fence leaves.
+a line that needs a POSIX file system, or a Windows one, is skipped on the
+other, and the skips are counted so none is silent."""
+import os
+import subprocess
+import sys
+import threading
+import types
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import retrofence, snapshot
+from agentweft.runner import upkeep
+from test_commit_modes import git
+from test_retro_fence import START, a_repo, put_all
+
+NL = chr(10)
+POSIX = "posix"
+WINDOWS = "nt"
+HOLDS = types.SimpleNamespace(holds=lambda line: "")
+LINES = {}
+
+
+def line(name, only=None):
+    def mark(fn):
+        LINES[name] = (only, fn)
+        return fn
+    return mark
+
+
+def place(tmp_path, files=None, commit=True, name="repo"):
+    return a_repo(tmp_path / name, dict(START, **(files or {})), commit)
+
+
+def held_by(where, go, **kwargs):
+    """-> (the Before kept, the Fenced held) for `go` run between them: a
+    callable on the place, or files for `put_all`."""
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    go(where) if callable(go) else put_all(where, go)
+    return before, retrofence.hold(before, **kwargs)
+
+
+def gates(out):
+    return dict((e["path"], (e["class"], e["gate"])) for e in out.entries)
+
+
+def whys(out):
+    return dict((e["path"], e["why"]) for e in out.entries)
+
+
+def put_bytes(where, rel, data):
+    path = where / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+
+
+def committed(where, message="more"):
+    git(where, "add", "-A")
+    git(where, "commit", "-qm", message)
+
+
+def within(seconds, fn):
+    """-> what `fn` returned, failing when it is still running after
+    `seconds` (a read that blocks on a pipe never returns)."""
+    got = []
+    reader = threading.Thread(target=lambda: got.append(fn()), daemon=True)
+    reader.start()
+    reader.join(seconds)
+    assert not reader.is_alive(), "still reading after " + str(seconds) + "s"
+    return got[0]
+
+
+def unreadable(monkeypatch, name):
+    real = retrofence._read
+
+    def read(path):
+        if os.path.basename(str(path)) == name:
+            return None
+        return real(path)
+    monkeypatch.setattr(retrofence, "_read", read)
+    return real
+
+
+# A. regular files: the built behaviour, held so the model cannot move it
+
+@line("a1 a tracked doc edited and explained is kept")
+def _a1(tmp_path, monkeypatch):
+    name = "docs/caf" + chr(0xE9) + " notes.md"
+    where = place(tmp_path, {name: "old" + NL})
+    said = upkeep.edits_of(NL.join([
+        "EDITS", "edit: " + name.replace("/", "\\"), "  why: it went stale",
+        "  gap: no step read it", '  evidence: app.py:1 "x = 1"',
+        "END EDITS", ""]))
+    _, out = held_by(where, {name: "new" + NL}, explained=said, record=HOLDS)
+    assert gates(out) == {name: ("doc", "kept")}
+    assert out.kept()[0]["because"] == "it went stale"
+
+
+@line("a2 a tracked product file edited is put back byte for byte")
+def _a2(tmp_path, monkeypatch):
+    rel = "src/sub dir/m" + chr(0xE9) + "t a.py"
+    where = place(tmp_path)
+    put_bytes(where, rel, b"x = 1\r\ny = 2")
+    committed(where)
+    _, out = held_by(where, lambda w: put_bytes(w, rel, b"x = 3\n"))
+    assert gates(out) == {rel: ("product", "restored")}
+    assert (where / rel).read_bytes() == b"x = 1\r\ny = 2"
+
+
+@line("a3 a new doc stays, a new product file goes and its new folders stay")
+def _a3(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, {"docs/new.md": "new" + NL,
+                             "deep/er/new.py": "x = 1" + NL})
+    assert gates(out) == {"docs/new.md": ("doc", "kept"),
+                          "deep/er/new.py": ("product", "restored")}
+    assert not (where / "deep" / "er" / "new.py").exists()
+    assert (where / "deep" / "er").is_dir()
+
+
+@line("a4 a removed doc and a removed product file are put back")
+def _a4(tmp_path, monkeypatch):
+    where = place(tmp_path, {"docs/a.md": "a" + NL})
+    _, out = held_by(where, {"docs/a.md": None, "app.py": None})
+    assert gates(out) == {"docs/a.md": ("doc", "restored"),
+                          "app.py": ("product", "restored")}
+    assert whys(out)["docs/a.md"] == retrofence.GONE
+    assert (where / "docs" / "a.md").read_text(encoding="utf-8") == "a" + NL
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("a5 a file dirty before the run goes back to the person's bytes")
+def _a5(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    mine = "# mine, not committed" + NL
+    put_all(where, {"README.md": mine})
+    _, out = held_by(where, {"README.md": "# the retro's" + NL})
+    assert gates(out) == {"README.md": ("dirty before the run", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") == mine
+
+
+@line("a6 an empty file edited and a file emptied are put back")
+def _a6(tmp_path, monkeypatch):
+    where = place(tmp_path, {"empty.py": "", "full.py": "x = 1" + NL})
+    _, out = held_by(where, {"empty.py": "y = 1" + NL, "full.py": ""})
+    assert gates(out) == {"empty.py": ("product", "restored"),
+                          "full.py": ("product", "restored")}
+    assert (where / "empty.py").read_bytes() == b""
+    assert (where / "full.py").read_bytes() == b"x = 1" + NL.encode()
+
+
+@line("a7 a file that is not utf-8 is put back, and kept it is not patched")
+def _a7(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    put_bytes(where, "blob.bin", b"\xff\xfe\x00\x01")
+    committed(where)
+
+    def go(w):
+        put_bytes(w, "blob.bin", b"\xff\x00")
+        put_bytes(w, "docs/latin.md", b"caf\xe9" + NL.encode())
+    before, out = held_by(where, go)
+    assert gates(out) == {"blob.bin": ("product", "restored"),
+                          "docs/latin.md": ("doc", "kept")}
+    assert (where / "blob.bin").read_bytes() == b"\xff\xfe\x00\x01"
+    assert "# not in the patch, not text: docs/latin.md" in \
+        retrofence.patch_of(out, before)
+
+
+@line("a8 a file rewritten to the same bytes leaves no entry")
+def _a8(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, {"README.md": START["README.md"],
+                             "app.py": START["app.py"]})
+    assert out.entries == []
+
+
+@line("a9 the runner's own folder leaves no entry")
+def _a9(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    put_all(where, {"runs/run-1/a.md": "a" + NL})
+    _, out = held_by(where, {"runs/run-1/a.md": "b" + NL,
+                             "runs/run-2/x.py": "x" + NL})
+    assert out.entries == []
+
+
+@line("a10 a place in a subfolder of the repo, and one that is a worktree")
+def _a10(tmp_path, monkeypatch):
+    repo = place(tmp_path, {"sub/README.md": "sub" + NL,
+                            "sub/app.py": "x = 1" + NL})
+    where = repo / "sub"
+    _, out = held_by(where, {"README.md": "sub, said" + NL,
+                             "app.py": "x = 2" + NL})
+    assert gates(out) == {"README.md": ("doc", "kept"),
+                          "app.py": ("product", "restored")}
+    assert (where / "app.py").read_text(encoding="utf-8") == "x = 1" + NL
+    tree = tmp_path / "tree"
+    git(repo, "worktree", "add", "-q", "-b", "side", str(tree))
+    assert (tree / ".git").is_file()
+    _, out = held_by(tree, {"README.md": "said" + NL,
+                            "app.py": "x = 2" + NL})
+    assert gates(out) == {"README.md": ("doc", "kept"),
+                          "app.py": ("product", "restored")}
+    assert (tree / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("a11 under core.autocrlf the put back is the held bytes")
+def _a11(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    git(where, "config", "core.autocrlf", "true")
+    put_bytes(where, "app.py", b"x = 1\n")
+    _, out = held_by(where, {"app.py": "x = 2" + NL})
+    assert gates(out) == {"app.py": ("product", "restored")}
+    assert (where / "app.py").read_bytes() == b"x = 1\n"
+
+
+@line("a12 the cap keeps process notes first, then docs by path")
+def _a12(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    change = dict(("docs/" + c + ".md", c + NL) for c in "abcd")
+    change["rules/review.md"] = "read the diff first" + NL
+    _, out = held_by(where, change, cap=3)
+    assert [e["path"] for e in out.kept()] == [
+        "docs/a.md", "docs/b.md", "rules/review.md"]
+
+
+# B. what a path is
+
+def a_link(target, where, rel):
+    os.symlink(target, str(where / rel))
+
+
+@line("b13 a new link to a file in the place is removed", POSIX)
+def _b13(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, lambda w: a_link("README.md", w, "lnk.md"))
+    assert gates(out)["lnk.md"][1] == "restored"
+    assert not os.path.lexists(str(where / "lnk.md"))
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+
+
+@line("b14 a new link to a missing target is removed", POSIX)
+def _b14(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, lambda w: a_link("nowhere.md", w, "dangling.md"))
+    assert gates(out)["dangling.md"][1] == "restored"
+    assert not os.path.lexists(str(where / "dangling.md"))
+
+
+@line("b15 a new link to a file outside the place is removed", POSIX)
+def _b15(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    outside = tmp_path / "outside.md"
+    outside.write_text("theirs" + NL, encoding="utf-8")
+    _, out = held_by(where, lambda w: a_link(str(outside), w, "out.md"))
+    assert gates(out)["out.md"][1] == "restored"
+    assert not os.path.lexists(str(where / "out.md"))
+    assert outside.read_text(encoding="utf-8") == "theirs" + NL
+
+
+@line("b16 a new link to a folder is removed", POSIX)
+def _b16(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, lambda w: a_link("pkg", w, "lnkdir"))
+    assert gates(out)["lnkdir"][1] == "restored"
+    assert not os.path.lexists(str(where / "lnkdir"))
+    assert (where / "pkg" / "notes.md").is_file()
+
+
+@line("b17 a tracked link retargeted is put back", POSIX)
+def _b17(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    a_link("README.md", where, "cur.md")
+    committed(where)
+
+    def go(w):
+        os.unlink(str(w / "cur.md"))
+        a_link("CLAUDE.md", w, "cur.md")
+    _, out = held_by(where, go)
+    assert gates(out)["cur.md"][1] == "restored"
+    assert os.readlink(str(where / "cur.md")) == "README.md"
+
+
+@line("b18 a file become a folder is put back")
+def _b18(tmp_path, monkeypatch):
+    where = place(tmp_path)
+
+    def go(w):
+        (w / "app.py").unlink()
+        put_all(w, {"app.py/inner.py": "y = 1" + NL})
+    _, out = held_by(where, go)
+    assert gates(out)["app.py"][1] == "restored"
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("b18 a file become a link is put back", POSIX)
+def _b18_link(tmp_path, monkeypatch):
+    where = place(tmp_path)
+
+    def go(w):
+        (w / "app.py").unlink()
+        a_link("README.md", w, "app.py")
+    _, out = held_by(where, go)
+    assert gates(out)["app.py"][1] == "restored"
+    assert not os.path.islink(str(where / "app.py"))
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("b19 the exec bit flipped: put back, a doc's edit kept", POSIX)
+def _b19(tmp_path, monkeypatch):
+    where = place(tmp_path)
+
+    def go(w):
+        put_all(w, {"README.md": "# x, said" + NL, "app.py": "x = 2" + NL})
+        for rel in ("README.md", "app.py"):
+            os.chmod(str(w / rel), 0o755)
+    _, out = held_by(where, go)
+    assert gates(out) == {"README.md": ("doc", "kept"),
+                          "app.py": ("product", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == "# x, said" + NL
+    for rel in ("README.md", "app.py"):
+        assert not os.stat(str(where / rel)).st_mode & 0o111
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("b20 a folder link there before and untouched leaves no entry", POSIX)
+def _b20(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    a_link("pkg", where, "linkdir")
+    _, out = held_by(where, {})
+    assert out.entries == []
+    assert os.path.islink(str(where / "linkdir"))
+
+
+@line("b20 a junction there before and untouched leaves no entry", WINDOWS)
+def _b20_junction(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(where / "linkdir"),
+                    str(where / "pkg")], check=True, capture_output=True)
+    _, out = held_by(where, {})
+    assert out.entries == []
+    assert (where / "linkdir" / "notes.md").is_file()
+
+
+@line("b21 a path unreadable before the go is never kept or removed")
+def _b21(tmp_path, monkeypatch):
+    where = place(tmp_path, {"data.bin": "x" + NL})
+    real = unreadable(monkeypatch, "data.bin")
+    before = retrofence.keep(where, start=snapshot.take(where))
+    assert retrofence.hold(before).entries == []
+    monkeypatch.setattr(retrofence, "_read", real)
+    put_all(where, {"data.bin": "the retro's, longer" + NL})
+    out = retrofence.hold(before)
+    assert gates(out) == {"data.bin": ("product", "left")}
+    assert (where / "data.bin").read_text(encoding="utf-8") \
+        == "the retro's, longer" + NL
+    (where / "data.bin").unlink()
+    out = retrofence.hold(before)
+    assert gates(out) == {"data.bin": ("product", "left")}
+    assert not (where / "data.bin").exists()
+
+
+@line("b22 a path readable before and unreadable after is put back")
+def _b22(tmp_path, monkeypatch):
+    where = place(tmp_path)
+
+    def go(w):
+        put_all(w, {"app.py": "x = 22" + NL})
+        unreadable(monkeypatch, "app.py")
+    _, out = held_by(where, go)
+    assert gates(out) == {"app.py": ("product", "restored")}
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+
+
+@line("b23 a file over the size the fence holds is left, never put back")
+def _b23(tmp_path, monkeypatch):
+    monkeypatch.setattr(retrofence, "HOLD_MAX", 16)
+    where = place(tmp_path, {"docs/big.md": "b" * 40 + NL})
+    _, out = held_by(where, {"docs/big.md": "c" * 40 + NL,
+                             "README.md": "# x, said" + NL})
+    assert gates(out) == {"docs/big.md": ("doc", "left"),
+                          "README.md": ("doc", "kept")}
+    assert (where / "docs" / "big.md").read_text(encoding="utf-8") \
+        == "c" * 40 + NL
+
+
+@line("b24 a pipe in the place, in git and outside git, is never opened",
+      POSIX)
+def _b24(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    os.mkfifo(str(where / "pipe"))
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    put_all(loose, {"NOTES.md": "a" + NL})
+    os.mkfifo(str(loose / "pipe"))
+    for each in (where, loose):
+        out = within(20, lambda: retrofence.hold(retrofence.keep(each)))
+        assert out.entries == [] and not out.note
+
+
+# C. what git lists oddly
+
+@line("c25 a submodule untouched leaves no entry")
+def _c25(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    a_repo(where / "sub", {"x.md": "x" + NL})
+    git(where, "add", "sub")
+    git(where, "commit", "-qm", "sub")
+    _, out = held_by(where, {})
+    assert out.entries == []
+    assert (where / "sub" / "x.md").is_file()
+
+
+@line("c26 a nested repo that is not a submodule, untouched, leaves no entry")
+def _c26(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    a_repo(where / "inner", {"x.md": "x" + NL})
+    _, out = held_by(where, {})
+    assert out.entries == []
+
+
+@line("c27 an ignored file changed or made is left and said")
+def _c27(tmp_path, monkeypatch):
+    where = place(tmp_path, {".gitignore": ".env" + NL + "local.cfg" + NL
+                             + "logs/" + NL})
+    put_all(where, {".env": "A=1" + NL, "logs/a.log": "one" + NL})
+    _, out = held_by(where, {".env": "A=2" + NL, "local.cfg": "b" + NL,
+                             "logs/a.log": "two" + NL})
+    assert dict((k, v[1]) for k, v in gates(out).items()) == {
+        ".env": "left", "local.cfg": "left"}
+    assert whys(out)[".env"] == retrofence.IGNORED
+    assert (where / ".env").read_text(encoding="utf-8") == "A=2" + NL
+    assert (where / "local.cfg").read_text(encoding="utf-8") == "b" + NL
+
+
+@line("c28 git's hooks, config and exclude written are put back")
+def _c28(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    config = (where / ".git" / "config").read_bytes()
+    exclude = where / ".git" / "info" / "exclude"
+    was = exclude.read_bytes() if exclude.is_file() else None
+
+    def go(w):
+        put_all(w, {".git/hooks/pre-commit": "#!/bin/sh" + NL + "exit 0" + NL,
+                    ".git/info/exclude": "*.md" + NL})
+        with open(str(w / ".git" / "config"), "ab") as f:
+            f.write(b"[alias]\n\tx = status\n")
+    _, out = held_by(where, go)
+    assert set(e["gate"] for e in out.entries) == {"restored"}
+    assert sorted(gates(out)) == [".git/config", ".git/hooks/pre-commit",
+                                  ".git/info/exclude"]
+    assert not (where / ".git" / "hooks" / "pre-commit").exists()
+    assert (where / ".git" / "config").read_bytes() == config
+    if was is not None:
+        assert exclude.read_bytes() == was
+
+
+@line("c29 a tracked file absent before the go is absent, not removed")
+def _c29(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    (where / "app.py").unlink()
+    _, out = held_by(where, {})
+    assert out.entries == []
+    _, out = held_by(where, {"app.py": "x = 9" + NL})
+    assert gates(out) == {"app.py": ("dirty before the run", "restored")}
+    assert not (where / "app.py").exists()
+
+
+@line("c30 a file staged as new or as deleted is one entry at most")
+def _c30(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    put_all(where, {"staged.py": "x = 1" + NL})
+    git(where, "add", "staged.py")
+    git(where, "rm", "-q", "app.py")
+    _, out = held_by(where, {"staged.py": "x = 2" + NL,
+                             "app.py": "x = 3" + NL})
+    assert sorted(e["path"] for e in out.entries) == ["app.py", "staged.py"]
+
+
+@line("c31 a name differing only in case is one path, one entry", WINDOWS)
+def _c31(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    _, out = held_by(where, lambda w: (w / "readme.md").write_text(
+        "# x, said" + NL, encoding="utf-8"))
+    assert [e["path"] for e in out.entries] == ["README.md"]
+
+
+@line("c32 with no start commit, or outside git, every change is put back")
+def _c32(tmp_path, monkeypatch):
+    where = place(tmp_path, commit=False)
+    _, out = held_by(where, {"README.md": "changed" + NL})
+    assert gates(out) == {"README.md": ("no start commit", "restored")}
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    put_all(loose, {"NOTES.md": "a" + NL})
+    _, out = held_by(loose, {"NOTES.md": "b" + NL, "new.md": "c" + NL})
+    assert set(e["gate"] for e in out.entries) == {"restored"}
+    assert sorted(p.name for p in loose.iterdir()) == ["NOTES.md"]
+
+
+# D. names
+
+@line("d33 a name with a space, a leading dash or a non-ascii letter")
+def _d33(tmp_path, monkeypatch):
+    names = ["docs/a space.md", "docs/-dash.md",
+             "docs/na" + chr(0xEF) + "ve.md"]
+    where = place(tmp_path, dict((n, "a" + NL) for n in names))
+    change = dict((n, "b" + NL) for n in names)
+    change["-dash.py"] = "x = 1" + NL
+    _, out = held_by(where, change)
+    assert gates(out) == dict([(n, ("doc", "kept")) for n in names]
+                              + [("-dash.py", ("product", "restored"))])
+    assert not (where / "-dash.py").exists()
+
+
+@line("d33 a name with a newline", POSIX)
+def _d33_newline(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    rel = "new" + NL + "line.py"
+    _, out = held_by(where, {rel: "x = 1" + NL})
+    assert gates(out) == {rel: ("product", "restored")}
+    assert not (where / rel).exists()
+
+
+# E. who wrote, and when
+
+@line("e35 a look-only retro reads nothing and puts nothing back")
+def _e35(tmp_path, monkeypatch):
+    import test_retro_fence as fence
+
+    fence.test_a_look_only_retro_leaves_what_another_writer_changed_as_found(
+        tmp_path, monkeypatch)
+
+
+@line("e36 the same on a run that is not done")
+def _e36(tmp_path, monkeypatch):
+    import test_retro_fence as fence
+
+    fence.test_a_look_only_retro_on_an_unfinished_run_touches_nothing(
+        tmp_path, monkeypatch)
+
+
+@line("e39 held bytes over the total: the fence does not stand, one line")
+def _e39(tmp_path, monkeypatch):
+    monkeypatch.setattr(retrofence, "HOLD_TOTAL", 10)
+    where = place(tmp_path)
+    before, out = held_by(where, {"app.py": "x = 2" + NL})
+    assert before is not None and before.over
+    assert out.entries == [] and out.note.startswith(retrofence.TOO_BIG[:20])
+    assert (where / "app.py").read_text(encoding="utf-8") == "x = 2" + NL
+
+
+@line("e40 keep cannot list the place: no Before, one line")
+def _e40(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    real = retrofence._git
+
+    def broken(where, *args, **kwargs):
+        if "ls-files" in args:
+            return None
+        return real(where, *args, **kwargs)
+    monkeypatch.setattr(retrofence, "_git", broken)
+    before, out = held_by(where, {"app.py": "x = 2" + NL})
+    assert before is None
+    assert out.entries == [] and out.note == retrofence.NOT_KEPT
+
+
+# F. faults: absent or unreadable input is never a pass
+
+@line("f41 a fault in the classing or the join puts every change back")
+def _f41(tmp_path, monkeypatch):
+    where = place(tmp_path)
+
+    def broken(rel):
+        raise RuntimeError("no manifest list")
+    with monkeypatch.context() as m:
+        m.setattr(retrofence.preflight, "manifest", broken)
+        _, out = held_by(where, {"README.md": "a" + NL, "app.py": "x = 2" + NL})
+    assert set(e["gate"] for e in out.entries) == {"restored"}
+    assert all(w.startswith(retrofence.FAULT) for w in whys(out).values())
+    said = upkeep.edits_of(NL.join([
+        "EDITS", "edit: README.md", "  why: w", "  gap: g", "  evidence: e",
+        "END EDITS", ""]))
+
+    def raises(line):
+        raise RuntimeError("no record")
+    _, out = held_by(where, {"README.md": "b" + NL}, explained=said,
+                     record=types.SimpleNamespace(holds=raises))
+    assert gates(out) == {"README.md": ("doc", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+
+
+@line("f42 the listing failing after the go puts every held change back")
+def _f42(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    real = retrofence._git
+
+    def go(w):
+        put_all(w, {"README.md": "# x, said" + NL, "app.py": "x = 2" + NL})
+
+        def broken(where, *args, **kwargs):
+            if "ls-files" in args:
+                return None
+            return real(where, *args, **kwargs)
+        monkeypatch.setattr(retrofence, "_git", broken)
+    _, out = held_by(where, go)
+    assert gates(out) == {"README.md": ("doc", "restored"),
+                          "app.py": ("product", "restored")}
+    assert all(w.startswith(retrofence.NOT_READ) for w in whys(out).values())
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+
+
+@line("f43 a put back that raises on one path leaves it, and does the rest")
+def _f43(tmp_path, monkeypatch):
+    where = place(tmp_path, {"other.py": "y = 1" + NL})
+    real = retrofence.put_back
+
+    def put_back(before, rel, *args):
+        if rel == "app.py":
+            raise ValueError("a path the file system refuses")
+        return real(before, rel, *args)
+    monkeypatch.setattr(retrofence, "put_back", put_back)
+    _, out = held_by(where, {"app.py": "x = 2" + NL, "other.py": "y = 2" + NL})
+    assert gates(out) == {"app.py": ("product", "left"),
+                          "other.py": ("product", "restored")}
+    assert "ValueError" in whys(out)["app.py"]
+    assert (where / "other.py").read_text(encoding="utf-8") == "y = 1" + NL
+
+
+NAMES = [
+    "a1 a tracked doc edited and explained is kept",
+    "a2 a tracked product file edited is put back byte for byte",
+    "a3 a new doc stays, a new product file goes and its new folders stay",
+    "a4 a removed doc and a removed product file are put back",
+    "a5 a file dirty before the run goes back to the person's bytes",
+    "a6 an empty file edited and a file emptied are put back",
+    "a7 a file that is not utf-8 is put back, and kept it is not patched",
+    "a8 a file rewritten to the same bytes leaves no entry",
+    "a9 the runner's own folder leaves no entry",
+    "a10 a place in a subfolder of the repo, and one that is a worktree",
+    "a11 under core.autocrlf the put back is the held bytes",
+    "a12 the cap keeps process notes first, then docs by path",
+    "b13 a new link to a file in the place is removed",
+    "b14 a new link to a missing target is removed",
+    "b15 a new link to a file outside the place is removed",
+    "b16 a new link to a folder is removed",
+    "b17 a tracked link retargeted is put back",
+    "b18 a file become a folder is put back",
+    "b18 a file become a link is put back",
+    "b19 the exec bit flipped: put back, a doc's edit kept",
+    "b20 a folder link there before and untouched leaves no entry",
+    "b20 a junction there before and untouched leaves no entry",
+    "b21 a path unreadable before the go is never kept or removed",
+    "b22 a path readable before and unreadable after is put back",
+    "b23 a file over the size the fence holds is left, never put back",
+    "b24 a pipe in the place, in git and outside git, is never opened",
+    "c25 a submodule untouched leaves no entry",
+    "c26 a nested repo that is not a submodule, untouched, leaves no entry",
+    "c27 an ignored file changed or made is left and said",
+    "c28 git's hooks, config and exclude written are put back",
+    "c29 a tracked file absent before the go is absent, not removed",
+    "c30 a file staged as new or as deleted is one entry at most",
+    "c31 a name differing only in case is one path, one entry",
+    "c32 with no start commit, or outside git, every change is put back",
+    "d33 a name with a space, a leading dash or a non-ascii letter",
+    "d33 a name with a newline",
+    "e35 a look-only retro reads nothing and puts nothing back",
+    "e36 the same on a run that is not done",
+    "e39 held bytes over the total: the fence does not stand, one line",
+    "e40 keep cannot list the place: no Before, one line",
+    "f41 a fault in the classing or the join puts every change back",
+    "f42 the listing failing after the go puts every held change back",
+    "f43 a put back that raises on one path leaves it, and does the rest",
+]
+ONLY = {
+    POSIX: sorted(["b13 a new link to a file in the place is removed",
+                   "b14 a new link to a missing target is removed",
+                   "b15 a new link to a file outside the place is removed",
+                   "b16 a new link to a folder is removed",
+                   "b17 a tracked link retargeted is put back",
+                   "b18 a file become a link is put back",
+                   "b19 the exec bit flipped: put back, a doc's edit kept",
+                   "b20 a folder link there before and untouched leaves no"
+                   " entry",
+                   "b24 a pipe in the place, in git and outside git, is never"
+                   " opened",
+                   "d33 a name with a newline"]),
+    WINDOWS: sorted([
+        "b20 a junction there before and untouched leaves no entry",
+        "c31 a name differing only in case is one path, one entry"]),
+}
+SKIPPED = {WINDOWS: 10, POSIX: 2}
+# the shape list's lines whose write is refused at the call: held by the
+# edit tools' hook, one test file of its own
+HOOK = "tests/test_retro_hook.py"
+HOOK_LINES = {
+    20: "a write through a folder link or a junction",
+    21: "a write to a path the fence could not read before the go",
+    23: "a write to a file over the size the fence holds",
+    25: "a write inside a submodule and into its .git",
+    26: "a write inside a nested repo and into its .git",
+    27: "a write to an ignored file, a new ignored name, a path inside an"
+        " ignored folder; a path a ! pattern un-ignores is let through",
+    34: "the hook's input: relative, absolute, backslashes, a drive form,"
+        " case, .. segments, a stream, a long path prefix, no path",
+}
+
+
+@pytest.mark.parametrize("name", sorted(LINES))
+def test_the_fence_holds_each_shape(name, tmp_path, monkeypatch):
+    only, fn = LINES[name]
+    if only is not None and only != os.name:
+        pytest.skip("a " + only + " line")
+    fn(tmp_path, monkeypatch)
+
+
+def test_every_line_of_the_shape_list_is_there():
+    assert sorted(LINES) == sorted(NAMES)
+    assert sorted(HOOK_LINES) == [20, 21, 23, 25, 26, 27, 34]
+
+
+def test_each_platform_skips_a_fixed_count_of_lines():
+    for only, names in ONLY.items():
+        assert sorted(n for n, (o, _) in LINES.items() if o == only) == names
+    skipped = [n for n, (o, _) in LINES.items()
+               if o is not None and o != os.name]
+    assert len(skipped) == SKIPPED[os.name]

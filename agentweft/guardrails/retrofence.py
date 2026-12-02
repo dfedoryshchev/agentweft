@@ -1,9 +1,17 @@
 """what the retro changed in the tree, read off its bytes and held to a fence.
 
 the cli can take a tool away but cannot hold an edit to a path, so the
-runner keeps the bytes of every file of the place before the retro's go
-(`keep`) and, after it, reads every path whose bytes moved, that is new or
-that is gone (`hold`). each is put in one class:
+runner reads every path of the place before the retro's go (`keep`) and,
+after it, every path whose entry moved, that is new or that is gone
+(`hold`). a path is read by lstat, never through a link, and is in one of
+three states: held (a regular file it could read, at or under `HOLD_MAX`,
+kept by its bytes and exec bits, or a link kept by its target), unheld (a
+folder git lists as one path, a file it could not read or over the size,
+anything that is not a regular file, a path git ignores), or absent. the
+fence acts only on what it holds: a change at an unheld path is a `left`
+line, never kept, never touched. what may stay as the retro left it is a
+regular file that was absent or a held regular file, with its exec bits
+as they were, in one class below:
 
 - a doc (`retroedits.is_doc`, not a spec, a test, the runner's, a file that
   ships inside a package, nor a place `retroedits.place_refusal` refuses):
@@ -20,20 +28,25 @@ that is gone (`hold`). each is put in one class:
 
 a kept doc whose added lines hold a secret is put back, and so is a kept
 file over `PER_RUN` of them, notes first then by path. a file the retro
-removed is put back. a file whose bytes cannot be read back after the go
-is put back. putting back writes the bytes kept before the go, or removes a
-file that was not there; a path whose bytes could not be read before the go
-is never removed. a fault inside the fence puts back every change it had
-not yet put back.
+removed is put back, and so is a link, a file become a folder or a link,
+and a held file that can no longer be read. git's own hooks, config and
+exclude files are held and always put back. putting back writes the held
+bytes and exec bits, or a link's target, or removes a file or link that
+was not there; a new folder is left, and an unheld path is never written
+or removed. a fault inside the fence, or the place failing to list after
+the go, puts back every change it had not yet put back. a place whose held
+bytes come to more than `HOLD_TOTAL` is not held at all, and says so.
 """
 import difflib
 import hashlib
 import os
+import shutil
+import stat
 from pathlib import Path
 
 from agentweft.guardrails import briefing, factsguard, retroedits
-from agentweft.guardrails.snapshot import (SKIP_DIRS, _git, is_runners,
-                                           is_spec, is_test)
+from agentweft.guardrails.snapshot import (SKIP_DIRS, TOOLING_DIRS, _git,
+                                           is_runners, is_spec, is_test)
 from agentweft.mcp import preflight
 
 KEPT = "kept"
@@ -94,8 +107,43 @@ NOT_KEPT = ("the tree could not be read before the retro's go, so what it"
 UNKEPT = "its bytes could not be read before the retro's go, and it is gone"
 NOTHING_KEPT = "nothing was kept to write back"
 FAULT = "the fence failed, so nothing it read is kept: "
-NOT_READ = ("the tree could not be read after the retro's go, so what it"
-            " changed is not held: ")
+NOT_READ = ("the tree could not be listed after the retro's go, so nothing"
+            " it changed is kept: ")
+# the bytes one file and the whole place may hold before the go; the edit
+# tools' hook refuses a write to a file over the same size
+try:
+    from agentweft.guardrails.shellwrite import HOLD_MAX
+except ImportError:
+    HOLD_MAX = 1 << 20
+HOLD_TOTAL = 256 << 20
+HELD = "held"
+UNHELD = "unheld"
+ABSENT = "absent"
+FILE = "file"
+LINK = "link"
+FOLDER = "folder"
+OTHER = "other"
+# windows reports a junction as a folder; its reparse tag says it is a link
+JUNCTION = 0xA0000003
+A_FOLDER = "a folder, which the fence does not read into"
+UNREADABLE = "its bytes could not be read"
+TOO_LARGE = "over the size the fence holds"
+NOT_A_FILE = "not a regular file"
+IGNORED = "git ignores it, so nobody can put it back"
+NOT_HELD = ("the fence held no copy of it before the retro's go ({}), so it"
+            " stays as the go left it")
+GIT_OWN = "git's own: it runs or steers git as the operator"
+A_LINK = "a link, which a retro may not leave"
+NOT_REGULAR = "it is no longer the regular file it was"
+MODE = "its exec bits moved"
+MODE_BACK = "its exec bits put back"
+NEW_FOLDER = "a new folder is left as it is"
+TOO_BIG = ("the place is too big for the fence to hold ({} MiB), so nothing"
+           " the retro changed is held")
+
+
+class Unlisted(Exception):
+    """git did not list the place."""
 
 
 def _sha(data):
@@ -110,9 +158,12 @@ def _read(path):
 
 
 class Before(object):
-    """the place as the retro found it: the bytes of every file, by path from
-    the place; whether git knows the place and its start commit; the paths
-    already changed before the run; the runner's own folder, left out."""
+    """the place as the retro found it: what every path of it is (`seen`,
+    by path from the place); whether git knows the place and its start
+    commit; the paths already changed before the run, the ones git ignores
+    and git's own files; the runner's own folder, left out. `over` is the
+    held bytes when they came to more than HOLD_TOTAL, and then nothing is
+    held."""
 
     def __init__(self, place, own=None, start=None):
         self.place = Path(place).resolve()
@@ -136,13 +187,19 @@ class Before(object):
                     self.place).as_posix())
             except (TypeError, ValueError):
                 continue
-        self.bytes = dict((rel, _read(self.place / rel))
-                          for rel in self.files())
-        # a folder git lists as one path, or a file it may not read: no
-        # bytes to tell a change by or to write back
-        self.unread = set(rel for rel, data in self.bytes.items()
-                          if data is None
-                          and os.path.lexists(str(self.place / rel)))
+        self.ignored = set()
+        self.control = set()
+        self.seen = {}
+        self.over = 0
+        total = 0
+        for rel in sorted(self.listing()):
+            seen = self.look(rel)
+            self.seen[rel] = seen
+            total += len(seen.data or b"")
+            if total > HOLD_TOTAL:
+                self.over = total
+                self.seen = {}
+                break
 
     def mine(self, rel):
         parts = rel.split("/")
@@ -151,52 +208,172 @@ class Before(object):
         return bool(self.own) and (rel == self.own
                                    or rel.startswith(self.own + "/"))
 
-    def files(self):
-        """-> every file under the place, tracked or not, ignored ones left
-        out; outside git every file but those in a folder whose name starts
-        with a dot or is one of SKIP_DIRS."""
-        if self.git:
-            out = _git(self.place, "ls-files", "-z", "--cached", "--others",
-                       "--exclude-standard", "--", ".") or ""
-            found = [f for f in out.split("\0") if f]
-        else:
+    def counted(self, rel):
+        parts = rel.split("/")
+        return not (self.mine(rel) or rel.endswith(".pyc")
+                    or "__pycache__" in parts
+                    or any(d in parts for d in TOOLING_DIRS))
+
+    def listing(self):
+        """-> every path the fence reads: in git, what it tracks and what it
+        does not (a folder it does not look into is one path), the paths it
+        ignores at its own granularity (an ignored folder is one path, never
+        walked), and its own hooks, config and exclude files; outside git
+        every name under the place but those in a folder whose name starts
+        with a dot or is one of SKIP_DIRS. raises Unlisted when git does not
+        answer."""
+        if not self.git:
             found = []
             for top, dirs, names in os.walk(str(self.place)):
                 dirs[:] = [d for d in dirs
                            if not d.startswith(".") and d not in SKIP_DIRS]
                 found.extend(Path(top, n).relative_to(self.place).as_posix()
                              for n in names)
-        return sorted(set(f for f in found
-                          if not self.mine(f) and "__pycache__" not in f
-                          and not f.endswith(".pyc")))
+            return set(f for f in found if self.counted(f))
+        out = _git(self.place, "ls-files", "-z", "--cached", "--others",
+                   "--exclude-standard", "--", ".")
+        loose = _git(self.place, "status", "--porcelain", "-z", "--ignored",
+                     "--", ".")
+        # owngit sets hooksPath to nothing on its command line, so the
+        # folder that runs as the operator is read off the common dir
+        paths = _git(self.place, "rev-parse", "--git-common-dir",
+                     "--git-path", "config", "--git-path", "info/exclude",
+                     "--git-path", "info/attributes")
+        if out is None or loose is None or paths is None:
+            raise Unlisted("git did not list " + str(self.place))
+        found = set(f.rstrip("/") for f in out.split("\0") if f)
+        fields = iter(loose.split("\0"))
+        for entry in fields:
+            code, rel = entry[:2], entry[3:].rstrip("/")
+            if "R" in code or "C" in code:
+                next(fields, None)
+            if code != "!!" or not rel:
+                continue
+            try:
+                rel = (self.root / rel).relative_to(self.place).as_posix()
+            except ValueError:
+                continue
+            self.ignored.add(rel)
+            found.add(rel)
+        found = set(f for f in found if self.counted(f))
+        common, *own = [self.place / p for p in paths.splitlines()
+                        if p.strip()]
+        hooks = common / "hooks"
+        try:
+            own = own + [hooks / n for n in os.listdir(str(hooks))]
+        except OSError:
+            pass
+        for path in own:
+            try:
+                rel = os.path.relpath(str(path), str(self.place))
+            except ValueError:
+                continue
+            self.control.add(rel.replace(os.sep, "/"))
+        return found | self.control
 
-    def moved(self):
-        """-> (path, bytes before, bytes now, readable now) for every path
-        whose bytes are not what they were, sorted."""
-        now = self.files()
+    def look(self, rel, was=None, names=()):
+        """-> what `rel` is now. a file held as `was` with the same size,
+        time and exec bits is not read again, unless `names` names it."""
+        path = self.place / rel
+        if was is not None and was.state == HELD and was.kind == FILE \
+                and rel not in names:
+            now = look(path, hold=False)
+            if now.kind == FILE and (now.size, now.mtime, now.mode) == (
+                    was.size, was.mtime, was.mode):
+                return was
+        if rel in self.ignored:
+            seen = look(path, hold=False)
+            if seen.state != ABSENT:
+                seen.state, seen.why = UNHELD, IGNORED
+            return seen
+        return look(path)
+
+    def moved(self, names=()):
+        """-> (path, what it was, what it is now) for every path whose entry
+        is not what it was, sorted. raises Unlisted when the place cannot
+        be listed again."""
+        return self.compare(self.listing(), names)
+
+    def compare(self, listed=(), names=()):
+        """-> moved() over the paths held before the go and `listed`."""
         out = []
-        for rel in sorted(set(now) | set(self.bytes)):
-            was = self.bytes.get(rel)
-            path = self.place / rel
-            if rel in self.unread:
-                if not os.path.lexists(str(path)):
-                    out.append((rel, None, None, False))
-                continue
-            has = _read(path)
-            readable = has is not None or not path.exists()
-            if has == was and readable:
-                continue
-            if rel not in self.bytes and has is None and readable:
-                continue
-            out.append((rel, was, has, readable))
+        for rel in sorted(set(self.seen) | set(listed)):
+            was = self.seen.get(rel) or Seen()
+            now = self.look(rel, was, names)
+            if not same(was, now):
+                out.append((rel, was, now))
         return out
 
 
+class Seen(object):
+    """what one path is, read by lstat: its kind (None when absent), exec
+    bits, size, time, a link's target, its bytes when held, its state, and
+    why it is not held."""
+
+    __slots__ = ("kind", "mode", "size", "mtime", "target", "data", "state",
+                 "why")
+
+    def __init__(self, kind=None, mode=0, size=0, mtime=0, target=None,
+                 data=None, state=ABSENT, why=""):
+        self.kind, self.mode, self.size, self.mtime = kind, mode, size, mtime
+        self.target, self.data, self.state, self.why = target, data, state, \
+            why
+
+
+def look(path, hold=True):
+    """-> the Seen of `path`, never following a link; bytes are read only
+    from a regular file at or under HOLD_MAX, so a pipe is never opened."""
+    try:
+        st = os.lstat(str(path))
+    except (FileNotFoundError, NotADirectoryError):
+        return Seen()
+    except OSError:
+        return Seen(OTHER, state=UNHELD, why=UNREADABLE)
+    mode = st.st_mode & 0o111 if os.name != "nt" else 0
+    size, mtime = st.st_size, st.st_mtime_ns
+    if stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag",
+                                           0) == JUNCTION:
+        try:
+            target = os.readlink(str(path))
+        except OSError:
+            return Seen(LINK, mode, size, mtime, state=UNHELD,
+                        why=UNREADABLE)
+        return Seen(LINK, mode, target=target, state=HELD)
+    if stat.S_ISDIR(st.st_mode):
+        return Seen(FOLDER, mode, state=UNHELD, why=A_FOLDER)
+    if not stat.S_ISREG(st.st_mode):
+        return Seen(OTHER, mode, size, mtime, state=UNHELD, why=NOT_A_FILE)
+    if size > HOLD_MAX:
+        return Seen(FILE, mode, size, mtime, state=UNHELD, why=TOO_LARGE)
+    data = _read(path) if hold else None
+    if data is None:
+        return Seen(FILE, mode, size, mtime, state=UNHELD,
+                    why=UNREADABLE if hold else "")
+    return Seen(FILE, mode, size, mtime, data=data, state=HELD)
+
+
+def same(was, now):
+    if (was.state, was.kind, was.mode) != (now.state, now.kind, now.mode):
+        return False
+    if was.kind == LINK:
+        return was.target == now.target
+    if was.kind in (None, FOLDER):
+        return True
+    if was.state == HELD:
+        return was.data == now.data
+    return (was.size, was.mtime) == (now.size, now.mtime)
+
+
+def data_of(seen):
+    return seen.data if seen.kind == FILE and seen.state == HELD else None
+
+
 def keep(place, own=None, start=None):
-    """-> the Before of `place` now, None when it cannot be read."""
+    """-> the Before of `place` now, None when it cannot be read or
+    listed."""
     try:
         return Before(place, own=own, start=start)
-    except (OSError, ValueError):
+    except (OSError, ValueError, Unlisted):
         return None
 
 
@@ -204,6 +381,8 @@ def class_of(before, rel):
     """-> (the class of a changed path, why it is put back or "")."""
     if not before.git or not before.start:
         return NO_START, WHY[NO_START]
+    if rel in before.control:
+        return REFUSED, GIT_OWN
     if rel in before.loose:
         return DIRTY, WHY[DIRTY]
     why = retroedits.place_refusal(before.place, rel, None)
@@ -310,7 +489,8 @@ class Fenced(object):
                 out.append("- kept " + e["path"] + size + ", a " + e["class"]
                            + (": " + e["because"] + "; gap: "
                               + (e.get("gap") or NO_GAP)
-                              if e.get("because") else ""))
+                              if e.get("because") else "")
+                           + ("; " + e["mode"] if e.get("mode") else ""))
             elif e["gate"] == LEFT:
                 out.append("- left " + e["path"] + size + ": " + e["why"])
             else:
@@ -426,37 +606,66 @@ def write_out(fenced, before, folder):
     return folder / PATCH
 
 
-def put_back(before, rel, was):
-    """write the bytes `rel` had before the go, or remove it when it had
-    none. -> "" or why it could not be done."""
+def unlink(path):
+    if os.name == "nt" and os.path.isdir(str(path)):
+        os.rmdir(str(path))
+    else:
+        os.unlink(str(path))
+
+
+def put_back(before, rel):
+    """put `rel` back as the fence held it before the go: its bytes and
+    exec bits, or a link's target; a file or link that was not there is
+    removed and a new folder left; a path the fence held no copy of is
+    never written or removed. -> "" or why it could not be done."""
+    was = before.seen.get(rel) or Seen()
     path = before.place / rel
-    if was is None and rel in before.unread:
+    if was.state == UNHELD:
         return NOTHING_KEPT
     try:
-        if was is None:
-            if path.is_file() or path.is_symlink():
-                path.unlink()
-            folder = path.parent
-            while folder != before.place and not any(folder.iterdir()) \
-                    and not any(k.startswith(folder.relative_to(
-                        before.place).as_posix() + "/")
-                        for k in before.bytes):
-                folder.rmdir()
-                folder = folder.parent
+        now = look(path, hold=False)
+        if was.state == ABSENT:
+            if now.kind == FOLDER:
+                return NEW_FOLDER
+            if now.kind is not None:
+                unlink(path)
             return ""
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(was)
+        if now.kind == FOLDER:
+            shutil.rmtree(str(path))
+        elif now.kind in (LINK, OTHER):
+            unlink(path)
+        elif now.kind is None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+        if was.kind == LINK:
+            os.symlink(was.target, str(path))
+            return ""
+        path.write_bytes(was.data)
+        if os.name != "nt":
+            mode_back(path, was.mode)
         return ""
     except OSError as e:
         return type(e).__name__ + ": " + str(e)
 
 
+def mode_back(path, mode):
+    os.chmod(str(path), (os.stat(str(path)).st_mode & ~0o111) | mode)
+
+
 def restore(fenced, before, entry, why):
-    """put the path of `entry` back, said with `why`."""
-    failed = put_back(before, entry["path"], fenced.was.get(entry["path"]))
+    """put the path of `entry` back, said with `why`; a put-back that
+    cannot be made leaves the path as it is, and says why."""
+    try:
+        failed = put_back(before, entry["path"])
+    except Exception as e:
+        failed = type(e).__name__ + ": " + str(e)
     entry["why"] = why if not failed else (
         why + "; it could not be put back (" + failed + ")")
     entry["gate"] = RESTORED if not failed else LEFT
+
+
+def leave(entry, why):
+    """say why the path of `entry` stays as the go left it."""
+    entry["why"], entry["gate"] = why, LEFT
 
 
 class Tests(object):
@@ -672,10 +881,19 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     if before is None:
         fenced.note = NOT_KEPT
         return fenced
+    if before.over:
+        fenced.note = TOO_BIG.format(max(1, before.over >> 20))
+        return fenced
+    names = [i["path"] for i in (explained or (None, ""))[0] or ()]
     try:
-        moved = before.moved()
+        moved = before.moved(names)
     except Exception as e:
-        fenced.note = NOT_READ + type(e).__name__ + ": " + str(e)
+        try:
+            moved = before.compare(names=names)
+        except Exception:
+            moved = []
+        failed(fenced, before, moved, NOT_READ + type(e).__name__ + ": "
+               + str(e))
         return fenced
     try:
         held(fenced, before, moved, cap, refuse, tests, explained, record)
@@ -685,41 +903,66 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     return fenced
 
 
+def entry_of(fenced, before, rel, was, now, kind):
+    old, new = data_of(was), data_of(now)
+    added, removed = counts(old, new)
+    entry = {"path": rel, "class": kind, "added": added, "removed": removed,
+             "before": _sha(old), "after": _sha(new), "gate": KEPT,
+             "why": ""}
+    fenced.was[rel], fenced.has[rel] = old, new
+    fenced.entries.append(entry)
+    return entry
+
+
+def left_as_is(before, rel, was, now):
+    """-> why a change at `rel` is left as the go left it, "" when the
+    fence held what was there."""
+    if rel in before.ignored:
+        return IGNORED
+    if was.state != UNHELD:
+        return ""
+    if now.kind is None:
+        return UNKEPT
+    return NOT_HELD.format(was.why)
+
+
 def failed(fenced, before, moved, why):
     """put back every change the fence had not yet put back."""
     entries = dict((e["path"], e) for e in fenced.entries)
-    for rel, was, has, _ in moved:
+    for rel, was, now in moved:
         entry = entries.get(rel)
         if entry is None:
             try:
                 kind = class_of(before, rel)[0]
             except Exception:
                 kind = PRODUCT
-            entry = {"path": rel, "class": kind, "added": 0, "removed": 0,
-                     "before": _sha(was), "after": _sha(has), "gate": KEPT,
-                     "why": ""}
-            fenced.was[rel], fenced.has[rel] = was, has
-            fenced.entries.append(entry)
+            entry = entry_of(fenced, before, rel, was, now, kind)
+            left = left_as_is(before, rel, was, now)
+            if left:
+                leave(entry, left)
         if entry["gate"] == KEPT:
             restore(fenced, before, entry, why)
 
 
 def held(fenced, before, moved, cap, refuse, tests, explained, record):
-    for rel, was, has, readable in moved:
+    for rel, was, now in moved:
         kind, why = class_of(before, rel)
         if kind == TEST and tests is not None:
             why = ""
-        added, removed = counts(was, has)
-        entry = {"path": rel, "class": kind, "added": added,
-                 "removed": removed, "before": _sha(was), "after": _sha(has),
-                 "gate": KEPT, "why": ""}
-        fenced.was[rel], fenced.has[rel] = was, has
-        fenced.entries.append(entry)
-        if kind == INSTRUCTION and not factsguard.secret_in(
-                "\n".join(added_lines(was, has))):
-            fenced.proposed[rel] = has
-        if kind == SPEC and was is not None and has is not None:
-            line = first_change(was, has)
+        entry = entry_of(fenced, before, rel, was, now, kind)
+        old, new = fenced.was[rel], fenced.has[rel]
+        left = left_as_is(before, rel, was, now)
+        if left:
+            leave(entry, left)
+            continue
+        if was.kind is None and now.kind == FOLDER:
+            leave(entry, NEW_FOLDER)
+            continue
+        if kind == INSTRUCTION and new is not None and not \
+                factsguard.secret_in("\n".join(added_lines(old, new))):
+            fenced.proposed[rel] = new
+        if kind == SPEC and old is not None and new is not None:
+            line = first_change(old, new)
             if line is not None and line[1].strip():
                 fenced.stale.append({
                     "at": rel + ":" + str(line[0]), "line": line[1].strip(),
@@ -727,16 +970,27 @@ def held(fenced, before, moved, cap, refuse, tests, explained, record):
                     "by": "the retro, after the run"})
         if refuse:
             why = refuse
-        elif rel in before.unread:
-            why = UNKEPT
-        elif not readable:
-            why = UNREAD
-        elif has is None and not why:
-            why = GONE
+        elif LINK in (was.kind, now.kind):
+            why = why or A_LINK
+        elif now.kind in (FOLDER, OTHER):
+            why = why or NOT_REGULAR
+        elif now.kind is None:
+            why = why or GONE
+        elif now.state == UNHELD:
+            why = TOO_LARGE if now.why == TOO_LARGE else UNREAD
+        elif not why and was.kind == FILE and was.mode != now.mode \
+                and old == new:
+            why = MODE
         elif not why:
-            secret = factsguard.secret_in("\n".join(added_lines(was, has)))
+            secret = factsguard.secret_in("\n".join(added_lines(old, new)))
             if secret:
                 why = SECRET + secret
+            elif was.kind == FILE and was.mode != now.mode:
+                try:
+                    mode_back(before.place / rel, was.mode)
+                    entry["mode"] = MODE_BACK
+                except OSError as e:
+                    why = MODE + "; " + type(e).__name__ + ": " + str(e)
         if why:
             restore(fenced, before, entry, why)
     if explained is not None:
