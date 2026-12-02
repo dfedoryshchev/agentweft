@@ -122,6 +122,16 @@ ON_KEY = {"CLAUDE_CODE_PROMPT_CACHE_TTL": "1h", SCRUB_VAR: "1"}
 # a step is handed is also pinned to where the person sends it
 BASE_URL_VAR = "ANTHROPIC_BASE_URL"
 DEFAULT_BASE_URL = "https://api.anthropic.com"
+TOKEN_KEY_VAR = "ANTHROPIC_AUTH_TOKEN"
+BEDROCK = "CLAUDE_CODE_USE_BEDROCK"
+
+
+def based(name):
+    """whether `name` is one of the cli's base urls (`ANTHROPIC_BASE_URL`,
+    `ANTHROPIC_BEDROCK_BASE_URL` and the like), which a connector's route
+    replaces whole."""
+    upper = name.upper()
+    return upper.startswith("ANTHROPIC_") and upper.endswith("BASE_URL")
 
 
 def shell_hook(denials, kept=(), tools=None, places=(), whole=()):
@@ -242,18 +252,6 @@ def user_settings():
     except (OSError, ValueError):
         return {}
     return said if isinstance(said, dict) else {}
-
-
-def sent_to():
-    """-> where a call carrying a credential sends it: the `ANTHROPIC_BASE_URL`
-    the person's own settings `env` block names (the cli applies it over the
-    shell's), else the run's environment's (a `.env` inside the place cannot
-    set it, `settings.sorted_out`), else the api's own host."""
-    env = user_settings().get("env")
-    said = env.get(BASE_URL_VAR) if isinstance(env, dict) else None
-    if isinstance(said, str) and said.strip():
-        return said.strip()
-    return os.environ.get(BASE_URL_VAR, "").strip() or DEFAULT_BASE_URL
 
 
 def switched_on(value):
@@ -824,6 +822,7 @@ LOGIN_METHOD = "claude.ai"
 TOKEN_METHOD = "oauth_token"
 TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 KEY_METHOD = "api_key"
+CLOUD_METHOD = "third_party"
 
 
 @register
@@ -833,6 +832,9 @@ class CliProvider(Provider):
     name = "cli"
     adapter = "claude-cli"
     binary = "claude"
+    # the hosts a login may be sent to, and no other
+    first_party = ("api.anthropic.com",)
+    home = DEFAULT_BASE_URL
     reads_place = True
     seen_version = None
     version_said = ""
@@ -858,10 +860,24 @@ class CliProvider(Provider):
         from . import connectors
 
         said = self.auth_method
-        if self.auth == connectors.KEY:
+        kind = "{kind: " + self.auth + "}"
+        if self.auth == connectors.KEY and self.scheme == connectors.BEARER:
+            # the cli prints a bearer token as `oauth_token`, the same word as
+            # a login token; the step's world holds no login token, so here
+            # the word can only be the bearer
+            if said == TOKEN_METHOD:
+                return ""
+            kind = "{kind: key, scheme: bearer}"
+            fix = ("the token from its key file did not reach the cli, or"
+                   " something ranks above it")
+        elif self.auth == connectors.KEY:
             if said == KEY_METHOD:
                 return ""
             fix = "the key from its key file did not reach the cli"
+        elif self.auth == connectors.CLOUD:
+            if said == CLOUD_METHOD:
+                return ""
+            fix = "the cloud switch did not reach the cli"
         else:
             token = any(k.upper() == TOKEN_VAR and v.strip()
                         for k, v in os.environ.items())
@@ -870,9 +886,9 @@ class CliProvider(Provider):
             fix = ("a key helper, an env block in the settings, a saved key or"
                    " a profile ranks above the login: take it out, or pick a"
                    " connector with auth: {kind: key}")
-        return ((self.connector or self.name) + " has auth: {kind: "
-                + self.auth + "}, and `claude auth status` says it logs in"
-                " with " + (said or "nothing it could read") + ": " + fix)
+        return ((self.connector or self.name) + " has auth: " + kind
+                + ", and `claude auth status` says it logs in with "
+                + (said or "nothing it could read") + ": " + fix)
 
     def __init__(self, **opts):
         Provider.__init__(self, **opts)
@@ -915,13 +931,17 @@ class CliProvider(Provider):
         return self.credential(out)
 
     def credential(self, env):
-        """-> env holding the connector's own credential and no other:
-        `login` strips every key, token and switch the cli would log in with
-        ahead of its login; `key` strips those and the login tokens too, and
-        hands it the key file's key. raises NoKey when the
-        key cannot be read or the command may not be handed a credential
-        (`connectors.command_refused`)."""
-        from . import connectors
+        """-> env holding the connector's own route and credential and no
+        other: every key, token, switch and base url the cli would take from
+        the run is stripped, the connector's route (`route`) is put in, and
+        `egress.allowed` is asked once whether the credential may go there.
+        `login` then falls to the cli's own login; `key` and `cloud-chain`
+        strip the login tokens too, and `key` hands the key file's key as
+        ANTHROPIC_API_KEY, or with `scheme: bearer` as ANTHROPIC_AUTH_TOKEN.
+        raises NoKey when the key cannot be read, the command may not be
+        handed a credential (`connectors.command_refused`) or the route is
+        not where the credential may go."""
+        from . import connectors, egress
 
         if self.auth == connectors.INHERIT:
             return env
@@ -929,15 +949,42 @@ class CliProvider(Provider):
         if refused:
             raise connectors.NoKey(refused)
         gone = KEYS + AHEAD + ROUTE_NAMES + ROUTE_SECRETS
-        if self.auth == connectors.KEY:
+        if self.auth in (connectors.KEY, connectors.CLOUD):
             gone = gone + LOGINS
         under = tuple(p for ps in ROUTE_PREFIXES.values() for p in ps)
         out = {k: v for k, v in env.items() if k.upper() not in gone
-               and not k.upper().startswith(under)}
-        if self.auth == connectors.KEY:
+               and not k.upper().startswith(under) and not based(k)}
+        names, host = self.route()
+        if not egress.allowed(self.cleared_as, host):
+            raise connectors.NoKey(egress.refusal(
+                self.cleared_as, host, self.connector or self.name))
+        out.update(names)
+        if self.auth == connectors.KEY and self.scheme == connectors.BEARER:
+            out[TOKEN_KEY_VAR] = connectors.key_of(self)
+            out.update(ON_KEY)
+        elif self.auth == connectors.KEY:
             out[KEY_VAR] = connectors.key_of(self)
             out.update(ON_KEY)
         return out
+
+    def route(self):
+        """-> ({name: value} the connector's endpoint is reached by, the host
+        its calls go to). the same names go into the step's process and into
+        its `--settings`, whatever the step's grant."""
+        from . import egress
+
+        point = self.endpoint or {}
+        kind = point.get("kind")
+        if kind == "gateway":
+            url = point["base_url"]
+            return {BASE_URL_VAR: url}, egress.host_of(url)
+        if kind == "bedrock":
+            names = {BEDROCK: "1", "AWS_REGION": point["region"]}
+            if self.profile:
+                names["AWS_PROFILE"] = self.profile
+            return names, egress.cloud_host("aws:" + point["region"])
+        return {BASE_URL_VAR: DEFAULT_BASE_URL}, egress.host_of(
+            DEFAULT_BASE_URL)
 
     def version(self):
         """-> the cli's version, None when it could not be read. asked once
@@ -1129,14 +1176,15 @@ class CliProvider(Provider):
             # the command line sits above the place's own settings files, so
             # a `disableAllHooks: true` there cannot switch the run's hook off
             settings["disableAllHooks"] = False
-        if self.grant is None and self.auth != connectors.INHERIT:
-            settings["env"] = {BASE_URL_VAR: sent_to()}
         if self.auth != connectors.INHERIT:
             # a step that loads the person's settings file gets its env block
-            # written over the environment this hands it, so a route switched
-            # on there is turned off above it: the cli reads "" as off
-            settings["env"] = dict(settings.get("env") or {},
-                                   **dict.fromkeys(SWITCHES, ""))
+            # written over the environment this hands it, so the route is
+            # stated above it and every other switch is off: "" reads as off
+            names, _ = self.route()
+            env = {k: v for k, v in names.items() if k == BASE_URL_VAR}
+            env.update(dict.fromkeys(SWITCHES, ""))
+            env.update((k, v) for k, v in names.items() if k != BASE_URL_VAR)
+            settings["env"] = env
         if settings:
             argv = argv + ["--settings",
                            json.dumps(settings, separators=(",", ":"))]

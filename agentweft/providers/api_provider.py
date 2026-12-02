@@ -41,6 +41,9 @@ class ApiProvider(Provider):
 
     name = "api"
     adapter = "anthropic-messages"
+    # it has no login, so no host a login may go to
+    first_party = ()
+    home = FIRST_PARTY_URL
 
     @classmethod
     def capabilities(cls):
@@ -135,13 +138,22 @@ class ApiProvider(Provider):
         return endpoint["base_url"].rstrip("/") + MESSAGES_PATH
 
     def post(self, messages, timeout, effort=None, cap=None):
+        from . import egress
+
+        url = self.url()
+        credential = self.cleared_as or egress.Credential(
+            connectors.INHERIT, self.adapter, None, None)
+        host = egress.host_of(url)
+        if not egress.allowed(credential, host):
+            return Reply("", detail=egress.refusal(
+                credential, host, self.connector or self.name),
+                retryable=False)
         try:
             key = self.key()
         except connectors.NoKey as e:
             return Reply("", detail=str(e), retryable=False)
         if not key and self.auth != connectors.NONE:
             return Reply("", detail="no API_KEY set", retryable=False)
-        url = self.url()
         if effort is None:
             effort = self.asks_effort()
         cap = cap or self.output_limit() or self._cap(effort)
@@ -156,7 +168,9 @@ class ApiProvider(Provider):
             # and meant 300 to answer the phone and unlimited to talk.
             headers = {"anthropic-version": VERSION,
                        "content-type": "application/json"}
-            if key:
+            if key and self.scheme == connectors.BEARER:
+                headers["authorization"] = "Bearer " + key
+            elif key:
                 headers["x-api-key"] = key
             r = httpx.post(url, json=body, timeout=httpx.Timeout(timeout),
                            headers=headers)

@@ -315,6 +315,9 @@ class Provider(object):
     # on no connector
     scheme = None
     endpoint = None
+    profile = None
+    # what `egress.allowed` is asked about this connector's credential
+    cleared_as = None
     # what the provider itself says it logs in with, None when not read
     auth_method = None
     # the file a command handed a credential starts, resolved, None when not
@@ -493,4 +496,6 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     p.key_file = own["key_file"]
     p.scheme = own["scheme"]
     p.endpoint = own["endpoint"]
+    p.profile = own["profile"]
+    p.cleared_as = own["cleared_as"]
     return p

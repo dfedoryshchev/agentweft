@@ -13,7 +13,10 @@ a step can write for the next run.
 the auth kinds: `login` is the cli's own login and nothing that ranks above
 it (every key, token and switch is stripped); `key` hands the process the key
 read at the call from the auth's `file`, else from the file
-AGENTWEFT_KEY_FILE names, and no login token; `none` carries nothing.
+AGENTWEFT_KEY_FILE names, and no login token, as `x-api-key` or, with
+`scheme: bearer`, as a bearer token; `cloud-chain` hands only the names that
+say where the cloud's own login lives (a profile, a region); `none` carries
+nothing. where each may go is `egress.py`'s to decide.
 """
 import os
 import shutil
@@ -24,7 +27,9 @@ from .base import adapters as ADAPTERS
 
 LOGIN = "login"
 KEY = "key"
+CLOUD = "cloud-chain"
 NONE = "none"
+BEARER = "bearer"
 # a step on no connector, until the default connector is the built-in one:
 # it passes the run's environment on as it is. nobody may write it
 INHERIT = "inherit"
@@ -53,11 +58,11 @@ BUILT_IN_KEYS = ("models",)
 
 # the keys of a resolved block that are the connector's, not the provider's
 OWN = ("connector", "auth", "key_file", "scheme", "endpoint", "models",
-       "resolved")
+       "profile", "cleared_as", "resolved")
 # an inline block may not say any of these: they pick a credential or where
 # it goes, which only a connector declares
 INLINE_REFUSED = ("auth", "key_file", "scheme", "endpoint", "models",
-                  "connector", "resolved")
+                  "profile", "cleared_as", "connector", "resolved")
 # a resolved block carries this, which no yaml can write
 RESOLVED = object()
 
@@ -196,12 +201,20 @@ def old_spellings(block):
 ADAPTER_NAMES = schema.ADAPTERS
 
 
+ENDPOINTS = {"claude-cli": ("anthropic", "gateway", "bedrock"),
+             "anthropic-messages": ("anthropic", "gateway", "local")}
+# the endpoint kind each cloud chain reaches
+CLOUD_ENDPOINT = {"aws": "bedrock"}
+
+
 def rules(block):
     """-> what the schema cannot say: which adapter takes which endpoint,
-    auth and tuning key."""
+    auth and tuning key, and where its credential may go (`egress`)."""
     adapter = block["adapter"]
-    kind = block["auth"]["kind"]
-    endpoint = (block.get("endpoint") or {}).get("kind")
+    auth = block["auth"]
+    kind = auth["kind"]
+    point = block.get("endpoint") or {}
+    endpoint = point.get("kind")
     bad = []
     if adapter == "stub":
         if kind != NONE:
@@ -209,40 +222,96 @@ def rules(block):
                        " auth is {kind: none}")
         if "endpoint" in block:
             bad.append("endpoint: the stub goes nowhere")
-    elif endpoint is None:
-        bad.append("endpoint: is required")
+        return bad
+    if endpoint is None:
+        return ["endpoint: is required"]
+    takes = ENDPOINTS.get(adapter, ())
+    if endpoint not in takes:
+        bad.append("endpoint: kind " + endpoint + " is not built for "
+                   + adapter + "; it takes kind " + ", ".join(takes))
     if adapter == "claude-cli":
-        if endpoint not in (None, "anthropic"):
-            bad.append("endpoint: kind " + str(endpoint) + " is not built"
-                       " for claude-cli; it takes kind anthropic")
         if kind == NONE:
-            bad.append("auth: claude-cli logs in; its auth is {kind: login}"
-                       " or {kind: key, file: <full path>}")
+            bad.append("auth: claude-cli logs in; its auth is {kind: login},"
+                       " {kind: key, file: <full path>} or {kind:"
+                       " cloud-chain}")
         if "max_tokens" in block:
             bad.append("max_tokens: is not a claude-cli key; it takes"
                        " max_turns")
     if adapter == "anthropic-messages":
-        if kind == LOGIN:
-            bad.append("auth: anthropic-messages has no login; its auth is"
-                       " {kind: key, file: <full path>} or {kind: none}")
+        if kind in (LOGIN, CLOUD):
+            bad.append("auth: anthropic-messages has no " + kind + "; its"
+                       " auth is {kind: key, file: <full path>} or {kind:"
+                       " none}")
         if "max_turns" in block:
             bad.append("max_turns: is not an anthropic-messages key; it"
                        " takes max_tokens")
-    url = (block.get("endpoint") or {}).get("base_url")
+    url = point.get("base_url")
     if endpoint in ("gateway", "local") and not url:
         bad.append("endpoint: kind " + endpoint + " needs base_url")
-    if endpoint == "anthropic" and url:
-        bad.append("endpoint: kind anthropic takes no base_url")
+    if endpoint in ("anthropic", "bedrock") and url:
+        bad.append("endpoint: kind " + endpoint + " takes no base_url")
+    if endpoint == "bedrock" and not point.get("region"):
+        bad.append("endpoint: kind bedrock needs region")
+    if endpoint != "bedrock" and "region" in point:
+        bad.append("endpoint: region belongs to kind bedrock")
     if kind == KEY:
-        path = block["auth"].get("file")
+        path = auth.get("file")
         if path is None:
             bad.append("auth: file: is required for {kind: key}")
         elif not full(path):
             bad.append("auth: file: should be a full path (or start with ~),"
                        " not " + repr(path))
-    elif "file" in block["auth"] or "scheme" in block["auth"]:
+    elif "file" in auth or "scheme" in auth:
         bad.append("auth: file and scheme belong to {kind: key}")
+    if kind == CLOUD:
+        if not auth.get("cloud"):
+            bad.append("auth: cloud: is required for {kind: cloud-chain}")
+        elif CLOUD_ENDPOINT.get(auth["cloud"]) != endpoint:
+            bad.append("auth: a cloud chain goes only to its cloud's"
+                       " endpoint; the endpoint is kind " + endpoint)
+    elif "cloud" in auth or "profile" in auth:
+        bad.append("auth: cloud and profile belong to {kind: cloud-chain}")
+    if endpoint == "bedrock" and kind != CLOUD:
+        bad.append("endpoint: kind bedrock takes auth {kind: cloud-chain,"
+                   " cloud: aws}")
+    if not bad and kind == LOGIN:
+        from . import egress
+
+        credential = credential_of(block)
+        host = endpoint_host(adapter, point)
+        if not egress.allowed(credential, host):
+            bad.append(egress.refusal(credential, host, ""))
     return bad
+
+
+def endpoint_host(adapter, point):
+    """-> the host a connector's calls go to, "" when the endpoint names
+    none it can say."""
+    from . import egress
+
+    kind = (point or {}).get("kind")
+    if kind == "anthropic":
+        cls = ADAPTERS.get(adapter)
+        return egress.host_of(getattr(cls, "home", "") or "")
+    if kind in ("gateway", "local"):
+        return egress.host_of(point.get("base_url") or "")
+    if kind == "bedrock":
+        return egress.cloud_host("aws:" + str(point.get("region") or ""))
+    return ""
+
+
+def credential_of(block):
+    """-> the egress credential a connector's block declares."""
+    from . import egress
+
+    auth = block.get("auth") or {}
+    point = block.get("endpoint") or {}
+    cloud = None
+    if auth.get("kind") == CLOUD:
+        cloud = str(auth.get("cloud")) + ":" + str(point.get("region") or "")
+    return egress.Credential(auth.get("kind"), block.get("adapter"),
+                             endpoint_host(block.get("adapter"), point) or None,
+                             cloud)
 
 
 def merged(declared=None):
@@ -310,7 +379,8 @@ def resolve(name, block):
     out = {"provider": adapter.name, "connector": name,
            "auth": auth.get("kind"), "key_file": auth.get("file"),
            "scheme": auth.get("scheme"), "endpoint": block.get("endpoint"),
-           "models": block.get("models"), "resolved": RESOLVED}
+           "models": block.get("models"), "profile": auth.get("profile"),
+           "cleared_as": credential_of(block), "resolved": RESOLVED}
     for key in ("max_turns", "max_tokens"):
         if key in block:
             out[key] = block[key]

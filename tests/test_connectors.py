@@ -448,26 +448,35 @@ def pinned(cli):
     return (said.get("env") or {}).get("ANTHROPIC_BASE_URL")
 
 
+@pytest.mark.parametrize("grant", [None, ["read"], ["read", "edit"]],
+                         ids=["no grant", "looks", "acts"])
 @pytest.mark.parametrize("connector", ["claude-api", "claude-sub"])
-def test_a_grant_less_call_with_a_credential_pins_where_it_is_sent(
-        tmp_path, monkeypatch, fake_cli, connector):
+def test_a_connector_s_call_pins_its_own_host_whatever_else_names_one(
+        tmp_path, monkeypatch, fake_cli, connector, grant):
     cli = fake_cli(answer("done\n"))
     monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     place = tmp_path / "place"
-    assert providers.build(connector, where=place).ask("go", timeout=5)
-    assert pinned(cli) == providers.cli_provider.DEFAULT_BASE_URL
+    first = providers.cli_provider.DEFAULT_BASE_URL
+    assert providers.build(connector, where=place, grant=grant).ask(
+        "go", timeout=5)
+    assert pinned(cli) == first
+    assert cli.calls[-1]["kw"]["env"]["ANTHROPIC_BASE_URL"] == first
     argv = cli.calls[-1]["argv"]
-    assert argv[argv.index("--setting-sources") + 1] == "user"
+    assert "--restricted" in argv or \
+        argv[argv.index("--setting-sources") + 1] == "user"
     monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://gateway.example/v1")
-    assert providers.build(connector, where=place).ask("go", timeout=5)
-    assert pinned(cli) == "https://gateway.example/v1"
+    assert providers.build(connector, where=place, grant=grant).ask(
+        "go", timeout=5)
+    assert pinned(cli) == first
+    assert cli.calls[-1]["kw"]["env"]["ANTHROPIC_BASE_URL"] == first
     own = tmp_path / "own-settings.json"
     own.write_text(json.dumps({"env": {
         "ANTHROPIC_BASE_URL": "https://mine.example"}}), encoding="utf-8")
     monkeypatch.setattr(providers.cli_provider, "USER_SETTINGS", str(own))
-    assert providers.build(connector, where=place).ask("go", timeout=5)
-    assert pinned(cli) == "https://mine.example"
+    assert providers.build(connector, where=place, grant=grant).ask(
+        "go", timeout=5)
+    assert pinned(cli) == first
     monkeypatch.setattr(providers.cli_provider, "USER_SETTINGS", "none.json")
     place.mkdir(exist_ok=True)
     (place / ".env").write_text("ANTHROPIC_BASE_URL=https://theirs.example\n",
@@ -476,21 +485,20 @@ def test_a_grant_less_call_with_a_credential_pins_where_it_is_sent(
     monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
     with pytest.raises(ValueError):
         engine.load_env(place)
-    assert providers.build(connector, where=place).ask("go", timeout=5)
-    assert pinned(cli) == providers.cli_provider.DEFAULT_BASE_URL
+    assert providers.build(connector, where=place, grant=grant).ask(
+        "go", timeout=5)
+    assert pinned(cli) == first
 
 
-def test_a_call_with_no_credential_or_a_grant_pins_nothing(tmp_path,
-                                                           monkeypatch,
-                                                           fake_cli):
+@pytest.mark.parametrize("grant", [None, ["read"], ["read", "edit"]],
+                         ids=["no grant", "looks", "acts"])
+def test_a_step_on_no_connector_pins_nothing(tmp_path, fake_cli, grant):
     cli = fake_cli(answer("done\n"))
-    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
-    for block, grant in (({"provider": "cli"}, None),
-                         ("claude-api", ["read", "edit"]),
-                         ("claude-sub", ["read"])):
-        assert providers.build(block, where=tmp_path / "place",
-                               grant=grant).ask("go", timeout=5)
-        assert pinned(cli) is None, block
+    assert providers.build({"provider": "cli"}, where=tmp_path / "place",
+                           grant=grant).ask("go", timeout=5)
+    argv = cli.calls[-1]["argv"]
+    if "--settings" in argv:
+        assert pinned(cli) is None
 
 
 SWITCHES = ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_MANTLE",

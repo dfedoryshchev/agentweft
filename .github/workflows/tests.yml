@@ -47,7 +47,7 @@ jobs:
           tests/test_own_git.py tests/test_quote_gate.py
           tests/test_redtest_gate.py tests/test_init.py
           tests/test_leftover_shells.py tests/test_connectors.py
-          tests/test_operator_connectors.py
+          tests/test_operator_connectors.py tests/test_egress.py
           tests/test_outside_writes.py tests/test_shellwrite.py
           tests/test_police.py::test_a_whole_path_in_another_case_on_a_drive_is_inside
           tests/test_police.py::test_a_write_inside_the_place_in_the_shells_form_is_no_hit

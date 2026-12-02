@@ -15,9 +15,10 @@ from agentweft.flow.spec import LEVELS
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 TIERS = ("light", "standard", "strong", "frontier")
 ADAPTERS = ("anthropic-messages", "claude-cli", "stub")
-AUTH_KINDS = ("login", "key", "none")
-SCHEMES = ("x-api-key",)
-ENDPOINT_KINDS = ("anthropic", "gateway", "local")
+AUTH_KINDS = ("login", "key", "cloud-chain", "none")
+SCHEMES = ("x-api-key", "bearer")
+ENDPOINT_KINDS = ("anthropic", "gateway", "local", "bedrock")
+CLOUDS = ("aws",)
 
 TEXT = {"type": "string", "minLength": 1}
 COUNT = {"type": "integer", "minimum": 0}
@@ -57,7 +58,7 @@ SCHEMA = {
                     "required": ["kind"],
                     "additionalProperties": False,
                     "properties": {"kind": {"enum": list(ENDPOINT_KINDS)},
-                                   "base_url": TEXT}},
+                                   "base_url": TEXT, "region": TEXT}},
                 "auth": {
                     "type": "object",
                     "x-unknown": "is not an auth key",
@@ -65,7 +66,9 @@ SCHEMA = {
                     "additionalProperties": False,
                     "properties": {"kind": {"enum": list(AUTH_KINDS)},
                                    "file": TEXT,
-                                   "scheme": {"enum": list(SCHEMES)}}},
+                                   "scheme": {"enum": list(SCHEMES)},
+                                   "cloud": {"enum": list(CLOUDS)},
+                                   "profile": TEXT}},
                 "models": {
                     "type": "object",
                     "propertyNames": {

@@ -194,10 +194,39 @@ agentweft.providers.schema` prints it) and read when a run starts; a file
 that does not fit refuses the run, the file and every complaint named. the
 adapters are `claude-cli` (the `claude` command), `anthropic-messages` (the
 http api, the **api** provider above) and `stub`. `claude-cli` takes the
-`anthropic` endpoint and a `login` or `key` auth; `anthropic-messages` takes
-`anthropic`, `gateway` or `local` (with a `base_url`; the request goes to
-`<base_url>/v1/messages`) and a `key` or `none` auth, never a login; the stub
-goes nowhere and carries nothing. `models` maps the tier words `light`,
+`anthropic` endpoint, a `gateway` (with a `base_url`) or `bedrock` (with a
+`region`), and a `login`, `key` or `cloud-chain` auth; `anthropic-messages`
+takes `anthropic`, `gateway` or `local` (with a `base_url`; the request goes
+to `<base_url>/v1/messages`) and a `key` or `none` auth, never a login; the
+stub goes nowhere and carries nothing. a key is handed as `x-api-key` (the
+default) or, with `scheme: bearer`, as `Authorization: Bearer` (to `claude`
+as `ANTHROPIC_AUTH_TOKEN`). a gateway on `claude-cli`:
+
+    connectors:
+      gw:
+        adapter: claude-cli
+        endpoint: {kind: gateway, base_url: https://gateway.example/anthropic}
+        auth: {kind: key, scheme: bearer, file: ~/.config/agentweft/gw-token}
+        models:
+          strong: {model: <the gateway's model id>}
+
+and Amazon Bedrock through the AWS credential chain, named by where the
+login lives and never by a secret (`cloud: aws` is the one cloud built):
+
+    connectors:
+      work:
+        adapter: claude-cli
+        endpoint: {kind: bedrock, region: eu-west-1}
+        auth: {kind: cloud-chain, cloud: aws, profile: dev}
+
+where a credential may go is decided in one place (`providers/egress.py`),
+asked once a call by every adapter: a `login` goes only to the adapter's own
+first-party host (`api.anthropic.com`), and no key or kind widens that, so a
+connector with a login on any other endpoint is refused when the file is
+read; a `key` goes only to the host of the connector that declares it; a
+`cloud-chain` only to its cloud's endpoint for the declared region
+(`bedrock-runtime.<region>.amazonaws.com`); `none` carries nothing. an http
+call never follows a redirect with the credential on it. `models` maps the tier words `light`,
 `standard`, `strong` and `frontier` to a model id and, if you like, an
 effort; until a flow asks by those words, a step's `low`, `mid` and `high`
 read `light`, `standard` and `strong`. a step that asks a tier its connector
@@ -237,14 +266,19 @@ the lookup is python's `shutil.which` over `PATH`, which on Windows can
 differ from the system's own search for a bare name.
 
 every `claude` step loads your own settings only, never the place's (below,
-"a grant reaches the cli"). as a belt beside that, a step on `login`
-or `key` with no grant is started with `--settings` naming
-`ANTHROPIC_BASE_URL` (the command line ranks above every settings file but
-your organisation's managed ones): the value your own settings file's `env`
-block gives, else the run's environment's, else the api's own host. a step
-with a grant loads only your settings file, or none, and is left as it is.
-under `inherit` nothing is pinned: a key exported in your shell reaches the
-step as it always did, and your own settings decide where it goes.
+"a grant reaches the cli"). a step on a connector gets its route from the
+connector and from nothing else: every `ANTHROPIC_*BASE_URL` name your shell
+holds is taken out of its process, the connector's own is put in
+(`https://api.anthropic.com` for the `anthropic` endpoint, the `base_url` of
+a gateway; for bedrock `CLAUDE_CODE_USE_BEDROCK=1`, `AWS_REGION` and the
+auth's `AWS_PROFILE`), and the same names are stated again in the
+`--settings` the step is started with, whether it acts, looks or has no
+grant, since the command line ranks above every settings file but your
+organisation's managed ones and a step that acts loads your own settings
+file's `env` block over its environment. so a base URL in your shell or your
+settings file reaches no connector's step. under `inherit` nothing is
+pinned: a key exported in your shell reaches the step as it always did, and
+your own settings decide where it goes.
 
 `auth` decides the credential the step's process is handed, and no other:
 
@@ -273,6 +307,12 @@ step as it always did, and your own settings decide where it goes.
   subscription gets the hour on its own). the name is checked against the
   cli's env-vars reference (it needs 2.1.242 or later; a
   `FORCE_PROMPT_CACHING_5M` listed in `AGENTWEFT_PROVIDER_ENV` overrides it).
+- `key` with `scheme: bearer`: as `key`, with the key handed as
+  `ANTHROPIC_AUTH_TOKEN` and no `ANTHROPIC_API_KEY`.
+- `cloud-chain`: as `login` takes the names out, both login tokens with
+  them, and puts in only the route the connector names: the cloud switch, the
+  region and the profile. a cloud key in your shell is never handed; the
+  chain finds the login where the profile says it lives.
 - `none`: nothing is carried (the stub, or an `anthropic-messages` connector
   to a local server).
 - `inherit`, which no one writes: a step on no connector (an inline block, or
@@ -356,7 +396,15 @@ with both named:
   each of those above its login, and none is an environment name the strip
   can reach.
 - `key` runs only on `api_key`; `claude.ai`, `oauth_token` or
-  `api_key_helper` there means the key never reached the cli.
+  `api_key_helper` there means the key never reached the cli. with `scheme:
+  bearer` it runs only on `oauth_token`, which is what the cli prints for an
+  `ANTHROPIC_AUTH_TOKEN` (read on 2.1.330); the step's process then holds
+  that token and no login token, so the word cannot be the login's.
+- `cloud-chain` runs only on `third_party` (read on 2.1.330 with
+  `CLAUDE_CODE_USE_BEDROCK=1`; the cli also prints `apiProvider: bedrock`).
+- the method is read with `claude auth status --json` started in the
+  step's own process world, the route and the credential included, so what
+  it prints is what that step would log in with.
 - a status that could not be read (not logged in, not JSON, no
   `authMethod`) is refused too: nothing says which credential would pay.
 - `inherit` and `none` are never refused, and nothing is checked for a
@@ -425,6 +473,16 @@ a carried-on step's prompt with the hour lifetime itself (above).
   Console's usage page for the key is the truth of what paid.
 - the gates take provider credentials out by name: a key copied into a
   variable of another name reaches them.
+- a login-free world for a step on a gateway. a step on a `key` gateway holds
+  its token and no login token, and the method check refuses it when the cli
+  says it would log in another way; but the cli still finds a login it saved
+  on this machine, so a token the gateway rejects mid-run could fall back to
+  it. a config folder of the step's own would hide the saved login (read on
+  Windows, 2.1.330: `loggedIn: false`), and it would also move the session
+  files the runner reads back, so it is not built yet. what no program here
+  can hold either: the cli's own internals, and a managed settings file of
+  your organisation, which ranks above the command line; the method check
+  reads the result of both.
 
 ## tiers
 
@@ -450,7 +508,10 @@ environment:
 so a tier resolves to `MODEL_<TIER>` if there is one, and to `MODEL` if there
 is not, which means one configured model is still a working setup and every
 tier reads it. a `model` named inside a `provider:` block wins over both,
-because naming one has already answered the question the tier was asking.
+because naming one has already answered the question the tier was asking. a
+step on a connector whose `models` map is declared ("connectors" above) reads
+the map instead: `high`, `mid` and `low` read its `strong`, `standard` and
+`light`, and a tier the map lacks is refused.
 
 the tier is a model choice, so it means something to the **api** provider and
 to **cli** when the command is `claude`, which gets the resolved id as
