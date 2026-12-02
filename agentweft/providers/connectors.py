@@ -267,7 +267,8 @@ def rules(block):
     elif endpoint in ("gateway", "local") and kind != LOGIN and \
             not endpoint_host(adapter, point):
         bad.append("endpoint: base_url names no host it can be read for: "
-                   + repr(url))
+                   + repr(url) + ": write it as scheme://host[:port]/path,"
+                   " with no backslash, space or control character")
     if endpoint in ("anthropic", "bedrock") and url:
         bad.append("endpoint: kind " + endpoint + " takes no base_url")
     if endpoint == "bedrock" and not point.get("region"):

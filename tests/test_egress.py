@@ -124,6 +124,9 @@ def test_a_base_url_two_parsers_could_read_apart_names_no_host(
     with pytest.raises(ValueError) as e:
         providers.build("gw")
     assert "endpoint: base_url names no host" in str(e.value)
+    assert str(e.value).endswith(
+        ": write it as scheme://host[:port]/path, with no backslash, space or"
+        " control character")
 
 
 def test_a_login_is_handed_to_the_adapter_s_own_program_only(
