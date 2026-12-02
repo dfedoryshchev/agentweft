@@ -818,6 +818,38 @@ def end_group(pgid):
     return killed
 
 
+# the names the cli reads a model from beside `--model`, each checked against
+# the cli's env-vars reference: the session's model and the default a session
+# starts on, the model each alias family resolves to (the haiku family's also
+# runs the cli's background work, as does the deprecated small-fast name),
+# subagents', and auto mode's classifier
+MODEL_VAR = "ANTHROPIC_MODEL"
+DEFAULT_MODEL_VAR = "ANTHROPIC_DEFAULT_MODEL"
+HAIKU_VAR = "ANTHROPIC_DEFAULT_HAIKU_MODEL"
+SONNET_VAR = "ANTHROPIC_DEFAULT_SONNET_MODEL"
+OPUS_VAR = "ANTHROPIC_DEFAULT_OPUS_MODEL"
+FABLE_VAR = "ANTHROPIC_DEFAULT_FABLE_MODEL"
+SMALL_FAST_VAR = "ANTHROPIC_SMALL_FAST_MODEL"
+SUBAGENT_VAR = "CLAUDE_CODE_SUBAGENT_MODEL"
+AUTO_VAR = "CLAUDE_CODE_AUTO_MODE_MODEL"
+# the tier each family name is pinned to; an unmapped tier takes the step's
+FAMILY_TIERS = ((HAIKU_VAR, "light"), (SMALL_FAST_VAR, "light"),
+                (SONNET_VAR, "standard"), (OPUS_VAR, "strong"),
+                (FABLE_VAR, "frontier"), (AUTO_VAR, "light"))
+STEP_MODEL_VARS = (MODEL_VAR, DEFAULT_MODEL_VAR, SUBAGENT_VAR)
+# the cli's aliases: the families each resolves to and the names that pin
+# it. `default` is the account's default, which names no family
+ALIASES = {
+    "opus": {"families": ("claude-opus-",), "pins": (OPUS_VAR,)},
+    "best": {"families": ("claude-opus-",), "pins": (OPUS_VAR,)},
+    "sonnet": {"families": ("claude-sonnet-",), "pins": (SONNET_VAR,)},
+    "haiku": {"families": ("claude-haiku-",), "pins": (HAIKU_VAR,)},
+    "fable": {"families": ("claude-fable-",), "pins": (FABLE_VAR,)},
+    "opusplan": {"families": ("claude-opus-", "claude-sonnet-"),
+                 "pins": (OPUS_VAR, SONNET_VAR)}}
+# the transcript's record of the cli switching models on its own
+SWITCH_RECORD = "model_refusal_fallback"
+
 LOGIN_METHOD = "claude.ai"
 TOKEN_METHOD = "oauth_token"
 TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
@@ -847,6 +879,43 @@ class CliProvider(Provider):
 
     def hands_to(self, command):
         return isinstance(command, str) and is_claude(command)
+
+    def served(self, reply, records=None):
+        """the transcript's `requestedModel` beside `message.model` per
+        message, its switch record saying the cli itself switched; with no
+        transcript, the models the result's `modelUsage` names."""
+        from . import served as judge
+
+        asked = self.asks_for()
+        if records is None:
+            answered = [m.strip() for m in (reply.model or "").split(",")
+                        if m.strip()]
+            pairs, fell = judge.from_reply(asked, answered), False
+        else:
+            pairs = judge.pairs_of(records)
+            fell = judge.fell_back(records, SWITCH_RECORD)
+        return judge.judged(pairs, asked, self.models, ALIASES, self.pins(),
+                            fell)
+
+    def pins(self):
+        """a step on a connector that maps models hands the cli every model
+        name it reads: the step's own model for the session, the default and
+        subagents, each alias family's tier (the step's model when the tier
+        is not mapped), so no call the cli makes on its own leaves with an id
+        the route never mapped."""
+        if self.connector is None or not self.models or \
+                not is_claude(self.command):
+            return {}
+        step = self.asks_for() or ""
+
+        def of(tier):
+            entry = self.models.get(tier)
+            model = entry.get("model") if isinstance(entry, dict) else None
+            return model or step
+
+        out = {name: step for name in STEP_MODEL_VARS}
+        out.update((name, of(tier)) for name, tier in FAMILY_TIERS)
+        return {k: v for k, v in out.items() if v}
 
     def method_refused(self):
         """-> why the step may not start because `claude auth status` says
@@ -959,6 +1028,7 @@ class CliProvider(Provider):
             raise connectors.NoKey(egress.refusal(
                 self.cleared_as, host, self.connector or self.name))
         out.update(names)
+        out.update(self.pins())
         if self.auth == connectors.KEY and self.scheme == connectors.BEARER:
             out[TOKEN_KEY_VAR] = connectors.key_of(self)
             out.update(ON_KEY)
@@ -1184,6 +1254,7 @@ class CliProvider(Provider):
             env = {k: v for k, v in names.items() if k == BASE_URL_VAR}
             env.update(dict.fromkeys(SWITCHES, ""))
             env.update((k, v) for k, v in names.items() if k != BASE_URL_VAR)
+            env.update(self.pins())
             settings["env"] = env
         if settings:
             argv = argv + ["--settings",

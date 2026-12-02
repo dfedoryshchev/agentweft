@@ -85,7 +85,8 @@ SCHEMA = {
             "x-unknown": "is not a key of a tier's entry",
             "required": ["model"],
             "additionalProperties": False,
-            "properties": {"model": TEXT, "effort": {"enum": list(LEVELS)}}},
+            "properties": {"model": TEXT, "effort": {"enum": list(LEVELS)},
+                           "answers_as": {"$ref": "#/$defs/names"}}},
     },
 }
 

@@ -318,6 +318,8 @@ class Provider(object):
     profile = None
     # what `egress.allowed` is asked about this connector's credential
     cleared_as = None
+    # the connector's model per tier, None when it maps none
+    models = None
     # what the provider itself says it logs in with, None when not read
     auth_method = None
     # the file a command handed a credential starts, resolved, None when not
@@ -357,6 +359,18 @@ class Provider(object):
                 "cli_version": None,
                 "shell_writes": "not enforced" if "shell" in self.grant
                 else None}
+
+    def served(self, reply, records=None):
+        """-> one {"asked", "answered_by", "kind"} per model that answered
+        the call `reply` came from (`served.py`), read from the adapter's own
+        record of it (`records`) when it keeps one; None when the adapter
+        names no answering model."""
+        return None
+
+    def pins(self):
+        """-> {name: model id} the adapter hands its program so that every
+        model it may call on its own is one the route maps; {} for none."""
+        return {}
 
     def refuses(self):
         """-> why a step on this provider may not be asked at all, or ""."""
@@ -498,4 +512,5 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     p.endpoint = own["endpoint"]
     p.profile = own["profile"]
     p.cleared_as = own["cleared_as"]
+    p.models = own["models"]
     return p

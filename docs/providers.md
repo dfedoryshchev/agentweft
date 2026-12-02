@@ -906,6 +906,65 @@ that model's` when the step ends, the handoff's run section opens with the
 same line, and a flow with `on_fallback: park` parks the run there for a
 person before a later step takes that output (`writing-a-flow.md`).
 
+### which model answered
+
+each adapter reads its own record of a call into the model it asked for
+beside the model that answered (`providers/served.py`). the `claude-cli`
+adapter reads the step's transcript, where the cli writes every assistant
+record's `requestedModel` beside its `message.model`, one pair per message;
+the `anthropic-messages` adapter pairs the request's `model` with the
+response's; the stub names no answering model. a record the cli writes
+itself (`<synthetic>`, an api error) is no answer. with no transcript to read, the
+cli adapter reads the models the result's `modelUsage` names.
+
+a pair is the same model when:
+
+- the two ids are equal, case aside;
+- one is the other in a route's id scheme: dotted words in front (a region,
+  a vendor: `us.vendor.<id>`), a version behind (`-v1:0`), a snapshot after
+  an `@`, a context-window suffix (`[1m]`);
+- the asked id is undated and the answer is its dated snapshot
+  (`<id>-20260101`); one snapshot is never another, and a shorter id is
+  never a family;
+- the connector's tier entry says the asked model answers as the other:
+
+      models:
+        strong: {model: us.vendor.<id>-v1:0, answers_as: <the id it answers as>}
+
+  (`answers_as` takes one id or a list);
+- the asked id is one of the cli's aliases (`opus`, `best`, `sonnet`,
+  `haiku`, `fable`, `opusplan`) and the answer is in its family, or, on a
+  connector that maps models, the id the connector pins the alias to
+  (below). `default` names no family.
+
+any other pair is a mismatch: `provider-fallback` when the transcript holds
+the cli's switch record, else `route` (a gateway or route that serves
+another model). a model that answered with no ask beside it is held to the
+step's model and every id the connector maps, and is `unasked` when it is
+none of them; with no model asked and none mapped there is nothing to hold
+it to. a route that writes the asked id back as the answering one cannot be
+told apart from here.
+
+a `claude-cli` step on a connector that maps models also hands the cli every
+model name it reads beside `--model`, in its process and in its
+`--settings`, so no call the cli makes on its own leaves with an id the
+connector never mapped: `ANTHROPIC_MODEL`, `ANTHROPIC_DEFAULT_MODEL` and
+`CLAUDE_CODE_SUBAGENT_MODEL` take the step's model;
+`ANTHROPIC_DEFAULT_HAIKU_MODEL` (which also runs the cli's background work),
+the deprecated `ANTHROPIC_SMALL_FAST_MODEL` and
+`CLAUDE_CODE_AUTO_MODE_MODEL` take the `light` model,
+`ANTHROPIC_DEFAULT_SONNET_MODEL` the `standard`, `ANTHROPIC_DEFAULT_OPUS_MODEL`
+the `strong` and `ANTHROPIC_DEFAULT_FABLE_MODEL` the `frontier`, each the
+step's model when its tier is not mapped (names read from the cli's env-vars
+reference, 2.1.332). a model the cli is handed by a subagent's own
+definition is not pinned by any of them; the check above still reads it. a
+connector with no model map pins nothing.
+
+`served.probe(<connector>)` asks each tier the connector maps one one-word
+prompt and pairs what answered with what was asked: a priced call per tier,
+and the way to learn the `answers_as` line a route needs. the step line does
+not carry the pairs yet, and no command runs the probe yet.
+
 ### the runaway guard
 
 every `claude` call that may use a tool is started with `--max-turns 50`,

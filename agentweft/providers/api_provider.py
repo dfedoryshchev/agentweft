@@ -68,6 +68,15 @@ class ApiProvider(Provider):
     def chooses_model(self):
         return True
 
+    def served(self, reply, records=None):
+        """the request body's `model` beside the response's own."""
+        from . import served as judge
+
+        asked = self._model() or None
+        answered = [reply.model] if reply.model else []
+        return judge.judged(judge.from_reply(asked, answered), asked,
+                            self.models)
+
     def chooses_effort(self):
         return True
 
