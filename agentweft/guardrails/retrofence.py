@@ -37,15 +37,18 @@ or removed. a fault inside the fence, or the place failing to list after
 the go, puts back every change it had not yet put back. a place whose held
 bytes come to more than `HOLD_TOTAL` is not held at all, and says so.
 """
+import ast
 import difflib
 import hashlib
 import os
 import shutil
 import stat
+import time
 from pathlib import Path
 
 from agentweft.guardrails import briefing, factsguard, retroedits
-from agentweft.guardrails.snapshot import (SKIP_DIRS, TOOLING_DIRS, _git,
+from agentweft.guardrails.snapshot import (SKIP_DIRS, TEST_MODULE,
+                                           TOOLING_DIRS, WHOLE_FILE, _git,
                                            is_runners, is_spec, is_test)
 from agentweft.mcp import preflight
 
@@ -87,6 +90,13 @@ UNPARSED = "its tests could not be read"
 START_TEST = ("it changes a test the run started with ({}): a start test is"
               " the operator's")
 START_FILE = "a test file the run started with, whose tests are not read here"
+START_STATEMENT = ("it changes what a test module the run started with held"
+                   " ({}): only new tests may be added to it")
+SUPPORT = ("test support code: every test beside it reads it, so it is not"
+           " the retro's to change")
+WOULD_SUPPORT = "; would allow: no test the run started with sits beside it"
+BROKE_START = ("the flow's whole test run went red on a test the retro did"
+               " not change: ")
 PROVEN = "it changes a test the red proof stands on ({})"
 WOULD = "; would allow: red on the start commit's product code and green on" \
     " the tree"
@@ -718,7 +728,8 @@ def leave(entry, why):
 class Tests(object):
     """what the test gate reads: the run's start snapshot, the flow's own
     test command, the test ids the red proof stands on, and why a test the
-    retro adds would hold a defect the run left in place ("" for none)."""
+    retro adds would hold a defect the run left in place ("" for none).
+    `seconds` is what running the flow's tests took, for the gate clock."""
 
     def __init__(self, start=None, cmd=None, proven=(), defect="",
                  timeout=None):
@@ -727,6 +738,7 @@ class Tests(object):
         self.proven = set(proven or ())
         self.defect = defect
         self.timeout = timeout
+        self.seconds = 0.0
 
 
 def ids_of(data, rel):
@@ -760,11 +772,127 @@ def started_with(tests, before, rel, was, has):
         return ""
     if not rel.endswith(".py"):
         return START_FILE
-    held, pre, post = ids_of(then, rel), ids_of(was, rel), ids_of(has, rel)
-    if held is None or pre is None or post is None:
+    return only_added(then if was is None else was, has, rel)
+
+
+def only_added(was, has, rel):
+    """-> "" when `has` holds every statement of the test module `was`, at
+    its top level and inside each collected class, with the same code and
+    in the same order, and each new one is an import, a test or a collected
+    class that binds no name `was` bound and is no fixture; else why,
+    naming the first statement that moved."""
+    try:
+        old = ast.parse((was or b"").decode("utf-8", "replace"))
+        new = ast.parse((has or b"").decode("utf-8", "replace"))
+    except (SyntaxError, ValueError):
         return UNPARSED
-    hit = [i for i in held if pre.get(i) != post.get(i)]
-    return START_TEST.format(hit[0]) if hit else ""
+    return moved_in(old.body, new.body, rel + "::")
+
+
+def moved_in(old, new, where):
+    dumps = [ast.dump(n) for n in new]
+    classes = dict((n.name, i) for i, n in enumerate(new)
+                   if isinstance(n, ast.ClassDef) and collected(n.name))
+    at, used = -1, set()
+    for node in old:
+        if isinstance(node, ast.ClassDef) and collected(node.name) \
+                and node.name in classes:
+            i = classes[node.name]
+            other = new[i]
+            if i <= at or [ast.dump(d) for d in node.decorator_list] != [
+                    ast.dump(d) for d in other.decorator_list] or [
+                    ast.dump(b) for b in node.bases] != [
+                    ast.dump(b) for b in other.bases]:
+                return said_of(node, where)
+            why = moved_in(node.body, other.body, where + node.name + "::")
+            if why:
+                return why
+            at = i
+            used.add(i)
+            continue
+        dump = ast.dump(node)
+        i = next((j for j in range(at + 1, len(new))
+                  if j not in used and dumps[j] == dump), None)
+        if i is None:
+            return said_of(node, where)
+        at = i
+        used.add(i)
+    bound = set()
+    for node in old:
+        bound |= bound_by(node)
+    for i, node in enumerate(new):
+        if i not in used and not may_add(node, bound):
+            return said_of(node, where)
+    return ""
+
+
+def collected(name):
+    return name.startswith("Test")
+
+
+def bound_by(node):
+    """-> the names a top-level statement binds."""
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                         ast.ClassDef)):
+        return {node.name}
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return set((a.asname or a.name).split(".")[0] for a in node.names)
+    targets = node.targets if isinstance(node, ast.Assign) else [
+        getattr(node, "target", None)]
+    return set(n.id for t in targets if t is not None
+               for n in ast.walk(t) if isinstance(n, ast.Name))
+
+
+def may_add(node, bound):
+    """whether a new statement in a start test module is one a retro may
+    add: an import, a test or a collected class, binding no name the
+    module bound, no fixture and no pytest hook or setting."""
+    if bound_by(node) & bound:
+        return False
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return True
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        return node.name.startswith("test") and not any(
+            "fixture" in ast.dump(d) for d in node.decorator_list)
+    return isinstance(node, ast.ClassDef) and collected(node.name)
+
+
+def said_of(node, where):
+    """-> why a moved statement puts its module back: a test by its id,
+    anything else by its line and what it is."""
+    name = getattr(node, "name", "")
+    if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
+            and name.startswith("test"):
+        return START_TEST.format(where + name)
+    if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+        what = "the assignment to " + ", ".join(sorted(bound_by(node)))
+    elif isinstance(node, (ast.Import, ast.ImportFrom)):
+        what = "the import of " + ", ".join(sorted(bound_by(node)))
+    elif name:
+        what = name
+    else:
+        what = type(node).__name__.lower()
+    return START_STATEMENT.format("line " + str(node.lineno) + ", " + what)
+
+
+def is_module(rel):
+    name = rel.rsplit("/", 1)[-1]
+    return bool(TEST_MODULE.search(name) or WHOLE_FILE.search(name))
+
+
+def support_why(tests, before, rel):
+    """-> why a test support file goes back; for one the run wrote, in a
+    folder that holds no test the run started with, what rule 1 would
+    allow, said and recorded only."""
+    start = tests.start
+    found = repo_rel(start, before, rel) if start is not None else None
+    if found is None or not getattr(start, "hashed", False) \
+            or start.before(found) is not None:
+        return SUPPORT, ""
+    top = found.rsplit("/", 1)[0] + "/" if "/" in found else ""
+    if any(t.startswith(top) for t in getattr(start, "tests", None) or ()):
+        return SUPPORT, ""
+    return SUPPORT + WOULD_SUPPORT, "allow"
 
 
 def of_id(outcomes, test):
@@ -813,6 +941,12 @@ def hold_tests(fenced, before, tests):
                   if e["class"] == TEST and e["gate"] == KEPT]:
         rel = entry["path"]
         was, has = fenced.was.get(rel), fenced.has.get(rel)
+        if not is_module(rel):
+            why, would = support_why(tests, before, rel)
+            if would:
+                entry["would"] = would
+            restore(fenced, before, entry, why)
+            continue
         why = started_with(tests, before, rel, was, has)
         if why:
             restore(fenced, before, entry, why)
@@ -844,16 +978,28 @@ def hold_tests(fenced, before, tests):
             restore(fenced, before, entry, NO_COMMAND)
         return
     files = [e["path"] for e in kept]
-    out, why = starttests.run_tests(starttests.base_of(tests.cmd), files,
+    began = time.monotonic()
+    out, why = starttests.run_tests(starttests.base_of(tests.cmd), [],
                                     before.place,
                                     tests.timeout or starttests.TIMEOUT)
+    tests.seconds += time.monotonic() - began
+    if out is not None:
+        out = named(out, set(files) | set(
+            rel for rel in before.seen if rel.endswith(".py")
+            and is_test(rel)))
     red = sorted(k for k, (state, _) in (out or {}).items()
-                 if state != "PASSED")
+                 if state != "PASSED" and k.split("::")[0] in files)
+    unrun = [f for f in files if not any(k.split("::")[0] == f
+                                         for k in out or {})]
+    broke = sorted(k for k, (state, _) in (out or {}).items()
+                   if state in starttests.RED
+                   and k.split("::")[0] not in files)
     if out is None:
         said = why
     elif not out:
         said = "no test ran"
     else:
+        red = red + ["not run: " + f for f in unrun]
         said = ", ".join(red[:3]) + (" and " + str(len(red) - 3) + " more"
                                      if len(red) > 3 else "")
     for entry, hit in proven:
@@ -873,6 +1019,29 @@ def hold_tests(fenced, before, tests):
     if out is None or not out or red:
         for entry in [e for e in kept if e["gate"] == KEPT]:
             restore(fenced, before, entry, NOT_GREEN + said)
+    elif broke:
+        for entry in [e for e in kept if e["gate"] == KEPT]:
+            restore(fenced, before, entry, BROKE_START + broke[0])
+
+
+def named(out, rels):
+    """-> `out` with each id read off a run given no files (`junit`'s
+    dotted module, its classes, the name) as the place's `rel::Class::name`
+    form, by the test files `rels`, the longest module first."""
+    from agentweft.guardrails import starttests
+
+    mods = dict((starttests.dotted(r), r) for r in rels)
+    order = sorted(mods, key=len, reverse=True)
+    found = starttests.Outcomes(summary=out.summary)
+    for key, value in out.items():
+        head, sep, tail = key.partition("::")
+        mod = next((m for m in order if head == m
+                    or head.startswith(m + ".")), None) if sep else None
+        if mod is not None:
+            key = "::".join([mods[mod]] + [c for c in head[len(mod) + 1:]
+                                           .split(".") if c] + [tail])
+        found[key] = value
+    return found
 
 
 def join(fenced, before, explained, record):

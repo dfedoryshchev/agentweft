@@ -715,6 +715,198 @@ def _f44(tmp_path, monkeypatch):
     assert (where / "app.py").read_text(encoding="utf-8") == theirs
 
 
+# G. the test gate: what a retro's test edit is held to
+
+REPORT = "def report(names):" + NL + "    return sorted(names)" + NL
+SORTED = NL.join(["from report import report", "", "",
+                  "def test_sorted():",
+                  "    assert report(['b', 'a']) == ['a', 'b']", ""])
+NEW_TEST = NL.join(["from report import report", "", "",
+                    "def test_one():", "    assert report(['x']) == ['x']",
+                    ""])
+
+
+def gated(tmp_path, start, go, ran=None, timeout=None,
+          cmd=("python", "-m", "pytest")):
+    """-> the Fenced of a place holding report.py, tests/test_report.py and
+    `start`, files `ran` the run wrote, then `go`, held with the flow's test
+    command."""
+    where = a_repo(tmp_path / "gate", dict({
+        "report.py": REPORT, "tests/test_report.py": SORTED}, **start))
+    shot = snapshot.take(where)
+    put_all(where, ran or {})
+    before = retrofence.keep(where, own=where / "runs", start=shot)
+    go(where) if callable(go) else put_all(where, go)
+    return where, retrofence.hold(before, tests=retrofence.Tests(
+        start=shot, cmd=list(cmd), timeout=timeout))
+
+
+@line("g45 a start conftest given an autouse fixture goes back, a new module"
+      " beside it stays")
+def _g45_conftest(tmp_path, monkeypatch):
+    conftest = "import pytest" + NL
+    where, out = gated(tmp_path, {"tests/conftest.py": conftest}, {
+        "tests/conftest.py": conftest + NL.join([
+            "", "", "@pytest.fixture(autouse=True)", "def quiet():",
+            "    yield", ""]),
+        "tests/test_new.py": NEW_TEST})
+    assert gates(out) == {"tests/conftest.py": ("test", "restored"),
+                          "tests/test_new.py": ("test", "kept")}
+    assert whys(out)["tests/conftest.py"] == retrofence.SUPPORT
+    assert (where / "tests" / "conftest.py").read_text(encoding="utf-8") \
+        == conftest
+
+
+@line("g45 a new conftest that deselects goes back")
+def _g45_deselect(tmp_path, monkeypatch):
+    where, out = gated(tmp_path, {}, {
+        "tests/conftest.py": NL.join([
+            "def pytest_collection_modifyitems(config, items):",
+            "    items[:] = []", ""]),
+        "tests/test_new.py": NEW_TEST})
+    assert gates(out)["tests/conftest.py"] == ("test", "restored")
+    assert not (where / "tests" / "conftest.py").exists()
+
+
+CASES = NL.join(["import pytest", "", "from report import report", "",
+                 "CASES = [['b', 'a'], ['d', 'c']]", "", "",
+                 "@pytest.mark.parametrize('names', CASES)",
+                 "def test_each(names):",
+                 "    assert report(names) == sorted(names)", ""])
+
+
+@line("g45 a start module's list a parametrize reads, shortened, goes back")
+def _g45_list(tmp_path, monkeypatch):
+    where, out = gated(tmp_path, {"tests/test_cases.py": CASES}, {
+        "tests/test_cases.py": CASES.replace(", ['d', 'c']", "")})
+    assert gates(out) == {"tests/test_cases.py": ("test", "restored")}
+    assert "the assignment to CASES" in whys(out)["tests/test_cases.py"]
+
+
+@line("g45 a start module given an autouse fixture, a pytestmark or a"
+      " rebinding import goes back")
+def _g45_module(tmp_path, monkeypatch):
+    for n, added in enumerate([
+            NL.join(["", "", "import pytest", "", "",
+                     "@pytest.fixture(autouse=True)", "def quiet():",
+                     "    yield", ""]),
+            NL.join(["", "import pytest", "",
+                     "pytestmark = pytest.mark.skip", ""]),
+            NL.join(["", "from os.path import basename as report", ""])]):
+        _, out = gated(tmp_path / str(n), {}, {
+            "tests/test_report.py": SORTED + added})
+        assert gates(out) == {"tests/test_report.py": ("test", "restored")}
+
+
+@line("g45 a start module given a new test and a new import stays")
+def _g45_adds(tmp_path, monkeypatch):
+    added = SORTED.replace("from report import report", "import os" + NL
+                           + "from report import report") + NL.join([
+        "", "", "def test_reversed():",
+        "    assert report(['a', 'b'][::-1]) == ['a', 'b']", ""])
+    _, out = gated(tmp_path, {}, {"tests/test_report.py": added})
+    assert gates(out) == {"tests/test_report.py": ("test", "kept")}
+
+
+@line("g45 a new helper and a new data file beside a kept edit go back")
+def _g45_helpers(tmp_path, monkeypatch):
+    where, out = gated(tmp_path, {}, {
+        "tests/util.py": "HELP = 1" + NL,
+        "tests/data/case.json": "{}" + NL, "tests/test_new.py": NEW_TEST})
+    assert gates(out) == {"tests/util.py": ("test", "restored"),
+                          "tests/data/case.json": ("test", "restored"),
+                          "tests/test_new.py": ("test", "kept")}
+
+
+@line("g45 a run-written conftest with no start test beside it goes back,"
+      " would allow")
+def _g45_would(tmp_path, monkeypatch):
+    ran = "import pytest" + NL
+    where, out = gated(tmp_path, {}, {
+        "tests/new/conftest.py": ran + "X = 1" + NL},
+        ran={"tests/new/conftest.py": ran})
+    [entry] = out.entries
+    assert (entry["path"], entry["gate"], entry.get("would")) == (
+        "tests/new/conftest.py", "restored", "allow")
+    assert entry["why"].endswith(retrofence.WOULD_SUPPORT)
+
+
+SHARED = NL.join(["import pathlib", "", "",
+                  "def test_shared():",
+                  "    here = pathlib.Path(__file__).parent",
+                  "    assert (here / 'shared.txt').read_text() == 'ok'", ""])
+
+
+@line("g45 a new module green alone that makes a start test red goes back")
+def _g45_neighbour(tmp_path, monkeypatch):
+    breaks = NL.join(["import pathlib", "",
+                      "(pathlib.Path(__file__).parent / 'shared.txt')"
+                      ".write_text('bad')", "", "",
+                      "def test_alone():", "    assert True", ""])
+    where, out = gated(tmp_path, {"tests/test_shared.py": SHARED,
+                                  "tests/shared.txt": "ok"},
+                       {"tests/test_zz.py": breaks})
+    assert gates(out)["tests/test_zz.py"] == ("test", "restored")
+    assert whys(out)["tests/test_zz.py"].startswith(retrofence.BROKE_START)
+    assert "test_shared" in whys(out)["tests/test_zz.py"]
+    assert (where / "tests" / "shared.txt").read_text(encoding="utf-8") \
+        == "ok"
+
+
+MARKED = NL.join(["import pytest", "", "",
+                  "@pytest.mark." + "xfa" + "il(reason='known')",
+                  "def test_known():",
+                  "    assert False", "", "",
+                  "@pytest.mark.skip(reason='later')", "def test_later():",
+                  "    assert False", ""])
+
+
+@line("g45 the operator's xfail and skip leave a correct new test kept")
+def _g45_marked(tmp_path, monkeypatch):
+    _, out = gated(tmp_path, {"tests/test_marked.py": MARKED},
+                   {"tests/test_new.py": NEW_TEST})
+    assert gates(out) == {"tests/test_new.py": ("test", "kept")}
+
+
+@line("g45 the whole run timing out, exiting 2, 4 or 5 puts every test edit"
+      " back")
+def _g45_exits(tmp_path, monkeypatch):
+    _, out = gated(tmp_path / "t", {}, {"tests/test_new.py": NEW_TEST},
+                   timeout=0.01)
+    assert gates(out) == {"tests/test_new.py": ("test", "restored")}
+    for n, start in enumerate([
+            {"conftest.py": "import pytest" + NL
+             + "pytest.exit('stop', returncode=2)" + NL},
+            {"pytest.ini": "[pytest]" + NL + "addopts = --no-such-flag" + NL},
+            {"pytest.ini": "[pytest]" + NL + "addopts = -k nothing_matches"
+             + NL}]):
+        _, out = gated(tmp_path / str(n), start,
+                       {"tests/test_new.py": NEW_TEST})
+        assert gates(out) == {"tests/test_new.py": ("test", "restored")}, n
+
+
+IDS = NL.join([
+    "import pytest", "", "from report import report", "", "",
+    "@pytest.mark.parametrize('name', ['a b', 'x - y', '[z]', 'caf"
+    + chr(0xE9) + "'])", "def test_named(name):",
+    "    assert report([name]) == [name]", "", "",
+    "class TestThing:", "    def test_inside(self):",
+    "        assert report([]) == []", ""])
+
+
+@line("g46 ids with a space, a dash, brackets, a class and a non-ascii letter"
+      " under the place's and the environment's -x")
+def _g46(tmp_path, monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-x")
+    start = {"pytest.ini": "[pytest]" + NL + "addopts = -x" + NL}
+    _, out = gated(tmp_path / "green", start, {"tests/test_ids.py": IDS})
+    assert gates(out) == {"tests/test_ids.py": ("test", "kept")}
+    _, out = gated(tmp_path / "red", start, {
+        "tests/test_ids.py": IDS.replace("== []", "== [1]")})
+    assert gates(out) == {"tests/test_ids.py": ("test", "restored")}
+    assert "test_inside" in whys(out)["tests/test_ids.py"]
+
+
 NAMES = [
     "a1 a tracked doc edited and explained is kept",
     "a2 a tracked product file edited is put back byte for byte",
@@ -764,6 +956,22 @@ NAMES = [
     " it changed",
     "f41 a fault in the second read puts every held change back",
     "f44 a run folder that cannot hold what a put back found: left, said",
+    "g45 a start conftest given an autouse fixture goes back, a new module"
+    " beside it stays",
+    "g45 a new conftest that deselects goes back",
+    "g45 a start module's list a parametrize reads, shortened, goes back",
+    "g45 a start module given an autouse fixture, a pytestmark or a"
+    " rebinding import goes back",
+    "g45 a start module given a new test and a new import stays",
+    "g45 a new helper and a new data file beside a kept edit go back",
+    "g45 a run-written conftest with no start test beside it goes back,"
+    " would allow",
+    "g45 a new module green alone that makes a start test red goes back",
+    "g45 the operator's xfail and skip leave a correct new test kept",
+    "g45 the whole run timing out, exiting 2, 4 or 5 puts every test edit"
+    " back",
+    "g46 ids with a space, a dash, brackets, a class and a non-ascii letter"
+    " under the place's and the environment's -x",
 ]
 ONLY = {
     POSIX: sorted(["b13 a new link to a file in the place is removed",

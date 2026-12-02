@@ -877,16 +877,31 @@ the head's question for a spec line, or the proposal in retro.patch. an
 edit put back for the store's walls, the operator's dirty file, a place with
 no start commit, a secret or an unfinished run becomes nothing more.
 
-the test gate. a test file the retro changed is put back when it is a file
-the run started with and the change touches a test it started with (a
-start test is the operator's; a non-python one the run started with is put
-back whole), when its tests cannot be read, when it changes a test the red
-proof stands on, or when it adds a test while the retro's own FACTS block
-files a defect the run left in place (a test that passes on the tree as
-left holds the defect, not its fix). the test files still kept then run
-once, with the flow's own test command (the first red-test or red-first
-gate command): any test not passing, none run, the run failing to start or
-a flow with no such command puts every one of them back. a test the red
+the test gate. a retro's test edit is held to test modules: a file under a
+test path that is not a test module by its name (a conftest, an
+`__init__.py`, a helper, a fixture or data file) is test support code,
+which every test beside it reads, and goes back whether or not the run
+started with it. a support file the run wrote, in a folder that holds no
+test the run started with, also goes back, and its line ends `would allow:
+no test the run started with sits beside it`, recorded only. a test module
+the run started with takes new tests only: every statement it held, at its
+top level and inside each collected class, stays with the same code and in
+the same order, and a new statement is an import, a test or a collected
+class that binds no name the module bound and is no fixture, `pytestmark`,
+`pytest_plugins` or pytest hook; anything else puts it back, naming the
+first statement that moved (a non-python one the run started with is put
+back whole). a test file is also put back when its tests cannot be read,
+when it changes a test the red proof stands on, or when it adds a test
+while the retro's own FACTS block files a defect the run left in place (a
+test that passes on the tree as left holds the defect, not its fix). when a
+test edit is still kept, the flow's whole test command then runs once (the
+first red-test or red-first gate command, no file list, the operator's
+suite with the retro's files in it), its seconds on the gate clock: any
+test in a kept file not passing or not run, none run, the run failing to
+start, timing out or exiting other than 0 or 1, or a flow with no such
+command puts every one of them back, and so does any test outside them
+that fails or errors (`the flow's whole test run went red on a test the
+retro did not change`); an xfail or a skip of the operator's passes. a test the red
 proof stands on is put back whatever the run says, and its entry says
 whether a re-proof would allow the change (`would: allow`: its tests pass
 on the tree and are red on the start commit's product code; else `would:

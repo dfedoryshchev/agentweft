@@ -742,6 +742,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             "on_fallback: park holds the retro's changes" if held_back else
             retrofence.UNDONE if outcome != stops.DONE else ""),
             tests=gate, explained=explained, record=record, folder=folder)
+        if gate is not None and hasattr(trail, "gate_seconds"):
+            trail.gate_seconds += gate.seconds
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
