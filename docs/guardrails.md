@@ -802,9 +802,9 @@ each change it may keep is held to one class:
   anything under facts/, the runner's folder, git's own or a path that
   looks like a secret: put back.
 - a file already changed before the run: put back, since git cannot tell the
-  run's part of it from the person's.
+  run's part of it from the operator's.
 - in a place outside git or with no start commit: every change put back, the
-  person's copy being the only one.
+  operator's copy being the only one.
 
 a kept file whose added lines look like a secret is put back, a file the
 retro removed is put back, one whose bytes cannot be read back is put back,
@@ -866,12 +866,12 @@ line, then each edit put back and where it went: the nice-to-do it became
 (from its first changed line, the ticket an `edit:` item makes, or its
 refusal in facts/PROPOSED.md), the FACTS block's own ticket on the file,
 the head's question for a spec line, or the proposal in retro.patch. an
-edit put back for the store's walls, the person's dirty file, a place with
+edit put back for the store's walls, the operator's dirty file, a place with
 no start commit, a secret or an unfinished run becomes nothing more.
 
 the test gate. a test file the retro changed is put back when it is a file
 the run started with and the change touches a test it started with (a
-start test is the person's; a non-python one the run started with is put
+start test is the operator's; a non-python one the run started with is put
 back whole), when its tests cannot be read, when it changes a test the red
 proof stands on, or when it adds a test while the retro's own FACTS block
 files a defect the run left in place (a test that passes on the tree as

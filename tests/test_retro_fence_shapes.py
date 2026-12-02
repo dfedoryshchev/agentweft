@@ -132,7 +132,7 @@ def _a4(tmp_path, monkeypatch):
     assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
 
 
-@line("a5 a file dirty before the run goes back to the person's bytes")
+@line("a5 a file dirty before the run goes back to the operator's bytes")
 def _a5(tmp_path, monkeypatch):
     where = place(tmp_path)
     mine = "# mine, not committed" + NL
@@ -638,7 +638,7 @@ NAMES = [
     "a2 a tracked product file edited is put back byte for byte",
     "a3 a new doc stays, a new product file goes and its new folders stay",
     "a4 a removed doc and a removed product file are put back",
-    "a5 a file dirty before the run goes back to the person's bytes",
+    "a5 a file dirty before the run goes back to the operator's bytes",
     "a6 an empty file edited and a file emptied are put back",
     "a7 a file that is not utf-8 is put back, and kept it is not patched",
     "a8 a file rewritten to the same bytes leaves no entry",

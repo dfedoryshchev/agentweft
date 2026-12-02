@@ -22,9 +22,9 @@ as they were, in one class below:
 - a test file, product code, a manifest, a packaged file, facts/, the
   runner's folder, git's own, a secret-shaped path: put back.
 - a file already changed before the run: put back, since git cannot tell the
-  run's part of it from the person's.
+  run's part of it from the operator's.
 - in a place with no start commit, or outside git: every change put back,
-  the person's copy being the only one.
+  the operator's copy being the only one.
 
 a kept doc whose added lines hold a secret is put back, and so is a kept
 file over `PER_RUN` of them, notes first then by path. a file the retro
@@ -74,7 +74,7 @@ WHY = {
     PRODUCT: "product code is a nice-to-do for a later run",
     DIRTY: "it was already changed before the run, and git cannot tell the"
            " run's part of it",
-    NO_START: "the place has no start commit, so the person's copy is the"
+    NO_START: "the place has no start commit, so the operator's copy is the"
               " only one",
 }
 GONE = "the retro removed it"
@@ -85,7 +85,7 @@ NO_START_SHOT = ("there is no start snapshot to tell a test the run wrote"
                  " from one it started with")
 UNPARSED = "its tests could not be read"
 START_TEST = ("it changes a test the run started with ({}): a start test is"
-              " the person's")
+              " the operator's")
 START_FILE = "a test file the run started with, whose tests are not read here"
 PROVEN = "it changes a test the red proof stands on ({})"
 WOULD = "; would allow: red on the start commit's product code and green on" \

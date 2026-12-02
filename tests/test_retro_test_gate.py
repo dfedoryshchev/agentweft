@@ -1,6 +1,6 @@
 """a test file the retro changes stays only when the run wrote it, the red
 proof does not stand on it, and the tests it leaves pass on the tree as
-left. a start test is the person's; a test the red proof stands on is put
+left. a start test is the operator's; a test the red proof stands on is put
 back, with whether a re-proof would allow the change."""
 import json
 import sys
@@ -120,7 +120,7 @@ def test_a_start_test_the_retro_changes_is_put_back(tmp_path, monkeypatch):
     assert (entry["gate"], entry["why"]) == (
         "restored", "it changes a test the run started with"
         " (tests/test_report.py::test_alphabetical): a start test is the"
-        " person's")
+        " operator's")
     assert "test_alphabetical():" + NL + "    assert report(['b', 'a'])" \
         in (place / "tests" / "test_report.py").read_text(encoding="utf-8")
 
