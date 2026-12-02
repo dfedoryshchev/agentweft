@@ -10,9 +10,11 @@ from agentweft.guardrails import retrofence
 from agentweft.runner import retro, stops
 from test_commit_modes import (CASES, COUNT, TESTER, WORKER, a_place)
 from test_retro_changes import folders, run_build
+from test_retro_fence import explain
 from test_retro_maintains import block
 
 NL = chr(10)
+REPORT_CITE = 'report.py:1 "def report(names):"'
 NOTHING = "## change first" + NL + "- none" + NL
 LETTER = ("from report import report" + NL + NL + NL
           + "def test_letter():" + NL
@@ -35,7 +37,7 @@ def the_run(tmp_path, monkeypatch, writes, said=NOTHING):
     worker_writes, worker_said = does["worker.md"]
     does["worker.md"] = (dict(worker_writes, **{
         "tests/test_letter.py": LETTER}), worker_said)
-    does["retro.md"] = (writes, said)
+    does["retro.md"] = (writes, explain(sorted(writes), REPORT_CITE) + said)
     code = run_build(tmp_path, monkeypatch, place,
                      TESTER + WORKER + "retro: true" + NL, does)
     return code, place

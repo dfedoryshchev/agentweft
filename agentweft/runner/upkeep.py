@@ -41,6 +41,10 @@ and says so in one line; no block at all is nothing to do. what happened to
 each item is put in retro.md, on the retro's steps.jsonl line and at the end of
 handoff.md, the store files written under a section of their own.
 
+an EDITS block before the FACTS block explains the retro's own edits, one
+`edit: <path>` with its why, gap and evidence each (`edits_of`); the fence
+over the tree holds each edit to it (`guardrails/retrofence.py`).
+
 before the retro is asked, the runner writes one fact of its own (`pins`):
 the tests the red-first gate ran green without the change, outside the
 per-run cap, and a fact of the block that is that note again (one of those
@@ -190,6 +194,45 @@ def parse(text):
         return None, ('"' + raw.strip()[:80] + '" is neither an item nor one'
                       " of its fields")
     return items, ""
+
+
+EDITS_OPEN = re.compile(r"^\s*(?:#+\s*)?EDITS\s*:?\s*$")
+EDITS_CLOSE = re.compile(r"^\s*(?:#+\s*)?END EDITS\s*$")
+EDIT_HEAD = re.compile(r"^edit\s*:\s*(.*?)\s*$")
+EDIT_FIELDS = ("why", "gap", "evidence")
+
+
+def edits_of(text):
+    """-> (None, "") for an answer with no EDITS block, (None, why) for one
+    that does not parse, else ([{path, why, gap, evidence}], ""): one entry
+    per `edit: <path>` line, the path as a scope compares it. the last
+    block in the answer is the one read."""
+    lines = (text or "").replace("\r\n", "\n").split("\n")
+    opens = [n for n, l in enumerate(lines) if EDITS_OPEN.match(l)]
+    if not opens:
+        return None, ""
+    start = opens[-1]
+    end = next((n for n in range(start + 1, len(lines))
+                if EDITS_CLOSE.match(lines[n])), None)
+    if end is None:
+        return None, "no END EDITS line"
+    out = []
+    for raw in lines[start + 1:end]:
+        if not raw.strip() or FENCE.match(raw):
+            continue
+        head = EDIT_HEAD.match(raw)
+        if head:
+            out.append({"path": facts.norm(head.group(1)), "why": "",
+                        "gap": "", "evidence": ""})
+            continue
+        sub = SUB.match(raw)
+        if sub and out and sub.group(1) in EDIT_FIELDS:
+            if not out[-1][sub.group(1)]:
+                out[-1][sub.group(1)] = sub.group(2)
+            continue
+        return None, ('"' + raw.strip()[:80] + '" is neither an edit nor one'
+                      " of its fields")
+    return out, ""
 
 
 def what_of(verb, value, fields):

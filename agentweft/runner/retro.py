@@ -730,7 +730,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     fenced = retrofence.hold(before, refuse=(
         "the retro's go failed" if why else
         "on_fallback: park holds the retro's changes" if held_back else ""),
-        tests=test_gate(run, said))
+        tests=test_gate(run, said), explained=upkeep.edits_of(said),
+        record=record_of(run, trail, earlier))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     for item in fenced.stale:

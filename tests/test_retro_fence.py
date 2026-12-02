@@ -46,6 +46,18 @@ def renamed_place(tmp_path):
     return place
 
 
+CITE = 'logcount/cli.py:7 "if \\"--output\\" in argv:"'
+
+
+def explain(paths, evidence=CITE):
+    """-> an EDITS block naming each of `paths`, each held by `evidence`."""
+    out = ["EDITS"]
+    for path in paths:
+        out += ["edit: " + path, "  why: the run's change left it behind",
+                "  gap: no step was handed it", "  evidence: " + evidence]
+    return NL.join(out + ["END EDITS", ""]) + NL
+
+
 def fixed_readme():
     return recorded("README.md").replace("--file", "--output")
 
@@ -72,12 +84,15 @@ def test_a_doc_the_retro_brings_up_to_date_stays_as_it_wrote_it(
         tmp_path, monkeypatch):
     place = renamed_place(tmp_path)
     assert the_run(tmp_path, monkeypatch, place,
-                   {"README.md": fixed_readme()}) == stops.EXIT_OK
+                   {"README.md": fixed_readme()},
+                   explain(["README.md"]) + NOTHING) == stops.EXIT_OK
     assert (place / "README.md").read_text(encoding="utf-8") \
         == fixed_readme()
-    assert last_line()["facts"]["edits"] == [
-        {"path": "README.md", "class": "doc", "added": 1, "removed": 1,
-         "gate": "kept"}]
+    [entry] = last_line()["facts"]["edits"]
+    assert dict((k, entry[k]) for k in ("path", "class", "added", "removed",
+                                        "gate")) == {
+        "path": "README.md", "class": "doc", "added": 1, "removed": 1,
+        "gate": "kept"}
     assert retro.EDITS_HEAD + NL + NL + "- kept README.md (+1 -1), a doc" \
         in retro_page()
 

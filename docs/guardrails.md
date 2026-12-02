@@ -775,6 +775,26 @@ entry of `edits` in the `facts` field of the retro's steps.jsonl line
 (path, class, lines added and removed, kept or restored, why); a retro that
 changed nothing adds neither.
 
+every change still kept after its class is held to the answer's EDITS
+block, a typed block before its FACTS block:
+
+    EDITS
+    edit: README.md
+      why: <what this run changed that made the file wrong or thin>
+      gap: <what in the run's process let it go stale>
+      evidence: <file>:<line> "<the words>" | <command> exit <code> | decisions.md <stamp>
+    END EDITS
+
+a change no entry names is put back (`edited, not explained`); an entry
+with no why or no evidence puts its change back, and so does evidence the
+record does not hold (the evidence check a fact's source gets); an entry
+naming a file the retro did not change is one dropped line; a block with no
+`END EDITS`, or a line in it that is neither an edit nor one of its fields,
+puts every change back. an empty gap is kept and said as `gap: not said`.
+the path is read as a scope is (`\` as `/`, no leading `./`). a kept edit's
+line in retro.md carries its why and gap, and its entry in `edits` its why
+(`because`) and gap.
+
 the test gate. a test file the retro changed is put back when it is a file
 the run started with and the change touches a test it started with (a
 start test is the person's; a non-python one the run started with is put
