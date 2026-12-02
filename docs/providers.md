@@ -858,6 +858,23 @@ git, `gates.md`), and a call outside the place and outside the run's own
 through. a step in no place, or granted tools that hold neither `shell` nor
 `write` nor `edit`, gets no hook.
 
+the retro's call, when its grant holds `write` or `edit`, is handed the same
+hook with `--retro` at the end of its `args`, and the paths the runner could
+not keep a copy of before the call as more `--keep` and the repos of their
+own inside the place (a submodule, a nested repo) as more `--keep-all`. it
+then refuses, each with its own reason and a `retro` key on its line in
+`tool-denials.jsonl`, what the retro's fence could not put back: a path that
+passes a link or a junction on its way (`link`; each part below the place is
+read with `lstat`, so a link that leads out of the place is caught though
+its spelling stays inside), a target that is there and is no plain file, a
+folder, a link or a device (`not a file`), a file over 1 MiB (`over the
+cap`), a path git ignores, by `git check-ignore` with agentweft's own git
+start (`ignored`), and on Windows a name with a stream, `a.md:b` (`stream`).
+a git that cannot answer refuses the call as unread. the shipped retro is
+granted `read` only, so it gets no hook and none of this moves its call.
+the stub provider puts the retro's scripted writes to the same check, with
+the same arguments, before it writes them, and a refused one is not made.
+
 a `claude` step in a place with facts (`journal.md`, "what is known about a
 file") is also handed a PostToolUse hook on Read, Edit and Grep, beside the
 other hooks in the same `--settings`:

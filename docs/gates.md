@@ -317,7 +317,8 @@ gates' environment also carries the names `env:` in `project.yml` declares
 that the place's `.env` set (`orchestrate.md`), and only the gates' does.
 
 every git agentweft runs itself (the snapshot, the fence, the sign-off, the
-commit modes, the replay's worktree, the brief's ignore check) starts as
+commit modes, the replay's worktree, the brief's ignore check, the retro
+hook's ignore check) starts as
 `git -c core.fsmonitor=false -c core.hooksPath=<null device>`: a place's
 `.git/config` is the place's, and git would run its `core.fsmonitor`
 command on a status and its hooks on a commit or a checkout as you, with

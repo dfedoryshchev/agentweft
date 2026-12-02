@@ -1,0 +1,475 @@
+"""the retro's call has its edit tools refused at the call wherever its fence
+could not put the write back: a link on the way, a target that is no plain
+file, a path git ignores, a file too big to keep a copy of, a path the fence
+could not hold. the same check runs for the stub's writes, so a case that
+scripts the retro sees what the cli would refuse."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+sys.path.insert(0, ".")
+from agentweft.evals import harness
+from agentweft.providers import cli_provider, fake_provider
+from agentweft.guardrails import shellwrite
+
+from test_grant import claude
+from test_outside_writes import edit, hook_of
+from test_trace import answer
+
+NL = chr(10)
+CAFE = "caf" + chr(0xE9)
+WINDOWS = sys.platform == "win32"
+WRITES = ["read", "grep", "write", "edit"]
+
+# the lines a platform cannot run, by name; a skip outside these fails
+POSIX_ONLY = {"a write through a folder link", "a target that is a link",
+              "a target that is a pipe", "a dangling link as the target"}
+WINDOWS_ONLY = {"a write through a junction", "a stream name",
+                "git bash's drive form", "a different case"}
+SKIPPED = POSIX_ONLY if WINDOWS else WINDOWS_ONLY
+
+
+def line(name):
+    if name in SKIPPED:
+        pytest.skip(name + ": not on this platform")
+
+
+def git(where, *args):
+    return subprocess.run(["git", "-C", str(where)] + list(args),
+                          capture_output=True, text=True, check=True).stdout
+
+
+def a_repo(tmp_path):
+    place = tmp_path / "repo"
+    place.mkdir()
+    git(place, "init", "-q", "-b", "main")
+    (place / ".gitignore").write_text(
+        ".env" + NL + "*.log" + NL + "!keep.log" + NL + "node_modules/" + NL,
+        encoding="utf-8")
+    (place / "README.md").write_text("# r" + NL, encoding="utf-8")
+    (place / "pkg").mkdir()
+    (place / "pkg" / "a.py").write_text("x = 1" + NL, encoding="utf-8")
+    (place / ".env").write_text("TOKEN=1" + NL, encoding="utf-8")
+    run = tmp_path / "runs" / "r-1"
+    run.mkdir(parents=True)
+    return place, run / shellwrite.FILE
+
+
+def argv(place, denials, keep=(), whole=(), retro=True):
+    out = [str(denials), shellwrite.PLACE, str(place),
+           shellwrite.KEEP, (place / "decisions.md").as_posix(),
+           shellwrite.KEEP, (place / "facts").as_posix() + "/",
+           shellwrite.KEEP_ALL, (place / ".git").as_posix()]
+    for k in keep:
+        out += [shellwrite.KEEP, Path(k).as_posix()]
+    for w in whole:
+        out += [shellwrite.KEEP_ALL, Path(w).as_posix()]
+    return out + ([shellwrite.RETRO] if retro else [])
+
+
+def denied(denials):
+    if not denials.exists():
+        return []
+    return [json.loads(l) for l in denials.read_text("utf-8").splitlines()]
+
+
+def refused(place, denials, path, kind, **kw):
+    code, said = shellwrite.decide(argv(place, denials, **kw),
+                                   edit(str(path), cwd=place))
+    assert code == 2, (path, said)
+    [got] = denied(denials)
+    assert got.get("retro") == kind, got
+    return said
+
+
+def passes(place, denials, path, tool="Write", **kw):
+    assert shellwrite.decide(argv(place, denials, **kw),
+                             edit(str(path), tool, cwd=place)) == (0, "")
+
+
+# what the hook refuses for the retro's call
+
+
+def test_a_doc_in_the_place_still_passes(tmp_path):
+    place, denials = a_repo(tmp_path)
+    passes(place, denials, place / "README.md")
+    passes(place, denials, place / "docs" / (CAFE + ".md"))
+    passes(place, denials, place / "pkg" / "a.py", "Edit")
+    assert denied(denials) == []
+
+
+def test_a_write_through_a_folder_link_is_refused(tmp_path):
+    line("a write through a folder link")
+    place, denials = a_repo(tmp_path)
+    away = tmp_path / "away"
+    away.mkdir()
+    os.symlink(str(away), str(place / "linked"), target_is_directory=True)
+    said = refused(place, denials, place / "linked" / "x.md", "link")
+    assert "linked" in said and "link" in said
+    assert not (away / "x.md").exists()
+
+
+def test_a_write_through_a_junction_is_refused(tmp_path):
+    line("a write through a junction")
+    import _winapi
+
+    place, denials = a_repo(tmp_path)
+    away = tmp_path / "away"
+    away.mkdir()
+    _winapi.CreateJunction(str(away), str(place / "joined"))
+    refused(place, denials, place / "joined" / "x.md", "link")
+
+
+def test_a_link_then_a_climb_back_is_still_through_a_link(tmp_path):
+    line("a write through a folder link")
+    place, denials = a_repo(tmp_path)
+    os.symlink(str(place / "pkg"), str(place / "again"),
+               target_is_directory=True)
+    refused(place, denials, str(place / "again" / ".." / "README.md"),
+            "link")
+
+
+def test_a_target_that_is_a_folder_is_refused(tmp_path):
+    place, denials = a_repo(tmp_path)
+    said = refused(place, denials, place / "pkg", "not a file")
+    assert "plain file" in said
+
+
+def test_a_target_that_is_a_link_is_refused(tmp_path):
+    line("a target that is a link")
+    place, denials = a_repo(tmp_path)
+    os.symlink(str(place / "README.md"), str(place / "alias.md"))
+    refused(place, denials, place / "alias.md", "not a file")
+
+
+def test_a_dangling_link_as_the_target_is_refused(tmp_path):
+    line("a dangling link as the target")
+    place, denials = a_repo(tmp_path)
+    os.symlink(str(tmp_path / "nowhere.md"), str(place / "dangling.md"))
+    refused(place, denials, place / "dangling.md", "not a file")
+    assert not (tmp_path / "nowhere.md").exists()
+
+
+def test_a_target_that_is_a_pipe_is_refused(tmp_path):
+    line("a target that is a pipe")
+    place, denials = a_repo(tmp_path)
+    os.mkfifo(str(place / "fifo"))
+    refused(place, denials, place / "fifo", "not a file")
+
+
+@pytest.mark.parametrize("rel", [".env", "new.log", "node_modules/x/y.js",
+                                 "pkg/deep.log"])
+def test_a_path_git_ignores_is_refused(tmp_path, rel):
+    place, denials = a_repo(tmp_path)
+    said = refused(place, denials, place / rel, "ignored")
+    assert "ignores" in said
+
+
+def test_a_path_a_negated_pattern_takes_back_passes(tmp_path):
+    place, denials = a_repo(tmp_path)
+    passes(place, denials, place / "keep.log")
+
+
+def test_a_file_over_the_cap_is_refused_and_one_at_it_passes(tmp_path):
+    place, denials = a_repo(tmp_path)
+    (place / "big.md").write_bytes(b"x" * (shellwrite.HOLD_MAX + 1))
+    (place / "full.md").write_bytes(b"x" * shellwrite.HOLD_MAX)
+    passes(place, denials, place / "full.md")
+    said = refused(place, denials, place / "big.md", "over the cap")
+    assert "MiB" in said
+
+
+def test_a_stream_name_is_refused(tmp_path):
+    line("a stream name")
+    place, denials = a_repo(tmp_path)
+    refused(place, denials, str(place / "README.md") + ":hidden", "stream")
+
+
+def test_a_path_the_fence_could_not_hold_is_refused_as_held(tmp_path):
+    place, denials = a_repo(tmp_path)
+    locked = place / "locked.md"
+    locked.write_text("x" + NL, encoding="utf-8")
+    code, said = shellwrite.decide(argv(place, denials, keep=[locked]),
+                                   edit(str(locked), cwd=place))
+    assert code == 2
+    assert "rulings" not in said and "copy" in said
+    assert len(denied(denials)) == 1
+
+
+@pytest.mark.parametrize("rel", ["sub/x.py", "sub/.git/hooks/pre-commit",
+                                 "nested/.git/hooks/x", "nested/a.md"])
+def test_a_repo_of_its_own_inside_the_place_is_refused(tmp_path, rel):
+    place, denials = a_repo(tmp_path)
+    (place / "sub").mkdir()
+    (place / "nested" / ".git" / "hooks").mkdir(parents=True)
+    code, said = shellwrite.decide(
+        argv(place, denials, whole=[place / "sub", place / "nested"]),
+        edit(str(place / rel), cwd=place))
+    assert code == 2, rel
+    assert ".git/`, which no step writes" not in said
+    assert "repo" in said
+
+
+def test_the_place_s_own_git_keeps_its_reason(tmp_path):
+    place, denials = a_repo(tmp_path)
+    code, said = shellwrite.decide(argv(place, denials),
+                                   edit(str(place / ".git" / "config"),
+                                        cwd=place))
+    assert code == 2 and ".git/" in said
+
+
+def test_a_git_that_cannot_answer_is_refused_as_unread(tmp_path, monkeypatch):
+    place, denials = a_repo(tmp_path)
+
+    def missing(*a, **kw):
+        raise OSError("no git")
+
+    monkeypatch.setattr(shellwrite.subprocess, "run", missing)
+    code, said = shellwrite.decide(argv(place, denials),
+                                   edit(str(place / "README.md"), cwd=place))
+    assert code == 2 and "could not read" in said
+    [got] = denied(denials)
+    assert got["unread"]
+
+
+def test_a_place_outside_git_is_refused_as_unread(tmp_path):
+    place = tmp_path / "loose"
+    place.mkdir()
+    denials = tmp_path / shellwrite.FILE
+    code, said = shellwrite.decide(argv(place, denials),
+                                   edit(str(place / "a.md"), cwd=place))
+    assert code == 2 and "could not read" in said
+
+
+def test_a_scratch_file_in_the_runs_tmp_passes(tmp_path):
+    place, denials = a_repo(tmp_path)
+    passes(place, denials, denials.parent / shellwrite.SCRATCH / "n.md")
+
+
+def test_without_the_retro_flag_none_of_it_is_asked(tmp_path):
+    place, denials = a_repo(tmp_path)
+    (place / "big.md").write_bytes(b"x" * (shellwrite.HOLD_MAX + 1))
+    for rel in (".env", "pkg", "big.md", "new.log"):
+        passes(place, denials, place / rel, retro=False)
+
+
+# what the hook is handed, one line each (relative, absolute, separators)
+
+
+@pytest.mark.parametrize("given", [
+    "README.md", "pkg/a.py", "pkg\\a.py", "./pkg/../README.md",
+    "notebook"])
+def test_each_spelling_of_a_plain_path_passes(tmp_path, given):
+    place, denials = a_repo(tmp_path)
+    if given == "notebook":
+        passes(place, denials, place / "n.ipynb", "NotebookEdit")
+        return
+    if not WINDOWS and "\\" in given:
+        pytest.skip("a backslash only separates paths on windows")
+    passes(place, denials, given)
+    passes(place, denials, str(place) + os.sep + given)
+
+
+@pytest.mark.parametrize("given", ["../x.md", "pkg/../../x.md"])
+def test_a_climb_that_leaves_is_refused_as_outside(tmp_path, given):
+    place, denials = a_repo(tmp_path)
+    code, _ = shellwrite.decide(argv(place, denials), edit(given, cwd=place))
+    assert code == 2
+    assert denied(denials)[0].get("outside") is True
+
+
+def test_git_bash_s_drive_form_is_judged_like_the_path(tmp_path):
+    line("git bash's drive form")
+    place, denials = a_repo(tmp_path)
+    p = (place / ".env").resolve().as_posix()
+    refused(place, denials, "/" + p[0].lower() + p[2:], "ignored")
+
+
+def test_a_different_case_is_judged_like_the_path(tmp_path):
+    line("a different case")
+    place, denials = a_repo(tmp_path)
+    refused(place, denials, str(place / ".ENV"), "ignored")
+    passes(place, denials, str(place / "readme.MD"))
+
+
+def test_a_long_path_prefix_and_no_path_are_refused(tmp_path):
+    place, denials = a_repo(tmp_path)
+    code, _ = shellwrite.decide(argv(place, denials),
+                                edit("\\\\?\\" + str(place / "README.md"),
+                                     cwd=place))
+    assert code == 2
+    data = json.dumps({"session_id": "s-1", "tool_name": "Write",
+                       "cwd": str(place), "tool_input": {"content": "x"}})
+    code, said = shellwrite.decide(argv(place, denials), data)
+    assert code == 2 and "could not read" in said
+
+
+def test_the_skips_are_the_platform_s_fixed_lines():
+    assert len(POSIX_ONLY) == 4 and len(WINDOWS_ONLY) == 4
+    assert SKIPPED == (POSIX_ONLY if WINDOWS else WINDOWS_ONLY)
+
+
+# what the cli is handed
+
+
+def retro_cli(fake_cli, place, step, grant=WRITES, keep=(), whole=()):
+    cli_ = fake_cli(answer("ok" + NL))
+    p = claude(grant=grant)
+    p.where = place
+    p.denials = place.parent / shellwrite.FILE
+    p.retro_keep, p.retro_whole = list(keep), list(whole)
+    p.at(step, None)
+    p.ask("x")
+    return cli_.calls[0]["argv"]
+
+
+def test_the_retro_s_call_is_handed_the_flag_and_what_could_not_be_held(
+        fake_cli, tmp_path):
+    place, _ = a_repo(tmp_path)
+    locked, sub = place / "locked.md", place / "sub"
+    _, args = hook_of(retro_cli(fake_cli, place, fake_provider.RETRO,
+                                keep=[locked], whole=[sub]))
+    assert args[-1] == shellwrite.RETRO
+    pairs = list(zip(args, args[1:]))
+    assert (shellwrite.KEEP, locked.as_posix()) in pairs
+    assert (shellwrite.KEEP_ALL, sub.as_posix()) in pairs
+    assert args[2:] == cli_provider.retro_hook(
+        place, place.parent / shellwrite.FILE, [locked], [sub])
+
+
+def test_another_step_s_hook_does_not_move(fake_cli, tmp_path):
+    place, _ = a_repo(tmp_path)
+    plain = retro_cli(fake_cli, place, "worker.md")
+    handed = retro_cli(fake_cli, place, "worker.md", keep=[place / "a.md"],
+                       whole=[place / "sub"])
+    assert plain == handed
+    _, args = hook_of(plain)
+    denials = (place.parent / shellwrite.FILE).as_posix()
+    spelt = list(dict.fromkeys([place.absolute(), place.resolve()]))
+    assert args[1:] == [
+        Path(shellwrite.__file__).as_posix(), denials,
+        shellwrite.KEEP, (place.resolve() / "decisions.md").as_posix(),
+        shellwrite.KEEP, (place.resolve() / "facts").as_posix() + "/"] \
+        + [w for p in spelt for w in (shellwrite.PLACE, p.as_posix())] \
+        + [shellwrite.KEEP_ALL, (place.resolve() / ".git").as_posix()]
+
+
+def test_the_retro_that_only_looks_gets_no_hook_at_all(fake_cli, tmp_path):
+    place, _ = a_repo(tmp_path)
+    got = retro_cli(fake_cli, place, fake_provider.RETRO, grant=["read"],
+                    keep=[place / "a.md"])
+    assert got == retro_cli(fake_cli, place, "worker.md", grant=["read"])
+    assert "hooks" not in json.loads(got[got.index("--settings") + 1])
+
+
+# the stub
+
+
+def a_stub(place, denials, writes, step=fake_provider.RETRO, keep=(),
+           whole=()):
+    p = fake_provider.FakeProvider(replies={step: [{"say": "ok" + NL,
+                                                     "writes": writes}]})
+    p.where, p.denials = str(place), denials
+    p.retro_keep, p.retro_whole = list(keep), list(whole)
+    p.at(step, None)
+    return p
+
+
+def test_the_stub_s_retro_writes_pass_the_same_check(tmp_path):
+    place, denials = a_repo(tmp_path)
+    (place / "sub").mkdir()
+    got = a_stub(place, denials, {".env": "TOKEN=2" + NL,
+                                  "sub/x.py": "y" + NL,
+                                  "NOTES.md": "kept" + NL},
+                 whole=[place / "sub"]).ask("x")
+    assert (place / ".env").read_text(encoding="utf-8") == "TOKEN=1" + NL
+    assert not (place / "sub" / "x.py").exists()
+    assert (place / "NOTES.md").read_text(encoding="utf-8") == "kept" + NL
+    assert got.writes == {"NOTES.md": "kept" + NL}
+    assert sorted(d.get("retro") or "" for d in denied(denials)) == [
+        "", "ignored"]
+
+
+def test_another_step_of_the_stub_writes_as_before(tmp_path):
+    place, denials = a_repo(tmp_path)
+    a_stub(place, denials, {".env": "TOKEN=2" + NL}, step="worker.md").ask(
+        "x")
+    assert (place / ".env").read_text(encoding="utf-8") == "TOKEN=2" + NL
+    assert denied(denials) == []
+
+
+def test_the_stub_hands_the_check_what_the_cli_is_handed(tmp_path,
+                                                         monkeypatch):
+    place, denials = a_repo(tmp_path)
+    seen = []
+    real = shellwrite.decide
+
+    def decide(args, raw):
+        seen.append(list(args))
+        return real(args, raw)
+
+    monkeypatch.setattr(shellwrite, "decide", decide)
+    a_stub(place, denials, {"NOTES.md": "x" + NL}, keep=[place / "l.md"],
+           whole=[place / "sub"]).ask("x")
+    assert seen == [cli_provider.retro_hook(place, denials,
+                                            [place / "l.md"],
+                                            [place / "sub"])]
+
+
+# a run of a shipped flow
+
+
+FLOW = "fix-with-test"
+BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
+FIXED = "def add(a, b):" + NL + "    return a + b" + NL
+TEST = ("from calc import add" + NL + NL + NL + "def test_add():" + NL
+        + "    assert add(1, 2) == 3" + NL)
+
+
+def test_a_shipped_flow_s_retro_write_to_an_ignored_file_is_refused(
+        tmp_path, monkeypatch):
+    root = tmp_path / "evals"
+    case = root / FLOW / "cases" / "retro-writes"
+    (case / "place").mkdir(parents=True)
+    (case / "place" / "calc.py").write_text(BUGGY, encoding="utf-8")
+    (case / "place" / ".gitignore").write_text("*.log" + NL,
+                                               encoding="utf-8")
+    replies = {
+        "worker.md": [{"say": "FAILS: assert -1 == 3" + NL
+                       + "TEST: test_calc.py" + NL + NL + TEST,
+                       "writes": {"test_calc.py": TEST}}],
+        "patcher.md": [{"say": "TEST: test_calc.py" + NL + NL
+                        + "-    return a - b" + NL + "+    return a + b" + NL,
+                        "writes": {"calc.py": FIXED}}],
+        "retro.md": [{"say": fake_provider.NOTHING_TO_KEEP,
+                      "writes": {"run.log": "x" + NL,
+                                 "NOTES.md": "n" + NL}}]}
+    (case / "case.yaml").write_text(yaml.safe_dump(
+        {"task": "add(1, 2) returns -1", "place": "place",
+         "provider": {"provider": "fake", "replies": replies},
+         "expect": {"invariants": "all"}}), encoding="utf-8")
+    monkeypatch.setattr(harness, "ROOT", root)
+    monkeypatch.setattr(harness, "LAST", root / ".last.json")
+    after = {}
+    real = fake_provider.FakeProvider.ask
+
+    def ask(self, prompt, timeout=None):
+        got = real(self, prompt, timeout)
+        if getattr(self.now, "step", None) == fake_provider.RETRO:
+            where = Path(self.where)
+            after["files"] = sorted(p.name for p in where.iterdir())
+            after["writes"] = got.writes
+            after["denied"] = denied(Path(self.denials))
+        return got
+
+    monkeypatch.setattr(fake_provider.FakeProvider, "ask", ask)
+    out = harness.run_flow_for(FLOW, harness.load_case(case))
+    assert out[2] == ""
+    assert "run.log" not in after["files"] and "NOTES.md" in after["files"]
+    assert after["writes"] == {"NOTES.md": "n" + NL}
+    assert [d.get("retro") for d in after["denied"]] == ["ignored"]

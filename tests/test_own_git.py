@@ -37,6 +37,7 @@ SITES = {
     "harness": lambda p: harness.committed(p),
     "history": lambda p: history.git("status"),
     "signoff": lambda p: signoff._git(p, "status"),
+    "shellwrite": lambda p: shellwrite.ignored(p, "x.py"),
 }
 
 

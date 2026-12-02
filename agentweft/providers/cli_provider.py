@@ -133,20 +133,16 @@ def based(name):
     return upper.startswith("ANTHROPIC_") and upper.endswith("BASE_URL")
 
 
-def shell_hook(denials, kept=(), tools=None, places=(), whole=()):
-    """-> the `hooks` setting that hands every call to `tools` (Bash and
-    PowerShell when not given) to the shell-write check before it runs
-    (`guardrails/shellwrite.py`). each of `kept` is a file no tool may write,
-    or a folder, written ending in `/`, no tool may write inside. `places`
-    are the spellings of the place an edit tool may not write outside of.
-    each of `whole` is a path no tool may write, nor anything under it.
-
-    the exec form, `args`, spawns python with no shell between, so no quoting
-    differs by platform. `-I` keeps the script's own folder off the import
-    path. the denials file is an argument, never the environment."""
+def hook_args(denials, kept=(), places=(), whole=(), retro=False):
+    """-> the shell-write check's arguments after its own path. each of
+    `kept` is a file no tool may write, or a folder, written ending in `/`,
+    no tool may write inside. `places` are the spellings of the place an
+    edit tool may not write outside of. each of `whole` is a path no tool
+    may write, nor anything under it. `retro` holds the edit tools to what
+    the retro's fence can put back."""
     from agentweft.guardrails import shellwrite
 
-    args = ["-I", Path(shellwrite.__file__).as_posix()]
+    args = []
     if denials is not None:
         args.append(Path(denials).as_posix())
     for path in kept:
@@ -157,6 +153,59 @@ def shell_hook(denials, kept=(), tools=None, places=(), whole=()):
         args = args + [shellwrite.PLACE, Path(place).as_posix()]
     for path in whole:
         args = args + [shellwrite.KEEP_ALL, Path(path).as_posix()]
+    return args + ([shellwrite.RETRO] if retro else [])
+
+
+def kept_in(where):
+    """-> the files no tool may write in a place: decisions.md and everything
+    under its facts/; none with no place."""
+    from agentweft.orchestrate import decisions, facts
+
+    if where is None:
+        return []
+    place = Path(where).resolve()
+    return [place / decisions.FILE, (place / facts.FOLDER).as_posix() + "/"]
+
+
+def whole_in(where):
+    """-> the paths no tool may write in a place, nor anything under them:
+    its `.git`, folder or file; none with no place."""
+    if where is None:
+        return []
+    return [Path(where).resolve() / ".git"]
+
+
+def places_in(where):
+    """-> the place as it was handed and as it resolves, each once."""
+    if where is None:
+        return []
+    return list(dict.fromkeys([Path(where).absolute(),
+                               Path(where).resolve()]))
+
+
+def retro_hook(where, denials, keep=(), whole=()):
+    """-> the shell-write check's arguments for the retro's call in `where`:
+    a step's own, with `keep` (the paths the retro's fence could not hold)
+    and `whole` (the repos of their own inside the place) added, and the
+    retro's checks on."""
+    return hook_args(denials, kept_in(where) + list(keep), places_in(where),
+                     whole_in(where) + list(whole), retro=True)
+
+
+def shell_hook(denials, kept=(), tools=None, places=(), whole=(), args=None):
+    """-> the `hooks` setting that hands every call to `tools` (Bash and
+    PowerShell when not given) to the shell-write check before it runs
+    (`guardrails/shellwrite.py`), with `hook_args` of the rest, or `args`
+    when given.
+
+    the exec form, `args`, spawns python with no shell between, so no quoting
+    differs by platform. `-I` keeps the script's own folder off the import
+    path. the denials file is an argument, never the environment."""
+    from agentweft.guardrails import shellwrite
+
+    if args is None:
+        args = hook_args(denials, kept, places, whole)
+    args = ["-I", Path(shellwrite.__file__).as_posix()] + list(args)
     return {"PreToolUse": [{"matcher": "|".join(tools or shellwrite.TOOLS),
                             "hooks": [{"type": "command",
                                        "command": Path(sys.executable)
@@ -878,6 +927,12 @@ class CliProvider(Provider):
     reads_place = True
     seen_version = None
     version_said = ""
+    # the step about to ask (`at`), and for the retro's call the paths its
+    # fence could not hold and the repos of their own inside the place,
+    # handed by the runner before the call
+    step_at = None
+    retro_keep = ()
+    retro_whole = ()
 
     @classmethod
     def capabilities(cls):
@@ -1202,28 +1257,26 @@ class CliProvider(Provider):
     def kept_files(self):
         """-> the files no tool of this step may write: decisions.md in the
         place and everything under its facts/, when there is a place."""
-        from agentweft.orchestrate import decisions, facts
-
-        if self.where is None:
-            return []
-        place = Path(self.where).resolve()
-        return [place / decisions.FILE,
-                (place / facts.FOLDER).as_posix() + "/"]
+        return kept_in(self.where)
 
     def kept_whole(self):
         """-> the paths no tool of this step may write, nor anything under
         them: the place's `.git`, folder or file, when there is a place."""
-        if self.where is None:
-            return []
-        return [Path(self.where).resolve() / ".git"]
+        return whole_in(self.where)
 
     def places(self):
         """-> the place as the step was handed it and as it resolves, each
         once: a write in either spelling is inside."""
-        if self.where is None:
-            return []
-        return list(dict.fromkeys([Path(self.where).absolute(),
-                                   Path(self.where).resolve()]))
+        return places_in(self.where)
+
+    def at(self, step, task):
+        self.step_at = step
+
+    def fences_retro(self, hooked):
+        """whether this call is the retro's with the edit tools on it."""
+        from .fake_provider import RETRO
+
+        return self.step_at == RETRO and "Write" in hooked
 
     def hooked(self):
         """-> the tools the PreToolUse hook stands on for this step: the
@@ -1293,6 +1346,11 @@ class CliProvider(Provider):
         hooked = self.hooked()
         if not tools_used:
             settings["hooks"] = no_tools()
+        elif hooked and self.fences_retro(hooked):
+            settings["hooks"] = shell_hook(
+                None, tools=hooked, args=retro_hook(
+                    self.where, self.denials, self.retro_keep,
+                    self.retro_whole))
         elif hooked:
             edits = "Write" in hooked
             settings["hooks"] = shell_hook(

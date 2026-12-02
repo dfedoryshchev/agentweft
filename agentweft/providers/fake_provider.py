@@ -1,3 +1,4 @@
+import json
 import threading
 from pathlib import Path
 
@@ -9,13 +10,15 @@ RETRO = "retro.md"
 NOTHING_TO_KEEP = "## change first\n- none\n\nFACTS\nEND FACTS\n"
 
 
-def write_into(where, writes):
+def write_into(where, writes, hook=None):
     """leave each file of `writes` ({path: content}) in the place, the way a
     model working there would. with no place, or a path that leads out of
     it, nothing is written: the tree the command was started in is never
-    the place."""
+    the place. with `hook`, the shell-write check's arguments, each file is
+    first put to the check as a Write call, and one it refuses is not
+    written. -> the writes made."""
     if not writes:
-        return
+        return writes
     if where is None:
         raise ValueError("an answer that writes files needs a place to write"
                          " them, so " + ", ".join(sorted(writes))
@@ -27,10 +30,24 @@ def write_into(where, writes):
         if target != place and place not in target.parents:
             raise ValueError(str(name) + " is outside the place, so it was "
                              "not written")
-        targets.append((target, content))
-    for target, content in targets:
+        if hook is not None and refused(hook, place / name, place):
+            continue
+        targets.append((name, target, content))
+    for _, target, content in targets:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(str(content).encode("utf-8"))
+    return {name: content for name, _, content in targets}
+
+
+def refused(hook, path, place):
+    """whether the shell-write check refuses a Write of `path`, as the cli
+    would before the tool ran."""
+    from agentweft.guardrails import shellwrite
+
+    call = json.dumps({"session_id": None, "hook_event_name": "PreToolUse",
+                       "tool_name": "Write", "cwd": str(place),
+                       "tool_input": {"file_path": str(path)}})
+    return shellwrite.decide(hook, call)[0] != 0
 
 
 @register
@@ -45,11 +62,17 @@ class FakeProvider(Provider):
     one again once the list runs out. an answer there is the text or
     {say, writes}, and `writes` are files left in the place before the
     step's gates look at it. a retro it has no list for is answered
-    NOTHING_TO_KEEP, whatever else it would say.
+    NOTHING_TO_KEEP, whatever else it would say. the retro's writes pass the
+    check the cli's retro call is held by first (`cli_provider.retro_hook`),
+    so a write the cli would refuse is not made.
     """
 
     name = "fake"
     adapter = "stub"
+    # for the retro's call, the paths its fence could not hold and the repos
+    # of their own inside the place, as the cli is handed them
+    retro_keep = ()
+    retro_whole = ()
 
     @classmethod
     def capabilities(cls):
@@ -84,11 +107,19 @@ class FakeProvider(Provider):
 
     def ask(self, prompt, timeout=None):
         scripted = self.scripted()
+        retro = getattr(self.now, "step", None) == RETRO
         if scripted is not None:
             text, writes = scripted
-            write_into(self.where, writes)
+            if retro and writes:
+                from .cli_provider import retro_hook
+
+                writes = write_into(self.where, writes, retro_hook(
+                    self.where, self.denials, self.retro_keep,
+                    self.retro_whole))
+            else:
+                write_into(self.where, writes)
             return Reply(text, writes=writes)
-        if getattr(self.now, "step", None) == RETRO:
+        if retro:
             return Reply(NOTHING_TO_KEEP)
         canned = self.opts.get("reply")
         if canned:

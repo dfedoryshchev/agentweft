@@ -52,6 +52,17 @@ gets past). each `--keep-all <path>` is a path no tool may write, nor any
 file under it: the runner passes the place's `.git`, whose config and hooks
 git runs as the person (`guardrails/owngit.py`).
 
+the retro's call is handed `--retro` as well, and with it the edit tools are
+held to what the retro's fence can put back: a path whose way passes a link
+or a junction (each part below the place is read for what it is, never by
+its spelling, so a link that leads out is caught where the spelling stays
+inside), a target that is there and is no plain file, a file over HOLD_MAX,
+a path git ignores, and on Windows a name with a stream (`a.md:b`) are each
+refused with its own reason. a git that cannot say whether the path is
+ignored refuses the call as unread. for that call the runner also passes
+the paths its fence could not hold as `--keep`, and the repos of their own
+inside the place (a submodule, a nested repo) as `--keep-all`.
+
 the module runs as a script, by path, in a process of its own, so nothing at
 its top level may import from the package.
 """
@@ -60,6 +71,8 @@ import json
 import os
 import posixpath
 import re
+import stat
+import subprocess
 import sys
 import tempfile
 
@@ -71,7 +84,11 @@ EDITORS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
 KEEP = "--keep"
 KEEP_ALL = "--keep-all"
 PLACE = "--place"
+RETRO = "--retro"
 SCRATCH = "tmp"
+# the biggest file the retro's fence keeps a copy of to put back
+HOLD_MAX = 1 << 20
+RULINGS = "decisions.md"
 
 SEPARATORS = {";", ";;", "&", "&&", "|", "||", "|&", "(", ")", "{", "}"}
 REDIRECTS = {">", ">>", ">|", "&>", "&>>", ">&"}
@@ -111,6 +128,25 @@ SCRATCH_SAID = ", and a scratch file under `{0}`"
 TEMP_SAID = ("refused: `{0}` writes into the system's temp folder, outside the"
              " place this step works in. a scratch file goes under `{1}`, the"
              " run's own tmp, written with the Write tool.")
+KEPT_HELD = ("refused: `{0}` is held as it is for this call: the runner could"
+             " not keep a copy of it to put back, so no tool writes it. say"
+             " the change it needs in your answer.")
+KEPT_REPO = ("refused: `{0}` is inside `{1}`, a repo of its own inside the"
+             " place, which no tool of this call writes. say the change it"
+             " needs in your answer.")
+LINKED = ("refused: `{0}` goes through `{1}`, a link, so the write would land"
+          " where the link points. write a file by its own path, with no link"
+          " on the way.")
+NOT_FILE = ("refused: `{0}` is there and is not a plain file (a folder, a link"
+            " or a device), and this call writes plain files only.")
+OVER_CAP = ("refused: `{0}` is over {1} MiB, too big for the runner to keep a"
+            " copy of, so a change to it could not be put back. say the change"
+            " it needs in your answer.")
+IGNORED = ("refused: git ignores `{0}`, so the runner holds no copy of it and"
+           " could not put a change back. change only files git lists or"
+           " would list.")
+STREAM = ("refused: `{0}` names a stream of a file (the part after `:`), which"
+          " no listing of the place shows. write the file by its own name.")
 UNREAD = ("refused: the shell-write check could not read this call ({0}), so"
           " it is not let through. create or change files with the Write or"
           " Edit tool.")
@@ -606,11 +642,15 @@ def note(path, data, hit, more=None):
 def arguments(argv):
     """-> (the denials file or None, [the files no tool may write], [the
     place's spellings], [the paths no tool may write, nor anything under
-    them])."""
-    denials, kept, places, whole = None, [], [], []
+    them], whether this is the retro's call)."""
+    denials, kept, places, whole, retro = None, [], [], [], False
     into = {KEEP: kept, PLACE: places, KEEP_ALL: whole}
     i = 0
     while i < len(argv):
+        if argv[i] == RETRO:
+            retro = True
+            i = i + 1
+            continue
         if argv[i] in into and i + 1 < len(argv):
             into[argv[i]].append(argv[i + 1])
             i = i + 2
@@ -618,7 +658,7 @@ def arguments(argv):
         if denials is None:
             denials = argv[i]
         i = i + 1
-    return denials, kept, places, whole
+    return denials, kept, places, whole, retro
 
 
 DRIVE = re.compile(r"^[A-Za-z]:/")
@@ -704,8 +744,8 @@ def edited(data, kept):
 
 
 def held(data, whole):
-    """-> the path an edit tool call writes when it is one of `whole` or
-    under one, "" for one that is neither."""
+    """-> (the path an edit tool call writes, the one of `whole` it is or is
+    under), ("", "") for a path that is neither."""
     given = data["tool_input"]
     path = given.get("file_path") or given.get("notebook_path")
     if not isinstance(path, str) or not path:
@@ -713,14 +753,134 @@ def held(data, whole):
     cwd = data.get("cwd") or os.getcwd()
     for top in whole:
         if same(path, top, cwd) or inside(path, top, cwd):
-            return path
-    return ""
+            return path, top
+    return "", ""
+
+
+def named(path):
+    return posixpath.basename(path.replace("\\", "/").rstrip("/")).lower()
+
+
+class GitUnread(Exception):
+    """git could not say whether a path is ignored."""
+
+
+def own_git(*args):
+    """-> `owngit.argv(*args)`, loaded from the file beside this one: run as
+    a script this module has no package to import from."""
+    import importlib.util
+
+    here = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "owngit.py")
+    spec = importlib.util.spec_from_file_location("owngit", here)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.argv(*args)
+
+
+def ignored(top, rel):
+    """whether git ignores `rel` under `top`. raises GitUnread when git
+    cannot say."""
+    try:
+        done = subprocess.run(own_git("-C", str(top), "check-ignore", "-q",
+                                      "--", rel),
+                              capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise GitUnread(type(e).__name__)
+    if done.returncode not in (0, 1):
+        raise GitUnread("exit " + str(done.returncode))
+    return done.returncode == 0
+
+
+def as_written(path, cwd):
+    """-> the path whole, with `/`, read from `cwd` when relative and Git
+    Bash's `/d/...` read as its drive beside a working folder with one;
+    nothing in it is collapsed."""
+    said = path.replace("\\", "/")
+    if DRIVE.match(str(cwd).replace("\\", "/")):
+        said = SHELL_DRIVE.sub(r"\1:", said)
+    if not said.startswith("/") and not DRIVE.match(said):
+        said = str(cwd).replace("\\", "/").rstrip("/") + "/" + said
+    return said
+
+
+def within(said, places):
+    """-> (the place's spelling, the path below it with `/`) for the first
+    place `said` is inside by its spelling, "" below for the place itself;
+    (None, None) for a path in none."""
+    whole = posixpath.normpath(said)
+    for place in places:
+        for root in dict.fromkeys([str(place), os.path.realpath(str(place))]):
+            top = posixpath.normpath(root.replace("\\", "/")).rstrip("/")
+            a, b = whole, top
+            if DRIVE.match(top + "/") or DRIVE.match(whole):
+                a, b = a.lower(), b.lower()
+            if a == b:
+                return root, ""
+            if a.startswith(b + "/"):
+                return root, whole[len(top) + 1:]
+    return None, None
+
+
+def is_link(st):
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    return stat.S_ISLNK(st.st_mode) or bool(
+        getattr(st, "st_file_attributes", 0) & reparse)
+
+
+def what_is(prefix):
+    """-> the lstat of `prefix`, None when nothing is there."""
+    try:
+        return os.lstat(prefix)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+
+
+def unholdable(data, places):
+    """-> (the path, the kind, the reason) when the retro's fence could not
+    put back what an edit tool call writes, ("", "", "") when it could. each
+    part of the way below the place is read by lstat, as the file system
+    has it, never by its spelling."""
+    given = data["tool_input"]
+    path = given.get("file_path") or given.get("notebook_path")
+    if not isinstance(path, str) or not path:
+        raise TypeError("no file path")
+    said = as_written(path, data.get("cwd") or places[0])
+    root, _ = within(said, places)
+    if root is None:
+        return "", "", ""
+    shown = path_snippet(path)
+    if PLATFORM == "win32" and ":" in (said[2:] if DRIVE.match(said)
+                                       else said):
+        return path, "stream", STREAM.format(shown)
+    parts = said.rstrip("/").split("/")
+    for n in range(1, len(parts) + 1):
+        prefix = "/".join(parts[:n])
+        if not parts[n - 1] or not within(prefix, [root])[1]:
+            continue
+        st = what_is(prefix)
+        if st is None:
+            continue
+        if n < len(parts):
+            if is_link(st):
+                return path, "link", LINKED.format(shown,
+                                                   path_snippet(prefix))
+            continue
+        if is_link(st) or not stat.S_ISREG(st.st_mode):
+            return path, "not a file", NOT_FILE.format(shown)
+        if st.st_size > HOLD_MAX:
+            return path, "over the cap", OVER_CAP.format(
+                shown, HOLD_MAX >> 20)
+    _, rel = within(said, [root])
+    if rel and ignored(root, rel):
+        return path, "ignored", IGNORED.format(shown)
+    return "", "", ""
 
 
 def decide(argv, raw):
     """-> (exit code, what to print on stderr) for one PreToolUse call. 0 lets
     it run, 2 refuses it."""
-    denials, kept, places, whole = arguments(argv)
+    denials, kept, places, whole, retro = arguments(argv)
     scratch = scratch_of(denials)
     more = None
     data = None
@@ -735,12 +895,18 @@ def decide(argv, raw):
                     if scratch else ""
                 said = OUTSIDE.format(path_snippet(hit), tail)
             else:
-                hit = held(data, whole) if whole else ""
-                said = KEPT_GIT.format(path_snippet(hit))
+                hit, top = held(data, whole) if whole else ("", "")
+                said = (KEPT_GIT if named(top) == ".git" else KEPT_REPO) \
+                    .format(path_snippet(hit), path_snippet(top))
             if not hit:
                 hit, under = edited(data, kept) if kept else ("", "")
                 said = (KEPT_FACTS if under.endswith(("/", "\\"))
-                        else KEPT).format(path_snippet(hit))
+                        else KEPT if named(under) == RULINGS
+                        else KEPT_HELD).format(path_snippet(hit))
+            if not hit and retro and places:
+                hit, kind, said = unholdable(data, places)
+                if hit:
+                    more = {"path": hit, "retro": kind}
         elif tool in TOOLS:
             command = data["tool_input"]["command"]
             if not isinstance(command, str):
