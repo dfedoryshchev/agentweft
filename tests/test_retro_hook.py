@@ -354,6 +354,25 @@ def test_a_write_with_no_journal_to_keep_its_copy_is_refused(tmp_path):
     assert got["retro"] == "journal"
 
 
+@pytest.mark.parametrize("first, second", [
+    ("README.md", "readme.md"),
+    ("docs/stra" + chr(0xDF) + "e.md", "docs/strasse.md"),
+    ("docs/" + CAFE + ".md", "docs/cafe" + chr(0x301) + ".md")])
+def test_a_second_spelling_of_a_journaled_name_is_refused(tmp_path, first,
+                                                          second):
+    place, denials = a_repo(tmp_path)
+    opened = journal_of(place, tmp_path)
+    given = [shellwrite.JOURNAL, str(opened)]
+    assert shellwrite.decide(argv(place, denials) + given, edit(
+        str(place / first), cwd=place)) == (0, "")
+    code, said = shellwrite.decide(argv(place, denials) + given, edit(
+        str(place / second), cwd=place))
+    assert code == 2 and "spelling" in said
+    [got] = denied(denials)
+    assert got["retro"] == "spelling"
+    assert [l["path"] for l in journal_lines(opened)] == [first]
+
+
 def test_a_refused_write_and_a_scratch_file_keep_no_copy(tmp_path):
     place, denials = a_repo(tmp_path)
     opened = journal_of(place, tmp_path)

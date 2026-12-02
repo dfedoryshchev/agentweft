@@ -70,7 +70,8 @@ handed `--journal <folder>` too, the hook keeps, for each path in the place
 it lets an edit tool write, what the path held before that write: one json
 line in the folder's journal (the path, `absent` or a file's exec bits and
 the sha of its bytes) and the bytes under `pre/`, by their sha. the first
-write to a path keeps its copy; a later one keeps nothing more. the runner
+write to a path keeps its copy; a later one keeps nothing more, and one that
+spells a kept name another way in case or accents is refused. the runner
 opens the journal before the call, and a journal that is not there, or that
 cannot take the copy, refuses the write: a write with no copy kept could not
 be put back. the retro's fence puts back from this journal
@@ -90,6 +91,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 FILE = "tool-denials.jsonl"
 
@@ -177,6 +179,9 @@ WINDOWS_PATH_MAX = 259
 NO_COPY = ("refused: the runner could not keep a copy of `{0}` before this"
            " write ({1}), so a change to it could not be put back. say the"
            " change it needs in your answer.")
+SPELT = ("refused: `{0}` spells a name this call already wrote as `{1}` in"
+         " another way (case or accents), which one file system reads as the"
+         " same file and another as two. write it as `{1}`.")
 UNREAD = ("refused: the shell-write check could not read this call ({0}), so"
           " it is not let through. create or change files with the Write or"
           " Edit tool.")
@@ -915,12 +920,22 @@ def unholdable(data, places):
     return "", "", ""
 
 
+class Spelt(ValueError):
+    """a path the journal kept already under another spelling of its name."""
+
+
+def folded(path):
+    return unicodedata.normalize("NFKC", path).casefold()
+
+
 def journal(folder, data, places):
     """keep, in the journal `folder` the runner opened, what the path an
     edit tool call writes holds before the write: its bytes and exec bits,
     or that it is absent. a path kept already keeps its first copy, and a
-    path outside every place is not kept. raises OSError or ValueError when
-    the journal is not there or cannot take the copy."""
+    path outside every place is not kept. raises Spelt for a path the
+    journal holds under another spelling (one file system folds the two
+    names onto one file, another keeps two), OSError or ValueError when the
+    journal is not there or cannot take the copy."""
     given = data["tool_input"]
     path = given.get("file_path") or given.get("notebook_path")
     root, rel = within(as_written(path, data.get("cwd") or places[0]),
@@ -930,11 +945,13 @@ def journal(folder, data, places):
     log = os.path.join(folder, JOURNAL_FILE)
     with open(log, "r", encoding="utf-8") as f:
         lines = [json.loads(l) for l in f.read().splitlines() if l.strip()]
-    case = (lambda p: p.casefold()) if PLATFORM == "win32" else (lambda p: p)
-    if any(isinstance(l, dict) and case(str(l.get("path"))) == case(rel)
-           for l in lines):
-        return
-    full = os.path.join(root, *rel.split("/"))
+    for line in lines:
+        kept = str(line.get("path")) if isinstance(line, dict) else ""
+        if kept == rel:
+            return
+        if folded(kept) == folded(rel):
+            raise Spelt(kept)
+    full =os.path.join(root, *rel.split("/"))
     try:
         st = os.lstat(full)
     except (FileNotFoundError, NotADirectoryError):
@@ -987,6 +1004,13 @@ def decide(argv, raw):
             if not hit and retro and places and copies:
                 try:
                     journal(copies, data, places)
+                except Spelt as e:
+                    given = data["tool_input"]
+                    hit = given.get("file_path") or given.get(
+                        "notebook_path")
+                    more = {"path": hit, "retro": "spelling"}
+                    said = SPELT.format(path_snippet(hit),
+                                        path_snippet(str(e)))
                 except (OSError, ValueError) as e:
                     given = data["tool_input"]
                     hit = given.get("file_path") or given.get(

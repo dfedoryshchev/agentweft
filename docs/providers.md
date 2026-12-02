@@ -878,7 +878,8 @@ a git that cannot answer refuses the call as unread. the call is also handed
 an edit tool write, the hook first keeps what the path held (its bytes and
 exec bits, or that it is absent) in that journal, the first write to a path
 only, and a journal that is not there or cannot take the copy refuses the
-write (`journal`). the retro's fence puts back from it (`guardrails.md`). the
+write (`journal`), as does a later write spelling a journaled name another
+way in case or accents (`spelling`). the retro's fence puts back from it (`guardrails.md`). the
 shipped retro is granted `read` only, so it gets no hook and none of this
 moves its call. the stub provider puts the retro's scripted writes to the
 same check, with the same arguments, before it writes them, and a refused
