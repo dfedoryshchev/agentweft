@@ -11,8 +11,10 @@ import yaml
 sys.path.insert(0, ".")
 from agentweft import providers
 from agentweft.orchestrate import project, workflow
-from agentweft.providers import api_provider
+from agentweft.providers import api_provider, launcher
 from agentweft.runner import engine, prompts, resume, spend, state, stops
+
+from conftest import found as found_as
 
 KEY = "decoy-key-for-tests-0001"
 CLAUDE = "provider:\n  provider: cli\n  command: claude\n  model: m-small\n"
@@ -233,7 +235,7 @@ def test_a_bare_claude_is_found_once_and_judged_where_it_lies(tmp_path,
     place = tmp_path / "place"
     place.mkdir()
     found = []
-    monkeypatch.setattr(providers.connectors.shutil, "which",
+    monkeypatch.setattr(launcher, "search",
                         lambda command: found.append(command) or lies[0])
     monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(key_file(tmp_path)))
     for where, said in ((place / "node_modules" / ".bin" / "claude.exe",
@@ -254,6 +256,7 @@ def test_a_bare_claude_is_found_once_and_judged_where_it_lies(tmp_path,
     assert p.refuses() == "" and p.ask("go", timeout=5)
     assert p.ask("go", timeout=5) and found == ["claude"]
     assert p.command_path == str((tmp_path / "bin" / "claude.exe").resolve())
+    assert {c["argv"][0] for c in cli.calls} == {p.command_path}
     lies = [None]
     nowhere = providers.build("claude-sub", where=place)
     assert nowhere.refuses() == "" and nowhere.command_path is None
@@ -262,8 +265,7 @@ def test_a_bare_claude_is_found_once_and_judged_where_it_lies(tmp_path,
 def test_the_step_line_says_which_claude_it_started(tmp_path, monkeypatch,
                                                     fake_cli):
     outside = tmp_path / "bin" / "claude.exe"
-    monkeypatch.setattr(providers.connectors.shutil, "which",
-                        lambda command: str(outside))
+    monkeypatch.setattr(launcher, "search", lambda command: str(outside))
     two_connectors(tmp_path, monkeypatch, fake_cli, third=True)
     assert engine.main() == 0
     api, sub, plain = lines()
@@ -599,7 +601,8 @@ def test_the_cli_s_auth_is_read_once_per_connector_outside_the_place(
     asked = [(a, kw) for a, kw in zip(cli.asides, cli.aside_kw)
              if a[1:3] == ["auth", "status"]]
     assert len(asked) == 2
-    assert all(a == ["claude", "auth", "status", "--json"] for a, _ in asked)
+    assert all(a == [found_as("claude"), "auth", "status", "--json"]
+               for a, _ in asked)
     # `auth status` takes no --setting-sources, so in the place it reads the
     # place's settings (an apiKeyHelper there) that the step never loads
     for _, kw in asked:

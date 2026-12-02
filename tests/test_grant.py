@@ -9,10 +9,11 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft import providers, runner
 from agentweft.flow import spec
-from agentweft.providers import cli_provider
+from agentweft.providers import cli_provider, launcher
 from agentweft.roles import resolver
 from agentweft.runner import cli, engine, prompts, trace
 
+from conftest import found
 from test_trace import a_flow, answer, folders, lines
 
 
@@ -150,7 +151,7 @@ def test_another_command_gets_no_fence_and_no_version_call(fake_cli):
     p = providers.build({"provider": "cli", "command": "echo"},
                         grant=["read"])
     p.ask("hi")
-    assert cli_.calls[0]["argv"] == ["echo", "-p", "hi"]
+    assert cli_.calls[0]["argv"] == [found("echo"), "-p", "hi"]
     assert cli_.asides == []
     assert p.granted() == {"tools": ["read"], "enforced": False,
                            "argv": None, "cli_version": None,
@@ -202,7 +203,7 @@ def test_a_cli_below_the_floor_is_refused_before_the_call(fake_cli):
     assert not r and r.retryable is False
     assert "2.1.294" in r.detail and "2.1.295" in r.detail
     assert cli_.calls == []
-    assert cli_.asides == [["claude", "--version"]]
+    assert cli_.asides == [[found("claude"), "--version"]]
 
 
 def test_a_version_that_cannot_be_read_is_refused_too(fake_cli):
@@ -217,7 +218,7 @@ def test_the_version_is_asked_once_per_provider(fake_cli):
     p = claude(grant=["read"])
     p.ask("x")
     p.ask("y")
-    assert cli_.asides == [["claude", "--version"]]
+    assert cli_.asides == [[found("claude"), "--version"]]
     assert len(cli_.calls) == 2
 
 
@@ -416,7 +417,7 @@ def test_the_shipped_reviewers_argv_carries_the_shell(fake_cli):
 
 
 def test_the_check_says_version_login_and_model(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/claude")
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
     fake_cli()
     ok, detail = claude(model="m-1").check()
     assert ok
@@ -424,7 +425,7 @@ def test_the_check_says_version_login_and_model(fake_cli, monkeypatch):
 
 
 def test_the_check_fails_when_not_logged_in(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/claude")
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
     cli_ = fake_cli()
     cli_.auth = (1, b'{"loggedIn": false, "authMethod": "none"}\n', b"")
     ok, detail = claude().check()
@@ -432,7 +433,7 @@ def test_the_check_fails_when_not_logged_in(fake_cli, monkeypatch):
 
 
 def test_the_check_fails_below_the_floor(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/claude")
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
     cli_ = fake_cli()
     cli_.version = (0, b"2.1.294 (Claude Code)\n", b"")
     ok, detail = claude().check()
@@ -440,7 +441,7 @@ def test_the_check_fails_below_the_floor(fake_cli, monkeypatch):
 
 
 def test_the_check_never_prints_the_account(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/claude")
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
     cli_ = fake_cli()
     cli_.auth = (0, b'{"loggedIn": true, "authMethod": "claude.ai", '
                     b'"email": "someone@example.com"}\n', b"")
@@ -449,12 +450,12 @@ def test_the_check_never_prints_the_account(fake_cli, monkeypatch):
 
 
 def test_the_check_of_another_command_spawns_nothing(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/echo")
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/echo")
     cli_ = fake_cli()
     ok, _ = providers.build({"provider": "cli", "command": "echo"}).check()
     assert ok and cli_.asides == [] and cli_.calls == []
 
 
 def test_the_provider_command_still_runs(capsys, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: None)
+    monkeypatch.setattr(launcher, "search", lambda c: None)
     assert cli.cmd_provider() == 0

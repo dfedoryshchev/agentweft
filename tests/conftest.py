@@ -3,6 +3,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import types
 from pathlib import Path
 
@@ -11,11 +12,18 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import redact
-from agentweft.providers import cli_provider, connectors
+from agentweft.providers import cli_provider, connectors, launcher
 from agentweft.runner import handoff, settings, state
 
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
+# where the suite says a bare command such as `claude` lies; nothing is there
+FOUND = Path(tempfile.gettempdir()).resolve() / "agentweft-tests-no-bin"
+
+
+def found(name):
+    """-> the file the suite says a bare `name` starts."""
+    return str(FOUND / name)
 REWRITES = pytest.StashKey[list]()
 
 
@@ -111,6 +119,9 @@ def no_real_provider():
         mp.setattr(handoff, "PROJECTS", "no-such-projects-folder")
         # nor the model the machine's own settings file names
         mp.setattr(cli_provider, "USER_SETTINGS", "no-such-settings.json")
+        # nor the machine's PATH: every bare command is found in a folder no
+        # test makes (`test_launcher.py` searches a PATH of its own)
+        mp.setattr(launcher, "search", found)
         yield
 
 

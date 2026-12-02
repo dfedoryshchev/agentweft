@@ -76,6 +76,7 @@ SCHEMA = {
                         "x-message": "is not a tier; the tiers are "
                                      + ", ".join(TIERS)},
                     "additionalProperties": {"$ref": "#/$defs/rung"}},
+                "binary": TEXT,
                 "max_turns": COUNT,
                 "max_tokens": {"type": "integer", "minimum": 1},
             },

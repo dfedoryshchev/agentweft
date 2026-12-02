@@ -10,6 +10,8 @@ sys.path.insert(0, ".")
 from agentweft import providers
 from agentweft.providers import cli_provider
 
+from conftest import found
+
 USAGE = {"input_tokens": 2, "cache_creation_input_tokens": 8124,
          "cache_read_input_tokens": 12097, "output_tokens": 4,
          "output_tokens_details": {"thinking_tokens": 0},
@@ -97,7 +99,7 @@ def test_the_prompt_goes_on_stdin_and_the_answer_is_asked_for_as_json(fake_cli):
     cli = fake_cli((0, result(), b""))
     claude().ask("say ok")
     call = cli.calls[0]
-    assert call["argv"] == ["claude", "-p", "--output-format", "json"] \
+    assert call["argv"] == [found("claude"), "-p", "--output-format", "json"] \
         + NO_TRAILER + ["--setting-sources", "user", "--max-turns", "50"]
     assert call["stdin"] == b"say ok"
 
@@ -147,7 +149,13 @@ def test_no_model_anywhere_leaves_the_choice_to_the_cli(fake_cli, monkeypatch):
 def test_claude_by_a_path_or_an_extension_is_still_claude(fake_cli, command):
     cli = fake_cli((0, result(), b""))
     providers.build({"provider": "cli", "command": command}).ask("x")
-    assert cli.calls[0]["argv"][1:] == ["-p", "--output-format", "json"] \
+    argv = cli.calls[0]["argv"][1:]
+    if command.endswith(".cmd") and sys.platform == "win32":
+        # a shim gets its settings as a file (`test_launcher.py`)
+        at = argv.index("--settings") + 1
+        assert not argv[at].startswith("{")
+        argv[at] = NO_TRAILER[1]
+    assert argv == ["-p", "--output-format", "json"] \
         + NO_TRAILER + ["--setting-sources", "user", "--max-turns", "50"]
 
 
@@ -156,7 +164,7 @@ def test_another_command_keeps_plain_text_and_says_nothing_was_counted(fake_cli)
     command reads from stdin, or which flags it takes, is not ours to guess."""
     cli = fake_cli((0, b"-p hi\n", b""))
     r = providers.build({"provider": "cli", "command": "echo"}).ask("hi")
-    assert cli.calls[0]["argv"] == ["echo", "-p", "hi"]
+    assert cli.calls[0]["argv"] == [found("echo"), "-p", "hi"]
     assert cli.calls[0]["stdin"] is None
     assert r.text == "-p hi\n"
     assert r.usage is None and r.cost is None and r.session is None

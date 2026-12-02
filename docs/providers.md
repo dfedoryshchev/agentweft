@@ -256,14 +256,46 @@ refuses the run before any process starts, with that `.env` named
 
 a credential goes to the `claude` cli and to the **api** provider's own
 request, and to no other command. a connector names no `command`: a
-`claude-cli` connector starts `claude`, and one with `login` or `key` whose
-`claude` lies inside the place (`node_modules/.bin/claude.exe`) or in
-agentweft's runs folder (a run's `tmp` is the steps' scratch, and it outlives
-the run) is refused before its call: a step could have written it. a bare
-`claude` is judged where `PATH` finds it, once per run, and the file found is
-the step line's `command_path` (`journal.md`), so a `PATH` that moved shows.
-the lookup is python's `shutil.which` over `PATH`, which on Windows can
-differ from the system's own search for a bare name.
+`claude-cli` connector starts `claude`, or the file its `binary:` names (a
+full path, or one starting with `~`; your file may set it on a built-in's
+name too):
+
+    connectors:
+      claude-sub:
+        binary: ~/.local/bin/claude.exe
+
+every start of the program (the model call, `--version`, `claude auth
+status`) starts one file, found once per step and resolved
+(`providers/launcher.py`): the connector's `binary:`; a `command:` written as
+a path (relative to the place); else the first folder on `PATH` holding an
+executable of the name, in `PATH` order, where on Windows a `.cmd` or `.bat`
+shim counts only when no folder holds a `claude.exe`, and a `.ps1` script is
+never started (the step is refused, the fix named). nothing found refuses the
+step before any call (`claude is not on PATH`). the file found is the one the
+credential rules judge: a connector with `login` or `key` whose file lies
+inside the place (`node_modules/.bin/claude.exe`) or in agentweft's runs
+folder (a run's `tmp` is the steps' scratch, and it outlives the run) is
+refused before its call, since a step could have written it, and its step
+line names the file as `command_path` (`journal.md`), so a `PATH` that moved
+shows. a `binary:` on an `anthropic-messages` or stub connector, or one that
+is not a full path, refuses the file; an inline block names its program with
+`command:` and takes no `binary:`.
+
+every argument a step built reaches the program as it was built, and so does
+the prompt on stdin. an executable is started directly with its argument
+list, which holds that for any argument. Windows runs a `.cmd` or `.bat` shim
+through cmd, which expands `%VAR%` and splits a line on `&`, `|`, `<`, `>`
+and line breaks, so a shim is started only for a call whose every argument
+is made of letters, digits, spaces and ``_ . , : ; / \ = + @ * ( ) [ ] { } #
+$ ~ ' ` ? -``: the classes a round trip through a shim forwarding `%*`
+brought back unchanged (the Windows tests run that round trip; a double
+quote came back too, but it turns cmd's quoting over for the arguments after
+it). on a shim the `--settings` json goes in a file of its own for that call
+(`--settings` takes a file or a json string), deleted when the call ends. a
+call holding anything else (a percent sign, an ampersand, a double quote, a
+character outside ASCII in a path) is refused before it starts, with the
+argument's class and the fix: `binary:` on the connector, set to the
+executable (the native install's `claude.exe`), or that install.
 
 every `claude` step loads your own settings only, never the place's (below,
 "a grant reaches the cli"). a step on a connector gets its route from the

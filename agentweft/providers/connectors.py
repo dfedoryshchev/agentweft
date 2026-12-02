@@ -19,7 +19,6 @@ say where the cloud's own login lives (a profile, a region); `none` carries
 nothing. where each may go is `egress.py`'s to decide.
 """
 import os
-import shutil
 from pathlib import Path
 
 from . import schema
@@ -54,7 +53,9 @@ BUILT_IN = {"claude-sub": {"adapter": "claude-cli", "endpoint": FIRST_PARTY,
                            "auth": {"kind": KEY, "scheme": "x-api-key"}},
             "stub": {"adapter": "stub", "auth": {"kind": NONE}}}
 # what the operator's file may set on a built-in's name
-BUILT_IN_KEYS = ("models",)
+BUILT_IN_KEYS = ("models", "binary")
+# the adapter that starts a program of its own, the one `binary:` is for
+STARTS = ("claude-cli",)
 
 # the keys of a resolved block that are the connector's, not the provider's
 OWN = ("connector", "auth", "key_file", "scheme", "endpoint", "models",
@@ -167,8 +168,9 @@ def check_connector(name, block):
                     + ", ".join(BUILT_IN_KEYS) + " on it, not "
                     + ", ".join(map(str, off))]
         node = schema.SCHEMA["$defs"]["connector"]["properties"]
-        return [c for key in block for c in schema.check(block[key],
-                                                         node[key], key)]
+        bad = [c for key in block for c in schema.check(block[key],
+                                                        node[key], key)]
+        return bad or binary_refused(dict(block, **BUILT_IN[name]))
     old = old_spellings(block)
     if old:
         return old
@@ -201,6 +203,20 @@ def old_spellings(block):
 ADAPTER_NAMES = schema.ADAPTERS
 
 
+def binary_refused(block):
+    """-> complaints about a connector's `binary:`, the file its program is
+    started from."""
+    if "binary" not in block:
+        return []
+    if block.get("adapter") not in STARTS:
+        return ["binary: belongs to " + ", ".join(STARTS) + ", which starts"
+                " a program; " + str(block.get("adapter")) + " starts none"]
+    if not full(block["binary"]):
+        return ["binary: should be a full path (or start with ~), not "
+                + repr(block["binary"])]
+    return []
+
+
 ENDPOINTS = {"claude-cli": ("anthropic", "gateway", "bedrock"),
              "anthropic-messages": ("anthropic", "gateway", "local")}
 # the endpoint kind each cloud chain reaches
@@ -215,7 +231,7 @@ def rules(block):
     kind = auth["kind"]
     point = block.get("endpoint") or {}
     endpoint = point.get("kind")
-    bad = []
+    bad = binary_refused(block)
     if adapter == "stub":
         if kind != NONE:
             bad.append("auth: the stub answers without a credential, so its"
@@ -381,7 +397,7 @@ def resolve(name, block):
            "scheme": auth.get("scheme"), "endpoint": block.get("endpoint"),
            "models": block.get("models"), "profile": auth.get("profile"),
            "cleared_as": credential_of(block), "resolved": RESOLVED}
-    for key in ("max_turns", "max_tokens"):
+    for key in ("max_turns", "max_tokens", "binary"):
         if key in block:
             out[key] = block[key]
     return out
@@ -391,6 +407,10 @@ def inline_refused(config):
     """-> why an inline block may not be built, "" when it may."""
     if config.get("resolved") is RESOLVED:
         return ""
+    if "binary" in config:
+        return ("binary: is declared only on a connector in the operator's"
+                " connectors file; an inline block names its program with"
+                " `command:`")
     for key in INLINE_REFUSED:
         if key in config:
             return (key + ": a credential is declared only on a connector in"
@@ -466,26 +486,13 @@ def command_refused(p):
 
 
 def started(p):
-    """-> the file p's command starts, as a resolved path, found once per
-    provider (a run builds its own), put on `p.command_path` for its step
-    line; None when PATH has no such command. a path that cannot be
-    resolved is kept as written, and `inside` counts it as inside."""
-    if p.command_path is not None:
-        return p.command_path
-    command = p.command
-    if "/" in command or "\\" in command:
-        path = Path(command).expanduser()
-        if not path.is_absolute() and p.where is not None:
-            path = Path(p.where) / path
-    else:
-        found = shutil.which(command)
-        if not found:
-            return None
-        path = Path(found)
-    try:
-        p.command_path = str(path.resolve())
-    except OSError:
-        p.command_path = str(path)
+    """-> the file p's command starts, found once per provider (a run builds
+    its own) by the launcher every start of it goes through (`launcher.py`),
+    put on `p.command_path` for its step line; None when there is no such
+    file. a path that cannot be resolved is kept as written, and `inside`
+    counts it as inside."""
+    if p.command_path is None:
+        p.command_path = p.located()
     return p.command_path
 
 

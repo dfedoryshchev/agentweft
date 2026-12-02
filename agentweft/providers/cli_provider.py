@@ -1,7 +1,6 @@
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -608,6 +607,15 @@ class Ran(object):
         self.timed_out = timed_out
 
 
+def gone(path):
+    """takes away a file written for one call, if there is one."""
+    if path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+
+
 def text(raw):
     """utf-8 whatever the platform default, line ends as text mode gives them."""
     return raw.decode("utf-8", "replace").replace("\r\n", "\n") \
@@ -971,6 +979,58 @@ class CliProvider(Provider):
     def command(self):
         return self.opts.get("command", "claude")
 
+    launch_plan = None
+
+    def plan(self):
+        """-> how the program is started (`launcher.Plan`), None when there
+        is no such file; found once per provider. raises Unlaunchable for a
+        file nothing may start."""
+        from . import launcher
+
+        if self.launch_plan is None:
+            self.launch_plan = launcher.plan(
+                self.command, self.where, self.opts.get("binary")) or False
+        return self.launch_plan or None
+
+    def located(self):
+        """-> the file every start of the program starts, None when there is
+        none: the one the credential rules judge (`connectors.started`)."""
+        from . import launcher
+
+        try:
+            found = self.plan()
+        except launcher.Unlaunchable:
+            return launcher.located(self.command, self.where,
+                                    self.opts.get("binary"))
+        return found.path if found else None
+
+    def launched(self, argv):
+        """-> (the argv that starts the program with `argv[1:]`, the file the
+        call's `--settings` was written to or None). on a shim the settings
+        go in a file of their own, so no argument carries their quotes.
+        raises Unlaunchable when the call cannot be made as built."""
+        import tempfile
+
+        from . import launcher
+
+        found = self.plan()
+        if found is None:
+            raise launcher.Unlaunchable(self.command + " is not on PATH")
+        args = list(argv[1:])
+        written = None
+        if found.how == launcher.CMD and "--settings" in args:
+            at = args.index("--settings") + 1
+            handle, written = tempfile.mkstemp(prefix="agentweft-settings-",
+                                               suffix=".json")
+            with os.fdopen(handle, "w", encoding="utf-8") as f:
+                f.write(args[at])
+            args[at] = written
+        try:
+            return launcher.argv_of(found, args), written
+        except launcher.Unlaunchable:
+            gone(written)
+            raise
+
     def child_env(self):
         """-> the environment the command starts with: what any process needs,
         for `claude` its own login and settings and the cloud route it is
@@ -1061,19 +1121,20 @@ class CliProvider(Provider):
         per provider, and only of `claude`, started in the place like every
         other call of it, never in the runner's own folder."""
         from .connectors import NoKey
+        from .launcher import Unlaunchable
 
         if self.seen_version is not None or self.version_said:
             return self.seen_version
-        cmd = self.command
         try:
-            r = subprocess.run([cmd, "--version"], capture_output=True,
+            argv, _ = self.launched([self.command, "--version"])
+            r = subprocess.run(argv, capture_output=True,
                                encoding="utf-8", errors="replace", timeout=30,
                                cwd=str(self.where) if self.where else None,
                                env=self.child_env())
             said = (r.stdout or "").strip()
             self.seen_version = version_of(said) if r.returncode == 0 else None
             self.version_said = said or ("exit " + str(r.returncode))
-        except (OSError, subprocess.TimeoutExpired, NoKey) as e:
+        except (OSError, subprocess.TimeoutExpired, NoKey, Unlaunchable) as e:
             self.version_said = str(e) or type(e).__name__
         return self.seen_version
 
@@ -1301,6 +1362,7 @@ class CliProvider(Provider):
         with none chosen, keeps a cache warm: a session that is not kept,
         and no tool used."""
         from .connectors import NoKey
+        from .launcher import Unlaunchable
 
         refused = self.refuses()
         if refused:
@@ -1313,6 +1375,10 @@ class CliProvider(Provider):
         warming = carry is not None and not chosen
         argv, stdin = self.argv(prompt, flags, effort,
                                 tools_used=not warming)
+        try:
+            argv, written = self.launched(argv)
+        except Unlaunchable as e:
+            return Reply("", detail=str(e), retryable=False)
         since = time.time()
         try:
             r = call(argv, stdin=stdin,
@@ -1326,6 +1392,8 @@ class CliProvider(Provider):
         except OSError as e:
             return Reply("", detail=(argv[0] + ": " + str(e))[:200],
                          retryable=False)
+        finally:
+            gone(written)
         if r.timed_out:
             reply = Reply("", detail="timed out after " + str(timeout) + "s",
                           retryable=True, killed=r.killed)
@@ -1423,8 +1491,14 @@ class CliProvider(Provider):
         """-> (ok, detail). for `claude`: its version against the floor, whether
         it is logged in, and the model a step would ask for. nothing here
         makes a model call."""
+        from .launcher import Unlaunchable
+
         cmd = self.command
-        if shutil.which(cmd) is None:
+        try:
+            found = self.plan()
+        except Unlaunchable as e:
+            return False, str(e)
+        if found is None:
             return False, cmd + " is not on PATH"
         if not is_claude(cmd):
             return True, cmd
@@ -1464,14 +1538,16 @@ class CliProvider(Provider):
         import tempfile
 
         from .connectors import NoKey
+        from .launcher import Unlaunchable
 
         try:
+            argv, _ = self.launched([self.command, "auth", "status",
+                                     "--json"])
             with tempfile.TemporaryDirectory(prefix="agentweft-auth-") as away:
-                r = subprocess.run([self.command, "auth", "status", "--json"],
-                                   capture_output=True, encoding="utf-8",
-                                   errors="replace", timeout=30, cwd=away,
-                                   env=self.child_env())
-        except NoKey as e:
+                r = subprocess.run(argv, capture_output=True,
+                                   encoding="utf-8", errors="replace",
+                                   timeout=30, cwd=away, env=self.child_env())
+        except (NoKey, Unlaunchable) as e:
             return None, None, str(e)
         except (OSError, subprocess.TimeoutExpired) as e:
             return None, None, "could not ask whether it is logged in: " \

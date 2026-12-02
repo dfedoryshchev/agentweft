@@ -22,7 +22,10 @@ def test_options_reach_the_provider():
     assert p.opts["command"] == "somethingelse"
 
 
-def test_check_reports_a_missing_binary_rather_than_raising():
+def test_check_reports_a_missing_binary_rather_than_raising(monkeypatch):
+    from agentweft.providers import launcher
+
+    monkeypatch.setattr(launcher, "search", launcher.on_path)
     p = providers.build({"provider": "cli", "command": "definitely-not-real"})
     ok, detail = p.check()
     assert not ok

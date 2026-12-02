@@ -1,6 +1,6 @@
 import sys
 
-from conftest import answering
+from conftest import answering, found
 
 sys.path.insert(0, ".")
 from agentweft import providers, runner
@@ -118,7 +118,7 @@ def test_a_command_other_than_claude_is_handed_no_model(monkeypatch):
     monkeypatch.setattr(cli_provider, "call", answering(fake_run))
     p = providers.build({"provider": "cli", "command": "echo"}, tier="high")
     p.ask("hi")
-    assert seen == [["echo", "-p", "hi"]]
+    assert seen == [[found("echo"), "-p", "hi"]]
     assert p.opts["tier"] == "high"
 
 

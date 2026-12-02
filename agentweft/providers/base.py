@@ -367,6 +367,11 @@ class Provider(object):
         names no answering model."""
         return None
 
+    def located(self):
+        """-> the file the adapter's program is started from, None for an
+        adapter that starts none or when there is no such file."""
+        return None
+
     def pins(self):
         """-> {name: model id} the adapter hands its program so that every
         model it may call on its own is one the route maps; {} for none."""

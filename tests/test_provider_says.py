@@ -7,7 +7,7 @@ import types
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import prices
-from agentweft.providers import base, cli_provider
+from agentweft.providers import base
 from agentweft.runner import cli, prompts
 
 from test_grant import claude
@@ -33,8 +33,7 @@ def test_no_model_asked_says_the_cli_names_it_only_when_a_step_answers():
     assert "only once a step answers" in base.CLI_DEFAULT
 
 
-def test_the_cli_check_carries_the_price_table_word(fake_cli, monkeypatch):
-    monkeypatch.setattr(cli_provider.shutil, "which", lambda c: "/bin/claude")
+def test_the_cli_check_carries_the_price_table_word(fake_cli):
     fake_cli()
     ok, detail = claude(model=UNLISTED).check()
     assert ok and (UNLISTED + ", not in the price table") in detail

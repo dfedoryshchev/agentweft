@@ -7,6 +7,7 @@ sys.path.insert(0, ".")
 from agentweft.flow import spec
 from agentweft.runner import cli, engine, models
 
+from conftest import found
 from test_trace import CLAUDE, FAKE, a_flow, answer, every_line, folders, \
     lines, no_waiting
 
@@ -185,7 +186,7 @@ def test_a_command_that_is_not_claude_records_the_choice_as_not_applied(
            args=["--model-for", "worker=opus"])
     cli_ = fake_cli((0, b"did it\n", b""))
     engine.main()
-    assert cli_.calls[0]["argv"][:2] == ["mycli", "-p"]
+    assert cli_.calls[0]["argv"][:2] == [found("mycli"), "-p"]
     assert "--model" not in cli_.calls[0]["argv"]
     [line] = every_line(tmp_path)
     assert line["model"] is None
