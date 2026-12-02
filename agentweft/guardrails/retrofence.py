@@ -22,7 +22,9 @@ a kept doc whose added lines hold a secret is put back, and so is a kept
 file over `PER_RUN` of them, notes first then by path. a file the retro
 removed is put back. a file whose bytes cannot be read back after the go
 is put back. putting back writes the bytes kept before the go, or removes a
-file that was not there.
+file that was not there; a path whose bytes could not be read before the go
+is never removed. a fault inside the fence puts back every change it had
+not yet put back.
 """
 import difflib
 import hashlib
@@ -89,6 +91,11 @@ PATCH = "retro.patch"
 SECRET = "it adds what looks like a secret: "
 NOT_KEPT = ("the tree could not be read before the retro's go, so what it"
             " changed is not held")
+UNKEPT = "its bytes could not be read before the retro's go, and it is gone"
+NOTHING_KEPT = "nothing was kept to write back"
+FAULT = "the fence failed, so nothing it read is kept: "
+NOT_READ = ("the tree could not be read after the retro's go, so what it"
+            " changed is not held: ")
 
 
 def _sha(data):
@@ -131,6 +138,11 @@ class Before(object):
                 continue
         self.bytes = dict((rel, _read(self.place / rel))
                           for rel in self.files())
+        # a folder git lists as one path, or a file it may not read: no
+        # bytes to tell a change by or to write back
+        self.unread = set(rel for rel, data in self.bytes.items()
+                          if data is None
+                          and os.path.lexists(str(self.place / rel)))
 
     def mine(self, rel):
         parts = rel.split("/")
@@ -166,6 +178,10 @@ class Before(object):
         for rel in sorted(set(now) | set(self.bytes)):
             was = self.bytes.get(rel)
             path = self.place / rel
+            if rel in self.unread:
+                if not os.path.lexists(str(path)):
+                    out.append((rel, None, None, False))
+                continue
             has = _read(path)
             readable = has is not None or not path.exists()
             if has == was and readable:
@@ -414,6 +430,8 @@ def put_back(before, rel, was):
     """write the bytes `rel` had before the go, or remove it when it had
     none. -> "" or why it could not be done."""
     path = before.place / rel
+    if was is None and rel in before.unread:
+        return NOTHING_KEPT
     try:
         if was is None:
             if path.is_file() or path.is_symlink():
@@ -654,7 +672,40 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     if before is None:
         fenced.note = NOT_KEPT
         return fenced
-    for rel, was, has, readable in before.moved():
+    try:
+        moved = before.moved()
+    except Exception as e:
+        fenced.note = NOT_READ + type(e).__name__ + ": " + str(e)
+        return fenced
+    try:
+        held(fenced, before, moved, cap, refuse, tests, explained, record)
+    except Exception as e:
+        failed(fenced, before, moved, FAULT + type(e).__name__ + ": "
+               + str(e))
+    return fenced
+
+
+def failed(fenced, before, moved, why):
+    """put back every change the fence had not yet put back."""
+    entries = dict((e["path"], e) for e in fenced.entries)
+    for rel, was, has, _ in moved:
+        entry = entries.get(rel)
+        if entry is None:
+            try:
+                kind = class_of(before, rel)[0]
+            except Exception:
+                kind = PRODUCT
+            entry = {"path": rel, "class": kind, "added": 0, "removed": 0,
+                     "before": _sha(was), "after": _sha(has), "gate": KEPT,
+                     "why": ""}
+            fenced.was[rel], fenced.has[rel] = was, has
+            fenced.entries.append(entry)
+        if entry["gate"] == KEPT:
+            restore(fenced, before, entry, why)
+
+
+def held(fenced, before, moved, cap, refuse, tests, explained, record):
+    for rel, was, has, readable in moved:
         kind, why = class_of(before, rel)
         if kind == TEST and tests is not None:
             why = ""
@@ -668,14 +719,16 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
                 "\n".join(added_lines(was, has))):
             fenced.proposed[rel] = has
         if kind == SPEC and was is not None and has is not None:
-            moved = first_change(was, has)
-            if moved is not None and moved[1].strip():
+            line = first_change(was, has)
+            if line is not None and line[1].strip():
                 fenced.stale.append({
-                    "at": rel + ":" + str(moved[0]), "line": moved[1].strip(),
-                    "proposed": moved[2].strip(), "quoted": True,
+                    "at": rel + ":" + str(line[0]), "line": line[1].strip(),
+                    "proposed": line[2].strip(), "quoted": True,
                     "by": "the retro, after the run"})
         if refuse:
             why = refuse
+        elif rel in before.unread:
+            why = UNKEPT
         elif not readable:
             why = UNREAD
         elif has is None and not why:
@@ -695,4 +748,3 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     for entry in kept[cap:]:
         restore(fenced, before, entry, "over the cap of " + str(cap)
                 + " files a run's retro may change")
-    return fenced

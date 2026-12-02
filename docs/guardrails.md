@@ -782,7 +782,11 @@ a kept file whose added lines look like a secret is put back, a file the
 retro removed is put back, one whose bytes cannot be read back is put back,
 and at most 6 files stay changed, process notes first, then by path.
 putting back writes the bytes kept before the go, or removes a file that
-was not there with the empty folders it made. a retro whose go failed, or
+was not there with the empty folders it made. a path whose bytes could not
+be read before the go (a folder git lists as one path, a file the run may
+not read) is never removed, and is a `left` line if the retro removed it. a
+fault inside the fence, or in reading the run for it, puts back every
+change not yet put back. a retro whose go failed, or
 that `on_fallback: park` holds back, has every change put back. each path
 is a line under "what the runner did with the edits" in retro.md and an
 entry of `edits` in the `facts` field of the retro's steps.jsonl line

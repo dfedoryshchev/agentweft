@@ -76,6 +76,19 @@ def test_a_decision_held_by_a_ruling_stamp_is_kept(tmp_path):
     assert done.unheld == []
 
 
+def test_a_stamped_decisions_refused_check_is_dropped_and_counted(tmp_path):
+    store, done = kept(tmp_path, fact(
+        "decision", "an empty line is an error, not a skip",
+        "  check: grep -n -E \"def parse|nothing\" pkg/a.py exits 0",
+        evidence="decisions.md " + STAMP))
+    [written] = store.read()
+    assert written.get("check") == "" and written.get("unchecked") == ""
+    assert done.record()["checks_dropped"] == [written.id]
+    assert done.lines[-1].endswith("(check dropped: " + factsguard.PIPED
+                                   + ")")
+    assert done.unheld == []
+
+
 def test_an_anchored_fact_with_a_check_that_holds_keeps_it(tmp_path):
     check = "  check: grep -n -F \"def parse\" pkg/a.py exits 0"
     store, done = kept(tmp_path, fact(

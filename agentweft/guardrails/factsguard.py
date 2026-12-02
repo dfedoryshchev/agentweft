@@ -937,11 +937,10 @@ class Store(object):
                               " text, not the claim")
             if why and (not form or every_of(p)):
                 return why
-            if why and kind in ANCHOR_HELD and anchor:
+            if why and (kind in ANCHOR_HELD and anchor or kind == "decision"
+                        and held_by_record(p)):
                 p.dropped, said = TAUTOLOGY if hit else (
                     ON_MACHINE if machine_path(form) else form), ""
-            elif why and kind == "decision" and held_by_record(p):
-                p.unheld, said = True, ""
             elif why:
                 p.unchecked, said = ON_MACHINE if machine_path(form) \
                     else form, ""
@@ -1202,7 +1201,7 @@ class Store(object):
             fact.fields.append(("anchor", str(self.anchor_for(said))))
         unchecked = getattr(p, "unchecked", "")
         exempt = getattr(p, "exempt", "") if p.get("check").strip() else ""
-        dropped = getattr(p, "dropped", "") or getattr(p, "unheld", False)
+        dropped = getattr(p, "dropped", "")
         for key in ("check", "supersedes"):
             if p.get(key).strip() and not (key == "check" and (
                     unchecked or exempt or dropped)):

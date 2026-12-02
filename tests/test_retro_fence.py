@@ -294,6 +294,74 @@ def test_with_nothing_kept_before_the_go_nothing_is_said_kept(tmp_path):
     assert out.note
 
 
+def unreadable(monkeypatch, name):
+    real = retrofence._read
+
+    def read(path):
+        if Path(path).name == name:
+            return None
+        return real(path)
+    monkeypatch.setattr(retrofence, "_read", read)
+
+
+def test_a_file_whose_bytes_cannot_be_read_is_never_removed(tmp_path,
+                                                            monkeypatch):
+    where = a_repo(tmp_path / "repo", dict(START, **{"data.bin": "x" + NL}))
+    unreadable(monkeypatch, "data.bin")
+    before = retrofence.keep(where, start=snapshot.take(where))
+    out = retrofence.hold(before)
+    assert out.entries == []
+    assert (where / "data.bin").read_text(encoding="utf-8") == "x" + NL
+    (where / "data.bin").unlink()
+    out = retrofence.hold(before)
+    assert gates(out) == {"data.bin": ("product", "left")}
+    assert not (where / "data.bin").exists()
+
+
+def test_a_folder_git_lists_as_one_path_leaves_no_trace(tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    a_repo(where / "sub", {"x.md": "x" + NL})
+    git(where, "add", "sub")
+    git(where, "commit", "-qm", "sub")
+    before = retrofence.keep(where, start=snapshot.take(where))
+    assert retrofence.hold(before).entries == []
+    assert (where / "sub" / "x.md").is_file()
+
+
+def test_a_fault_inside_the_fence_puts_every_change_back(tmp_path,
+                                                         monkeypatch):
+    where = a_repo(tmp_path / "repo", START)
+    before = retrofence.keep(where, start=snapshot.take(where))
+    put_all(where, {"README.md": "changed" + NL, "app.py": "x = 2" + NL})
+
+    def broken(rel):
+        raise RuntimeError("no manifest list")
+    monkeypatch.setattr(retrofence.preflight, "manifest", broken)
+    out = retrofence.hold(before)
+    assert dict((e["path"], e["gate"]) for e in out.entries) == {
+        "README.md": "restored", "app.py": "restored"}
+    assert all(e["why"].startswith(retrofence.FAULT) for e in out.entries)
+    for rel in ("README.md", "app.py"):
+        assert (where / rel).read_text(encoding="utf-8") == START[rel]
+
+
+def test_a_fault_reading_the_run_for_the_fence_puts_the_edit_back(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+
+    def broken(run, said):
+        raise RuntimeError("no gate")
+    monkeypatch.setattr(retro, "test_gate", broken)
+    assert the_run(tmp_path, monkeypatch, place,
+                   {"README.md": fixed_readme()},
+                   explain(["README.md"]) + NOTHING) == stops.EXIT_OK
+    assert (place / "README.md").read_text(encoding="utf-8") \
+        == recorded("README.md")
+    [entry] = last_line()["facts"]["edits"]
+    assert entry["gate"] == "restored"
+    assert entry["why"].startswith(retrofence.FAULT)
+
+
 def test_a_file_in_a_folder_is_named_with_slashes_and_put_back_exactly(
         tmp_path):
     where = a_repo(tmp_path / "repo", START)

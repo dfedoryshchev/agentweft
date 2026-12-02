@@ -727,12 +727,18 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     done = Maintained()
     held_back = HELD_BACK if not why and parks_on_fallback(
         getattr(run, "fm", None)) and trace.fallback([tried]) else None
-    fenced = retrofence.hold(before, refuse=(
+    try:
+        gate, explained, record = test_gate(run, said), upkeep.edits_of(
+            said), record_of(run, trail, earlier)
+        broke = ""
+    except Exception as e:
+        gate = explained = record = None
+        broke = retrofence.FAULT + type(e).__name__ + ": " + str(e)
+    fenced = retrofence.hold(before, refuse=broke or (
         "the retro's go failed" if why else
         "on_fallback: park holds the retro's changes" if held_back else
         retrofence.UNDONE if outcome != stops.DONE else ""),
-        tests=test_gate(run, said), explained=upkeep.edits_of(said),
-        record=record_of(run, trail, earlier))
+        tests=gate, explained=explained, record=record)
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
