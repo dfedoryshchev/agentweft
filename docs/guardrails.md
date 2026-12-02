@@ -738,9 +738,45 @@ is written; a refused one is not written and its reason is kept:
    only for values of 0 or more", "no test pins it") often has no grep that
    could hold it.
 
+### what the retro changes in the tree
+
+the cli can take a tool away but cannot hold an edit to a path, so the
+runner reads the retro's changes off the files' bytes
+(`guardrails/retrofence.py`): before the retro's go it keeps the bytes of
+every file of the place (the runner's own folder, git's own and, in git,
+the files it ignores left out), and after it lists every path whose bytes moved,
+that is new or that is gone. each is held to one class:
+
+- a doc (a doc by its name, not a spec, a test, a store file, a file that
+  ships inside a python package but its README, nor a place a doc is never
+  taken from): kept. a doc under `rules/` is a process note, kept and listed
+  first.
+- an instruction file (`CLAUDE.md`, `AGENTS.md`, anything under `.claude/`):
+  put back, and what the retro wrote is kept as proposed, never applied.
+- a spec file: put back, its first changed line asked of the operator on
+  the head, as a stale spec line a ticket finds is.
+- a test, product code, a dependency or build manifest, a file inside a
+  package, anything under facts/, the runner's folder, git's own or a path
+  that looks like a secret: put back.
+- a file already changed before the run: put back, since git cannot tell the
+  run's part of it from the person's.
+- in a place outside git or with no start commit: every change put back, the
+  person's copy being the only one.
+
+a kept file whose added lines look like a secret is put back, a file the
+retro removed is put back, one whose bytes cannot be read back is put back,
+and at most 6 files stay changed, process notes first, then by path.
+putting back writes the bytes kept before the go, or removes a file that
+was not there with the empty folders it made. a retro whose go failed, or
+that `on_fallback: park` holds back, has every change put back. each path
+is a line under "what the runner did with the edits" in retro.md and an
+entry of `edits` in the `facts` field of the retro's steps.jsonl line
+(path, class, lines added and removed, kept or restored, why); a retro that
+changed nothing adds neither.
+
 ### a nice-to-do
 
-the retro changes no file of the tree, and the runner changes none for it.
+the runner changes no file of the tree for a FACTS block.
 a doc a run left stale, a test that would have caught what went wrong, or
 a few lines of code worth tidying is a `nice-to-do` fact: a ticket for the
 planner of a later run that touches that file, whose own gates and suite

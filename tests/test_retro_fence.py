@@ -1,0 +1,290 @@
+"""what the retro's go leaves changed in the tree is read off the files' bytes
+and held to a fence: a doc or a process note stays, anything else is put
+back as it was before the go, a new file removed."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import retrofence, snapshot
+from agentweft.runner import retro, stops
+from test_commit_modes import WORKER, WORKER_SAID, git
+from test_retro_changes import folders, run_build
+from test_retro_maintains import block
+
+NL = chr(10)
+GOLD = Path(__file__).resolve().parent.parent / "bench" / "retro-gold" \
+    / "renamed-flag" / "place"
+NOTHING = "## change first" + NL + "- none" + NL
+
+
+def recorded(rel):
+    return (GOLD / rel).read_text(encoding="utf-8")
+
+
+def renamed_place(tmp_path):
+    """the gold case's place at its start commit: the flag still `--file`,
+    the README naming it."""
+    place = tmp_path / "repo"
+    place.mkdir()
+    git(place, "init", "-q", "-b", "main")
+    git(place, "config", "user.email", "t@t")
+    git(place, "config", "user.name", "t")
+    git(place, "config", "commit.gpgsign", "false")
+    for path in sorted(GOLD.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(GOLD).as_posix()
+        text = path.read_text(encoding="utf-8")
+        if rel == "logcount/cli.py":
+            text = text.replace("--output", "--file")
+        (place / rel).parent.mkdir(parents=True, exist_ok=True)
+        (place / rel).write_text(text, encoding="utf-8", newline="\n")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "start")
+    return place
+
+
+def fixed_readme():
+    return recorded("README.md").replace("--file", "--output")
+
+
+def last_line():
+    text = (folders()[-1] / "steps.jsonl").read_text(encoding="utf-8")
+    return json.loads(text.strip().split(NL)[-1])
+
+
+def retro_page():
+    return (folders()[-1] / retro.FILE).read_text(encoding="utf-8")
+
+
+def the_run(tmp_path, monkeypatch, place, writes, said=NOTHING, mode=""):
+    does = {"worker.md": ({"logcount/cli.py": recorded("logcount/cli.py")},
+                          WORKER_SAID),
+            "retro.md": (writes, said)}
+    return run_build(tmp_path, monkeypatch, place,
+                     WORKER + "retro: true" + NL + mode, does, None,
+                     "--skip-tests", "a flag renamed, no test asked")
+
+
+def test_a_doc_the_retro_brings_up_to_date_stays_as_it_wrote_it(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+    assert the_run(tmp_path, monkeypatch, place,
+                   {"README.md": fixed_readme()}) == stops.EXIT_OK
+    assert (place / "README.md").read_text(encoding="utf-8") \
+        == fixed_readme()
+    assert last_line()["facts"]["edits"] == [
+        {"path": "README.md", "class": "doc", "added": 1, "removed": 1,
+         "gate": "kept"}]
+    assert retro.EDITS_HEAD + NL + NL + "- kept README.md (+1 -1), a doc" \
+        in retro_page()
+
+
+def test_a_product_file_and_a_new_one_are_put_back_and_the_ticket_kept(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+    left = recorded("logcount/cli.py")
+    ticket = NL.join([
+        "fact:", "  scope: logcount/cli.py", "  kind: nice-to-do",
+        "  claim: drop the flag and its value from argv in one place",
+        "  why: the run moved the flag's name and kept the slice by hand",
+        '  source: seq 1 worker.md; evidence: logcount/cli.py:10 "argv ='
+        ' argv[:at] + argv[at + 2:]"'])
+    assert the_run(tmp_path, monkeypatch, place, {
+        "logcount/cli.py": left.replace("return 0", "return 1"),
+        "logcount/extra.py": "x = 1" + NL}, block(ticket)) == stops.EXIT_OK
+    assert (place / "logcount" / "cli.py").read_text(encoding="utf-8") \
+        == left
+    assert not (place / "logcount" / "extra.py").exists()
+    edits = last_line()["facts"]["edits"]
+    assert [(e["path"], e["class"], e["gate"]) for e in edits] == [
+        ("logcount/cli.py", "product", "restored"),
+        ("logcount/extra.py", "product", "restored")]
+    assert last_line()["facts"]["tickets"] == ["F-0001"]
+    assert ("- put back logcount/cli.py (+1 -1): "
+            + retrofence.WHY[retrofence.PRODUCT]) in retro_page()
+
+
+def test_a_spec_line_is_put_back_and_asked_on_the_head(tmp_path,
+                                                       monkeypatch):
+    place = renamed_place(tmp_path)
+    task = recorded("TASK.md")
+    first = task.split(NL)[0]
+    assert first.strip()
+    assert the_run(tmp_path, monkeypatch, place, {
+        "TASK.md": task.replace(first, first + " (renamed)", 1)}) \
+        == stops.EXIT_OK
+    assert (place / "TASK.md").read_text(encoding="utf-8") == task
+    assert last_line()["facts"]["stale"] == [
+        {"at": "TASK.md:1", "line": first.strip(),
+         "proposed": first.strip() + " (renamed)", "quoted": True,
+         "by": "the retro, after the run"}]
+    head = (folders()[-1] / "handoff.md").read_text(encoding="utf-8")
+    assert "TASK.md:1" in head
+
+
+def test_a_retro_that_changes_nothing_leaves_no_trace_of_the_fence(
+        tmp_path, monkeypatch):
+    place = renamed_place(tmp_path)
+    assert the_run(tmp_path, monkeypatch, place, {}) == stops.EXIT_OK
+    assert "edits" not in (last_line().get("facts") or {})
+    assert retro.EDITS_HEAD not in retro_page()
+
+
+def a_repo(where, files, commit=True):
+    where.mkdir(parents=True)
+    git(where, "init", "-q", "-b", "main")
+    git(where, "config", "user.email", "t@t")
+    git(where, "config", "user.name", "t")
+    git(where, "config", "commit.gpgsign", "false")
+    put_all(where, files)
+    if commit:
+        git(where, "add", ".")
+        git(where, "commit", "-qm", "start")
+    return where
+
+
+def put_all(where, files):
+    for rel, text in files.items():
+        path = where / rel
+        if text is None:
+            path.unlink()
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(text.encode("utf-8"))
+
+
+START = {"README.md": "# x" + NL + NL + "run it." + NL,
+         "pkg/__init__.py": "", "pkg/notes.md": "in the package" + NL,
+         "requirements.txt": "pyyaml" + NL, "app.py": "x = 1" + NL,
+         "CLAUDE.md": "notes" + NL}
+
+
+def fenced(where, change, before_run=None, cap=retrofence.PER_RUN):
+    if before_run:
+        put_all(where, before_run)
+    start = snapshot.take(where)
+    before = retrofence.keep(where, own=where / "runs", start=start)
+    put_all(where, change)
+    return retrofence.hold(before, cap=cap)
+
+
+def gates(out):
+    return dict((e["path"], (e["class"], e["gate"])) for e in out.entries)
+
+
+def test_each_class_outside_the_fence_is_put_back_with_its_reason(tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    out = fenced(where, {
+        "README.md": "# x" + NL + NL + "run it with --all." + NL,
+        "facts/README.md.md": "## F-0001 live" + NL,
+        "requirements.txt": "pyyaml" + NL + "requests" + NL,
+        "pkg/notes.md": "in the package, said again" + NL,
+        "CLAUDE.md": "notes, rewritten" + NL,
+        "runs/run-1/retro.md": "the runner's own" + NL})
+    assert gates(out) == {
+        "README.md": ("doc", "kept"),
+        "facts/README.md.md": ("refused place", "restored"),
+        "requirements.txt": ("manifest", "restored"),
+        "pkg/notes.md": ("packaged file", "restored"),
+        "CLAUDE.md": ("instruction file", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8").endswith(
+        "--all." + NL)
+    assert not (where / "facts").exists()
+    for rel in ("requirements.txt", "pkg/notes.md", "CLAUDE.md"):
+        assert (where / rel).read_text(encoding="utf-8") == START[rel]
+    assert out.proposed == {"CLAUDE.md": b"notes, rewritten" + NL.encode()}
+    assert (where / "runs" / "run-1" / "retro.md").is_file()
+    said = dict((e["path"], e["why"]) for e in out.entries)
+    assert said["CLAUDE.md"] == "an instruction file: proposed, not applied"
+    assert said["pkg/notes.md"] == "it ships with the code in pkg"
+
+
+def test_a_file_changed_before_the_run_is_the_persons_and_put_back(
+        tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    mine = "# x" + NL + NL + "my own note, not committed." + NL
+    out = fenced(where, {"README.md": "# x, the retro's" + NL},
+                 before_run={"README.md": mine})
+    assert gates(out) == {"README.md": ("dirty before the run", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") == mine
+
+
+def test_with_no_start_commit_or_outside_git_nothing_stays(tmp_path):
+    where = a_repo(tmp_path / "repo", START, commit=False)
+    out = fenced(where, {"README.md": "changed" + NL})
+    assert gates(out) == {"README.md": ("no start commit", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+    loose = tmp_path / "loose"
+    loose.mkdir()
+    put_all(loose, {"NOTES.md": "a" + NL})
+    out = fenced(loose, {"NOTES.md": "b" + NL, "new.md": "c" + NL})
+    assert gates(out) == {"NOTES.md": ("no start commit", "restored"),
+                          "new.md": ("no start commit", "restored")}
+    assert sorted(p.name for p in loose.iterdir()) == ["NOTES.md"]
+
+
+def test_a_removed_doc_and_a_secret_are_put_back_a_new_doc_stays(tmp_path):
+    where = a_repo(tmp_path / "repo", dict(START, **{
+        "docs/a.md": "a" + NL}))
+    key = "token = ghp_" + "a1B2" * 9
+    out = fenced(where, {"docs/a.md": None,
+                         "README.md": START["README.md"] + key + NL,
+                         "docs/na" + chr(0xEF) + "ve.md": "new" + NL})
+    assert gates(out) == {
+        "docs/a.md": ("doc", "restored"),
+        "README.md": ("doc", "restored"),
+        "docs/na" + chr(0xEF) + "ve.md": ("doc", "kept")}
+    assert (where / "docs" / "a.md").read_text(encoding="utf-8") == "a" + NL
+    assert key not in (where / "README.md").read_text(encoding="utf-8")
+    said = dict((e["path"], e["why"]) for e in out.entries)
+    assert said["docs/a.md"] == retrofence.GONE
+    assert said["README.md"].startswith("it adds what looks like a secret")
+
+
+def test_the_cap_keeps_process_notes_first_then_docs_by_path(tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    change = dict(("docs/" + c + ".md", c + NL) for c in "abcdef")
+    change["rules/review.md"] = "read the diff first" + NL
+    out = fenced(where, change, cap=3)
+    assert [e["path"] for e in out.kept()] == [
+        "docs/a.md", "docs/b.md", "rules/review.md"]
+    assert dict((e["path"], e["class"]) for e in out.kept())[
+        "rules/review.md"] == "process note"
+    over = [e for e in out.entries if e["gate"] == "restored"]
+    assert [e["path"] for e in over] == ["docs/c.md", "docs/d.md",
+                                         "docs/e.md", "docs/f.md"]
+    assert all(e["why"] == "over the cap of 3 files a run's retro may change"
+               for e in over)
+    assert not (where / "docs" / "f.md").exists()
+    assert out.lines()[0].startswith("- kept rules/review.md")
+
+
+def test_a_refused_go_puts_every_change_back(tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    before = retrofence.keep(where, start=snapshot.take(where))
+    put_all(where, {"README.md": "changed" + NL})
+    out = retrofence.hold(before, refuse="the retro's go failed")
+    assert gates(out) == {"README.md": ("doc", "restored")}
+    assert (where / "README.md").read_text(encoding="utf-8") \
+        == START["README.md"]
+
+
+def test_with_nothing_kept_before_the_go_nothing_is_said_kept(tmp_path):
+    out = retrofence.hold(None)
+    assert out.entries == [] and out.kept() == []
+    assert out.note
+
+
+def test_a_file_in_a_folder_is_named_with_slashes_and_put_back_exactly(
+        tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    before = retrofence.keep(where, start=snapshot.take(where))
+    (where / "pkg" / "notes.md").write_text("again" + NL, encoding="utf-8")
+    out = retrofence.hold(before)
+    assert [e["path"] for e in out.entries] == ["pkg/notes.md"]
+    assert subprocess.run(["git", "-C", str(where), "diff", "--quiet"]
+                          ).returncode == 0

@@ -13,8 +13,11 @@ among them as a nice-to-do ticket on its one file.
 the role (`roles/library/retro.md`) is handed this run's facts; the skill
 (`skills/retro/`) is the procedure. the FACTS block is the one part the
 runner acts on (`runner/upkeep.py`): it writes each fact and ticket that
-holds against the record into facts/ and proposes the rest; neither the
-retro nor the runner changes any other file of the tree for it. none of it
+holds against the record into facts/ and proposes the rest; the runner
+changes no other file of the tree for it. what the retro's go itself left
+changed in the tree is read off the files' bytes and held to a fence
+(`guardrails/retrofence.py`): a doc or a process note stays, anything else
+is put back as it was before the go. none of it
 is staged: under `commits: wip` or `squash`, on a run
 whose steps all passed, it is one commit of its own, `retro: ...`, after
 the task's. a retro that fails is its own line in steps.jsonl, never a
@@ -26,14 +29,14 @@ import types
 from pathlib import Path
 
 from agentweft.flow.spec import CONDITIONAL, parks_on_fallback, step_id
-from agentweft.guardrails import factsguard, police, retroedits
+from agentweft.guardrails import factsguard, police, retroedits, retrofence
 from agentweft.guardrails.budget import REACHED
 from agentweft.orchestrate import decisions, facts
 from agentweft.providers import connectors
 from agentweft.roles import resolver
 
 from . import (asking, duplicates, handoff, investigate, lead, manifest,
-               stops, summary, trace, upkeep)
+               state, stops, summary, trace, upkeep)
 from .errors import Fatal, Outage
 from .upkeep import Maintained, execute  # noqa: F401
 
@@ -59,6 +62,7 @@ HOLDS = HELD + (stops.EXCEPTION, stops.BLOCKED)
 HELD_BACK = ("on_fallback: park holds its facts and tickets: none was kept;"
              " what it proposed is in " + FILE)
 CRITICAL_HEAD = "## critical tickets, for the lead"
+EDITS_HEAD = "## what the runner did with the edits"
 LATER_WORDS = "accept it as later"
 
 
@@ -690,6 +694,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                         evidence(run, trail, earlier, looked),
                         duplicates.lines(store.alike)),
                   record=view(folder))
+    before = retrofence.keep(run.workdir, own=state.RUNS,
+                             start=getattr(run, "start", None))
     used = run.by_step.get(STEP, run.provider)
     tried = trace.Attempt()
     used.at(STEP, None)
@@ -721,8 +727,15 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     done = Maintained()
     held_back = HELD_BACK if not why and parks_on_fallback(
         getattr(run, "fm", None)) and trace.fallback([tried]) else None
+    fenced = retrofence.hold(before, refuse=(
+        "the retro's go failed" if why else
+        "on_fallback: park holds the retro's changes" if held_back else ""))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
+    for item in fenced.stale:
+        if all(item["at"] != s["at"] for s in done.stale):
+            done.stale.append(item)
+            done.present = True
     if pin_line:
         done.present = True
         done.lines.insert(0, pin_line)
@@ -739,10 +752,12 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     if said:
         entry.past_end = summary.past_end(
             said, getattr(run, "workdir", None)) or None
-    if done.present:
+    if done.present or fenced.entries:
         entry.facts = done.record()
         if kept and kept[0]:
             entry.facts["commit"] = kept[0]
+        if fenced.entries:
+            entry.facts["edits"] = fenced.record()
     trail.close(entry, "failed" if why else "ok", why=why, planned=False)
     for out, decided in passes:
         asking.lead_pass(trail, run, out, STEP, decided)
@@ -753,13 +768,18 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     if held_back:
         print(STEP + ": " + held_back)
     told = done.said()
+    edited = fenced.lines()
     if not why:
         (folder / FILE).write_text(
-            said if not told else said.rstrip("\n") + "\n" + "\n"
-            + upkeep.DONE_HEAD + "\n\n" + "\n".join(told) + "\n",
+            (said if not told else said.rstrip("\n") + "\n" + "\n"
+             + upkeep.DONE_HEAD + "\n\n" + "\n".join(told) + "\n")
+            + ("" if not edited else "\n" + EDITS_HEAD + "\n\n"
+               + "\n".join(edited) + "\n"),
             encoding="utf-8")
     for line in told:
         print("facts: " + line[2:])
+    for line in edited:
+        print("retro edits: " + line[2:])
     changes = []
     if files:
         changes = ([upkeep.COMMITTED if kept[0] else upkeep.CHANGES, ""]
