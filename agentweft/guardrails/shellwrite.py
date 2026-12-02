@@ -57,8 +57,11 @@ held to what the retro's fence can put back: a path whose way passes a link
 or a junction (each part below the place is read for what it is, never by
 its spelling, so a link that leads out is caught where the spelling stays
 inside), a target that is there and is no plain file, a file over HOLD_MAX,
-a path git ignores, and on Windows a name with a stream (`a.md:b`) are each
-refused with its own reason. a git that cannot say whether the path is
+a path git ignores, and on Windows a name with a stream (`a.md:b`), a path
+past 259 characters (a read of it fails as "not found" on a machine without
+the long-path setting) and a name ending in a dot or a space (Windows drops
+it, so the write lands on another name) are each refused with its own
+reason. a git that cannot say whether the path is
 ignored refuses the call as unread. for that call the runner also passes
 the paths its fence could not hold as `--keep`, and the repos of their own
 inside the place (a submodule, a nested repo) as `--keep-all`.
@@ -162,6 +165,15 @@ IGNORED = ("refused: git ignores `{0}`, so the runner holds no copy of it and"
            " would list.")
 STREAM = ("refused: `{0}` names a stream of a file (the part after `:`), which"
           " no listing of the place shows. write the file by its own name.")
+TOO_LONG = ("refused: `{0}` is {1} characters, past the {2} a path can have on"
+            " Windows for the runner to read it back, so a change to it could"
+            " not be put back. say the change it needs in your answer.")
+ALIAS = ("refused: `{0}` has a name ending in a dot or a space, which Windows"
+         " drops, so the write would land on another name than the one it"
+         " spells. write the file by its own name.")
+# past this a read on Windows fails as "not found" on a machine without the
+# long-path setting, so the runner would see an absent file it cannot put back
+WINDOWS_PATH_MAX = 259
 NO_COPY = ("refused: the runner could not keep a copy of `{0}` before this"
            " write ({1}), so a change to it could not be put back. say the"
            " change it needs in your answer.")
@@ -865,13 +877,20 @@ def unholdable(data, places):
     if not isinstance(path, str) or not path:
         raise TypeError("no file path")
     said = as_written(path, data.get("cwd") or places[0])
-    root, _ = within(said, places)
+    root, below = within(said, places)
     if root is None:
         return "", "", ""
     shown = path_snippet(path)
     if PLATFORM == "win32" and ":" in (said[2:] if DRIVE.match(said)
                                        else said):
         return path, "stream", STREAM.format(shown)
+    whole = posixpath.normpath(said)
+    if PLATFORM == "win32" and len(whole) > WINDOWS_PATH_MAX:
+        return path, "too long", TOO_LONG.format(shown, len(whole),
+                                                 WINDOWS_PATH_MAX)
+    if PLATFORM == "win32" and any(
+            p.endswith((".", " ")) for p in below.split("/")):
+        return path, "alias", ALIAS.format(shown)
     parts = said.rstrip("/").split("/")
     for n in range(1, len(parts) + 1):
         prefix = "/".join(parts[:n])

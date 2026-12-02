@@ -869,7 +869,10 @@ read with `lstat`, so a link that leads out of the place is caught though
 its spelling stays inside), a target that is there and is no plain file, a
 folder, a link or a device (`not a file`), a file over 1 MiB (`over the
 cap`), a path git ignores, by `git check-ignore` with agentweft's own git
-start (`ignored`), and on Windows a name with a stream, `a.md:b` (`stream`).
+start (`ignored`), and on Windows a name with a stream, `a.md:b` (`stream`),
+a path past 259 characters, which a read fails on as "not found" without
+the long-path setting (`too long`), and a name ending in a dot or a space,
+which Windows drops so the write lands on another name (`alias`).
 a git that cannot answer refuses the call as unread. the call is also handed
 `--journal runs/<run-id>/retro-journal`: for each path in the place it lets
 an edit tool write, the hook first keeps what the path held (its bytes and

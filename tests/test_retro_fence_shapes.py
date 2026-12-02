@@ -481,6 +481,26 @@ def _c30(tmp_path, monkeypatch):
     assert sorted(e["path"] for e in out.entries) == ["app.py", "staged.py"]
 
 
+@line("c30 an unmerged path is one entry at most")
+def _c30_unmerged(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    git(where, "checkout", "-q", "-b", "side")
+    put_all(where, {"app.py": "x = 2" + NL})
+    committed(where, "side")
+    git(where, "checkout", "-q", "main")
+    put_all(where, {"app.py": "x = 3" + NL})
+    committed(where, "main")
+    merge = subprocess.run(["git", "-C", str(where), "merge", "-q", "side"],
+                           capture_output=True, text=True)
+    assert merge.returncode != 0
+    assert git(where, "ls-files", "-u").count("app.py") == 3
+    conflicted = (where / "app.py").read_bytes()
+    _, out = held_by(where, {"app.py": "x = 4" + NL})
+    assert [e["path"] for e in out.entries] == ["app.py"]
+    assert out.entries[0]["gate"] == "restored"
+    assert (where / "app.py").read_bytes() == conflicted
+
+
 @line("c31 a name differing only in case is one path, one entry", WINDOWS)
 def _c31(tmp_path, monkeypatch):
     where = place(tmp_path)
@@ -524,6 +544,61 @@ def _d33_newline(tmp_path, monkeypatch):
     _, out = held_by(where, {rel: "x = 1" + NL})
     assert gates(out) == {rel: ("product", "restored")}
     assert not (where / rel).exists()
+
+
+def the_call(where, path):
+    """-> (the hook's exit code, the journal, the run folder) of the
+    retro's Write of `path` in `where`, its journal open."""
+    import json
+
+    from agentweft.guardrails import shellwrite
+    from agentweft.providers import cli_provider
+
+    run = where.parent / "runs" / "run-1"
+    opened = retrofence.open_journal(run, where)
+    call = json.dumps({"session_id": "s-1", "tool_name": "Write",
+                       "cwd": str(where), "tool_input": {"file_path": path}})
+    code, _ = shellwrite.decide(cli_provider.retro_hook(
+        where, run / shellwrite.FILE, journal=opened), call)
+    return code, opened, run
+
+
+def windows_long(path):
+    return "\\\\?\\" + str(path) if os.name == "nt" else str(path)
+
+
+@line("d33 a path over 260 characters is refused at the call or put back")
+def _d33_long(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    rel = "deep/" + "d" * 120 + "/" + "n" * 140 + ".py"
+    target = where / rel
+    assert len(str(target)) > 260
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    code, opened, run = the_call(where, str(target))
+    if code == 0:
+        os.makedirs(windows_long(target.parent), exist_ok=True)
+        with open(windows_long(target), "w", encoding="utf-8") as f:
+            f.write("x = 1" + NL)
+        out = retrofence.hold(before, folder=run, journal=opened)
+        assert not os.path.exists(windows_long(target)), gates(out)
+    assert code == (2 if os.name == "nt" else 0)
+
+
+@line("d33 a name ending in a dot is refused at the call or held as itself")
+def _d33_dot(tmp_path, monkeypatch):
+    where = place(tmp_path, {"docs/a.md": "ours" + NL})
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    code, opened, run = the_call(where, str(where / "docs" / "a.md."))
+    if code == 0:
+        (where / "docs" / "a.md.").write_text("dot" + NL, encoding="utf-8")
+        out = retrofence.hold(before, folder=run, journal=opened)
+        assert (where / "docs" / "a.md").read_text(encoding="utf-8") \
+            == "ours" + NL
+        assert [e["path"] for e in out.entries] == ["docs/a.md."]
+        assert not os.path.lexists(str(where / "docs" / "a.md."))
+    assert code == (2 if os.name == "nt" else 0)
 
 
 # E. who wrote, and when
@@ -1140,10 +1215,13 @@ NAMES = [
     "c28 git's hooks, config and exclude written are put back",
     "c29 a tracked file absent before the go is absent, not removed",
     "c30 a file staged as new or as deleted is one entry at most",
+    "c30 an unmerged path is one entry at most",
     "c31 a name differing only in case is one path, one entry",
     "c32 with no start commit, or outside git, every change is put back",
     "d33 a name with a space, a leading dash or a non-ascii letter",
     "d33 a name with a newline",
+    "d33 a path over 260 characters is refused at the call or put back",
+    "d33 a name ending in a dot is refused at the call or held as itself",
     "e35 a look-only retro reads nothing and puts nothing back",
     "e36 the same on a run that is not done",
     "e39 held bytes over the total: the fence does not stand, one line",
