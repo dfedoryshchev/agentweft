@@ -2016,11 +2016,13 @@ def start_tests(run, texts, dropped=None):
     """-> the test files the run started with that `texts` name as a test,
     each as a path from the place, and the ids of the tests they name: a
     question is a start-test question only where it names a test, by its id
-    (`<file>::<name>`, a test of that file as the run found it), by a cite
+    (`<file>::<name>`, a test or a test class of that file as the run found
+    it, `named_id`), by a cite
     with a line inside a test (`test_at`), or by a test module named whole.
     a cite whose lines hold no test (a fixture, a helper, a constant) and a
     file of the test tree that holds none (`conftest.py`, a helper module,
-    `__init__.py`) name no test: each such mention goes on `dropped`. a cite
+    `__init__.py`) name no test, nor does an id of a test the file did not
+    hold: each such mention goes on `dropped`. a cite
     past the end of a start test file, a file that cannot be read back or
     does not parse, and any other file of the test tree (a data file) are
     held by their file. the start snapshot types a file as a test
@@ -2051,7 +2053,7 @@ def start_tests(run, texts, dropped=None):
                     ids.extend(a for a in at if a not in ids)
                 elif dropped is not None:
                     mention = path + said[len(name):] if lines else (
-                        path + "::" + name.split("::", 1)[1]
+                        path + "::" + named_id(name)
                         if "::" in name else path)
                     if mention not in dropped:
                         dropped.append(mention)
@@ -2082,8 +2084,13 @@ def test_read(run, path, name, lines, by_name):
     if not tests:
         return module, []
     if "::" in name:
-        asked = [p.split("[", 1)[0] for p in name.split("::")[1:]]
-        return any(t.split("::")[-len(asked):] == asked for t in tests), []
+        asked = named_id(name)
+        if not asked:
+            return True, []
+        asked = asked.split("::")
+        return any(t.split("::")[1:][:len(asked)] == asked
+                   or t.split("::")[-len(asked):] == asked
+                   for t in tests), []
     if lines is None:
         return True, []
     count = len(source.split("\n")) - (1 if source.endswith("\n") else 0)
@@ -2095,6 +2102,16 @@ def test_read(run, path, name, lines, by_name):
 
 
 TEST_MODULE = re.compile(snapshot_module.pattern, re.I)
+TEST_NAME = re.compile(r"[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*")
+
+
+def named_id(name):
+    """-> what `name`, `<file>::<id>` as a question spells it, names after
+    its file: a test, or the class of several (`Class`, `Class::name`),
+    with what follows it (`[case]`, a `?` or `:` of the sentence) left off;
+    "" when nothing there reads as one."""
+    found = TEST_NAME.match(name.split("::", 1)[1]) if "::" in name else None
+    return found.group(0) if found else ""
 
 
 def start_paths(start):
@@ -2400,15 +2417,17 @@ def decided_risk(run, step, question, decided, why):
 
 def no_test_seen(run, who, dropped):
     """keep each mention of `dropped`, a start test file named only where
-    it holds no test, as observed only: the question is not held for it.
+    it holds no test or by an id it did not hold, as observed only: the
+    question is not held for it.
     on `run.held_seen` and `run.sibling_seen`, which the head lists under
     not done (`sibling_unfixed` starts that list from both), said once."""
     from . import front
 
     for mention in dropped:
-        line = front.Observed(who + " names " + mention + ", which the run"
-                              " started with and which holds no test there",
-                              front.WOULD_HOLD)
+        line = front.Observed(who + " names " + mention + (
+            ", a test the run did not start with" if "::" in mention
+            else ", which the run started with and which holds no test"
+            " there"), front.WOULD_HOLD)
         held = getattr(run, "held_seen", None)
         if held is None:
             held = run.held_seen = []

@@ -109,8 +109,8 @@ a file, never off the question's words:
   `breaks` of that same spec line on the same page is the same breach on
   the new path and is fixed with it.
 - the question, a line it cites, its `SETTLED BY:` or its `RECOMMEND:`
-  names a test the run started with: a test id (`<file>::<name>`, a test of
-  that file as the run found it), a cite with a line inside a test (its
+  names a test the run started with: a test id (`<file>::<name>`, a test or
+  a test class of that file as the run found it), a cite with a line inside a test (its
   decorators included), or a test module named whole. the start snapshot
   types the file, and a name matches it however it is spelt: a bare file
   name (by its last parts), `./`, either separator, an absolute path, any

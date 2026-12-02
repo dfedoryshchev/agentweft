@@ -564,8 +564,8 @@ test the run started with, or carries a typed `SPLIT:` line beside it (one in
 no taught form parks unread), goes to you with no lead call, and a decision
 that names a start test comes to you as the test question, the decision its
 recommendation, before any step acts on it. a question names a test only by
-the test itself: its id (`tests/test_cli.py::test_one`, a test of that file
-as the run found it), a cite whose lines hold a test there (its decorators
+the test itself: its id (`tests/test_cli.py::test_one`, a test or a test
+class of that file as the run found it), a cite whose lines hold a test there (its decorators
 included), or a test module named whole. a cite of a fixture's or a helper's
 lines, `conftest.py`, a helper module or `__init__.py` of the test tree
 names no test, so the lead is asked and the handoff lists the mention under

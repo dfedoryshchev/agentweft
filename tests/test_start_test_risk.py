@@ -124,6 +124,18 @@ SHAPES = [
     ("tests/test_cli.py::test_one", ["tests/test_cli.py"], [], []),
     ("tests/test_cli.py::TestGroup::test_two", ["tests/test_cli.py"], [], []),
     ("tests/test_cli.py::test_cases[a b]", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::test_one?", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::test_one:", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::TestGroup::test_two!", ["tests/test_cli.py"], [],
+     []),
+    ("tests/test_cli.py::test_cases[c]?", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::TestGroup", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::TestGroup?", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::[x]", ["tests/test_cli.py"], [], []),
+    ("tests/test_cli.py::test_the_run_added?", [], [],
+     ["tests/test_cli.py::test_the_run_added"]),
+    ("tests/test_cli.py::TestOther", [], [],
+     ["tests/test_cli.py::TestOther"]),
     ("tests/test_cli.py:10", ["tests/test_cli.py"], [ID], []),
     ("tests/test_cli.py:4-6", [], [], ["tests/test_cli.py:4-6"]),
     ("tests/test_cli.py:5-9", ["tests/test_cli.py"], [], []),
@@ -266,6 +278,15 @@ def test_a_question_not_held_for_a_support_file_is_said_once(started,
                           front.WOULD_STOP).label == front.WOULD_HOLD
 
 
+def test_an_id_the_start_file_never_had_is_said_as_no_start_test(started):
+    asked = "NEEDS: should tests/test_cli.py::test_the_run_added change?"
+    assert asking.needs_risk(started, "worker.md", asked, asked) == ("", None)
+    assert started.held_seen == [
+        "worker.md's question to planner.md names"
+        " tests/test_cli.py::test_the_run_added, a test the run did not start"
+        " with"]
+
+
 def test_a_split_beside_a_needs_naming_a_support_file_still_parks(started):
     asked = "NEEDS: the fixtures clash (tests/conftest.py:44-51)"
     output = asked + NL + ('SPLIT: the request "keeps commas the default"'
@@ -360,3 +381,16 @@ def test_a_workers_question_naming_a_start_test_module_parks_unasked(
     assert "- tests/test_report.py - a test the run started with" in question
     kept = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert kept["stopped"]["runner"]["tests"] == ["tests/test_report.py"]
+
+
+def test_a_workers_question_naming_a_start_test_by_id_parks_unasked(
+        tmp_path, monkeypatch):
+    code, called, folder = asked_the_lead(
+        tmp_path, monkeypatch,
+        "NEEDS: the report cannot keep its order and count. Should I change"
+        " tests/test_report.py::test_alphabetical?" + NL, TESTER_FIX,
+        {"report.py": sf.COUNTED})
+    assert called == ["planner.md", "tester.md", "worker.md"]
+    assert code == stops.EXIT_STOP
+    question = (folder / "question.md").read_text(encoding="utf-8")
+    assert "- tests/test_report.py - a test the run started with" in question
