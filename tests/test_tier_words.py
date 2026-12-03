@@ -61,12 +61,15 @@ def test_the_runner_reads_a_steps_tier():
     assert models.choose(fm.steps[0], fm, {}) == ("light", "step")
 
 
-def test_the_run_flag_keeps_the_old_three_on_no_connector():
-    # the run's --model-for still takes high, mid or low on a step on no
-    # connector until that seam goes with the goldens it pins
-    for word in list(NEW) + list(FOUR):
-        assert models.is_tier(word)
+@pytest.mark.parametrize("old, new", sorted(NEW.items()))
+def test_the_run_flag_refuses_an_old_tier_word_naming_the_tier_to_write(
+        old, new):
+    assert all(models.is_tier(word) for word in FOUR)
+    assert not models.is_tier(old)
     assert not models.is_tier("claude-opus-5-5")
+    with pytest.raises(ValueError) as said:
+        models.chosen(["run.py", "f", "--model-for", "reviewer=" + old])
+    assert "--tier-for reviewer=" + new in str(said.value)
 
 
 def test_every_shipped_seat_asks_a_tier_and_none_says_model():

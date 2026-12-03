@@ -154,11 +154,13 @@ def test_a_four_word_tier_on_no_connector_is_refused(tmp_path):
         + str(connectors.file_named()) + ")")
 
 
-def test_a_step_on_no_connector_still_reads_the_old_names(tmp_path,
-                                                          monkeypatch):
+def test_a_step_on_no_connector_reads_no_per_tier_name(tmp_path,
+                                                       monkeypatch):
+    monkeypatch.delenv("MODEL", raising=False)
     monkeypatch.setenv("MODEL_LOW", "low-in-replay")
-    p = providers.build({"provider": "cli"}, tier="low", where=tmp_path)
-    assert p.asks_for() == "low-in-replay"
+    monkeypatch.setenv("MODEL_LIGHT", "light-in-replay")
+    p = providers.build({"provider": "cli"}, where=tmp_path)
+    assert p.asks_for() is None
     assert p.refuses() == ""
 
 

@@ -65,8 +65,9 @@ set only:
 
 - the preferences: `AGENTWEFT_TIMEOUT`, `_RETRIES`, `_WORKERS`,
   `_TESTS_E2E`, `_TESTS_INTEGRATION`, `_SPEC_GLOBS` (`project.yml`'s `spec:`
-  is the project's too), `MODEL`, `MODEL_<TIER>`, `EFFORT`, `EFFORT_<TIER>`,
-  `PYTHONIOENCODING`
+  is the project's too), `PYTHONIOENCODING` (a model or effort name, alone or
+  per tier, is refused there, naming the connectors file's `models:` and the
+  run flags)
 - any other of agentweft's own settings at what the run would have used
   anyway (the value in the operator's environment, else the default), or a cap tighter
   than that: `agentweft init --yes` in the project folder writes the

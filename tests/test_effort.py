@@ -45,24 +45,25 @@ def test_nothing_set_sends_no_effort_and_the_line_says_the_default(
                               "raised": 0, "applies": True}
 
 
-def test_a_tier_sets_the_effort_beside_the_model(tmp_path, monkeypatch,
-                                                 fake_cli, no_levels):
+def test_the_one_effort_answers_a_step_on_no_connector_and_no_tier_name(
+        tmp_path, monkeypatch, fake_cli, no_levels):
     monkeypatch.setenv("EFFORT_LOW", "low")
     monkeypatch.setenv("EFFORT", "medium")
     a_flow(tmp_path, monkeypatch, "tiered", ["worker", "reviewer"],
            tail="provider:\n  provider: cli\n",
-           args=["--model-for", "worker=low"])
+           args=["--model-for", "worker=small-id"])
     cli = fake_cli(answer("did it\n"), answer("VERDICT: ok\n\nfine\n"))
     assert engine.main() == 0
-    assert argv_efforts(cli.calls) == ["low", "medium"]
+    assert argv_efforts(cli.calls) == ["medium", "medium"]
 
 
-def test_the_provider_block_names_a_level_over_the_environment(
+def test_the_provider_block_names_a_level_and_reads_no_environment(
         monkeypatch, no_levels):
     monkeypatch.setenv("EFFORT_HIGH", "high")
+    monkeypatch.setenv("EFFORT", "high")
     assert base.effort_for({"effort": "low", "tier": "high"}) == "low"
-    assert base.effort_for({"tier": "high"}) == "high"
-    assert base.effort_for({"tier": "mid"}) == ""
+    assert base.effort_for({"tier": "high"}) == ""
+    assert base.effort_for({}) == ""
 
 
 def test_the_run_gives_one_role_its_level_and_leaves_the_rest(
@@ -177,6 +178,7 @@ def test_a_wrong_test_goes_back_to_its_writer_one_level_higher(
     import test_wrong_test as wt
 
     monkeypatch.setenv("EFFORT", "low")
+    monkeypatch.setenv("AGENTWEFT_PROVIDER", "cli")
     answers = {"planner.md": [wt.PLAN], "tester.md": [wt.TESTER],
                "worker.md": [wt.claim("tests/test_mul.py::test_mul"),
                              wt.WORKER],

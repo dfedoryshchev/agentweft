@@ -40,6 +40,7 @@ class ApiProvider(Provider):
     rots quietly."""
 
     name = "api"
+    env_effort = False
     adapter = "anthropic-messages"
     transport_kind = "http"
     # it has no login, so no host a login may go to

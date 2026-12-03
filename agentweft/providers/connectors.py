@@ -136,10 +136,6 @@ CAPABILITIES = ("edits_files", "grants", "sessions", "effort", "usage", "cost",
 ENV = "AGENTWEFT_CONNECTORS"
 FILE = "connectors.yml"
 
-# a run's --model-for still takes the three old words on a step on no
-# connector; on a connector each is read as the word it became
-OLD_TIERS = spec.OLD_TIERS
-
 FIRST_PARTY = {"kind": "anthropic"}
 
 BUILT_IN = {"claude-sub": {"adapter": "claude-cli", "endpoint": FIRST_PARTY,
@@ -178,11 +174,6 @@ WHERE = ("are declared only in the operator's connectors file ("
          " AGENTWEFT_HOME, else the user config folder)")
 
 
-def tier_word(tier):
-    """-> the tier word a connector maps, for one of the runner's old three."""
-    return OLD_TIERS.get(tier, tier)
-
-
 def named_path():
     """-> the file AGENTWEFT_CONNECTORS names, None when it names none."""
     named = os.environ.get(ENV, "").strip()
@@ -203,10 +194,12 @@ def file_named():
         return FILE + " in the folder " + settings.HOME + " names"
 
 
-# the names a model or an effort was read from, alone or per tier, by a step
-# on no connector
+# the names a model or an effort was once read from per tier (no longer read,
+# so one set beside a connector step is refused with the fix), and the bare
+# pair a step on no connector still reads
 ENV_WORDS = ("MODEL", "EFFORT")
-ENV_TIERS = ("HIGH", "MID", "LOW") + tuple(t.upper() for t in schema.TIERS)
+ENV_TIERS = tuple(t.upper() for t in spec.OLD_TIERS) \
+    + tuple(t.upper() for t in schema.TIERS)
 
 
 def env_set(names, environ=None):
@@ -721,7 +714,7 @@ def mapped(name, models, tier, table=None, file=None):
     """-> {model, effort} a connector maps for `tier`: the operator's map
     first, then, on a built-in, the shipped tier table's (`table`, read
     here when None). raises ValueError when neither maps it."""
-    word = tier_word(tier)
+    word = tier
     entry = (by_tier(models) or {}).get(word)
     if not entry:
         entry = (shipped(name) if table is None else table).get(word)

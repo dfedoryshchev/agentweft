@@ -46,12 +46,12 @@ MINE = {"adapter": "claude-cli", "endpoint": {"kind": "anthropic"},
 def test_a_connector_in_the_operator_s_file_reaches_a_step(tmp_path,
                                                            monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
-    p = providers.build("mine", tier="high", where=tmp_path)
+    p = providers.build("mine", tier="strong", where=tmp_path)
     argv, _ = p.argv("go")
     assert argv[argv.index("--model") + 1] == "m-strong"
     assert argv[argv.index("--effort") + 1] == "high"
     assert (p.adapter, p.connector, p.auth) == ("claude-cli", "mine", "login")
-    mid = providers.build("mine", tier="mid", where=tmp_path)
+    mid = providers.build("mine", tier="standard", where=tmp_path)
     argv, _ = mid.argv("go")
     assert argv[argv.index("--model") + 1] == "m-standard"
     assert "--effort" not in argv
@@ -70,18 +70,16 @@ def test_a_named_model_wins_over_the_connector_s_map(tmp_path, monkeypatch):
 def test_a_tier_the_connector_does_not_map_is_refused(tmp_path, monkeypatch):
     path = operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
     with pytest.raises(ValueError) as e:
-        providers.build("mine", tier="low")
+        providers.build("mine", tier="light")
     assert str(e.value) == ("mine maps no light model: map it under models:"
                             " in the operator's connectors file ("
                             + str(path) + "), or"
                             " name another connector")
 
 
-def test_the_runner_s_three_old_tier_words_map_onto_the_four():
-    assert connectors.tier_word("high") == "strong"
-    assert connectors.tier_word("mid") == "standard"
-    assert connectors.tier_word("low") == "light"
-    assert connectors.tier_word("frontier") == "frontier"
+def test_the_runner_s_three_old_tier_words_are_gone_from_connectors():
+    assert not hasattr(connectors, "tier_word")
+    assert not hasattr(connectors, "OLD_TIERS")
 
 
 def test_select_default_names_the_connector_a_flow_that_names_none_runs_on(
@@ -270,7 +268,7 @@ def test_the_operator_s_folder_is_read_when_no_file_is_named(tmp_path,
 def test_a_built_in_takes_the_operator_s_model_map(tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"claude-sub": {
         "models": {"strong": {"model": "m-own"}}}}})
-    p = providers.build("claude-sub", tier="high", where=tmp_path)
+    p = providers.build("claude-sub", tier="strong", where=tmp_path)
     argv, _ = p.argv("go")
     assert argv[argv.index("--model") + 1] == "m-own"
     assert p.auth == "login"
@@ -292,7 +290,7 @@ def test_the_messages_adapter_posts_to_its_declared_endpoint(tmp_path,
         "adapter": "anthropic-messages", "endpoint": {"kind": "anthropic"},
         "auth": {"kind": "key", "file": str(key_file(tmp_path))},
         "models": {"standard": {"model": "m-msg"}}}}})
-    p = providers.build("msg", tier="mid")
+    p = providers.build("msg", tier="standard")
     assert p.ask("go", timeout=5).text == "ok"
     assert sent == [("https://api.anthropic.com/v1/messages", "m-msg",
                      ["anthropic-version", "content-type", "x-api-key"])]

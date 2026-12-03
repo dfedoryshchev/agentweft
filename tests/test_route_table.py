@@ -37,7 +37,7 @@ SPELLINGS = [
     (5, {"chosen": {"worker": "m-id"}},
      dict(connector="claude-sub", model="m-id",
           model_from="run (pinned id)")),
-    (6, {"chosen": {"worker": "high"}, "env": {"MODEL_HIGH": "big-id"}},
+    (6, {"step": {"tier": "strong"}, "env": {"MODEL_HIGH": "big-id"}},
      dict(refused="env-names-model")),
     (7, {"step": {"tier": "strong"}, "env": {"AGENTWEFT_PROVIDER":
                                             "claude-sub"}},
@@ -52,7 +52,7 @@ SPELLINGS = [
     (11, {"flow": {"provider": SMALL}},
      dict(connector=None, model="m-small", model_from="block")),
     (12, {"flow": {"provider": SMALL}, "step": {"tier": "strong"},
-          "env": {"EFFORT_STRONG": "high"}},
+          "env": {"EFFORT": "high", "EFFORT_STRONG": "low"}},
      dict(connector=None, model="m-small", model_from="block",
           effort="high", effort_from="environment")),
     (13, {"flow": {"provider": SMALL}, "chosen": {"worker": "strong"}},
@@ -104,6 +104,11 @@ SPELLINGS = [
     (30, {"flow": {"provider": {"provider": "fake"}}, "file": "default"},
      dict(connector=None, connector_from="flow (inline block)",
           auth=connectors.INHERIT)),
+    (31, {"flow": {"provider": CLI}, "env": {"MODEL": "m-env",
+                                             "MODEL_STRONG": "m-tier",
+                                             "EFFORT": "low"}},
+     dict(connector=None, model="m-env", model_from="environment",
+          effort="low", effort_from="environment")),
 ]
 
 
@@ -419,8 +424,7 @@ def flags_of(said):
     out = []
     for role, value in (said.get("chosen") or {}).items():
         tier, _ = routing.split(value)
-        out += ["--tier-for" if tier and value not in connectors.OLD_TIERS
-                else "--model-for", role + "=" + value]
+        out += ["--tier-for" if tier else "--model-for", role + "=" + value]
     for role, value in (said.get("efforts") or {}).items():
         out += ["--effort-for", role + "=" + value]
     if said.get("run"):
@@ -504,7 +508,7 @@ DECIDES = ("mapped", "default_name", "block_of", "serving", "shipped",
            "resolve", "inline_refused")
 ENV_NAMES = ("AGENTWEFT_PROVIDER", "MODEL", "EFFORT")
 DECIDERS = ("agentweft/providers/route.py",)
-ENV_ALLOWED = ("agentweft/providers/base.py",)
+ENV_ALLOWED = ()
 
 
 def env_read(node):
@@ -592,6 +596,52 @@ def test_the_guard_catches_every_door_spelling(source):
     import ast
 
     assert deciding("agentweft/x.py", ast.parse(source)) == ["agentweft/x.py:2"]
+
+
+def test_a_provider_reads_no_model_or_effort_from_the_environment(
+        monkeypatch):
+    from agentweft.providers import base
+
+    for name in ("MODEL", "MODEL_HIGH", "MODEL_STRONG", "EFFORT",
+                 "EFFORT_HIGH"):
+        monkeypatch.setenv(name, "from-env")
+    assert base.model_for({"tier": "high"}) == ""
+    assert base.model_for({}) == ""
+    assert base.effort_for({"tier": "strong"}) == ""
+    assert base.model_for({"model": "m"}) == "m"
+    r = routed(None, monkeypatch, {"flow": {"provider": CLI},
+                                   "chosen": {"worker": "high"}})
+    assert (r.tier, r.model, r.model_from) == (None, "high",
+                                               "run (pinned id)")
+
+
+@pytest.mark.parametrize("word,tier", [("high", "strong"),
+                                       ("mid", "standard"), ("low", "light")])
+def test_model_for_refuses_an_old_tier_word_naming_the_tier(word, tier):
+    from agentweft.runner import models
+
+    with pytest.raises(ValueError) as e:
+        models.chosen(["--model-for", "worker=" + word])
+    assert str(e.value) == ("--model-for takes a model id; " + word + " is an"
+                            " old tier word: --tier-for worker=" + tier)
+
+
+@pytest.mark.parametrize("name", ["MODEL", "EFFORT", "MODEL_HIGH",
+                                  "EFFORT_STRONG", "model_light"])
+def test_a_place_s_model_or_effort_name_is_refused_naming_the_fix(name):
+    from agentweft.runner import settings
+
+    assert not settings.allowed(name, "x")
+    said = settings.refusal(name, "/p/.env")
+    assert said == name + " is set by /p/.env, inside the place: it " \
+        + settings.TIERED_FIX
+
+
+def test_a_name_that_only_starts_like_a_model_is_not_told_so():
+    from agentweft.runner import settings
+
+    assert settings.refusal("MODEL_PATH", "/p/.env").endswith(
+        settings.NOT_READ)
 
 
 def test_the_guard_passes_an_unrelated_call():

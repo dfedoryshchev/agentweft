@@ -945,6 +945,7 @@ class CliProvider(Provider):
     """the original. shells out to the cli, which is how this started."""
 
     name = "cli"
+    env_model = True
     adapter = "claude-cli"
     binary = "claude"
     transport_kind = "process"

@@ -74,11 +74,10 @@ THREE = dict(STUB, models={"light": {"model": "m-light"},
                            "strong": {"model": "m-strong"}})
 
 
-@pytest.mark.parametrize("old,new", [("high", "strong"), ("mid", "standard"),
-                                     ("low", "light")])
+@pytest.mark.parametrize("new", ["strong", "standard", "light"])
 @pytest.mark.parametrize("rules", ["tiers", "flows"])
-def test_a_tier_rule_serves_a_step_s_tier_and_a_run_s_old_word(
-        tmp_path, monkeypatch, old, new, rules):
+def test_a_tier_rule_serves_a_step_s_tier_and_a_run_s_tier(
+        tmp_path, monkeypatch, new, rules):
     rule = {new: "s2"}
     operator_file(tmp_path, monkeypatch, {
         "connectors": {"s1": THREE, "s2": THREE},
@@ -88,7 +87,7 @@ def test_a_tier_rule_serves_a_step_s_tier_and_a_run_s_old_word(
     steps = [{"role": "worker", "prompt": "worker.md", "tier": new},
              {"role": "reviewer", "prompt": "reviewer.md"}]
     for table in (selection.resolve(flow(steps=steps))[0],
-                  selection.resolve(flow(), {"worker": old})[0]):
+                  selection.resolve(flow(), {"worker": new})[0]):
         worker = by_step(table)["worker.md"]
         assert worker["connector"] == "s2"
         assert worker["model"] == "m-" + new

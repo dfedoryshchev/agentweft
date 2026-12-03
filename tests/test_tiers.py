@@ -65,30 +65,30 @@ def test_a_model_name_where_a_tier_belongs_is_refused():
 
 
 def test_the_api_provider_reads_no_model_out_of_the_environment(monkeypatch):
-    monkeypatch.setenv("MODEL_HIGH", "a-big-one")
+    monkeypatch.setenv("MODEL_STRONG", "a-big-one")
     monkeypatch.setenv("MODEL", "the-only-one")
-    for tier in ("high", "mid"):
-        p = providers.build({"provider": "api"}, tier=tier)
-        assert p._model() == ""
-        assert p.opts["tier"] == tier
+    monkeypatch.setenv("EFFORT", "max")
+    p = providers.build({"provider": "api"})
+    assert p._model() == ""
+    assert p.own_effort() == ""
 
 
 def test_a_model_named_in_the_flow_file_still_wins(monkeypatch):
     """same order as every other setting: the more specific source wins.
 
-    `provider: {model: ...}` names one model. `model: high` asks for a class of
-    model. saying both means you have already answered the question.
+    `provider: {model: ...}` names one model. `tier: strong` asks for a class
+    of model. saying both means you have already answered the question.
     """
-    monkeypatch.setenv("MODEL_HIGH", "a-big-one")
-    p = providers.build({"provider": "api", "model": "the-one-i-said"}, tier="high")
+    monkeypatch.setenv("MODEL_STRONG", "a-big-one")
+    p = providers.build({"provider": "api", "model": "the-one-i-said"},
+                        tier="strong")
     assert p._model() == "the-one-i-said"
 
 
 def test_the_check_says_which_tier_it_could_not_resolve(monkeypatch):
     monkeypatch.setenv("API_KEY", "x")
-    monkeypatch.delenv("MODEL_HIGH", raising=False)
     monkeypatch.delenv("MODEL", raising=False)
-    ok, detail = providers.build({"provider": "api"}, tier="high").check()
+    ok, detail = providers.build({"provider": "api"}).check()
     assert not ok
     assert detail.startswith("no model: map one per tier under models: in"
                              " the operator's connectors file (")
@@ -113,10 +113,11 @@ def test_a_command_other_than_claude_is_handed_no_model(monkeypatch):
         return Done()
 
     monkeypatch.setattr(cli_provider, "call", answering(fake_run))
-    p = providers.build({"provider": "cli", "command": "echo"}, tier="high")
+    p = providers.build({"provider": "cli", "command": "echo",
+                         "model": "m-named"}, tier="strong")
     p.ask("hi")
     assert seen == [[found("echo"), "-p", "hi"]]
-    assert p.opts["tier"] == "high"
+    assert p.opts["tier"] == "strong"
 
 
 def test_the_agent_file_tier_arrives_as_a_flow_step():

@@ -671,9 +671,11 @@ block whose `provider:` names a connector, and no `AGENTWEFT_PROVIDER` naming
 one) that asks a tier is refused: only a connector maps one. a `model` named
 inside a `provider:` block wins over the tier, because naming one has already
 answered the question the tier was asking, and the table names that model,
-from `block`. such a step still reads `MODEL` from the
-environment, and a run's `--model-for` with `high`, `mid` or `low` reads
-`MODEL_HIGH`, `MODEL_MID` or `MODEL_LOW`, then `MODEL`.
+from `block`. such a step that asks no tier reads `MODEL` (and `EFFORT`)
+from the operator's own environment, and the table names it, from
+`environment`; the per-tier names (`MODEL_HIGH`, `MODEL_STRONG`, ...) are
+read nowhere. a place's `.env` setting any of them is refused at load,
+naming the connectors file's `models:` and the run flags as the fix.
 
 the tier is a model choice, so it means something to **cli** when the command
 is `claude`, which gets the resolved id as
@@ -702,8 +704,8 @@ and a run can say which model each role uses without the flow being edited:
 role's connector's ladder (an old word is refused with the new one named).
 `--model-for` takes a model id, handed to the provider as typed - the flow
 file still never holds an id - and refuses one of the four tier words, naming
-`--tier-for`; on a step on no connector it also takes `high`, `mid` or `low`,
-resolved as above. either flag can be given more than once. a role the flow
+`--tier-for`, and an old word (`high`, `mid`, `low`), naming the tier to give
+`--tier-for` instead. either flag can be given more than once. a role the flow
 does not have, a role given twice (across both flags too) or a role with no
 value is refused before anything is asked, and the refusal lists the roles
 there are. a role run at two steps gets the model at both, and a fanned-out
@@ -727,14 +729,8 @@ on no connector prints nothing there).
 a tier picks a model; it can also pick how hard that model thinks. the levels
 are `low`, `medium`, `high`, `xhigh` and `max`, the words both the cli's
 `--effort` and the api's `output_config.effort` take. on a connector a rung of
-its ladder carries the level; on a step on no connector they live in the
-environment beside the model ids:
-
-    EFFORT_LOW=low
-    EFFORT_HIGH=high
-    EFFORT=...         the one level when a tier has nothing of its own
-
-an `effort` named inside a `provider:` block wins over both. a role or a step
+its ladder carries the level; on a step on no connector, the `effort` its
+inline block names, else the operator's own `EFFORT`. a role or a step
 can name its own level, in the same three places a model is named:
 
     python run.py fix-with-test --force --effort-for reviewer=high
@@ -749,7 +745,7 @@ can name its own level, in the same three places a model is named:
 
 highest first: `--effort-for`, the step's `effort:`, the flow's `efforts:`,
 then the provider's own (its block or its connector's rung; on no connector
-also `EFFORT_<TIER>`, `EFFORT`). a level that is
+also `EFFORT`). a level that is
 not one of the five is refused before anything is asked, and a resumed run
 keeps the levels it was started with. `runs/<id>/efforts` is read the same
 way on a resume: a level edited into it that is not one of the five is

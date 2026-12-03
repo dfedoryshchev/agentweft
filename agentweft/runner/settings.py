@@ -77,8 +77,13 @@ STEERING = ("PATH", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE",
 # git, python and the loader read these to pick the program or the code a
 # process runs
 STEERING_UNDER = ("GIT_", "PYTHON", "LD_", "DYLD_")
-# a model or effort, alone or per tier (`MODEL_HIGH`), the names `init` writes
+# a model or effort, alone or per tier (`MODEL_HIGH`): no longer read from a
+# place, so a `.env` holding one is told where a model is asked now
 TIERED = ("MODEL", "EFFORT")
+TIERED_FIX = ("names a model or effort, which agentweft does not read from a"
+              " place: map one per tier under models: in the operator's"
+              " connectors file, or ask one for a run with --tier-for /"
+              " --model-for / --effort-for")
 NOT_READ = ("is not a preference agentweft reads; declare it under `env:` in"
             " project.yml if the project's tests read it")
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -131,17 +136,12 @@ def operator_home():
 
 def allowed(name, value):
     """-> whether a `.env` inside the place may set `name` to `value` in
-    agentweft's own environment: a preference, a model or effort name, or
-    one of agentweft's settings at what the run would use without the file or
-    tighter (`agentweft init --yes` writes the defaults where it is started,
-    which is often the place)."""
-    from agentweft.flow import spec
-
+    agentweft's own environment: a preference, or one of agentweft's settings
+    at what the run would use without the file or tighter (`agentweft init
+    --yes` writes the defaults where it is started, which is often the
+    place)."""
     upper = name.upper()
     if upper in PREFERENCES or upper == "PYTHONIOENCODING":
-        return True
-    if upper in TIERED or any(upper == word + "_" + tier.upper()
-                              for word in TIERED for tier in spec.OLD_TIERS):
         return True
     key = upper[len(PREFIX):].lower() if upper.startswith(PREFIX) else None
     return key in DEFAULTS and no_looser(key, value, os.environ.get(name))
@@ -163,11 +163,23 @@ def class_of(name):
     return None
 
 
+def tiered(name):
+    """whether `name` is a model or effort name, alone or per tier."""
+    from agentweft.flow import spec
+
+    tiers = tuple(spec.OLD_TIERS) + tuple(spec.TIERS)
+    upper = name.upper()
+    return upper in TIERED or any(upper == w + "_" + t.upper()
+                                  for w in TIERED for t in tiers)
+
+
 def refusal(name, whose, in_place=True):
     why = class_of(name)
     said = name + " is set by " + whose + (
         ", inside the place: it " if in_place
         else ", in the repo the place is in: it ")
+    if why is None and tiered(name):
+        return said + TIERED_FIX
     if why is None:
         return said + NOT_READ
     return (said + why + ", which is the operator's to set, in their own"

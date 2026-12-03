@@ -208,7 +208,7 @@ def connector_step(tmp_path, monkeypatch):
 
 
 def test_an_alias_the_route_pins_is_held_to_the_pinned_id(connector_step):
-    p = connector_step({"strong": {"model": "gw-big"}}, "high")
+    p = connector_step({"strong": {"model": "gw-big"}}, "strong")
     assert p.served(Reply("ok"), [turn("opus", "gw-big", "a")])[0][
         "kind"] == served.SAME
     assert p.served(Reply("ok"), [turn("opus", "claude-opus-5-5", "a")])[0][
@@ -227,7 +227,7 @@ def test_answers_as_is_a_key_of_a_tiers_entry():
 
 def test_what_the_route_answers_as_is_the_model_asked(connector_step):
     p = connector_step({"strong": {"model": "us.vendor.m-big-2-v1:0",
-                                   "answers_as": "gw-name-2"}}, "high")
+                                   "answers_as": "gw-name-2"}}, "strong")
     records = [turn("us.vendor.m-big-2-v1:0", "gw-name-2", "a")]
     assert p.served(Reply("ok"), records)[0]["kind"] == served.SAME
     records = [turn("us.vendor.m-big-2-v1:0", "gw-name-3", "a")]
@@ -236,7 +236,7 @@ def test_what_the_route_answers_as_is_the_model_asked(connector_step):
 
 def test_an_unasked_answer_the_route_maps_is_no_mismatch(connector_step):
     p = connector_step({"light": {"model": "m-small-1"},
-                        "strong": {"model": "m-big-2"}}, "high")
+                        "strong": {"model": "m-big-2"}}, "strong")
     records = [turn("m-big-2", "m-big-2", "a"), turn(None, "m-small-1", "b"),
                turn(None, "m-other-1", "c")]
     kinds = [s["kind"] for s in p.served(Reply("ok"), records)]
@@ -258,7 +258,7 @@ def test_a_mapped_route_pins_every_model_name_the_cli_reads(monkeypatch,
     monkeypatch.setenv("CLAUDE_CODE_SUBAGENT_MODEL", "from-the-shell")
     p = connector_step({"light": {"model": "m-small-1"},
                         "standard": {"model": "m-mid-1"},
-                        "strong": {"model": "m-big-2"}}, "mid")
+                        "strong": {"model": "m-big-2"}}, "standard")
     pinned = {"ANTHROPIC_MODEL": "m-mid-1",
               "ANTHROPIC_DEFAULT_MODEL": "m-mid-1",
               "ANTHROPIC_DEFAULT_HAIKU_MODEL": "m-small-1",
@@ -294,7 +294,7 @@ def answer(model):
 def test_the_probe_asks_each_mapped_tier_once_and_pairs_the_answer(
         fake_cli, connector_step):
     connector_step({"light": {"model": "m-small-1"},
-                    "strong": {"model": "m-big-2"}}, "high")
+                    "strong": {"model": "m-big-2"}}, "strong")
     fake = fake_cli(answer("m-small-1"), answer("gw-other"))
     said = served.probe("gw")
     assert [(r["tier"], r["asked"], r["answered_by"], r["kind"])

@@ -178,7 +178,7 @@ def messages(tmp_path, monkeypatch, path):
         "endpoint": {"kind": "gateway", "base_url": "http://x"},
         "auth": {"kind": "key", "file": str(path)},
         "models": {"standard": {"model": "m"}}}})
-    return providers.build("msg", tier="mid")
+    return providers.build("msg", tier="standard")
 
 
 def test_the_messages_adapter_reads_its_key_from_the_file(tmp_path,

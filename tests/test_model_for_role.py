@@ -27,8 +27,6 @@ def argv_models(calls):
 def tiers(monkeypatch):
     for key in ("MODEL", "MODEL_HIGH", "MODEL_MID", "MODEL_LOW"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("MODEL_HIGH", "big-id")
-    monkeypatch.setenv("MODEL_LOW", "small-id")
 
 
 # parsing what was typed
@@ -106,14 +104,15 @@ def test_a_flow_file_tiers_key_is_checked_like_a_step_model(tiers_key, said):
 def test_the_flag_sends_one_role_its_model_and_leaves_the_rest(
         tmp_path, monkeypatch, fake_cli, tiers):
     a_flow(tmp_path, monkeypatch, "two", ["worker", "reviewer"],
-           args=["--model-for", "reviewer=low"])
+           args=["--model-for", "reviewer=small-id"])
     cli_ = fake_cli(answer("did it\n"), answer("VERDICT: ok\n\nfine\n"))
     assert engine.main() == 0
     assert argv_models(cli_.calls) == ["m-small", "small-id"]
     worker, reviewer = lines(folders(tmp_path)[0])
     assert worker["model"] == "m-small" and worker["model_choice"] is None
     assert reviewer["model"] == "small-id"
-    assert reviewer["model_choice"] == {"role": "reviewer", "asked": "low",
+    assert reviewer["model_choice"] == {"role": "reviewer",
+                                        "asked": "small-id",
                                         "from": "run", "applies": True}
     assert reviewer["model_reported"] == "m-small-1"
 
@@ -132,7 +131,7 @@ def test_a_model_id_goes_through_as_it_was_typed(tmp_path, monkeypatch,
 def test_an_unknown_role_is_refused_before_anything_is_asked(
         tmp_path, monkeypatch, fake_cli, capsys):
     a_flow(tmp_path, monkeypatch, "typo", ["worker", "reviewer"],
-           args=["--model-for", "revewer=low"])
+           args=["--model-for", "revewer=small-id"])
     cli_ = fake_cli(answer("should not be asked\n"))
     assert engine.main() == 1
     assert cli_.calls == []
@@ -154,7 +153,7 @@ def test_an_empty_model_is_refused_before_anything_is_asked(
 def test_a_role_run_twice_gets_the_model_at_both_steps(
         tmp_path, monkeypatch, fake_cli, tiers):
     a_flow(tmp_path, monkeypatch, "pair", ["worker"],
-           args=["--model-for", "reviewer=high"])
+           args=["--model-for", "reviewer=big-id"])
     folder = tmp_path / "flows" / "pair"
     (folder / "flow.yaml").write_text(
         "name: pair\nsteps:\n  - role: worker\n    prompt: worker.md\n"
@@ -174,14 +173,14 @@ def test_every_fanned_out_task_runs_on_the_role_model(
         tmp_path, monkeypatch, fake_cli, tiers):
     a_flow(tmp_path, monkeypatch, "wide",
            ["planner", "worker\nfanout: true\nworkers: 2", "merge"],
-           args=["--model-for", "worker=low"])
+           args=["--model-for", "worker=small-id"])
     cli_ = fake_cli(answer("TASK: look at a\nFILES:\n- a.py\n\nTASK: look at b\nFILES:\n- b.py\n"))
     engine.main()
     assert argv_models(cli_.calls) == ["m-small", "small-id", "small-id",
                                        "m-small"]
     fan = every_line(tmp_path)[1]
     assert fan["model"] == "small-id"
-    assert fan["model_choice"]["asked"] == "low"
+    assert fan["model_choice"]["asked"] == "small-id"
     assert [t["model_reported"] for t in fan["tasks"]] == ["m-small-1"] * 2
 
 
@@ -203,7 +202,7 @@ def test_a_command_that_is_not_claude_records_the_choice_as_not_applied(
 def test_a_provider_with_no_models_records_the_choice_as_not_applied(
         tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch, "canned", ["worker"], tail=FAKE,
-           args=["--model-for", "worker=low"])
+           args=["--model-for", "worker=small-id"])
     engine.main()
     [line] = every_line(tmp_path)
     assert line["provider"] == "fake"
@@ -229,21 +228,21 @@ def mapped(tmp_path, monkeypatch):
 
 def test_the_run_beats_the_step(tmp_path, monkeypatch, fake_cli, tiers):
     a_flow(tmp_path, monkeypatch, "over", ["worker\ntier: strong"],
-           args=["--model-for", "worker=low"])
+           args=["--model-for", "worker=small-id"])
     cli_ = fake_cli(answer("did it\n"))
     engine.main()
     assert argv_models(cli_.calls) == ["small-id"]
     assert every_line(tmp_path)[0]["model_choice"]["from"] == "run"
 
 
-def test_a_run_tier_beats_the_model_the_provider_block_names(
+def test_a_run_model_beats_the_model_the_provider_block_names(
         tmp_path, monkeypatch, fake_cli, tiers):
     """a tier from the step loses to `provider: {model: ...}`, which has
-    already answered the question. the run's own choice was made after that
+    already answered the question. the run's own id was chosen after that
     answer, for this run, and losing to it would make the flag do nothing on
     any flow that names a model."""
     a_flow(tmp_path, monkeypatch, "block", ["worker"],
-           args=["--model-for", "worker=high"])
+           args=["--model-for", "worker=big-id"])
     cli_ = fake_cli(answer("did it\n"))
     engine.main()
     assert argv_models(cli_.calls) == ["big-id"]
@@ -322,7 +321,7 @@ def test_the_environment_answers_when_nothing_chose(tmp_path, monkeypatch,
 def test_a_resumed_run_keeps_the_model_map_it_started_with(
         tmp_path, monkeypatch, fake_cli, tiers):
     a_flow(tmp_path, monkeypatch, "kept", ["worker", "reviewer"],
-           args=["--model-for", "reviewer=low"])
+           args=["--model-for", "reviewer=small-id"])
     no_waiting(monkeypatch)
     fake_cli(answer("worked\n"), answer(""), answer(""), answer(""))
     engine.main()
@@ -340,7 +339,7 @@ def test_a_resumed_run_keeps_the_model_map_it_started_with(
 def test_a_resume_asking_for_other_models_is_refused(
         tmp_path, monkeypatch, fake_cli, tiers, capsys):
     a_flow(tmp_path, monkeypatch, "moved", ["worker", "reviewer"],
-           args=["--model-for", "reviewer=low"])
+           args=["--model-for", "reviewer=small-id"])
     no_waiting(monkeypatch)
     fake_cli(answer("worked\n"), answer(""), answer(""), answer(""))
     engine.main()
@@ -348,10 +347,10 @@ def test_a_resume_asking_for_other_models_is_refused(
     cli_ = fake_cli(answer("VERDICT: ok\n\nfine\n"))
     monkeypatch.setattr(sys, "argv", ["run.py", "moved", "--force",
                                       "--resume", first.name,
-                                      "--model-for", "reviewer=high"])
+                                      "--model-for", "reviewer=big-id"])
     assert engine.main() == 1
     assert cli_.calls == []
-    assert ("was started with reviewer=low, not reviewer=high"
+    assert ("was started with reviewer=small-id, not reviewer=big-id"
             in capsys.readouterr().out)
 
 
@@ -373,7 +372,7 @@ def one_step(tmp_path, monkeypatch, *flags):
 
 def test_one_step_runs_on_the_model_and_level_the_run_flags_name(
         tmp_path, monkeypatch, fake_cli, tiers):
-    one_step(tmp_path, monkeypatch, "--model-for", "reviewer=low",
+    one_step(tmp_path, monkeypatch, "--model-for", "reviewer=small-id",
              "--effort-for", "reviewer=high")
     cli_ = fake_cli(answer("VERDICT: ok\n\nfine\n"))
     assert cli.cmd_step() == 0
@@ -384,8 +383,11 @@ def test_one_step_runs_on_the_model_and_level_the_run_flags_name(
 
 
 @pytest.mark.parametrize("flags,said", [
-    (["--model-for", "revewer=low"],
+    (["--model-for", "revewer=small-id"],
      "no role called revewer in two. there is: worker, reviewer"),
+    (["--model-for", "reviewer=low"],
+     "--model-for takes a model id; low is an old tier word: --tier-for"
+     " reviewer=light"),
     (["--effort-for", "reviewer=hard"],
      "reviewer should be one of low, medium, high, xhigh, max"),
     (["--model-for", "reviewer="], "reviewer has no model"),

@@ -685,15 +685,27 @@ def test_preferences_in_a_place_s_dot_env_still_work(tmp_path, monkeypatch):
     (work / ".env").write_text(
         "AGENTWEFT_TIMEOUT=120\nAGENTWEFT_RETRIES=1\nAGENTWEFT_WORKERS=2\n"
         "AGENTWEFT_TESTS_E2E=true\nAGENTWEFT_TESTS_INTEGRATION=off\n"
-        "AGENTWEFT_SPEC_GLOBS=docs/rfc*\nMODEL=sonnet\nMODEL_HIGH=opus\n"
-        "EFFORT_LOW=low\nPYTHONIOENCODING=utf-8\n",
+        "AGENTWEFT_SPEC_GLOBS=docs/rfc*\nPYTHONIOENCODING=utf-8\n",
         encoding="utf-8")
     monkeypatch.setattr(os, "environ", dict(os.environ))
     monkeypatch.chdir(work)
     engine.load_env(work)
     assert settings.get("timeout") == 120
-    assert os.environ["MODEL_HIGH"] == "opus"
     assert snapshot.is_spec("docs/rfc-1.md")
+
+
+@pytest.mark.parametrize("line", ["MODEL=sonnet", "MODEL_HIGH=opus",
+                                  "EFFORT_LOW=low"])
+def test_a_place_s_model_or_effort_line_is_refused_with_the_fix(
+        tmp_path, monkeypatch, line):
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / ".env").write_text(line + "\n", encoding="utf-8")
+    monkeypatch.setattr(os, "environ", dict(os.environ))
+    monkeypatch.chdir(work)
+    with pytest.raises(ValueError) as e:
+        engine.load_env(work)
+    assert settings.TIERED_FIX in str(e.value)
 
 
 def test_a_place_s_dot_env_may_hold_a_setting_no_looser_than_yours(

@@ -5,8 +5,6 @@ of whatever is implementing it, and the engine is not allowed to know.
 """
 
 
-import os
-
 from agentweft.flow.spec import LEVELS
 
 
@@ -129,31 +127,10 @@ class Reply(object):
         return self.usage is not None
 
 
-# set in a provider's options when its step runs on a connector, whose map is
-# the only place its model and effort come from
-ON_CONNECTOR = "on_connector"
-
-
-def env_for(tier):
-    """the variable a tier reads on a step on no connector. `high` ->
-    MODEL_HIGH."""
-    return "MODEL_" + tier.upper()
-
-
 def model_for(opts):
-    """the id it was given; on a connector nothing else, its map has already
-    answered. a step on no connector reads the tier's id, then the one model
-    there is, from the environment.
-    """
-    named = opts.get("model")
-    if named:
-        return named
-    if opts.get(ON_CONNECTOR):
-        return ""
-    tier = opts.get("tier")
-    if tier:
-        return os.environ.get(env_for(tier), "") or os.environ.get("MODEL", "")
-    return os.environ.get("MODEL", "")
+    """the id its route named (`route.route` decides it, the environment's
+    included), "" for none."""
+    return opts.get("model") or ""
 
 
 # a step that was sent back is raised this far and no further. `max` is only
@@ -180,25 +157,10 @@ def cap_for(effort):
     return DEEP_TOKENS if effort in DEEP else TOKENS
 
 
-def effort_env_for(tier):
-    """the variable a tier's effort reads. `high` -> EFFORT_HIGH."""
-    return "EFFORT_" + tier.upper()
-
-
 def effort_for(opts):
-    """the level the provider block names; on a connector nothing else. a
-    step on no connector reads the tier's level, then the one level there is,
-    or "" for none: the provider's own default answers."""
-    named = opts.get("effort")
-    if named:
-        return named
-    if opts.get(ON_CONNECTOR):
-        return ""
-    tier = opts.get("tier")
-    if tier:
-        return os.environ.get(effort_env_for(tier), "") \
-            or os.environ.get("EFFORT", "")
-    return os.environ.get("EFFORT", "")
+    """the level its route named, "" for none: the provider's own default
+    answers."""
+    return opts.get("effort") or ""
 
 
 CLI_DEFAULT = ("model the cli's default, which the cli names only once a"
@@ -289,6 +251,10 @@ def again(status):
 
 class Provider(object):
     name = "provider"
+    # whether a call on no connector takes the operator's MODEL / EFFORT when
+    # its block names none (`route.inherit` reads them, never the provider)
+    env_model = False
+    env_effort = True
     # the adapter a connector names this by, None for a provider no connector
     # can name; and the program a credential may be handed to, None for none
     adapter = None

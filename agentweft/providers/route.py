@@ -21,7 +21,7 @@ import os
 import types
 
 from . import connectors, schema
-from .base import ON_CONNECTOR, effort_env_for, env_for, raised, registry
+from .base import raised, registry
 
 DEFAULT_PROVIDER = "cli"
 
@@ -176,7 +176,7 @@ def split(said):
     """-> (tier word, pinned id) out of what a call was asked for."""
     if not said:
         return None, None
-    if said in schema.TIERS or said in connectors.OLD_TIERS:
+    if said in schema.TIERS:
         return said, None
     return None, said
 
@@ -192,8 +192,7 @@ def who(ask, world, tier):
     rule = {"default": world.select.get("default")} if ask.own_call \
         else world.select
     names, which = connectors.serving(
-        rule, ask.flow, ask.role,
-        connectors.tier_word(tier) if tier and not ask.own_call else None)
+        rule, ask.flow, ask.role, tier if not ask.own_call else None)
     if names and which != "default":
         return names, "operator rule (" + which + ")", None
     for said, where in ((ask.step_provider, "step"),
@@ -288,7 +287,6 @@ def served(r, ask, world, inline, tier, pinned):
                                       block.get("endpoint")) or None
     r.auth, r.auth_from = opts.get("auth") or connectors.INHERIT, "connector"
     r.cost = adapter.capabilities()["cost"] if adapter else "unknown"
-    opts[ON_CONNECTOR] = True
     if (inline or {}).get("model"):
         r.model_from = "block"
     if (inline or {}).get("effort") and not ask.effort:
@@ -303,8 +301,7 @@ def served(r, ask, world, inline, tier, pinned):
         shipped = world.shipped(name)
         try:
             if isinstance(shipped, ValueError) and not (
-                    connectors.by_tier(block.get("models")) or {}).get(
-                        connectors.tier_word(tier)):
+                    connectors.by_tier(block.get("models")) or {}).get(tier):
                 raise shipped
             rung = connectors.mapped(
                 name, block.get("models"), tier,
@@ -316,7 +313,7 @@ def served(r, ask, world, inline, tier, pinned):
             if not opts.get("model"):
                 opts["model"] = rung.get("model")
                 own = (connectors.by_tier(block.get("models")) or {}).get(
-                    connectors.tier_word(tier))
+                    tier)
                 r.model_from = "operator map" if own else "shipped map"
             if rung.get("effort") and not opts.get("effort"):
                 opts["effort"] = rung["effort"]
@@ -361,17 +358,15 @@ def inherit(r, ask, world, inline, tier, pinned):
                      + world.file + ")")
         else:
             opts["tier"] = tier
+    takes = getattr(cls, "env_model", False), getattr(cls, "env_effort", False)
+    if takes[0] and not opts.get("model") and not tier and \
+            world.env.get("MODEL"):
+        opts["model"], r.model_from = world.env["MODEL"], "environment"
     r.model = opts.get("model") or None
-    if r.model is None:
-        said = (world.env.get(env_for(tier)) if tier else None) \
-            or world.env.get("MODEL")
-        if said:
-            r.model, r.model_from = said, "environment"
-    if r.effort is None and not ask.effort:
-        said = (world.env.get(effort_env_for(tier)) if tier else None) \
-            or world.env.get("EFFORT")
-        if said:
-            r.effort, r.effort_from = said, "environment"
+    if takes[1] and not opts.get("effort") and world.env.get("EFFORT"):
+        opts["effort"] = world.env["EFFORT"]
+        if r.effort is None and not ask.effort:
+            r.effort, r.effort_from = opts["effort"], "environment"
     r.block = opts
 
 

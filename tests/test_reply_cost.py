@@ -108,31 +108,31 @@ def test_a_session_is_never_carried_on(fake_cli):
     """a resumed session's total already includes the earlier calls, so one
     answer would be charged for work another answer was charged for."""
     cli = fake_cli((0, result(), b""))
-    claude(tier="high").ask("x")
+    claude(model="m").ask("x")
     argv = cli.calls[0]["argv"]
     for flag in ("--resume", "-r", "--continue", "-c", "--session-id"):
         assert flag not in argv
 
 
-def test_a_tier_reaches_the_cli_as_a_model(fake_cli, monkeypatch):
-    monkeypatch.setenv("MODEL_HIGH", "x")
+def test_a_named_model_reaches_the_cli_as_its_model(fake_cli, monkeypatch):
+    monkeypatch.setenv("MODEL_STRONG", "x")
     cli = fake_cli((0, result(), b""))
-    claude(tier="high").ask("hi")
-    assert cli.calls[0]["argv"][-2:] == ["--model", "x"]
+    claude(model="named").ask("hi")
+    assert cli.calls[0]["argv"][-2:] == ["--model", "named"]
 
 
-def test_a_tier_with_nothing_behind_it_reads_the_one_model(fake_cli, monkeypatch):
+def test_a_block_with_no_model_reads_the_one_model(fake_cli, monkeypatch):
     monkeypatch.delenv("MODEL_LOW", raising=False)
     monkeypatch.setenv("MODEL", "the-only-one")
     cli = fake_cli((0, result(), b""))
-    claude(tier="low").ask("hi")
+    claude().ask("hi")
     assert cli.calls[0]["argv"][-2:] == ["--model", "the-only-one"]
 
 
 def test_a_model_named_in_the_block_wins_over_the_tier(fake_cli, monkeypatch):
-    monkeypatch.setenv("MODEL_HIGH", "x")
+    monkeypatch.setenv("MODEL_STRONG", "x")
     cli = fake_cli((0, result(), b""))
-    claude(tier="high", model="named").ask("hi")
+    claude(tier="strong", model="named").ask("hi")
     assert cli.calls[0]["argv"][-2:] == ["--model", "named"]
 
 
@@ -140,7 +140,7 @@ def test_no_model_anywhere_leaves_the_choice_to_the_cli(fake_cli, monkeypatch):
     monkeypatch.delenv("MODEL", raising=False)
     monkeypatch.delenv("MODEL_MID", raising=False)
     cli = fake_cli((0, result(), b""))
-    claude(tier="mid").ask("hi")
+    claude().ask("hi")
     assert "--model" not in cli.calls[0]["argv"]
 
 
