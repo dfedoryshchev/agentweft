@@ -61,6 +61,35 @@ def given(argv):
     return out, ""
 
 
+RED_FIRST = "red-first"
+
+
+def widened(skipped, flow):
+    """-> `skipped` with a named red-first skip read as `tests` too, under
+    `red_proof: own-step`: there an own step's red-first gate is the run's
+    only red proof, so skipping it lets product code land with none, and
+    the run says tests were skipped. a `tests` skip already named keeps its
+    reason. `flow` is the raw flow or its loaded form."""
+    from agentweft.flow import spec
+
+    if RED_FIRST not in skipped or TESTS in skipped:
+        return dict(skipped)
+    steps = getattr(flow, "steps", None)
+    if steps is None:
+        steps = flow.get("steps")
+    if not spec.own_steps({spec.RED_PROOF: flow.get(spec.RED_PROOF),
+                           "steps": steps}):
+        return dict(skipped)
+    out = dict(skipped)
+    out[TESTS] = skipped[RED_FIRST] + WIDE
+    return out
+
+
+# said after the reason of a `tests` skip read from a named red-first skip
+WIDE = (" (given as --skip red-first, read as --skip tests under red_proof:"
+        " own-step, so the red-test gates do not run either)")
+
+
 def unused(skipped, fm):
     """-> why a named gate cannot be skipped in this flow, "" when each can."""
     have = set(g.get("gate") for s in fm.steps for g in (s.get("gates") or []))

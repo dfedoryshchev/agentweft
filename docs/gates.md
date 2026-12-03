@@ -899,7 +899,9 @@ and a command. with `red_proof: own-step` in the flow, a `writes: product`
 step that carries its own `red-first` gate (a command with `{test}`) starts
 with no proof held, and that gate's pass (each new test red on the start
 commit, green with the change) is the proof; a product step without one is
-refused as the flow loads. without the key, that gate on the tests step is
+refused as the flow loads. there, `--skip red-first "<reason>"` is read as
+`--skip tests "<reason>"` as well, since it leaves product code with no red
+proof, and the head says tests were skipped. without the key, that gate on the tests step is
 what gives the run its red proof: it ran its command on a test file whose content is not what it was at
 the start, and the test failed. a test the run started with and left as it
 was counts too, the failing test a bug report ships with, once it is shown

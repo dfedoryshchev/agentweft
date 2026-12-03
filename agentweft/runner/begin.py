@@ -159,6 +159,7 @@ def begin(unrecorded):
     if wrong:
         print(wrong)
         return 1
+    skipped = skips.widened(skipped, fm)
     carry = valued("--continue")
     if carry is not None and not carry:
         print("--continue needs the run or the commit whose tests it carries")
@@ -479,8 +480,11 @@ def begin(unrecorded):
     if skipped.get(skips.TESTS):
         run.order.skip = skipped[skips.TESTS]
         notes.append(("tests skipped for this run", run.order.skip + NEWLINE
-                      + "given with --skip tests: the red-test and red-first"
-                      " gates and the test order checks did not run."))
+                      + ("given with --skip red-first, read as --skip tests:"
+                         if run.order.skip.endswith(skips.WIDE)
+                         else "given with --skip tests:")
+                      + " the red-test and red-first gates and the test order"
+                      " checks did not run."))
     for names, reason in skips.grouped(skipped):
         notes.append((", ".join(names) + " skipped for this run", reason
                       + NEWLINE + "given with --skip " + ",".join(names)
