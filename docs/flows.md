@@ -290,7 +290,8 @@ a step after it that ends the argument, which is `reports` below.
 `frontier`, cheapest first - and never a model id. the planner is cheap and the
 reviewer is not, and that is a fact about the steps rather than about whichever
 model is current this quarter. which id a tier resolves to is the connector's
-map (`providers.md`, "tiers"); a step on no connector that asks a tier is
+map (`providers.md`, "tiers"), and a `provider:` block whose `provider:` names
+a connector is on that connector; a step on no connector that asks a tier is
 refused, naming the connectors file, unless its `provider:` block names a
 `model`, which answers the tier (a tier from the run drops that model, so it
 is still refused there). a step that says nothing gets whatever

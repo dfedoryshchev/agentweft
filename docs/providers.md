@@ -281,8 +281,11 @@ and the tier, the flow's default, the role, the tier, the default. a rule
 naming a connector the operator's file and the built-ins lack, or one name
 twice, is refused. who serves a step, highest first: the run's
 `--connector-for role=<name>`, then `--connector <name>`, then the operator's
-rules other than `default`, then a connector the step or the flow names, then
-the operator's `select: default` (the first, when it is a list); with none of them such a
+rules other than `default`, then a connector the step or the flow names (by
+name, or as the `provider:` of an inline block, whose other keys go over the
+connector's), then the operator's `select: default` (the first, when it is a
+list), then `AGENTWEFT_PROVIDER` in the operator's environment (the table says
+`environment`); with none of them such a
 step runs as it always did, under `inherit` (below). the calls the runner
 makes itself (the retro, a lead's consult) are served by the run's
 connector: `--connector`, the flow's, or the operator's default.
@@ -290,9 +293,12 @@ connector: `--connector`, the flow's, or the operator's default.
 every call of a run is resolved ONCE, before the first call and at $0: the
 connector and the ones standing by, adapter, host and auth kind, tier, model
 id, effort and the effort a send-back raises it to, its rates in the price
-table (or `unpriced`) and how its cost is known, and where the connector, the tier and
-the effort came from. the whole table is checked first, and one refusal lists
-every call that fails: a connector no file declares, a tier its connector's
+table (or `unpriced`) and how its cost is known, and where the connector, the
+tier, the model, the effort and the auth came from. one function decides each
+call's route, and the provider each call runs on is made from the same route,
+so the table says what runs. the whole table is checked first, and one refusal lists
+every call that fails: a connector no file declares, a provider an inline
+block names that there is not, a tier its connector's
 ladder does not mark, an effort the rung's model does not take, a
 model or effort name in the environment of a connector step. a run with any
 call on a connector prints the table and writes it to
@@ -634,10 +640,12 @@ the environment: with `MODEL`, `EFFORT`, or one of them per tier
 starts, every such name listed, so a value meant for it is never dropped
 without a word.
 
-a step on no connector (no `select: default` and no `provider: <name>`) that
-asks a tier is refused: only a connector maps one. a `model` named inside a
-`provider:` block wins over the tier, because naming one has already answered
-the question the tier was asking. such a step still reads `MODEL` from the
+a step on no connector (no `select: default`, no `provider: <name>`, no inline
+block whose `provider:` names a connector, and no `AGENTWEFT_PROVIDER` naming
+one) that asks a tier is refused: only a connector maps one. a `model` named
+inside a `provider:` block wins over the tier, because naming one has already
+answered the question the tier was asking, and the table names that model,
+from `block`. such a step still reads `MODEL` from the
 environment, and a run's `--model-for` with `high`, `mid` or `low` reads
 `MODEL_HIGH`, `MODEL_MID` or `MODEL_LOW`, then `MODEL`.
 
@@ -677,14 +685,16 @@ role at every task.
 
 which one wins, highest first: the run's flags, the step's own `tier:`, the
 flow's `tiers:`, then whatever the provider would have used anyway. a tier from
-the run also wins over a `model` named inside a `provider:` block; a tier
-from the step or the flow does not, as above. a resumed run keeps the models it
+the run also wins over a `model` named inside a `provider:` block on a
+connector; on none it is refused, the block's model dropped. a tier from the
+step or the flow does not, as above. a resumed run keeps the models it
 was started with and refuses a different `--model-for` or `--tier-for`. every step's line in
 `steps.jsonl` says what was asked for, where, and whether the provider could
 act on it (`docs/journal.md`). `python run.py step` takes `--model-for`,
 `--effort-for`, `--connector` and `--connector-for` the same way, so one step
-can be tried on another model, level or connector without a copy of the flow,
-and says on stderr which connector serves it and why.
+can be tried on another model, level or connector without a copy of the flow;
+when a connector serves the step, it says on stderr which one and why (a step
+on no connector prints nothing there).
 
 ## how hard the model thinks
 

@@ -122,6 +122,9 @@ TAUGHT_OLD = [
     re.compile(r"ids live in the environment"),
     re.compile(r"\(its `model:`\)"),
     re.compile(r"`model` and `tools`"),
+    re.compile(r"wins over a `model` named inside a `provider:` block;"),
+    re.compile(r"says on stderr which connector serves it"),
+    re.compile(r"then a connector the step or the flow names, then"),
 ]
 
 
