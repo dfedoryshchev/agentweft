@@ -957,7 +957,10 @@ records it as a `start-tests` line in `gates.md`:
   run turned red; one that passes is a pass (junit writes it as one), and a
   strict one that passes is a failure, as pytest's exit says. a skipped test
   is kept as skipped with its reason. pytest is told to print no colour,
-  whatever the shell asks for. what a red test said is the results file's
+  whatever the shell asks for; the colour codes a shell that asks for it
+  leaves in the results file's own text (a collection error's traceback, in
+  any test command's file, the red-first gate's included) are taken out
+  before anything reads it. what a red test said is the results file's
   message (for an error, without the `failed on setup with` pytest puts in
   front). a pytest exit other than 0 or 1, a results file that does not
   parse or holds no test, or no file, is a run that could not happen: the

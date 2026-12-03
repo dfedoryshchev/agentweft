@@ -33,6 +33,10 @@ PHASES = ((SETUP, 'failed on setup with "'), (TEARDOWN,
                                               'failed on teardown with "'))
 TEARDOWN_HEADER = re.compile(r"^_+ ERROR at teardown of .+ _+$", re.M)
 E_LINE = re.compile(r"^E\s+(.+)$", re.M)
+NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
+# pytest's junit writer keeps the colour codes of a traceback it formatted
+# for a terminal, the escape byte written out as the text `#x1B`
+COLOUR = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]")
 
 Case = namedtuple("Case", "state phase said text")
 
@@ -81,16 +85,20 @@ def first_line(text):
 def case_of(element):
     """-> the Case one junit `testcase` element reads as. the first child
     that decides is read: a failed subtest writes two failures on one
-    case."""
+    case. colour codes in its text and message are taken out."""
     for child in element:
-        tag, message = child.tag, child.get("message") or ""
+        tag = child.tag
+        message = COLOUR.sub("", child.get("message") or "")
+        text = COLOUR.sub("", child.text or "")
         if tag == "failure":
-            return Case(FAILED, CALL, first_line(message), child.text or "")
+            return Case(FAILED, CALL, first_line(message), text)
         if tag == "error":
             if not element.get("classname"):
-                said = E_LINE.findall(child.text or "")[:1]
+                lines = [e.strip() for e in E_LINE.findall(text)]
+                said = [e for e in lines if NAMED.match(e)][:1] or lines[:1] \
+                    or [line for line in text.splitlines() if line.strip()][-1:]
                 return Case(ERROR, COLLECTION, said[0].strip() if said
-                            else first_line(child.text), child.text or "")
+                            else "", text)
             phase, said = SETUP, message
             for which, head in PHASES:
                 if message.startswith(head):
@@ -98,13 +106,13 @@ def case_of(element):
                     said = message[len(head):]
                     if said.endswith('"'):
                         said = said[:-1]
-            return Case(ERROR, phase, first_line(said), child.text or "")
+            return Case(ERROR, phase, first_line(said), text)
         if tag == "skipped":
             if child.get("type") == "pytest.xfail":
                 return Case(XFAIL, CALL, first_line(message), "")
             phase = CALL if element.get("classname") else COLLECTION
             return Case(SKIPPED, phase, first_line(message)
-                        or first_line(child.text), child.text or "")
+                        or first_line(text), text)
     return Case(PASSED, CALL, "", "")
 
 
