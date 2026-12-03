@@ -292,8 +292,10 @@ steps rather than about whichever model is current this quarter. which id a
 tier resolves to lives in the environment; `providers.md` has the mapping. a
 step that says nothing gets whatever the flow's provider is configured with,
 which is the normal case. `tiers:` at the top of the flow gives a tier to a
-role at every step it runs, under a step's own `model`, and `--model-for` on
-the run is over both (`providers.md`, "a model per role").
+role at every step it runs, under a step's own `model`, and `--tier-for` or
+`--model-for` on the run is over both (`providers.md`, "a model per role").
+`python run.py show <flow> --resolved` prints who would serve each call and
+what it would ask, at $0 (`providers.md`, "connectors").
 
 `agentweft/providers/tiers.yaml` is the tier table the next vocabulary moves
 to: four tiers, `light`, `standard`, `strong` and `frontier`, cheapest first,

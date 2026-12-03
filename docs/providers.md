@@ -275,10 +275,45 @@ list (the first serves, the rest stand by):
 the most specific rule wins, in this order: the flow and the role, the flow
 and the tier, the flow's default, the role, the tier, the default. a rule
 naming a connector your file and the built-ins lack, or one name twice, is
-refused. a run reads only `default` so far; the other rules are checked when
-the file is read. `select: default` names the connector a flow that names none runs on
-(the first, when it is a list); with none named such a flow runs as it always
-did, under `inherit` (below).
+refused. who serves a step, highest first: the run's `--connector-for
+role=<name>`, then `--connector <name>`, then your rules other than
+`default`, then a connector the step or the flow names, then your
+`select: default` (the first, when it is a list); with none of them such a
+step runs as it always did, under `inherit` (below). the calls the runner
+makes itself (the retro, a lead's consult) are served by the run's
+connector: `--connector`, the flow's, or your default.
+
+every call of a run is resolved ONCE, before the first call and at $0: the
+connector and the ones standing by, adapter, host and auth kind, tier, model
+id, effort and the effort a send-back raises it to, its rates in the price
+table (or `unpriced`) and how its cost is known, and where the connector, the tier and
+the effort came from. the whole table is checked first, and one refusal lists
+every call that fails: a connector no file declares, a tier its connector's
+ladder does not mark, an effort the rung's model does not take, a
+model or effort name in the environment of a connector step. a run with any
+call on a connector prints the table and writes it to
+`runs/<id>/selection.json` (`"v": 1`, each entry keyed by the step id
+`steps.jsonl` uses, with the digest of the connectors file); a run on no
+connector selects nothing and writes none. a resume keeps the run's
+`--connector` and `--connector-for`, and refuses a different one; a
+connectors file whose digest changed since the run started needs `--force`,
+as an edited flow does.
+
+    python run.py show code-review --resolved --connector claude-api --tier-for reviewer=strong
+
+prints the same table and starts nothing.
+
+when a step's connector fails for a reason that is the route's (an outage,
+a credential that no longer holds, a route error past the retries), the next
+connector standing by may take it, at the same tier: `takeover: never` does
+not move, `ask` asks a typed question (kind `takeover`, options `move`,
+`wait`, `stop`, one recommended: `move` when the model id is the same, `wait`
+when it is not), `auto` onto the same model id is observed for now (it says
+`would_move` and asks as `ask` does), and `auto` onto another model asks. a
+connector outside the step's set is never moved to, and a refusal, a blocked
+reply, a failed gate or a send-back never moves anything. the decision and
+its question are built (`runner/selection.py`); a run does not yet make the
+move at a step's start.
 
 a flow or `project.yml` that declares `connectors:` is refused at load: where
 a credential comes from and where it goes is yours to say, and `project.yml`
@@ -638,9 +673,10 @@ the run also wins over a `model` named inside a `provider:` block; a tier
 from the step or the flow does not, as above. a resumed run keeps the models it
 was started with and refuses a different `--model-for` or `--tier-for`. every step's line in
 `steps.jsonl` says what was asked for, where, and whether the provider could
-act on it (`docs/journal.md`). `python run.py step` takes `--model-for` and
-`--effort-for` the same way, so one step can be tried on another model or
-level without a copy of the flow.
+act on it (`docs/journal.md`). `python run.py step` takes `--model-for`,
+`--effort-for`, `--connector` and `--connector-for` the same way, so one step
+can be tried on another model, level or connector without a copy of the flow,
+and says on stderr which connector serves it and why.
 
 ## how hard the model thinks
 

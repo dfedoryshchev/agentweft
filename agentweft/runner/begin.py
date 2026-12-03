@@ -19,6 +19,7 @@ from . import prompts
 from . import commits
 from . import (asking, chain, fan, leftred, manifest, models, resume, router,
                ruling, warm)
+from . import selection
 from . import state
 from . import stops
 from . import summary
@@ -297,6 +298,26 @@ def begin(unrecorded):
         wrong = models.unknown(efforts, fm)
         if wrong:
             raise ValueError(wrong)
+        run_default, per = selection.flags(sys.argv)
+        wrong = models.unknown(per, fm)
+        if wrong:
+            raise ValueError(wrong)
+        was = selection.load(state.RUNS / pick_up) if pick_up else None
+        kept_flags = (was or {}).get("flags") or {}
+        kept_flags = (kept_flags.get("connector"),
+                      kept_flags.get("connector_for") or {})
+        if pick_up and (run_default or per) and \
+                (run_default, per) != kept_flags:
+            print(pick_up + " was started on the connectors it started with;"
+                  " a run carries on with them, so --connector and"
+                  " --connector-for are not taken on a resume")
+            return 1
+        if pick_up:
+            run_default, per = kept_flags
+        table, bad = selection.resolve(fm, chosen, efforts, run_default, per)
+        if bad:
+            raise ValueError("the run's connectors do not hold: "
+                             + "; ".join(bad))
     except ValueError as e:
         print(str(e))
         return 1
@@ -346,6 +367,14 @@ def begin(unrecorded):
             notes.append(("carried " + pick_up + " on over an edited flow",
                           ", ".join(edited) + " changed since " + pick_up
                           + " stopped, and --force was given."))
+        changed = selection.moved(was)
+        if changed and "--force" not in sys.argv:
+            print(changed + "; --force carries on anyway")
+            return 1
+        if changed:
+            notes.append(("carried " + pick_up + " on over an edited"
+                          " connectors file", changed + ", and --force was"
+                          " given."))
         broke = chain.verify(state.RUNS / pick_up).broken
         if broke and "--force" not in sys.argv:
             print(pick_up + "'s record does not hold: " + broke + ". what it"
@@ -381,6 +410,7 @@ def begin(unrecorded):
             for rel in restore_kept(state.RUNS / pick_up, started_in or named):
                 print(rel + " is put back as the run left it: " + pick_up
                       + " stopped while a sibling check had it rewritten")
+        selection.apply(fm, table)
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
                   chosen=chosen, efforts=efforts,
                   held=project.kept(state.RUNS / pick_up, started_in)
@@ -612,6 +642,11 @@ def begin(unrecorded):
         goal.save(folder, aim)
     models.save(folder, chosen)
     models.save(folder, efforts, models.EFFORT_FILE)
+    if selection.selects(table):
+        selection.save(folder, selection.document(table, flow, run_default,
+                                                  per))
+        print("selection (runs/" + run_id + "/" + selection.FILE + "):")
+        print("\n".join(selection.lines(table)))
     chain.wrote(folder)
     if found:
         record = found.carried(folder, run_id, order, shape,

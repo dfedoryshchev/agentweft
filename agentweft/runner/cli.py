@@ -92,6 +92,38 @@ def cmd_show():
     where = task.places(flow_path(name), spec)
     if where:
         print("  task: " + task.MARK + " in " + ", ".join(where))
+    if RESOLVED in sys.argv:
+        return show_resolved(spec)
+    return 0
+
+
+RESOLVED = "--resolved"
+
+
+def show_resolved(spec):
+    """-> the exit code of printing who would serve each call of a run of
+    `spec` with the flags given, and what it would ask; nothing is started
+    and nothing is called."""
+    from . import models, selection
+
+    try:
+        chosen = models.chosen(sys.argv)
+        efforts = models.efforts(sys.argv)
+        run_default, per = selection.flags(sys.argv)
+        wrong = models.unknown(chosen, spec) or \
+            models.unknown(efforts, spec) or models.unknown(per, spec)
+        if wrong:
+            raise ValueError(wrong)
+        table, bad = selection.resolve(spec, chosen, efforts, run_default,
+                                       per)
+    except ValueError as e:
+        print(str(e))
+        return 1
+    if bad:
+        print("the run's connectors do not hold: " + "; ".join(bad))
+        return 1
+    print("  resolved:")
+    print("\n".join("  " + line for line in selection.lines(table)))
     return 0
 
 
@@ -101,6 +133,7 @@ def cmd_help():
   python run.py <flow> [--force] [--resume [run-id]] [--flows <dir>]
                        [--workdir <dir>] [--worktree [commit]]
                        [--task "<text>" | --task-file <path>]
+                       [--connector <name>] [--connector-for <role>=<name>,...]
                        [--tier-for <role>=<tier>,...]
                        [--model-for <role>=<model>,...]
                        [--effort-for <role>=<level>,...]
@@ -110,14 +143,18 @@ def cmd_help():
                        [--on-stop keep|revert-tests] [--keep-warm]
                        [--target <branch>]
   python run.py list              what flows there are
-  python run.py show <flow>       what one promises
+  python run.py show <flow> [--resolved [flags]]   what one promises; with
+                                  --resolved, who serves each call and what
+                                  it asks, at $0
   python run.py spend            what the last runs cost
   python run.py provider         is each configured provider usable
   python run.py step <flow> <role-or-step> [--workdir <dir>]
+                       [--connector <name>] [--connector-for <role>=<name>,...]
                        [--tier-for <role>=<tier>,...]
                        [--model-for <role>=<model>,...]
                        [--effort-for <role>=<level>,...]
-                                  one step, nothing written down
+                                  one step, nothing written down; who
+                                  serves it is said on stderr
   python run.py workflow          the phase list, and where it stops
   python run.py vocab             flow words against phase words, counted
   python run.py verify <run-id>   does that run's record still hold
@@ -159,6 +196,10 @@ init      asks the connector a flow that names none runs on (written to
           it started with
 --task-file  the same, read from a UTF-8 file. for anything longer than a
           line
+--connector  the connector every call of this run is served by, over the
+          operator's rules and the flow's own. a resumed run keeps it
+--connector-for  the connector one role's steps are served by, over
+          --connector. a resumed run keeps it
 --tier-for  the tier one role asks for this run: light, standard, strong
           or frontier, read from its connector's map, over the step's and the
           flow's own. a resumed run keeps the ones it started with
@@ -218,7 +259,7 @@ def cmd_step():
     from agentweft.flow.spec import step_id, steps_named
     from agentweft.roles import resolver
 
-    from . import models, prompts
+    from . import models, prompts, selection
     from .config import config
     from .engine import Run, load_env
     from .handoff import Handoff
@@ -248,18 +289,29 @@ def cmd_step():
     try:
         chosen = models.chosen(sys.argv)
         efforts = models.efforts(sys.argv)
-        wrong = models.unknown(chosen, spec) or models.unknown(efforts, spec)
+        run_default, per = selection.flags(sys.argv)
+        wrong = models.unknown(chosen, spec) or \
+            models.unknown(efforts, spec) or models.unknown(per, spec)
         if wrong:
             raise ValueError(wrong)
+        table, bad = selection.resolve(spec, chosen, efforts, run_default,
+                                       per)
+        if bad:
+            raise ValueError("the run's connectors do not hold: "
+                             + "; ".join(bad))
     except ValueError as e:
         print(str(e))
         return 1
+    selection.apply(spec, table)
     by_role = resolver.resolve(spec.raw, prompts.flow_path(flow),
                                spec.promises.as_prompt())
     run = Run(flow, spec, by_role, task=asked, workdir=workdir,
               chosen=chosen, efforts=efforts)
     named = steps_named(spec.steps, name)
     step = step_id(named[0]) if named else name + ".md"
+    entry = [r for r in table if r["step"] == step]
+    if selection.selects(entry):
+        print("\n".join(selection.lines(entry)), file=sys.stderr)
     previous = ""
     if not os.isatty(0):
         previous = sys.stdin.read()
