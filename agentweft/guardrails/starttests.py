@@ -324,6 +324,15 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
         return Replay(Result(NAME, True, ok_line(after)))
     if green is None:
         green = {}
+    if "found" not in green and known is None and not any(
+            s in RED for s, _ in after.values()):
+        # with no baseline, telling a skip now from one at the start costs a
+        # run of every start test, and a skip alone never stops the run
+        return Replay(Result(NAME, True, ok_line(after) + "; skipped now, not"
+                             " read against the start (the run reads no"
+                             " baseline): " + ", ".join(sorted(
+                                 t for t, (s, _) in after.items()
+                                 if s == testread.SKIPPED))))
     if "found" not in green:
         before, why = known() if known else \
             tests_in(start, files, base, timeout, now=False)

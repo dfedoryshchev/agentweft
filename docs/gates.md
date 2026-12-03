@@ -450,7 +450,9 @@ a new check that can end a built, green run lands this way first, and is
 made to decide only once one run has read its would-stops and found them
 true. `red-test` and `red-first` never observe, and a flow that asks for it
 is refused before anything runs: the run's red proof is read off those two.
-`observe:` takes `true` or `false` and nothing else.
+`observe:` takes `true` or `false` and nothing else. a fail the machine
+caused (it could not start a process, twice) is not the gate's verdict and
+decides in either mode.
 
 ## what a gate reads of what a command printed
 
@@ -463,6 +465,39 @@ around it (`PY_COLORS=1`, `FORCE_COLOR=1`) taken out. only the gate's copy
 is made plain: the command still gets your environment, colour variables
 included, so a test that reads them, or asserts on its own colour codes,
 runs as it does in your shell.
+
+## a test that never ran: its fixture is not found
+
+a test that names a fixture pytest cannot find never ran: pytest raised its
+lookup error while it built the test's arguments, so nothing of the test and
+nothing of the product ran. every gate reads it one way: an error in setup
+AND pytest's own `fixture '<name>' not found` line, never the line alone (an
+assertion whose message says it failed in its call, and is red). a fixture
+that raised did run, and is read as a failure in the call is: the code it
+called failed. a fixture defined in a product file now and in no file of the
+start tree is a name the change adds, red as a missing import is. a fixture
+the run wrote into the conftest at the top of the place is tooling, not laid
+on the start checkout, so the test is missing it there: a fixture the run
+adds goes in a test file or a conftest.py under the tests.
+
+the reading lands observing: the verdict is not changed, and the gate's line
+carries `would: ["<test> never ran: fixture '<name>' not found (would read:
+could not run)"]`, listed on the head below `would stop the run, observed
+only`. once a run has read those lines true, it decides: the red-first gate
+and the red-test gate's run on the start commit then fail naming the
+fixture. in the place, before any product code, what the change adds is not
+written yet, so the red-test gate passes on its exit and says so: `red, exit
+1 (its fixture '<name>' is not found: red only if the change adds it)`.
+
+each gate keeps its own demand over the one reading:
+
+| outcome without the fix | red-first | red-test (start commit) | sibling proof, red at start |
+|---|---|---|---|
+| a failure in the call (assertion) | red | red (exit 1) | red |
+| a fixture not found | never ran (observed: red) | never ran (observed: red) | not red |
+| a fixture the product adds, not found | red, a missing name | red | not red |
+| a fixture that raised | red, on its error | red | not red (its phase is setup) |
+| a fixture laid on the start, test green | green | fails: passed before the patch | not red |
 
 ## the ten
 
@@ -708,9 +743,10 @@ that file and labelled by the rules above: a failure is red, or an error
 when it is one of the could-not-run errors the fix does not explain; a
 module that could not be collected gives every id in it the verdict a run of
 that id alone would give. pytest stops a whole run on a collection error, so
-when one is read, the ids it did not reach get one more batch. an id the
-file does not settle (not in it, skipped, an error in setup, not a python
-id, or a file that is missing or not xml) runs on its own, as without
+when one is read, the ids it did not reach get one more batch. an error in
+setup or teardown is read from the file too (below). an id the file does
+not settle (not in it, skipped, not a python id, or a file that is missing
+or not xml) runs on its own, as without
 `results`: a results file that cannot be read never reads as a pass.
 
 a test red without the fix, or supplied or carried in red, every case of
@@ -998,7 +1034,10 @@ records it as a `start-tests` line in `gates.md`:
   only when something came back red or skipped: a test red at the start is
   never blamed on the run. when nothing came back red and the run had not
   read which tests were green before, a test skipped now is observed only:
-  the line passes and lists it under `would stop the run, observed only`. every one red now on the same machine fault runs once more
+  the line passes and lists it under `would stop the run, observed only`;
+  with `baseline: off` that read would cost a run of every start test, so
+  the line passes naming the tests skipped now, not read against the start.
+  every one red now on the same machine fault runs once more
   (above); held, it is the gate's issue and asks no question. the stop's one
   decision in the handoff is raised by `the start-tests check, after <the
   step>`: the check asks it, not the step.

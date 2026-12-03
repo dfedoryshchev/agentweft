@@ -16,6 +16,10 @@ the console never decides an outcome of a run that wrote a results file. a
 test the place marks to fail that passes is a pass (junit writes it as one,
 and no decision turns on it); a strict one that passes is a failure, as
 pytest's exit says. a skipped test is kept as SKIPPED with its reason.
+
+a test whose fixture pytest cannot find (`fixture_missing`) never ran, and
+every gate reads that one way: an error in setup with pytest's own line
+naming the fixture. a fixture that raised ran, and reads as a failure.
 """
 import posixpath
 import re
@@ -39,8 +43,32 @@ NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
 COLOUR = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]")
 TALLY = re.compile(r"^=*\s*((?:\d+ \w+(?:, )?)+) in [\d.]+s\b")
 COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
+NOT_FOUND = re.compile(r"^E?\s*fixture '([^']+)' not found\s*$", re.M)
+# what a gate does with a test that never ran for a fixture pytest could not
+# find: until a run reads its would lines true, the verdict is not changed
+OBSERVE, ENFORCE = "observe", "enforce"
+SETUP_ERRORS = OBSERVE
 
 Case = namedtuple("Case", "state phase said text")
+
+
+def fixture_missing(case):
+    """-> the fixture pytest could not find for a test that never ran, ""
+    for any other outcome: an error in setup and pytest's own `fixture
+    '<name>' not found` line, never the line alone (an assertion may say
+    it)."""
+    if case is None or (case.state, case.phase) != (ERROR, SETUP):
+        return ""
+    m = NOT_FOUND.search(case.said or "") or NOT_FOUND.search(case.text or "")
+    return m.group(1) if m else ""
+
+
+def never_ran(test, fixture):
+    return test + " never ran: fixture '" + fixture + "' not found"
+
+
+def enforced():
+    return SETUP_ERRORS == ENFORCE
 
 
 def dotted(rel):

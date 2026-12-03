@@ -39,6 +39,10 @@ PIN_ROLES = ("planner", "architect", "ba")
 RESULTS = "{results}"
 FORMATS = ("junit",)
 SKIPPED = "skipped, not run"
+FIXTURE_ADDED = "fixture not found"
+FIXTURE_HOME = ("a fixture the run adds goes in a test file or a conftest.py"
+                " under the tests")
+COULD_NOT = " (would read: could not run)"
 
 
 def kind_of(output):
@@ -61,7 +65,8 @@ def red_on(kind, added=False):
     an exception the code raised."""
     if kind == "assertion":
         return "assertion"
-    if kind in MISSES or (kind == "AttributeError" and added):
+    if kind in MISSES or kind == FIXTURE_ADDED or (kind == "AttributeError"
+                                                    and added):
         return MISSING_NAME
     return "error" if kind else ""
 
@@ -266,6 +271,41 @@ def attribute_added(output, start, now):
         and named_anywhere(now, name) is True
 
 
+def fixtures_in(path):
+    """-> the names the python file at `path` defines fixtures by: each
+    function under a `fixture` decorator, or the `name=` that decorator
+    gives it. empty when it does not parse."""
+    try:
+        tree = ast.parse(Path(path).read_text(encoding="utf-8",
+                                              errors="replace"))
+    except (SyntaxError, ValueError, OSError):
+        return set()
+    out = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for d in node.decorator_list:
+            call = d if isinstance(d, ast.Call) else None
+            f = call.func if call else d
+            if (getattr(f, "attr", None) or getattr(f, "id", None)) \
+                    != "fixture":
+                continue
+            given = [k.value.value for k in (call.keywords if call else [])
+                     if k.arg == "name" and isinstance(k.value, ast.Constant)]
+            out.add(given[0] if given else node.name)
+    return out
+
+
+def fixture_added(name, there, start):
+    """whether a fixture `name` is defined in a product file of the run now
+    and in no python file of the start tree `there`: a test of a fixture
+    the change adds, which cannot be found without it."""
+    if not any(name in fixtures_in(start.root / rel)
+               for rel in start.product_now() if rel.endswith(".py")):
+        return False
+    return not any(name in fixtures_in(f) for f in py_files(there))
+
+
 def frames(output):
     """-> the file of each traceback frame of the first failure in `output`
     that shows any, outermost first."""
@@ -393,6 +433,7 @@ class RedFirstGate(Gate):
     printed = None
     held = ""
     held_before = ""
+    fixture_added = None
     # each "<test> skipped, not run" seen on this run of the gate (`batch`)
     would = None
 
@@ -408,6 +449,7 @@ class RedFirstGate(Gate):
 
     def proves(self, text):
         self.printed, self.held, self.held_before = {}, "", ""
+        self.fixture_added = None
         if not (text or "").strip():
             return self.fail("the step answered nothing")
         cmd = self.opts.get("command")
@@ -444,6 +486,8 @@ class RedFirstGate(Gate):
                 def adds(out):
                     return fix_adds(out, there, start.place)
 
+                self.fixture_added = lambda name: fixture_added(name, there,
+                                                                start)
                 before = self.side(cmd, ids, there, adds)
                 if unstarted_fault(before):
                     before.update(self.side(cmd, [
@@ -533,8 +577,9 @@ class RedFirstGate(Gate):
 
     def batch(self, cmd, ids, where, adds=None, skips=()):
         """-> ({id: (red | green | error, kind)} for the ids the results
-        file settles, whether a module of them failed to collect). an id
-        the file does not name, or names as skipped or as an error in setup,
+        file settles, whether a module of them failed to collect). an error
+        in setup or teardown is read as a failure is, a fixture not found as
+        `unran` reads it. an id the file does not name, or names as skipped,
         is left out; one of `skips` (the ids red without the fix) every case
         of which it names as skipped is also added to `would`."""
         if not ids:
@@ -553,15 +598,17 @@ class RedFirstGate(Gate):
                 said[i] = self.could_not_run(broken.text, adds, True, where) \
                     or ("error", "a collection error")
                 stopped = True
-            elif ran and all(c.state in (testread.PASSED, testread.FAILED)
+            elif ran and all(c.state in (testread.PASSED,) + testread.RED
                              for c in ran):
-                failed = [c for c in ran if c.state == testread.FAILED]
+                failed = [c for c in ran if c.state in testread.RED]
                 if not failed:
                     said[i] = ("green", "")
                 else:
                     text = output_of(failed[0])
-                    said[i] = self.could_not_run(text, adds, False, where) or (
-                        "red", kind_of(text))
+                    said[i] = self.unran(i, testread.fixture_missing(
+                        failed[0]), text, adds) or self.could_not_run(
+                            text, adds, False, where) or ("red",
+                                                          kind_of(text))
                     self.keep(i, text)
             elif ran and i in skips and self.would is not None \
                     and all(c.state in (testread.XFAIL, testread.SKIPPED)
@@ -571,6 +618,22 @@ class RedFirstGate(Gate):
                 # top-level conftest, which no writes kind holds)
                 self.would.append(i + " " + SKIPPED)
         return said, stopped
+
+    def unran(self, test, fixture, output, adds):
+        """-> (red | error, kind) for a test without the fix whose fixture
+        pytest could not find, None for every other test (and on the side
+        with the fix, where `adds` is None). a fixture a product file adds
+        is a missing name; else, enforced, the test never ran; observed,
+        the reading is as it was and `would` says it never ran."""
+        if not fixture or adds is None:
+            return None
+        if self.fixture_added is not None and self.fixture_added(fixture):
+            return "red", FIXTURE_ADDED
+        if testread.enforced():
+            return "error", "fixture '" + fixture + "' not found"
+        if self.would is not None:
+            self.would.append(testread.never_ran(test, fixture) + COULD_NOT)
+        return None
 
     def keep(self, test, output):
         if self.printed is not None:
@@ -602,11 +665,14 @@ class RedFirstGate(Gate):
             return "green", ""
         output = r.stdout + "\n" + r.stderr
         self.keep(test, output)
-        said = self.could_not_run(output, adds, r.returncode == 2, where)
+        expect = int(self.opts.get("expect", 1))
+        said = self.unran(test, testread.fixture_missing(testread.read_exit(
+            r.returncode, output, test, expect)), output, adds) \
+            or self.could_not_run(output, adds, r.returncode == 2, where)
         if said:
             return said
         kind = kind_of(output)
-        if r.returncode == int(self.opts.get("expect", 1)):
+        if r.returncode == expect:
             return "red", kind
         return "exit " + str(r.returncode), kind
 
@@ -658,6 +724,11 @@ class RedFirstGate(Gate):
                              + list(reversed(self.earlier)) if TEST in t)
                  if n]
         for t in record:
+            if t["before"] == "error" and t["kind"].startswith("fixture '"):
+                return self.done(False, t["test"] + " never ran without the"
+                                 " fix: " + t["kind"] + ", so it showed"
+                                 " nothing of the code. " + FIXTURE_HOME,
+                                 record)
             if t["before"] == "error":
                 return self.done(False, t["test"] + " errors without the fix ("
                                  + t["kind"] + "): it could not run, so it"

@@ -211,13 +211,15 @@ def observing(gate, r):
     """-> `r`, or, when `gate` runs observing and `r` failed, a pass that
     proves nothing (`skipped`, so no reader counts it as a check that held)
     whose `would` is the gate and what it said: the fail is recorded as what
-    would have stopped the run, and the step goes on as if it passed."""
-    if r.ok or not getattr(gate, "observe", False):
+    would have stopped the run, and the step goes on as if it passed. a
+    fault the machine raised starting a process (`host`) is not the gate's
+    verdict, and decides in either mode."""
+    if r.ok or r.host or not getattr(gate, "observe", False):
         return r
     said = r.detail or issue_of(r) or "it gave no reason"
     out = Result(r.gate, True, OBSERVED + said, unproven=r.unproven,
                  skipped=True, issue=r.issue)
-    out.seconds, out.began, out.host = r.seconds, r.began, r.host
+    out.seconds, out.began = r.seconds, r.began
     out.would = [r.gate + ": " + said]
     return out
 

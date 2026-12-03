@@ -3,7 +3,7 @@ import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import worktree
+from agentweft.guardrails import testread, worktree
 from agentweft.guardrails.snapshot import changed, test_ids
 
 from .base import Gate, captured, fresh_python, register
@@ -144,7 +144,7 @@ class RedTestGate(Gate):
     def checked(self, argv, place, want_red, said, ids=()):
         if want_red and self.product_moved():
             return self.on_start(argv, said, ids)
-        return self.judged(argv, place, want_red, said, {})
+        return self.judged(argv, place, want_red, said, {}, ids=ids)
 
     def added_in(self, named, place):
         """-> the ids of the tests the run added to, or changed in, a whole
@@ -209,7 +209,7 @@ class RedTestGate(Gate):
                 r = self.judged(argv, there, True, said,
                                 {"PYTHONPATH": os.pathsep.join(path)},
                                 lambda output: self.unloaded(
-                                    output, ids, there, changes))
+                                    output, ids, there, changes), ids)
         except ValueError as e:
             return self.broke("could not set out the start to run it on: "
                               + str(e))
@@ -256,7 +256,37 @@ class RedTestGate(Gate):
                 " adds"
         return "", why
 
-    def judged(self, argv, place, want_red, said, extra, unloaded=None):
+    def unran(self, r, read, there, on_start):
+        """-> `r`, a red pass, for tests none of which never ran for a
+        fixture pytest could not find (`read` is [(id, the fixture or "")]).
+        in the place, before the change is written, the pass says so: red
+        only if the change adds it. on the start commit a fixture a product
+        file adds is a missing name; any other, enforced, fails, and
+        observed is `would`."""
+        from .redfirst_gate import COULD_NOT, FIXTURE_HOME, fixture_added
+
+        missing = [(i, f) for i, f in read if f]
+        if not missing:
+            return r
+        if not on_start:
+            r.detail = r.detail + " (its fixture " + ", ".join(
+                "'" + f + "'" for _, f in missing) + " is not found: red only" \
+                " if the change adds it)"
+            return r
+        missing = [(i, f) for i, f in missing
+                   if not fixture_added(f, there, self.start)]
+        if not missing:
+            return r
+        if testread.enforced():
+            return self.fail("; ".join(testread.never_ran(i, f)
+                                       for i, f in missing)
+                             + ", so it showed nothing of the code. "
+                             + FIXTURE_HOME)
+        r.would = [testread.never_ran(i, f) + COULD_NOT for i, f in missing]
+        return r
+
+    def judged(self, argv, place, want_red, said, extra, unloaded=None,
+               ids=()):
         try:
             with fresh_python(dict(os.environ, **extra)) as env:
                 r = captured(argv, subprocess.run, cwd=str(place), env=env,
@@ -272,7 +302,13 @@ class RedTestGate(Gate):
         code = r.returncode
         want = int(self.opts.get("expect", 1)) if want_red else 0
         if code == want:
-            return self.ok(said + ", exit " + str(code))
+            out = self.ok(said + ", exit " + str(code))
+            if want_red:
+                return self.unran(out, [(i, testread.fixture_missing(
+                    testread.read_exit(code, r.stdout + "\n" + r.stderr, i,
+                                       want))) for i in ids], place,
+                    unloaded is not None)
+            return out
         if want_red and code == 0:
             return self.fail("the test passed before the patch")
         label, why = unloaded(r.stdout + "\n" + r.stderr) if unloaded \
