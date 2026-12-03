@@ -119,8 +119,9 @@ def check_ladders(data, table):
             bad.append(name + " reaches no model, so it maps no tier")
             continue
         if name not in connectors.BUILT_IN:
-            bad.append(name + " is not a built-in connector; one of yours is"
-                       " mapped in your connectors file")
+            bad.append(name + " is not a built-in connector; one of the"
+                       " operator's own is mapped in the operator's"
+                       " connectors file")
             continue
         entry = mapping(entry)
         models = mapping(entry.get("models"))

@@ -142,6 +142,10 @@ FLOW_ONLY = (
     Pair("flow.sacrifice", "",
          "what the run may cut, in order, when its budget plan does not fit. "
          "a phase has no budget plan to cut from."),
+    Pair("flow.presets", "",
+         "named cut points on the sacrifice list, each how many of its "
+         "entries it cuts. a phase has no list to cut, so it has no point "
+         "on one."),
     Pair("flow.police", "",
          "whether what a step did with its tools is read off its transcript "
          "after it answers, and the run stopped off task on a call outside "

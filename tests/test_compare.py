@@ -148,8 +148,11 @@ def test_the_sides_are_not_the_same_size():
     #
     # `red_proof` is one more, one way: a phase holds no proof that a test
     # was red before the code.
+    #
+    # `presets` is one more, one way: cut points on the sacrifice list, and a
+    # phase has no list to cut.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 55
+    assert len(compare.flow_only()) == 56
     assert len(compare.phase_only()) == 7
 
 
