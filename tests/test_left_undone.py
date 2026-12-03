@@ -137,14 +137,16 @@ RENAMED_NEG = NEG_TEST.replace("def test_neg(", "def test_neg_keeps_sign(")
 @pytest.mark.parametrize("where", ["test_sign.py", "test_calc.py"],
                          ids=["renamed in its own file",
                               "moved and renamed into another file"])
-def test_a_test_renamed_or_moved_with_its_body_is_not_lost(tmp_path, where):
+def test_a_test_renamed_or_moved_with_its_body_on_a_stopped_run_is_not_lost(
+        tmp_path, where):
     start = a_place(tmp_path)
     run = Run(start)
     write(tmp_path, "test_sign.py", NEG_TEST)
     assert undone.written(run, "worker.md")
     write(tmp_path, "test_sign.py")
     write(tmp_path, where, RENAMED_NEG)
-    assert undone.lost(run, runner.config("fix-with-test")) == []
+    assert undone.lost(run, runner.config("fix-with-test"),
+                       stopped=True) == []
 
 
 def test_a_test_whose_body_changed_where_it_went_is_still_read(tmp_path):

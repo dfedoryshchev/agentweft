@@ -12,10 +12,12 @@ its file as written laid over a checkout of the start commit holding the
 place as the run leaves it (`lost`). one that passes there tested something
 the run delivered (a duplicate merged into another test, a rename); one that
 does not, or cannot be run, is work the run dropped. a test a WRONG TEST
-line or a ruling on record names is not dropped: it went by a route. one
-whose function a test file of the tree holds word for word under another
-name or file is not dropped either, and is not run: it was renamed or moved,
-which a stopped run, its code unfinished, could not tell by running it.
+line or a ruling on record names is not dropped: it went by a route. on a
+run that stopped, one whose function a test module of the tree holds word
+for word, as a test pytest collects, under another name or file is not
+dropped either, and is not run: it was renamed or moved, which a stopped
+run, its code unfinished, could not tell by running it. a run that got
+through runs it.
 
 a step's own line makes the outcome `done in part` (`stops.PART`), the left
 items listed first on the head, and the exit `stops.EXIT_PART`. a lost test
@@ -79,17 +81,19 @@ def typed(produced, request):
     return out
 
 
-def lost(run, fm, timeout=120):
+def lost(run, fm, timeout=120, stopped=False):
     """-> [(test id, the step that wrote it, what it did now)] for each test
     a step that writes tests added, that the tree no longer holds, that no
     WRONG TEST line or ruling names, and that does not pass on the code as
-    the run leaves it."""
+    the run leaves it. a rename or a move (`moved`) is read only on a run
+    that `stopped`: on one that got through, running the test answers."""
     start = getattr(run, "start", None)
     held = getattr(run, "written_red", None) or {}
     if not held or start is None or not start.hashed:
         return []
     gone = [i for i in held if not there_now(start, i)
-            and not routed(run, i) and not moved(start, i, held[i])]
+            and not routed(run, i)
+            and not (stopped and moved(start, i, held[i]))]
     if not gone:
         return []
     cmd = redorder.test_command(fm)
@@ -148,17 +152,59 @@ def bodies(data, name=None):
     return out
 
 
+def skips(node):
+    """whether a module's or a class's own marks skip it: a `pytestmark`
+    or a decorator that names a skip."""
+    marks = list(getattr(node, "decorator_list", []))
+    marks += [st.value for st in getattr(node, "body", [])
+              if isinstance(st, ast.Assign) and any(
+                  getattr(t, "id", "") == "pytestmark" for t in st.targets)]
+    return any("skip" in ast.dump(m) for m in marks)
+
+
+def collected(data, rel):
+    """-> the ast dumps, as `bodies` gives them, of the tests pytest
+    collects in the file at `rel` holding `data`: a test module's top-level
+    tests and its collected classes' (`snapshot.collected`), none in a
+    module or class its own marks skip, none in a file that is no test
+    module (a helper, a conftest)."""
+    if not snapshot.TEST_MODULE.search(rel.rsplit("/", 1)[-1]):
+        return []
+    try:
+        tree = ast.parse(data)
+    except (SyntaxError, ValueError):
+        return []
+    if skips(tree):
+        return []
+    out = []
+
+    def walk(body):
+        for node in body:
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
+                    and node.name.startswith("test"):
+                out.append(ast.dump(ast.Module(
+                    body=[node.args] + node.body + node.decorator_list,
+                    type_ignores=[])))
+            elif isinstance(node, ast.ClassDef) and snapshot.collected(node) \
+                    and not skips(node):
+                walk(node.body)
+
+    walk(tree.body)
+    return out
+
+
 def moved(start, test, kept):
-    """whether the function of `test`, as its step wrote it (`kept`), is in
-    a test file of the tree now under another name or file, word for word:
-    a rename or a move, not a loss."""
+    """whether the function of `test`, as its step wrote it (`kept`), is a
+    test pytest collects in a test module of the tree now, under another
+    name or file, word for word: a rename or a move, not a loss."""
     name = test.partition("::")[2].split("::")[-1].split("[")[0]
     if not name:
         return False
     was = bodies(base64.b64decode(kept["bytes"]), name)
     if len(was) != 1:
         return False
-    return any(was[0] in bodies(data) for _, data in start.test_changes())
+    return any(was[0] in collected(data, start.from_place(rel))
+               for rel, data in start.test_changes())
 
 
 def as_left(start):
@@ -203,12 +249,12 @@ def items(run, fm):
     return out
 
 
-def observed(run, fm):
+def observed(run, fm, stopped=False):
     """-> the head's lines for each lost test (`lost`), which would end the
     run `done in part` and do not."""
     return [i + " - a test " + step + " wrote is gone from the tree and is "
             + did + " on the code as the run leaves it"
-            for i, step, did in lost(run, fm)]
+            for i, step, did in lost(run, fm, stopped=stopped)]
 
 
 def _flat(text):

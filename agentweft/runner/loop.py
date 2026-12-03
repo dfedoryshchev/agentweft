@@ -167,7 +167,7 @@ def go(leg):
             began = time.monotonic()
             for what, reader in (
                     ("the tests the run wrote and lost",
-                     lambda: undone.observed(run, fm)),
+                     lambda: undone.observed(run, fm, bool(stopped))),
                     ("the routed cases removed",
                      lambda: wouldpass.removed(run))):
                 found, why = observed_or_why(reader)

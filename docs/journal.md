@@ -161,9 +161,12 @@ a first go whose test could not be collected, replaced on the next go under
 another name or file, is lost too on a run that delivered all it was asked.
 one that passes tested something the run delivered (a duplicate merged into
 another test), one a `WRONG TEST` line or a ruling in decisions.md names
-went by a route, and one whose function a test file of the tree holds word for
-word under another name or in another file was renamed or moved; none is
-listed, and the last is not run. the tests each step added are carried
+went by a route, and, on a run that stopped, one whose function a test
+module of the tree holds word for word, as a test pytest collects (at its
+top level or in a collected class, with no skip of its module or class),
+under another name or in another file was renamed or moved; none is listed,
+and the last is not run. a run that got through runs it. a copy nested in a
+helper, in a helper file or a conftest is no copy. the tests each step added are carried
 over a resume with the rest of the run's state.
 
 a case a reviewer sent for (`WOULD PASS`) is kept with each go of the step it
