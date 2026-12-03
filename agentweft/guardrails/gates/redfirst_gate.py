@@ -3,10 +3,9 @@ import os
 import re
 import subprocess
 import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from agentweft.guardrails import hostfault, worktree
+from agentweft.guardrails import hostfault, testread, worktree
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
 
 from .base import Gate, captured, fresh_python, register
@@ -330,59 +329,10 @@ def product_raised(output, where):
     return rel is not None and not (is_test(rel) or is_tooling(rel))
 
 
-def junit_cases(path):
-    """-> [(classname, name, outcome, text)] from a junit xml file, outcome
-    one of passed / failure / error / skipped; None when the file is not
-    there or does not parse."""
-    try:
-        root = ET.parse(str(path)).getroot()
-    except (OSError, ET.ParseError):
-        return None
-    out = []
-    for case in root.iter("testcase"):
-        outcome, text = "passed", ""
-        for child in case:
-            if child.tag in ("failure", "error", "skipped"):
-                outcome = child.tag
-                text = child.text or ""
-                if child.tag == "failure":
-                    text = "E   " + (child.get("message") or "") + "\n" + text
-                break
-        out.append((case.get("classname") or "", case.get("name") or "",
-                    outcome, text))
-    return out
-
-
-def junit_address(test):
-    """-> (module, classname, name) a pytest id reads as in junit: name ""
-    for an id that is a whole file. None for an id that is not a python
-    file."""
-    parts = test.replace("\\", "/").split("::")
-    if not parts[0].endswith(".py"):
-        return None
-    module = parts[0][:-3].replace("/", ".")
-    if len(parts) == 1:
-        return module, module, ""
-    return module, ".".join([module] + parts[1:-1]), parts[-1]
-
-
-def junit_matches(test, cases):
-    """-> the cases of `cases` that ran `test`, and the collection error of
-    its module, None for none."""
-    address = junit_address(test)
-    if address is None:
-        return [], None
-    module, cls, name = address
-    ran, broken = [], None
-    for c in cases:
-        if c[0] == "" and c[1] == module:
-            broken = c
-        elif not name and (c[0] == cls or c[0].startswith(cls + ".")):
-            ran.append(c)
-        elif name and c[0] == cls and (c[1] == name
-                                        or c[1].startswith(name + "[")):
-            ran.append(c)
-    return ran, broken
+def output_of(case):
+    """-> the text a failure or error in the results file gives the readers
+    of a console: its message as the first `E` line, then its traceback."""
+    return "E   " + case.said + "\n" + case.text
 
 
 @register
@@ -593,27 +543,29 @@ class RedFirstGate(Gate):
         with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
             path = Path(tmp) / "results.xml"
             r, _ = self.ran(cmd, ids, where, path, timeout)
-            cases = junit_cases(path) if r is not None else None
-        if not cases:
+            found = testread.read(path, ids) if r is not None else None
+        if not found:
             return {}, False
         said, stopped = {}, False
         for i in ids:
-            ran, broken = junit_matches(i, cases)
+            ran, broken = testread.of(found, i)
             if broken is not None and not ran:
-                said[i] = self.could_not_run(broken[3], adds, True, where) or (
-                    "error", "a collection error")
+                said[i] = self.could_not_run(broken.text, adds, True, where) \
+                    or ("error", "a collection error")
                 stopped = True
-            elif ran and all(c[2] in ("passed", "failure") for c in ran):
-                failed = [c for c in ran if c[2] == "failure"]
+            elif ran and all(c.state in (testread.PASSED, testread.FAILED)
+                             for c in ran):
+                failed = [c for c in ran if c.state == testread.FAILED]
                 if not failed:
                     said[i] = ("green", "")
                 else:
-                    text = failed[0][3]
+                    text = output_of(failed[0])
                     said[i] = self.could_not_run(text, adds, False, where) or (
                         "red", kind_of(text))
                     self.keep(i, text)
             elif ran and i in skips and self.would is not None \
-                    and all(c[2] == "skipped" for c in ran):
+                    and all(c.state in (testread.XFAIL, testread.SKIPPED)
+                            for c in ran):
                 # run alone, its exit 0 reads as the fix passing it, and a
                 # step can put the skip in the runner's own config (a
                 # top-level conftest, which no writes kind holds)

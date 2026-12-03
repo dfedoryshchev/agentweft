@@ -1,0 +1,212 @@
+"""what a test run says of each test, read from what pytest wrote.
+
+two readings and no third. `read` takes every outcome of a run that wrote a
+junit file from that file alone: its state from the element junit gives the
+case (a `failure`, an `error`, a `skipped` of type `pytest.xfail` or any
+other skip, else a pass), its phase from the same element (a failure is the
+call's; an error says setup or teardown in the message pytest writes for
+it; a case with no class is its module's collection), what it said from
+junit's message. each case is placed on the id pytest gave the test by one
+function (`place`), so a parameter id holding `::`, a space, ` - ` or a
+bracket is read whole. `read_exit` is the reading of a run of one test that
+wrote no results file: its state from the exit code, matched on the lines of
+the plain console that name that id and no other.
+
+the console never decides an outcome of a run that wrote a results file. a
+test the place marks to fail that passes is a pass (junit writes it as one,
+and no decision turns on it); a strict one that passes is a failure, as
+pytest's exit says. a skipped test is kept as SKIPPED with its reason.
+"""
+import posixpath
+import re
+import xml.etree.ElementTree as ET
+from collections import namedtuple
+
+PASSED, FAILED, ERROR, XFAIL, SKIPPED = ("PASSED", "FAILED", "ERROR",
+                                         "XFAIL", "SKIPPED")
+RED = (FAILED, ERROR)
+CALL, SETUP, TEARDOWN, COLLECTION = "call", "setup", "teardown", "collection"
+READ_FROM = "results: junit alone, state and phase by its elements"
+# the words pytest's junit writer puts before an error's reason, the one
+# place a phase rides inside a field of the file
+PHASES = ((SETUP, 'failed on setup with "'), (TEARDOWN,
+                                              'failed on teardown with "'))
+TEARDOWN_HEADER = re.compile(r"^_+ ERROR at teardown of .+ _+$", re.M)
+E_LINE = re.compile(r"^E\s+(.+)$", re.M)
+
+Case = namedtuple("Case", "state phase said text")
+
+
+def dotted(rel):
+    """-> the module a test file at `rel`, a path from the place, is named
+    by in junit, as pytest names it."""
+    rel = posixpath.normpath(rel.replace("\\", "/"))
+    return re.sub(r"\.py$", "", rel.replace("/", "."))
+
+
+def modules(files):
+    """-> {junit module name: file} for the python files `files` (ids or
+    files from the place) name."""
+    mods = {}
+    for f in files:
+        rel = posixpath.normpath(f.partition("::")[0].replace("\\", "/"))
+        if rel.endswith(".py"):
+            mods[dotted(rel)] = rel
+    return mods
+
+
+def place(classname, name, files):
+    """-> the id pytest gave the case junit names by `classname` and
+    `name`, for a run of `files`: on the file whose module the classname
+    names (the longest when one is inside another), its classes after it,
+    then the name whole; a case with no class (a collection error or skip)
+    on its module's file. a case on no file named keeps its junit names,
+    which no id reads as."""
+    mods = modules(files)
+    if not classname:
+        return mods.get(name, name)
+    mod = next((m for m in sorted(mods, key=len, reverse=True)
+                if classname == m or classname.startswith(m + ".")), None)
+    if mod is None:
+        return classname + "::" + name
+    return "::".join([mods[mod]] + [c for c in classname[len(mod) + 1:]
+                                     .split(".") if c] + [name])
+
+
+def first_line(text):
+    lines = (text or "").strip().splitlines()
+    return lines[0].strip() if lines else ""
+
+
+def case_of(element):
+    """-> the Case one junit `testcase` element reads as. the first child
+    that decides is read: a failed subtest writes two failures on one
+    case."""
+    for child in element:
+        tag, message = child.tag, child.get("message") or ""
+        if tag == "failure":
+            return Case(FAILED, CALL, first_line(message), child.text or "")
+        if tag == "error":
+            if not element.get("classname"):
+                said = E_LINE.findall(child.text or "")[:1]
+                return Case(ERROR, COLLECTION, said[0].strip() if said
+                            else first_line(child.text), child.text or "")
+            phase, said = SETUP, message
+            for which, head in PHASES:
+                if message.startswith(head):
+                    phase = which
+                    said = message[len(head):]
+                    if said.endswith('"'):
+                        said = said[:-1]
+            return Case(ERROR, phase, first_line(said), child.text or "")
+        if tag == "skipped":
+            if child.get("type") == "pytest.xfail":
+                return Case(XFAIL, CALL, first_line(message), "")
+            phase = CALL if element.get("classname") else COLLECTION
+            return Case(SKIPPED, phase, first_line(message)
+                        or first_line(child.text), child.text or "")
+    return Case(PASSED, CALL, "", "")
+
+
+def read(path, files):
+    """-> {id: Case} from the junit file at `path` of a run of `files`, or
+    None when it is not there or does not parse. two cases of one id (a
+    failure, then an error in teardown) read as the first red one."""
+    try:
+        root = ET.parse(str(path)).getroot()
+    except (OSError, ET.ParseError):
+        return None
+    out = {}
+    for element in root.iter("testcase"):
+        test = place(element.get("classname") or "",
+                     element.get("name") or "", files)
+        case = case_of(element)
+        if test in out and out[test].state in RED:
+            continue
+        out[test] = case
+    return out
+
+
+def of(found, test):
+    """-> ([the Case of each id of `found` that ran `test`: the id, a
+    parameter of it, or every test of a file], the collection error of its
+    file or None)."""
+    test = posixpath.normpath(test.partition("::")[0].replace("\\", "/")) \
+        + test[len(test.partition("::")[0]):]
+    rel = test.partition("::")[0]
+    bare = "::" in test and "[" not in test.rpartition("::")[2]
+    ran = [c for t, c in found.items() if t != rel and (
+        t == test or bare and t.startswith(test + "[")
+        or "::" not in test and t.startswith(test + "::"))]
+    broken = found.get(rel)
+    if broken is not None and (broken.state, broken.phase) != (ERROR,
+                                                               COLLECTION):
+        broken = None
+    return ran, broken
+
+
+def named(line, test):
+    """-> what a console line after its state word says of `test` when it
+    names it ("" for nothing): the id whole, then nothing or its ` - `
+    message, a parameter of it, or a test of the file it names; None when
+    it names another test. where the message starts inside such a line is
+    read at the first ` - ` after a closed bracket or, with none, after the
+    test's own name: an id that holds ` - ` itself may give a short one."""
+    head = test
+    if "::" not in test and line.startswith(test + "::") or (
+            line.startswith(test + "[")
+            and "[" not in test.rpartition("::")[2]):
+        rest = line[len(test):]
+        at = rest.find("] - ")
+        if "[" in rest and at != -1:
+            return rest[at + 4:].strip()
+        at = rest.find(" - ")
+        return rest[at + 3:].strip() if at != -1 and "[" not in rest else ""
+    if line == head:
+        return ""
+    if line.startswith(head + " - "):
+        return line[len(head) + 3:].strip()
+    return None
+
+
+def read_exit(returncode, console, test, expect=1):
+    """-> the Case of `test` from a run of it that wrote no results file, or
+    None when the run did not end as a test run does (an exit other than 0
+    and `expect`, with no line naming the test or its file). the state is
+    the exit's; on `expect`, a summary line `ERROR <id>` makes it an error
+    (setup, or teardown when pytest's header says so) unless a `FAILED <id>`
+    line says the call failed too, and an `ERROR <its file>` line is its
+    collection. a red run whose console names it nowhere is FAILED with no
+    phase: nothing says how."""
+    if returncode == 0:
+        return Case(PASSED, CALL, "", console or "")
+    failed = errored = collected = None
+    rel = test.partition("::")[0]
+    for line in (console or "").splitlines():
+        line = line.strip()
+        if line.startswith("FAILED ") and failed is None:
+            failed = named(line[7:], test)
+        elif line.startswith("ERROR "):
+            if errored is None and "::" in test:
+                errored = named(line[6:], test)
+            if collected is None:
+                collected = named(line[6:], rel)
+    if failed is not None:
+        return Case(FAILED, CALL, failed, console)
+    if errored is not None:
+        phase = TEARDOWN if TEARDOWN_HEADER.search(console) else SETUP
+        return Case(ERROR, phase, errored, console)
+    if collected is not None:
+        return Case(ERROR, COLLECTION, collected, console)
+    if returncode == expect:
+        return Case(FAILED, "", "", console or "")
+    return None
+
+
+def failed_in_call(returncode, console, test):
+    """whether a run of `test` with no results file reads as that test
+    failing in its call (exit 1, a `FAILED <id>` line): a missing fixture, a
+    broken import, or a run whose console names the test nowhere, is not."""
+    case = read_exit(returncode, console, test)
+    return returncode == 1 and case is not None and case.state == FAILED \
+        and case.phase == CALL

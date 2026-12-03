@@ -16,7 +16,7 @@ the outcome is cached under the runs root by what decides it: the start
 commit, a hash of the files that were loose at the start (the dirty-tree id,
 "" for a clean tree), the command that starts pytest, the python version, the
 lock files at the start and how the outcomes are read
-(`starttests.READ_FROM`), so a record read another way is never read again.
+(`testread.READ_FROM`), so a record read another way is never read again.
 a second run on the same commit reads the cache and runs nothing.
 
 a test red at the start is run again, alone, up to RETRIES times in the same
@@ -27,7 +27,7 @@ import json
 import sys
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import starttests, worktree
+from agentweft.guardrails import starttests, testread, worktree
 from agentweft.guardrails.snapshot import _sha
 
 FILE = "baseline.json"
@@ -72,7 +72,7 @@ def locks(start):
 def key_of(start, base):
     python = "%d.%d" % sys.version_info[:2]
     found = [start.start, dirty_id(start), list(base), python, locks(start),
-             starttests.READ_FROM]
+             testread.READ_FROM]
     return _sha(json.dumps(found, sort_keys=True).encode("utf-8"))[:24]
 
 
@@ -85,16 +85,15 @@ def cached(path):
 
 
 def run(start, files, base, timeout):
-    """-> ({id: state}, {id: what it said}, [flaky ids], whether they were
-    read from pytest's summary lines, "") of the start tests on the start
-    state, or (None, None, None, False, why)."""
+    """-> ({id: state}, {id: what it said}, [flaky ids], "") of the start
+    tests on the start state, or (None, None, None, why)."""
     try:
         with worktree.temporary(start.root, start.start) as tree:
             start.lay_out(tree, [])
             there = start.place_in(tree)
             found, why = starttests.run_tests(base, files, there, timeout)
             if found is None:
-                return None, None, None, False, why
+                return None, None, None, why
             flaky = []
             for test in sorted(t for t, (s, _) in found.items()
                                if s in starttests.RED and "::" in t):
@@ -105,12 +104,12 @@ def run(start, files, base, timeout):
                         flaky.append(test)
                         break
     except ValueError as e:
-        return None, None, None, False, "could not check out the start" \
-            " commit: " + str(e)
+        return None, None, None, "could not check out the start commit: " \
+            + str(e)
     states = dict((t, s) for t, (s, _) in found.items())
     said = dict((t, w or s.lower()) for t, (s, w) in found.items()
                 if s in starttests.RED)
-    return states, said, flaky, getattr(found, "summary", False), ""
+    return states, said, flaky, ""
 
 
 def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
@@ -130,7 +129,7 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
     if found is not None:
         found["from"] = "cache"
         return found, ""
-    states, said, flaky, summary, why = run(start, files, base, timeout)
+    states, said, flaky, why = run(start, files, base, timeout)
     if states is None:
         return None, why
     record = {"key": key, "commit": start.start, "dirty": dirty_id(start),
@@ -139,8 +138,6 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
               "passed": sorted(t for t, s in states.items() if s == "PASSED"),
               "red": dict((t, w) for t, w in sorted(said.items())
                           if t not in flaky)}
-    if summary:
-        record["summary"] = True
     Path(root).mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(record, indent=1, sort_keys=True),
                     encoding="utf-8")
@@ -156,9 +153,9 @@ def save(record, folder):
 
 
 def outcomes(record):
-    """-> the Outcomes `starttests.run_tests` gives, a flaky test as FLAKY
+    """-> the outcomes `starttests.run_tests` gives, a flaky test as FLAKY
     so it is never read as green at the start."""
-    out = starttests.Outcomes(summary=bool(record.get("summary")))
+    out = {}
     for test, state in (record.get("tests") or {}).items():
         if test in (record.get("flaky") or []):
             out[test] = ("FLAKY", "")

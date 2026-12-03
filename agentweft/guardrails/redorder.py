@@ -34,10 +34,9 @@ a run picked up later has both.
 import json
 import os
 import posixpath
-import re
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import testedits, worktree
+from agentweft.guardrails import testedits, testread, worktree
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.snapshot import _git, _sha, is_test
 
@@ -46,15 +45,6 @@ from .gates.redtest_gate import named_test
 
 FILE = "red-proof.json"
 TEST_GATES = ("red-test", "red-first")
-TALLY = re.compile(r"\b(\d+) (failed|errors?)\b")
-
-
-def failed_only(output):
-    """whether pytest's tally says tests failed and none errored: a missing
-    fixture or a broken import is an error, not the bug failing."""
-    said = dict((kind.rstrip("s"), int(n)) for n, kind in
-                TALLY.findall(output or ""))
-    return said.get("failed", 0) > 0 and not said.get("error")
 
 
 def ordered(fm):
@@ -244,8 +234,15 @@ class Order(object):
                 r, _ = gate.ran(self.cmd, test, self.start.place_in(tree))
         except ValueError:
             return False
-        return r is not None and r.returncode == 1 and \
-            failed_only(r.stdout + "\n" + r.stderr)
+        if r is None:
+            return False
+        output = r.stdout + "\n" + r.stderr
+        tests = list(test) if isinstance(test, (list, tuple)) else [test]
+        cases = [testread.read_exit(r.returncode, output, t) for t in tests]
+        return any(testread.failed_in_call(r.returncode, output, t)
+                   for t in tests) and not any(
+                       c is not None and c.state == testread.ERROR
+                       for c in cases)
 
     def given(self):
         """-> ({path from the place: sha256}, where they came from) for the

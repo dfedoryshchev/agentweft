@@ -1291,7 +1291,7 @@ def red_reached(run, test, ats):
     "", {code line of `ats` it is not shown to reach: (`blind` and why |
     `unseen` | `missed`, "")}) or (None, why it is not red there that way,
     {}): one run of the test, read for each line apart."""
-    from agentweft.guardrails import reached, redorder, worktree
+    from agentweft.guardrails import reached, redorder, testread, worktree
     from agentweft.guardrails.gates import redfirst_gate as rf
     from agentweft.guardrails.snapshot import is_test, is_tooling
 
@@ -1324,7 +1324,7 @@ def red_reached(run, test, ats):
                       + why), {}
     if r.returncode == 0:
         return None, test + " passes on the code as the run found it", {}
-    if r.returncode != 1 or not redorder.failed_only(output):
+    if not testread.failed_in_call(r.returncode, output, test):
         return None, (test + " does not run to an outcome on the start"
                       " commit (exit " + str(r.returncode) + ")"), {}
     kind = rf.kind_of(output)
@@ -1506,12 +1506,10 @@ def green_now(run, test, timeout=120):
                 + why)
     states = [s[0] for k, s in found.items()
               if k == test or k.startswith(test + "[")]
-    read = " (" + starttests.SUMMARY_READ + ")" \
-        if getattr(found, "summary", False) else ""
     if not states:
-        return test + " is not there in the code as the run leaves it" + read
+        return test + " is not there in the code as the run leaves it"
     if any(s != "PASSED" for s in states):
-        return test + " does not pass on the code as the run leaves it" + read
+        return test + " does not pass on the code as the run leaves it"
     return ""
 
 

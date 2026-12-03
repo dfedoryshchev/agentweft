@@ -43,61 +43,31 @@ whose hashes are what they were at the start mean there is nothing to run.
 
 every run of tests here (`run_tests`, which the suite baseline, the finish
 check on a sibling test and the run of a reviewer's case use too) reads each
-test's outcome from the junit file pytest is told to write, through the
-reader the red-first gate uses (`redfirst_gate.junit_cases`), keyed by the
-id pytest gave the test: an id may hold a space, ` - `, brackets or letters
-the console cannot print. a test the place marks to fail that fails is
-XFAIL, read from the type junit gives its skip; one that passes is XPASS as
-its summary line says (junit writes it as a pass), else a plain pass. what a
-red test said is its line of pytest's summary, else the file's message.
-pytest is told to print no colour, whatever the shell asks for. a run that
-pytest ends with an exit other
-than 0 or 1, that writes a results file it cannot read, or that writes none
-and prints no summary, could not run. a pytest that writes no results file
-and prints its summary (its junit plugin turned off in the place) is read
-from its summary lines, as before, and the line says so.
+test's outcome from the junit file pytest is told to write, and from that
+file alone (`testread.read`), keyed by the id pytest gave the test: an id may
+hold a space, ` - `, brackets, `::` or letters the console cannot print.
+pytest is told to print no colour, whatever the shell asks for, and to run
+every test whatever `-x` or `--maxfail` the place's options say. a run that
+pytest ends with an exit other than 0 or 1, that writes a results file it
+cannot read, or that writes none, could not run; a place that turns its
+junit plugin off is named as the cause.
 """
 import os
-import posixpath
-import re
 import subprocess
 import tempfile
-import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import hostfault, worktree
+from agentweft.guardrails import hostfault, testread, worktree
 from agentweft.guardrails.gates.base import Result, captured, fresh_python
-from agentweft.guardrails.gates.redfirst_gate import E_LINE, junit_cases
 from agentweft.guardrails.snapshot import TEST_MODULE, _read, changed
 
 NAME = "start-tests"
-SUMMARY = re.compile(r"^=+ short test summary info =+$")
-LINE = re.compile(r"^(PASSED|FAILED|ERROR|XFAIL|XPASS) (\S+)(?: - (.*))?$")
-RED = ("FAILED", "ERROR")
+RED = testread.RED
 PYTEST = ["python", "-m", "pytest"]
 TIMEOUT = 300
-# the junit outcomes a test has; a skipped one did not run against the
-# product and is left out, as the summary reading left it. junit writes a
-# test the place marks to fail as skipped of its own type when it fails
-# (`marked_cases`), and as a plain pass when it passes, so that one is told
-# only by its summary line (`marked_in`), which a non-ascii id can defeat
-STATES = {"passed": "PASSED", "failure": "FAILED", "error": "ERROR"}
-MARKED = {"skipped": "XFAIL", "passed": "XPASS"}
-READ_FROM = "results: junit, marked to fail by its type"
-SUMMARY_READ = ("read from pytest's summary lines: the place's pytest takes no"
-                " results file")
-
-
-class Outcomes(dict):
-    """{test id or file: (PASSED | FAILED | ERROR, what it said)}; `summary`
-    is true when they were read from pytest's summary lines, not its results
-    file."""
-
-    summary = False
-
-    def __init__(self, found=(), summary=False):
-        dict.__init__(self, found)
-        self.summary = summary
+CONFIGS = ("pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini",
+           "setup.cfg")
+JUNIT_OFF = "no:junitxml"
 
 
 class Replay(object):
@@ -130,128 +100,11 @@ def base_of(cmd):
     return list(PYTEST)
 
 
-def outcomes(text):
-    """-> {test id or file: (PASSED | FAILED | ERROR | XFAIL | XPASS, what it
-    said)} read from pytest's `-rA` short summary: the reading for a pytest
-    that writes no results file. an id holding a space is not read, and one
-    holding ` - ` is read short."""
-    out = {}
-    seen = False
-    for line in (text or "").splitlines():
-        if SUMMARY.match(line.strip()):
-            seen = True
-            continue
-        if not seen:
-            continue
-        m = LINE.match(line.strip())
-        if m:
-            out[m.group(2)] = (m.group(1), (m.group(3) or "").strip())
-    return out
-
-
-def said_in(text, state, test):
-    """-> what the `-rA` summary line of `test`, red as `state`, says after
-    the id, "" when no line names it or it says nothing."""
-    head = state + " " + test
-    seen = False
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if SUMMARY.match(line):
-            seen = True
-        elif seen and line.startswith(head + " - "):
-            return line[len(head) + 3:].strip()
-    return ""
-
-
-def marked_in(text, state, test):
-    """whether the `-rA` summary in `text` names `test` as `state` (XFAIL or
-    XPASS), a test the place marks to fail."""
-    head = state + " " + test
-    seen = False
-    for line in (text or "").splitlines():
-        line = line.strip()
-        if SUMMARY.match(line):
-            seen = True
-        elif seen and (line == head or line.startswith(head + " - ")):
-            return True
-    return False
-
-
-def dotted(rel):
-    """-> the module a test file at `rel`, a path from the place, is named
-    by in junit, as pytest names it."""
-    rel = posixpath.normpath(rel.replace("\\", "/"))
-    return re.sub(r"\.py$", "", rel.replace("/", "."))
-
-
-def marked_cases(path):
-    """-> {(classname, name)} of each case the junit file at `path` writes
-    as a test the place marks to fail that failed (skipped, of type
-    `pytest.xfail`); empty when it does not parse."""
-    try:
-        root = ET.parse(str(path)).getroot()
-    except (OSError, ET.ParseError):
-        return set()
-    return set((case.get("classname") or "", case.get("name") or "")
-               for case in root.iter("testcase")
-               for child in case if child.tag == "skipped"
-               and child.get("type") == "pytest.xfail")
-
-
-def read_results(cases, files, printed="", xfailed=()):
-    """-> {test id or file: (state, what it said)} from `cases`
-    (`junit_cases`) of a run of `files`, ids or files from the place: a case
-    is placed on the file whose module its classname names (the longest
-    when one is inside another), its classes after it; a collection error
-    on its file. a test the place marks to fail is XFAIL when its case is in
-    `xfailed` (`marked_cases`) or its summary line in `printed` says so, and
-    XPASS when its summary line says so; another skipped test is left out. a
-    red test said its summary line in `printed`, else the first `E` line of
-    the file's text. two cases of one id (a failure, then
-    an error in teardown) read as the red one. a case on no file named is
-    kept by its junit names, which no id reads as."""
-    mods = {}
-    for f in files:
-        rel = posixpath.normpath(f.partition("::")[0].replace("\\", "/"))
-        if rel.endswith(".py"):
-            mods[dotted(rel)] = rel
-    by_length = sorted(mods, key=len, reverse=True)
-    out = {}
-    for classname, name, outcome, text in cases:
-        if outcome not in STATES and outcome not in MARKED:
-            continue
-        if not classname:
-            test = mods.get(name, name)
-        else:
-            mod = next((m for m in by_length if classname == m
-                        or classname.startswith(m + ".")), None)
-            if mod is None:
-                test = classname + "::" + name
-            else:
-                test = "::".join([mods[mod]] + [
-                    c for c in classname[len(mod) + 1:].split(".") if c]
-                    + [name])
-        state = STATES.get(outcome)
-        if outcome == "skipped" and (classname, name) in xfailed or \
-                outcome in MARKED and marked_in(printed, MARKED[outcome],
-                                                test):
-            state = MARKED[outcome]
-        if state is None or test in out and out[test][0] in RED:
-            continue
-        said = ""
-        if state in RED:
-            said = said_in(printed, state, test)
-            if not said:
-                first = E_LINE.findall(text or "")[:1]
-                said = first[0].strip() if first else ""
-        out[test] = (state, said)
-    return out
-
-
 def pytest_ran(base, extra, files, there, timeout):
     """-> (the finished pytest run of `files` in `there`, "") with the
-    runner's options and `extra`, or (None, why it could not start)."""
-    argv = list(base) + ["-q", "-rA", "--tb=short", "--color=no",
+    runner's options and `extra`, or (None, why it could not start). the
+    runner's options come after the place's, so they win."""
+    argv = list(base) + ["-q", "--tb=short", "--color=no", "--maxfail=0",
                          "-p", "no:cacheprovider",
                          "--continue-on-collection-errors", "--rootdir",
                          str(there)] + list(extra) + list(files)
@@ -278,15 +131,28 @@ def exited(r, why=""):
     return "pytest exited " + str(r.returncode) + why + ": " + tail[0][:200]
 
 
+def junit_off(there):
+    """-> the words naming a place's own options as what turned its junit
+    plugin off, "" when none of them does."""
+    said = [os.environ.get("PYTEST_ADDOPTS") or ""]
+    for name in CONFIGS:
+        try:
+            said.append((Path(there) / name).read_text(encoding="utf-8",
+                                                       errors="replace"))
+        except OSError:
+            pass
+    if not any(JUNIT_OFF in s for s in said):
+        return ""
+    return ("; the place turns its junit plugin off (-p " + JUNIT_OFF
+            + "): take that out of its pytest options to run here")
+
+
 def run_tests(base, files, there, timeout):
-    """-> (Outcomes of each test id, "") for one pytest run of `files` in
-    `there`, read from the junit file it is told to write (`read_results`),
-    or (None, why it could not run): it could not start, it ended with an
-    exit other than 0 or 1, it wrote a results file that does not parse or
-    holds no test, or it wrote none and printed no summary. a run that wrote
-    no file and printed its summary is a pytest that takes no results file
-    (its junit plugin turned off in the place): read from its summary lines
-    (`outcomes`), said on its Outcomes."""
+    """-> ({test id or file: (state, what it said)}, "") for one pytest run
+    of `files` in `there`, read from the junit file it is told to write
+    (`testread.read`), or (None, why it could not run): it could not start,
+    it ended with an exit other than 0 or 1, or it wrote a results file that
+    does not parse, one that holds no test, or none."""
     with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
         path = Path(tmp) / "results.xml"
         r, why = pytest_ran(base, ["--junitxml=" + str(path)], files, there,
@@ -294,21 +160,18 @@ def run_tests(base, files, there, timeout):
         if r is None:
             return None, why
         written = path.is_file()
-        cases = junit_cases(path) if written else None
-        xfailed = marked_cases(path) if written else set()
+        found = testread.read(path, files) if written else None
     # pytest exits 4 on a test id whose file does not load: that file's
     # error is an outcome, the run is not a usage error
-    unloaded = any(not c[0] and c[2] == "error" for c in cases or ())
+    unloaded = any(c.state == testread.ERROR and c.phase == testread.COLLECTION
+                   for c in (found or {}).values())
     if r.returncode not in (0, 1) and not unloaded:
         return None, exited(r)
-    if cases:
-        return Outcomes(read_results(cases, files, r.stdout, xfailed)), ""
+    if found:
+        return dict((t, (c.state, c.said)) for t, c in found.items()), ""
     if written:
         return None, exited(r, " and its results file could not be read")
-    found = outcomes(r.stdout)
-    if not found:
-        return None, exited(r, " and left no results file")
-    return Outcomes(found, summary=True), ""
+    return None, exited(r, " and left no results file") + junit_off(there)
 
 
 def lay_out_now(start, tree, as_left=()):
@@ -401,15 +264,24 @@ def gone_red(after, before):
         state, said = after.get(test, (None, ""))
         if state in RED:
             out.append((test, said or state.lower()))
+        elif state == testread.SKIPPED:
+            out.append((test, skipped(said)))
         elif state is None:
             whole = after.get(test.split("::")[0], (None, ""))
             if whole[0] == "ERROR":
                 out.append((test, "its file no longer collects: "
                             + (whole[1] or "an error")))
+            elif whole[0] == testread.SKIPPED:
+                out.append((test, skipped(whole[1])))
             else:
                 out.append((test, "it did not run against the product as it"
                             " is now"))
     return out
+
+
+def skipped(reason):
+    return ("it is skipped against the product as it is now"
+            + (": " + reason if reason else ""))
 
 
 def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
@@ -443,8 +315,10 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
     if after is None:
         return Replay(Result(NAME, False, why,
                              issue="could not run the start tests: " + why))
-    if not any(s in RED for s, _ in after.values()) and \
-            all(t in after for t in (green or {}).get("passed", [])):
+    if not any(s in RED or s == testread.SKIPPED
+               for s, _ in after.values()) and \
+            all(after.get(t, (testread.SKIPPED,))[0] != testread.SKIPPED
+                for t in (green or {}).get("passed", [])):
         return Replay(Result(NAME, True, ok_line(after)))
     if green is None:
         green = {}
@@ -488,14 +362,9 @@ def ok_line(after):
             + " the run started with pass against the product as it is now")
     if red:
         line = line + "; " + str(red) + " red, as they were at the start"
-    if getattr(after, "summary", False):
-        line = line + "; " + SUMMARY_READ
     return line
 
 
 def said_of(red, after=None):
-    line = "; ".join(t + " was green when the run started and is red now: "
+    return "; ".join(t + " was green when the run started and is red now: "
                      + said for t, said in red)
-    if getattr(after, "summary", False):
-        line = line + "; " + SUMMARY_READ
-    return line

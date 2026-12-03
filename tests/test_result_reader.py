@@ -5,12 +5,11 @@ finish check on a sibling test, the run of a reviewer's case) reads each
 test's outcome from the junit file pytest writes, the file the red-first gate
 reads, keyed by the test's id as pytest names it. an id may hold a space,
 ` - `, brackets, classes, non-ascii letters, an escaped newline, or run past a
-thousand characters: each is read whole. what a red test said comes from its
-line of pytest's summary, else from the results file. a run that leaves no
-results file it can read, or that pytest ends with any exit but 0 or 1, could
-not run: never a pass and never a test that is not there. a pytest that takes
-no results file is read from its summary lines, as before, and the line says
-so.
+thousand characters: each is read whole. what a red test said comes from the
+results file's message. a run that leaves no results file it can read, or
+that pytest ends with any exit but 0 or 1, could not run: never a pass and
+never a test that is not there. a pytest that takes no results file could not
+run either, and the line names the option that turned it off.
 """
 import json
 import os
@@ -185,7 +184,8 @@ WANT = {
     FILE + "::test_caf" + chr(0xE9): "PASSED",
     FILE + "::test_fails_then_teardown": "FAILED",
     FILE + "::test_passes_then_teardown": "ERROR",
-    FILE + "::test_passes_unexpectedly": "XPASS",
+    FILE + "::test_passes_unexpectedly": "PASSED",
+    FILE + "::test_skipped": "SKIPPED",
     FILE + "::test_fails_as_marked": "XFAIL",
     FILE + "::test_marked_caf" + chr(0xE9): "XFAIL",
     FILE + "::test_marked_p[a - b]": "XFAIL",
@@ -263,7 +263,7 @@ def test_a_results_file_that_does_not_parse_could_not_run(tmp_path,
                                                           monkeypatch):
     there = a_folder(tmp_path, {
         "tests/test_green.py": "def test_ok():" + NL + "    assert True" + NL})
-    monkeypatch.setattr(starttests, "junit_cases", lambda path: None)
+    monkeypatch.setattr(starttests.testread, "read", lambda path, files: None)
     found, why = starttests.run_tests(starttests.base_of(None),
                                       ["tests/test_green.py"], there, 120)
     assert found is None
@@ -271,7 +271,7 @@ def test_a_results_file_that_does_not_parse_could_not_run(tmp_path,
                           " read")
 
 
-def test_a_pytest_that_takes_no_results_file_is_read_from_its_summary(
+def test_a_pytest_that_takes_no_results_file_could_not_run_and_says_why(
         tmp_path):
     there = a_folder(tmp_path, {
         "pytest.ini": "[pytest]" + NL + "addopts = -p no:junitxml" + NL,
@@ -280,12 +280,11 @@ def test_a_pytest_that_takes_no_results_file_is_read_from_its_summary(
                                 + "    assert 1 == 2" + NL)})
     found, why = starttests.run_tests(starttests.base_of(None),
                                       ["tests/test_green.py"], there, 120)
-    assert why == ""
-    assert found == {"tests/test_green.py::test_ok": ("PASSED", ""),
-                     "tests/test_green.py::test_no": ("FAILED",
-                                                      "assert 1 == 2")}
-    assert found.summary
-    assert starttests.ok_line(found).endswith(starttests.SUMMARY_READ)
+    assert found is None
+    assert why.startswith("pytest exited 1 and left no results file")
+    assert why.endswith("; the place turns its junit plugin off (-p"
+                        " no:junitxml): take that out of its pytest options"
+                        " to run here")
 
 
 def test_a_collection_error_is_read_on_its_file(tmp_path):
