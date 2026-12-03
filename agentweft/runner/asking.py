@@ -985,7 +985,7 @@ def marked(run, step, out, answered=()):
     fixing = set()
     for m in every:
         if adjacent_fix(run, out, m):
-            fixing.add(ruling.already_at(m, run.workdir, start)[0])
+            fixing.add(planned_at(m, run.workdir, start)[0])
     found = []
     for m in every:
         cited = ruling.mark_lines(m)
@@ -1015,11 +1015,12 @@ SIBLING = "SIBLING TEST"
 def adjacent_fix(run, out, mark):
     """whether `mark` is a spec line the code already breaks for a sibling
     path, to be fixed test-first rather than asked about: its quote is on
-    the code line it names (`ruling.already_at`), the plan carries a `fix:`
+    the code line it names, or on one line of that file (`planned_at`),
+    the plan carries a `fix:`
     behaviour for that spec line, and no sibling test has shown it is not
     broken there. each such mark is kept on `run.adjacent` until a test
     writer proves it."""
-    held = ruling.already_at(mark, run.workdir, getattr(run, "start", None))
+    held = planned_at(mark, run.workdir, getattr(run, "start", None))
     if held is None or not ruling.fix_planned(out.output, held[0]):
         return False
     if mark in (getattr(run, "not_broken", None) or ()):
@@ -1031,6 +1032,33 @@ def adjacent_fix(run, out, mark):
         adjacent[mark] = {"spec": held[0], "at": held[1], "test": None}
         keep_state(run)
     return True
+
+
+def planned_at(mark, workdir, start):
+    """-> (the spec line, the code line as the run found it) of a plan's
+    `already at` mark: the line it names when its quote is on it
+    (`ruling.already_at`), else the one line of that file as the run found
+    it that holds the quote, so a line counted over several files, past the
+    file's end or off by some lines, is placed. None for a quote on no line
+    or on more than one, a search in a test or spec file, every mark
+    `ruling.already_at` refuses at the line found, and any other form."""
+    from agentweft.guardrails.snapshot import is_test
+
+    held = ruling.already_at(mark, workdir, start)
+    m = ruling.ALREADY.match(mark or "")
+    if held or not m:
+        return held
+    rel = ruling.path_of(m.group(3))
+    if is_test(rel) or in_specs(rel, start):
+        return None
+    quote = ruling.flat(m.group(5))
+    at = [i for i, line in enumerate(
+        (ruling.as_found(workdir, rel, start) or "").split("\n"), 1)
+        if holds_quote(line, quote)]
+    if len(at) != 1:
+        return None
+    return ruling.already_at(mark[:m.start(4)] + str(at[0]) + mark[m.end(4):],
+                             workdir, start)
 
 
 STATE = ("adjacent", "not_broken", "assumed_led", "found", "consulted")

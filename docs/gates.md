@@ -104,7 +104,10 @@ a file, never off the question's words:
   wherever it sits on the page. a line saying what the spec leaves open (`spec
   leaves open: ...`, `spec open: ...`, as the planner is taught to say it
   on its own line) is no mark, with a cite or without. an `already
-  at` mark whose quote is on that code line, with its `fix:` behaviour, is
+  at` mark whose quote is on that code line, or, when it is not, on
+  exactly one line of that code file as the run found it (a line counted
+  over several files, past the file's end or a few lines off is held at
+  that one line), with its `fix:` behaviour, is
   fixed test-first instead, the recommendation deciding how; a plain
   `breaks` of that same spec line on the same page is the same breach on
   the new path and is fixed with it.

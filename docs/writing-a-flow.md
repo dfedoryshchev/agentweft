@@ -399,7 +399,11 @@ would change what is built and that the lead does not type as a SPLIT is
 decided and listed first. a `spec: breaks` mark parks the run with no
 question too, but one in the second form, `spec: breaks <file>:<line>,
 already at <code file>:<line> "<quote>"`, whose quote is on that code line
-as the run found it and whose plan carries a behaviour `fix: <file>:<line>
+as the run found it (or, when it is not, on exactly one line of that code
+file as the run found it, which is then the line held: a line counted over
+several files, past the file's end or a few lines off, is placed by its
+quote; a quote on no line or on several, or in a test or spec file, is
+not) and whose plan carries a behaviour `fix: <file>:<line>
 for <the sibling path>`: the code already breaks the line that way, so the
 run fixes that breach test-first rather than asking, the lead's
 recommendation deciding how, and a plain `spec: breaks` of the same spec
