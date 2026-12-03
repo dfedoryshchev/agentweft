@@ -1,5 +1,5 @@
-"""asked to (AGENTWEFT_KEEP_RESULTS=1), each run of tests a gate or the
-runner reads keeps its results file and
+"""unless told not to (AGENTWEFT_KEEP_RESULTS=0), each run of tests a gate
+or the runner reads keeps its results file and
 its plain console with the run, under `runs/<id>/results/`, named by its
 order, the reader and the side, so a later read of the run reads what the
 tool wrote and does not run it again. the console's first line says which
@@ -84,11 +84,26 @@ def run_flow(tmp_path, monkeypatch):
     return code, folder
 
 
-def test_a_run_not_asked_to_keeps_none(tmp_path, monkeypatch):
-    monkeypatch.delenv("AGENTWEFT_KEEP_RESULTS", raising=False)
+def test_a_run_told_not_to_keeps_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTWEFT_KEEP_RESULTS", "0")
     code, folder = run_flow(tmp_path, monkeypatch)
     assert code == stops.EXIT_OK
     assert not (folder / "results").exists()
+
+
+def test_a_run_keeps_its_test_runs_by_default(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGENTWEFT_KEEP_RESULTS", raising=False)
+    code, folder = run_flow(tmp_path, monkeypatch)
+    assert code == stops.EXIT_OK
+    assert "001-red-test-place.txt" in [
+        p.name for p in (folder / "results").iterdir()]
+
+
+def test_only_a_zero_turns_the_keeping_off(monkeypatch):
+    for value, kept in (("0", False), (" 0 ", False), ("1", True),
+                        ("", True), ("no", True)):
+        monkeypatch.setenv("AGENTWEFT_KEEP_RESULTS", value)
+        assert keeper().asked() is kept, value
 
 
 def test_a_run_keeps_each_test_run_it_read(tmp_path, monkeypatch):
@@ -122,6 +137,18 @@ def test_a_kept_file_is_capped_and_redacted(tmp_path, monkeypatch):
     assert KEY not in text
     assert len(text.encode("utf-8")) <= 2000 + 200
     assert testlog.CUT in text
+
+
+def test_a_kept_console_hides_a_url_password_and_a_bearer_token(tmp_path):
+    testlog = keeper()
+    k = testlog.Kept(tmp_path / "run")
+    k.keep("red-first", "without", "E  connect postgres://app:hunter2pw@db/x"
+           + NL + "E  Authorization: Bearer abcdefgh12345678" + NL)
+    text = (tmp_path / "run" / "results" / "001-red-first-without.txt") \
+        .read_text(encoding="utf-8")
+    assert "hunter2pw" not in text and "abcdefgh12345678" not in text
+    assert "postgres://app:<hidden>@db/x" in text
+    assert "Bearer <hidden>" in text
 
 
 def test_a_keep_that_cannot_write_changes_nothing(tmp_path):

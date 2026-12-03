@@ -473,7 +473,7 @@ is made plain: the command still gets your environment, colour variables
 included, so a test that reads them, or asserts on its own colour codes,
 runs as it does in your shell.
 
-with `AGENTWEFT_KEEP_RESULTS=1` in the runner's environment, each test run
+unless `AGENTWEFT_KEEP_RESULTS=0` is in the runner's environment, each test run
 the `red-test` and `red-first` gates and the start-tests check read is kept
 with the run, under `runs/<id>/results/`: its plain
 console as `<nnn>-<gate>-<side>.txt` and, when it wrote one, its junit file
@@ -485,8 +485,10 @@ ran under, as the suite baseline's record carries them under `shell`; a value
 `PYTEST_ADDOPTS` gives an option named for a password, a token, a key or a
 secret, and the password in a url, read `<hidden>`. each
 file is cut at about a megabyte and passes the same redaction as every line
-of the record; a file that cannot be written is skipped and changes no
-reading.
+of the record, and the password in a url and a `Bearer` token a test printed
+read `<hidden>` too; other secrets a test prints are kept as printed. a place's
+own `.env` cannot turn the keeping off. a file that cannot be written is
+skipped and changes no reading.
 
 ## a test that never ran: its fixture is not found
 

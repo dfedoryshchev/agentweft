@@ -10,7 +10,7 @@ pytest prints and skips, and the code page what a pipe holds (a secret an
 option there carries is hidden: `masked`). a kept file is
 cut at CAP bytes and passes the redaction every line of the record passes. a
 keep that cannot write is dropped: it never changes a reading. a run keeps
-them only when the operator asks (ASKED set to 1 in its environment).
+them unless the operator says not to (ASKED set to 0 in its environment).
 """
 import json
 import locale
@@ -29,12 +29,13 @@ ASKED = "AGENTWEFT_KEEP_RESULTS"
 SECRET = re.compile(r"pass|pwd|secret|token|key|auth|cred", re.I)
 USERINFO = re.compile(r"(\w+://[^/\s:@]*:)[^/\s@]*@")
 HIDDEN = "<hidden>"
+BEARER = re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
 
 
 def asked():
-    """whether the operator asked for the test runs to be kept: ASKED set
-    to 1 in the runner's environment."""
-    return os.environ.get(ASKED, "").strip() == "1"
+    """whether the test runs are kept: always, but with ASKED set to 0 in
+    the runner's environment."""
+    return os.environ.get(ASKED, "").strip() != "0"
 
 
 def masked(opts):
@@ -69,7 +70,8 @@ def shell():
 
 
 def capped(text):
-    data = redact.redact(text or "").encode("utf-8")
+    text = USERINFO.sub(r"\1" + HIDDEN + "@", redact.redact(text or ""))
+    data = BEARER.sub(r"\1" + HIDDEN, text).encode("utf-8")
     if len(data) <= CAP:
         return data
     return data[:CAP].decode("utf-8", errors="ignore").encode("utf-8") \
