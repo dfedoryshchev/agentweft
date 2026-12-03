@@ -310,7 +310,12 @@ model thinks").
 `sacrifice:` at the top of the flow is what a run gives up, in order, when
 its budget plan does not fit the cap: steps or roles, one per line, never one
 that guards the tests (`guardrails.md`, "what a flow gives up when it does
-not fit").
+not fit"). two more shapes are known and refused when the flow loads, because
+only measured runs can say what they cost in quality: an entry `{down:
+<role>, rungs: <n>, floor: <tier>}`, which would move a role down its
+connector's ladder instead of cutting it, and `presets: {<name>: <k>}` at the
+top, a named cut point at the list's first k entries. until a measured line
+backs them the list holds cuts only.
 
 `verbosity` on a step is how much it says back: `normal`, the same as saying
 nothing, or `terse`, which adds `fragments/terse.md` to the step's prompt and

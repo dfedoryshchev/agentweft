@@ -92,7 +92,7 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retries", "workers
          "efforts", "commits", "worktree", "sacrifice", "retro", "brief",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
-         "connectors", "consults", "red_proof")
+         "connectors", "consults", "red_proof", "presets")
 # `red_proof: own-step` lets a product step that carries its own red-first
 # gate start with no red proof held (`own_steps`)
 RED_PROOF, OWN_STEP = "red_proof", "own-step"
@@ -364,14 +364,72 @@ def guards(step):
     return ""
 
 
+# a `{down: <role>, rungs: <n>, floor: <mark>}` entry moves a role down its
+# connector's ladder instead of cutting it; `presets:` names cut points on the
+# list. only measured cells can rank a move down against a cut, so both are
+# refused until such a line exists
+DOWN_KEYS = ("down", "rungs", "floor")
+MARKS = ("light", "standard", "strong", "frontier")
+DOWN_WAITS = (" moves a role down its ladder, and no measured line backs a"
+              " move down yet: until one does, the list holds cuts only")
+PRESETS_WAIT = ("presets: no preset is offered until each entry it cuts has"
+                " a measured line behind it")
+
+
+def check_down(entry, names):
+    at = "sacrifice: {down: " + str(entry.get("down")) + "}"
+    role = entry.get("down")
+    bad = []
+    if not isinstance(role, str) or not role:
+        bad.append(at + " names no role")
+    elif role not in names:
+        bad.append(at + ": no step or role called " + role + meant(role, names))
+    for key in entry:
+        if key not in DOWN_KEYS:
+            bad.append(at + ": " + str(key) + " is not a key of a down entry;"
+                       " there is: " + ", ".join(DOWN_KEYS))
+    rungs = entry.get("rungs", 1)
+    if not isinstance(rungs, int) or isinstance(rungs, bool) or rungs < 1:
+        bad.append(at + ": rungs should be a whole number, 1 or more")
+    if "floor" in entry and entry["floor"] not in MARKS:
+        bad.append(at + ": floor should be one of " + ", ".join(MARKS))
+    return bad or [at + DOWN_WAITS]
+
+
+def check_presets(raw, said):
+    presets = raw.get("presets")
+    if presets is None:
+        return []
+    if not isinstance(presets, dict):
+        return ["presets should be a mapping of name to how many entries of"
+                " the sacrifice list it cuts"]
+    if not isinstance(said, list) or not said:
+        return ["presets name cut points on the sacrifice list, and this flow"
+                " has none"]
+    bad = []
+    for name, k in presets.items():
+        if not isinstance(name, str) or not name:
+            bad.append("presets: a preset needs a name")
+        elif not isinstance(k, int) or isinstance(k, bool):
+            bad.append("presets: " + name + " should cut a whole number of"
+                       " entries")
+        elif k < 1:
+            bad.append("presets: " + name + " should cut 1 or more")
+        elif k > len(said):
+            bad.append("presets: " + name + " cuts " + str(k) + " entries and"
+                       " the sacrifice list has " + str(len(said)))
+    return bad or [PRESETS_WAIT]
+
+
 def check_sacrifice(raw):
     """-> complaints about `sacrifice:`, made at load and not when the money
     runs short."""
     from agentweft.guardrails.gates import registry
 
     said = raw.get("sacrifice")
+    presets = check_presets(raw, said)
     if said is None:
-        return []
+        return presets
     if not isinstance(said, list):
         return ["sacrifice should be a list, one step or role per line"]
     steps = [s for s in with_investigator(raw).get("steps") or []
@@ -385,6 +443,9 @@ def check_sacrifice(raw):
     seen = []
     for name in said:
         at = "sacrifice: "
+        if isinstance(name, dict) and "down" in name:
+            bad.extend(check_down(name, names))
+            continue
         if not isinstance(name, str):
             bad.append(at + str(name) + " is not a step or a role, one name"
                        " per line")
@@ -411,7 +472,7 @@ def check_sacrifice(raw):
             if kept:
                 bad.append(at + name + " is never cut: it carries "
                            + kept[0])
-    return bad
+    return bad + presets
 
 
 TYPES = {"timeout": int, "retries": int, "workers": int, "max_calls": int,
