@@ -6,7 +6,7 @@ import httpx
 
 from . import connectors
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, env_for, model_for, model_said, register)
+                   effort_said, model_said, register)
 
 VERSION = "2023-06-01"
 FIRST_PARTY_URL = "https://api.anthropic.com/v1/messages"
@@ -60,7 +60,10 @@ class ApiProvider(Provider):
         self.lock = threading.Lock()
 
     def _model(self):
-        return model_for(self.opts)
+        return self.opts.get("model") or ""
+
+    def own_effort(self):
+        return self.opts.get("effort") or ""
 
     def asks_for(self):
         return self._model() or None
@@ -212,9 +215,7 @@ class ApiProvider(Provider):
         if self.auth == connectors.INHERIT and not os.environ.get("API_KEY"):
             return False, "no API_KEY set"
         if not self._model():
-            tier = self.opts.get("tier")
-            if tier:
-                return False, ("no model for tier " + tier + " (config, "
-                               + env_for(tier) + " or MODEL)")
-            return False, "no model configured (config or MODEL)"
+            return False, ("no model: map one per tier under models: in your"
+                           " connectors file (" + connectors.file_named()
+                           + "), or name one on the step")
         return True, model_said(self._model()) + ", " + effort_said(self)

@@ -61,20 +61,13 @@ def test_a_model_name_where_a_tier_belongs_is_refused():
     assert bad == ["step 0: model should be one of high, mid, low"]
 
 
-def test_the_tier_picks_the_model_id_out_of_the_environment(monkeypatch):
+def test_the_api_provider_reads_no_model_out_of_the_environment(monkeypatch):
     monkeypatch.setenv("MODEL_HIGH", "a-big-one")
     monkeypatch.setenv("MODEL", "the-only-one")
-    p = providers.build({"provider": "api"}, tier="high")
-    assert p._model() == "a-big-one"
-
-
-def test_a_tier_with_nothing_behind_it_falls_back_to_the_one_model_there_is(monkeypatch):
-    """a tier is a preference, not a requirement. one model configured is the
-    normal case and it answers for every tier."""
-    monkeypatch.delenv("MODEL_MID", raising=False)
-    monkeypatch.setenv("MODEL", "the-only-one")
-    p = providers.build({"provider": "api"}, tier="mid")
-    assert p._model() == "the-only-one"
+    for tier in ("high", "mid"):
+        p = providers.build({"provider": "api"}, tier=tier)
+        assert p._model() == ""
+        assert p.opts["tier"] == tier
 
 
 def test_a_model_named_in_the_flow_file_still_wins(monkeypatch):
@@ -94,7 +87,8 @@ def test_the_check_says_which_tier_it_could_not_resolve(monkeypatch):
     monkeypatch.delenv("MODEL", raising=False)
     ok, detail = providers.build({"provider": "api"}, tier="high").check()
     assert not ok
-    assert "MODEL_HIGH" in detail
+    assert detail.startswith("no model: map one per tier under models: in"
+                             " your connectors file (")
 
 
 def test_a_command_other_than_claude_is_handed_no_model(monkeypatch):
@@ -196,17 +190,14 @@ def test_a_step_with_a_tier_gets_a_provider_that_knows_it(tmp_path):
 def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monkeypatch):
     """a tier is configuration, so `run.py provider` has to see it.
 
-    the flow's block is usable and the two tiers are not, which is exactly the
-    case that used to pass this command and then fail at the step.
+    each tier gets its own line, read off the block the step is built from.
     """
-    a_flow(tmp_path)
+    a_flow(tmp_path, TIERED.replace("provider: api\n",
+                                    "provider: api\n  model: the-only-one\n"))
     monkeypatch.setenv("API_KEY", "x")
-    monkeypatch.setenv("MODEL", "the-only-one")
-    monkeypatch.delenv("MODEL_HIGH", raising=False)
-    monkeypatch.delenv("MODEL_MID", raising=False)
-    for key in ("EFFORT", "EFFORT_MID"):
+    for key in ("MODEL", "MODEL_HIGH", "MODEL_MID", "EFFORT", "EFFORT_MID",
+                "EFFORT_HIGH"):
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setenv("EFFORT_HIGH", "high")
     was = prompts.FLOW_ROOT[0]
     prompts.FLOW_ROOT[0] = str(tmp_path)
     try:
@@ -217,7 +208,7 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
     model = base.model_said("the-only-one")
     assert lines == ["  ok   api  " + model + ", effort provider default",
                      "  ok   api mid  " + model + ", effort provider default",
-                     "  ok   api high  " + model + ", effort high"]
+                     "  ok   api high  " + model + ", effort provider default"]
 
 
 def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, capsys,
@@ -236,10 +227,10 @@ def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, ca
     finally:
         prompts.FLOW_ROOT[0] = was
     lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
-    assert lines[1] == ("  ok   api mid  " + base.model_said("a-small-one")
-                        + ", effort provider default")
-    assert lines[2].startswith("  FAIL api high")
-    assert "MODEL_HIGH" in lines[2]
+    for line, tier in zip(lines[1:3], ("mid", "high")):
+        assert line.startswith("  FAIL api " + tier + "  no model: map one"
+                               " per tier under models: in your connectors"
+                               " file (")
 
 
 def test_a_pinned_provider_still_replaces_the_tiered_one(tmp_path):

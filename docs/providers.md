@@ -47,8 +47,9 @@ run side by side in one flow, and every step's line says which one paid.
   is still running when the call is over, or when it times out, is ended.
   how many that was is the reply's `killed`, and `background_killed` on the
   step's line (`journal.md`).
-- **api** - plain http, no sdk. reads `API_KEY`, `API_URL` and `MODEL` (or
-  `MODEL_HIGH` and friends, see tiers) from the environment. the model id is
+- **api** - plain http, no sdk. on no connector it reads `API_KEY` and
+  `API_URL` from the environment; its model is its connector's map or the
+  `model` its block names, never the environment (see tiers). the model id is
   never written down in the source, because a version string in a file is a
   thing that rots quietly and then surprises you. a step with `continue:
   resume` is sent its earlier messages and answers with the new prompt, the
@@ -573,27 +574,37 @@ naming a provider per step answers "who", and most of the time the question is
         model: high
 
 `high`, `mid`, `low`, and the checker refuses anything else - a version string
-in a flow file is exactly what a tier exists to avoid. the ids stay in the
-environment:
+in a flow file is exactly what a tier exists to avoid.
+
+a step on a connector reads its tier from the connector's `models` ladder
+("connectors" above) and from nothing else: `high`, `mid` and `low` read its
+`strong`, `standard` and `light`, a run's `--tier-for` asks `light`,
+`standard`, `strong` or `frontier` directly, and a tier the ladder does not
+mark is refused, the connectors file named. it reads no model or effort from
+the environment: with `MODEL`, `EFFORT`, or one of them per tier
+(`MODEL_STRONG`, `EFFORT_HIGH`, ...) set, the step is refused before it
+starts, every such name listed, so a value meant for it is never dropped
+without a word.
+
+a step on no connector (no `select: default` and no `provider: <name>`)
+still reads the ids from the environment:
 
     MODEL_HIGH=...
     MODEL_MID=...
     MODEL=...          the one that answers when a tier has nothing of its own
 
-so a tier resolves to `MODEL_<TIER>` if there is one, and to `MODEL` if there
-is not, which means one configured model is still a working setup and every
-tier reads it. a `model` named inside a `provider:` block wins over both,
-because naming one has already answered the question the tier was asking. a
-step on a connector whose `models` map is declared ("connectors" above) reads
-the map instead: `high`, `mid` and `low` read its `strong`, `standard` and
-`light`, and a tier the map lacks is refused.
+so there a tier resolves to `MODEL_<TIER>` if there is one, and to `MODEL` if
+there is not. a four-word tier on such a step is refused: only a connector
+maps one. a `model` named inside a `provider:` block wins over all of it,
+because naming one has already answered the question the tier was asking.
 
-the tier is a model choice, so it means something to the **api** provider and
-to **cli** when the command is `claude`, which gets the resolved id as
+the tier is a model choice, so it means something to **cli** when the command
+is `claude`, which gets the resolved id as
 `--model <id>` (no id anywhere, no flag: the cli's own default answers). any
 other command is handed as it is, because which flag it takes for a model is
 not ours to guess; **fake** answers from a file. those two carry the tier and
-do not act on it.
+do not act on it. the **api** provider sends the id its connector maps, or
+the `model` its block names, and reads none from the environment.
 
 it is the same word the workflow layer's agents have always used in their
 frontmatter (`docs/orchestrate.md`), and that is not a coincidence - it is
@@ -608,20 +619,24 @@ a flow can give a tier to a role rather than to each step:
 
 and a run can say which model each role uses without the flow being edited:
 
-    python run.py code-review --force --task-file change.diff --model-for reviewer=low,worker=opus
+    python run.py code-review --force --task-file change.diff --tier-for reviewer=light --model-for worker=<model id>
 
-the flag can be given more than once. a value is a tier (`high`, `mid`,
-`low`, resolved as above) or a model id, handed to the provider as typed - the
-flow file still never holds an id. a role the flow does not have, a role given
-twice or a role with no model is refused before anything is asked, and the
-refusal lists the roles there are. a role run at two steps gets the model at
-both, and a fanned-out role at every task.
+`--tier-for` takes `light`, `standard`, `strong` or `frontier`, read from the
+role's connector's ladder (an old word is refused with the new one named).
+`--model-for` takes a model id, handed to the provider as typed - the flow
+file still never holds an id - and refuses one of the four tier words, naming
+`--tier-for`; on a step on no connector it also takes `high`, `mid` or `low`,
+resolved as above. either flag can be given more than once. a role the flow
+does not have, a role given twice (across both flags too) or a role with no
+value is refused before anything is asked, and the refusal lists the roles
+there are. a role run at two steps gets the model at both, and a fanned-out
+role at every task.
 
-which one wins, highest first: `--model-for`, the step's own `model:`, the
+which one wins, highest first: the run's flags, the step's own `model:`, the
 flow's `tiers:`, then whatever the provider would have used anyway. a tier from
-`--model-for` also wins over a `model` named inside a `provider:` block; a tier
+the run also wins over a `model` named inside a `provider:` block; a tier
 from the step or the flow does not, as above. a resumed run keeps the models it
-was started with and refuses a different `--model-for`. every step's line in
+was started with and refuses a different `--model-for` or `--tier-for`. every step's line in
 `steps.jsonl` says what was asked for, where, and whether the provider could
 act on it (`docs/journal.md`). `python run.py step` takes `--model-for` and
 `--effort-for` the same way, so one step can be tried on another model or
@@ -631,7 +646,8 @@ level without a copy of the flow.
 
 a tier picks a model; it can also pick how hard that model thinks. the levels
 are `low`, `medium`, `high`, `xhigh` and `max`, the words both the cli's
-`--effort` and the api's `output_config.effort` take, and they live in the
+`--effort` and the api's `output_config.effort` take. on a connector a rung of
+its ladder carries the level; on a step on no connector they live in the
 environment beside the model ids:
 
     EFFORT_LOW=low
@@ -652,7 +668,8 @@ can name its own level, in the same three places a model is named:
         effort: low
 
 highest first: `--effort-for`, the step's `effort:`, the flow's `efforts:`,
-then the provider's own (its block, `EFFORT_<TIER>`, `EFFORT`). a level that is
+then the provider's own (its block or its connector's rung; on no connector
+also `EFFORT_<TIER>`, `EFFORT`). a level that is
 not one of the five is refused before anything is asked, and a resumed run
 keeps the levels it was started with. `runs/<id>/efforts` is read the same
 way on a resume: a level edited into it that is not one of the five is
@@ -738,7 +755,8 @@ and a granted step is started with:
   settings file names (`model` in `~/.claude/settings.json`, or under
   `CLAUDE_CONFIG_DIR`) would not reach it, and it would run on the cli's
   default while every step that acts runs on that model: such a step is
-  passed it as `--model`, unless the flow or `MODEL` named one already or
+  passed it as `--model`, unless the flow, the connector's map or (on no
+  connector) `MODEL` named one already or
   `ANTHROPIC_MODEL` is set, which the cli reads itself. a cloud route that
   file switches on reaches it in the environment ("what the command's
   process holds").

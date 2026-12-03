@@ -101,6 +101,7 @@ def cmd_help():
   python run.py <flow> [--force] [--resume [run-id]] [--flows <dir>]
                        [--workdir <dir>] [--worktree [commit]]
                        [--task "<text>" | --task-file <path>]
+                       [--tier-for <role>=<tier>,...]
                        [--model-for <role>=<model>,...]
                        [--effort-for <role>=<level>,...]
                        [--skip <gate>[,<gate>] "<reason>"]
@@ -113,6 +114,7 @@ def cmd_help():
   python run.py spend            what the last runs cost
   python run.py provider         is each configured provider usable
   python run.py step <flow> <role-or-step> [--workdir <dir>]
+                       [--tier-for <role>=<tier>,...]
                        [--model-for <role>=<model>,...]
                        [--effort-for <role>=<level>,...]
                                   one step, nothing written down
@@ -128,11 +130,13 @@ def cmd_help():
 
 `agentweft` on the path is `python run.py`. every command reads --flows.
 
-init      asks the provider, a model per tier, the permission mode, the
-          attribution trailer, the caps, end-to-end tests, what a run commits
-          and the spec globs, writes them to .env and prints the quick
-          start. --yes takes every default; an .env already there is only
-          rewritten with --force, and keeps the keys init does not ask about.
+init      asks the connector a flow that names none runs on (written to
+          connectors.yml in your agentweft folder when none is there), the
+          permission mode, the attribution trailer, the caps, end-to-end
+          tests, what a run commits and the spec globs, writes the rest to
+          .env and prints the quick start. --yes takes every default; an .env
+          already there is only rewritten with --force, and keeps the keys
+          init does not ask about.
           `agentweft init --help` prints this part alone
 --force   ignore the schedule
 --resume  pick up a run that did not finish, read from its own manifest: the
@@ -155,9 +159,12 @@ init      asks the provider, a model per tier, the permission mode, the
           it started with
 --task-file  the same, read from a UTF-8 file. for anything longer than a
           line
---model-for  the model one role runs on for this run: a tier (high, mid,
-          low) or a model id, over the step's and the flow's own. a resumed
-          run keeps the ones it started with
+--tier-for  the tier one role asks for this run: light, standard, strong
+          or frontier, read from its connector's map, over the step's and the
+          flow's own. a resumed run keeps the ones it started with
+--model-for  the model id one role runs on for this run, over its tier (on
+          a step on no connector, also high, mid or low). a resumed run keeps
+          the ones it started with
 --effort-for  how hard one role's model thinks for this run: low, medium,
           high, xhigh or max, over the step's and the flow's own. a step sent
           back goes again one level higher, up to xhigh. a resumed run keeps
@@ -239,7 +246,7 @@ def cmd_step():
         return 1
     spec = config(flow)
     try:
-        chosen = models.parse(models.pairs(sys.argv))
+        chosen = models.chosen(sys.argv)
         efforts = models.efforts(sys.argv)
         wrong = models.unknown(chosen, spec) or models.unknown(efforts, spec)
         if wrong:

@@ -92,6 +92,42 @@ def named_path():
     return Path(named).expanduser() if named else None
 
 
+def file_named():
+    """-> the connectors file a run reads, or the one it would read once it
+    is written, as text for a message."""
+    from agentweft.runner import settings
+
+    path = named_path()
+    if path is not None:
+        return str(path)
+    try:
+        return str(settings.operator_home() / FILE)
+    except ValueError:
+        return FILE + " in the folder " + settings.HOME + " names"
+
+
+# the names a model or an effort was read from, alone or per tier, by a step
+# on no connector
+ENV_WORDS = ("MODEL", "EFFORT")
+ENV_TIERS = ("HIGH", "MID", "LOW") + tuple(t.upper() for t in schema.TIERS)
+
+
+def env_refused(p):
+    """-> why a step on a connector may not start while the environment
+    names a model or an effort it would not read, "" when it may."""
+    if p.connector is None:
+        return ""
+    names = [w for w in ENV_WORDS] + [w + "_" + t for w in ENV_WORDS
+                                      for t in ENV_TIERS]
+    set_ = sorted(n for n in names if os.environ.get(n, "").strip())
+    if not set_:
+        return ""
+    return (", ".join(set_) + (" is" if len(set_) == 1 else " are")
+            + " set, and a step on a connector reads no model or effort from"
+            " the environment: map them per tier under models: in your"
+            " connectors file (" + file_named() + ")")
+
+
 def operator_path():
     """-> the operator's connectors file, None when there is none. a file
     AGENTWEFT_CONNECTORS names has to be there."""
@@ -554,7 +590,8 @@ def mapped(name, models, tier):
     if not entry:
         raise ValueError((name or "the connector") + " maps no " + word
                          + " model: map it under models: in your connectors"
-                         " file, or name another connector")
+                         " file (" + file_named() + "), or name another"
+                         " connector")
     return entry
 
 

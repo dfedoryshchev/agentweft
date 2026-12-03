@@ -67,12 +67,12 @@ def test_a_named_model_wins_over_the_connector_s_map(tmp_path, monkeypatch):
 
 
 def test_a_tier_the_connector_does_not_map_is_refused(tmp_path, monkeypatch):
-    operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
+    path = operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
     with pytest.raises(ValueError) as e:
         providers.build("mine", tier="low")
     assert str(e.value) == ("mine maps no light model: map it under models:"
-                            " in your connectors file, or name another"
-                            " connector")
+                            " in your connectors file (" + str(path) + "), or"
+                            " name another connector")
 
 
 def test_the_runner_s_three_old_tier_words_map_onto_the_four():

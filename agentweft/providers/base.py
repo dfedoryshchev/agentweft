@@ -129,21 +129,27 @@ class Reply(object):
         return self.usage is not None
 
 
+# set in a provider's options when its step runs on a connector, whose map is
+# the only place its model and effort come from
+ON_CONNECTOR = "on_connector"
+
+
 def env_for(tier):
-    """the variable a tier reads. `high` -> MODEL_HIGH."""
+    """the variable a tier reads on a step on no connector. `high` ->
+    MODEL_HIGH."""
     return "MODEL_" + tier.upper()
 
 
 def model_for(opts):
-    """the id it was given, then the tier's id, then the one model there is.
-
-    a named model wins because naming one has already answered the question
-    a tier asks. either way the id lives in the environment: a tier buys a
-    second place to look, not a place to write a version string down.
+    """the id it was given; on a connector nothing else, its map has already
+    answered. a step on no connector reads the tier's id, then the one model
+    there is, from the environment.
     """
     named = opts.get("model")
     if named:
         return named
+    if opts.get(ON_CONNECTOR):
+        return ""
     tier = opts.get("tier")
     if tier:
         return os.environ.get(env_for(tier), "") or os.environ.get("MODEL", "")
@@ -180,11 +186,14 @@ def effort_env_for(tier):
 
 
 def effort_for(opts):
-    """the level the provider block names, then the tier's, then the one
-    level there is, or "" for none: the provider's own default answers."""
+    """the level the provider block names; on a connector nothing else. a
+    step on no connector reads the tier's level, then the one level there is,
+    or "" for none: the provider's own default answers."""
     named = opts.get("effort")
     if named:
         return named
+    if opts.get(ON_CONNECTOR):
+        return ""
     tier = opts.get("tier")
     if tier:
         return os.environ.get(effort_env_for(tier), "") \
@@ -193,8 +202,9 @@ def effort_for(opts):
 
 
 CLI_DEFAULT = ("model the cli's default, which the cli names only once a"
-               " step answers (in steps.jsonl and the spend line); set"
-               " MODEL or MODEL_<TIER> to name one here")
+               " step answers (in steps.jsonl and the spend line); map one"
+               " per tier under models: in your connectors file to name one"
+               " here")
 
 
 def model_said(model, default=CLI_DEFAULT):
@@ -381,7 +391,7 @@ class Provider(object):
         """-> why a step on this provider may not be asked at all, or ""."""
         from . import connectors
 
-        return connectors.key_refused(self)
+        return connectors.env_refused(self) or connectors.key_refused(self)
 
     def ask(self, prompt, timeout=None):
         raise NotImplementedError
@@ -499,12 +509,19 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     opts = dict(config)
     opts.pop("provider", None)
     own = {k: opts.pop(k, None) for k in named.OWN}
-    if tier and own["models"] is not None:
+    if own["connector"] is not None:
+        opts[ON_CONNECTOR] = True
+    if tier and own["connector"] is not None:
         entry = named.mapped(own["connector"], own["models"], tier)
         if not opts.get("model"):
             opts["model"] = entry["model"]
         if entry.get("effort") and not opts.get("effort"):
             opts["effort"] = entry["effort"]
+    elif tier in named.schema.TIERS and not opts.get("model"):
+        raise ValueError("tier " + tier + " is mapped by a connector, and this"
+                         " step runs on none: name one under select: default"
+                         " in your connectors file (" + named.file_named()
+                         + ")")
     elif tier:
         opts["tier"] = tier
     p = registry[name](**opts)

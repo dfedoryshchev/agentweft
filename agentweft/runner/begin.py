@@ -269,7 +269,7 @@ def begin(unrecorded):
             asked = ruling.amended(asked, answer)
         aim = goal.settle(goal.given(sys.argv), goal.saved(
             state.RUNS / pick_up) if pick_up else None, pick_up)
-        chosen = models.parse(models.pairs(sys.argv))
+        chosen = models.chosen(sys.argv)
         kept = {}
         if pick_up:
             kept = dict(found.data.get("models") or {}) if found \

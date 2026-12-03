@@ -2,19 +2,24 @@
 
 a step's `model:` asks for a tier, and changing it meant editing the flow.
 comparing two models on the same reviewer should not need a different flow
-file, so a run can say it: `--model-for reviewer=low,planner=opus`. the value
-is a tier (high, mid, low) or a model id, handed over as typed.
+file, so a run can say it: `--tier-for reviewer=light` asks a tier of the
+connector's map (light, standard, strong, frontier), `--model-for
+planner=<model id>` pins an id, handed over as typed. on a step on no
+connector `--model-for` still takes high, mid or low.
 
 order, highest first: the run, the step, the flow's `tiers:`, then whatever
-the provider would have used anyway (its block, MODEL_<TIER>, MODEL).
+the provider would have used anyway (on a connector its map; on no connector
+its block, MODEL_<TIER>, MODEL).
 
 the same map for how hard each role's model thinks is `--effort-for
 reviewer=high`, a step's `effort:` and the flow's `efforts:`, in the same
-order, before the provider's own (its block, EFFORT_<TIER>, EFFORT).
+order, before the provider's own.
 """
 from agentweft.flow.spec import LEVELS, TIERS
+from agentweft.providers import connectors, schema
 
 FLAG = "--model-for"
+TIER_FLAG = "--tier-for"
 FILE = "models"
 EFFORT_FLAG = "--effort-for"
 EFFORT_FILE = "efforts"
@@ -51,6 +56,30 @@ def parse(values, what="model"):
                 raise ValueError(role + " is given twice")
             out[role] = model
     return out
+
+
+def chosen(argv):
+    """-> {role: tier or model id} out of every `--model-for` and
+    `--tier-for` typed: a tier for --tier-for, an id (or on no connector one
+    of the old three) for --model-for, a role once across both."""
+    ids = parse(pairs(argv, FLAG))
+    for role, value in ids.items():
+        if value in schema.TIERS:
+            raise ValueError(FLAG + " takes a model id; " + value + " is a"
+                             " tier: " + TIER_FLAG + " " + role + "=" + value)
+    tiers = parse(pairs(argv, TIER_FLAG, "tier"), "tier")
+    for role, value in tiers.items():
+        if value in connectors.OLD_TIERS:
+            raise ValueError(TIER_FLAG + ": " + role + "=" + value + " is an"
+                             " old tier word; write "
+                             + connectors.OLD_TIERS[value])
+        if value not in schema.TIERS:
+            raise ValueError(TIER_FLAG + ": " + role + " should be one of "
+                             + ", ".join(schema.TIERS))
+    for role in tiers:
+        if role in ids:
+            raise ValueError(role + " is given twice")
+    return dict(ids, **tiers)
 
 
 def efforts(argv):
@@ -120,7 +149,7 @@ def choose(step, fm, chosen):
 
 
 def is_tier(value):
-    return value in TIERS
+    return value in TIERS or value in schema.TIERS
 
 
 def save(folder, chosen, name=FILE):
