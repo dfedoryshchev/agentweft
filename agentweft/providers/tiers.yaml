@@ -1,0 +1,98 @@
+# the four tiers a flow asks by, per built-in connector, and the ask each
+# shipped flow's roles start from.
+#
+# a tier is a class of work, never a vendor word: light, standard, strong,
+# frontier, cheapest first. a built-in connector maps each one to a full model
+# id, never an alias: an alias moves to another model between two runs, and a
+# default measured on one model must not turn into another. a connector in
+# your own connectors file maps its own ladder.
+#
+# a default names the tier, the effort when one was asked (none = the
+# provider's own), and the evidence it stands on: the record, the count, the
+# day, or `unmeasured`. a measured cell replaces a default; a new model enters
+# as a mapping first and becomes a default only when a cell shows it.
+#
+# `python -m agentweft.tiers check` holds this file: every id priced in the
+# shipped price table, no tier of a built-in unmapped, the ladder cheapest
+# first, every default with its evidence, every shipped flow and role named.
+#
+# the frontier tier maps the newest model the shipped price table lists; a
+# newer one enters with its price.
+
+version: 1
+
+connectors:
+  claude-sub:
+    endpoint: anthropic
+    models:
+      light: {model: claude-haiku-5-5}
+      standard: {model: claude-sonnet-5-5}
+      strong: {model: claude-opus-5-5}
+      frontier: {model: claude-fable-5-1}
+  claude-api:
+    endpoint: anthropic
+    models:
+      light: {model: claude-haiku-5-5}
+      standard: {model: claude-sonnet-5-5}
+      strong: {model: claude-opus-5-5}
+      frontier: {model: claude-fable-5-1}
+
+defaults:
+  fix-with-test:
+    worker:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 11 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    patcher:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 4 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    retro:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 4 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+  build-feature:
+    planner:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 13 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    tester:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 12 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    worker:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 6 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    reviewer:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 10 steps (reviewer.md 5, reviewer-runs.md 5) asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    retro:
+      tier: strong
+      evidence: "regression on 94504c4, 2026-11-29: 3 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+  code-review:
+    worker: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+  ops-check:
+    planner: {tier: strong, evidence: unmeasured}
+    worker: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+  release-notes:
+    worker: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+  repo-audit:
+    planner: {tier: strong, evidence: unmeasured}
+    worker: {tier: strong, evidence: unmeasured}
+    merge: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+  summarise-and-check:
+    worker: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+  weekly-digest:
+    planner: {tier: strong, evidence: unmeasured}
+    worker: {tier: strong, evidence: unmeasured}
+    merge: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: strong, evidence: unmeasured}
+
+profiles:
+  tuned: {}

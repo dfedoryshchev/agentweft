@@ -26,4 +26,4 @@ include = ["agentweft*"]
 
 [tool.setuptools.package-data]
 agentweft = ["fragments/*.md", "roles/library/*.md", "skills/*/SKILL.md",
-             "guardrails/prices.yaml"]
+             "guardrails/prices.yaml", "providers/tiers.yaml"]

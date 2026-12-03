@@ -295,9 +295,19 @@ which is the normal case. `tiers:` at the top of the flow gives a tier to a
 role at every step it runs, under a step's own `model`, and `--model-for` on
 the run is over both (`providers.md`, "a model per role").
 
+`agentweft/providers/tiers.yaml` is the tier table the next vocabulary moves
+to: four tiers, `light`, `standard`, `strong` and `frontier`, cheapest first,
+each mapped to a full model id per built-in connector, and the ask each
+shipped flow's roles start from, with the record that ask stands on or
+`unmeasured`. `python -m agentweft.tiers check` holds it (every id priced,
+every tier mapped, the ladder cheapest first, every shipped flow and role
+named) and the suite runs it. a run does not read the table yet: a step's
+`model` still takes the three words above.
+
 `provider` on a step is a provider block, or the name of a connector beside
-its `model`: `claude-sub`, `claude-api`, `stub`, or one the flow or
-`project.yml` declares under `connectors:` (`providers.md`, "connectors").
+its `model`: `claude-sub`, `claude-api`, `stub`, or one the operator's
+connectors file declares; a flow or `project.yml` names a connector and never
+declares one (`providers.md`, "connectors").
 two steps of one run may name two connectors, each started with its own
 credential.
 
