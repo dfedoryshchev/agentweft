@@ -296,7 +296,7 @@ def cmd_step():
             models.unknown(efforts, spec) or models.unknown(per, spec)
         if wrong:
             raise ValueError(wrong)
-        table, bad = selection.resolve(spec, chosen, efforts, run_default,
+        routes, bad = selection.routes(spec, chosen, efforts, run_default,
                                        per)
         if bad:
             raise ValueError("the run's connectors do not hold: "
@@ -304,11 +304,12 @@ def cmd_step():
     except ValueError as e:
         print(str(e))
         return 1
-    selection.apply(spec, table)
+    table = [r.entry() for r in routes.values()]
     by_role = resolver.resolve(spec.raw, prompts.flow_path(flow),
                                spec.promises.as_prompt())
     run = Run(flow, spec, by_role, task=asked, workdir=workdir,
-              chosen=chosen, efforts=efforts)
+              chosen=chosen, efforts=efforts, routes=routes,
+              connector=run_default)
     named = steps_named(spec.steps, name)
     step = step_id(named[0]) if named else name + ".md"
     entry = [r for r in table if r["step"] == step]
@@ -377,14 +378,14 @@ def cmd_vocab():
 def cmd_provider():
     """is everything configured actually usable, without spending anything.
 
-    a tier counts as configuration. a step asking for `high` resolves a
-    different model from the same provider block, so it is a different answer
-    to "is this usable" and it gets its own line - otherwise a flow with no
-    MODEL_HIGH anywhere passes this and fails at the step.
+    each call of each flow is checked on the route a run of it would take
+    (`selection.routes`, the flow's own tiers included), once per distinct
+    provider: a tier a connector maps to another model is another answer to
+    "is this usable", so it gets its own line.
     """
-    from agentweft import providers
-    from agentweft.orchestrate import project
+    from agentweft.providers import route as routing
 
+    from . import selection
     from .config import config
     from .engine import load_env
 
@@ -402,20 +403,14 @@ def cmd_provider():
             spec = config(name)
         except Exception:
             continue
-        configs = [(spec.get("provider") or {}, "")]
-        for s in spec.steps:
-            if not s.get("provider") and not s.get("tier"):
-                continue
-            configs.append((s.get("provider") or spec.get("provider") or {},
-                            s.get("tier", "")))
-        try:
-            named = providers.connectors.declared(spec, project.hold())
-        except ValueError as e:
-            print("  FAIL " + name + "  " + str(e))
+        routes, bad = selection.routes(spec)
+        if not routes:
+            print("  FAIL " + name + "  " + "; ".join(bad))
             continue
-        for c, tier in configs:
+        for r in routes.values():
+            tier = r.tier or ""
             try:
-                p = providers.build(c or {}, tier=tier, connectors=named)
+                p = routing.construct(r)
             except ValueError as e:
                 print("  FAIL " + name + "  " + str(e))
                 continue

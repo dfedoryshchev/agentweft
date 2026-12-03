@@ -219,8 +219,7 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
         prompts.FLOW_ROOT[0] = was
     lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
     model = base.model_said("the-only-one")
-    assert lines == ["  ok   api  " + model + ", effort provider default",
-                     "  ok   api standard  " + model
+    assert lines == ["  ok   api standard  " + model
                      + ", effort provider default",
                      "  ok   api strong  " + model + ", effort provider default"]
 

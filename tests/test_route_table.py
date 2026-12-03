@@ -391,3 +391,115 @@ def test_an_inline_model_under_a_step_tier_resolves_and_builds(tier):
                                "tier": tier}]})
     assert selection.resolve(fm)[1] == []
     assert providers.build(block, tier=tier).asks_for() == "opus"
+
+
+def flags_of(said):
+    out = []
+    for role, value in (said.get("chosen") or {}).items():
+        tier, _ = routing.split(value)
+        out += ["--tier-for" if tier and value not in connectors.OLD_TIERS
+                else "--model-for", role + "=" + value]
+    for role, value in (said.get("efforts") or {}).items():
+        out += ["--effort-for", role + "=" + value]
+    if said.get("run"):
+        out += ["--connector", said["run"]]
+    for role, value in (said.get("per") or {}).items():
+        out += ["--connector-for", role + "=" + value]
+    return out
+
+
+RUNS = [c for c in CROSS if c[2] == "none" and c[1] != "flow"
+        and not (dict((s[0], s[1]) for s in SPELLINGS)[c[0]]).get("call")]
+
+
+@pytest.mark.parametrize("case,source,file", RUNS,
+                         ids=["%d-%s-%s" % c for c in RUNS])
+def test_each_call_runs_on_the_model_and_connector_its_entry_names(
+        tmp_path, monkeypatch, fake_cli, case, source, file):
+    from agentweft.runner import engine, prompts, selection
+
+    from test_model_for_role import argv_models
+    from test_trace import answer, folders, lines
+
+    said = crossed(dict((s[0], s[1]) for s in SPELLINGS)[case], source, file)
+    placed(tmp_path, monkeypatch, said)
+    fm = flow_of(said)
+    table, bad = selection.resolve(fm, said.get("chosen"),
+                                   said.get("efforts"), said.get("run"),
+                                   said.get("per") or {})
+    d = tmp_path / "flows" / "f"
+    d.mkdir(parents=True)
+    (d / "flow.yaml").write_text(yaml.safe_dump(fm.raw), encoding="utf-8")
+    (d / "worker.md").write_text("# worker\n\ndo it.\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    monkeypatch.setattr(sys, "argv", ["run.py", "f", "--force"]
+                        + flags_of(said))
+    cli_ = fake_cli(answer("did it\n"))
+    code = engine.main()
+    if bad:
+        assert code == 1 and cli_.calls == []
+        return
+    entry_of = by_step = dict((e["step"], e) for e in table)
+    runs = folders(tmp_path)
+    kept = runs[0] / "selection.json"
+    if kept.is_file():
+        entry_of = dict((e["step"], e) for e in json.loads(
+            kept.read_text(encoding="utf-8"))["table"])
+        assert entry_of == by_step
+    for line in lines(runs[0]):
+        if line.get("step") != "worker.md":
+            continue
+        assert line.get("connector") == entry_of["worker.md"]["connector"]
+    worker = entry_of["worker.md"]
+    if cli_.calls and worker["connector"] in (None, "claude-sub",
+                                              "claude-api"):
+        assert argv_models(cli_.calls)[:1] == [worker["model"]]
+
+
+def test_the_runner_s_own_call_is_built_from_its_entry(tmp_path,
+                                                       monkeypatch):
+    from agentweft.runner import prompts, selection
+    from agentweft.runner.run import Run
+
+    raw = {"name": "f", "provider": "claude-sub", "retro": True,
+           "steps": [{"role": "worker", "prompt": "worker.md"}]}
+    d = tmp_path / "flows" / "f"
+    d.mkdir(parents=True)
+    (d / "flow.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
+    (d / "worker.md").write_text("# worker\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    fm = spec.load(raw)
+    chosen = {"retro": "strong"}
+    got, bad = selection.routes(fm, chosen)
+    assert bad == [] and got["retro.md"].model == shipped_strong()
+    run = Run("f", fm, {}, workdir=str(tmp_path), chosen=chosen)
+    assert run.by_step["retro.md"].asks_for() == shipped_strong()
+
+
+DECIDES = ("mapped", "default_name", "block_of")
+
+
+def test_only_the_route_function_decides_a_route():
+    import ast
+    from pathlib import Path
+
+    root = Path("agentweft")
+    found = []
+    for path in sorted(root.rglob("*.py")):
+        if path.as_posix() == "agentweft/providers/route.py":
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if not isinstance(node, ast.Call) or \
+                    not isinstance(node.func, ast.Attribute):
+                continue
+            name = node.func.attr
+            first = node.args[0] if node.args else None
+            provider = isinstance(first, ast.Constant) and \
+                first.value == "provider"
+            if name in DECIDES or (name in ("get", "from_env") and provider
+                                   and isinstance(node.func.value, ast.Name)
+                                   and node.func.value.id == "settings"):
+                found.append(path.as_posix() + ":" + str(node.lineno))
+    assert found == []

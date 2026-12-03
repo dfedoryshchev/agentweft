@@ -223,24 +223,6 @@ def lines(table):
     return out
 
 
-def apply(fm, table):
-    """hands each step the connector its entry names where the runner would
-    not reach it on its own (a run flag, an operator rule), and the run's
-    default connector to the calls the runner makes itself."""
-    by_step = dict((r["step"], r) for r in table)
-    for s in fm.steps:
-        r = by_step.get(step_id(s))
-        if r and r["connector"] is not INHERIT and \
-                not r["connector_from"].startswith(("step", "flow")):
-            s["provider"] = r["connector"]
-    own = [r for r in table if r["role"] == RETRO
-           or not step_of(fm, r["step"])]
-    for r in own:
-        if r["connector"] is not INHERIT and r["connector_from"] == "run":
-            fm.raw["provider"] = r["connector"]
-            break
-
-
 def takeover(entry, cause, to=None):
     """-> what the run does when `entry`'s connector failed for `cause`:
     {"decision": "move" | "ask" | "stay" | "refused", "to", "why"}, and for

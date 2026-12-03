@@ -111,8 +111,6 @@ def test_an_inline_block_outranks_the_operator_default(tmp_path, monkeypatch):
     table = by_step(selection.resolve(fm)[0])
     assert table["worker.md"]["connector"] is None
     assert table["worker.md"]["connector_from"] == "flow (inline block)"
-    selection.apply(fm, list(table.values()))
-    assert all("provider" not in s for s in fm.steps)
 
 
 def test_the_run_s_flags_outrank_every_rule(tmp_path, monkeypatch):

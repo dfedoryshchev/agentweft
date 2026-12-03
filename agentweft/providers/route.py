@@ -368,9 +368,12 @@ def inherit(r, ask, world, inline, tier, pinned):
 
 def construct(r, where=None, grant=None):
     """-> the provider route `r` names, made from its block and nothing
-    else. a refused route has no provider."""
-    if r.refused:
-        raise ValueError(r.refused[0][1])
+    else. a refused route has no provider, but for a model or effort the
+    environment names beside a connector: the provider refuses that at the
+    call (`Provider.refuses`), as it always has."""
+    for code, text in r.refused:
+        if code != ENV_NAMES_MODEL:
+            raise ValueError(text)
     opts = dict(r.block)
     name = opts.pop("provider")
     own = dict((k, opts.pop(k, None)) for k in connectors.OWN)

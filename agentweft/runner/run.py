@@ -87,7 +87,8 @@ class Run(object):
     through five functions just so two of them could read a timeout."""
 
     def __init__(self, flow, fm, by_role, provider=None, workdir=None,
-                 task=None, chosen=None, efforts=None, held=None):
+                 task=None, chosen=None, efforts=None, held=None,
+                 routes=None, connector=None):
         self.flow = flow
         self.chosen = dict(chosen or {})
         self.efforts = dict(efforts or {})
@@ -124,56 +125,10 @@ class Run(object):
         else:
             pinned = providers.build(provider, where=self.workdir,
                                      connectors=named) if provider else None
-        self.provider = pinned or providers.build(fm.get("provider") or {},
-                                                  where=self.workdir,
-                                                  connectors=named)
-        self.by_step = {}
-        for s in fm.steps:
-            # a step gets its own provider when it names one, and now also
-            # when it only names a tier. the tier has to reach something that
-            # can act on it, and the flow's provider is shared - handing it a
-            # tier would give it to every step that has not asked for one.
-            asked, source = models.choose(s, fm, self.chosen)
-            grant = grant_of(s)
-            if not s.get("provider") and not asked and grant is None:
-                continue
-            if pinned:
-                rebuild = grant is not None and \
-                    not isinstance(provider, providers.Provider)
-                self.by_step[step_id(s)] = providers.build(
-                    provider, where=self.workdir, grant=grant,
-                    connectors=named) if rebuild else pinned
-                continue
-            conf = providers.connectors.block_of(
-                s.get("provider") or fm.get("provider"), named)
-            tier = ""
-            if asked and models.is_tier(asked):
-                tier = asked
-                if source == "run":
-                    conf.pop("model", None)
-            elif asked:
-                conf["model"] = asked
-            p = providers.build(conf, tier=tier, where=self.workdir,
-                                grant=grant, connectors=named)
-            if asked:
-                p.choice = {"role": s["role"], "asked": asked, "from": source,
-                            "applies": p.chooses_model()}
-            self.by_step[step_id(s)] = p
-        if retro.on(fm):
-            self.by_step[retro.STEP] = pinned if isinstance(
-                provider, providers.Provider) else providers.build(
-                    provider or fm.get("provider") or {}, where=self.workdir,
-                    grant=retro.GRANT, connectors=named)
-        off = off_lead(fm)
-        if consult.cap_of(fm) or off:
-            for role in consult.ROLES:
-                if not consult.cap_of(fm) and consult.step_of(role) != off:
-                    continue
-                self.by_step[consult.step_of(role)] = pinned if isinstance(
-                    provider, providers.Provider) else providers.build(
-                        provider or fm.get("provider") or {},
-                        where=self.workdir, grant=consult.GRANT,
-                        connectors=named)
+        if pinned:
+            self.pin(fm, provider, pinned, named)
+        else:
+            self.route(fm, routes, connector, named)
         # before anything takes the place's start: what heal rewrites is the
         # runner's, not a change any step made
         self.facts = factsguard.Store(self.workdir,
@@ -228,6 +183,7 @@ class Run(object):
         # the step a question goes to before the operator, and what it
         # decided, by question; `lead_off` when the lead is a library role
         # that no step of the route plays
+        off = off_lead(fm)
         self.lead = lead_of(fm) or off
         self.lead_off = self.lead is not None and self.lead == off
         self.led = {}
@@ -252,6 +208,74 @@ class Run(object):
         self.shadow_unread = 0
         self.told_read = []
         self.retro_seen = None
+
+    def own_calls(self, fm):
+        """-> [(step id, grant)] for every call the runner makes itself."""
+        out = [(retro.STEP, retro.GRANT)] if retro.on(fm) else []
+        off = off_lead(fm)
+        if consult.cap_of(fm) or off:
+            for role in consult.ROLES:
+                if not consult.cap_of(fm) and consult.step_of(role) != off:
+                    continue
+                out.append((consult.step_of(role), consult.GRANT))
+        return out
+
+    def pin(self, fm, provider, pinned, named):
+        """every call on the one provider the caller pinned: half a run on
+        it and half on the flow's own is not a comparison of anything."""
+        self.provider = pinned
+        self.by_step = {}
+        given = isinstance(provider, providers.Provider)
+        for s in fm.steps:
+            grant = grant_of(s)
+            if not s.get("provider") and grant is None and \
+                    not models.choose(s, fm, self.chosen)[0]:
+                continue
+            self.by_step[step_id(s)] = providers.build(
+                provider, where=self.workdir, grant=grant,
+                connectors=named) if grant is not None and not given \
+                else pinned
+        for sid, grant in self.own_calls(fm):
+            self.by_step[sid] = pinned if given else providers.build(
+                provider, where=self.workdir, grant=grant, connectors=named)
+
+    def route(self, fm, routes, connector, named):
+        """each call's provider made from its route (`providers/route.py`),
+        the same routes the run's table is made of; `routes` None reads them
+        here. calls on one route with no grant share one provider."""
+        from agentweft.providers import route as routing
+
+        from . import selection
+
+        world = routing.world(named)
+        if routes is None:
+            routes = dict(selection.asks(fm, self.chosen, self.efforts,
+                                         connector))
+            routes = dict((sid, routing.route(a, world))
+                          for sid, a in routes.items())
+        shared = routing.route(routing.Ask(
+            own_call=True, flow=fm.name, flow_provider=fm.get("provider"),
+            run_connector=connector), world)
+        self.provider = self.made(shared, None)
+        self.by_step = {}
+        for s in fm.steps:
+            r = routes[step_id(s)]
+            grant = grant_of(s)
+            asked, source = models.choose(s, fm, self.chosen)
+            if grant is None and not asked and r.block == shared.block:
+                continue
+            p = self.made(r, grant)
+            if asked:
+                p.choice = {"role": s["role"], "asked": asked, "from": source,
+                            "applies": p.chooses_model()}
+            self.by_step[step_id(s)] = p
+        for sid, grant in self.own_calls(fm):
+            self.by_step[sid] = self.made(routes[sid], grant)
+
+    def made(self, r, grant):
+        from agentweft.providers import route as routing
+
+        return routing.construct(r, self.workdir, grant)
 
     def heal_facts(self):
         """-> what `facts.heal` changed in the place's facts, each printed. a

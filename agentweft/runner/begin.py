@@ -314,7 +314,8 @@ def begin(unrecorded):
             return 1
         if pick_up:
             run_default, per = kept_flags
-        table, bad = selection.resolve(fm, chosen, efforts, run_default, per)
+        routes, bad = selection.routes(fm, chosen, efforts, run_default, per)
+        table = [r.entry() for r in routes.values()]
         if bad:
             raise ValueError("the run's connectors do not hold: "
                              + "; ".join(bad))
@@ -410,9 +411,9 @@ def begin(unrecorded):
             for rel in restore_kept(state.RUNS / pick_up, started_in or named):
                 print(rel + " is put back as the run left it: " + pick_up
                       + " stopped while a sibling check had it rewritten")
-        selection.apply(fm, table)
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
-                  chosen=chosen, efforts=efforts,
+                  chosen=chosen, efforts=efforts, routes=routes,
+                  connector=run_default,
                   held=project.kept(state.RUNS / pick_up, started_in)
                   if pick_up else None)
         run.goal = aim

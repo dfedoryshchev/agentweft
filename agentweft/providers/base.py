@@ -488,10 +488,6 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     """
     from . import route as routing
 
-    r = routing.route(routing.Ask.of_block(config, tier),
-                      routing.world(connectors, priced=False))
-    for code, text in r.refused:
-        if code != routing.ENV_NAMES_MODEL:
-            raise ValueError(text)
-    r.refused = []
-    return routing.construct(r, where, grant)
+    return routing.construct(routing.route(
+        routing.Ask.of_block(config, tier),
+        routing.world(connectors, priced=False)), where, grant)
