@@ -666,20 +666,6 @@ def declared(fm=None, held=None):
     return dict(operator().get("connectors") or {})
 
 
-def block_of(value, declared=None):
-    """-> the provider block `value` stands for: an inline block as it is, a
-    connector's name as the block its adapter is built from, nothing as {}."""
-    if not value:
-        return {}
-    if isinstance(value, dict):
-        return dict(value)
-    known = merged(declared)
-    if isinstance(value, str) and value in known:
-        return resolve(value, known[value])
-    raise ValueError(str(value) + " names no connector. there is: "
-                     + ", ".join(sorted(known)))
-
-
 def resolve(name, block):
     adapter = installed_adapter(block.get("adapter"))
     if adapter is None:

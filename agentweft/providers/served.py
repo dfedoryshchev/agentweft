@@ -192,7 +192,7 @@ def probe(name, connectors=None, where=None, timeout=120, every=False):
     entries end with one naming the shipped rungs that were not asked, and
     `every` asks each of them too."""
     from . import connectors as named
-    from . import schema
+    from . import route, schema
     from .base import build
 
     declared = named.declared() if connectors is None else connectors
@@ -202,7 +202,7 @@ def probe(name, connectors=None, where=None, timeout=120, every=False):
                          + ", ".join(sorted(named.merged(declared))))
     own = named.by_tier(block.get("models")) or {}
     shipped = [t for t in schema.TIERS
-               if t in named.shipped(name) and t not in own]
+               if t in route.tier_table(name) and t not in own]
     tiers = [t for t in schema.TIERS if t in own
              or (every and t in shipped)]
     out = []

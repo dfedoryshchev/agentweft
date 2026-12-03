@@ -333,12 +333,12 @@ def tiers(p):
     force prices it under the id the route answers as."""
     from agentweft.guardrails import prices
 
-    from . import connectors, served
+    from . import connectors, route, served
 
     if p.connector is None:
         return []
     try:
-        mapping = dict(connectors.shipped(p.connector))
+        mapping = dict(route.tier_table(p.connector))
     except ValueError as e:
         return [Line(FAIL, "the shipped tier table could not be read: "
                      + str(e))]

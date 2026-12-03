@@ -104,6 +104,13 @@ class World(object):
                 "cache_read": str(rates.cache_read)}
 
 
+def tier_table(name):
+    """-> the shipped tier table's map for the connector `name`, as the route
+    reads it, for a reader that lists its rungs and decides no route (the
+    preflight, the served probe); raises the ValueError reading it raises."""
+    return connectors.shipped(name)
+
+
 def env_of(environ):
     """-> {name: value} for every MODEL / EFFORT name set in `environ`."""
     names = list(connectors.ENV_WORDS) + [w + "_" + t
@@ -317,7 +324,7 @@ def served(r, ask, world, inline, tier, pinned):
                 r.effort, r.effort_from = rung["effort"], "connector"
             why = connectors.effort_refused(
                 name, dict({"name": tier}, **rung),
-                ask.effort or rung.get("effort"))
+                ask.effort or opts.get("effort"))
             if why:
                 r.refuse(EFFORT_NOT_TAKEN, why)
     r.model = opts.get("model") or None

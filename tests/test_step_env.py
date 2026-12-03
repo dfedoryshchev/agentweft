@@ -56,7 +56,8 @@ def child_env(tmp_path, monkeypatch):
         else:
             if key_file:
                 monkeypatch.setenv("AGENTWEFT_KEY_FILE", key_file)
-            block = connectors.block_of(BY_AUTH[auth or "login"])
+            name = BY_AUTH[auth or "login"]
+            block = connectors.resolve(name, connectors.merged()[name])
             if connector:
                 block["connector"] = connector
             p = providers.build(dict(block, command=command, **opts))

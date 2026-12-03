@@ -59,8 +59,9 @@ def test_a_connector_in_the_operator_s_file_reaches_a_step(tmp_path,
 
 def test_a_named_model_wins_over_the_connector_s_map(tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
-    conf = providers.connectors.block_of("mine",
-                                         providers.connectors.declared())
+    conf = providers.connectors.resolve(
+        "mine", providers.connectors.merged(
+            providers.connectors.declared())["mine"])
     conf["model"] = "m-asked"
     argv, _ = providers.build(conf, where=tmp_path).argv("go")
     assert argv[argv.index("--model") + 1] == "m-asked"

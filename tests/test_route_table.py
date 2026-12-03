@@ -98,6 +98,12 @@ SPELLINGS = [
           "efforts": {"worker": "max"},
           "file": {"connectors": {"s1": STUB}}},
      dict(refused="effort-not-taken")),
+    (29, {"flow": {"provider": {"provider": "s1", "effort": "max"}},
+          "step": {"tier": "strong"}, "file": {"connectors": {"s1": STUB}}},
+     dict(refused="effort-not-taken")),
+    (30, {"flow": {"provider": {"provider": "fake"}}, "file": "default"},
+     dict(connector=None, connector_from="flow (inline block)",
+          auth=connectors.INHERIT)),
 ]
 
 
@@ -494,28 +500,104 @@ def test_the_runner_s_own_call_is_built_from_its_entry(tmp_path,
     assert run.by_step["retro.md"].asks_for() == shipped_strong()
 
 
-DECIDES = ("mapped", "default_name", "block_of")
+DECIDES = ("mapped", "default_name", "block_of", "serving", "shipped",
+           "resolve", "inline_refused")
+ENV_NAMES = ("AGENTWEFT_PROVIDER", "MODEL", "EFFORT")
+DECIDERS = ("agentweft/providers/route.py",)
+ENV_ALLOWED = ("agentweft/providers/base.py",)
+
+
+def env_read(node):
+    """-> the name `node` reads from `os.environ` / `os.getenv` as a
+    literal, None for none."""
+    import ast
+
+    key = None
+    if isinstance(node, ast.Subscript) and isinstance(
+            node.value, ast.Attribute) and node.value.attr == "environ":
+        key = node.slice
+    elif isinstance(node, ast.Call) and node.args and isinstance(
+            node.func, ast.Attribute) and (
+                node.func.attr == "getenv" or (
+                    node.func.attr == "get"
+                    and isinstance(node.func.value, ast.Attribute)
+                    and node.func.value.attr == "environ")):
+        key = node.args[0]
+    if isinstance(key, ast.Constant) and isinstance(key.value, str):
+        return key.value
+    return None
+
+
+def deciding(path, tree):
+    """-> each `<path>:<line>` of `tree` that decides a route outside the
+    route function: a deciding name of `connectors` called as its attribute
+    or imported from it, the settings' provider, or the environment's
+    provider, model or effort read."""
+    import ast
+
+    imported, aliases = {}, {"connectors"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                if (node.module or "").split(".")[-1] == "connectors":
+                    imported[a.asname or a.name] = a.name
+                if a.name == "connectors":
+                    aliases.add(a.asname or a.name)
+    out = []
+    for node in ast.walk(tree):
+        said = env_read(node)
+        if said and (said in ENV_NAMES or said.startswith(
+                ("MODEL_", "EFFORT_"))) and path not in ENV_ALLOWED:
+            out.append(path + ":" + str(node.lineno))
+        if not isinstance(node, ast.Call):
+            continue
+        f = node.func
+        first = node.args[0] if node.args else None
+        provider = isinstance(first, ast.Constant) and \
+            first.value == "provider"
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            if (f.value.id in aliases and f.attr in DECIDES) or (
+                    f.value.id == "settings" and f.attr in ("get", "from_env")
+                    and provider):
+                out.append(path + ":" + str(node.lineno))
+        elif isinstance(f, ast.Name) and imported.get(f.id) in DECIDES:
+            out.append(path + ":" + str(node.lineno))
+    return out
 
 
 def test_only_the_route_function_decides_a_route():
     import ast
     from pathlib import Path
 
-    root = Path("agentweft")
     found = []
-    for path in sorted(root.rglob("*.py")):
-        if path.as_posix() == "agentweft/providers/route.py":
+    for path in sorted(Path("agentweft").rglob("*.py")):
+        if path.as_posix() in DECIDERS:
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Call) or \
-                    not isinstance(node.func, ast.Attribute):
-                continue
-            name = node.func.attr
-            first = node.args[0] if node.args else None
-            provider = isinstance(first, ast.Constant) and \
-                first.value == "provider"
-            if name in DECIDES or (name in ("get", "from_env") and provider
-                                   and isinstance(node.func.value, ast.Name)
-                                   and node.func.value.id == "settings"):
-                found.append(path.as_posix() + ":" + str(node.lineno))
+        found += deciding(path.as_posix(),
+                          ast.parse(path.read_text(encoding="utf-8")))
     assert found == []
+    assert not hasattr(connectors, "block_of")
+
+
+@pytest.mark.parametrize("source", [
+    "from agentweft.providers.connectors import mapped\nmapped('a', {}, 'x')\n",
+    "from ..providers import connectors as c\nc.serving({}, 'f', 'r', None)\n",
+    "from . import connectors\nconnectors.shipped('claude-sub')\n",
+    "from .connectors import resolve as r\nr('a', {})\n",
+    "import os\nos.environ['AGENTWEFT_PROVIDER']\n",
+    "import os\nos.environ.get('MODEL_STRONG')\n",
+    "import os\nos.getenv('EFFORT')\n",
+    "from agentweft import settings\nsettings.get('provider')\n"])
+def test_the_guard_catches_every_door_spelling(source):
+    import ast
+
+    assert deciding("agentweft/x.py", ast.parse(source)) == ["agentweft/x.py:2"]
+
+
+def test_the_guard_passes_an_unrelated_call():
+    import ast
+
+    for source in ("import os\nos.environ.get('HOME')\n",
+                   "d = {}\nd.get('provider')\n",
+                   "def resolve(a):\n    return a\nresolve(1)\n"):
+        assert deciding("agentweft/x.py", ast.parse(source)) == []
