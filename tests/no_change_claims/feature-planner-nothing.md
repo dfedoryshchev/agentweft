@@ -1,4 +1,4 @@
-Nothing to build: no `quantity` field exists in the code, tests or docs on `twin-c2` or `main`, so the API, the docs and the consumer doc already use `qty` only (docs/api.md:39, :42, :44, docs/consumers.md:7).
+Nothing to build: no `quantity` field exists in the code, tests or docs on any branch, so the API, the docs and the consumer doc already use `qty` only (docs/api.md:39, :42, :44, docs/consumers.md:7).
 
 - behaviour: none planned. `GET /items/{id}` already answers `locations` as `[{"location_id": <id>, "qty": <int>}]` with no `quantity`. Exact-match tests already pin this (tests/test_stock.py:93, tests/test_item_category.py:64), so any new test would pass without a code change.
   file: none

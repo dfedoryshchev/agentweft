@@ -4,15 +4,17 @@ failed gate.
 a step held to a red test whose `TEST:` line says it wrote none, whose
 `FAILS:` line names no failure, and that changed no file of the place makes
 a claim: there is nothing to prove red. it is read before the red-test gate.
-in a flow with a lead the claim goes to the lead, and the lead's decision,
-or the plan's ASSUMED item that answers the question it asks on a cited
-line, ends the run `done: no change` once the step says none again; in a
-flow with no lead it parks for the operator on the first go. a step that
+in a flow with a lead the claim goes to the lead, and the lead's decision
+ends the run `done: no change` once the step says none again (the plan's
+ASSUMED item that answers the question it asks on a cited line is no such
+decision); in a flow with no lead it parks for the operator on the first
+go. a step that
 changed a file, that names a test, or that has no `TEST:` line at all is
 judged by the gate as before.
 
 the pages under tests/no_change_claims/ are answers recorded on runs, word
-for word but for a few VERIFIED items cut: the planner's plan that plans no
+for word but for a few VERIFIED items, a branch name and a label of the
+request cut: the planner's plan that plans no
 behaviour, the tester's first, second and third goes of that run, and a
 fix-with-test worker that wrote no test.
 """
@@ -89,26 +91,61 @@ def unchanged(place, before):
                for rel, data in before.items())
 
 
-def test_the_plans_assumed_item_ends_the_run_with_no_change(tmp_path,
-                                                            monkeypatch):
+def test_the_plans_assumed_item_answers_and_the_lead_closes_the_claim(
+        tmp_path, monkeypatch):
     """the tester asks on docs/api.md:39, the plan's ASSUMED 1 rests on that
     line and answers it, and the tester's next go says none again: as
-    recorded, that go failed the red-test gate."""
+    recorded, that go failed the red-test gate. the claim it makes then goes
+    to the lead, whose decision ends the run."""
     asked, code, folder, before = feature(
-        tmp_path, monkeypatch, [page("feature-planner-nothing.md")],
+        tmp_path, monkeypatch, [page("feature-planner-nothing.md"),
+                                LEAD_CLOSES],
         [page("feature-tester-asks.md"), page("feature-tester-none-again.md")])
     assert outcome(folder) == stops.outcome(stops.NO_CHANGE), \
         read(folder / "gates.md")
     assert code == stops.EXIT_OK
-    assert asked.count(TESTER) == 2
+    assert asked[:5] == [PLANNER, TESTER, TESTER, PLANNER, TESTER], asked
     assert "worker.md" not in asked
     assert "FAIL red-test" not in read(folder / "gates.md")
     line = end(tmp_path)
     assert line.cause == stops.NO_CHANGE
-    assert "planner.md's ASSUMED 1" in line.why
-    [ruled] = decisions.read(tmp_path / "project")
-    assert ruled.at.strftime(stops.STAMP) in line.why
+    assert "the lead's decision" in line.why
+    ruled = decisions.read(tmp_path / "project")
+    assert ruled[-1].at.strftime(stops.STAMP) in line.why
     assert unchanged(tmp_path / "project", before)
+
+
+def other_choice(plan):
+    out = []
+    for line in plan.split(NL):
+        if line.startswith("- behaviour: none planned."):
+            line = ("- behaviour: `GET /items/{id}` entries drop the"
+                    " `quantity` key and keep `qty`.")
+        elif line == "  file: none":
+            line = "  file: pantry/app.py"
+        elif line.startswith("- No behaviour is planned and no test"):
+            line = ("- The entry keeps `location_id` first, in the order the"
+                    " spec lists it")
+        elif line.startswith("  why: docs/api.md:39 and docs/consumers.md:7"):
+            line = ("  why: docs/api.md:39 and docs/consumers.md:7 list"
+                    " `location_id` before `qty`")
+        out.append(line)
+    return NL.join(out)
+
+
+def test_an_assumed_item_on_the_cited_line_never_closes_the_run(
+        tmp_path, monkeypatch):
+    """a plan that plans a behaviour and holds an ASSUMED item on another
+    choice resting on the same lines: the item answers the tester's question
+    by its cite, and the tester saying none again is a claim for the lead,
+    never a run ended with no change that nobody decided."""
+    plan = other_choice(page("feature-planner-nothing.md"))
+    assert "file: pantry/app.py" in plan and "`location_id` first" in plan
+    asked, code, folder, _ = feature(
+        tmp_path, monkeypatch, [plan, LEAD_CLOSES],
+        [page("feature-tester-asks.md"), page("feature-tester-none-again.md")])
+    assert asked[:4] == [PLANNER, TESTER, TESTER, PLANNER], asked
+    assert "ASSUMED" not in end(tmp_path).why
 
 
 def test_a_tester_that_says_none_with_no_question_goes_to_the_lead(
@@ -235,6 +272,18 @@ def test_the_claim_carries_the_steps_own_question_and_recommendation():
         "NEEDS: tester.md could not make a test fail, and asks: it wrote no"
         " test and changed no file of the place, and says: nothing. No test"
         " was written. does the request already hold?")
+
+
+def test_a_test_file_whose_name_opens_with_none_is_a_test(tmp_path):
+    (tmp_path / "nonempty_test.py").write_text(
+        "def test_x():" + NL + "    assert [] == [1]" + NL, encoding="utf-8")
+    said = "FAILS: assert [] == [1]" + NL + "TEST: nonempty_test.py::test_x" + NL
+    assert not ruling.unnamed(said, "TEST", missing=False)
+    gate = gates.build({"gate": "red-test", "command": [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "{test}"]}, where=tmp_path)
+    r = gate.run(said)
+    assert r, r.detail
 
 
 @pytest.mark.parametrize("said", ["none", "none.", "no test file was written.",

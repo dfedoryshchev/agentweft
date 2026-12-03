@@ -555,11 +555,13 @@ runs as it does in your shell.
   after an answer this run was given with `--answer` that is no
   `override:` (a `request:`, or a plain answer to its question), or after
   the flow's lead decided the question the step parked on here (read from
-  the runner's own wording of it in the lead's entry), or the lead's own
-  ASSUMED item answered that question on the line it cites, ends the run
+  the runner's own wording of it in the lead's entry), ends the run
   `stopped at <step>`, cause `no change`, outcome `done: no change`, exit
   0, in the leg it is in, with that ruling or decision as the reason: the
-  request was answered and there is nothing to build. with none of those,
+  request was answered and there is nothing to build. a plan's ASSUMED
+  item that answered the question on the line it cites is no such
+  decision: the match reads the cite, never whether the item says the
+  request already holds. with none of those,
   such a step makes a claim that there is nothing to prove red, never a
   test for this gate to run: it is put as its own HANDOFF question (with
   what it cites, if anything) or, when it asks none, as "does the request

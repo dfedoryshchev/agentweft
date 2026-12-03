@@ -1549,9 +1549,9 @@ class Run(object):
         given with --answer to this run, or a leg before it, that is no
         `override:`, or after the flow's lead decided the question `step`
         parked on when it could not make a test fail (`ruling.lead_closed`).
-        the lead's own ASSUMED item that answered that question on the line
-        it cites counts the same: the runner records it in the lead's form.
-        the request was answered, the spec holds or the code already does the
+        the lead's ASSUMED item that answered that question on the line it
+        cites does not: that match reads the cite, never whether the item
+        says the request already holds. the request was answered, the spec holds or the code already does the
         ask, so there is nothing to build. an `override:` lets the request
         win, so a run holding one never ends this way, and an entry this run
         did not write (one there when it started) is never its answer."""
@@ -1561,16 +1561,13 @@ class Run(object):
         kept = getattr(self, "kept", None)
         if kept is None or not self.unchanged() or self.overridden():
             return None
-        led = dict((w.get("sha256"), w.get("by")) for w in kept.written
-                   if w.get("by") in (rulings.LEAD, rulings.ASSUMED))
+        led = set(w.get("sha256") for w in kept.written
+                  if w.get("by") == rulings.LEAD)
         closed = [d for d in kept.read() if rulings.digest(d) in led
                   and ruling.lead_closed(d, step)]
         if closed:
-            how = "the lead's decision of " \
-                if led[rulings.digest(closed[-1])] == rulings.LEAD \
-                else "the lead's ASSUMED item, as recorded at "
-            return (step + " wrote no failing test and changed nothing, under "
-                    + how + summary.stamp(closed[-1]))
+            return (step + " wrote no failing test and changed nothing, under"
+                    " the lead's decision of " + summary.stamp(closed[-1]))
         answers = self.given()
         if not answers:
             return None

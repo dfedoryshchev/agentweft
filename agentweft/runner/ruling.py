@@ -188,8 +188,8 @@ def says_none(text):
     """whether `text` says none: "none", "none written", "nothing fails",
     "no test"."""
     said = (text or "").lower().strip(" .`")
-    return said in NONE_WORDS or said.startswith(("none", "no ")) \
-        or bool(re.match(r"nothing\b", said))
+    return said in NONE_WORDS or said.startswith("no ") \
+        or bool(re.match(r"(none|nothing)\b", said))
 
 
 def place_cites(text, workdir):
