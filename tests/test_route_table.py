@@ -25,15 +25,20 @@ SHIPPED = "shipped"
 
 # (its number in the table of spellings, what is written, what the route is)
 SPELLINGS = [
-    (1, {}, dict(connector=None, model=None, auth="inherit")),
-    (2, {"step": {"tier": "strong"}}, dict(refused="tier-unserved")),
+    (1, {}, dict(connector="claude-sub", connector_from="built-in default",
+                 model=None, auth="login")),
+    (2, {"step": {"tier": "strong"}},
+     dict(connector="claude-sub", model=SHIPPED, model_from="shipped map",
+          tier_from="step")),
     (3, {"flow": {"tiers": {"worker": "strong"}}},
-     dict(refused="tier-unserved")),
-    (4, {"chosen": {"worker": "strong"}}, dict(refused="tier-unserved")),
+     dict(connector="claude-sub", model=SHIPPED, tier_from="flow")),
+    (4, {"chosen": {"worker": "strong"}},
+     dict(connector="claude-sub", model=SHIPPED, tier_from="run")),
     (5, {"chosen": {"worker": "m-id"}},
-     dict(connector=None, model="m-id", model_from="run (pinned id)")),
+     dict(connector="claude-sub", model="m-id",
+          model_from="run (pinned id)")),
     (6, {"chosen": {"worker": "high"}, "env": {"MODEL_HIGH": "big-id"}},
-     dict(connector=None, model="big-id", model_from="environment")),
+     dict(refused="env-names-model")),
     (7, {"step": {"tier": "strong"}, "env": {"AGENTWEFT_PROVIDER":
                                             "claude-sub"}},
      dict(connector="claude-sub", connector_from="environment",
@@ -352,6 +357,17 @@ def test_the_operator_s_environment_provider_is_in_the_table(
     assert (table["worker.md"]["connector"],
             table["worker.md"]["connector_from"]) == ("claude-sub",
                                                       "environment")
+
+
+def test_a_flow_naming_no_connector_runs_on_the_built_in_default(
+        tmp_path, monkeypatch, fake_cli):
+    code, models, table = run_of(tmp_path, monkeypatch, fake_cli,
+                                 ["worker\ntier: strong"], "")
+    assert (code, models) == (0, [shipped_strong()])
+    assert (table["worker.md"]["connector"],
+            table["worker.md"]["connector_from"],
+            table["worker.md"]["auth"]) == ("claude-sub", "built-in default",
+                                            "login")
 
 
 def test_an_unknown_inline_provider_is_refused_before_the_run(

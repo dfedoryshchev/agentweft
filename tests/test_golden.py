@@ -870,6 +870,10 @@ class Script(object):
         if argv[1:] == ["--version"]:
             return types.SimpleNamespace(returncode=0, stderr="",
                                          stdout=VERSION + " (Claude Code)\n")
+        if argv[1:3] == ["auth", "status"]:
+            return types.SimpleNamespace(
+                returncode=0, stderr="",
+                stdout='{"loggedIn": true, "authMethod": "claude.ai"}\n')
         # a checkout with CRLF endings would send a different prompt than a
         # Linux one, which the counted usage below would never show
         assert "\r" not in (kw.get("input") or ""), "a prompt kept a CR"

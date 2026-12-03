@@ -93,6 +93,10 @@ class Cli(object):
         if argv[1:] == ["--version"]:
             return types.SimpleNamespace(returncode=0, stderr="",
                                          stdout="2.1.296 (Claude Code)\n")
+        if argv[1:3] == ["auth", "status"]:
+            return types.SimpleNamespace(
+                returncode=0, stderr="",
+                stdout='{"loggedIn": true, "authMethod": "claude.ai"}\n')
         n = len([c for c in self.calls if c["step"] == self.step])
         self.calls.append({"step": self.step, "argv": list(argv),
                            "stdin": kw.get("input") or ""})
@@ -294,7 +298,8 @@ def test_a_model_change_starts_the_step_fresh_with_the_handoff(
         replay, monkeypatch):
     answers = {"worker.md": [NOTES, OUT_OF_CALLS, NOTES],
                "reviewer.md": [REDO, "VERDICT: ok\n\n" + NOTES]}
-    cli = replay(answers)
+    cli = replay(answers, worker_keys="    continue: resume\n    effort: low\n"
+                 "    provider:\n      provider: cli\n      command: claude\n")
     monkeypatch.setenv("MODEL", "model-two")
     replay(args=["--resume", resume.runs_for("resumer")[-1]])
     last = cli.of("worker.md")[2]

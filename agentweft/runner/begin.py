@@ -653,11 +653,9 @@ def begin(unrecorded):
         goal.save(folder, aim)
     models.save(folder, chosen)
     models.save(folder, efforts, models.EFFORT_FILE)
-    if selection.selects(table):
-        selection.save(folder, selection.document(table, flow, run_default,
-                                                  per))
-        print("selection (runs/" + run_id + "/" + selection.FILE + "):")
-        print("\n".join(selection.lines(table)))
+    selection.save(folder, selection.document(table, flow, run_default, per))
+    print("selection (runs/" + run_id + "/" + selection.FILE + "):")
+    print("\n".join(selection.lines(table)))
     noticed = connectors.env_notice() if selection.selects(table) else ""
     if noticed:
         print(noticed)

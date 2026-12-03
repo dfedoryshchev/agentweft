@@ -26,7 +26,10 @@ the rest go to `.env`, where every run reads them:
 - the connector a flow that names none runs on: `claude-sub` runs the
   operator's installed `claude` under its own login, `claude-api` hands it the key in
   the file `AGENTWEFT_KEY_FILE` names. a model per tier is mapped in the same
-  connectors file (`providers.md`)
+  connectors file (`providers.md`). with nothing named there and no
+  `AGENTWEFT_PROVIDER`, `claude-sub` serves every call as the built-in
+  default, so a `claude` that logs in with a key is refused until
+  `select: default` names `claude-api` or `AGENTWEFT_PROVIDER` is set
 - the permission mode a step with a tool grant runs `claude` in, `dontAsk`
   unless you say otherwise: anything the grant did not allow is denied
 - whether to keep the attribution trailer `claude` adds to its commits and

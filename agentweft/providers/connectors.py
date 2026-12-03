@@ -119,9 +119,16 @@ KEY = "key"
 CLOUD = "cloud-chain"
 NONE = "none"
 BEARER = "bearer"
-# a step on no connector, until the default connector is the built-in one:
-# it passes the run's environment on as it is. nobody may write it
+# a step on no connector (an inline block naming a provider and no
+# connector): it passes the run's environment on as it is. nobody may write it
 INHERIT = "inherit"
+# who serves a call nothing else names
+DEFAULT = "claude-sub"
+FROM_DEFAULT = "built-in default"
+FROM_DEFAULT_FIX = ("{} serves this call as the built-in default, since nothing"
+                " named a connector for it: name another under `select:"
+                " default` in the operator's connectors file, or set"
+                " AGENTWEFT_PROVIDER")
 
 CAPABILITIES = ("edits_files", "grants", "sessions", "effort", "usage", "cost",
                 "served_model")

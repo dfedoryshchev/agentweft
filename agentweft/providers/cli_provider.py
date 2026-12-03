@@ -1050,6 +1050,9 @@ class CliProvider(Provider):
             fix = ("a key helper, an env block in the settings, a saved key or"
                    " a profile ranks above the login: take it out, or pick a"
                    " connector with auth: {kind: key}")
+        if getattr(self, "connector_from", None) == connectors.FROM_DEFAULT:
+            fix = fix + ". " + connectors.FROM_DEFAULT_FIX.format(
+                self.connector)
         return ((self.connector or self.name) + " has auth: " + kind
                 + ", and `claude auth status` says it logs in with "
                 + (said or "nothing it could read") + ": " + fix)

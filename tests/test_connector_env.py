@@ -147,7 +147,7 @@ def test_the_map_still_answers_a_connector_step(tmp_path, monkeypatch):
 
 def test_a_four_word_tier_on_no_connector_is_refused(tmp_path):
     with pytest.raises(ValueError) as e:
-        providers.build({}, tier="strong", where=tmp_path)
+        providers.build({"provider": "cli"}, tier="strong", where=tmp_path)
     assert str(e.value) == (
         "tier strong is mapped by a connector, and this step runs on none:"
         " name one under select: default in the operator's connectors file ("
@@ -157,7 +157,7 @@ def test_a_four_word_tier_on_no_connector_is_refused(tmp_path):
 def test_a_step_on_no_connector_still_reads_the_old_names(tmp_path,
                                                           monkeypatch):
     monkeypatch.setenv("MODEL_LOW", "low-in-replay")
-    p = providers.build({}, tier="low", where=tmp_path)
+    p = providers.build({"provider": "cli"}, tier="low", where=tmp_path)
     assert p.asks_for() == "low-in-replay"
     assert p.refuses() == ""
 

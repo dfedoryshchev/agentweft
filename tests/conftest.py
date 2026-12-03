@@ -90,8 +90,10 @@ def refuse(what):
 
 def version_only(what):
     """-> a stand-in for the cli provider's subprocess.run that answers the
-    `--version` every step in a place now asks before it starts with the
-    fake cli's version, and refuses anything else as `refuse` does."""
+    `--version` every step in a place asks before it starts with the fake
+    cli's version, and the `auth status` a step on a login connector (the
+    built-in default) asks as the fake cli does, and refuses anything else
+    as `refuse` does."""
     refused = refuse(what)
 
     def run(argv, *args, **kw):
@@ -99,6 +101,10 @@ def version_only(what):
             return types.SimpleNamespace(
                 returncode=0, stderr="",
                 stdout=FakeCli.VERSION[1].decode("utf-8"))
+        if list(argv[1:3]) == ["auth", "status"]:
+            code, out, _ = FakeCli.logged_in(kw)
+            return types.SimpleNamespace(returncode=code, stderr="",
+                                         stdout=out.decode("utf-8"))
         return refused(argv, *args, **kw)
     return run
 

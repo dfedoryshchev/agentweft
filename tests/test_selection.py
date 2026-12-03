@@ -9,6 +9,7 @@ import yaml
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec
+from agentweft.providers import connectors
 from agentweft.runner import cli, engine, selection
 
 from test_trace import a_flow, answer, folders, lines
@@ -190,18 +191,21 @@ def test_a_connector_entry_refuses_a_model_name_in_the_environment(
     assert len(bad) == 3 and all("MODEL_HIGH is set" in b for b in bad)
 
 
-def test_a_run_on_no_connector_selects_nothing(tmp_path, monkeypatch):
-    monkeypatch.setenv("MODEL_LOW", "low-in-replay")
-    table, bad = selection.resolve(flow(), chosen={"worker": "low"})
+def test_a_run_naming_no_connector_is_served_by_the_built_in_default(
+        tmp_path, monkeypatch):
+    table, bad = selection.resolve(flow())
     assert bad == []
-    assert not selection.selects(table)
-    assert all(r["connector"] is None for r in table)
+    assert selection.selects(table)
+    assert all((r["connector"], r["connector_from"]) == (
+        "claude-sub", "built-in default") for r in table)
 
 
-def test_a_four_word_tier_on_no_connector_is_refused_at_resolve(tmp_path):
-    _, bad = selection.resolve(flow(), chosen={"worker": "strong"})
-    assert bad[0].startswith("worker.md: tier strong is mapped by a"
-                             " connector, and this step runs on none")
+def test_a_tier_on_a_step_naming_no_connector_is_the_default_s_map(tmp_path):
+    table, bad = selection.resolve(flow(), chosen={"worker": "strong"})
+    assert bad == []
+    worker = [r for r in table if r["step"] == "worker.md"][0]
+    assert (worker["connector"], worker["model"]) == (
+        "claude-sub", connectors.shipped("claude-sub")["strong"]["model"])
 
 
 @pytest.mark.parametrize("argv, want", [
@@ -345,11 +349,12 @@ def test_a_run_whose_table_does_not_hold_starts_nothing(tmp_path,
     assert not (tmp_path / "runs").exists() or folders(tmp_path) == []
 
 
-def test_a_run_on_no_connector_writes_no_table(tmp_path, monkeypatch):
+def test_a_run_on_no_connector_still_writes_its_table(tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch, "plain", ["worker"],
            tail="provider:\n  provider: fake\n")
     assert engine.main() == 0
-    assert not (folders(tmp_path)[0] / "selection.json").exists()
+    kept = selection.load(folders(tmp_path)[0])
+    assert [r["connector"] for r in kept["table"]] == [None]
 
 
 def test_a_resume_under_an_edited_connectors_file_needs_force(

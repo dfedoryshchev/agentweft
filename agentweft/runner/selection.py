@@ -13,11 +13,11 @@ what is asked, highest first: the run's flags, the step's key, the flow's
 `tiers:` / `efforts:`, the connector's rung. who serves it, and with what,
 is the one route function's (`providers/route.py`), the same one each
 provider of the run is made from, so the table and the calls cannot
-disagree. a step that ends on no connector runs as it always did
-(`inherit`), and a run made only of such steps selects nothing, so it
-writes no table.
+disagree. a step nothing names a connector for runs on the built-in
+`claude-sub`; one whose inline block names a provider and no connector runs
+as it always did (`inherit`).
 
-a run on a connector writes the table to `runs/<id>/selection.json` (`v` 1,
+every run writes the table to `runs/<id>/selection.json` (`v` 1,
 each entry keyed by the step id `steps.jsonl` uses) with the digest of the
 connectors file it was read from; a resume under a file whose digest moved
 needs --force. `python run.py show <flow> --resolved` prints the table and

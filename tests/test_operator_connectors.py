@@ -92,11 +92,11 @@ def test_select_default_names_the_connector_a_flow_that_names_none_runs_on(
     assert (p.connector, p.auth) == ("mine", "login")
 
 
-def test_with_no_operator_file_a_flow_that_names_none_is_unchanged(
+def test_with_no_operator_file_a_flow_that_names_none_is_the_built_in(
         tmp_path, monkeypatch):
     monkeypatch.setenv("AGENTWEFT_CONNECTORS", "")
     p = providers.build({}, where=tmp_path)
-    assert (p.name, p.connector) == ("cli", None)
+    assert (p.name, p.connector, p.auth) == ("cli", "claude-sub", "login")
 
 
 def test_the_built_ins_say_their_new_auth():

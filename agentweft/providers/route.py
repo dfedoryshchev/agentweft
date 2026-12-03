@@ -11,9 +11,11 @@ who serves a call, highest first: the run's flags (`--connector-for`, then
 `--connector`), the operator's `select:` rules other than its default, a
 connector the step or the flow names (by name, or as the `provider:` of an
 inline block, whose keys go over the connector's), the operator's `select:
-default`, AGENTWEFT_PROVIDER in the operator's environment, then no connector
-(`inherit`). a call the runner makes itself, and one made through `build`,
-takes no rule by role or tier.
+default`, AGENTWEFT_PROVIDER in the operator's environment, then the built-in
+`claude-sub`. a call ends on no connector (`inherit`) only through an inline
+block, or AGENTWEFT_PROVIDER, naming a provider and no connector. a call the
+runner makes itself, and one made through `build`, takes no rule by role or
+tier.
 """
 import os
 import types
@@ -203,7 +205,7 @@ def who(ask, world, tier):
         if over_of({"provider": world.env_provider}, world):
             return [world.env_provider], "environment", None
         return [None], "environment", {"provider": world.env_provider}
-    return [None], "none", {}
+    return [connectors.DEFAULT], connectors.FROM_DEFAULT, None
 
 
 def over_of(block, world):
@@ -381,6 +383,7 @@ def construct(r, where=None, grant=None):
     p.where = where
     p.grant = list(grant) if grant is not None else None
     p.connector = own["connector"]
+    p.connector_from = r.connector_from
     p.auth = own["auth"] or connectors.INHERIT
     p.key_file = own["key_file"]
     p.scheme = own["scheme"]

@@ -664,6 +664,30 @@ def test_a_step_whose_cli_logs_in_another_way_is_refused_before_its_call(
                                   " in with " + method + ": ")
 
 
+def test_a_refusal_on_the_built_in_default_says_so_and_the_way_off_it(
+        tmp_path, monkeypatch, fake_cli):
+    monkeypatch.delenv("AGENTWEFT_PROVIDER", raising=False)
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    a_flow(tmp_path, monkeypatch, [("worker", [])], tail="")
+    cli = fake_cli(answer("done\n"))
+    cli.auth = (0, json.dumps({"loggedIn": True, "authMethod": "api_key"})
+                .encode("utf-8"), b"")
+    assert engine.main() != 0
+    assert cli.calls == []
+    [line] = lines()
+    assert line["why"].startswith("claude-sub has auth: {kind: login}")
+    assert "claude-sub serves this call as the built-in default" in line["why"]
+    assert "`select: default`" in line["why"]
+    assert "AGENTWEFT_PROVIDER" in line["why"]
+
+
+def test_a_refusal_on_a_named_connector_says_nothing_of_the_default(
+        tmp_path, monkeypatch, fake_cli):
+    a_step_on(tmp_path, monkeypatch, fake_cli, "claude-sub", "api_key")
+    assert engine.main() != 0
+    assert "built-in default" not in lines()[0]["why"]
+
+
 def test_a_login_token_in_the_environment_is_the_login(
         tmp_path, monkeypatch, fake_cli):
     cli = a_step_on(tmp_path, monkeypatch, fake_cli, "claude-sub",

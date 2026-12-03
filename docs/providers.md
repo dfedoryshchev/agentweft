@@ -308,10 +308,12 @@ rules other than `default`, then a connector the step or the flow names (by
 name, or as the `provider:` of an inline block, whose other keys go over the
 connector's), then the operator's `select: default` (the first, when it is a
 list), then `AGENTWEFT_PROVIDER` in the operator's environment (the table says
-`environment`); with none of them such a
-step runs as it always did, under `inherit` (below). the calls the runner
-makes itself (the retro, a lead's consult) are served by the run's
-connector: `--connector`, the flow's, or the operator's default.
+`environment`); with none of them the built-in `claude-sub` serves it (the
+table says `built-in default`). a step runs under `inherit` (below) only
+when its inline block, or `AGENTWEFT_PROVIDER`, names a provider and no
+connector. the calls the runner makes itself (the retro, a lead's consult)
+are served by the run's connector: `--connector`, the flow's, the
+operator's default, or the built-in one.
 
 every call of a run is resolved ONCE, before the first call and at $0: the
 connector and the ones standing by, adapter, host and auth kind, tier, model
@@ -323,11 +325,10 @@ so the table says what runs. the whole table is checked first, and one refusal l
 every call that fails: a connector no file declares, a provider an inline
 block names that there is not, a tier its connector's
 ladder does not mark, an effort the rung's model does not take, a
-model or effort name in the environment of a connector step. a run with any
-call on a connector prints the table and writes it to
+model or effort name in the environment of a connector step. every run
+prints the table and writes it to
 `runs/<id>/selection.json` (`"v": 1`, each entry keyed by the step id
-`steps.jsonl` uses, with the digest of the connectors file); a run on no
-connector selects nothing and writes none. a resume keeps the run's
+`steps.jsonl` uses, with the digest of the connectors file). a resume keeps the run's
 `--connector` and `--connector-for`, and refuses a different one; a
 connectors file whose digest changed since the run started needs `--force`,
 as an edited flow does.
@@ -464,8 +465,8 @@ goes.
   chain finds the login where the profile says it lives.
 - `none`: nothing is carried (the stub, or an `anthropic-messages` connector
   to a local server).
-- `inherit`, which no one writes: a step on no connector (an inline block, or
-  the flow's default when the operator's file selects none) gets the
+- `inherit`, which no one writes: a step on no connector (an inline block
+  naming a provider and no connector) gets the
   credentials the run holds, under "what the command's process holds", and
   the subprocess scrub only on a cloud route or a name the operator lists for
   every step.
@@ -481,9 +482,8 @@ which `claude` steps are started with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`:
   command's process holds"), and the scrub keeps the keys among them out of
   the commands the model runs. a value the run's environment sets is kept, so
   `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=0` turns it off.
-- a provider block written inline, and the flow's default provider when it
-  names no connector, get nothing otherwise: they run as they did before
-  connectors.
+- a provider block written inline that names no connector gets nothing
+  otherwise: it runs as it did before connectors.
 
 the cli then takes credentials out of the environment of the shell commands,
 hooks and stdio MCP servers it starts, so a key the step was handed, or one

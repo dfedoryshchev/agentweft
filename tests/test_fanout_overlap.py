@@ -142,7 +142,8 @@ def test_a_task_that_writes_a_file_it_did_not_name_fails_the_run(
     assert last["step"] == "worker.md" and last["cause"] == stops.OVERLAP
     assert "task 1 wrote c.py, which it did not name" in last["why"]
     assert "a.py" not in last["why"]
-    assert "merge.md" not in capsys.readouterr().out.split("tasks overlap")[0]
+    assert "started merge.md" not in capsys.readouterr().out.split(
+        "tasks overlap")[0]
 
 
 def test_two_tasks_that_write_one_file_fail_the_run(tmp_path, monkeypatch):
