@@ -37,6 +37,8 @@ NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
 # pytest's junit writer keeps the colour codes of a traceback it formatted
 # for a terminal, the escape byte written out as the text `#x1B`
 COLOUR = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]")
+TALLY = re.compile(r"^=*\s*((?:\d+ \w+(?:, )?)+) in [\d.]+s\b")
+COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
 
 Case = namedtuple("Case", "state phase said text")
 
@@ -184,21 +186,36 @@ def read_exit(returncode, console, test, expect=1):
     the exit's; on `expect`, a summary line `ERROR <id>` makes it an error
     (setup, or teardown when pytest's header says so) unless a `FAILED <id>`
     line says the call failed too, and an `ERROR <its file>` line is its
-    collection. a red run whose console names it nowhere is FAILED with no
-    phase: nothing says how."""
+    collection. a place whose `-r` option leaves those lines out prints no
+    line naming any test: then pytest's closing tally is read, failed and no
+    error being the call's and any error an error with no phase. a red run
+    whose console names it nowhere is FAILED with no phase: nothing says
+    how."""
     if returncode == 0:
         return Case(PASSED, CALL, "", console or "")
     failed = errored = collected = None
+    listed = False
+    tally = {}
     rel = test.partition("::")[0]
     for line in (console or "").splitlines():
         line = line.strip()
+        if TALLY.match(line):
+            tally = dict((kind.rstrip("s"), int(n))
+                         for n, kind in COUNTED.findall(line))
         if line.startswith("FAILED ") and failed is None:
+            listed = True
             failed = named(line[7:], test)
         elif line.startswith("ERROR "):
+            listed = True
             if errored is None and "::" in test:
                 errored = named(line[6:], test)
             if collected is None:
                 collected = named(line[6:], rel)
+    if returncode == expect and not listed:
+        if tally.get("error"):
+            return Case(ERROR, "", "", console)
+        if tally.get("failed"):
+            return Case(FAILED, CALL, "", console)
     if failed is not None:
         return Case(FAILED, CALL, failed, console)
     if errored is not None:

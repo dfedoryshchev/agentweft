@@ -402,6 +402,53 @@ def test_several_workers_read_the_same(tmp_path):
                      FILE + "::test_ok": (P, "")}
 
 
+REPORTS = ["addopts = -rs", "addopts = -rsx", "addopts = -rN",
+           "addopts = -r s", "addopts = -qq", "addopts = --tb=no"]
+REPORTED = {FILE: "import pytest" + NL + NL + NL + "def test_no():" + NL
+            + "    assert False" + NL + NL + NL + "def test_nofix(nope):" + NL
+            + "    assert True" + NL}
+
+
+@pytest.mark.parametrize("ini", REPORTS)
+def test_the_place_report_options_leave_a_one_test_run_read(tmp_path, ini):
+    there = a_module(tmp_path, REPORTED, ini)
+    r = alone(there, FILE + "::test_no")
+    console = r.stdout + NL + r.stderr
+    assert testread.failed_in_call(r.returncode, console, FILE + "::test_no")
+    r = alone(there, FILE + "::test_nofix")
+    console = r.stdout + NL + r.stderr
+    assert testread.read_exit(r.returncode, console,
+                              FILE + "::test_nofix").state == E
+    assert not testread.failed_in_call(r.returncode, console,
+                                       FILE + "::test_nofix")
+
+
+class OneTestFm(object):
+    steps = [{"gates": [{"gate": "red-test", "command": [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "{test}"]}]}]
+
+
+class OneTestRun(object):
+    fm = OneTestFm()
+
+
+@pytest.mark.parametrize("ini", ["", "addopts = -rs"])
+def test_the_sibling_proof_reads_a_red_test_whatever_the_place_reports(
+        tmp_path, ini):
+    from agentweft.runner import asking
+
+    start = (("pytest.ini", "[pytest]" + NL + ini + NL),) if ini else ()
+    where, snap = a_place(tmp_path, start)
+    run = OneTestRun()
+    run.start, run.workdir = snap, str(where)
+    (where / "tests" / "test_new.py").write_text(
+        "from a import total" + NL + NL + NL + "def test_x():" + NL
+        + "    assert total([1, 2]) == 4" + NL, encoding="utf-8")
+    assert asking.sibling_red(run, "tests/test_new.py::test_x",
+                              ["a.py:2"]) == ("assertion", "")
+
+
 EXITS = {
     "tests/test_green.py": "def test_ok():" + NL + "    assert True" + NL,
     "tests/test_stops.py": ("import pytest" + NL + NL + NL + "def test_halt():"

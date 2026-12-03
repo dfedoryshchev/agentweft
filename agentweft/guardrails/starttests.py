@@ -58,7 +58,8 @@ import tempfile
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import hostfault, testread, worktree
-from agentweft.guardrails.gates.base import Result, captured, fresh_python
+from agentweft.guardrails.gates.base import OBSERVED, Result, captured, \
+    fresh_python
 from agentweft.guardrails.snapshot import TEST_MODULE, _read, changed
 
 NAME = "start-tests"
@@ -315,6 +316,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
     if after is None:
         return Replay(Result(NAME, False, why,
                              issue="could not run the start tests: " + why))
+    primed = "passed" in (green or {})
     if not any(s in RED or s == testread.SKIPPED
                for s, _ in after.values()) and \
             all(after.get(t, (testread.SKIPPED,))[0] != testread.SKIPPED
@@ -340,6 +342,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
             return Replay(Result(NAME, False, why, issue="could not run the"
                                  " start tests: " + why))
         red = gone_red(again, green["found"]) if again is not None else red
+        after = again if again is not None else after
         held = hostfault.same(said for _, said in red) if again is not None \
             else hostfault.line(why)
         if held:
@@ -352,6 +355,11 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
                                  " the first run failed on " + fault + ")"))
     if not red:
         return Replay(Result(NAME, True, ok_line(after)))
+    if not primed and not any(s in RED for s, _ in after.values()):
+        said = said_of(red)
+        out = Result(NAME, True, OBSERVED + said, skipped=True)
+        out.would = [NAME + ": " + said]
+        return Replay(out)
     return Replay(Result(NAME, False, said_of(red, after)), red)
 
 

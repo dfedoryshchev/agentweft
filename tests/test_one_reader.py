@@ -3,8 +3,8 @@
 a test's own print never moves another test's state; `-x` or `--maxfail` in
 the place's options never cuts the runner's own run; a place that turns its
 junit plugin off could not run, with the cause named; a test the change
-makes skip is named as skipped; a test the place marks to fail that passes
-is a pass. the red-first batch places a case with one function, so a
+makes skip is named as skipped, observed only; a test the place marks to
+fail that passes is a pass. the red-first batch places a case with one function, so a
 parameter id holding `::` is settled by the batch.
 """
 import os
@@ -161,7 +161,7 @@ FLAGGED = ("import pytest" + NL + NL + "import report" + NL + NL + NL
            + "    assert report.report(['a']) == ['a']" + NL)
 
 
-def test_a_start_test_the_change_makes_skip_is_named_as_skipped(
+def test_a_start_test_the_change_makes_skip_is_named_and_observed_only(
         tmp_path, monkeypatch):
     place = a_place(tmp_path / "repo", FLAGGED)
     (place / "report.py").write_text(
@@ -174,10 +174,14 @@ def test_a_start_test_the_change_makes_skip_is_named_as_skipped(
             "worker.md": ({"report.py": GIVEN}, "- report.py: the order given"
                           + NL)}
     code, _ = running(tmp_path, monkeypatch, place, does, False)
-    assert code == stops.exit_code(stops.CONFLICT)
-    assert FILE + "::test_flag was green when the run started and is red" \
+    gates = read(folders()[-1] / "gates.md")
+    assert code == 0, gates
+    said = FILE + "::test_flag was green when the run started and is red" \
         " now: it is skipped against the product as it is now: the flag is" \
-        " off" in read(folders()[-1] / "why.md")
+        " off"
+    assert "PASS start-tests - observed only, the outcome is not changed for" \
+        " it: " + said in gates
+    assert "start-tests: " + said in read(folders()[-1] / "handoff.md")
 
 
 MARKED = "@pytest.mark." + "xfa" + "il"

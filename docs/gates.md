@@ -982,14 +982,17 @@ records it as a `start-tests` line in `gates.md`:
   check on a sibling test and the run of a reviewer's case. a run of one
   test that wrote no results file (the `sibling-red` gate, a supplied red at
   the start) reads that test's outcome from its exit and the summary lines
-  that name that id and no other.
+  that name that id and no other; a place whose `-r` option leaves those
+  lines out is read off pytest's closing tally instead.
 - a test green when the run started and red now (failed, errored, in a file
   that no longer collects, or skipped now: `it is skipped against the product
   as it is now: <reason>`) stops the run `stopped: spec conflict`, cause
   `conflict`, naming the test id and its assertion (`docs/journal.md`). which
   tests were green at the start is read from the suite baseline below, and
-  only when something came back red: a test red at the start is never blamed
-  on the run. every one red now on the same machine fault runs once more
+  only when something came back red or skipped: a test red at the start is
+  never blamed on the run. when nothing came back red and the run had not
+  read which tests were green before, a test skipped now is observed only:
+  the line passes and lists it under `would stop the run, observed only`. every one red now on the same machine fault runs once more
   (above); held, it is the gate's issue and asks no question. the stop's one
   decision in the handoff is raised by `the start-tests check, after <the
   step>`: the check asks it, not the step.
