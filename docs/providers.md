@@ -1141,8 +1141,12 @@ connector with no model map pins nothing.
 
 `served.probe(<connector>)` asks each tier the connector maps one one-word
 prompt and pairs what answered with what was asked: a priced call per tier,
-and the way to learn the `answers_as` line a route needs. the step line does
-not carry the pairs yet, and no command runs the probe yet.
+and the way to learn the `answers_as` line a route needs. a built-in is
+asked each tier the operator's file maps on it (once, untiered, when it maps
+none), and its entries end with one naming the shipped rungs left unasked,
+since a tiered step on it sends one of them; `every=True` asks those shipped
+rungs too, one priced call each. the step line does not carry the pairs yet, and no command runs
+the probe yet.
 
 ### the runaway guard
 
@@ -1265,6 +1269,26 @@ version below the floor fails the check, because every shipped reviewer
 carries a grant and would be refused. neither question makes a model call.
 the `http` provider's line says its model and the price table's word the
 same way.
+
+the claude line also carries the route preflight (`providers/preflight.py`):
+`python run.py provider` prints its checks; a run does not make them at its
+start, so nothing refuses a run on them. through a shim, every
+argument the connector's call carries as `provider` builds it (no step's
+grant or brief); one route for a step that acts and a step that only looks,
+read from the environment and the `--settings` overlay each would get; for
+an aws cloud chain, whether the cached single sign-on login of the profile a
+step that acts gets (its `AWS_PROFILE`, else `default`, read from the config
+file that step gets) has lapsed (only `expiresAt` is read from the cache,
+the way the aws sdk finds it: the profile's `sso_session`, else its
+`sso_start_url`), with `aws sso login --profile <name>` as the fix; each
+tier's model id with its endpoint kind and whether the price table in force
+prices it under the id the route answers as (`answers_as`, else the id
+itself), an id it lacks said to run unpriced; and the route names the
+operator's settings file sets (names, never values), each said as overruled
+by the connector's overlay or as not overruled, with the fix. a profile's
+`endpoint_url`, and a bedrock base url or an aws endpoint name in the
+settings file, are not overruled: the cloud-signed calls go where they say,
+which no check here can see, so the line names them.
 
 for each interpreter a flow's gates start pytest through (`python -m pytest
 ...`), a `gates` line says whether that name on `PATH` can start pytest,

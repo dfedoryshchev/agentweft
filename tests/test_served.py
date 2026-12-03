@@ -323,21 +323,73 @@ def test_the_probe_asks_each_marked_rung_of_a_ladder_once(
 
 def test_the_probe_of_a_connector_with_no_map_asks_once(fake_cli):
     fake = fake_cli(answer("m-big-2"))
-    said = served.probe("claude-sub")
+    said = served.probe("own", connectors={"own": {
+        "adapter": "claude-cli", "endpoint": {"kind": "anthropic"},
+        "auth": {"kind": "login"}}})
     assert [(r["tier"], r["asked"], r["answered_by"]) for r in said] == [
         (None, None, "m-big-2")]
     assert len(fake.calls) == 1
 
 
+def test_the_probe_of_a_built_in_says_the_shipped_rungs_were_not_asked(
+        fake_cli):
+    fake = fake_cli(answer("m-big-2"))
+    said = served.probe("claude-sub")
+    [call] = [r for r in said if r["answered_by"]]
+    assert (call["tier"], call["asked"]) == (None, None)
+    [note] = [r for r in said if not r["answered_by"]]
+    assert note["kind"] is None and note["asked"] is None
+    assert "light, standard, strong, frontier" in note["detail"]
+    assert "not asked" in note["detail"] and "every=True" in note["detail"]
+    assert len(fake.calls) == 1
+
+
+def test_the_probe_asks_each_shipped_rung_when_asked_to(fake_cli):
+    from agentweft.providers import connectors
+
+    tiers = ("light", "standard", "strong", "frontier")
+    ids = [connectors.shipped("claude-sub")[t]["model"] for t in tiers]
+    fake = fake_cli(*[answer(m) for m in ids])
+    said = served.probe("claude-sub", every=True)
+    assert [(r["tier"], r["asked"], r["kind"]) for r in said] == [
+        (t, m, served.SAME) for t, m in zip(tiers, ids)]
+    assert [c["argv"][c["argv"].index("--model") + 1]
+            for c in fake.calls] == ids
+
+
+def test_a_partial_map_on_a_built_in_says_the_shipped_rungs_it_leaves(
+        fake_cli):
+    from agentweft.providers import connectors
+
+    own = {"claude-sub": {"models": {"strong": {"model": "m-big-2"}}}}
+    fake = fake_cli(answer("m-big-2"))
+    said = served.probe("claude-sub", connectors=own)
+    [call] = [r for r in said if r["answered_by"]]
+    assert (call["tier"], call["asked"]) == ("strong", "m-big-2")
+    [note] = [r for r in said if not r["answered_by"]]
+    assert "light, standard, frontier" in note["detail"]
+    assert "strong" not in note["detail"]
+    assert len(fake.calls) == 1
+
+    ids = {t: connectors.shipped("claude-sub")[t]["model"]
+           for t in ("light", "standard", "frontier")}
+    fake = fake_cli(answer(ids["light"]), answer(ids["standard"]),
+                    answer("m-big-2"), answer(ids["frontier"]))
+    said = served.probe("claude-sub", connectors=own, every=True)
+    assert [(r["tier"], r["asked"]) for r in said] == [
+        ("light", ids["light"]), ("standard", ids["standard"]),
+        ("strong", "m-big-2"), ("frontier", ids["frontier"])]
+
+
 def test_the_probe_says_why_a_call_failed(fake_cli):
     fake_cli((1, b"", b"boom"))
-    [said] = served.probe("claude-sub")
+    said = served.probe("claude-sub")[0]
     assert said["answered_by"] is None and "boom" in said["detail"]
 
 
 def test_the_probe_refuses_a_login_the_cli_does_not_use(fake_cli):
     fake = fake_cli(answer("m-big-2"))
     fake.auth = (0, b'{"loggedIn": true, "authMethod": "api_key"}\n', b"")
-    [said] = served.probe("claude-sub")
+    said = served.probe("claude-sub")[0]
     assert said["answered_by"] is None and "api_key" in said["detail"]
     assert fake.calls == []

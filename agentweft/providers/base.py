@@ -449,6 +449,23 @@ class Provider(object):
         """-> (ok, detail). is this thing usable right now."""
         return True, "no check implemented"
 
+    # the version a step with tools needs of the adapter's program, None for
+    # an adapter that starts none
+    floor = None
+
+    def world(self, grant):
+        """-> ({name: value} of the route a step granted `grant` hands the
+        adapter's process, {name: value} of what its call states over the
+        person's own settings); ({}, {}) for an adapter that starts no
+        process."""
+        return {}, {}
+
+    def settings_route(self):
+        """-> (the route names the person's own settings file for the
+        adapter's program sets, the keys there that hand it a credential of
+        their own); ([], []) for none."""
+        return [], []
+
 
 registry = {}
 # by the name a connector's `adapter:` gives

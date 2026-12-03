@@ -180,12 +180,17 @@ def mismatched(said):
     return [s for s in said or () if s.get("kind") not in (SAME, None)]
 
 
-def probe(name, connectors=None, where=None, timeout=120):
+def probe(name, connectors=None, where=None, timeout=120, every=False):
     """-> one entry per tier the connector `name` maps and model that
     answered it (one with tier None when it maps none): {"tier", "asked",
     "answered_by", "kind", "detail"}, from one call of a one-word prompt per
     tier. every call is priced; nothing calls this but an operator asking
-    for it."""
+    for it.
+
+    a built-in answers each tier the operator's file does not map from the
+    shipped tier table, so the calls made prove none of those ids: the
+    entries end with one naming the shipped rungs that were not asked, and
+    `every` asks each of them too."""
     from . import connectors as named
     from . import schema
     from .base import build
@@ -195,8 +200,11 @@ def probe(name, connectors=None, where=None, timeout=120):
     if block is None:
         raise ValueError(str(name) + " names no connector. there is: "
                          + ", ".join(sorted(named.merged(declared))))
-    tiers = [t for t in schema.TIERS
-             if t in (named.by_tier(block.get("models")) or {})]
+    own = named.by_tier(block.get("models")) or {}
+    shipped = [t for t in schema.TIERS
+               if t in named.shipped(name) and t not in own]
+    tiers = [t for t in schema.TIERS if t in own
+             or (every and t in shipped)]
     out = []
     for tier in tiers or [None]:
         p = build(name, tier=tier or "", where=where, connectors=declared)
@@ -217,4 +225,11 @@ def probe(name, connectors=None, where=None, timeout=120):
             out.append(dict(line, asked=entry["asked"] or line["asked"],
                             answered_by=entry["answered_by"],
                             kind=entry["kind"]))
+    if shipped and not every:
+        out.append({"tier": None, "asked": None, "answered_by": None,
+                    "kind": None,
+                    "detail": "the shipped rungs " + ", ".join(shipped)
+                    + " of " + name + " were not asked, and a tiered step"
+                    " sends one of them: every=True asks each, one priced"
+                    " call per rung"})
     return out

@@ -919,6 +919,26 @@ TOKEN_VAR = "CLAUDE_CODE_OAUTH_TOKEN"
 KEY_METHOD = "api_key"
 CLOUD_METHOD = "third_party"
 
+# the names in the person's settings file's `env` block that move where a
+# call goes or what it carries; a declared connector's overlay states some
+MOVERS = ("ANTHROPIC_BASE_URL", "ANTHROPIC_BEDROCK_BASE_URL",
+          "ANTHROPIC_BEDROCK_MANTLE_BASE_URL", "ANTHROPIC_VERTEX_BASE_URL",
+          "ANTHROPIC_FOUNDRY_BASE_URL", "AWS_ENDPOINT_URL",
+          "AWS_ENDPOINT_URL_BEDROCK_RUNTIME", "AWS_PROFILE", "AWS_CONFIG_FILE",
+          "AWS_SHARED_CREDENTIALS_FILE", KEY_VAR, TOKEN_KEY_VAR,
+          "ANTHROPIC_CUSTOM_HEADERS", "CLAUDE_CODE_USE_BEDROCK",
+          "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
+          "CLAUDE_CODE_USE_MANTLE", GATEWAY, MODEL_VAR)
+# the top-level settings keys that hand the cli a credential of their own
+HELPERS = ("apiKeyHelper", "awsCredentialExport", "awsAuthRefresh")
+
+
+def method_of(status):
+    """-> the login method an `auth_status` answer reports, None when it
+    reports none or was not asked."""
+    code, method, why = status
+    return method if code == 0 and not why else None
+
 
 @register
 class CliProvider(Provider):
@@ -1179,6 +1199,36 @@ class CliProvider(Provider):
             return names, egress.cloud_host("aws:" + point["region"])
         return {BASE_URL_VAR: DEFAULT_BASE_URL}, egress.host_of(
             DEFAULT_BASE_URL)
+
+    floor = FLOOR
+
+    def world(self, grant):
+        """-> ({name: value} of the route a step granted `grant` hands the
+        process, {name: value} its `--settings` overlay states), for the
+        route preflight to hold the two step kinds to one route."""
+        import copy
+
+        s = copy.copy(self)
+        s.grant = grant
+        names = {k: v for k, v in s.child_env().items()
+                 if k.upper().startswith(OWN) or k.upper() in ROUTE_NAMES
+                 or k.upper() in ROUTE_SECRETS}
+        argv = s.argv("")[0]
+        lay = {}
+        if "--settings" in argv:
+            lay = json.loads(argv[argv.index("--settings") + 1]).get(
+                "env") or {}
+        return names, lay
+
+    def settings_route(self):
+        """-> (the route names the person's settings file's `env` block
+        sets, the top-level keys there that hand the cli a credential of
+        their own), sorted; names only."""
+        said = user_settings()
+        block = said.get("env")
+        block = block if isinstance(block, dict) else {}
+        return (sorted(n for n in block if n.upper() in MOVERS),
+                sorted(h for h in HELPERS if said.get(h)))
 
     def version(self):
         """-> the cli's version, None when it could not be read. asked once
@@ -1601,16 +1651,24 @@ class CliProvider(Provider):
             ok = False
             said.append("below " + dotted(FLOOR) + ", so a step with tools is "
                         "refused")
-        logged, how = self.login()
+        status = self.auth_status()
+        logged, how = self.login(status)
         ok = ok and logged
         said.append(how)
         said.append(model_said(self.asks_for()))
         said.append(effort_said(self, "the cli's default"))
+        from . import preflight
+
+        for line in preflight.extra(self, method_of(status)):
+            ok = ok and line.level != preflight.FAIL
+            said.append(line.text if line.level == preflight.OK
+                        else line.level + ": " + line.text)
         return ok, ", ".join(said)
 
-    def login(self):
-        """-> (logged in, what to say). the account itself is never repeated."""
-        code, method, why = self.auth_status()
+    def login(self, status=None):
+        """-> (logged in, what to say), from `status` (`auth_status`), asked
+        when not handed. the account itself is never repeated."""
+        code, method, why = status or self.auth_status()
         if why:
             return False, why
         if code != 0:
@@ -1653,5 +1711,4 @@ class CliProvider(Provider):
     def read_auth(self):
         if not is_claude(self.command):
             return None
-        code, method, why = self.auth_status()
-        return method if code == 0 and not why else None
+        return method_of(self.auth_status())
