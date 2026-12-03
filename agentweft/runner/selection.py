@@ -147,6 +147,27 @@ def asked(fm, step, role, chosen, efforts):
     return tier, model, where, effort, from_
 
 
+def asks(fm, chosen=None, efforts=None, run_default=None, per=None):
+    """-> [(step id, the route.Ask of that call)] for every call of a run
+    of `fm` with the run's flags."""
+    from agentweft.providers.route import Ask
+
+    out = []
+    for sid, role in calls(fm):
+        step = step_of(fm, sid)
+        tier, model, said_from, effort, effort_from = asked(
+            fm, step, role, chosen, efforts)
+        if model:
+            said_from = said_from[:-len(" (pinned id)")]
+        out.append((sid, Ask(
+            flow=fm.name, step=sid, role=role, own_call=not step,
+            step_provider=step.get("provider"),
+            flow_provider=fm.get("provider"), said=tier or model,
+            said_from=said_from, effort=effort, effort_from=effort_from,
+            run_connector=run_default, role_connector=(per or {}).get(role))))
+    return out
+
+
 def price_of(model):
     from agentweft.guardrails import prices
 

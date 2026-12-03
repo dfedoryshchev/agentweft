@@ -114,20 +114,21 @@ ENV_WORDS = ("MODEL", "EFFORT")
 ENV_TIERS = ("HIGH", "MID", "LOW") + tuple(t.upper() for t in schema.TIERS)
 
 
-def env_refused(p):
+def env_refused(p, environ=None, file=None):
     """-> why a step on a connector may not start while the environment
     names a model or an effort it would not read, "" when it may."""
     if p.connector is None:
         return ""
+    environ = os.environ if environ is None else environ
     names = [w for w in ENV_WORDS] + [w + "_" + t for w in ENV_WORDS
                                       for t in ENV_TIERS]
-    set_ = sorted(n for n in names if os.environ.get(n, "").strip())
+    set_ = sorted(n for n in names if (environ.get(n) or "").strip())
     if not set_:
         return ""
     return (", ".join(set_) + (" is" if len(set_) == 1 else " are")
             + " set, and a step on a connector reads no model or effort from"
             " the environment: map them per tier under models: in the"
-            " operator's connectors file (" + file_named() + ")")
+            " operator's connectors file (" + (file or file_named()) + ")")
 
 
 def operator_path():
@@ -603,17 +604,19 @@ def shipped(name):
     return by_tier(block.get("models")) or {}
 
 
-def mapped(name, models, tier):
+def mapped(name, models, tier, table=None, file=None):
     """-> {model, effort} a connector maps for `tier`: the operator's map
-    first, then, on a built-in, the shipped tier table's. raises ValueError
-    when neither maps it."""
+    first, then, on a built-in, the shipped tier table's (`table`, read
+    here when None). raises ValueError when neither maps it."""
     word = tier_word(tier)
-    entry = (by_tier(models) or {}).get(word) or shipped(name).get(word)
+    entry = (by_tier(models) or {}).get(word)
+    if not entry:
+        entry = (shipped(name) if table is None else table).get(word)
     if not entry:
         raise ValueError((name or "the connector") + " maps no " + word
                          + " model: map it under models: in the operator's"
-                         " connectors file (" + file_named() + "), or name"
-                         " another connector")
+                         " connectors file (" + (file or file_named())
+                         + "), or name another connector")
     return entry
 
 
