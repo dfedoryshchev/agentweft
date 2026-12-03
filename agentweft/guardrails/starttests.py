@@ -66,7 +66,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import hostfault, worktree
-from agentweft.guardrails.gates.base import Result, fresh_python
+from agentweft.guardrails.gates.base import Result, captured, fresh_python
 from agentweft.guardrails.gates.redfirst_gate import E_LINE, junit_cases
 from agentweft.guardrails.snapshot import TEST_MODULE, _read, changed
 
@@ -263,9 +263,8 @@ def pytest_ran(base, extra, files, there, timeout):
         # assertion at its end is what the stop has to show
         with fresh_python(dict(os.environ, PYTHONPATH=os.pathsep.join(path),
                                COLUMNS="1000")) as env:
-            r = subprocess.run(argv, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace",
-                               cwd=str(there), env=env, timeout=timeout)
+            r = captured(argv, subprocess.run, cwd=str(there), env=env,
+                         timeout=timeout)
     except subprocess.TimeoutExpired:
         return None, "the tests timed out after " + str(timeout) + "s"
     except OSError as e:

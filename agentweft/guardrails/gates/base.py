@@ -4,10 +4,42 @@ a gate takes the text a step produced and says pass or fail and why. the flow
 lists the ones it wants. nothing here knows what a model is.
 """
 import contextlib
+import locale
 import os
+import re
+import subprocess
 import tempfile
 
 from agentweft.guardrails import redact
+
+CSI = re.compile("\x1b\\[[0-?]*[ -/]*[@-~]")
+
+
+def plain(data):
+    """-> what a tool printed, `data` as bytes (or text), as plain text:
+    utf-8 when it decodes as utf-8, else the locale's code page, the way a
+    python child writes to a pipe; every line end read as one newline; no
+    control sequence. "" for None."""
+    if data is None:
+        return ""
+    if isinstance(data, bytes):
+        try:
+            data = data.decode("utf-8")
+        except UnicodeDecodeError:
+            data = data.decode(locale.getpreferredencoding(False) or "utf-8",
+                               errors="replace")
+    return CSI.sub("", data.replace("\r\n", "\n").replace("\r", "\n"))
+
+
+def captured(argv, run=None, **how):
+    """-> the finished process of `argv` with its stdout and stderr as plain
+    text (`plain`): what the child is handed, its environment included, is
+    left as the caller gave it. `run` is the caller's own `subprocess.run`,
+    so whatever stands in for that module's processes sees this one too.
+    raises as `subprocess.run` does."""
+    r = (run or subprocess.run)(argv, capture_output=True, **how)
+    r.stdout, r.stderr = plain(r.stdout), plain(r.stderr)
+    return r
 
 
 # the provider credentials the run may hold: a gate runs the project's

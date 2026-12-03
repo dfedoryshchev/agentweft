@@ -9,7 +9,7 @@ from pathlib import Path
 from agentweft.guardrails import hostfault, worktree
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
 
-from .base import Gate, fresh_python, register
+from .base import Gate, captured, fresh_python, register
 from .command_gate import tail
 from .redtest_gate import TEST, named_test
 
@@ -686,11 +686,9 @@ class RedFirstGate(Gate):
         try:
             with fresh_python(dict(os.environ, PYTHONPATH=os.pathsep.join(
                     path))) as env:
-                r = subprocess.run(argv, capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace",
-                                   cwd=str(where), env=env,
-                                   timeout=timeout or int(
-                                       self.opts.get("timeout", 120)))
+                r = captured(argv, subprocess.run, cwd=str(where), env=env,
+                             timeout=timeout or int(
+                                 self.opts.get("timeout", 120)))
         except subprocess.TimeoutExpired:
             return None, "timed out"
         except OSError as e:

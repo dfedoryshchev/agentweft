@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from agentweft.guardrails import worktree
 from agentweft.guardrails.snapshot import changed, test_ids
 
-from .base import Gate, fresh_python, register
+from .base import Gate, captured, fresh_python, register
 from .command_gate import tail
 
 TEST = "TEST:"
@@ -256,10 +256,8 @@ class RedTestGate(Gate):
     def judged(self, argv, place, want_red, said, extra, unloaded=None):
         try:
             with fresh_python(dict(os.environ, **extra)) as env:
-                r = subprocess.run(argv, capture_output=True, text=True,
-                                   encoding="utf-8", errors="replace",
-                                   cwd=str(place), env=env,
-                                   timeout=int(self.opts.get("timeout", 120)))
+                r = captured(argv, subprocess.run, cwd=str(place), env=env,
+                             timeout=int(self.opts.get("timeout", 120)))
         except FileNotFoundError:
             return self.broke("not on PATH: " + argv[0])
         except subprocess.TimeoutExpired:
