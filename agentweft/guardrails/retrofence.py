@@ -1081,22 +1081,17 @@ def hold_tests(fenced, before, tests):
 
 
 def named(out, rels):
-    """-> `out` with each id read off a run given no files (`junit`'s
-    dotted module, its classes, the name) as the place's `rel::Class::name`
-    form, by the test files `rels`, the longest module first."""
-    from agentweft.guardrails import starttests
+    """-> `out` with each id read off a run given no files (junit's
+    classname, then the name; a case with no class its module alone) placed
+    by `testread.place` on the test files `rels`."""
+    from agentweft.guardrails import testread
 
-    mods = dict((starttests.dotted(r), r) for r in rels)
-    order = sorted(mods, key=len, reverse=True)
-    found = starttests.Outcomes(summary=out.summary)
+    rels = sorted(rels)
+    found = {}
     for key, value in out.items():
         head, sep, tail = key.partition("::")
-        mod = next((m for m in order if head == m
-                    or head.startswith(m + ".")), None) if sep else None
-        if mod is not None:
-            key = "::".join([mods[mod]] + [c for c in head[len(mod) + 1:]
-                                           .split(".") if c] + [tail])
-        found[key] = value
+        found[testread.place(head, tail, rels) if sep
+              else testread.place("", key, rels)] = value
     return found
 
 
