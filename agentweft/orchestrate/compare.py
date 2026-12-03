@@ -233,6 +233,11 @@ FLOW_ONLY = (
          "provider blocks under names a step picks beside its model, each "
          "started with its own credential and no other. a phase names an "
          "agent and leaves who answers it and how it logs in to the host."),
+    Pair("flow.red_proof", "",
+         "whether a step that writes product code may hold the red proof "
+         "itself, through its own red-first gate on the start commit, where "
+         "otherwise a test step before it must. a phase holds no proof that "
+         "a test was red before the code."),
     Pair("step.writes_tests", "",
          "this step writes tests, so it is sent the brief on what to test and "
          "the levels above as values."),

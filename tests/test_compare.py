@@ -145,8 +145,11 @@ def test_the_sides_are_not_the_same_size():
     #
     # `consults` is one more, one way: a workflow has no lead that decides,
     # so nothing it could consult for.
+    #
+    # `red_proof` is one more, one way: a phase holds no proof that a test
+    # was red before the code.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 54
+    assert len(compare.flow_only()) == 55
     assert len(compare.phase_only()) == 7
 
 
