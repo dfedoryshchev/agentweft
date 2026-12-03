@@ -143,6 +143,36 @@ def test_the_shell_line_names_the_colour_and_option_variables(monkeypatch):
     assert said["code page"]
 
 
+SECRET = "s3cret" + "v4lue"
+SECRET_OPTS = ("-x -p no:junitxml -rs --db-password " + SECRET
+               + " --api-token=" + SECRET + " -o db_password=" + SECRET
+               + " --dsn=https://u:" + SECRET + "@h/db -k key_cases")
+
+
+def test_the_shell_line_never_holds_a_secret_an_option_carries(monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", SECRET_OPTS)
+    said = keeper().shell()["PYTEST_ADDOPTS"]
+    assert SECRET not in said
+    assert said.startswith("-x -p no:junitxml -rs --db-password ")
+    assert "https://u:" in said and said.endswith("-k key_cases")
+
+
+def test_the_suite_baseline_holds_no_secret_an_option_carries(tmp_path,
+                                                              monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-o db_password=" + SECRET)
+    place = tmp_path / "place"
+    (place / "tests").mkdir(parents=True)
+    (place / "tests" / "test_a.py").write_text(START_TEST, encoding="utf-8")
+    git(place, "init", "-q")
+    git(place, "add", "-A")
+    git(place, "commit", "-q", "-m", "start")
+    found, why = baseline.ensure(snapshot.take(place), None, tmp_path / "root")
+    assert why == ""
+    assert "db_password=" in found["shell"]["PYTEST_ADDOPTS"]
+    cached = next((tmp_path / "root").glob("baseline-*.json"))
+    assert SECRET not in cached.read_text(encoding="utf-8")
+
+
 def test_the_suite_baseline_says_which_shell_wrote_it(tmp_path, monkeypatch):
     monkeypatch.setenv("PY_COLORS", "1")
     place = tmp_path / "place"

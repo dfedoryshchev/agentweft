@@ -199,6 +199,23 @@ def test_a_suite_red_on_a_host_fault_twice_stops_with_an_issue_unsent_back(
     assert "[WinError 87]" in line["issue"]
 
 
+def test_an_observing_suite_gate_whose_host_fault_holds_is_observed(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("START_FAULT", "1")
+    steps = ("  - role: worker" + NL + "    prompt: worker.md" + NL
+             + "    gates:" + NL + COMMAND + "        observe: true" + NL)
+    code, called, folder = run(tmp_path, monkeypatch, steps)
+    assert called == ["worker.md"], read(folder / "gates.md")
+    assert code == stops.EXIT_OK, read(folder / "gates.md")
+    [line] = [l for l in gate_lines(folder) if l["gate"] == "command"]
+    assert line["ok"] is True
+    assert "PASS command - observed only" in read(folder / "gates.md")
+    [would] = line["would"]
+    assert would.startswith("command: the machine could not start a process,"
+                            " twice, which is not the gate's verdict: ")
+    assert "[WinError 87]" in would
+
+
 def test_a_scored_run_stops_on_a_host_fault_that_holds_and_sends_none_back(
         tmp_path, monkeypatch):
     monkeypatch.setenv("START_FAULT", "1")

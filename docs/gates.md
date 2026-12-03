@@ -456,8 +456,10 @@ made to decide only once one run has read its would-stops and found them
 true. `red-test` and `red-first` never observe, and a flow that asks for it
 is refused before anything runs: the run's red proof is read off those two.
 `observe:` takes `true` or `false` and nothing else. a fail the machine
-caused (it could not start a process, twice) is not the gate's verdict and
-decides in either mode.
+caused (it could not start a process, twice) is not the gate's verdict: an
+observing gate observes it too, and its would-stop reads `<gate>: the
+machine could not start a process, twice, which is not the gate's verdict:
+...`, so a read of the would-stops never counts the machine as the gate.
 
 ## what a gate reads of what a command printed
 
@@ -479,7 +481,9 @@ as `<nnn>-<gate>-<side>.xml` (`nnn` in the order they ran; the side is
 `place` or `start` for `red-test`, `without` or `with` the fix for
 `red-first`, `now` or `start` for the start tests). the console's first line
 is `shell: ` and the colour variables, `PYTEST_ADDOPTS` and the code page it
-ran under, as the suite baseline's record carries them under `shell`. each
+ran under, as the suite baseline's record carries them under `shell`; a value
+`PYTEST_ADDOPTS` gives an option named for a password, a token, a key or a
+secret, and the password in a url, read `<hidden>`. each
 file is cut at about a megabyte and passes the same redaction as every line
 of the record; a file that cannot be written is skipped and changes no
 reading.

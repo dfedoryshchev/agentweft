@@ -7,7 +7,8 @@ their verdict and say, on `would`, that the test never ran; with the
 reading enforced, both refuse it naming the fixture. a fixture that raised
 is read as a failure in the call; a fixture a product file adds is a
 missing name, as an import the change adds is. an observing gate's host
-fault still decides, and a start test skipped now buys no run of the start
+fault is observed and said as the machine's, and a start test skipped now
+buys no run of the start
 state when the run reads no baseline. the shipped fix-with-test on canned
 answers, and the gates on real pytest runs in git repos."""
 import json
@@ -224,12 +225,15 @@ class Held(object):
     observe = True
 
 
-def test_an_observing_gates_host_fault_still_decides():
-    r = base.Result("regex", False, "could not start python: [WinError 1455]")
-    r.host = "[WinError 1455]"
-    assert base.observing(Held(), r) is r
-    plain = base.Result("regex", False, "no match")
-    assert base.observing(Held(), plain).ok
+def test_an_observing_gates_host_fault_is_observed_and_said_as_the_machines():
+    r = base.Result("regex", False, "could not start python: [WinError 87]")
+    r.host = "[WinError 87]"
+    out = base.observing(Held(), r)
+    assert out.ok and out.skipped and out.host == "[WinError 87]"
+    assert out.would == ["regex: " + base.HOST + "could not start python:"
+                         " [WinError 87]"]
+    plain = base.observing(Held(), base.Result("regex", False, "no match"))
+    assert plain.ok and not plain.host and plain.would == ["regex: no match"]
 
 
 def test_a_skip_now_buys_no_start_state_run_when_the_run_reads_no_baseline(
