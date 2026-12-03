@@ -1495,7 +1495,11 @@ class Run(object):
         that question (`ruling.no_red`): the step parks with its reason
         before the red-test gate, rather than failing it. such a step that
         asks nothing ends the run with no change on the ruling or the lead's
-        decision it was given (`ruled_no_change`), when there is one."""
+        decision it was given (`ruled_no_change`), when there is one; with
+        none, a `TEST:` line saying none from a step that changed nothing is
+        a claim that there is nothing to prove red (`ruling.no_change_claim`),
+        asked of the lead, or of the operator in a flow with no lead, never
+        a test for the gate to run. under an `override:` the gate judges it."""
         said = ruling.asked_of(out.output, self.workdir, out.verdict,
                                out.meta.get("allowed"),
                                getattr(self, "start", None))
@@ -1506,7 +1510,36 @@ class Run(object):
             ended = self.ruled_no_change(step, out.output)
             if ended:
                 return ruling.NO_CHANGE, ended
+            claim = ruling.no_change_claim(step, out.output, self.workdir) \
+                if self.unchanged() and not self.overridden() else None
+            if claim:
+                return ruling.ASKED, claim
         return said
+
+    def unchanged(self):
+        """whether no file of the place differs from the start, nor from
+        what `look` saw before the step that just ran; False when the run
+        keeps no snapshot to tell."""
+        start = getattr(self, "start", None)
+        return not (start is None or not start.hashed
+                    or getattr(self, "looked", None) is None
+                    or self.changed_tree() or start.product_changed()
+                    or start.test_changes())
+
+    def given(self):
+        """-> the decisions.md entries answers given with --answer to this
+        run, or a leg before it, wrote; [] when it keeps none."""
+        kept = getattr(self, "kept", None)
+        if kept is None:
+            return []
+        given = set(w.get("sha256") for w in kept.written
+                    if w.get("by") == "answer")
+        return [d for d in kept.read() if rulings.digest(d) in given]
+
+    def overridden(self):
+        """whether an answer given to this run is an `override:`."""
+        return any(ruling.kind_of(ruling.answered(d) or d.decided)
+                   == ruling.OVERRIDE for d in self.given())
 
     def ruled_no_change(self, step, output):
         """-> why the run ends with no change, or None: `step`, held to a
@@ -1516,6 +1549,8 @@ class Run(object):
         given with --answer to this run, or a leg before it, that is no
         `override:`, or after the flow's lead decided the question `step`
         parked on when it could not make a test fail (`ruling.lead_closed`).
+        the lead's own ASSUMED item that answered that question on the line
+        it cites counts the same: the runner records it in the lead's form.
         the request was answered, the spec holds or the code already does the
         ask, so there is nothing to build. an `override:` lets the request
         win, so a run holding one never ends this way, and an entry this run
@@ -1523,27 +1558,20 @@ class Run(object):
         if not ruling.unnamed(output, "TEST", missing=False) \
                 or not ruling.unnamed(output, "FAILS"):
             return None
-        start, kept = getattr(self, "start", None), getattr(self, "kept",
-                                                            None)
-        if start is None or not start.hashed or kept is None \
-                or getattr(self, "looked", None) is None \
-                or self.changed_tree() or start.product_changed() \
-                or start.test_changes():
+        kept = getattr(self, "kept", None)
+        if kept is None or not self.unchanged() or self.overridden():
             return None
-        given = set(w.get("sha256") for w in kept.written
-                    if w.get("by") == "answer")
-        led = set(w.get("sha256") for w in kept.written
-                  if w.get("by") == rulings.LEAD)
-        entries = kept.read()
-        answers = [d for d in entries if rulings.digest(d) in given]
-        if any(ruling.kind_of(ruling.answered(d) or d.decided)
-               == ruling.OVERRIDE for d in answers):
-            return None
-        closed = [d for d in entries if rulings.digest(d) in led
+        led = dict((w.get("sha256"), w.get("by")) for w in kept.written
+                   if w.get("by") in (rulings.LEAD, rulings.ASSUMED))
+        closed = [d for d in kept.read() if rulings.digest(d) in led
                   and ruling.lead_closed(d, step)]
         if closed:
-            return (step + " wrote no failing test and changed nothing, under"
-                    " the lead's decision of " + summary.stamp(closed[-1]))
+            how = "the lead's decision of " \
+                if led[rulings.digest(closed[-1])] == rulings.LEAD \
+                else "the lead's ASSUMED item, as recorded at "
+            return (step + " wrote no failing test and changed nothing, under "
+                    + how + summary.stamp(closed[-1]))
+        answers = self.given()
         if not answers:
             return None
         return (step + " wrote no failing test and changed nothing, under"

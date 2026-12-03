@@ -551,14 +551,24 @@ runs as it does in your shell.
   after an answer this run was given with `--answer` that is no
   `override:` (a `request:`, or a plain answer to its question), or after
   the flow's lead decided the question the step parked on here (read from
-  the runner's own wording of it in the lead's entry), ends the run
+  the runner's own wording of it in the lead's entry), or the lead's own
+  ASSUMED item answered that question on the line it cites, ends the run
   `stopped at <step>`, cause `no change`, outcome `done: no change`, exit
   0, in the leg it is in, with that ruling or decision as the reason: the
-  request was answered and there is nothing to build. an `override:` never
-  ends a run this way, an entry there when the run started is not its
-  answer, and a step that writes no `TEST:` line at all is not read as
-  saying none. otherwise the gate fails it as
-  before. a run that skips tests never parks or ends this way.
+  request was answered and there is nothing to build. with none of those,
+  such a step makes a claim that there is nothing to prove red, never a
+  test for this gate to run: it is put as its own HANDOFF question (with
+  what it cites, if anything) or, when it asks none, as "does the request
+  already hold?" with its `FAILS:` words, to the flow's lead first, whose
+  decision then ends the run as above once the step says none again, and
+  to the operator in a flow with no lead, in one leg. an `override:` never
+  ends a run this way and takes no claim (the gate judges the step), an
+  entry there when the run started is not its answer, and a step that
+  writes no `TEST:` line at all is not read as saying none. otherwise the
+  gate fails it as before; a `TEST:` line that says none (a step that
+  changed a file) fails as `the TEST: line says no test was written`, read
+  the way the claim is, never as a path. a run that skips tests never
+  parks or ends this way.
 - **red-first** - `command: [...]` with `{test}` in it, `expect` (default 1),
   `timeout`, `results` (`junit`, with `{results}` in the command). goes on
   the step that made the fix, and shows each new test fails without it and

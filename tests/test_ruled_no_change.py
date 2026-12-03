@@ -181,8 +181,9 @@ def test_a_ruling_found_at_the_start_is_not_this_runs(tmp_path, monkeypatch):
     asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
                         plain({"worker.md": [handoff(NOTHING)]}),
                         lambda s, n: None, "--task", BUG)
-    assert asked.count("worker.md") == 2
-    assert outcome(folders(tmp_path)[-1]) == stops.outcome(stops.GATE)
+    assert asked.count("worker.md") == 1
+    assert outcome(folders(tmp_path)[-1]) == "needs the operator: ruling"
+    assert end(tmp_path).cause != stops.NO_CHANGE
     assert len(decisions.read(place)) == 1
 
 

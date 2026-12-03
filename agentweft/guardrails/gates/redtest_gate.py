@@ -71,6 +71,9 @@ class RedTestGate(Gate):
         argv = list(cmd)
         if "{test}" in argv:
             named, name, why = read_test(text)
+            if want_red and (named or why) and says_no_test(text):
+                return self.fail("the " + TEST + " line says no test was"
+                                 " written, so there is no test to run red")
             if not named and not why and not want_red:
                 for answer in reversed(self.earlier):
                     named, name, why = read_test(answer or "")
@@ -353,6 +356,15 @@ def read_test(text):
 
 def named_test(text):
     return read_test(text)[0]
+
+
+def says_no_test(text):
+    """whether the step's `TEST:` line says it wrote none, read as the
+    runner reads the claim (`ruling.unnamed`), so a gate and the route that
+    takes the claim before it never read one line two ways."""
+    from agentweft.runner import ruling
+
+    return ruling.unnamed(text, TEST.rstrip(":"), missing=False)
 
 
 def as_ids(text, ids):

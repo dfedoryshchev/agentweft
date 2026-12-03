@@ -235,18 +235,56 @@ def no_red(step, output, workdir):
         cites = place_cites(asked["question"], workdir)
         if not cites:
             continue
-        out = ["NEEDS: " + step + NO_RED + flat(asked["question"]), "CITES:"]
-        out.extend("- " + c for c in cites)
-        out.append("OPTIONS:")
-        if asked["recommend"]:
-            out.append("- " + flat(asked["recommend"]))
-        out.append("- anything else is told to " + step + ", which runs"
-                   " again with it")
-        for key in ("recommend", "size"):
-            if asked[key]:
-                out.append(key.upper() + ": " + flat(asked[key]))
-        return "\n".join(out)
+        return red_asks(step, flat(asked["question"]), cites, asked)
     return None
+
+
+def red_asks(step, said, cites, asked):
+    """-> the question a step held to a red test parks on, in the runner's
+    own wording (`lead_closed` reads it back): `said`, the `cites` under it,
+    and the recommendation and size of `asked`, the HANDOFF question, when
+    there is one."""
+    asked = asked or {}
+    out = ["NEEDS: " + step + NO_RED + said]
+    if cites:
+        out.append("CITES:")
+        out.extend("- " + c for c in cites)
+    out.append("OPTIONS:")
+    if asked.get("recommend"):
+        out.append("- " + flat(asked["recommend"]))
+    out.append("- anything else is told to " + step + ", which runs"
+               " again with it")
+    for key in ("recommend", "size"):
+        if asked.get(key):
+            out.append(key.upper() + ": " + flat(asked[key]))
+    return "\n".join(out)
+
+
+def no_change_claim(step, output, workdir=None):
+    """-> the question a step held to a red test parks on when its `TEST:`
+    line says it wrote none and no `FAILS:` line names a failure: a claim
+    that there is nothing to prove red, never a test for the gate to run.
+    the caller holds the effect that makes it one (the step changed no file
+    of the place); None for an answer with no `TEST:` line or one that names
+    a test. the step's own HANDOFF question is the one put, with what it
+    cites in the place; a step that asks none is asked whether the request
+    already holds, with what its `FAILS:` line says."""
+    if not unnamed(output, "TEST", missing=False) \
+            or not unnamed(output, "FAILS"):
+        return None
+    for asked in parse_handoff(output)["questions"]:
+        if says_none(asked["question"]):
+            continue
+        cites = place_cites(asked["question"], workdir) if workdir else []
+        return red_asks(step, flat(asked["question"]), cites, asked)
+    heads = [head for head in (verbs.key_of(line) for _, line
+                               in verbs.visible(output))
+             if head is not None and head[0] in ("FAILS", "TEST")
+             and not head[2] and head[3] and head[1]]
+    said = [h[1] for h in sorted(heads, key=lambda h: h[0] != "FAILS")]
+    return red_asks(step, "it wrote no test and changed no file of the"
+                    " place, and says: " + flat(said[0] if said else "none")
+                    + " does the request already hold?", [], None)
 
 
 NO_CODE =re.compile(r"^(zero|none|nothing|no code|no change|0\b)")
