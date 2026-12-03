@@ -3,15 +3,13 @@
 once a test writer has proved a mark's sibling test red on the start commit
 (`sibling-red`), the red-first gate of the step that writes the code runs that
 test red without the fix and green with it. the runner keeps that record on
-the mark, with what decides how the test runs (its file as code with every
-other test left out but those it uses, a fixture never counted as a test,
-the conftest and pytest.ini files over it, and the test tree's helpers and
-data files) and the product files,
-as the gate ran them. at the end of the run the mark is shown fixed by that
-record when the test and the product are still as the gate ran them: no test
-runs, and the runner's `already-broken` line says where it was read off. a
-case added beside the test keeps the record. with no such record (the test
-changed after it, or no red-first gate ran) the test is run again; when that
+the mark, with what decides how the test runs (every file of the test tree
+as bytes, and the conftest and pytest.ini files over it) and the product
+files, as the gate ran them. at the end of the run the mark is shown fixed by
+that record when the test tree and the product are still as the gate ran
+them: no test runs, and the runner's `already-broken` line says where it was
+read off. any test-tree change after the record, a case added beside the
+test too, voids it: the test is run again and the line says so; when that
 check cannot show the mark fixed, it is observed only: the head lists it
 under not done as what would stop the run, and the outcome, the journal word
 and the exit stay as they are.
@@ -79,15 +77,19 @@ def test_the_end_reads_the_red_first_record_and_runs_no_test(tmp_path,
         " commit (assertion), green on the code as the run leaves it")
 
 
-def test_a_case_added_beside_the_sibling_test_keeps_its_record(tmp_path,
-                                                               monkeypatch):
-    no_run_at_the_end(monkeypatch)
+def test_a_case_added_beside_the_sibling_test_runs_it_again_at_the_end(
+        tmp_path, monkeypatch):
     asked, _, code, folder, _ = routed(
         tmp_path, monkeypatch, ab.with_sibling("add(2, 1) == 3"))
     assert code == stops.EXIT_OK
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
                      "tester.md", "reviewer-runs.md", tl.RETRO]
-    assert "read off the red-first gate of worker.md" in runner_gates(folder)
+    said = runner_gates(folder)
+    assert "read off the red-first gate" not in said
+    assert "PASS already-broken - " + ab.SIBLING_ID + " red on the start" \
+        " commit (assertion)" in said
+    assert "run again at the end: the test as the run leaves it" in said
+    assert "would stop the run" not in said
 
 
 def test_a_sibling_test_changed_after_its_record_that_no_longer_shows_the_mark_is_observed(
@@ -156,14 +158,14 @@ def test_a_helper_in_the_test_tree_is_part_of_what_decides_the_sibling(
     assert before and after and before != after
 
 
-def test_another_test_added_beside_the_sibling_leaves_its_fingerprint(
+def test_another_test_added_beside_the_sibling_moves_its_fingerprint(
         tmp_path):
     before, after = judged_after(
         tmp_path, {"tests/test_mul.py": SIBLING_WITH,
                    "tests/helpers.py": "def shows(v):" + NL + "    return v"
                    + NL},
         {"tests/test_mul.py": SIBLING_WITH + OTHER_TEST})
-    assert before and before == after
+    assert before and after and before != after
 
 
 def helped(sibling_says):

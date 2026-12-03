@@ -1513,86 +1513,29 @@ def green_now(run, test, timeout=120):
     return ""
 
 
-def pruned(body, names, keep=()):
-    """-> the statements of `body` with every test but the one `names`
-    (its classes, then its function) left out: what else in a test file
-    decides how that test runs. a fixture is never a test whatever its
-    name, and a test or test class named in `keep` stays."""
-    from agentweft.guardrails.snapshot import collected
-
-    out = []
-    for node in body:
-        if isinstance(node, FUNCS) and node.name.startswith("test") \
-                and [node.name] != names and node.name not in keep \
-                and not any("fixture" in ast.dump(d)
-                            for d in node.decorator_list):
-            continue
-        if isinstance(node, ast.ClassDef) and collected(node):
-            if node.name in keep and (len(names) < 2
-                                      or node.name != names[0]):
-                out.append(node)
-                continue
-            if len(names) < 2 or node.name != names[0]:
-                continue
-            node.body = pruned(node.body, names[1:], keep)
-        out.append(node)
-    return out
-
-
-def named_in(tree):
-    """-> every name `tree` uses: a name read, an argument (a fixture asked
-    for), an attribute, and a string that reads as a name (a fixture asked
-    for by `usefixtures`)."""
-    out = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Name):
-            out.add(node.id)
-        elif isinstance(node, ast.arg):
-            out.add(node.arg)
-        elif isinstance(node, ast.Attribute):
-            out.add(node.attr)
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) \
-                and node.value.isidentifier():
-            out.add(node.value)
-    return out
-
-
 def judged(start, test):
     """-> one sha256 of what decides how `test`, an id from the place, runs:
-    its file as code with every other test it defines left out (`pruned`)
-    but those the rest uses, each conftest.py and pytest.ini over it, and
-    every file of the test tree that is not a test module (a helper, a data
-    file); None when the file is not there or does not parse. a case added
-    beside the test leaves it as it was."""
+    every file of the test tree as bytes (its own file and every other test
+    module included), and each conftest.py and pytest.ini over it; None when
+    its file is not there. any test-tree change after the record, a case
+    added beside the test too, moves it: python reaches code in the tree that
+    no reading of the file's syntax follows (an import of another test
+    module, a plugin a conftest names)."""
     from agentweft.guardrails import redorder
-    from agentweft.guardrails.snapshot import TEST_MODULE, _read, _sha, \
-        collected
+    from agentweft.guardrails.snapshot import _read, _sha
 
-    rel, _, name = test.partition("::")
-    try:
-        source = (Path(start.place) / rel).read_text(encoding="utf-8")
-        tests = set(n.name for n in ast.walk(ast.parse(source))
-                    if isinstance(n, FUNCS) and n.name.startswith("test")
-                    or isinstance(n, ast.ClassDef) and collected(n))
-    except (OSError, SyntaxError, ValueError):
+    rel = test.partition("::")[0]
+    own = _read(Path(start.place) / rel)
+    if own is None:
         return None
-    names, keep = name.split("[")[0].split("::"), set()
-    while True:
-        tree = ast.parse(source)
-        tree.body = pruned(tree.body, names, keep)
-        more = (named_in(tree) & tests) - keep
-        if not more:
-            break
-        keep |= more
-    parts = [ast.dump(tree)]
+    parts = [rel + "\0" + _sha(own)]
     for conf in redorder.over([rel]):
         for each in (conf, conf[:-len("conftest.py")] + "pytest.ini"):
             data = _read(Path(start.place) / each)
             parts.append(each + "\0" + ("" if data is None else _sha(data)))
     hashes = getattr(start, "hashes", None)
     for path, sha in sorted(hashes()[0].items() if callable(hashes) else ()):
-        if not TEST_MODULE.search(path.rsplit("/", 1)[-1]):
-            parts.append(path + "\0" + sha)
+        parts.append(path + "\0" + sha)
     return _sha("\n".join(parts).encode("utf-8"))
 
 
@@ -1679,7 +1622,8 @@ def sibling_fixed(run, h):
     return (test + " red on the start commit (" + how + "), green on the"
             " code as the run leaves it: " + h["spec"] + " already broken at "
             + h["at"] + noted(h) + "".join("\n    " + a for a in assert_lines(
-                run.workdir, test))), ""
+                run.workdir, test)) + "\n  run again at the end: the test as"
+            " the run leaves it, on the start commit and on the code"), ""
 
 
 def noted(h):

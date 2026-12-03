@@ -426,13 +426,15 @@ sibling's test would. the test's assert lines, printed in the handoff, are
 where that shows, for you to read.
 before the run ends, the mark is shown fixed by the newest red-first record
 of its test: the red-first gate ran it red without the change and green with
-it, and the test (its own code, any fixture or test it uses, the conftest.py
-and pytest.ini files over it, the test tree's helpers and data files) and
-the product files are still as that gate ran them. no test runs then; a case
-added beside the test leaves the record as it was. with no such record (the
-test changed after it, or no red-first gate ran on it), the test as the run
-leaves it is run on the start commit again the same way, and it must pass
-on the code as the run leaves it. either way the runner's own line holds an
+it, and every file of the test tree (as bytes: the test's own file and every
+other test module, helper and data file), the conftest.py and pytest.ini
+files over it, and the product files are still as that gate ran them. no
+test runs then, and the line ends `read off the red-first gate of <step>`.
+with no such record (any test-tree file changed after it, a case added
+beside the test included, or no red-first gate ran on it), the test as the
+run leaves it is run on the start commit again the same way, and it must
+pass on the code as the run leaves it; the line then ends `run again at the
+end`. either way the runner's own line holds an
 `already-broken` check and the handoff lists the item first under the
 defects fixed beside the change, with the test's assert lines. where the fix
 lives is the lead's to decide, and no check puts a function back: a fix in
