@@ -29,11 +29,24 @@ def missing(name=None):
             " folder with --flows <dir>")
 
 
+def reserved(name):
+    """-> why `name` cannot be a flow, "" when it can. the names of commands
+    agentweft is to grow are kept now, so a flow folder never takes one first;
+    a case-blind file system finds `Status` for `status`."""
+    if name.lower() not in RESERVED:
+        return ""
+    return (name + " is a name agentweft keeps for a command, so no flow can"
+            " have it: rename the folder. kept: " + ", ".join(RESERVED))
+
+
 def cmd_list():
     if not flows():
         print(missing())
         return 1
     for name in flows():
+        if reserved(name):
+            print(name + "  REFUSED  " + reserved(name))
+            continue
         try:
             spec = config(name)
         except Exception as e:
@@ -57,6 +70,9 @@ def cmd_show():
     if not need(2, "python run.py show <flow>"):
         return 1
     name = sys.argv[2]
+    if reserved(name):
+        print(reserved(name))
+        return 1
     try:
         spec = config(name)
     except FileNotFoundError:
@@ -213,6 +229,9 @@ def cmd_step():
         print(str(e))
         return 1
     flow, name = sys.argv[2], sys.argv[3]
+    if reserved(flow):
+        print(reserved(flow))
+        return 1
     try:
         asked = task.given(sys.argv)
     except ValueError as e:
@@ -492,3 +511,5 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
             "worktree": cmd_worktree, "--help": cmd_help,
             "-h": cmd_help}
+RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
+            "report", "capabilities", "doctor", "mcp", "acp", "chat", "window")
