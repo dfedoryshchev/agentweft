@@ -127,7 +127,7 @@ ON_FALLBACK = (FLAG, PARK)
 # what a step may do to the spec files (`guardrails/specfiles.py`)
 SPEC_FILES = ("read-only", "additions")
 STEP_KNOWN = ("role", "prompt", "fanout", "on_redo", "must_produce", "workers",
-              "gates", "provider", "preflight", "pause", "model", "tools",
+              "gates", "provider", "preflight", "pause", "tier", "tools",
               "reports", "writes_tests", "writes", "effort", "verbosity",
               "continue", "brief", "lens", "on_missed")
 WRITES = ("tests", "product", "spec", "none")
@@ -144,11 +144,15 @@ PROMISES_KNOWN = ("inputs", "outputs", "invariants")
 CONTEXT_KNOWN = ("command", "arguments", "tool", "timeout")
 PREFLIGHT_KNOWN = ("mode", "threshold")
 
-# `model` on a step is a tier, not an id. the workflow file's header says the
-# model names came out of the imported prompts on the way over, because a tier
-# means something to any provider and a version string means something to one
-# of them for about a quarter. a flow file naming one would put them back.
-TIERS = ("high", "mid", "low")
+# `tier` on a step is a class of work, never a model id: a connector's map
+# turns it into one. the workflow file's header says the model names came out
+# of the imported prompts on the way over, because a tier means something to
+# any provider and a version string means something to one of them for about a
+# quarter. a flow file naming one would put them back.
+TIERS = ("light", "standard", "strong", "frontier")
+# the words a tier had before, each refused with the one it became
+OLD_TIERS = {"high": "strong", "mid": "standard", "low": "light"}
+OLD_KEY = "model"
 
 # `effort` on a step is how hard its model thinks, lowest first: the words
 # `claude --effort` and the api's `output_config.effort` both take.
@@ -369,7 +373,6 @@ def guards(step):
 # list. only measured cells can rank a move down against a cut, so both are
 # refused until such a line exists
 DOWN_KEYS = ("down", "rungs", "floor")
-MARKS = ("light", "standard", "strong", "frontier")
 DOWN_WAITS = (" moves a role down its ladder, and no measured line backs a"
               " move down yet: until one does, the list holds cuts only")
 PRESETS_WAIT = ("presets: no preset is offered until each entry it cuts has"
@@ -391,8 +394,8 @@ def check_down(entry, names):
     rungs = entry.get("rungs", 1)
     if not isinstance(rungs, int) or isinstance(rungs, bool) or rungs < 1:
         bad.append(at + ": rungs should be a whole number, 1 or more")
-    if "floor" in entry and entry["floor"] not in MARKS:
-        bad.append(at + ": floor should be one of " + ", ".join(MARKS))
+    if "floor" in entry and entry["floor"] not in TIERS:
+        bad.append(at + ": floor should be one of " + ", ".join(TIERS))
     return bad or [at + DOWN_WAITS]
 
 
@@ -756,7 +759,9 @@ def check(raw):
             continue
         at = "step " + str(i) + ": "
         for key in step:
-            if key not in STEP_KNOWN:
+            if key == OLD_KEY:
+                bad.append(at + old_key(step[key]))
+            elif key not in STEP_KNOWN:
                 bad.append(at + unknown(key, STEP_KNOWN))
         if not isinstance(step.get("provider") or {}, (dict, str)):
             bad.append(at + "provider should be a provider block or a"
@@ -786,9 +791,8 @@ def check(raw):
         if step.get("preflight") is not None:
             pre = step["preflight"]
             bad.extend(at + c for c in block("preflight", pre, PREFLIGHT_KNOWN))
-        if step.get("model") and step["model"] not in TIERS:
-            bad.append("step " + str(i) + ": model should be one of "
-                       + ", ".join(TIERS))
+        if step.get("tier") is not None:
+            bad.extend(at + c for c in tier_refused(step["tier"]))
         if step.get("effort") is not None and step["effort"] not in LEVELS:
             bad.append("step " + str(i) + ": effort should be one of "
                        + ", ".join(LEVELS))
@@ -931,10 +935,33 @@ def check_tiers(raw, key="tiers", allowed=TIERS, word="tier"):
         if role not in known:
             bad.append(key + ": no role called " + str(role) + ". there is: "
                        + ", ".join(str(r) for r in known))
+        elif allowed is TIERS and isinstance(tier, str) and tier in OLD_TIERS:
+            bad.append(key + ": " + str(role) + ": " + tier + " is an old"
+                       " tier word; write " + OLD_TIERS[tier])
         elif tier not in allowed:
             bad.append(key + ": " + str(role) + " should be one of "
                        + ", ".join(allowed))
     return bad
+
+
+def tier_refused(tier):
+    """-> why `tier` is not one a step may ask, [] when it is."""
+    if tier in TIERS:
+        return []
+    if isinstance(tier, str) and tier in OLD_TIERS:
+        return ["tier " + tier + " is an old tier word; write "
+                + OLD_TIERS[tier]]
+    return ["tier should be one of " + ", ".join(TIERS)]
+
+
+def old_key(value):
+    """-> the refusal of a step's or a role's `model:`, the key a tier had."""
+    if isinstance(value, str) and value in OLD_TIERS:
+        return OLD_KEY + " is now tier; write tier: " + OLD_TIERS[value]
+    if value in TIERS:
+        return OLD_KEY + " is now tier; write tier: " + value
+    return (OLD_KEY + " is now tier, one of " + ", ".join(TIERS)
+            + "; a model id goes on the operator's connector")
 
 
 def load(raw):

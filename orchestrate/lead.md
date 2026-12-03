@@ -1,6 +1,6 @@
 ---
 name: lead
-model: high
+tier: strong
 tools: [read, grep, write]
 ---
 

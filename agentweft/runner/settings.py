@@ -138,7 +138,7 @@ def allowed(name, value):
     if upper in PREFERENCES or upper == "PYTHONIOENCODING":
         return True
     if upper in TIERED or any(upper == word + "_" + tier.upper()
-                              for word in TIERED for tier in spec.TIERS):
+                              for word in TIERED for tier in spec.OLD_TIERS):
         return True
     key = upper[len(PREFIX):].lower() if upper.startswith(PREFIX) else None
     return key in DEFAULTS and no_looser(key, value, os.environ.get(name))

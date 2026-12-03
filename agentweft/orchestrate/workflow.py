@@ -25,7 +25,7 @@ vocabularies. doing the merge also cost two of the nine ideas i had called
 shared: `loop` and `sequential` looked like pairs until a translation had to
 pick a word for them, and there was no word to pick.
 
-`model` was the exception and `tools` is the second one. the seats have
+the tier was the exception and `tools` is the second one. the seats have
 declared both since they arrived and nothing read either, so both were
 comments. they are step keys now, the checker knows them, and something acts
 on each - a provider chooses on the tier, and `guardrails/boundary.py` holds a
@@ -72,7 +72,7 @@ TRANSLATION = (
     ("phase.exit", "promises.invariants"),
     ("phase.gate", "step.pause"),
     ("agent.agent", "step.role"),
-    ("agent.model", "step.model"),
+    ("agent.tier", "step.tier"),
     ("agent.tools", "step.tools"),
 )
 
@@ -80,7 +80,7 @@ TRANSLATION = (
 def frontmatter(path):
     """the yaml block at the top of a prompt file, or {} when there is none.
 
-    read by the same loader the spec files get, so two `model:` lines in one
+    read by the same loader the spec files get, so two `tier:` lines in one
     header are refused here too rather than the last one quietly winning.
     """
     if not path.exists():
@@ -166,8 +166,8 @@ class Agent(object):
     def step(self):
         """the seat as a flow step. the stance does not come with it.
 
-        the tier and the grant do. `model: high` and `tools: [read, grep]` in
-        an agent's frontmatter are the same two ideas as `model` and `tools`
+        the tier and the grant do. `tier: strong` and `tools: [read, grep]` in
+        an agent's frontmatter are the same two ideas as `tier` and `tools`
         on a step, so now that a step has both words there is somewhere for
         them to land - and they are the only things the file declares that the
         runner actually reads.
@@ -178,9 +178,9 @@ class Agent(object):
         """
         said = self.declared()
         out = {"role": self.name}
-        tier = said.get("model")
-        if tier:
-            out["model"] = tier
+        for key in ("tier", spec.OLD_KEY):
+            if said.get(key):
+                out[key] = said[key]
         if said.get("tools") is not None:
             out["tools"] = said["tools"]
         return out

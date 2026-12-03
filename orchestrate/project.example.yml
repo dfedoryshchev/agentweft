@@ -74,10 +74,10 @@ gates:
 # version string - a tier means something to any provider and a version string
 # means something to one of them for about a quarter.
 roles:
-  architect: {model: high, tools: [read, grep]}
-  developer: {model: high, tools: [read, write, edit, shell]}
-  test-qa: {model: high, tools: [read, grep, write, shell]}
-  doc-researcher: {model: low, tools: [read, grep]}
+  architect: {tier: strong, tools: [read, grep]}
+  developer: {tier: strong, tools: [read, write, edit, shell]}
+  test-qa: {tier: strong, tools: [read, grep, write, shell]}
+  doc-researcher: {tier: light, tools: [read, grep]}
 
 # the files nobody can put back. what git tracks can be restored and what the
 # run made is its own, so neither is fenced; a file that was in the run's place

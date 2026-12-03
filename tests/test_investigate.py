@@ -85,7 +85,7 @@ def test_any_other_value_is_refused(value):
 
 
 def test_the_investigator_takes_a_tier_like_any_role():
-    spec.load(raw(investigate="cause", tiers={"investigator": "low"}))
+    spec.load(raw(investigate="cause", tiers={"investigator": "light"}))
 
 
 def test_the_sites_gate_wants_a_file_and_a_function():

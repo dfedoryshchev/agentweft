@@ -402,10 +402,10 @@ def cmd_provider():
             continue
         configs = [(spec.get("provider") or {}, "")]
         for s in spec.steps:
-            if not s.get("provider") and not s.get("model"):
+            if not s.get("provider") and not s.get("tier"):
                 continue
             configs.append((s.get("provider") or spec.get("provider") or {},
-                            s.get("model", "")))
+                            s.get("tier", "")))
         try:
             named = providers.connectors.declared(spec, project.hold())
         except ValueError as e:

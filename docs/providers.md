@@ -144,13 +144,13 @@ the reviewer is not:
 a connector is a named route to a model: an adapter (the wire the call is
 made on), an endpoint, an auth (which credential, by kind, never its value),
 a model per tier, and what the adapter can do. it is declared once, by you,
-and a step picks it by that name, beside the step's model:
+and a step picks it by that name, beside the step's tier:
 
     steps:
       - role: planner
         prompt: planner.md
         provider: claude-sub
-        model: mid
+        tier: standard
       - role: worker
         prompt: worker.md
         provider: claude-api
@@ -603,35 +603,33 @@ naming a provider per step answers "who", and most of the time the question is
     steps:
       - role: planner
         prompt: planner.md
-        model: mid
+        tier: standard
       - role: reviewer
         prompt: reviewer.md
-        model: high
+        tier: strong
 
-`high`, `mid`, `low`, and the checker refuses anything else - a version string
-in a flow file is exactly what a tier exists to avoid.
+`light`, `standard`, `strong`, `frontier`, cheapest first, and the checker
+refuses anything else - a version string in a flow file is exactly what a tier
+exists to avoid. the old key `model:` and the old words `high`, `mid` and
+`low` are refused on a step, in a flow's `tiers:` and in `project.yml`, each
+with the one it became.
 
 a step on a connector reads its tier from the connector's `models` ladder
-("connectors" above) and from nothing else: `high`, `mid` and `low` read its
-`strong`, `standard` and `light`, a run's `--tier-for` asks `light`,
-`standard`, `strong` or `frontier` directly, and a tier the ladder does not
-mark is refused, the connectors file named. it reads no model or effort from
+("connectors" above) and from nothing else: a step's `tier`, a flow's
+`tiers:` and a run's `--tier-for` ask the four words, a run's `--model-for`
+with `high`, `mid` or `low` reads its `strong`, `standard` or `light`, and a
+tier the ladder does not mark is refused, the connectors file named. it reads no model or effort from
 the environment: with `MODEL`, `EFFORT`, or one of them per tier
 (`MODEL_STRONG`, `EFFORT_HIGH`, ...) set, the step is refused before it
 starts, every such name listed, so a value meant for it is never dropped
 without a word.
 
-a step on no connector (no `select: default` and no `provider: <name>`)
-still reads the ids from the environment:
-
-    MODEL_HIGH=...
-    MODEL_MID=...
-    MODEL=...          the one that answers when a tier has nothing of its own
-
-so there a tier resolves to `MODEL_<TIER>` if there is one, and to `MODEL` if
-there is not. a four-word tier on such a step is refused: only a connector
-maps one. a `model` named inside a `provider:` block wins over all of it,
-because naming one has already answered the question the tier was asking.
+a step on no connector (no `select: default` and no `provider: <name>`) that
+asks a tier is refused: only a connector maps one. a `model` named inside a
+`provider:` block wins over the tier, because naming one has already answered
+the question the tier was asking. such a step still reads `MODEL` from the
+environment, and a run's `--model-for` with `high`, `mid` or `low` reads
+`MODEL_HIGH`, `MODEL_MID` or `MODEL_LOW`, then `MODEL`.
 
 the tier is a model choice, so it means something to **cli** when the command
 is `claude`, which gets the resolved id as
@@ -650,7 +648,7 @@ where the word came from.
 a flow can give a tier to a role rather than to each step:
 
     tiers:
-      reviewer: low
+      reviewer: light
 
 and a run can say which model each role uses without the flow being edited:
 
@@ -667,7 +665,7 @@ value is refused before anything is asked, and the refusal lists the roles
 there are. a role run at two steps gets the model at both, and a fanned-out
 role at every task.
 
-which one wins, highest first: the run's flags, the step's own `model:`, the
+which one wins, highest first: the run's flags, the step's own `tier:`, the
 flow's `tiers:`, then whatever the provider would have used anyway. a tier from
 the run also wins over a `model` named inside a `provider:` block; a tier
 from the step or the flow does not, as above. a resumed run keeps the models it
@@ -1232,9 +1230,8 @@ a step naming a provider always wins over the flow naming one.
     python run.py provider
 
 says whether each configured provider is usable right now, without spending
-anything. a tier gets its own line, because a step asking for `high` with no
-`MODEL_HIGH` and no `MODEL` behind it is a working provider block and a broken
-step.
+anything. a tier gets its own line, because a step asking for `strong` on a
+connector that does not map it is a working provider block and a broken step.
 
 for `claude` the line says the version, whether it is logged in and how
 (`claude auth status --json`, started in the place with the step's

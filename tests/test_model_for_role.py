@@ -2,6 +2,7 @@
 import sys
 
 import pytest
+import yaml
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec
@@ -79,13 +80,18 @@ def test_the_seam_effort_will_use_takes_any_flag_name():
 
 def test_the_flow_file_may_name_a_tier_per_role():
     assert spec.check({"name": "x", "steps": [{"role": "reviewer"}],
-                       "tiers": {"reviewer": "low"}}) == []
+                       "tiers": {"reviewer": "light"}}) == []
+
+
+FOUR = "light, standard, strong, frontier"
 
 
 @pytest.mark.parametrize("tiers_key,said", [
-    ({"revewer": "low"}, "tiers: no role called revewer. there is: reviewer"),
-    ({"reviewer": "opus"}, "tiers: reviewer should be one of high, mid, low"),
-    ({"reviewer": ""}, "tiers: reviewer should be one of high, mid, low"),
+    ({"revewer": "light"}, "tiers: no role called revewer. there is: reviewer"),
+    ({"reviewer": "opus"}, "tiers: reviewer should be one of " + FOUR),
+    ({"reviewer": ""}, "tiers: reviewer should be one of " + FOUR),
+    ({"reviewer": "low"}, "tiers: reviewer: low is an old tier word; write"
+                          " light"),
     (["reviewer"], "tiers should be a mapping of role to tier"),
 ])
 def test_a_flow_file_tiers_key_is_checked_like_a_step_model(tiers_key, said):
@@ -207,8 +213,22 @@ def test_a_provider_with_no_models_records_the_choice_as_not_applied(
 # precedence: the run, the step, the flow, the environment
 
 
+def mapped(tmp_path, monkeypatch):
+    """-> a flow tail on an operator's connector whose map answers two
+    tiers, the only place a step's own tier is read from."""
+    path = tmp_path / "operator" / "connectors.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump({"version": 1, "connectors": {"mapped": {
+        "adapter": "claude-cli", "endpoint": {"kind": "anthropic"},
+        "auth": {"kind": "login"},
+        "models": {"light": {"model": "small-id"},
+                   "strong": {"model": "big-id"}}}}}), encoding="utf-8")
+    monkeypatch.setenv("AGENTWEFT_CONNECTORS", str(path))
+    return "provider: mapped\n"
+
+
 def test_the_run_beats_the_step(tmp_path, monkeypatch, fake_cli, tiers):
-    a_flow(tmp_path, monkeypatch, "over", ["worker\nmodel: high"],
+    a_flow(tmp_path, monkeypatch, "over", ["worker\ntier: strong"],
            args=["--model-for", "worker=low"])
     cli_ = fake_cli(answer("did it\n"))
     engine.main()
@@ -229,27 +249,60 @@ def test_a_run_tier_beats_the_model_the_provider_block_names(
     assert argv_models(cli_.calls) == ["big-id"]
 
 
-def test_the_step_beats_the_flow(tmp_path, monkeypatch, fake_cli, tiers):
-    a_flow(tmp_path, monkeypatch, "layered", ["worker\nmodel: high"],
-           tail="tiers:\n  worker: low\nprovider:\n  provider: cli\n")
+def test_the_step_beats_the_flow(tmp_path, monkeypatch, fake_cli):
+    a_flow(tmp_path, monkeypatch, "layered", ["worker\ntier: strong"],
+           tail="tiers:\n  worker: light\n" + mapped(tmp_path, monkeypatch))
     cli_ = fake_cli(answer("did it\n"))
-    engine.main()
+    assert engine.main() == 0
     assert argv_models(cli_.calls) == ["big-id"]
     assert every_line(tmp_path)[0]["model_choice"] == {
-        "role": "worker", "asked": "high", "from": "step", "applies": True}
+        "role": "worker", "asked": "strong", "from": "step", "applies": True}
 
 
-def test_the_flow_beats_the_environment(tmp_path, monkeypatch, fake_cli,
-                                        tiers):
-    monkeypatch.setenv("MODEL", "the-only-one")
+def test_the_flow_beats_what_the_provider_would_use(tmp_path, monkeypatch,
+                                                    fake_cli):
     a_flow(tmp_path, monkeypatch, "flowkey", ["worker", "reviewer"],
-           tail="tiers:\n  reviewer: low\nprovider:\n  provider: cli\n")
+           tail="tiers:\n  reviewer: light\n" + mapped(tmp_path, monkeypatch))
     cli_ = fake_cli(answer("did it\n"), answer("VERDICT: ok\n\nfine\n"))
-    engine.main()
-    assert argv_models(cli_.calls) == ["the-only-one", "small-id"]
+    assert engine.main() == 0
+    assert argv_models(cli_.calls) == [None, "small-id"]
     worker, reviewer = every_line(tmp_path)
     assert worker["model_choice"] is None
     assert reviewer["model_choice"]["from"] == "flow"
+
+
+def test_a_step_tier_on_no_connector_is_refused_before_any_call(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    a_flow(tmp_path, monkeypatch, "bare", ["worker\ntier: strong"],
+           tail="provider:\n  provider: cli\n")
+    cli_ = fake_cli(answer("should not be asked\n"))
+    assert engine.main() != 0
+    assert cli_.calls == []
+    assert "tier strong is mapped by a connector, and this step runs on" \
+        " none" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("step,tail", [
+    ("worker\ntier: strong", CLAUDE),
+    ("worker", CLAUDE + "tiers:\n  worker: strong\n"),
+])
+def test_a_tier_on_a_block_that_names_a_model_runs_on_that_model(
+        tmp_path, monkeypatch, fake_cli, step, tail):
+    a_flow(tmp_path, monkeypatch, "named", [step], tail=tail)
+    cli_ = fake_cli(answer("did it\n"))
+    assert engine.main() == 0
+    assert argv_models(cli_.calls) == ["m-small"]
+
+
+def test_a_run_tier_on_a_block_that_names_a_model_is_refused_before_any_call(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    a_flow(tmp_path, monkeypatch, "named", ["worker"],
+           args=["--tier-for", "worker=strong"])
+    cli_ = fake_cli(answer("should not be asked\n"))
+    assert engine.main() != 0
+    assert cli_.calls == []
+    assert "tier strong is mapped by a connector, and this step runs on" \
+        " none" in capsys.readouterr().out
 
 
 def test_the_environment_answers_when_nothing_chose(tmp_path, monkeypatch,

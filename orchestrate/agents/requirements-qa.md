@@ -1,6 +1,6 @@
 ---
 name: requirements-qa
-model: high
+tier: strong
 tools: [read, grep, shell]
 ---
 

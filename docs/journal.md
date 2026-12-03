@@ -306,7 +306,8 @@ and `continued`
 - `model_choice` is what this step's role was asked to run on, null when
   nothing chose and the provider's own model answered:
   `{"role": "reviewer", "asked": "low", "from": "run", "applies": true}`.
-  `from` is `run` (`--model-for`), `step` (its `model:`) or `flow` (`tiers:`);
+  `from` is `run` (`--model-for`, `--tier-for`), `step` (its `tier:`) or
+  `flow` (`tiers:`);
   `applies` is false when the provider cannot act on a model choice (the fake,
   a cli command other than claude), so the choice is written down and was not
   used.

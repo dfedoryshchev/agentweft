@@ -1,6 +1,6 @@
 ---
 name: e2e-consistency
-model: mid
+tier: standard
 tools: [read, browser]
 ---
 

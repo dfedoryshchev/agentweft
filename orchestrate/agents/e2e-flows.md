@@ -1,6 +1,6 @@
 ---
 name: e2e-flows
-model: mid
+tier: standard
 tools: [read, browser]
 ---
 

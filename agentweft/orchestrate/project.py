@@ -31,7 +31,7 @@ exactly like a rule.
 
 the two closed vocabularies it does not own are borrowed rather than restated.
 a tier is `spec.TIERS` and a grant is `spec.GRANTS`, because a second list of
-what `high` means is how one repo ends up with two answers.
+what `strong` means is how one repo ends up with two answers.
 """
 import re
 from pathlib import Path
@@ -54,7 +54,7 @@ FENCE_KNOWN = ("skip",)
 STANDARDS_KNOWN = ("forbidden", "immediate_reject")
 REJECT_KNOWN = ("rule", "pattern")
 COVERAGE_KNOWN = ("critical", "overall")
-ROLE_KNOWN = ("model", "tools")
+ROLE_KNOWN = ("tier", "tools")
 # the copy of project.yml a run keeps in runs/<id>/, for a resume
 KEPT = "project.yml"
 
@@ -308,9 +308,12 @@ def _check_roles(bad, block):
         where = "roles: " + str(role)
         if not _mapping(bad, where, said):
             continue
-        _unknown(bad, where + ": ", said, ROLE_KNOWN)
-        if said.get("model") and said["model"] not in spec.TIERS:
-            bad.append(where + ": model should be one of " + ", ".join(spec.TIERS))
+        if spec.OLD_KEY in said:
+            bad.append(where + ": " + spec.old_key(said[spec.OLD_KEY]))
+        _unknown(bad, where + ": ", {k: v for k, v in said.items()
+                                     if k != spec.OLD_KEY}, ROLE_KNOWN)
+        if said.get("tier") is not None:
+            bad.extend(where + ": " + c for c in spec.tier_refused(said["tier"]))
         # `is not None` rather than truthiness: `tools: []` is a role saying it
         # may touch nothing, which is a grant and not a missing one.
         if said.get("tools") is not None:

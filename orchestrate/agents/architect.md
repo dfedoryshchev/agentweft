@@ -1,6 +1,6 @@
 ---
 name: architect
-model: high
+tier: strong
 tools: [read, grep]
 ---
 

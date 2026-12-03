@@ -24,7 +24,7 @@ the runner actually uses, none of which anything would read. that is the flow
 side giving, not the phase side.
 
 two have gone the other way since, and they are the two that arrived with
-something that reads them: `model` and `tools`. that is the test everything
+something that reads them: `tier` and `tools`. that is the test everything
 still on the phase-only side keeps failing, and it is a better one than
 counting them.
 """
@@ -84,7 +84,7 @@ CROSSED = {
         "runner writes a handoff and returns, and --resume carries on past "
         "the step it parked on. two words for it because `gate` on a step was "
         "already taken by a program.",
-    "agent.model":
+    "agent.tier":
         "which class of model answers, spelled the same on both sides and "
         "never a version string. it was the first phase word that cost the "
         "flow side a key something READS: the checker takes it and a "
@@ -174,7 +174,7 @@ FLOW_ONLY = (
          "so the operator's tree is never touched. a phase has no word for a "
          "place, so it has none for a second one either."),
     Pair("flow.tiers", "",
-         "a tier per role, under a step's own `model`. a phase has no word "
+         "a tier per role, under a step's own `tier`. a phase has no word "
          "for it: each agent carries its tier in its own file."),
     Pair("flow.efforts", "",
          "how hard each role's model thinks, under a step's own `effort`. a "
@@ -375,7 +375,9 @@ def collisions(source=None):
 
     -> [(word, [flow terms], [phase terms])]. a word both sides use inside ONE
     pair is the two sides agreeing, which is the opposite of what this looks
-    for.
+    for, and so is every phase term sharing a pair with a flow term of the
+    word: the flow saying the same idea a second way (a step's `tier` and a
+    flow's `tiers:`) is no second meaning on the phase side.
     """
     seen = {}
     for pair in source or MAP:
@@ -388,7 +390,7 @@ def collisions(source=None):
         right = [u for u in seen[word] if u[0] == "phase"]
         if not left or not right:
             continue
-        if all(l[2] is r[2] for l in left for r in right):
+        if all(any(l[2] is r[2] for l in left) for r in right):
             continue
         out.append((word, [l[1] for l in left], [r[1] for r in right]))
     return out

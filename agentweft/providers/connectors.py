@@ -22,6 +22,8 @@ nothing. where each may go is `egress.py`'s to decide.
 import os
 from pathlib import Path
 
+from agentweft.flow import spec
+
 from . import schema
 from .base import adapters as ADAPTERS
 
@@ -40,9 +42,9 @@ CAPABILITIES = ("edits_files", "grants", "sessions", "effort", "usage", "cost",
 ENV = "AGENTWEFT_CONNECTORS"
 FILE = "connectors.yml"
 
-# the runner still asks by its three old words until the selection speaks the
-# four; this is the one place they are read
-OLD_TIERS = {"high": "strong", "mid": "standard", "low": "light"}
+# a run's --model-for still takes the three old words on a step on no
+# connector; on a connector each is read as the word it became
+OLD_TIERS = spec.OLD_TIERS
 
 FIRST_PARTY = {"kind": "anthropic"}
 
@@ -580,6 +582,14 @@ def inline_refused(config):
                     " the operator's connectors file; name the connector with"
                     " `provider: <name>`")
     return ""
+
+
+def unserved(tier, block, source=None):
+    """-> whether a step on no connector asking `tier` is left with no model.
+    a model its inline block names answers a tier the step or the flow asked;
+    a tier the run asked (`source` "run") drops that model, as the run does."""
+    model = (block or {}).get("model") if source != "run" else None
+    return tier in schema.TIERS and not model
 
 
 def mapped(name, models, tier):

@@ -84,8 +84,9 @@ def test_the_file_has_to_say_which_project_it_is_for():
 
 def test_a_tier_the_runner_has_no_name_for_is_refused():
     bad = project.check({"project": {"name": "x"},
-                         "roles": {"architect": {"model": "huge"}}})
-    assert bad == ["roles: architect: model should be one of high, mid, low"]
+                         "roles": {"architect": {"tier": "huge"}}})
+    assert bad == ["roles: architect: tier should be one of light, standard,"
+                   " strong, frontier"]
 
 
 def test_a_grant_the_runner_has_no_name_for_is_refused():
@@ -98,11 +99,11 @@ def test_a_grant_the_runner_has_no_name_for_is_refused():
 def test_the_tier_and_the_grant_are_the_flow_loaders_words_not_a_second_set():
     """a second vocabulary for the same two ideas is how the repo ends up with
 
-    two answers to what `high` means. these are read off the flow spec's lists,
-    so adding a tier there adds it here and nowhere else.
+    two answers to what `strong` means. these are read off the flow spec's
+    lists, so adding a tier there adds it here and nowhere else.
     """
     bad = project.check({"project": {"name": "x"},
-                         "roles": {"architect": {"model": "huge"}}})
+                         "roles": {"architect": {"tier": "huge"}}})
     assert ", ".join(spec.TIERS) in bad[0]
     bad = project.check({"project": {"name": "x"},
                          "roles": {"architect": {"tools": ["nope"]}}})

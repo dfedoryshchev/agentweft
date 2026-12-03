@@ -1,6 +1,6 @@
 ---
 name: doc-updater
-model: high
+tier: strong
 tools: [read, grep, write]
 ---
 

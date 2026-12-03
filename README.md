@@ -104,9 +104,9 @@ flow uses it. a flow with nothing to add to a role does not need a file for it.
 - **gates are programs, not prompts.** a regex either matched or it did not.
   the `command` gate runs anything with a cli, so a check does not have to be
   code in here.
-- **a step says which class of model, not which one.** `model: high` on the
-  reviewer and `mid` on the planner. the ids live in the environment, because a
-  version string in a file is right for about a quarter.
+- **a step says which class of model, not which one.** `tier: strong` on the
+  reviewer and `tier: standard` on the planner. the ids live in the connector's
+  map, because a version string in a flow file is right for about a quarter.
 - **a declared tool scope goes to the cli that enforces it.** with `claude`,
   `tools: [read, grep]` becomes the cli's own permission flags (`--tools`,
   `--permission-mode dontAsk` and the rest, `docs/providers.md`), the run

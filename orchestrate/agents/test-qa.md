@@ -1,6 +1,6 @@
 ---
 name: test-qa
-model: high
+tier: strong
 tools: [read, grep, write, shell]
 ---
 

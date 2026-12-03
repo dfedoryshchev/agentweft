@@ -1,6 +1,6 @@
 ---
 name: business-analyst
-model: high
+tier: strong
 tools: [read, grep, write]
 ---
 

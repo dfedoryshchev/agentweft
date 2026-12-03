@@ -10,10 +10,9 @@ does not know fails the test that holds the two together.
 import json
 import sys
 
-from agentweft.flow.spec import LEVELS
+from agentweft.flow.spec import LEVELS, TIERS
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
-TIERS = ("light", "standard", "strong", "frontier")
 ADAPTERS = ("anthropic-messages", "claude-cli", "stub")
 AUTH_KINDS = ("login", "key", "cloud-chain", "none")
 SCHEMES = ("x-api-key", "bearer")

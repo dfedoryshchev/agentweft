@@ -1,6 +1,6 @@
 ---
 name: product-qa
-model: high
+tier: strong
 tools: [read, grep]
 ---
 

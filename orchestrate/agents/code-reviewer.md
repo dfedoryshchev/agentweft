@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-model: high
+tier: strong
 tools: [read, grep, shell]
 personality: required
 ---

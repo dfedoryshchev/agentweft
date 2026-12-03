@@ -49,8 +49,9 @@ def test_a_tier_sets_the_effort_beside_the_model(tmp_path, monkeypatch,
                                                  fake_cli, no_levels):
     monkeypatch.setenv("EFFORT_LOW", "low")
     monkeypatch.setenv("EFFORT", "medium")
-    a_flow(tmp_path, monkeypatch, "tiered", ["worker\nmodel: low", "reviewer"],
-           tail="provider:\n  provider: cli\n")
+    a_flow(tmp_path, monkeypatch, "tiered", ["worker", "reviewer"],
+           tail="provider:\n  provider: cli\n",
+           args=["--model-for", "worker=low"])
     cli = fake_cli(answer("did it\n"), answer("VERDICT: ok\n\nfine\n"))
     assert engine.main() == 0
     assert argv_efforts(cli.calls) == ["low", "medium"]

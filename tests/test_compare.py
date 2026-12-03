@@ -181,6 +181,12 @@ def test_one_word_used_by_both_sides_for_one_idea_is_agreement_not_collision():
     assert compare.collisions(split)[0][0] == "name"
 
 
+def test_a_phase_word_paired_with_one_flow_spelling_of_it_is_no_collision():
+    crossed = [compare.Pair("step.tier", "agent.tier"),
+               compare.Pair("flow.tiers", "")]
+    assert compare.collisions(crossed) == []
+
+
 def test_a_plural_is_the_same_word():
     assert compare._stem("step.gates") == compare._stem("phase.gate")
 

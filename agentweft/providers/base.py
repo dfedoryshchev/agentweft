@@ -517,7 +517,7 @@ def build(config, tier="", where=None, grant=None, connectors=None):
             opts["model"] = entry["model"]
         if entry.get("effort") and not opts.get("effort"):
             opts["effort"] = entry["effort"]
-    elif tier in named.schema.TIERS and not opts.get("model"):
+    elif named.unserved(tier, opts):
         raise ValueError("tier " + tier + " is mapped by a connector, and this"
                          " step runs on none: name one under select: default"
                          " in your connectors file (" + named.file_named()

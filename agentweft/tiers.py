@@ -14,7 +14,8 @@ from pathlib import Path
 
 import yaml
 
-from agentweft.flow.spec import LEVELS, MARKS
+from agentweft.flow.spec import LEVELS
+from agentweft.flow.spec import TIERS as MARKS
 from agentweft.providers import connectors, schema
 
 SHIPPED = Path(__file__).parent / "providers" / "tiers.yaml"

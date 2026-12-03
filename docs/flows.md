@@ -249,7 +249,7 @@ own `brief:` wins over the flow's. on is the default, and the run keeps
     steps:
       - role: planner
         prompt: planner.md
-        model: mid
+        tier: standard
       - role: worker
         prompt: worker.md
         fanout: true
@@ -257,7 +257,7 @@ own `brief:` wins over the flow's. on is the default, and the run keeps
         prompt: merge.md
       - role: reviewer
         prompt: reviewer.md
-        model: high
+        tier: strong
         tools: [read, grep]
     schedule: sunday
     timeout: 420
@@ -286,28 +286,31 @@ role's contract out of
 a step after it that ends the argument, which is `reports` below.
 `examples/personas` is the whole shape in four steps.
 
-`model` on a step is a TIER - `high`, `mid` or `low` - and never a model id.
-the planner is cheap and the reviewer is not, and that is a fact about the
-steps rather than about whichever model is current this quarter. which id a
-tier resolves to lives in the environment; `providers.md` has the mapping. a
-step that says nothing gets whatever the flow's provider is configured with,
-which is the normal case. `tiers:` at the top of the flow gives a tier to a
-role at every step it runs, under a step's own `model`, and `--tier-for` or
-`--model-for` on the run is over both (`providers.md`, "a model per role").
+`tier` on a step is a class of work - `light`, `standard`, `strong` or
+`frontier`, cheapest first - and never a model id. the planner is cheap and the
+reviewer is not, and that is a fact about the steps rather than about whichever
+model is current this quarter. which id a tier resolves to is the connector's
+map (`providers.md`, "tiers"); a step on no connector that asks a tier is
+refused, naming the connectors file, unless its `provider:` block names a
+`model`, which answers the tier (a tier from the run drops that model, so it
+is still refused there). a step that says nothing gets whatever
+the flow's provider is configured with, which is the normal case. `tiers:` at
+the top of the flow gives a tier to a role at every step it runs, under a
+step's own `tier`, and `--tier-for` or `--model-for` on the run is over both
+(`providers.md`, "a model per role"). the old key `model:` and the old words
+`high`, `mid` and `low` are refused, each with the one it became.
 `python run.py show <flow> --resolved` prints who would serve each call and
 what it would ask, at $0 (`providers.md`, "connectors").
 
-`agentweft/providers/tiers.yaml` is the tier table the next vocabulary moves
-to: four tiers, `light`, `standard`, `strong` and `frontier`, cheapest first,
-each mapped to a full model id per built-in connector, and the ask each
-shipped flow's roles start from, with the record that ask stands on or
-`unmeasured`. `python -m agentweft.tiers check` holds it (every id priced,
-every tier mapped, the ladder cheapest first, every shipped flow and role
-named) and the suite runs it. a run does not read the table yet: a step's
-`model` still takes the three words above.
+`agentweft/providers/tiers.yaml` is the tier table: each tier mapped to a full
+model id per built-in connector, and the ask each shipped flow's roles start
+from, with the record that ask stands on or `unmeasured`. `python -m
+agentweft.tiers check` holds it (every id priced, every tier mapped, the ladder
+cheapest first, every shipped flow and role named) and the suite runs it. a
+run does not read the table yet.
 
 `provider` on a step is a provider block, or the name of a connector beside
-its `model`: `claude-sub`, `claude-api`, `stub`, or one the operator's
+its `tier`: `claude-sub`, `claude-api`, `stub`, or one the operator's
 connectors file declares; a flow or `project.yml` names a connector and never
 declares one (`providers.md`, "connectors").
 two steps of one run may name two connectors, each started with its own

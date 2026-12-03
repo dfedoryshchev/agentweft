@@ -1,6 +1,6 @@
 ---
 name: doc-researcher
-model: mid
+tier: standard
 tools: [read, grep]
 ---
 

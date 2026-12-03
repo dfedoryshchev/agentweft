@@ -199,15 +199,15 @@ def test_the_stance_does_not_reach_the_step():
     assert [a.personality for a in planning.agents] == \
         ["refactor-advocate", "minimalist", ""]
     assert [sorted(s) for s in planning.spec.steps] == \
-        [["model", "role", "tools"], ["model", "role", "tools"],
-         ["model", "pause", "role", "tools"]]
+        [["role", "tier", "tools"], ["role", "tier", "tools"],
+         ["pause", "role", "tier", "tools"]]
     assert planning.spec.steps[0] == planning.spec.steps[1]
 
 
 def test_the_seats_grant_arrives_as_a_flow_step():
     seat = workflow.Agent("architect")
     assert seat.declared()["tools"] == ["read", "grep"]
-    assert seat.step() == {"role": "architect", "model": "high",
+    assert seat.step() == {"role": "architect", "tier": "strong",
                            "tools": ["read", "grep"]}
 
 
@@ -223,14 +223,14 @@ def test_every_seat_says_what_it_may_touch():
 def test_a_seat_whose_file_grants_nothing_is_countable(tmp_path):
     (tmp_path / "agents").mkdir()
     (tmp_path / "agents" / "architect.md").write_text(
-        "---\nname: architect\nmodel: high\n---\n", encoding="utf-8")
+        "---\nname: architect\ntier: strong\n---\n", encoding="utf-8")
     was = workflow.ROOT[0]
     workflow.ROOT[0] = str(tmp_path)
     try:
         wf = workflow.Workflow({"name": "x",
                                 "phases": [{"name": "p", "agents": ["architect"]}]})
         assert [a.name for a in workflow.ungranted(wf)] == ["architect"]
-        assert wf.phases[0].spec.steps[0] == {"role": "architect", "model": "high"}
+        assert wf.phases[0].spec.steps[0] == {"role": "architect", "tier": "strong"}
     finally:
         workflow.ROOT[0] = was
 

@@ -64,7 +64,7 @@ none runs now.
 - **`sequential`** is for phases whose agents cannot run at once, because they
   share something outside the process.
 - **the agent's own file** carries the rest of what a seat is, in frontmatter:
-  `model:` is the tier it wants and `tools:` is what it may touch. both are
+  `tier:` is the class of model it wants and `tools:` is what it may touch. both are
   read now, and both become step keys. what is still only in that file is
   `personality`, and the `name:` line saying which seat the file is for.
 
@@ -145,12 +145,13 @@ were words and the flow side's were machinery, and a word moves in an
 afternoon. the words that could move have: `name` and `agents` are pairs now
 because a phase is a flow spec, and `pause` went the same way earlier.
 
-**`model` is the eighth pair and it is the one that cost something.** every
-agent file has declared a tier since the day they arrived - `model: high` on
-line 3 - and nothing read it, so it was a comment with a colon in it. a step
-has the word now: the checker takes it, refuses anything that is not `high`,
-`mid` or `low`, and a provider resolves it to whichever id the environment
-holds for that tier. that is the first phase word to become a flow key
+**`tier` is the eighth pair and it is the one that cost something.** every
+agent file has declared a tier since the day they arrived - `tier: strong` on
+line 3 now, under the key `model:` and the word `high` before - and nothing read
+it, so it was a comment with a colon in it. a step has the word now: the
+checker takes it, refuses anything that is not `light`, `standard`, `strong`
+or `frontier` (the old key and words with the new ones named), and a
+connector's map resolves it to a model id. that is the first phase word to become a flow key
 something READS. everything else the merge had carried was already a word the
 runner had.
 
@@ -223,7 +224,7 @@ phase-only column went up to 8 when the agent files were first read and back
 down to 7 as soon as one of the two words found a reader.
 
 every one of those would be a new key on the loader the runner actually uses,
-read by nothing - which is exactly what `model` and `tools` are NOT, and the
+read by nothing - which is exactly what `tier` and `tools` are NOT, and the
 difference is the test for whether a word is worth carrying. that is the flow
 side giving, not the phase file, and a runner does not move in an afternoon.
 the expectation was wrong in the interesting direction, and the count is what
@@ -254,7 +255,7 @@ phase's gate parks anything, no budget is charged, and no entry or exit
 criterion is checked.
 
 two things are read for real rather than printed, and it is worth keeping the
-line between them sharp. a seat's `model:` becomes a step key that the checker
+line between them sharp. a seat's `tier:` becomes a step key that the checker
 validates and a provider acts on. a seat's `tools:` becomes a step key that the
 checker validates, that the runner puts into the step's prompt, that `claude`
 is handed as its own permission flags, and that `guardrails/boundary.py` holds
@@ -346,7 +347,7 @@ the rest is the format and a loader that refuses a word it has no name for, the 
 has for months - `project.yml: roles: architect: no such tool shel. there is:
 read, grep, write, edit, shell, browser`. a tier is `spec.TIERS` and a grant is
 `spec.GRANTS`, borrowed rather than restated, because a second list of what
-`high` means is how one repo grows two answers.
+`strong` means is how one repo grows two answers.
 
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats
 name a path in their own prose; 0 of the 20 steps on the flow side do, because

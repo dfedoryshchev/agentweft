@@ -353,7 +353,7 @@ def test_an_operator_s_connector_reaches_the_step(tmp_path, monkeypatch,
         "auth": {"kind": "login"},
         "models": {"light": {"model": "m-cheap"}}}})
     a_flow(tmp_path, monkeypatch, [("worker", ["provider: cheap",
-                                               "model: low"])])
+                                               "tier: light"])])
     cli = fake_cli(answer("done\n"))
     cli.auth = (0, json.dumps({"loggedIn": True, "authMethod": "claude.ai"})
                 .encode("utf-8"), b"")

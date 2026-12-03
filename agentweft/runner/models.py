@@ -1,6 +1,7 @@
 """which model each role runs on, chosen by the run, the step or the flow.
 
-a step's `model:` asks for a tier, and changing it meant editing the flow.
+a step's `tier:` asks for a class of model, and changing it meant editing the
+flow.
 comparing two models on the same reviewer should not need a different flow
 file, so a run can say it: `--tier-for reviewer=light` asks a tier of the
 connector's map (light, standard, strong, frontier), `--model-for
@@ -15,7 +16,7 @@ the same map for how hard each role's model thinks is `--effort-for
 reviewer=high`, a step's `effort:` and the flow's `efforts:`, in the same
 order, before the provider's own.
 """
-from agentweft.flow.spec import LEVELS, TIERS
+from agentweft.flow.spec import LEVELS, OLD_TIERS, TIERS
 from agentweft.providers import connectors, schema
 
 FLAG = "--model-for"
@@ -140,8 +141,8 @@ def choose(step, fm, chosen):
     role = step["role"]
     if chosen and chosen.get(role):
         return chosen[role], "run"
-    if step.get("model"):
-        return step["model"], "step"
+    if step.get("tier"):
+        return step["tier"], "step"
     flow = fm.get("tiers") or {}
     if flow.get(role):
         return flow[role], "flow"
@@ -149,7 +150,7 @@ def choose(step, fm, chosen):
 
 
 def is_tier(value):
-    return value in TIERS or value in schema.TIERS
+    return value in TIERS or value in OLD_TIERS
 
 
 def save(folder, chosen, name=FILE):

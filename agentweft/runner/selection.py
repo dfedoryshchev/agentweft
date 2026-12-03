@@ -36,7 +36,7 @@ import json
 import types
 
 from agentweft.flow.spec import RETRO, off_lead, step_id
-from agentweft.providers import connectors, schema
+from agentweft.providers import connectors
 from agentweft.providers.base import raised, registry
 
 V = 1
@@ -190,8 +190,10 @@ def resolve(fm, chosen=None, efforts=None, run_default=None, per=None):
                "standing_by": [], "connector_from": conn_from,
                "tier": tier, "tier_from": model_from if tier else None,
                "model": model, "effort": effort, "effort_from": effort_from}
+        inline = inline_of(fm, step)
         for i, name in enumerate(names):
-            got = rung_of(name, known, tier, effort, sid, bad)
+            got = rung_of(name, known, tier, effort, sid, bad,
+                          inline, model_from)
             if i == 0:
                 entry.update(got)
                 if model:
@@ -213,12 +215,22 @@ def resolve(fm, chosen=None, efforts=None, run_default=None, per=None):
     return table, list(dict.fromkeys(bad))
 
 
-def rung_of(name, known, tier, effort, sid, bad):
+def inline_of(fm, step):
+    """-> the inline provider block a step on no connector is built from, {}
+    for none: its own, else the flow's."""
+    for said in ((step or {}).get("provider"), fm.get("provider")):
+        if said:
+            return said if isinstance(said, dict) else {}
+    return {}
+
+
+def rung_of(name, known, tier, effort, sid, bad, inline=None, source=None):
     """-> what connector `name` answers a step with; each way it cannot
-    goes onto `bad`, led by the step."""
+    goes onto `bad`, led by the step. `inline` is the block a step on no
+    connector is built from, and `source` where its tier was asked."""
     if name is INHERIT:
         cls = registry.get("cli")
-        if tier in schema.TIERS:
+        if connectors.unserved(tier, inline, source):
             bad.append(sid + ": tier " + tier + " is mapped by a connector,"
                        " and this step runs on none: name one under select:"
                        " default in your connectors file ("
