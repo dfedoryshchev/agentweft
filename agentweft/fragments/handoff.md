@@ -26,7 +26,7 @@ seen your work and cannot ask you:
     DOUBTS:
     - <something you are not sure is right, with the options you see>
     ADJACENT:
-    - <a defect beside the change that the task did not name - a crash or a wrong output - and the <file>:<line> it is at>
+    - <a defect beside the change that the task did not name - a crash or a wrong output - and the <file>:<line> it is at, as the file is now>
       fixed: <yes or no>
       test: <the test that fails without the fix, or none>
     QUESTION: <a question the work leaves open, citing the <file>:<line> it turns on>
@@ -51,4 +51,5 @@ seen your work and cannot ask you:
 - a defect you found next to the change, one the task did not ask about, is an ADJACENT item whether you fixed it or not: `fixed:` says which, and `test:` names the test that fails without the fix, or `none`. the task's own defect is not one
 - a question the work leaves open is a QUESTION line, with its SETTLED BY, RECOMMEND and SIZE lines under it, each on a line of its own; one set per question, and none when you have none. when something you were given already answers it, SETTLED BY gives it: a line of the place, word for word, as `<file>:<line> "<the line>"`; the request's own words, cited by name as `the request "<its words, word for word>"`; or the operator's answer to it in this run, as its line in decisions.md. when nothing does, SETTLED BY is `none`. for the step the flow names as its lead, its own prompt says which of its questions stop the run and go to the operator; the others are its decisions. for any other step it does not stop the work: the operator reads it with your recommendation and how big that is, after the run. ask it once. a question already asked in this run, one you are handed among the questions already asked, is not asked again: if you would answer it otherwise, that is a DOUBTS line that names the question by its first words, copied, and gives your answer
 - never claim a ruling, an approval or an agreement you were not handed. name the file and line that decides a thing, or say nobody has
+- a `<file>:<line>` is that file's own line number: never a count run on over several files read together, as `cat -n` over two files numbers the second one on from the first
 - the block is read by a program: keep the key names in capitals, one item per `-` line, a VERIFIED item's `cmd:` and `saw:` each on its own line under its claim, an ASSUMED item's `why:` and `if wrong:` each on its own line under its choice, an ADJACENT item's `fixed:` and `test:` each on its own line under its defect, a BECAUSE item's `from:` and `led to:` each on its own line under its reason, a QUESTION's `SETTLED BY:`, `RECOMMEND:` and `SIZE:` each on its own line under it, and no code fence around it

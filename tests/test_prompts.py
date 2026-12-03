@@ -55,6 +55,16 @@ def test_a_reviewer_keeps_what_it_is_unsure_of_and_marks_it():
     assert "do not drop it" in reviewer
 
 
+def test_every_step_is_told_a_cite_is_its_own_file_s_line_number():
+    """a planner once cited a line counted over two files a `cat -n`
+    numbered together; the reader of a cite reads one file's own lines."""
+    for role, prompt in _composed("build-feature").items():
+        assert "a `<file>:<line>` is that file's own line number" in prompt, \
+            role
+        assert "the <file>:<line> it is at, as the file is now>" in prompt, \
+            role
+
+
 def test_a_worker_is_still_told_never_to_invent():
     worker = _composed("code-review")["worker"]
     assert "never invent a number, a name or a date" in worker
