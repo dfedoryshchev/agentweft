@@ -298,7 +298,9 @@ class RedTestGate(Gate):
                                   "could not finish: timed out after "
                                   + str(int(self.opts.get("timeout", 120)))
                                   + "s")
-
+        if self.kept is not None:
+            self.kept.keep(self.name, "start" if unloaded else "place",
+                           r.stdout + "\n" + r.stderr)
         code = r.returncode
         want = int(self.opts.get("expect", 1)) if want_red else 0
         if code == want:

@@ -14,7 +14,7 @@ from agentweft.flow.spec import (RESUME, REVIEWER, brief_on,
 from agentweft.guardrails import (baseline, boundary, briefing, defaults,
                                   fence, gates, redorder, rulings,
                                   shellwrite, snapshot, specfiles, starttests,
-                                  testedits, worktree)
+                                  testedits, testlog, worktree)
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import Result
 from agentweft.guardrails.gates.redtest_gate import named_test, truth
@@ -549,7 +549,8 @@ class Run(object):
         known = None if self.suite == baseline.OFF else self.known_at_start
         found = starttests.replay(self.start, redorder.test_command(self.fm),
                                   green=self.start_green, known=known,
-                                  as_left=self.as_left(output))
+                                  as_left=self.as_left(output),
+                                  keep=self.tests_kept())
         if not found.red:
             return found.result, None
         decided = self.spec_rulings()
@@ -1476,9 +1477,20 @@ class Run(object):
                                     earlier=earlier, said_by=said_by,
                                     start=getattr(self, "start", None),
                                     order=getattr(self, "order", None),
-                                    project=getattr(self, "project", None))
+                                    project=getattr(self, "project", None),
+                                    kept=self.tests_kept())
                         for g in (s.get("gates") or [])]
         return []
+
+    def tests_kept(self):
+        """-> the keeper of the test runs this run reads (`testlog.Kept`),
+        None until the run has a folder, or when the operator did not ask
+        for them (`testlog.asked`)."""
+        if getattr(self, "folder", None) is None or not testlog.asked():
+            return None
+        if getattr(self, "_kept", None) is None:
+            self._kept = testlog.Kept(self.folder)
+        return self._kept
 
     def wants_red(self, step):
         """whether `step` is held to a test it shows failing: a red-test gate

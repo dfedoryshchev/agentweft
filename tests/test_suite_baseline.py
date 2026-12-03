@@ -37,9 +37,9 @@ def counting(monkeypatch):
     ran = []
     real = starttests.run_tests
 
-    def counted(base, files, there, timeout):
+    def counted(base, files, there, timeout, keep=None):
         ran.append((list(files), str(there)))
-        return real(base, files, there, timeout)
+        return real(base, files, there, timeout, keep)
 
     monkeypatch.setattr(starttests, "run_tests", counted)
     return ran

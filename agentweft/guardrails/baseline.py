@@ -17,7 +17,10 @@ commit, a hash of the files that were loose at the start (the dirty-tree id,
 "" for a clean tree), the command that starts pytest, the python version, the
 lock files at the start and how the outcomes are read
 (`testread.READ_FROM`), so a record read another way is never read again.
-a second run on the same commit reads the cache and runs nothing.
+a second run on the same commit reads the cache and runs nothing. the
+shell is not in the key: the record says which shell wrote it
+(`testlog.shell`), so a skip or a red that only a shell explains is read
+against the shell that saw it.
 
 a test red at the start is run again, alone, up to RETRIES times in the same
 checkout. one that passes on a retry is flaky, not red: it is neither blamed
@@ -27,7 +30,7 @@ import json
 import sys
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import starttests, testread, worktree
+from agentweft.guardrails import starttests, testlog, testread, worktree
 from agentweft.guardrails.snapshot import _sha
 
 FILE = "baseline.json"
@@ -134,7 +137,7 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
         return None, why
     record = {"key": key, "commit": start.start, "dirty": dirty_id(start),
               "command": list(base), "python": "%d.%d" % sys.version_info[:2],
-              "tests": states, "flaky": flaky,
+              "shell": testlog.shell(), "tests": states, "flaky": flaky,
               "passed": sorted(t for t, s in states.items() if s == "PASSED"),
               "red": dict((t, w) for t, w in sorted(said.items())
                           if t not in flaky)}

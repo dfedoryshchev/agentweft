@@ -154,6 +154,7 @@ class Gate(object):
     order = None
     project = None
     observe = False
+    kept = None
 
     def __init__(self, **opts):
         self.opts = opts
@@ -233,7 +234,7 @@ def register(cls):
 
 
 def build(config, where=None, ranking="", earlier=(), start=None, order=None,
-          said_by=(), project=None):
+          said_by=(), project=None, kept=None):
     """{"gate": "regex", ...} -> a Gate. unknown names are an error, not a skip.
 
     the argument was called `spec`, which in this repo means a FlowSpec. it is
@@ -249,7 +250,8 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
     `said_by` is the same answers as (role, text), for a gate that takes a
     line only from a step of a given role. `project` is the project.yml the
     run held as it started (`orchestrate/project.py`), for a gate that reads
-    one; None reads the file now.
+    one; None reads the file now. `kept` is the run's keeper of the test
+    runs a gate reads (`testlog.Kept`), None to keep none.
 
     a gate given `observe: true` runs observing: the runner reads what it
     said through `observing`, after any pass the runner gives a fail in its
@@ -275,4 +277,5 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
     g.start = start
     g.order = order
     g.project = project
+    g.kept = kept
     return g

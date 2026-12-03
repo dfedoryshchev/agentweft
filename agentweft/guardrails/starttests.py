@@ -148,18 +148,21 @@ def junit_off(there):
             + "): take that out of its pytest options to run here")
 
 
-def run_tests(base, files, there, timeout):
+def run_tests(base, files, there, timeout, keep=None):
     """-> ({test id or file: (state, what it said)}, "") for one pytest run
     of `files` in `there`, read from the junit file it is told to write
     (`testread.read`), or (None, why it could not run): it could not start,
     it ended with an exit other than 0 or 1, or it wrote a results file that
-    does not parse, one that holds no test, or none."""
+    does not parse, one that holds no test, or none. `keep(console, results
+    file)` keeps the run with the run's record, when given."""
     with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
         path = Path(tmp) / "results.xml"
         r, why = pytest_ran(base, ["--junitxml=" + str(path)], files, there,
                             timeout)
         if r is None:
             return None, why
+        if keep is not None:
+            keep(r.stdout + "\n" + r.stderr, path)
         written = path.is_file()
         found = testread.read(path, files) if written else None
     # pytest exits 4 on a test id whose file does not load: that file's
@@ -196,17 +199,19 @@ def lay_out_now(start, tree, as_left=()):
             (Path(tree) / rel).unlink()
 
 
-def tests_in(start, files, base, timeout, now, as_left=()):
+def tests_in(start, files, base, timeout, now, as_left=(), keep=None):
     """-> (outcomes, "") of `files` on the start state, with the product and
     the start test files in `as_left` as they are now when `now`, or (None,
-    why)."""
+    why). `keep` is the run's `testlog.Kept`, None to keep nothing."""
     try:
         with worktree.temporary(start.root, start.start) as tree:
             if now:
                 lay_out_now(start, tree, as_left)
             else:
                 start.lay_out(tree, [])
-            return run_tests(base, files, start.place_in(tree), timeout)
+            return run_tests(base, files, start.place_in(tree), timeout,
+                             keep.to(NAME, "now" if now else "start")
+                             if keep is not None else None)
     except ValueError as e:
         return None, "could not check out the start commit: " + str(e)
 
@@ -286,8 +291,9 @@ def skipped(reason):
 
 
 def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
-           as_left=()):
+           as_left=(), keep=None):
     """-> a Replay of the run's start tests against the product as it is now.
+    `keep` is the run's `testlog.Kept`: each pytest run here is kept.
     `green` is a dict the run keeps the start state's outcomes in, so they
     are run once. `known` gives them instead of a run here: a function that
     returns (outcomes, "") or (None, why), the run's suite baseline.
@@ -304,10 +310,10 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
                              issue="could not replay: " + why))
     base = base_of(cmd)
     after, why = tests_in(start, files, base, timeout, now=True,
-                          as_left=as_left)
+                          as_left=as_left, keep=keep)
     if after is None and hostfault.line(why):
         after, again = tests_in(start, files, base, timeout, now=True,
-                                as_left=as_left)
+                                as_left=as_left, keep=keep)
         if after is None and hostfault.line(again):
             return Replay(hostfault.held(Result(NAME, False, again + ", twice"),
                                          "run the start tests",
@@ -335,7 +341,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
                                  if s == testread.SKIPPED))))
     if "found" not in green:
         before, why = known() if known else \
-            tests_in(start, files, base, timeout, now=False)
+            tests_in(start, files, base, timeout, now=False, keep=keep)
         if before is None:
             return Replay(Result(NAME, False, "could not run the start tests"
                                  " on the start state: " + why, broke=True))
@@ -346,7 +352,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
     fault = hostfault.same(said for _, said in red)
     if fault:
         again, why = tests_in(start, files, base, timeout, now=True,
-                              as_left=as_left)
+                              as_left=as_left, keep=keep)
         if again is None and not hostfault.line(why):
             return Replay(Result(NAME, False, why, issue="could not run the"
                                  " start tests: " + why))

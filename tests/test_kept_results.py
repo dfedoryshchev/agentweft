@@ -1,0 +1,159 @@
+"""asked to (AGENTWEFT_KEEP_RESULTS=1), each run of tests a gate or the
+runner reads keeps its results file and
+its plain console with the run, under `runs/<id>/results/`, named by its
+order, the reader and the side, so a later read of the run reads what the
+tool wrote and does not run it again. the console's first line says which
+shell it ran in (the colour variables, `PYTEST_ADDOPTS` and the code page),
+as the suite baseline does. a kept file is capped in size and passes the
+redaction every line of the record passes; a keep that cannot write changes
+no reading. the shipped fix-with-test on canned answers and a real pytest in
+a git repo."""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import baseline, snapshot
+from agentweft.providers import cli_provider, fake_provider
+from agentweft.runner import engine, prompts, resume, state, stops
+
+NL = chr(10)
+FLOWS = Path(__file__).resolve().parents[1] / "flows"
+ADD_ID = "tests/test_calc.py::test_add"
+START_TEST = "def test_start():" + NL + "    assert True" + NL
+ADD_TEST = (NL + NL + "def test_add():" + NL + "    from calc import add" + NL
+            + "    assert add(1, 2) == 3" + NL)
+KEY = "sk-ant-" + "a" * 24
+
+
+def keeper():
+    from agentweft.guardrails import testlog
+
+    return testlog
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.email=t@t", "-c",
+                    "user.name=t", "-c", "commit.gpgsign=false"] + list(args),
+                   check=True, capture_output=True)
+
+
+def run_flow(tmp_path, monkeypatch):
+    flows = tmp_path / "flows"
+    shutil.copytree(FLOWS / "fix-with-test", flows / "fix-with-test")
+    project = tmp_path / "project"
+    (project / "tests").mkdir(parents=True)
+    (project / "calc.py").write_text("def add(a, b):" + NL + "    return a - b"
+                                     + NL, encoding="utf-8")
+    (project / "tests" / "test_calc.py").write_text(START_TEST,
+                                                    encoding="utf-8")
+    git(project, "init", "-q")
+    git(project, "add", "-A")
+    git(project, "commit", "-q", "-m", "start")
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        if step == "worker.md":
+            (project / "tests" / "test_calc.py").write_text(
+                START_TEST + ADD_TEST, encoding="utf-8")
+            return "FAILS: assert -1 == 3" + NL + "TEST: " + ADD_ID + NL, False
+        if step == "patcher.md":
+            (project / "calc.py").write_text(
+                "def add(a, b):" + NL + "    return sum((a, b))" + NL,
+                encoding="utf-8")
+            return "TEST: " + ADD_ID + NL + "fixed add", False
+        if step == "retro.md":
+            return fake_provider.NOTHING_TO_KEEP, False
+        return "", False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.setattr(cli_provider.CliProvider, "version",
+                        lambda self: cli_provider.FLOOR)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(flows)])
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs" / "journal.md")
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "fix-with-test", "--force", "--flows", str(flows),
+        "--workdir", "project", "--task", "add(1, 2) returns -1"])
+    code = engine.main()
+    folder = next(p for p in (tmp_path / "runs").iterdir()
+                  if (p / "steps.jsonl").exists())
+    return code, folder
+
+
+def test_a_run_not_asked_to_keeps_none(tmp_path, monkeypatch):
+    monkeypatch.delenv("AGENTWEFT_KEEP_RESULTS", raising=False)
+    code, folder = run_flow(tmp_path, monkeypatch)
+    assert code == stops.EXIT_OK
+    assert not (folder / "results").exists()
+
+
+def test_a_run_keeps_each_test_run_it_read(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENTWEFT_KEEP_RESULTS", "1")
+    code, folder = run_flow(tmp_path, monkeypatch)
+    assert code == stops.EXIT_OK
+    kept = sorted(p.name for p in (folder / "results").iterdir())
+    assert "001-red-test-place.txt" in kept, kept
+    sides = [n for n in kept if "-red-first-" in n]
+    assert any(n.endswith("-red-first-without.xml") for n in sides), kept
+    assert any(n.endswith("-red-first-without.txt") for n in sides), kept
+    assert any(n.endswith("-red-first-with.xml") for n in sides), kept
+    seqs = [n.split("-")[0] for n in kept]
+    assert seqs == sorted(seqs)
+    without = next(n for n in sides if n.endswith("-without.xml"))
+    assert "<testcase" in (folder / "results" / without).read_text(
+        encoding="utf-8")
+    console = (folder / "results" / "001-red-test-place.txt").read_text(
+        encoding="utf-8").split(NL)
+    assert console[0].startswith(keeper().SHELL)
+    assert "1 failed" in NL.join(console)
+
+
+def test_a_kept_file_is_capped_and_redacted(tmp_path, monkeypatch):
+    testlog = keeper()
+    monkeypatch.setattr(testlog, "CAP", 2000)
+    k = testlog.Kept(tmp_path / "run")
+    k.keep("red-first", "without", "x" * 5000 + KEY)
+    text = (tmp_path / "run" / "results" / "001-red-first-without.txt") \
+        .read_text(encoding="utf-8")
+    assert KEY not in text
+    assert len(text.encode("utf-8")) <= 2000 + 200
+    assert testlog.CUT in text
+
+
+def test_a_keep_that_cannot_write_changes_nothing(tmp_path):
+    blocked = tmp_path / "file"
+    blocked.write_text("", encoding="utf-8")
+    testlog = keeper()
+    k = testlog.Kept(blocked)
+    assert k.keep("red-first", "with", "said") is None
+    assert testlog.Kept(None).keep("red-first", "with", "said") is None
+
+
+def test_the_shell_line_names_the_colour_and_option_variables(monkeypatch):
+    monkeypatch.setenv("PY_COLORS", "1")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-x")
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    said = keeper().shell()
+    assert said["PY_COLORS"] == "1" and said["PYTEST_ADDOPTS"] == "-x"
+    assert said["FORCE_COLOR"] is None
+    assert said["code page"]
+
+
+def test_the_suite_baseline_says_which_shell_wrote_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("PY_COLORS", "1")
+    place = tmp_path / "place"
+    (place / "tests").mkdir(parents=True)
+    (place / "tests" / "test_a.py").write_text(START_TEST, encoding="utf-8")
+    git(place, "init", "-q")
+    git(place, "add", "-A")
+    git(place, "commit", "-q", "-m", "start")
+    found, why = baseline.ensure(snapshot.take(place), None, tmp_path / "root")
+    assert why == ""
+    assert found["shell"]["PY_COLORS"] == "1"
+    cached = json.loads(next((tmp_path / "root").glob("baseline-*.json"))
+                        .read_text(encoding="utf-8"))
+    assert cached["shell"]["PY_COLORS"] == "1"

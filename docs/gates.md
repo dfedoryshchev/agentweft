@@ -466,6 +466,19 @@ is made plain: the command still gets your environment, colour variables
 included, so a test that reads them, or asserts on its own colour codes,
 runs as it does in your shell.
 
+with `AGENTWEFT_KEEP_RESULTS=1` in the runner's environment, each test run
+the `red-test` and `red-first` gates and the start-tests check read is kept
+with the run, under `runs/<id>/results/`: its plain
+console as `<nnn>-<gate>-<side>.txt` and, when it wrote one, its junit file
+as `<nnn>-<gate>-<side>.xml` (`nnn` in the order they ran; the side is
+`place` or `start` for `red-test`, `without` or `with` the fix for
+`red-first`, `now` or `start` for the start tests). the console's first line
+is `shell: ` and the colour variables, `PYTEST_ADDOPTS` and the code page it
+ran under, as the suite baseline's record carries them under `shell`. each
+file is cut at about a megabyte and passes the same redaction as every line
+of the record; a file that cannot be written is skipped and changes no
+reading.
+
 ## a test that never ran: its fixture is not found
 
 a test that names a fixture pytest cannot find never ran: pytest raised its

@@ -713,6 +713,11 @@ class RedFirstGate(Gate):
             if isinstance(e, FileNotFoundError) and Path(where).is_dir():
                 return None, "not on PATH"
             return None, "could not start: " + hostfault.named(e)
+        if self.kept is not None:
+            fixed = self.start is not None and Path(where).resolve() == Path(
+                self.start.place).resolve()
+            self.kept.keep(self.name, "with" if fixed else "without",
+                           r.stdout + "\n" + r.stderr, results)
         return r, ""
 
     def judge(self, record, text, given=None):
