@@ -52,7 +52,8 @@ BUILT_IN = {"claude-sub": {"adapter": "claude-cli", "endpoint": FIRST_PARTY,
                            "auth": {"kind": KEY, "scheme": "x-api-key"}},
             "stub": {"adapter": "stub", "auth": {"kind": NONE}}}
 # what the operator's file may set on a built-in's name
-BUILT_IN_KEYS = ("models", "binary")
+BUILT_IN_KEYS = ("models", "binary", "takeover")
+ASK = "ask"
 # the adapter that starts a program of its own, the one `binary:` is for
 STARTS = ("claude-cli",)
 
@@ -142,13 +143,128 @@ def check_file(data):
     else:
         rest = data
     bad = schema.check(rest) + bad
-    names = (data.get("select") or {}).get("default") \
-        if isinstance(data.get("select"), dict) else None
+    if bad:
+        return bad
     known = merged(declared if isinstance(declared, dict) else {})
-    for name in ([names] if isinstance(names, str) else names or []):
-        if isinstance(name, str) and name not in known:
-            bad.append("select: default: " + name + " names no connector")
+    for where, names in rules_of(data.get("select")):
+        names = [names] if isinstance(names, str) else names
+        for name in dict.fromkeys(names):
+            if name not in known:
+                bad.append("select: " + where + ": " + name + " names no"
+                           " connector")
+            elif names.count(name) > 1:
+                bad.append("select: " + where + ": names " + name + " twice")
     return bad
+
+
+def rules_of(select):
+    """-> (where, names) for every rule of a checked `select:`."""
+    select = select or {}
+    out = []
+    if select.get("default"):
+        out.append(("default", select["default"]))
+    for key in ("tiers", "roles"):
+        for said, names in (select.get(key) or {}).items():
+            out.append((key + ": " + str(said), names))
+    for flow, rules in (select.get("flows") or {}).items():
+        if rules.get("default"):
+            out.append(("flows: " + str(flow) + ": default", rules["default"]))
+        for key in ("tiers", "roles"):
+            for said, names in (rules.get(key) or {}).items():
+                out.append(("flows: " + str(flow) + ": " + key + ": "
+                            + str(said), names))
+    return out
+
+
+# the order a rule of `select:` is read in, most specific first
+SPECIFICITY = ("flow + role", "flow + tier", "the flow's default", "role",
+               "tier", "default")
+
+
+def serving(select, flow, role, tier):
+    """-> (the connectors a step's rule names, the first serving and the rest
+    standing by in order, and which rule it was), (None, None) when no rule
+    of the operator's `select:` names one."""
+    select = select or {}
+    own = (select.get("flows") or {}).get(flow) or {}
+    said = ((own.get("roles") or {}).get(role),
+            (own.get("tiers") or {}).get(tier) if tier else None,
+            own.get("default"),
+            (select.get("roles") or {}).get(role),
+            (select.get("tiers") or {}).get(tier) if tier else None,
+            select.get("default"))
+    for names, where in zip(said, SPECIFICITY):
+        if names:
+            return ([names] if isinstance(names, str) else list(names)), where
+    return None, None
+
+
+def takeover_of(block):
+    """-> whether a run may move a step onto the connector `block` declares
+    by itself: auto, ask (when it says nothing) or never."""
+    return (block or {}).get("takeover") or ASK
+
+
+def ladder(models):
+    """-> a connector's models as its ladder, cheapest first: rungs of
+    {name, model, effort, ...}, four of them carrying a tier mark. the
+    mapping keyed by tier is the short form: a ladder of one rung per tier
+    it names, each its own mark."""
+    if isinstance(models, list):
+        return [dict(rung) for rung in models]
+    out = []
+    for tier in schema.TIERS:
+        entry = (models or {}).get(tier)
+        if isinstance(entry, dict):
+            out.append(dict({"name": tier, "tier": tier}, **entry))
+    return out
+
+
+def by_tier(models):
+    """-> {tier: rung} for the rungs of a connector's ladder that carry a
+    tier mark, None for a connector that maps no models."""
+    if models is None:
+        return None
+    return {rung["tier"]: rung for rung in ladder(models) if rung.get("tier")}
+
+
+def ladder_refused(models):
+    """-> what a checked `models:` breaks that its schema cannot say: two
+    rungs of one name, a mark on two rungs, marks out of order, a rung's
+    effort that its model does not take."""
+    rungs = ladder(models)
+    bad = []
+    names = [rung["name"] for rung in rungs]
+    for name in dict.fromkeys(names):
+        if names.count(name) > 1:
+            bad.append("models: rung " + name + " is named twice")
+    marks = [rung["tier"] for rung in rungs if rung.get("tier")]
+    for mark in dict.fromkeys(marks):
+        if marks.count(mark) > 1:
+            bad.append("models: " + mark + " marks two rungs")
+    if marks != sorted(marks, key=schema.TIERS.index):
+        bad.append("models: the tier marks are out of order (" + ", ".join(
+            marks) + "); the ladder goes cheapest first: "
+            + ", ".join(schema.TIERS))
+    for rung in rungs:
+        efforts = rung.get("efforts")
+        if efforts and rung.get("effort") and rung["effort"] not in efforts:
+            bad.append("models: " + rung["name"] + ": effort "
+                       + rung["effort"] + " is not one " + rung["model"]
+                       + " takes (" + ", ".join(efforts) + ")")
+    return bad
+
+
+def effort_refused(name, rung, level):
+    """-> why a step on connector `name`'s `rung` may not ask `level`, ""
+    when it may: a rung that lists the levels its model takes takes no
+    other, since the cli would lower it to one it does without saying."""
+    efforts = (rung or {}).get("efforts")
+    if not level or not efforts or level in efforts:
+        return ""
+    return (name + " " + rung["name"] + " (" + rung["model"] + ") takes"
+            " effort " + ", ".join(efforts) + ", not " + level + ": ask one"
+            " of those, or map a rung that takes it")
 
 
 def check_connector(name, block):
@@ -166,14 +282,15 @@ def check_connector(name, block):
         node = schema.SCHEMA["$defs"]["connector"]["properties"]
         bad = [c for key in block for c in schema.check(block[key],
                                                         node[key], key)]
-        return bad or binary_refused(dict(block, **BUILT_IN[name]))
+        return bad or (binary_refused(dict(block, **BUILT_IN[name]))
+                       + ladder_refused(block.get("models")))
     old = old_spellings(block)
     if old:
         return old
     bad = schema.check(block, schema.SCHEMA["$defs"]["connector"])
     if bad:
         return bad
-    return rules(block)
+    return rules(block) + ladder_refused(block.get("models"))
 
 
 def old_spellings(block):
@@ -404,7 +521,8 @@ def resolve(name, block):
     out = {"provider": adapter.name, "connector": name,
            "auth": auth.get("kind"), "key_file": auth.get("file"),
            "scheme": auth.get("scheme"), "endpoint": block.get("endpoint"),
-           "models": block.get("models"), "profile": auth.get("profile"),
+           "models": by_tier(block.get("models")),
+           "profile": auth.get("profile"),
            "cleared_as": credential_of(block), "resolved": RESOLVED}
     for key in ("max_turns", "max_tokens", "binary"):
         if key in block:
@@ -432,7 +550,7 @@ def mapped(name, models, tier):
     """-> {model, effort} a connector maps for `tier`. raises ValueError when
     it maps none."""
     word = tier_word(tier)
-    entry = (models or {}).get(word)
+    entry = (by_tier(models) or {}).get(word)
     if not entry:
         raise ValueError((name or "the connector") + " maps no " + word
                          + " model: map it under models: in your connectors"

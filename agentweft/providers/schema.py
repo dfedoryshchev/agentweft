@@ -19,9 +19,15 @@ AUTH_KINDS = ("login", "key", "cloud-chain", "none")
 SCHEMES = ("x-api-key", "bearer")
 ENDPOINT_KINDS = ("anthropic", "gateway", "local", "bedrock")
 CLOUDS = ("aws",)
+# whether a run may move a step onto a connector by itself (`auto`), after
+# the operator's answer (`ask`), or only when it was chosen at the start
+TAKEOVER = ("auto", "ask", "never")
 
 TEXT = {"type": "string", "minLength": 1}
 COUNT = {"type": "integer", "minimum": 0}
+TIER_KEYS = {"enum": list(TIERS),
+             "x-message": "is not a tier; the tiers are " + ", ".join(TIERS)}
+EFFORTS = {"type": "array", "minItems": 1, "items": {"enum": list(LEVELS)}}
 
 SCHEMA = {
     "$schema": DRAFT,
@@ -40,11 +46,26 @@ SCHEMA = {
             "type": "object",
             "x-unknown": "is not a key of select",
             "additionalProperties": False,
-            "properties": {"default": {"$ref": "#/$defs/names"}}},
+            "properties": {
+                "default": {"$ref": "#/$defs/names"},
+                "tiers": {"$ref": "#/$defs/by_tier"},
+                "roles": {"$ref": "#/$defs/by_role"},
+                "flows": {"type": "object",
+                          "additionalProperties": {"$ref": "#/$defs/flow"}}}},
     },
     "$defs": {
         "names": {"type": ["string", "array"], "minLength": 1, "minItems": 1,
                   "items": TEXT},
+        "by_tier": {"type": "object", "propertyNames": TIER_KEYS,
+                    "additionalProperties": {"$ref": "#/$defs/names"}},
+        "by_role": {"type": "object",
+                    "additionalProperties": {"$ref": "#/$defs/names"}},
+        "flow": {"type": "object",
+                 "x-unknown": "is not a key of a flow's rules",
+                 "additionalProperties": False,
+                 "properties": {"default": {"$ref": "#/$defs/names"},
+                                "tiers": {"$ref": "#/$defs/by_tier"},
+                                "roles": {"$ref": "#/$defs/by_role"}}},
         "connector": {
             "type": "object",
             "x-unknown": "is not a connector key",
@@ -70,12 +91,12 @@ SCHEMA = {
                                    "cloud": {"enum": list(CLOUDS)},
                                    "profile": TEXT}},
                 "models": {
-                    "type": "object",
-                    "propertyNames": {
-                        "enum": list(TIERS),
-                        "x-message": "is not a tier; the tiers are "
-                                     + ", ".join(TIERS)},
+                    "type": ["object", "array"],
+                    "minItems": 1,
+                    "items": {"$ref": "#/$defs/ladder_rung"},
+                    "propertyNames": TIER_KEYS,
                     "additionalProperties": {"$ref": "#/$defs/rung"}},
+                "takeover": {"enum": list(TAKEOVER)},
                 "binary": TEXT,
                 "max_turns": COUNT,
                 "max_tokens": {"type": "integer", "minimum": 1},
@@ -87,6 +108,17 @@ SCHEMA = {
             "required": ["model"],
             "additionalProperties": False,
             "properties": {"model": TEXT, "effort": {"enum": list(LEVELS)},
+                           "efforts": EFFORTS,
+                           "answers_as": {"$ref": "#/$defs/names"}}},
+        "ladder_rung": {
+            "type": "object",
+            "x-unknown": "is not a key of a rung",
+            "required": ["name", "model"],
+            "additionalProperties": False,
+            "properties": {"name": TEXT, "model": TEXT,
+                           "effort": {"enum": list(LEVELS)},
+                           "efforts": EFFORTS,
+                           "tier": {"enum": list(TIERS)},
                            "answers_as": {"$ref": "#/$defs/names"}}},
     },
 }

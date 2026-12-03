@@ -200,7 +200,7 @@ def test_a_credential_in_an_inline_block_is_refused(block, said):
      "connectors: m: auth: file: should be a full path"),
     ({"version": 1, "connectors": {"stub": {"adapter": "claude-cli"}}},
      "connectors: stub: is a built-in connector; your file may set only"
-     " models, binary on it"),
+     " models, binary, takeover on it"),
     ({"version": 1, "connectors": {"m": MINE}, "select": {"default": "zz"}},
      "select: default: zz names no connector"),
 ])

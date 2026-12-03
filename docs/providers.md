@@ -236,11 +236,48 @@ call never follows a redirect with the credential on it. `models` maps the tier 
 effort; until a flow asks by those words, a step's `low`, `mid` and `high`
 read `light`, `standard` and `strong`. a step that asks a tier its connector
 does not map is refused, never sent to another; a model a step names by id
-wins over the map. on a built-in's name your file may set only `models` and
-`binary`.
-`select: default` names the connector a flow that names none runs on (the
-first, when it is a list); with none named such a flow runs as it always did,
-under `inherit` (below).
+wins over the map. on a built-in's name your file may set only `models`,
+`binary` and `takeover`.
+
+`models` is a LADDER, cheapest first, of as many rungs as you like; the
+mapping keyed by tier above is its short form, one rung per tier. each rung
+has a name and a model, and may carry an effort, the efforts its model takes,
+and one tier mark; a tier reaches the rung that carries its mark, and an
+unmarked rung is never what a tier asks for:
+
+    models:
+      - {name: small,    model: <id>, effort: low,    tier: light}
+      - {name: mid,      model: <id>, effort: medium, tier: standard}
+      - {name: mid-deep, model: <id>, effort: high}
+      - {name: big,      model: <id>, effort: high,   tier: strong,
+         efforts: [low, medium, high, xhigh, max]}
+      - {name: top,      model: <id>, effort: medium, tier: frontier}
+
+the file is refused when two rungs share a name, a mark sits on two rungs,
+the marks are out of order (light, standard, strong, frontier, cheapest
+first), or a rung's effort is not one of its `efforts`.
+
+`takeover: auto | ask | never` (the default `ask`) on a connector says
+whether a run may move a step onto it by itself, after your answer, or only
+when it was chosen at the start.
+
+`select:` names who serves a step, each value one connector or an ordered
+list (the first serves, the rest stand by):
+
+    select:
+      default: [claude-sub, claude-api]
+      tiers: {light: cheap}
+      roles: {reviewer: claude-api}
+      flows:
+        code-review: {default: mine, roles: {reviewer: claude-sub}}
+
+the most specific rule wins, in this order: the flow and the role, the flow
+and the tier, the flow's default, the role, the tier, the default. a rule
+naming a connector your file and the built-ins lack, or one name twice, is
+refused. a run reads only `default` so far; the other rules are checked when
+the file is read. `select: default` names the connector a flow that names none runs on
+(the first, when it is a list); with none named such a flow runs as it always
+did, under `inherit` (below).
 
 a flow or `project.yml` that declares `connectors:` is refused at load: where
 a credential comes from and where it goes is yours to say, and `project.yml`
