@@ -42,6 +42,7 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
 
 SIBLING_CHECK = "the runner's check of the sibling test, after "
 SIBLING_END = "the runner's check at the end of the run, after "
+LEFT_RED = "the tests the stop left red"
 BLOCKED_WHY = ("the provider's own settings blocked the prompt before the"
                " model ran, so the step was not sent back: ")
 
@@ -59,11 +60,12 @@ def roles_of(run, todo):
 def observed_or_why(reader):
     """-> (the lines an observed reader gives, "") or ([], what it raised):
     an observed reader never decides how a run ends, so its error never
-    costs a run its handoff or its journal line."""
+    costs a run its handoff or its journal line. the error is one line: a
+    tool's stderr in it would otherwise break into head lines of its own."""
     try:
         return list(reader()), ""
     except Exception as e:
-        return [], type(e).__name__ + ": " + str(e)
+        return [], type(e).__name__ + ": " + " ".join(str(e).split())
 
 
 def completion(record, order):
@@ -150,7 +152,9 @@ def go(leg):
         `run.left_undone` for its exit code. any run but an interrupted one
         is read for the tests it wrote and lost (`undone.observed`) and the
         routed cases its writer removed (`wouldpass.removed`), observed
-        only; a reader that raises is a line that it could not be read."""
+        only; a reader that raises is a line that it could not be read. a
+        stopped run's read of the tests it leaves red, and of the ones held
+        after the stop, is guarded the same way."""
         lap.to("handoff")
         # a warm call still in flight is ended, and charged, before anything
         # is written down
@@ -187,10 +191,16 @@ def go(leg):
         record.data[chain.FIELD] = trail.head()
         record.save(run.budget)
         began = time.monotonic()
-        left = leftred.check(
-            run.start, fm, leftred.chosen(fm, sys.argv),
-            named=leftred.named_in(run.start, stopped.get("question"))) \
-            if stopped else None
+        left = None
+        if stopped:
+            found, why = observed_or_why(lambda: [leftred.check(
+                run.start, fm, leftred.chosen(fm, sys.argv),
+                named=leftred.named_in(run.start, stopped.get("question")))])
+            left = found[0] if found else None
+            if why:
+                unread.append(front.Observed(
+                    "could not compute " + LEFT_RED + ": " + why,
+                    front.NOT_READ))
         if left and (left["red"] or left["named"]):
             run.suite_baseline()
         if left is not None:
@@ -200,7 +210,13 @@ def go(leg):
             else None
         left = baseline.label(left, known)
         if left is not None:
-            left = held_after_stop(run, left, folder)
+            found, why = observed_or_why(
+                lambda: [held_after_stop(run, left, folder)])
+            left = found[0] if found else None
+            if why:
+                unread.append(front.Observed(
+                    "could not compute " + LEFT_RED + ": " + why,
+                    front.NOT_READ))
         police.keep(folder, run.shadowed, run.told_read, run.shadow_read,
                     run.shadow_unread)
         hits, read, seen, unseen = police.kept_before(

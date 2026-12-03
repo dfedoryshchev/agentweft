@@ -176,8 +176,10 @@ listed the same way: `tester.md removed the case reviewer.md sent for:
 listed under `would end the run done in part had it got through, observed
 only (it stopped first):`, the outcome unchanged. a reader that raises is
 one line under `could not be read, observed only (the outcome is not changed
-for it):`, `could not compute <what>: <the error>`, and the run still writes
-its handoff and its journal line.
+for it):`, `could not compute <what>: <the error>` (the error on one line),
+and the run still writes its handoff and its journal line. so is a stopped
+run's read of the tests it leaves red (`could not compute the tests the stop
+left red: ...`).
 
 the retro files each item as a `critical` nice-to-do. a stop is the one
 outcome its cause maps to (a park is headed `needs the operator`; a record
