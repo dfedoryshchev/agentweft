@@ -2068,6 +2068,53 @@ def question_of_test_edits(step, left, found=None, groups=()):
     return "\n".join(out)
 
 
+LEAD_LET_HEAD = "start tests the lead let stand for "
+LET_STAND = "\n\nlet stand, each with its diff:\n"
+LET_DECIDED = lead.LEAD_DECIDED + "DECIDED: override\nwhy: "
+
+
+def lead_let(head, step, where, question, diffs, why, settled):
+    """-> (the decisions.md heading, its body) of the lead `head`'s
+    `override` picked under the operator's YOU_DECIDE on the test-edits
+    check's question: `diffs` is [(test id or file, its diff as the run
+    found it against now)], `settled` the hand-back it picks under. it is
+    written in the lead's form, so no reading of the operator's rulings
+    takes it for one."""
+    body = ["asked by " + step + " in " + where + ":\n\n" + question
+            + LET_STAND.rstrip("\n")]
+    for test, diff in diffs:
+        body.append("- " + test)
+        body.extend("    " + line for line in diff.split("\n")
+                    if line.strip())
+    return (LEAD_LET_HEAD + step + ": " + ", ".join(t for t, _ in diffs),
+            "\n".join(body) + LET_DECIDED + " ".join(why.split())
+            + "; picked under the operator's " + YOU_DECIDE + ", " + settled
+            + lead.LEAD_BY + head + lead.LEAD_BY_END)
+
+
+def let_tests(d):
+    """-> {test id or file: its diff} an entry `lead_let` wrote lets stand,
+    read off its own form; {} for any other entry. who wrote it is the
+    caller's to check (the run's record), never these words."""
+    if not d.decided.startswith(LEAD_LET_HEAD) or LET_STAND not in d.why \
+            or LET_DECIDED not in d.why:
+        return {}
+    block = d.why.split(LET_STAND, 1)[1].split(LET_DECIDED, 1)[0]
+    out, test, lines = {}, None, []
+    for line in block.split("\n"):
+        if line.startswith("- "):
+            if test is not None:
+                out[test] = "\n".join(lines)
+            test, lines = line[2:], []
+        elif test is not None and line.startswith("    ") and line.strip():
+            lines.append(line[4:])
+        else:
+            return {}
+    if test is not None:
+        out[test] = "\n".join(lines)
+    return out
+
+
 def quotes_line(text, line):
     """whether `text` quotes `line`, between double quotes: all of it, or
     QUOTE_WORDS words of it or more."""

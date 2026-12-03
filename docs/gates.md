@@ -1149,7 +1149,16 @@ in `gates.md`:
   park: `override:` (below), and one that says to put the tests back (`put
   them back`, `restore`, `revert`, `undo`, `as they were`), which sends the
   step again to do so. in a flow that names a lead, a `you decide` hands
-  the pick between those two to the lead (above). any other answer, a
+  the pick between those two to the lead (above). once the operator has
+  answered `you decide` to any park of the run (this leg or one before
+  it), the park does not wait: one go of the lead picks first, and its
+  `override` is put on record as the lead's (`start tests the lead let
+  stand for <step>: ...`), each test with its diff as the run found it,
+  printed first on the head under `## start tests the lead let change`; it
+  covers each test only while the test's diff is the one on record. a `put
+  them back` pick, or a pick that cannot be read, leaves the park standing
+  with that line under its question. with no `you decide` in the run the
+  park waits for the operator as above. any other answer, a
   `request:` included, decides nothing: the step would run again with the tests still
   changed and the check would park on them once more, so `--resume` takes
   no leg, prints the question with the two answers, and the run stays

@@ -28,6 +28,7 @@ place with no start commit has only the hashes: a test file it cannot read
 back is held as changed, since nothing can show the change was an addition.
 """
 import ast
+import difflib
 import textwrap
 from collections import Counter
 from pathlib import PurePosixPath
@@ -46,6 +47,7 @@ UNPARSED = "no longer parses"
 UNREAD = "changed, with no start commit to compare it against"
 CLAIMED_ON = "claimed on"
 NAMED_IN = "named in the override to the test-edits question"
+LET_BY_LEAD = "let stand by the flow's lead under the operator's you decide"
 FOUND_RED = "red as found and reading a ruled line"
 RED_ONLY = "red as found"
 GREEN = "green as found"
@@ -454,16 +456,39 @@ def changes(start):
 
 
 def _source_of(source, name, test):
-    """-> the code of the test `test` (an id under `name`) in `source`, or
-    ""."""
+    """-> the source lines of what `code_of` reads of the test `test` (an id
+    under `name`) in `source`, each part from its first decorator, or ""."""
     try:
         tree = ast.parse(source)
-    except SyntaxError:
+    except (SyntaxError, ValueError):
         return ""
-    for t, node in _named_tests(tree, name):
-        if t == test:
-            return ast.get_source_segment(source, node) or ""
-    return ""
+    parts = _code_parts(tree, name, test)
+    lines = source.splitlines()
+    out = []
+    for part in parts:
+        if getattr(part, "lineno", None) is None:
+            continue
+        first = min([part.lineno] + [d.lineno for d in getattr(
+            part, "decorator_list", [])])
+        out.append("\n".join(lines[first - 1:part.end_lineno]))
+    return "\n".join(out)
+
+
+def diff_of(edit, test):
+    """-> how `test`, an id of `edit` or its file when the change is the
+    file's, changed: the unified diff of its code as the run found it
+    against now, with no context and no blank lines; the whole file's for
+    the file or a test that cannot be read alone."""
+    was, now = edit.was or "", edit.now or ""
+    if test != edit.path:
+        plain = test.split("[", 1)[0]
+        one = (_source_of(was, edit.path, plain),
+               _source_of(now, edit.path, plain))
+        if any(one):
+            was, now = one
+    lines = list(difflib.unified_diff(was.splitlines(), now.splitlines(),
+                                      lineterm="", n=0))[2:]
+    return "\n".join(line for line in lines if line.strip())
 
 
 def _read_parts(tree, name, test, members=False):
@@ -541,10 +566,16 @@ def code_of(source, name, test):
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
         return ""
+    return "\n".join(ast.dump(p) for p in _code_parts(tree, name, test))
+
+
+def _code_parts(tree, name, test):
+    """-> the nodes `code_of` reads of the test `test` in `tree`, [] when it
+    is not there."""
     plain = test.split("[", 1)[0]
     parts = _read_parts(tree, name, plain, members=True)
     if not parts:
-        return ""
+        return []
     node = parts[0]
     top_level = any(top is node for top in tree.body)
     for top in tree.body:
@@ -557,7 +588,7 @@ def code_of(source, name, test):
                          + [k.value for k in top.keywords])
         elif not (isinstance(top, ast.ClassDef) and collected(top)):
             parts.append(top)
-    return "\n".join(ast.dump(p) for p in parts)
+    return parts
 
 
 def claimable(test, how):
@@ -585,7 +616,8 @@ def claimed_by(edit, test, how):
 def said_on(cite):
     """-> how a passing line says what a change rests on: the cite of a
     WRONG TEST claim, or the person's override to this check's question."""
-    return cite if cite == NAMED_IN else CLAIMED_ON + " " + cite
+    return cite if cite in (NAMED_IN, LET_BY_LEAD) \
+        else CLAIMED_ON + " " + cite
 
 
 def what(n, edit):

@@ -2535,7 +2535,8 @@ def pick_brief(kind, step, question):
                 " again from its first step that reads it")
     return ("\n\nHANDED BACK TO THE LEAD. " + step + " stopped the run on the"
             " question below, and the operator answered `" + ruling.YOU_DECIDE
-            + "`: this flow's lead picks one of its two answers, in the"
+            + "` in this run: this flow's lead picks one of its two answers,"
+            " in the"
             " question's own context, from the spec and the request; do not"
             " do " + step + "'s work.\n\nwhat stopped the run:\n\n" + question
             + "\n\nthe two answers:\n- " + what[0] + "\n- " + what[1]

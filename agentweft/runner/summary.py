@@ -2562,6 +2562,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out[:] = view
     out.append("")
     out.extend(front.pointer(run_id))
+    let_lines = lead_let_lines(decided, every, run_id)
+    if let_lines:
+        first_head = next((i for i, line in enumerate(out)
+                           if line.startswith("## ")), len(out))
+        out[first_head:first_head] = [LET_HEAD] + let_lines + [""]
 
     asked = asks(still)
     asked.extend("- " + investigate.STEP + " leaves to you: " + l[2:]
@@ -3101,6 +3106,26 @@ def gate_answered(text, asked, passes):
                 + ": " + ", ".join(held) + (" red without the change" if red
                                             else " green with the change"))
     return "" if red else by_suite
+
+
+LET_HEAD = "## start tests the lead let change"
+
+
+def lead_let_lines(decided, passes, run_id):
+    """-> the head's lines for each start test the flow's lead let stand
+    under the operator's `you decide` in this run or a leg before it
+    (`ruling.lead_let`): the test, the entry's stamp, its diff under it."""
+    runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
+    out = []
+    for d in decided or ():
+        tests = ruling.let_tests(d)
+        found = ruling.settled(d) if tests else None
+        if not found or found[0] not in runs:
+            continue
+        for test, diff in tests.items():
+            out.append("- " + test + " (ruling " + stamp(d) + ")")
+            out.extend("    " + line for line in diff.split("\n") if line)
+    return out
 
 
 def lead_own_decisions(decided, passes, run_id, gates=()):

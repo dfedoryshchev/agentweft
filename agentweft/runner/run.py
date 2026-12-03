@@ -1118,6 +1118,7 @@ class Run(object):
         asked = self.runner_asked(ruling.asked_edits)
         handed = self.handed_over()
         said = self.answered(output)
+        let = self.lead_let()
         out = []
         for edit in found:
             for test, how in edit.items:
@@ -1125,6 +1126,9 @@ class Run(object):
                                       asked, handed)
                 cite = testedits.NAMED_IN if d is not None and \
                     ruling.answers_edits(d, test, asked, handed) else ""
+                if d is None and test in let and let[test][1] and \
+                        let[test][1] == testedits.diff_of(edit, test):
+                    d, cite = let[test][0], testedits.LET_BY_LEAD
                 if d is None:
                     d, cite = self.claimed(
                         said, testedits.claimed_by(edit, test, how)) \
@@ -1135,6 +1139,65 @@ class Run(object):
                         or (None, "")
                 out.append((edit, test, how, d, cite))
         return out
+
+    def lead_let(self):
+        """-> {test id or file: (the entry, its diff)} the flow's lead let
+        stand under the operator's `you decide` (`ruling.lead_let`), read
+        only from entries the run's record says the lead wrote; a later
+        entry for the same test wins."""
+        kept = getattr(self, "kept", None)
+        if kept is None:
+            return {}
+        led = set(w.get("sha256") for w in kept.written
+                  if w.get("by") == rulings.LEAD)
+        out = {}
+        for d in kept.read():
+            if rulings.digest(d) in led:
+                for test, diff in ruling.let_tests(d).items():
+                    out[test] = (d, diff)
+        return out
+
+    def lead_lets(self, step, left, found, question):
+        """-> True once the flow's lead, under the operator's `you decide`
+        given in this run, picked `override` on the test-edits question and
+        it is on record, each test with its diff; else the line the park's
+        question gains ("" with no hand-back or no lead: the operator
+        answers as before)."""
+        from . import asking
+
+        settled = asking.handed_back(self)
+        head = getattr(self, "lead", None)
+        if not settled or head is None:
+            return ""
+        diffs = []
+        for edit in found:
+            for test, _ in edit.items:
+                if any(test == t for t, _ in left):
+                    diffs.append((test, testedits.diff_of(edit, test)))
+        unread = [t for t, diff in diffs if not diff]
+        if unread:
+            return ("no diff could be read for " + ", ".join(unread)
+                    + ", so the flow's lead is not asked to let it stand")
+        said, why = asking.hand_back_pick(
+            self, asking.EDITS_PICK, step, question + "\n\nhow each changed:\n"
+            + "\n".join(t + ":\n" + diff for t, diff in diffs))
+        if said is None:
+            return ("the flow's lead did not pick under the operator's "
+                    + ruling.YOU_DECIDE + ": " + why)
+        option, _, reason = said.partition(": ")
+        if option + ": " != asking.PICKS[asking.EDITS_PICK][0][1]:
+            return ("the flow's lead picked " + said + ", under the"
+                    " operator's " + ruling.YOU_DECIDE + "; answer `put them"
+                    " back: <why>` to send " + step + " again with it")
+        record = getattr(self, "record", None)
+        where = getattr(getattr(record, "folder", None), "name", None) or "?"
+        self.rule(*ruling.lead_let(head, step, where, question, diffs,
+                                   reason, settled[0] + ' "' + settled[1]
+                                   + '"'), by=rulings.LEAD)
+        print(head + ", the flow's lead, let " + ", ".join(
+            t for t, _ in diffs) + " stand under the operator's "
+            + ruling.YOU_DECIDE)
+        return True
 
     def as_left(self, output=""):
         """-> the start test files, as paths from the place, every change
@@ -1148,7 +1211,7 @@ class Run(object):
             (unruled if d is None else held).add(edit.path)
         return held - unruled
 
-    def tests_held(self, step, last=False, output="", ok=False):
+    def tests_held(self, step, last=False, output="", ok=False, led=False):
         """-> (the line for the record when a test file the run started with
         changed, else None; (why, question, what the run's record keeps of
         the question) when it changed in a way no ruling covers and this is
@@ -1159,7 +1222,10 @@ class Run(object):
         putting those back costs nothing. one the product forces would only
         leave the start test red when put back, so the run parks on it now,
         the tests named. the lead's decisions
-        are not read: one that names the test does not let it change. a test
+        are not read: one that names the test does not let it change. after
+        the operator's `you decide` in this run, the question goes to the
+        lead's pick first (`lead_lets`), whose `override` lets each test
+        stand while its diff is the one on record. a test
         changed, or a file the check reads whole, that `output` or another
         answer of this run names on a WRONG TEST line quoting spec lines a
         ruling covers is covered by that ruling when the change is tied to
@@ -1186,9 +1252,14 @@ class Run(object):
                 and self.forced(test) for test, _ in left)):
             return line, None
         tags, groups = self.evidence(left)
-        return line, ("needs a ruling: " + line.detail,
-                      ruling.question_of_test_edits(step, left, tags,
-                                                    groups),
+        question = ruling.question_of_test_edits(step, left, tags, groups)
+        picked = self.lead_lets(step, left, found, question) \
+            if not led else ""
+        if picked is True:
+            return self.tests_held(step, last, output, ok, led=True)
+        if picked:
+            question += "\n\n" + picked
+        return line, ("needs a ruling: " + line.detail, question,
                       ruling.edits_asked((test for test, _ in left),
                                          held=True))
 
