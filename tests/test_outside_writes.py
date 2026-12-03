@@ -1,6 +1,7 @@
 """a write or edit outside the place is refused at the tool, and the step's
 line says so."""
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -111,6 +112,73 @@ def test_a_path_with_letters_outside_ascii_is_judged_like_any(tmp_path):
     code, said = decide(denials, place,
                         edit(str(tmp_path / (CAFE + ".py")), cwd=place))
     assert code == 2 and CAFE in said
+
+
+# the folder the place sits in, and another spelling of it naming another
+# folder on every file system that tells their bytes apart
+SPELLINGS = {
+    "a sharp s": ("stra" + chr(0xDF) + "e", "strasse"),
+    "a dotted capital i": ("D" + chr(0x130) + "R", "di" + chr(0x307) + "r"),
+    "a dotless i": ("d" + chr(0x131) + "r", "DIR"),
+    "nfc against nfd": (CAFE, "cafe" + chr(0x301)),
+    "nfd against nfc": ("cafe" + chr(0x301), CAFE),
+}
+
+
+def spellings_of(path):
+    out = [str(path).replace("/", "\\"), str(path).replace("\\", "/")]
+    posix = Path(path).as_posix()
+    if sys.platform == "win32" and posix[1:2] == ":":
+        out.append("/" + posix[0].lower() + posix[2:])
+    return out
+
+
+@pytest.mark.parametrize("shape", sorted(SPELLINGS))
+@pytest.mark.parametrize("step", ["writes", "retro"])
+def test_a_path_inside_the_place_only_by_a_folded_spelling_is_refused(
+        tmp_path, shape, step):
+    mine, other = SPELLINGS[shape]
+    place = tmp_path / mine / "repo"
+    place.mkdir(parents=True)
+    run = tmp_path / "runs" / "r-1"
+    run.mkdir(parents=True)
+    denials = run / shellwrite.FILE
+    argv = [str(denials), shellwrite.PLACE, str(place)]
+    if step == "retro":
+        from agentweft.guardrails import retrofence
+
+        subprocess.run(["git", "-C", str(place), "init", "-q"], check=True)
+        argv += [shellwrite.RETRO, shellwrite.JOURNAL,
+                 str(retrofence.open_journal(run, place))]
+    for given in spellings_of(tmp_path / other / "repo" / "README.md"):
+        code, said = shellwrite.decide(argv, edit(given, cwd=place))
+        assert code == 2 and "outside" in said, (shape, given, said)
+    for given in spellings_of(place / "README.md"):
+        assert shellwrite.decide(argv, edit(given, cwd=place)) == (0, ""), \
+            (shape, given)
+
+
+C, LOWER_C = "C" + ":", "c" + ":"
+
+
+@pytest.mark.parametrize("path, place, out", [
+    (C + "/Work/Repo/a.md", LOWER_C + "/work/repo", False),
+    (LOWER_C + "\\work\\repo\\pkg\\a.md", C + "/Work/Repo", False),
+    ("/c/Work/Repo/a.md", C + "/work/repo", False),
+    (C + "/w/strasse/a.md", C + "/w/stra" + chr(0xDF) + "e", True),
+    (C + "/w/stra" + chr(0xDF) + "e/a.md", C + "/w/STRASSE", True),
+    (C + "/w/di" + chr(0x307) + "r/a.md", C + "/w/D" + chr(0x130) + "R",
+     True),
+    (C + "/w/" + chr(0x17F) + "rc/a.md", C + "/w/src", True),
+    (C + "/w/" + chr(0xC4) + "/a.md", C + "/w/" + chr(0xE4), True),
+    (C + "/w/cafe" + chr(0x301) + "/a.md", C + "/w/" + CAFE, True),
+    ("/work/Repo/a.md", "/work/repo", True),
+    ("/work/repo/a.md", "/work/repo", False),
+])
+def test_inside_the_place_is_one_fold_for_every_check(path, place, out):
+    assert shellwrite.outside(path, place) is out
+    root, _ = shellwrite.within(shellwrite.as_written(path, place), [place])
+    assert (root is None) is out
 
 
 @pytest.mark.parametrize("tail", ["a.py", "pkg/a.py", "./pkg/" + CAFE + ".py",

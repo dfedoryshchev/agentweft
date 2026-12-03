@@ -701,11 +701,31 @@ DRIVE = re.compile(r"^[A-Za-z]:/")
 SHELL_DRIVE = re.compile(r"^/([A-Za-z])(?=/|$)")
 
 
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+                             "abcdefghijklmnopqrstuvwxyz")
+
+
+def below(whole, top):
+    """-> the part of the normalised path `whole` under the folder `top`, ""
+    for `top` itself, None for a path not inside it. beside a drive letter
+    only ASCII case is folded: a sharp s, a dotted capital i or an accent
+    spelt another way can name another folder on disk, so it is never read
+    as inside."""
+    a, b = whole, top.rstrip("/")
+    if DRIVE.match(b + "/") or DRIVE.match(a):
+        a, b = a.translate(ASCII_LOWER), b.translate(ASCII_LOWER)
+    if a == b:
+        return ""
+    if a.startswith(b + "/"):
+        return whole[len(b) + 1:]
+    return None
+
+
 def outside(path, place, base=None):
     """whether a path a tool writes is outside the place. a relative one is
     read from `base`, the place when none is given; either separator splits
     it. on a place with a drive letter, Git Bash's `/d/...` is read as that
-    drive, and case does not tell two paths apart."""
+    drive, and ASCII case does not tell two paths apart (`below`)."""
     said = path.replace("\\", "/")
     if not said.startswith("/") and not DRIVE.match(said):
         said = str(base if base is not None else place).replace(
@@ -716,9 +736,7 @@ def outside(path, place, base=None):
         got = whole
         if DRIVE.match(top):
             got = SHELL_DRIVE.sub(r"\1:", got)
-        if DRIVE.match(top) or DRIVE.match(got):
-            top, got = top.casefold(), got.casefold()
-        if got == top or got.startswith(top.rstrip("/") + "/"):
+        if below(got, top) is not None:
             return False
     return True
 
@@ -842,19 +860,14 @@ def as_written(path, cwd):
 
 def within(said, places):
     """-> (the place's spelling, the path below it with `/`) for the first
-    place `said` is inside by its spelling, "" below for the place itself;
-    (None, None) for a path in none."""
+    place `said` is inside by its spelling (`below`, as `outside` reads it),
+    "" below for the place itself; (None, None) for a path in none."""
     whole = posixpath.normpath(said)
     for place in places:
         for root in dict.fromkeys([str(place), os.path.realpath(str(place))]):
-            top = posixpath.normpath(root.replace("\\", "/")).rstrip("/")
-            a, b = whole, top
-            if DRIVE.match(top + "/") or DRIVE.match(whole):
-                a, b = a.lower(), b.lower()
-            if a == b:
-                return root, ""
-            if a.startswith(b + "/"):
-                return root, whole[len(top) + 1:]
+            rel = below(whole, posixpath.normpath(root.replace("\\", "/")))
+            if rel is not None:
+                return root, rel
     return None, None
 
 

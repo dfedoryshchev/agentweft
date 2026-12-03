@@ -1161,6 +1161,14 @@ a path longer than 120 characters is cut from its front (`...` and its end),
 so the refusal still names the file; the same holds for a refused write on a
 kept file or inside `.git/`.
 
+beside a drive letter, only ASCII letters are read in any case. a sharp s, a
+dotted capital i, a long s, a letter past ASCII in another case or an
+accent spelt composed against decomposed can name another folder on disk,
+so `.../strasse/x.md` is outside a place under `.../stra(sharp s)e/`; a
+path spelt that way into the place itself is refused too, and the model
+writes it as the listing spells it. the retro's checks and its journal read
+inside the place by the same fold.
+
 the cli shows the refusal to the model and the step carries on. the refusal
 is a line in `runs/<id>/tool-denials.jsonl` with the path, and the step's
 line in `steps.jsonl` says it on its `why`:
