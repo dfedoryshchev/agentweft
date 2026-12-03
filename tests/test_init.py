@@ -69,8 +69,7 @@ def test_init_yes_writes_every_setting_with_its_default(place, monkeypatch,
                                                          capsys):
     assert agentweft(monkeypatch, "init", "--yes") == 0
     got = written(place / ".env")
-    assert got == {"AGENTWEFT_PROVIDER": "cli",
-                   "AGENTWEFT_PERMISSION_MODE": "dontAsk",
+    assert got == {"AGENTWEFT_PERMISSION_MODE": "dontAsk",
                    "AGENTWEFT_CO_AUTHOR": "false",
                    "AGENTWEFT_MAX_CALLS": "25", "AGENTWEFT_MAX_TOKENS": "0",
                    "AGENTWEFT_TESTS_E2E": "false", "AGENTWEFT_COMMITS": "none"}
@@ -99,14 +98,15 @@ def test_init_never_overwrites_without_force(place, monkeypatch, capsys):
 
 def test_init_writes_what_it_was_told_and_asks_again_on_a_wrong_answer(
         place, monkeypatch):
-    asked = answers(monkeypatch, "api", "opus", "sonnet", "", "acceptEdits",
+    asked = answers(monkeypatch, "api", "claude-api", "acceptEdits",
                     "y", "40", "100000", "yes", "often", "squash",
                     "SPEC.md, docs/rfc*", "y")
     assert agentweft(monkeypatch, "init") == 0
     got = written(place / ".env")
-    assert got["AGENTWEFT_PROVIDER"] == "api"
-    assert (got["MODEL_HIGH"], got["MODEL_MID"]) == ("opus", "sonnet")
-    assert "MODEL_LOW" not in got
+    assert "connector" in asked[1] and asked[1] == asked[0]
+    assert (settings.operator_home() / "connectors.yml").read_text(
+        encoding="utf-8").endswith("default: claude-api\n")
+    assert not any(k.startswith(("MODEL", "AGENTWEFT_PROVIDER")) for k in got)
     assert got["AGENTWEFT_PERMISSION_MODE"] == "acceptEdits"
     assert got["AGENTWEFT_CO_AUTHOR"] == "true"
     assert (got["AGENTWEFT_MAX_CALLS"], got["AGENTWEFT_MAX_TOKENS"]) == \
@@ -122,19 +122,19 @@ def test_init_force_keeps_a_price_table_already_there(place, monkeypatch,
                                                      capsys):
     (place / ".env").write_text("API_KEY=x\n", encoding="utf-8")
     (place / "prices.yaml").write_text("mine: 1\n", encoding="utf-8")
-    answers(monkeypatch, *[""] * len(init.QUESTIONS) + ["y"])
+    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
     assert agentweft(monkeypatch, "init", "--force") == 0
     assert (place / "prices.yaml").read_text(encoding="utf-8") == "mine: 1\n"
     assert "prices.yaml is already here" in capsys.readouterr().out
 
 
-def test_a_blank_model_leaves_a_shell_export_standing(place, monkeypatch):
-    (place / ".env").write_text("MODEL_HIGH=sonnet\n", encoding="utf-8")
-    os.environ["MODEL_HIGH"] = "opus"
+def test_init_force_leaves_a_line_it_no_longer_asks_about(place,
+                                                          monkeypatch):
+    (place / ".env").write_text("MODEL_HIGH=sonnet\nAGENTWEFT_PROVIDER=api\n",
+                                encoding="utf-8")
     assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
-    assert "MODEL_HIGH" not in (place / ".env").read_text(encoding="utf-8")
-    engine.load_env()
-    assert os.environ["MODEL_HIGH"] == "opus"
+    got = written(place / ".env")
+    assert (got["MODEL_HIGH"], got["AGENTWEFT_PROVIDER"]) == ("sonnet", "api")
 
 
 def a_host_project(place):
@@ -158,7 +158,7 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
                                                           capsys):
     a_host_project(place)
     before = hashes(place)
-    answers(monkeypatch, *[""] * len(init.QUESTIONS) + ["y"])
+    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
     assert agentweft(monkeypatch, "init") == 0
     after = hashes(place)
     assert {k: after[k] for k in before} == before
@@ -171,7 +171,7 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
 
     (place / "prices.yaml").write_bytes(b"mine: 1\n")
     edited = hashes(place)
-    answers(monkeypatch, *[""] * len(init.QUESTIONS) + ["y"])
+    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
     assert agentweft(monkeypatch, "init", "--force") == 0
     assert hashes(place) == edited
 
@@ -379,13 +379,12 @@ def test_init_answers_reach_the_run(place, monkeypatch, fake_cli):
         (place / ".env").read_text(encoding="utf-8")
         .replace("AGENTWEFT_CO_AUTHOR=false", "AGENTWEFT_CO_AUTHOR=true")
         .replace("dontAsk", "acceptEdits")
-        .replace("AGENTWEFT_PROVIDER=cli", "AGENTWEFT_PROVIDER=fake")
         + "AGENTWEFT_SPEC_GLOBS=docs/rfc*\n",
         encoding="utf-8")
     # answers looser than the defaults are the person's, read from a folder
     # the run's place is not in (`--workdir` elsewhere)
     engine.load_env(place.parent / "elsewhere")
-    assert providers.build({}).name == "fake"
+    assert providers.build({}).connector == "claude-sub"
     cli_ = fake_cli(answer("ok\n"))
     providers.build({"provider": "cli", "command": "claude"},
                     grant=["read"]).ask("x")

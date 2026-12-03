@@ -4,7 +4,8 @@ a connector is an adapter (the wire the call is made on), an endpoint, an
 auth (which credential, by kind, never its value), a model per tier, and what
 the adapter can do. the built-ins below need no declaring; every other one
 lives in the operator's own connectors file, found at AGENTWEFT_CONNECTORS,
-else `connectors.yml` in the operator's config folder, and held to the
+else `connectors.yml` in the operator's folder (`settings.operator_home`,
+the one place that finds it), and held to the
 schema in `schema.py`. a flow or project.yml names a connector and never
 declares one: where a credential comes from and where it goes is the
 person's to say, and project.yml is the repo's file, which a clone ships and
@@ -38,8 +39,6 @@ CAPABILITIES = ("edits_files", "grants", "sessions", "effort", "usage", "cost",
 
 ENV = "AGENTWEFT_CONNECTORS"
 FILE = "connectors.yml"
-# the operator's config folder, found when empty; a test points it elsewhere
-OPERATOR_FOLDER = []
 
 # the runner still asks by its three old words until the selection speaks the
 # four; this is the one place they are read
@@ -77,7 +76,8 @@ OLD_AUTH = {"subscription": "auth: subscription is an old spelling; write"
                      " credential, `auth: {kind: login}`, `{kind: key, file:"
                      " <full path>}` or `{kind: none}`"}
 WHERE = ("are declared only in the operator's connectors file ("
-         + ENV + ", else " + FILE + " in the operator's config folder)")
+         + ENV + ", else " + FILE + " in the operator's folder:"
+         " AGENTWEFT_HOME, else the user config folder)")
 
 
 def tier_word(tier):
@@ -85,28 +85,24 @@ def tier_word(tier):
     return OLD_TIERS.get(tier, tier)
 
 
-def folder():
-    if OPERATOR_FOLDER:
-        return Path(OPERATOR_FOLDER[0])
-    xdg = os.environ.get("XDG_CONFIG_HOME", "").strip()
-    if xdg:
-        return Path(xdg) / "agentweft"
-    if os.name == "nt" and os.environ.get("APPDATA", "").strip():
-        return Path(os.environ["APPDATA"]) / "agentweft"
-    return Path.home() / ".config" / "agentweft"
+def named_path():
+    """-> the file AGENTWEFT_CONNECTORS names, None when it names none."""
+    named = os.environ.get(ENV, "").strip()
+    return Path(named).expanduser() if named else None
 
 
 def operator_path():
     """-> the operator's connectors file, None when there is none. a file
     AGENTWEFT_CONNECTORS names has to be there."""
-    named = os.environ.get(ENV, "").strip()
-    if named:
-        path = Path(named).expanduser()
+    from agentweft.runner import settings
+
+    path = named_path()
+    if path is not None:
         if not path.is_file():
             raise ValueError(ENV + " names " + str(path) + ", which is not"
                              " there")
         return path
-    path = folder() / FILE
+    path = settings.operator_home() / FILE
     return path if path.is_file() else None
 
 

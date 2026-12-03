@@ -55,7 +55,7 @@ PERSONS = {"AGENTWEFT_PERMISSION_MODE": LOOSENS,
            "AGENTWEFT_MAX_CALLS": LOOSENS, "AGENTWEFT_MAX_TOKENS": LOOSENS,
            "AGENTWEFT_MAX_TURNS": LOOSENS, "PRICES": LOOSENS,
            "AGENTWEFT_KEY_FILE": CREDENTIAL, "AGENTWEFT_PROVIDER": CREDENTIAL,
-           "AGENTWEFT_CONNECTORS": CREDENTIAL,
+           "AGENTWEFT_CONNECTORS": CREDENTIAL, "AGENTWEFT_HOME": CREDENTIAL,
            "AGENTWEFT_PROVIDER_ENV": CREDENTIAL,
            "API_KEY": CREDENTIAL, "API_URL": CREDENTIAL,
            "AGENTWEFT_COMMITS": DECIDES, "AGENTWEFT_CO_AUTHOR": DECIDES}
@@ -83,6 +83,47 @@ NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 def env_name(key):
     return PREFIX + key.upper()
+
+
+HOME = "AGENTWEFT_HOME"
+# the operator's folder, found when empty; a test points it elsewhere
+OPERATOR_HOME = []
+
+
+def windows():
+    return os.name == "nt"
+
+
+def full_folder(name):
+    """-> the folder environment `name` holds, None when it holds none or
+    one that is not a full path."""
+    said = os.environ.get(name, "").strip()
+    if not said or not Path(said).is_absolute():
+        return None
+    return Path(said)
+
+
+def operator_home():
+    """-> the operator's own folder, which no place holds: AGENTWEFT_HOME,
+    else `agentweft` under XDG_CONFIG_HOME, else under %APPDATA% on Windows,
+    else ~/.config/agentweft. raises ValueError for an AGENTWEFT_HOME that is
+    not a full path, which would be read from wherever agentweft started."""
+    if OPERATOR_HOME:
+        return Path(OPERATOR_HOME[0])
+    named = os.environ.get(HOME, "").strip()
+    if named:
+        path = Path(named).expanduser()
+        if not path.is_absolute():
+            raise ValueError(HOME + " should be a full path (or start with ~),"
+                             " not " + repr(named))
+        return path
+    xdg = full_folder("XDG_CONFIG_HOME")
+    if xdg is not None:
+        return xdg / "agentweft"
+    appdata = full_folder("APPDATA") if windows() else None
+    if appdata is not None:
+        return appdata / "agentweft"
+    return Path.home() / ".config" / "agentweft"
 
 
 def allowed(name, value):

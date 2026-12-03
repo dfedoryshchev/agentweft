@@ -14,6 +14,7 @@ from agentweft import providers
 from agentweft.flow import spec
 from agentweft.orchestrate import project
 from agentweft.providers import api_provider, connectors
+from agentweft.runner import settings
 
 KEY = "decoy-key-for-tests-0002-abcdef"
 
@@ -111,7 +112,8 @@ def test_a_flow_that_declares_connectors_is_refused_with_where_they_go():
     said = [b for b in spec.check(raw) if b.startswith("connectors:")]
     assert said == ["connectors: are declared only in the operator's"
                     " connectors file (AGENTWEFT_CONNECTORS, else"
-                    " connectors.yml in the operator's config folder); a"
+                    " connectors.yml in the operator's folder: AGENTWEFT_HOME,"
+                    " else the user config folder); a"
                     " flow names one by `provider: <name>`"]
 
 
@@ -120,8 +122,9 @@ def test_project_yml_that_declares_connectors_is_refused():
            "connectors": {"cheap": {"provider": "cli"}}}
     assert project.check(raw) == [
         "connectors: are declared only in the operator's connectors file"
-        " (AGENTWEFT_CONNECTORS, else connectors.yml in the operator's config"
-        " folder); project.yml names one by `provider: <name>` on a step"]
+        " (AGENTWEFT_CONNECTORS, else connectors.yml in the operator's folder:"
+        " AGENTWEFT_HOME, else the user config folder); project.yml names one"
+        " by `provider: <name>` on a step"]
 
 
 OLD = [
@@ -253,7 +256,7 @@ def test_the_operator_s_folder_is_read_when_no_file_is_named(tmp_path,
                                                              monkeypatch):
     monkeypatch.delenv("AGENTWEFT_CONNECTORS", raising=False)
     home = tmp_path / "home"
-    monkeypatch.setattr(connectors, "OPERATOR_FOLDER", [home])
+    monkeypatch.setattr(settings, "OPERATOR_HOME", [home])
     assert connectors.declared() == {}
     home.mkdir()
     (home / "connectors.yml").write_text(yaml.safe_dump(

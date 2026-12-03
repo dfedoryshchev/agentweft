@@ -1,10 +1,12 @@
-"""`agentweft init`: the few choices a first run needs, written to `.env`.
+"""`agentweft init`: the few choices a first run needs.
 
 the first run on someone else's machine needed a claude settings file nobody
 had written down, and the attribution trailer landed on their commits. so the
 choices are asked once, each with the answer the runner would have used anyway
-as its default, and written where `load_env` already reads: the model per tier
-as `MODEL_<TIER>`, the rest as `AGENTWEFT_<KEY>` (`settings.py`).
+as its default. the connector a flow that names none runs on goes into the
+operator's connectors file in their own folder (`settings.operator_home`),
+where a place's files cannot reach it; the rest goes where `load_env` already
+reads, as `AGENTWEFT_<KEY>` (`settings.py`).
 """
 import re
 import shutil
@@ -16,7 +18,7 @@ from ..flow.spec import COMMITS
 
 FILE = ".env"
 
-PROVIDERS = ("cli", "api")
+CONNECTORS = ("claude-sub", "claude-api")
 # `claude --permission-mode`'s choices, as `claude --help` lists them
 PERMISSION_MODES = ("dontAsk", "acceptEdits", "auto", "bypassPermissions",
                     "manual", "plan")
@@ -94,16 +96,15 @@ def default(key):
     return text(settings.DEFAULTS[key])
 
 
+CONNECTOR = Question(
+    "connector", "the connector a flow that names none runs on", CONNECTORS[0],
+    CONNECTORS,
+    note="claude-sub runs your installed claude under its own login;"
+         " claude-api hands it the key in the file AGENTWEFT_KEY_FILE names."
+         " it goes into connectors.yml in your agentweft folder, where you map"
+         " a model per tier and declare connectors of your own")
+
 QUESTIONS = (
-    Question(env("provider"), "the provider a flow that names none runs on",
-             default("provider"), PROVIDERS,
-             note="cli shells out to `claude`; api is the http one, and reads "
-                  "API_KEY, API_URL and MODEL"),
-    Question("MODEL_HIGH", "the model a `high` step asks for", "",
-             note="a model per tier: an alias such as opus or sonnet, or a "
-                  "full id. blank leaves it to MODEL, then to the provider"),
-    Question("MODEL_MID", "the model a `mid` step asks for", ""),
-    Question("MODEL_LOW", "the model a `low` step asks for", ""),
     Question(env("permission_mode"), "the permission mode a step with a tool "
              "grant runs claude in", default("permission_mode"),
              PERMISSION_MODES,
@@ -190,11 +191,33 @@ def kept(path, owned):
     return out
 
 
+def operator_file(connector):
+    """-> what init says about the operator's connectors file, once it has
+    written one naming `connector` as the default where there was none. a
+    file already there is the operator's, and is never written over."""
+    from agentweft.providers import connectors
+
+    named = connectors.named_path()
+    if named is not None:
+        return (connectors.ENV + " names " + str(named) + ", the connectors"
+                " file runs read; init leaves it as it is")
+    home = settings.operator_home()
+    path = home / connectors.FILE
+    if path.exists():
+        return str(path) + " is already there, left as it is"
+    home.mkdir(parents=True, exist_ok=True)
+    path.write_text("version: 1\nselect:\n  default: " + connector + "\n",
+                    encoding="utf-8")
+    return "wrote " + str(path)
+
+
 HELP = """usage: agentweft init [--yes] [--force]
 
-asks the provider, a model per tier, the permission mode, the attribution
-trailer, the caps, end-to-end tests, what a run commits and the spec globs,
-writes them to .env in this folder and prints the quick start.
+asks the connector a flow that names none runs on, the permission mode, the
+attribution trailer, the caps, end-to-end tests, what a run commits and the
+spec globs. the connector goes into connectors.yml in your agentweft folder
+(AGENTWEFT_HOME, else your user config folder) when that file is not there
+yet; the rest goes to .env in this folder. then it prints the quick start.
 
 --yes     take every default and ask nothing
 --force   rewrite the keys init asks about in an .env already here, and
@@ -227,6 +250,12 @@ def cmd_init():
               " leaves the rest")
         return 1
     try:
+        settings.operator_home()
+    except ValueError as e:
+        print(str(e))
+        return 1
+    try:
+        connector = CONNECTOR.default if yes else CONNECTOR.ask()
         answers = [(q.name, q.default if yes else q.ask()) for q in QUESTIONS]
         prices = PRICES.default if yes else PRICES.ask()
     except EOFError:
@@ -239,6 +268,7 @@ def cmd_init():
     lines += [name + "=" + value for name, value in answers if value]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("wrote " + FILE)
+    print(operator_file(connector))
     if prices == "true":
         from agentweft.guardrails import prices as table
 

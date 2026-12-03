@@ -373,7 +373,7 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
     # operator's own connectors file
     monkeypatch.delenv("AGENTWEFT_KEY_FILE", raising=False)
     monkeypatch.delenv("AGENTWEFT_CONNECTORS", raising=False)
-    monkeypatch.setattr(connectors, "OPERATOR_FOLDER",
+    monkeypatch.setattr(settings, "OPERATOR_HOME",
                         [tmp_path / "operator-config"])
     monkeypatch.setattr(settings, "PLACE_ENV", {}, raising=False)
     monkeypatch.setattr(settings, "STARTED_IN_PLACE", None, raising=False)

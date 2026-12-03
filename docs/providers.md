@@ -163,8 +163,10 @@ three are built in and need no declaring:
 
 every other connector is declared in YOUR connectors file, never in a flow
 or in `project.yml`: the file `AGENTWEFT_CONNECTORS` names, else
-`connectors.yml` in your config folder (`$XDG_CONFIG_HOME/agentweft`, else
-`%APPDATA%\agentweft` on Windows, else `~/.config/agentweft`):
+`connectors.yml` in your agentweft folder (`AGENTWEFT_HOME`, a full path;
+else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on Windows, else
+`~/.config/agentweft`). `agentweft init` writes it there when it is not there
+yet:
 
     version: 1
     connectors:

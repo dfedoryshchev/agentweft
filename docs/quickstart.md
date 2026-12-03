@@ -17,15 +17,16 @@ beside `run.py`, where `rollup.py` and the mcp server read them; a plain
 and the examples are read from the directory a command starts in, and so is
 `.env`.
 
-`init` asks the few things a run needs and writes them to `.env`, where every
-run reads them:
+`init` asks the few things a run needs. the first goes into your own
+connectors file, `connectors.yml` in your agentweft folder (`AGENTWEFT_HOME`,
+a full path; else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on
+Windows, else `~/.config/agentweft`), written only when it is not there yet;
+the rest go to `.env`, where every run reads them:
 
-- the provider a flow that names none runs on: `cli` shells out to `claude`,
-  `api` is the http one
-- a model per tier, `MODEL_HIGH`, `MODEL_MID` and `MODEL_LOW`: an alias such
-  as `opus` or `sonnet`, or a full id. blank writes no line, so one set in the
-  shell still counts; with none it falls to `MODEL`, then to the provider's
-  own default
+- the connector a flow that names none runs on: `claude-sub` runs your
+  installed `claude` under its own login, `claude-api` hands it the key in
+  the file `AGENTWEFT_KEY_FILE` names. a model per tier is mapped in the same
+  connectors file (`providers.md`)
 - the permission mode a step with a tool grant runs `claude` in, `dontAsk`
   unless you say otherwise: anything the grant did not allow is denied
 - whether to keep the attribution trailer `claude` adds to its commits and
