@@ -883,7 +883,12 @@ way in case or accents (`spelling`). the retro's fence puts back from it (`guard
 shipped retro is granted `read` only, so it gets no hook and none of this
 moves its call. the stub provider puts the retro's scripted writes to the
 same check, with the same arguments, before it writes them, and a refused
-one is not made.
+one is not made. after the call the runner asks the provider for the
+retro's edit-tool calls (`edit_calls`): `cli` reads each Write, Edit,
+MultiEdit and NotebookEdit call and its path off the session's transcript,
+the stub says each write it was scripted, refused or not, and a provider
+with neither reads none. a call no journal line or refusal accounts for is a
+write the hook never saw, put back by the fence (`guardrails.md`).
 
 a `claude` step in a place with facts (`journal.md`, "what is known about a
 file") is also handed a PostToolUse hook on Read, Edit and Grep, beside the

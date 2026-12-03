@@ -1300,6 +1300,28 @@ class CliProvider(Provider):
             out = out + list(shellwrite.EDITORS)
         return out
 
+    def edit_calls(self, sessions):
+        """-> [(tool, the path it names)] for each Write, Edit, MultiEdit
+        or NotebookEdit call in the sessions' transcripts, in order; None
+        with no session, or one with no transcript to read."""
+        from agentweft.guardrails import police, shellwrite
+        from agentweft.runner import handoff
+
+        if not sessions:
+            return None
+        out = []
+        for session in sorted(sessions):
+            found = handoff.pieces(session)
+            if found is None:
+                return None
+            for c in police.calls(found):
+                path = c.given.get("file_path") or c.given.get(
+                    "notebook_path")
+                if c.name in shellwrite.EDITORS and isinstance(path, str) \
+                        and path:
+                    out.append((c.name, path))
+        return out
+
     def asks_for(self):
         return (model_for(self.opts) or None) if is_claude(self.command) \
             else None

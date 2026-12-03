@@ -175,6 +175,18 @@ LINKED_WAY = ("{} on its way is a link, so a put back would land where it"
 JOURNAL = "retro-journal"
 NOT_JOURNALED = ("no tool of the retro's wrote it, so another writer did: it"
                  " stays as found")
+UNSEEN = ("a Write or Edit call of the retro's wrote it and its hook kept no"
+          " copy (the hook did not run, or timed out), so it is put back as"
+          " the fence first read it")
+UNSEEN_HEAD = ("the hook did not see {} of the retro's writes, so each is put"
+               " back as the fence first read it: {}")
+UNSEEN_NOT_LISTED = ("{} of the retro's write calls match no journal line and"
+                     " no refusal, and the fence lists no change at them to"
+                     " put back: {}")
+UNSEEN_NO_COPY = ("the hook did not see {} of the retro's writes, and the"
+                  " fence read no copy of the place to put them back from: {}")
+CALLS_UNREAD = ("the retro's tool calls could not be read, so a write its hook"
+                " never saw would read as another writer's")
 JOURNAL_UNREAD = ("the journal of what the retro's tools wrote could not be"
                   " read, so nothing it changed is kept: ")
 JOURNAL_ONLY = ("the place is too big for the fence to read whole ({} MiB), so"
@@ -1130,7 +1142,7 @@ def join(fenced, before, explained, record):
 
 
 def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
-         record=None, folder=None, journal=None):
+         record=None, folder=None, journal=None, called=None, denied=None):
     """-> Fenced for what the retro changed since `before`. `refuse` says
     why none of it may stay (the retro failed, the run did not finish): each
     change is put back with it. `tests` is what the test gate reads
@@ -1139,12 +1151,16 @@ def hold(before, cap=PER_RUN, refuse="", tests=None, explained=None,
     (`factsguard.Record`); with none, nothing is asked of it. `folder` is
     the run folder each put-back saves what it found in; with none,
     nothing is saved. `journal` is the journal folder the retro's call
-    kept: then the fence holds what it journaled, and says the rest."""
+    kept: then the fence holds what it journaled, and says the rest.
+    `called` is the paths below the place the retro's own edit-tool calls
+    named, read off its provider's tool calls, and `denied` the ones its
+    hook refused; a call neither the journal nor a refusal accounts for is
+    a write the hook never saw, put back from `before`."""
     fenced = Fenced()
     fenced.folder = folder
     if journal is not None:
         journaled(fenced, before, journal, cap, refuse, tests, explained,
-                  record)
+                  record, called, denied)
         return fenced
     if before is None:
         fenced.note = NOT_KEPT
@@ -1285,9 +1301,34 @@ def undo(where, folder=None, start=None, why=CUT_OFF):
     return fenced
 
 
-def journaled(fenced, before, where, cap, refuse, tests, explained, record):
+def unmatched(called, denied, pre, spelt):
+    """-> the paths of the retro's own edit-tool calls that neither its
+    journal nor one of its hook's refusals accounts for, each refusal
+    standing for one call."""
+    def key(rel):
+        return spelt.get(os.path.normcase(rel), rel)
+    refused = [key(r) for r in denied or ()]
+    out = []
+    for rel in map(key, called or ()):
+        if rel in pre or rel in out:
+            continue
+        if rel in refused:
+            refused.remove(rel)
+            continue
+        out.append(rel)
+    return out
+
+
+def said_too(fenced, line):
+    fenced.note = "; ".join(n for n in (fenced.note, line) if n)
+
+
+def journaled(fenced, before, where, cap, refuse, tests, explained, record,
+              called=None, denied=None):
     """hold what the journal `where` says the retro's tools wrote, each path
-    from its journaled copy; say any other path that moved as another
+    from its journaled copy; put back from `before` a path the retro's own
+    edit-tool call wrote that the journal never saw (`called`, `denied`:
+    `hold`), said on the head; say any other path that moved as another
     writer's, never touched. with no whole read of the place (none could be
     made, or it is over the total), the journal alone is held and every
     test edit put back."""
@@ -1329,10 +1370,23 @@ def journaled(fenced, before, where, cap, refuse, tests, explained, record):
         except Exception as e:
             fenced.note = NOT_SAID + type(e).__name__ + ": " + str(e)
     wrote = moves_of(before, pre)
+    unseen = unmatched(called, denied, pre, spelt)
     try:
+        back = []
         for rel, was, now in others:
-            leave(entry_of(fenced, before, rel, was, now,
-                           class_of(before, rel)[0]), NOT_JOURNALED)
+            entry = entry_of(fenced, before, rel, was, now,
+                             class_of(before, rel)[0])
+            if rel in unseen:
+                back.append(rel)
+                restore(fenced, before, entry, UNSEEN)
+            else:
+                leave(entry, NOT_JOURNALED)
+        rest = [rel for rel in unseen if rel not in back]
+        if back:
+            said_too(fenced, UNSEEN_HEAD.format(len(back), ", ".join(back)))
+        if rest:
+            said_too(fenced, (UNSEEN_NOT_LISTED if whole else UNSEEN_NO_COPY)
+                     .format(len(rest), ", ".join(rest)))
         held(fenced, before, wrote, cap, refuse, tests, explained, record,
              first=wrote + others)
     except Exception as e:

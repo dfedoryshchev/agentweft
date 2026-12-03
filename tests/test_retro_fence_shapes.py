@@ -990,6 +990,50 @@ def _f52(tmp_path, monkeypatch):
             == START["README.md"]
 
 
+@line("e53 a retro write its hook never saw is put back from the first read,"
+      " said on the head")
+def _e53(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    from agentweft.providers import fake_provider
+
+    real = fake_provider.refused
+
+    def refused(hook, path, place):
+        if Path(path).name == "README.md":
+            return False
+        return real(hook, path, place)
+    monkeypatch.setattr(fake_provider, "refused", refused)
+    out, after = shipped(
+        tmp_path, monkeypatch, {"README.md": "# r" + NL},
+        {"README.md": "# r, said" + NL, "docs/new.md": "n" + NL},
+        after=lambda w: text_at(w / "README.md"))
+    assert after == "# r" + NL
+    assert gates(out)["README.md"] == ("doc", "restored")
+    assert whys(out)["README.md"] == retrofence.UNSEEN
+    assert whys(out)["docs/new.md"] != retrofence.UNSEEN
+    assert out.lines()[0] == "- " + retrofence.UNSEEN_HEAD.format(
+        1, "README.md")
+
+
+@line("f54 a refused call's path another writer moved is left; a call the"
+      " hook saw is held as journaled")
+def _f54(tmp_path, monkeypatch):
+    where = place(tmp_path)
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    run, opened = by_tools(where, {"README.md": "# x, said" + NL})
+    theirs = "x = 54" + NL
+    put_all(where, {"app.py": theirs})
+    out = retrofence.hold(before, folder=run, journal=opened,
+                          called=["README.md", "app.py"], denied=["app.py"])
+    assert gates(out) == {"README.md": ("doc", "kept"),
+                          "app.py": ("product", "left")}
+    assert whys(out)["app.py"] == retrofence.NOT_JOURNALED
+    assert (where / "app.py").read_text(encoding="utf-8") == theirs
+    assert out.note == ""
+
+
 # G. the test gate: what a retro's test edit is held to
 
 REPORT = "def report(names):" + NL + "    return sorted(names)" + NL
@@ -1243,6 +1287,10 @@ NAMES = [
     "e51 over the total, or no read of the place: a journaled go still"
     " holds what the retro's tools wrote",
     "f52 a journal that cannot be read puts every held change back",
+    "e53 a retro write its hook never saw is put back from the first read,"
+    " said on the head",
+    "f54 a refused call's path another writer moved is left; a call the"
+    " hook saw is held as journaled",
     "g45 a start conftest given an autouse fixture goes back, a new module"
     " beside it stays",
     "g45 a new conftest that deselects goes back",

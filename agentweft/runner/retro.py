@@ -739,12 +739,17 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         except Exception as e:
             gate = explained = record = None
             broke = retrofence.FAULT + type(e).__name__ + ": " + str(e)
+        journal = opened if getattr(used, "journaled", None) else None
+        called, denied = calls_of(used, tried, run.workdir) \
+            if journal is not None else (None, None)
         fenced = retrofence.hold(before, refuse=broke or (
             "the retro's go failed" if why else
             "on_fallback: park holds the retro's changes" if held_back else
             retrofence.UNDONE if outcome != stops.DONE else ""),
             tests=gate, explained=explained, record=record, folder=folder,
-            journal=opened if getattr(used, "journaled", None) else None)
+            journal=journal, called=called, denied=denied)
+        if journal is not None and called is None:
+            retrofence.said_too(fenced, retrofence.CALLS_UNREAD)
         if opened is not None:
             retrofence.close_journal(opened)
         if gate is not None and hasattr(trail, "gate_seconds"):
@@ -1002,6 +1007,38 @@ def fall_back(store, record, fenced, done, run_id):
         out[path] = ("ticket " + new[0]) if new else (
             "not a ticket: " + done.refused[-1][1] if done.refused else "")
     return out
+
+
+def calls_of(used, tried, place):
+    """-> (the paths below the place the retro's Write, Edit, MultiEdit and
+    NotebookEdit calls named, read off its provider's own tool calls; the
+    ones of them its hook refused, from the run's denials file). (None,
+    None) when the provider read no tool calls."""
+    from agentweft.guardrails import shellwrite
+
+    read = getattr(used, "edit_calls", None)
+    sessions = trace.sessions([tried])
+    try:
+        found = read(sessions) if read is not None else None
+    except Exception:
+        found = None
+    if found is None:
+        return None, None
+
+    def below(path):
+        if not isinstance(path, str) or not path:
+            return None
+        _, rel = shellwrite.within(shellwrite.as_written(path, str(place)),
+                                   [str(place)])
+        return rel or None
+    called = [r for r in (below(p) for _, p in found) if r]
+    where = getattr(used, "denials", None)
+    lines = shellwrite.refusals(Path(where).parent, sessions or {None}) \
+        if where else []
+    denied = [r for r in (below(d.get("path") or d.get("refused"))
+                          for d in lines if d.get("tool") in shellwrite.EDITORS)
+              if r]
+    return called, denied
 
 
 FAILED_CALL = "the call failed"

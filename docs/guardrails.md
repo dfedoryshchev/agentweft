@@ -933,7 +933,17 @@ holds the journaled paths only, each against its journaled copy, whatever
 git or the tree says of the path later: a new file the go then hides with
 an ignore line is still removed. any other path that moved is another
 writer's, a `left` line (`no tool of the retro's wrote it, so another
-writer did: it stays as found`), never touched and never a ticket. a
+writer did: it stays as found`), never touched and never a ticket, unless
+the retro's own Write, Edit, MultiEdit or NotebookEdit call named it. the
+cli lets a tool run when its hook does not start or times out, so such a
+write has no journal line; the runner reads the retro's tool calls off its
+transcript (the stub says the writes it was scripted), takes away each one
+the journal or a refusal in `tool-denials.jsonl` accounts for, and a moved
+path left over is put back as the fence first read it, its line saying the
+hook kept no copy, and the head of the edits says how many and which. a
+call left over at a path the fence lists no change at is said on the head
+too. when the tool calls cannot be read (no transcript), the head says a
+write the hook never saw would read as another writer's. a
 journal that cannot be read (no opening line, a line that is not json, a
 copy whose sha does not match) puts back every change the fence held. the
 journal costs by the retro's edits, not by the place: over 256 MiB, or when

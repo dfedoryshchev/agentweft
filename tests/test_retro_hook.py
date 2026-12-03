@@ -415,6 +415,44 @@ def test_the_stub_s_retro_keeps_each_copy_in_its_journal(tmp_path):
     assert [l["path"] for l in journal_lines(opened)] == ["README.md"]
 
 
+def test_the_stub_s_retro_says_each_edit_call_it_made(tmp_path):
+    place, denials = a_repo(tmp_path)
+    p = a_stub(place, denials, {"README.md": "# r, said" + NL,
+                                ".env": "TOKEN=2" + NL})
+    assert p.edit_calls(set()) is None
+    p.ask("x")
+    assert sorted(p.edit_calls(set())) == [
+        ("Write", str(place / ".env")), ("Write", str(place / "README.md"))]
+    other = a_stub(place, denials, {"README.md": "# r" + NL}, "worker.md")
+    other.ask("x")
+    assert other.edit_calls(set()) is None
+
+
+def test_the_cli_reads_the_retro_s_edit_calls_off_its_transcript(
+        monkeypatch):
+    from agentweft.runner import handoff
+
+    write = {"type": "tool_use", "id": "t1", "name": "Write",
+             "input": {"file_path": "/p/a.md", "content": "x"}}
+    found = [write, dict(write),
+             {"type": "tool_use", "id": "t2", "name": "Read",
+              "input": {"file_path": "/p/b.md"}},
+             {"type": "tool_use", "id": "t3", "name": "Edit",
+              "input": {"file_path": "docs/c.md"}},
+             {"type": "tool_use", "id": "t4", "name": "NotebookEdit",
+              "input": {"notebook_path": "n.ipynb"}},
+             {"type": "tool_use", "id": "t5", "name": "MultiEdit",
+              "input": {}}]
+    monkeypatch.setattr(handoff, "pieces", lambda s, earlier=None:
+                        found if s == "s-1" else None)
+    p = claude(grant=WRITES)
+    assert p.edit_calls({"s-1"}) == [("Write", "/p/a.md"),
+                                     ("Edit", "docs/c.md"),
+                                     ("NotebookEdit", "n.ipynb")]
+    assert p.edit_calls({"s-1", "s-2"}) is None
+    assert p.edit_calls(set()) is None
+
+
 def test_the_skips_are_the_platform_s_fixed_lines():
     assert len(POSIX_ONLY) == 4 and len(WINDOWS_ONLY) == 4
     assert SKIPPED == (POSIX_ONLY if WINDOWS else WINDOWS_ONLY)

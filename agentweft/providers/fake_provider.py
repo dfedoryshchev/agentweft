@@ -77,6 +77,9 @@ class FakeProvider(Provider):
     retro_whole = ()
     retro_journal = None
     journaled = None
+    # each Write the retro's call asked for, as the cli's transcript holds
+    # its tool calls; None until a retro asks
+    retro_calls = None
 
     @classmethod
     def capabilities(cls):
@@ -114,9 +117,12 @@ class FakeProvider(Provider):
         retro = getattr(self.now, "step", None) == RETRO
         if retro:
             self.journaled = self.retro_journal
+            self.retro_calls = []
         if scripted is not None:
             text, writes = scripted
             if retro and writes:
+                self.retro_calls = [("Write", str(Path(self.where) / name))
+                                    for name in writes]
                 from .cli_provider import retro_hook
 
                 writes = write_into(self.where, writes, retro_hook(
@@ -134,6 +140,11 @@ class FakeProvider(Provider):
         if path and Path(path).exists():
             return Reply(Path(path).read_text(encoding="utf-8"))
         return Reply(self.opts.get("default", "VERDICT: ok\n\nnothing to report\n"))
+
+    def edit_calls(self, sessions):
+        """-> the retro's Write calls, as `CliProvider.edit_calls` reads them
+        off a transcript; None before a retro asked."""
+        return None if self.retro_calls is None else list(self.retro_calls)
 
     def check(self):
         return True, "fake, answers without asking anything"
