@@ -5,7 +5,7 @@
 # frontier, cheapest first. a built-in connector maps each one to a full model
 # id, never an alias: an alias moves to another model between two runs, and a
 # default measured on one model must not turn into another. a connector in
-# your own connectors file maps its own ladder.
+# the operator's own connectors file maps its own ladder.
 #
 # a default names the tier, the effort when one was asked (none = the
 # provider's own), and the evidence it stands on: the record, the count, the

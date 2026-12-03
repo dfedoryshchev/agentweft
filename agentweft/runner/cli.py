@@ -168,7 +168,8 @@ def cmd_help():
 `agentweft` on the path is `python run.py`. every command reads --flows.
 
 init      asks the connector a flow that names none runs on (written to
-          connectors.yml in your agentweft folder when none is there), the
+          connectors.yml in the operator's agentweft folder when none is
+          there), the
           permission mode, the attribution trailer, the caps, end-to-end
           tests, what a run commits and the spec globs, writes the rest to
           .env and prints the quick start. --yes takes every default; an .env
@@ -233,7 +234,8 @@ init      asks the connector a flow that names none runs on (written to
           its cache's lifetime gets one cheap call that keeps the cache and
           uses no tool, at most three per session. off unless given
 --target  the branch the run's change is for. without it, a run in a
-          worktree of its own is for the branch checked out in your tree,
+          worktree of its own is for the branch checked out in the
+          operator's tree,
           and any other run for the upstream of the branch checked out. a
           run that changed files and got through is signed off only if the
           change still merges onto that branch's head as it is at the end,

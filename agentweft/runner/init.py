@@ -99,10 +99,11 @@ def default(key):
 CONNECTOR = Question(
     "connector", "the connector a flow that names none runs on", CONNECTORS[0],
     CONNECTORS,
-    note="claude-sub runs your installed claude under its own login;"
-         " claude-api hands it the key in the file AGENTWEFT_KEY_FILE names."
-         " it goes into connectors.yml in your agentweft folder, where you map"
-         " a model per tier and declare connectors of your own")
+    note="claude-sub runs the operator's installed claude under its own"
+         " login; claude-api hands it the key in the file AGENTWEFT_KEY_FILE"
+         " names. it goes into connectors.yml in the operator's agentweft"
+         " folder, where the operator maps a model per tier and declares"
+         " connectors of their own")
 
 QUESTIONS = (
     Question(env("permission_mode"), "the permission mode a step with a tool "
@@ -129,7 +130,7 @@ QUESTIONS = (
                   "orchestrate/project.yml, then " + default("spec_globs")),
 )
 
-PRICES = Question("prices", "keep a price table of your own here "
+PRICES = Question("prices", "keep a price table of the operator's own here "
                   "(prices.yaml)", "false", kind="bool")
 
 
@@ -164,7 +165,7 @@ def quick_start():
     else:
         out.append("    agentweft minimal --force --flows examples"
                    "    (from a clone of agentweft)")
-    real = ('    agentweft fix-with-test --workdir <your project> '
+    real = ('    agentweft fix-with-test --workdir <the project> '
             '--task "<the bug, in one line>"')
     flows = found("flows", "fix-with-test")
     if flows == "flows":
@@ -215,8 +216,8 @@ HELP = """usage: agentweft init [--yes] [--force]
 
 asks the connector a flow that names none runs on, the permission mode, the
 attribution trailer, the caps, end-to-end tests, what a run commits and the
-spec globs. the connector goes into connectors.yml in your agentweft folder
-(AGENTWEFT_HOME, else your user config folder) when that file is not there
+spec globs. the connector goes into connectors.yml in the operator's agentweft
+folder (AGENTWEFT_HOME, else the user config folder) when that file is not there
 yet; the rest goes to .env in this folder. then it prints the quick start.
 
 --yes     take every default and ask nothing

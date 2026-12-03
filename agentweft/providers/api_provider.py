@@ -215,7 +215,8 @@ class ApiProvider(Provider):
         if self.auth == connectors.INHERIT and not os.environ.get("API_KEY"):
             return False, "no API_KEY set"
         if not self._model():
-            return False, ("no model: map one per tier under models: in your"
-                           " connectors file (" + connectors.file_named()
+            return False, ("no model: map one per tier under models: in the"
+                           " operator's connectors file ("
+                           + connectors.file_named()
                            + "), or name one on the step")
         return True, model_said(self._model()) + ", " + effort_said(self)

@@ -71,7 +71,8 @@ def test_a_tier_the_connector_does_not_map_is_refused(tmp_path, monkeypatch):
     with pytest.raises(ValueError) as e:
         providers.build("mine", tier="low")
     assert str(e.value) == ("mine maps no light model: map it under models:"
-                            " in your connectors file (" + str(path) + "), or"
+                            " in the operator's connectors file ("
+                            + str(path) + "), or"
                             " name another connector")
 
 
@@ -199,7 +200,8 @@ def test_a_credential_in_an_inline_block_is_refused(block, said):
         "kind": "key", "file": "keys/k.txt"})}},
      "connectors: m: auth: file: should be a full path"),
     ({"version": 1, "connectors": {"stub": {"adapter": "claude-cli"}}},
-     "connectors: stub: is a built-in connector; your file may set only"
+     "connectors: stub: is a built-in connector; the operator's file may set"
+     " only"
      " models, binary, takeover on it"),
     ({"version": 1, "connectors": {"m": MINE}, "select": {"default": "zz"}},
      "select: default: zz names no connector"),

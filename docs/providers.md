@@ -143,7 +143,8 @@ the reviewer is not:
 
 a connector is a named route to a model: an adapter (the wire the call is
 made on), an endpoint, an auth (which credential, by kind, never its value),
-a model per tier, and what the adapter can do. it is declared once, by you,
+a model per tier, and what the adapter can do. it is declared once, by the
+operator,
 and a step picks it by that name, beside the step's tier:
 
     steps:
@@ -162,9 +163,9 @@ three are built in and need no declaring:
                  (reads the file AGENTWEFT_KEY_FILE names)
     stub         adapter: stub, auth: {kind: none}
 
-every other connector is declared in YOUR connectors file, never in a flow
-or in `project.yml`: the file `AGENTWEFT_CONNECTORS` names, else
-`connectors.yml` in your agentweft folder (`AGENTWEFT_HOME`, a full path;
+every other connector is declared in THE OPERATOR'S connectors file, never in
+a flow or in `project.yml`: the file `AGENTWEFT_CONNECTORS` names, else
+`connectors.yml` in the operator's agentweft folder (`AGENTWEFT_HOME`, a full path;
 else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on Windows, else
 `~/.config/agentweft`). `agentweft init` writes it there when it is not there
 yet:
@@ -240,7 +241,7 @@ and `claude-api` map all four from the shipped tier table
 (`agentweft/providers/tiers.yaml`, full model ids); `models` set on a
 built-in's name overrides that table tier by tier, and the tiers it leaves out
 still come from the table. a step that asks no tier is handed no map and runs
-on the cli's own default. on a built-in's name your file may set only
+on the cli's own default. on a built-in's name the operator's file may set only
 `models`, `binary` and `takeover`.
 
 `models` is a LADDER, cheapest first, of as many rungs as you like; the
@@ -262,7 +263,7 @@ the marks are out of order (light, standard, strong, frontier, cheapest
 first), or a rung's effort is not one of its `efforts`.
 
 `takeover: auto | ask | never` (the default `ask`) on a connector says
-whether a run may move a step onto it by itself, after your answer, or only
+whether a run may move a step onto it by itself, after the operator's answer, or only
 when it was chosen at the start.
 
 `select:` names who serves a step, each value one connector or an ordered
@@ -277,14 +278,14 @@ list (the first serves, the rest stand by):
 
 the most specific rule wins, in this order: the flow and the role, the flow
 and the tier, the flow's default, the role, the tier, the default. a rule
-naming a connector your file and the built-ins lack, or one name twice, is
-refused. who serves a step, highest first: the run's `--connector-for
-role=<name>`, then `--connector <name>`, then your rules other than
-`default`, then a connector the step or the flow names, then your
-`select: default` (the first, when it is a list); with none of them such a
+naming a connector the operator's file and the built-ins lack, or one name
+twice, is refused. who serves a step, highest first: the run's
+`--connector-for role=<name>`, then `--connector <name>`, then the operator's
+rules other than `default`, then a connector the step or the flow names, then
+the operator's `select: default` (the first, when it is a list); with none of them such a
 step runs as it always did, under `inherit` (below). the calls the runner
 makes itself (the retro, a lead's consult) are served by the run's
-connector: `--connector`, the flow's, or your default.
+connector: `--connector`, the flow's, or the operator's default.
 
 every call of a run is resolved ONCE, before the first call and at $0: the
 connector and the ones standing by, adapter, host and auth kind, tier, model
@@ -319,9 +320,10 @@ its question are built (`runner/selection.py`); a run does not yet make the
 move at a step's start.
 
 a flow or `project.yml` that declares `connectors:` is refused at load: where
-a credential comes from and where it goes is yours to say, and `project.yml`
-is the repo's file, which a clone ships and a step can write for the next
-run. an old spelling in your file is refused with the new one named:
+a credential comes from and where it goes is the operator's to say, and
+`project.yml` is the repo's file, which a clone ships and a step can write for
+the next run. an old spelling in the operator's file is refused with the new
+one named:
 `provider: cli` (`adapter: claude-cli`; `api` is `anthropic-messages`, `fake`
 is `stub`), `auth: subscription` (`auth: {kind: login}`), `auth: api-key` and
 `key_file:` (`auth: {kind: key, file: <full path>}`), `auth: inherit`
@@ -330,8 +332,9 @@ is `stub`), `auth: subscription` (`auth: {kind: login}`), `auth: api-key` and
 `endpoint`: a credential is declared only on a connector.
 
 the key file of a connector with `auth: {kind: key}` is the auth's `file`,
-said in your connectors file, else the file `AGENTWEFT_KEY_FILE` names: set it in your shell,
-or in the `.env` that `agentweft init` writes where you start agentweft. a
+said in the operator's connectors file, else the file `AGENTWEFT_KEY_FILE`
+names: set it in the operator's shell, or in the `.env` that `agentweft init`
+writes where agentweft is started. a
 `.env` inside the place is the project's file, so a key file named there
 refuses the run before any process starts, with that `.env` named
 (`quickstart.md`).
@@ -339,7 +342,7 @@ refuses the run before any process starts, with that `.env` named
 a credential goes to the `claude` cli and to the **api** provider's own
 request, and to no other command. a connector names no `command`: a
 `claude-cli` connector starts `claude`, or the file its `binary:` names (a
-full path, or one starting with `~`; your file may set it on a built-in's
+full path, or one starting with `~`; the operator's file may set it on a built-in's
 name too):
 
     connectors:
@@ -379,20 +382,22 @@ character outside ASCII in a path) is refused before it starts, with the
 argument's class and the fix: `binary:` on the connector, set to the
 executable (the native install's `claude.exe`), or that install.
 
-every `claude` step loads your own settings only, never the place's (below,
-"a grant reaches the cli"). a step on a connector gets its route from the
-connector and from nothing else: every `ANTHROPIC_*BASE_URL` name your shell
+every `claude` step loads the operator's own settings only, never the place's
+(below, "a grant reaches the cli"). a step on a connector gets its route from
+the connector and from nothing else: every `ANTHROPIC_*BASE_URL` name the
+operator's shell
 holds is taken out of its process, the connector's own is put in
 (`https://api.anthropic.com` for the `anthropic` endpoint, the `base_url` of
 a gateway; for bedrock `CLAUDE_CODE_USE_BEDROCK=1`, `AWS_REGION` and the
 auth's `AWS_PROFILE`), and the same names are stated again in the
 `--settings` the step is started with, whether it acts, looks or has no
-grant, since the command line ranks above every settings file but your
-organisation's managed ones and a step that acts loads your own settings
-file's `env` block over its environment. so a base URL in your shell or your
-settings file reaches no connector's step. under `inherit` nothing is
-pinned: a key exported in your shell reaches the step as it always did, and
-your own settings decide where it goes.
+grant, since the command line ranks above every settings file but the
+operator's organisation's managed ones and a step that acts loads the
+operator's own settings file's `env` block over its environment. so a base URL
+in the operator's shell or settings file reaches no connector's step. under
+`inherit` nothing is pinned: a key exported in the operator's shell reaches
+the step as it always did, and the operator's own settings decide where it
+goes.
 
 `auth` decides the credential the step's process is handed, and no other:
 
@@ -406,11 +411,12 @@ your own settings decide where it goes.
   `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_BEARER_TOKEN_BEDROCK`,
   `AZURE_CLIENT_SECRET`, `AZURE_CLIENT_CERTIFICATE_PASSWORD`), so `claude`
   falls to its own subscription login (`CLAUDE_CODE_OAUTH_TOKEN` stays: it
-  is that login). a step that acts loads your own settings file, whose `env`
-  block the cli writes over the environment it was started with, so every
-  one of those switches is also set to `""` in the `--settings` the step is
-  started with, which sits above your settings file: the cli reads an empty
-  switch as off, so a route your file switches on is off for the step.
+  is that login). a step that acts loads the operator's own settings file,
+  whose `env` block the cli writes over the environment it was started with,
+  so every one of those switches is also set to `""` in the `--settings` the
+  step is started with, which sits above that settings file: the cli reads an
+  empty switch as off, so a route the operator's file switches on is off for
+  the step.
 - `key`: the same names and both login tokens
   (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`) are taken
   out, and `ANTHROPIC_API_KEY` is the key read from the key file when the call
@@ -425,22 +431,23 @@ your own settings decide where it goes.
   `ANTHROPIC_AUTH_TOKEN` and no `ANTHROPIC_API_KEY`.
 - `cloud-chain`: as `login` takes the names out, both login tokens with
   them, and puts in only the route the connector names: the cloud switch, the
-  region and the profile. a cloud key in your shell is never handed; the
+  region and the profile. a cloud key in the operator's shell is never handed; the
   chain finds the login where the profile says it lives.
 - `none`: nothing is carried (the stub, or an `anthropic-messages` connector
   to a local server).
 - `inherit`, which no one writes: a step on no connector (an inline block, or
-  the flow's default when your file selects none) gets the credentials the
-  run holds, under "what the command's process holds", and the subprocess
-  scrub only on a cloud route or a name you list for every step.
+  the flow's default when the operator's file selects none) gets the
+  credentials the run holds, under "what the command's process holds", and
+  the subprocess scrub only on a cloud route or a name the operator lists for
+  every step.
 
 which `claude` steps are started with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`:
 
-- a step on a connector (a built-in or one in your connectors file); when the
+- a step on a connector (a built-in or one in the operator's connectors file); when the
   run's own environment already sets the name, its value is kept.
 - a step whose `auth` is `key` always gets `1`.
-- any other step on a cloud route that is switched on (in your environment or
-  your settings file's `env` block), or run while `AGENTWEFT_PROVIDER_ENV`
+- any other step on a cloud route that is switched on (in the operator's
+  environment or settings file's `env` block), or run while `AGENTWEFT_PROVIDER_ENV`
   lists a name: the route's names and a listed key reach `claude` ("what the
   command's process holds"), and the scrub keeps the keys among them out of
   the commands the model runs. a value the run's environment sets is kept, so
@@ -451,7 +458,7 @@ which `claude` steps are started with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1`:
 
 the cli then takes credentials out of the environment of the shell commands,
 hooks and stdio MCP servers it starts, so a key the step was handed, or one
-exported in your shell, does not reach a command the model runs; the cli
+exported in the operator's shell, does not reach a command the model runs; the cli
 keeps it for its own calls. the cli knows a credential by its name or the
 shape of its value, takes `CLAUDE_CONFIG_DIR` out too, and leaves
 `GITHUB_TOKEN`, `GH_TOKEN`, the proxy names and `GIT_CONFIG_*` in place (its
@@ -577,10 +584,10 @@ a carried-on step's prompt with the hour lifetime itself (above).
 - a key's shape. any text of 20 characters or more in the key file is
   handed over as the key; the cli says if it is wrong. the redaction knows
   the `sk-ant-` shape and the values this process handed; a key exported in
-  your shell under `inherit` is redacted only when it has the `sk-ant-`
+  the operator's shell under `inherit` is redacted only when it has the `sk-ant-`
   shape.
 - which key paid. `auth_method: api_key` says the cli used an api key, not
-  which one: an `env` block setting `ANTHROPIC_API_KEY` in your own settings
+  which one: an `env` block setting `ANTHROPIC_API_KEY` in the operator's own settings
   file can replace the key the step was handed (the cli applies such a block
   over the environment it starts with), and the cli prints no key id. the
   step line's `claude-api:key` is the credential agentweft handed; the
@@ -595,7 +602,7 @@ a carried-on step's prompt with the hour lifetime itself (above).
   Windows, 2.1.330: `loggedIn: false`), and it would also move the session
   files the runner reads back, so it is not built yet. what no program here
   can hold either: the cli's own internals, and a managed settings file of
-  your organisation, which ranks above the command line; the method check
+  the operator's organisation, which ranks above the command line; the method check
   reads the result of both.
 
 ## tiers
@@ -824,10 +831,10 @@ person, so every `claude` step, granted or not, loads only the user source:
 
 - `--setting-sources user` on every step that acts or has no grant;
   `--restricted` on a step that only looks reads no settings file at all.
-- what still loads: your own settings file under `~/.claude` or
+- what still loads: the operator's own settings file under `~/.claude` or
   `CLAUDE_CONFIG_DIR` (its hooks, `env`, `apiKeyHelper`, user-scope MCP
-  servers, your skills) and your organisation's managed settings. those are
-  yours.
+  servers, the operator's skills) and the operator's organisation's managed
+  settings. those are the operator's.
 - what never loads from the place: `.claude/settings.json`,
   `settings.local.json`, their hooks, `env` and helpers, `.mcp.json`, project
   skills, commands and subagents, and the instruction files the cli read
@@ -851,7 +858,7 @@ person, so every `claude` step, granted or not, loads only the user source:
 turn off a hook the run hands over itself. the opposite is: whenever the run
 hands a step a hook, granted or not, its `--settings` carries
 `"disableAllHooks": false`, and the command line sits above the user
-settings file, so your own settings cannot switch the run's hook off either.
+settings file, so the operator's own settings cannot switch the run's hook off either.
 managed settings sit above the command line, so `allowManagedHooksOnly` or a
 managed `disableAllHooks` still can, and the run cannot tell. `--bare` is
 not passed either: it authenticates only by API key.
@@ -1187,13 +1194,13 @@ while the route's switch is on (the cli reads a switch as on for `1`,
 
 each of those says where the login lives (a profile, a region, a file, a
 host), never a secret: an access key, a session token, a bedrock api key or
-a client secret is not handed by a route. a step that acts loads your
-settings file and its `env` block itself; a step that only looks starts
+a client secret is not handed by a route. a step that acts loads the
+operator's settings file and its `env` block itself; a step that only looks starts
 `--restricted` and reads no settings file, so a route switched on in that
 block alone, or one whose profile and region live only in the run's
 environment, would reach it with no profile and no region to log in by. so
 the switch of every
-route and a switched-on route's names are read from your own settings
+route and a switched-on route's names are read from the operator's own settings
 file's `env` block first, then the run's environment, the way the cli
 writes that block over the shell's values; an empty switch there turns a
 shell's route off. nothing else of the block is handed: not a model, not a
@@ -1208,10 +1215,10 @@ in the flow (a connector lists none):
 
 or once for every step of every flow in `AGENTWEFT_PROVIDER_ENV`, comma
 separated, the names a flow shipped by someone else cannot know (a route's
-key, a proxy token). it is yours to set: a `.env` inside the place is
-refused it, as it is a key file. a secret your route logs in with reaches a
-step only this way, and only from the run's environment: one kept only in
-your settings file's `env` block reaches the steps that act (the cli loads
+key, a proxy token). it is the operator's to set: a `.env` inside the place
+is refused it, as it is a key file. a secret the operator's route logs in with
+reaches a step only this way, and only from the run's environment: one kept
+only in the operator's settings file's `env` block reaches the steps that act (the cli loads
 the file) and not the ones that only look.
 
 all of this is `auth: inherit`. a connector's `login` or `key`

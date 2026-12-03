@@ -28,6 +28,17 @@ TAUGHT_NAMES = re.compile(r"\b(the person|a person|person's|your ruling|"
                           r"yours to stage|yours to review)\b|`yours", re.I)
 TAUGHT = (["agentweft/fragments", "agentweft/roles/library",
            "agentweft/skills", "flows", "docs"])
+# the operator's own things, which a printed line names as the operator's: a
+# line speaking to a step about its own answer or brief is not one of these
+OPERATORS_THINGS = re.compile(
+    r"\byour (connectors|agentweft folder|user config|environment|file|"
+    r"installed|tree|project|shell|settings|organisation)\b|"
+    r"\b(connectors|table) of your own\b", re.I)
+# pages written to the operator, where no line says "your"
+OPERATOR_PAGES = ("docs/providers.md", "docs/quickstart.md", ".env.example",
+                  "agentweft/providers/tiers.yaml")
+# the cli's own settings schema, quoted word for word
+QUOTED = ("When off, your session will pause",)
 # the old hand-back word, still read so answers already given replay
 ALLOWED = {("agentweft/runner/ruling.py", "yours")}
 # a model's words the no-recommendation rule reads; a reader of release
@@ -77,6 +88,23 @@ def test_no_printed_or_taught_line_names_the_operator_another_way():
     found += [where + ": " + text[:120] for where, text in taught()
               if TAUGHT_NAMES.search(text) and not any(
                   words in text for words in NOT_THE_OPERATOR)]
+    assert found == [], "\n".join(found)
+
+
+def test_no_printed_line_names_the_operator_s_things_as_yours():
+    found = [where + ": " + text[:120] for where, text in printed()
+             if OPERATORS_THINGS.search(text)]
+    assert found == [], "\n".join(found)
+
+
+def test_no_page_written_to_the_operator_says_your():
+    found = []
+    for page in OPERATOR_PAGES:
+        for n, line in enumerate(
+                (ROOT / page).read_text(encoding="utf-8").split("\n"), 1):
+            if re.search(r"\byours?\b", line, re.I) and not any(
+                    words in line for words in QUOTED):
+                found.append(page + ":" + str(n) + ": " + line[:120])
     assert found == [], "\n".join(found)
 
 

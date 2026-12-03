@@ -134,8 +134,9 @@ def test_a_key_with_no_key_file_refuses(fake_cli):
     fake_cli(answer("done\n"))
     p = providers.build("claude-api")
     assert p.refuses() == ("claude-api has auth: {kind: key} and no key file:"
-                           " set AGENTWEFT_KEY_FILE in your environment, or"
-                           " the auth's file on the connector in your"
+                           " set AGENTWEFT_KEY_FILE in the operator's"
+                           " environment, or the auth's file on the"
+                           " connector in the operator's"
                            " connectors file")
 
 

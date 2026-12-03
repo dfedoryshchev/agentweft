@@ -126,8 +126,8 @@ def env_refused(p):
         return ""
     return (", ".join(set_) + (" is" if len(set_) == 1 else " are")
             + " set, and a step on a connector reads no model or effort from"
-            " the environment: map them per tier under models: in your"
-            " connectors file (" + file_named() + ")")
+            " the environment: map them per tier under models: in the"
+            " operator's connectors file (" + file_named() + ")")
 
 
 def operator_path():
@@ -314,8 +314,8 @@ def check_connector(name, block):
     if name in BUILT_IN:
         off = [k for k in block if k not in BUILT_IN_KEYS]
         if off:
-            return ["is a built-in connector; your file may set only "
-                    + ", ".join(BUILT_IN_KEYS) + " on it, not "
+            return ["is a built-in connector; the operator's file may set"
+                    " only " + ", ".join(BUILT_IN_KEYS) + " on it, not "
                     + ", ".join(map(str, off))]
         node = schema.SCHEMA["$defs"]["connector"]["properties"]
         bad = [c for key in block for c in schema.check(block[key],
@@ -611,9 +611,9 @@ def mapped(name, models, tier):
     entry = (by_tier(models) or {}).get(word) or shipped(name).get(word)
     if not entry:
         raise ValueError((name or "the connector") + " maps no " + word
-                         + " model: map it under models: in your connectors"
-                         " file (" + file_named() + "), or name another"
-                         " connector")
+                         + " model: map it under models: in the operator's"
+                         " connectors file (" + file_named() + "), or name"
+                         " another connector")
     return entry
 
 
@@ -705,8 +705,8 @@ def key_refused(p):
     named, var = key_file_of(p)
     if not named:
         return (who + " has auth: {kind: key} and no key file: set "
-                + key_var() + " in your environment, or the auth's file on"
-                " the connector in your connectors file")
+                + key_var() + " in the operator's environment, or the auth's"
+                " file on the connector in the operator's connectors file")
     if var:
         if not full(named):
             return (who + " reads its key from " + var + ", which should be a"

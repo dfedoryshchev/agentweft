@@ -91,7 +91,7 @@ def test_the_check_says_which_tier_it_could_not_resolve(monkeypatch):
     ok, detail = providers.build({"provider": "api"}, tier="high").check()
     assert not ok
     assert detail.startswith("no model: map one per tier under models: in"
-                             " your connectors file (")
+                             " the operator's connectors file (")
 
 
 def test_a_command_other_than_claude_is_handed_no_model(monkeypatch):

@@ -203,8 +203,8 @@ def effort_for(opts):
 
 CLI_DEFAULT = ("model the cli's default, which the cli names only once a"
                " step answers (in steps.jsonl and the spend line); map one"
-               " per tier under models: in your connectors file to name one"
-               " here")
+               " per tier under models: in the operator's connectors file to"
+               " name one here")
 
 
 def model_said(model, default=CLI_DEFAULT):
@@ -520,7 +520,8 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     elif named.unserved(tier, opts):
         raise ValueError("tier " + tier + " is mapped by a connector, and this"
                          " step runs on none: name one under select: default"
-                         " in your connectors file (" + named.file_named()
+                         " in the operator's connectors file ("
+                         + named.file_named()
                          + ")")
     elif tier:
         opts["tier"] = tier

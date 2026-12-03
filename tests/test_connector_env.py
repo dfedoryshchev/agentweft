@@ -42,7 +42,7 @@ def test_a_connector_with_no_map_refuses_a_tier_naming_the_file(
     with pytest.raises(ValueError) as e:
         providers.build("bare", tier="strong", where=tmp_path)
     assert str(e.value) == (
-        "bare maps no strong model: map it under models: in your"
+        "bare maps no strong model: map it under models: in the operator's"
         " connectors file (" + str(path) + "), or name another connector")
 
 
@@ -72,8 +72,8 @@ def test_a_connector_step_refuses_a_model_or_effort_name_in_the_env(
     p = providers.build("mine", tier="strong", where=tmp_path)
     assert p.refuses() == (
         name + " is set, and a step on a connector reads no model or effort"
-        " from the environment: map them per tier under models: in your"
-        " connectors file (" + str(connectors.file_named()) + ")")
+        " from the environment: map them per tier under models: in the"
+        " operator's connectors file (" + str(connectors.file_named()) + ")")
 
 
 def test_every_such_name_set_is_said_once(tmp_path, monkeypatch):
@@ -124,7 +124,7 @@ def test_a_four_word_tier_on_no_connector_is_refused(tmp_path):
         providers.build({}, tier="strong", where=tmp_path)
     assert str(e.value) == (
         "tier strong is mapped by a connector, and this step runs on none:"
-        " name one under select: default in your connectors file ("
+        " name one under select: default in the operator's connectors file ("
         + str(connectors.file_named()) + ")")
 
 
@@ -146,8 +146,9 @@ def test_the_messages_adapter_reads_no_model_from_the_env(monkeypatch):
     assert p.own_effort() == ""
     ok, said = p.check()
     assert not ok
-    assert said == ("no model: map one per tier under models: in your"
-                    " connectors file (" + str(connectors.file_named())
+    assert said == ("no model: map one per tier under models: in the"
+                    " operator's connectors file ("
+                    + str(connectors.file_named())
                     + "), or name one on the step")
 
 

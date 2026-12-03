@@ -233,7 +233,7 @@ def rung_of(name, known, tier, effort, sid, bad, inline=None, source=None):
         if connectors.unserved(tier, inline, source):
             bad.append(sid + ": tier " + tier + " is mapped by a connector,"
                        " and this step runs on none: name one under select:"
-                       " default in your connectors file ("
+                       " default in the operator's connectors file ("
                        + connectors.file_named() + ")")
         return {"adapter": None, "host": None, "auth": connectors.INHERIT,
                 "cost": cls.capabilities()["cost"] if cls else "unknown",
