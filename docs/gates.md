@@ -214,9 +214,13 @@ line that cannot be read or an unread line beside the marks keeps
 nothing). the entry says so: "this authorises changing <the set>, and
 nothing else". a change to any other spec line or start test parks again,
 a line with the same words in another spec file included.
-an `override:` to such a park is read as before. it lifts no
-`spec: breaks` or `spec: contradicts` mark on a line the operator was not
-asked about, and a question with no `RECOMMEND:` still parks.
+an `override:` to a park on marked spec lines lets the same lines change,
+each in the file its cite names, read from the same record: the next leg's
+plan may mark them again as answered, and the conflict check takes them as
+ruled. a cite inside a mark of a test file (one the mark's words list)
+is no marked line. it lifts no `spec: breaks` or
+`spec: contradicts` mark on a line the operator was not asked about, and a
+question with no `RECOMMEND:` still parks.
 a conflict stop and the test-edits check's park (below) hold no
 recommendation: a hand-back to either is one go of the lead, which picks
 one of the park's two answers, `the request holds` or `the spec holds` for

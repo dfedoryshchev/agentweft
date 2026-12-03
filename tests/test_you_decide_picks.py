@@ -229,15 +229,30 @@ def test_a_hand_back_matches_a_marked_line_by_its_file_and_words():
         "r1"]})
 
 
-def test_an_override_to_a_marked_line_is_read_as_before(tmp_path, monkeypatch):
+def test_an_override_to_a_marked_line_lets_that_line_change(tmp_path,
+                                                           monkeypatch):
     place, first, does = marks_parked(tmp_path, monkeypatch)
     does["worker.md"] = ({"report.py": COUNTED,
                           "TASK.md": SPEC.replace(LINE, RULED)}, WORKER_SAID)
     code, _ = running(tmp_path, monkeypatch, place, does, False,
                       "--resume", first.name, "--answer",
                       "override: the count lists by entry")
-    assert code == stops.exit_code(stops.PARKED)
-    assert 'was "' + LINE + '"' in read(folders()[-1] / "question.md")
+    assert code == 0, read(folders()[-1] / "why.md")
+    assert not (folders()[-1] / "question.md").exists()
+
+
+def test_an_override_to_a_marked_line_lets_no_other_spec_line_change(
+        tmp_path, monkeypatch):
+    place, first, does = marks_parked(tmp_path, monkeypatch)
+    does["worker.md"] = ({"report.py": COUNTED, "TASK.md": SPEC.replace(
+        LINE, RULED).replace(SECOND, SECOND_NOW)}, WORKER_SAID)
+    code, _ = running(tmp_path, monkeypatch, place, does, False,
+                      "--resume", first.name, "--answer",
+                      "override: the count lists by entry")
+    assert code == stops.EXIT_STOP
+    question = read(folders()[-1] / "question.md")
+    assert SECOND in question
+    assert 'was "' + LINE + '"' not in question
 
 
 def test_what_a_hand_back_lets_change_is_read_from_the_record_only():

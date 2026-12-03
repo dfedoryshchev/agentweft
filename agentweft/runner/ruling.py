@@ -913,12 +913,16 @@ def every_ruled(rel, lines, ruled):
 def mark_ruled(mark, workdir, start=None, ruled=None):
     """whether a `spec: contradicts` mark cites spec lines and a ruling the
     run holds already lets every one of them, as the run found it, change.
-    a cite of decisions.md names where a ruling sits, not a spec line: it is
-    passed over, and never counts as one."""
+    a cite of decisions.md names where a ruling sits, not a spec line, and a
+    cite of a test file (one the mark's words list) is no spec line either:
+    each is passed over, and never counts as one."""
+    from agentweft.guardrails.snapshot import is_test
+
     found = False
     for m in MARKED.finditer(mark or ""):
         rel, first = m.group(1), int(m.group(2))
-        if rel.replace("\\", "/").removeprefix("./") == RULINGS_FILE:
+        bare = rel.replace("\\", "/").removeprefix("./")
+        if bare == RULINGS_FILE or is_test(bare):
             continue
         last = int(m.group(3) or first)
         lines, _ = lines_of(workdir, rel, first, last, start)
@@ -2144,13 +2148,16 @@ def hands_back_to(d, asked):
 
 
 def handed_line(d, rel, line, asked):
-    """whether a hand-back answer lets `line` of the spec file `rel`, as
+    """whether a hand-back answer, or an `override:`, given to the lead's
+    own question stopped on marks lets `line` of the spec file `rel`, as
     the run found it, change: a line `asked` keeps for its leg
     (`hands_back_to`) with the same words in the same file, by its cite,
-    never the same words in another file."""
+    never the same words in another file. the record decides, never the
+    answer's words beyond its kind."""
     found = asked_and_answered(d)
     m = ASKED_IN.match(d.why)
-    if rel is None or not found or not handed_back(found[1]) or not m:
+    if rel is None or not found or not m or not (
+            handed_back(found[1]) or kind_of(found[1]) == OVERRIDE):
         return False
     said = (asked or {}).get(m.group(1)) or ((), (), ())
     if len(said[1]) != len(said[2]):
@@ -2213,8 +2220,9 @@ def spec_line_ruled(decided, line, asked=None, rel=None, request="",
     quoting the line, answered the same way, rules nothing. such an answer
     also lets every line of `rel`, the file the line is in, change when it
     or the request names that file to change (`files_named`). an answer of
-    `request:` keeps the spec, so it never rules one. a hand-back to the
-    lead's own question stopped on marks rules the lines `handed` keeps for
+    `request:` keeps the spec, so it never rules one. a hand-back or an
+    `override:` to the lead's own question stopped on marks rules the lines
+    `handed` keeps for
     it ({run id: `handed_asked`}), each in the file its cite names
     (`handed_line`). the lead's pick (`picked`) rules only
     the lines of the question it answers (`answers_lines`)."""
