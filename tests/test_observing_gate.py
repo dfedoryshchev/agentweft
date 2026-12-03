@@ -130,17 +130,52 @@ def test_an_observing_gate_that_passes_observes_nothing(tmp_path,
     assert not [g for g in lines if g.get("would")]
 
 
+def test_an_observing_suite_gate_red_only_as_found_observes_nothing(
+        tmp_path, monkeypatch):
+    from test_red_as_found import SUITE, does_of
+    from test_red_order import a_flow as a_build
+    from test_test_edits import (COUNTED, TESTER, WRONG, a_place, folders,
+                                 read, running)
+
+    place = a_place(tmp_path / "repo", baseline=WRONG)
+    a_build(tmp_path, "build", TESTER + SUITE + "        observe: true" + NL)
+    code, called = running(tmp_path, monkeypatch, place, does_of(COUNTED),
+                           False)
+    assert code == 0
+    gated = read(folders()[-1] / "gates.md")
+    assert "PASS command - exit 1, red as found: " in gated, gated
+    assert base.OBSERVED not in gated
+    head = read(folders()[-1] / "handoff.md").split(NL)
+    assert front.WOULD_STOP not in head, head
+
+
+def test_a_newer_observed_suite_fail_is_not_read_past_to_an_older_green():
+    green = {"gate": "command", "ok": True, "detail": "exit 0",
+             "skipped": False, "command": "pytest"}
+    observed = {"gate": "command", "ok": True, "skipped": True,
+                "detail": base.OBSERVED + "exit 1", "command": "pytest",
+                "would": ["command: exit 1"]}
+    passes = [{"step": "worker.md", "gates": [green]},
+              {"step": "worker.md", "gates": [observed]}]
+    assert summary.suite_after(passes, 0) == ""
+    assert summary.suite_after(passes[:1], 0).startswith("the command gate")
+
+
 def build(**more):
     return gates.build(dict({"gate": "regex", "pattern": "x"}, **more))
 
 
 def test_a_failed_observing_gate_is_a_pass_that_proves_nothing():
-    r = build(observe=True).run("y")
+    g = build(observe=True)
+    r = base.observing(g, g.run("y"))
     assert r.ok and r.skipped and r.detail.startswith(base.OBSERVED)
     assert r.would == ["regex: " + r.detail[len(base.OBSERVED):]]
-    assert not build().run("y").ok
-    assert build(observe=True).run("x").would == ()
-    assert build(observe=False).run("x").ok
+    g = build()
+    assert not base.observing(g, g.run("y")).ok
+    g = build(observe=True)
+    assert base.observing(g, g.run("x")).would == ()
+    g = build(observe=False)
+    assert base.observing(g, g.run("x")).ok
 
 
 @pytest.mark.parametrize("name", ["red-test", "red-first"])

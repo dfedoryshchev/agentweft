@@ -452,9 +452,9 @@ is refused before anything runs: the run's red proof is read off those two.
 
 a gate that runs a command (`command`, `red-test`, `red-first`, the runner's
 start-test and baseline runs) reads what the command printed as plain
-text: utf-8 when it decodes as utf-8, else the console's code page (a python
-child writes to a pipe in it, so a test id with a non-ascii letter keeps
-that letter), and with every escape code a shell that asks for colour puts
+text: each line utf-8 when it decodes as utf-8, else the console's code
+page (a python child writes to a pipe in it, so a test id with a non-ascii
+letter keeps that letter), and with every escape code a shell that asks for colour puts
 around it (`PY_COLORS=1`, `FORCE_COLOR=1`) taken out. only the gate's copy
 is made plain: the command still gets your environment, colour variables
 included, so a test that reads them, or asserts on its own colour codes,

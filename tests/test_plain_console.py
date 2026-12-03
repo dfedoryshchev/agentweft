@@ -177,3 +177,11 @@ def test_a_tests_own_escape_codes_are_left_to_it(tmp_path, monkeypatch):
         "empty", "none", "text"])
 def test_plain_reads_bytes_as_text_without_escape_codes(raw, said):
     assert base.plain(raw) == said
+
+
+def test_one_line_not_in_utf_8_leaves_the_utf_8_lines_as_they_are():
+    raw = ("FAILED tests/test_a.py::test_" + CAFE + " - assert 0" + NL
+           ).encode("utf-8") + b"printed: \xff" + NL.encode()
+    lines = base.plain(raw).split(NL)
+    assert lines[0] == "FAILED tests/test_a.py::test_" + CAFE + " - assert 0"
+    assert lines[1].startswith("printed: ")

@@ -17,18 +17,22 @@ CSI = re.compile("\x1b\\[[0-?]*[ -/]*[@-~]")
 
 def plain(data):
     """-> what a tool printed, `data` as bytes (or text), as plain text:
-    utf-8 when it decodes as utf-8, else the locale's code page, the way a
-    python child writes to a pipe; every line end read as one newline; no
-    control sequence. "" for None."""
+    each line utf-8 when it decodes as utf-8, else the locale's code page,
+    the way a python child writes to a pipe; every line end read as one
+    newline; no control sequence. "" for None."""
     if data is None:
         return ""
     if isinstance(data, bytes):
-        try:
-            data = data.decode("utf-8")
-        except UnicodeDecodeError:
-            data = data.decode(locale.getpreferredencoding(False) or "utf-8",
-                               errors="replace")
+        data = "\n".join(decoded(line) for line in data.split(b"\n"))
     return CSI.sub("", data.replace("\r\n", "\n").replace("\r", "\n"))
+
+
+def decoded(line):
+    try:
+        return line.decode("utf-8")
+    except UnicodeDecodeError:
+        return line.decode(locale.getpreferredencoding(False) or "utf-8",
+                           errors="replace")
 
 
 def captured(argv, run=None, **how):
@@ -245,7 +249,10 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
     run held as it started (`orchestrate/project.py`), for a gate that reads
     one; None reads the file now.
 
-    a gate given `observe: true` runs observing (`observing`).
+    a gate given `observe: true` runs observing: the runner reads what it
+    said through `observing`, after any pass the runner gives a fail in its
+    place (`runner/gating.py`), so only a fail that would stop the run is
+    observed.
     """
     name = config.get("gate")
     if name not in registry:
@@ -258,10 +265,7 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
     if wrong:
         raise ValueError("gate " + name + ": " + wrong)
     g = registry[name](**opts)
-    if observe:
-        g.observe = True
-        decides = g.run
-        g.run = lambda text: observing(g, decides(text))
+    g.observe = observe
     g.where = where
     g.ranking = ranking or ""
     g.earlier = list(earlier or ())

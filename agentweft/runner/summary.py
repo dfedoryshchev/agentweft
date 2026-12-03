@@ -3007,7 +3007,11 @@ def suite_after(passes, asked):
                     + pass_label(passes, n) + ": " + str(ran.get("said") or "")
                     if ran.get("ok") is True else "")
         for g in reversed(p["gates"]):
-            if g["gate"] == "command" and not g.get("skipped"):
+            if g["gate"] != "command":
+                continue
+            if (g.get("detail") or "").startswith(base.OBSERVED):
+                return ""
+            if not g.get("skipped"):
                 return ("the command gate on " + pass_label(passes, n) + ": "
                         + g["detail"] + (" (" + g["command"] + ")"
                                          if g.get("command") else "")
