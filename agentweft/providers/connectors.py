@@ -202,20 +202,47 @@ ENV_WORDS = ("MODEL", "EFFORT")
 ENV_TIERS = ("HIGH", "MID", "LOW") + tuple(t.upper() for t in schema.TIERS)
 
 
-def env_refused(p, environ=None, file=None):
-    """-> why a step on a connector may not start while the environment
-    names a model or an effort it would not read, "" when it may."""
-    if p.connector is None:
-        return ""
+def env_set(names, environ=None):
+    """-> (the names of `names` the environment sets, sorted, where they came
+    from: the place's `.env` that set them, else the shell)."""
+    from agentweft.runner import settings
+
     environ = os.environ if environ is None else environ
-    names = [w for w in ENV_WORDS] + [w + "_" + t for w in ENV_WORDS
-                                      for t in ENV_TIERS]
     set_ = sorted(n for n in names if (environ.get(n) or "").strip())
+    whose = sorted(set(settings.DOTENV.get(n, "") for n in set_))
+    said = ", ".join(w for w in whose if w) or "the shell"
+    if "" in whose and said != "the shell":
+        said = "the shell and " + said
+    return set_, said
+
+
+def env_notice():
+    """-> the one line a run on a connector prints when the environment
+    sets a bare MODEL or EFFORT, which other tools set too and no step on
+    a connector reads; "" when neither is set."""
+    set_, whose = env_set(ENV_WORDS)
     if not set_:
         return ""
     return (", ".join(set_) + (" is" if len(set_) == 1 else " are")
-            + " set, and a step on a connector reads no model or effort from"
-            " the environment: map them per tier under models: in the"
+            + " set in " + whose + "; a step on a connector does not read "
+            + ("it" if len(set_) == 1 else "them"))
+
+
+def env_refused(p, environ=None, file=None):
+    """-> why a step on a connector may not start while the environment
+    names a model or an effort per tier, which only agentweft wrote and it
+    would not read, "" when it may: where each came from and the fix."""
+    if p.connector is None:
+        return ""
+    set_, whose = env_set([w + "_" + t for w in ENV_WORDS for t in ENV_TIERS],
+                          environ)
+    if not set_:
+        return ""
+    return (", ".join(set_) + (" is" if len(set_) == 1 else " are")
+            + " set in " + whose + ", and a step on a connector reads no"
+            " model or effort from the environment: unset "
+            + ("it" if len(set_) == 1 else "them") + "; a model per tier is"
+            " mapped under models: in the"
             " operator's connectors file (" + (file or file_named()) + ")")
 
 

@@ -34,6 +34,9 @@ PREFIX = "AGENTWEFT_"
 # the names a `.env` inside the place set that its project.yml declares
 # under `env:`, for the gates' child only (`gates/base.fresh_python`)
 PLACE_ENV = {}
+# {name: the `.env` path} of each name a `.env` set in agentweft's own
+# environment, so a message can say where a value came from
+DOTENV = {}
 # whether agentweft started in the run's place, under it, or in the repo it is
 # in, as `load_env` decided; None before it has
 STARTED_IN_PLACE = None

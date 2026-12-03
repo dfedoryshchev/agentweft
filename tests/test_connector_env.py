@@ -63,25 +63,51 @@ def test_the_refusal_names_the_file_agentweft_connectors_names(
     assert "(" + str(path) + ")" in str(e.value)
 
 
-@pytest.mark.parametrize("name", ["MODEL", "MODEL_STRONG", "MODEL_HIGH",
-                                  "EFFORT", "EFFORT_LIGHT", "EFFORT_MID"])
-def test_a_connector_step_refuses_a_model_or_effort_name_in_the_env(
+@pytest.mark.parametrize("name", ["MODEL_STRONG", "MODEL_HIGH",
+                                  "EFFORT_LIGHT", "EFFORT_MID"])
+def test_a_connector_step_refuses_a_per_tier_name_in_the_env(
         tmp_path, monkeypatch, name):
     operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
     monkeypatch.setenv(name, "x")
     p = providers.build("mine", tier="strong", where=tmp_path)
     assert p.refuses() == (
-        name + " is set, and a step on a connector reads no model or effort"
-        " from the environment: map them per tier under models: in the"
-        " operator's connectors file (" + str(connectors.file_named()) + ")")
+        name + " is set in the shell, and a step on a connector reads no"
+        " model or effort from the environment: unset it; a model per tier is"
+        " mapped under models: in the operator's connectors file ("
+        + str(connectors.file_named()) + ")")
+
+
+@pytest.mark.parametrize("name", ["MODEL", "EFFORT"])
+def test_a_bare_model_or_effort_name_is_a_notice_never_a_refusal(
+        tmp_path, monkeypatch, name):
+    """other tools set MODEL or EFFORT (a CI job, a shell profile): it is
+    no refusal of every connector run, only said once."""
+    operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
+    monkeypatch.setenv(name, "x")
+    p = providers.build("mine", tier="strong", where=tmp_path)
+    assert p.refuses() == ""
+    assert connectors.env_notice() == (
+        name + " is set in the shell; a step on a connector does not read it")
+
+
+def test_a_per_tier_name_from_the_place_s_env_file_says_so(tmp_path,
+                                                          monkeypatch):
+    from agentweft.runner import settings
+    operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
+    monkeypatch.setenv("MODEL_HIGH", "x")
+    monkeypatch.setitem(settings.DOTENV, "MODEL_HIGH", "/p/.env")
+    p = providers.build("mine", tier="strong", where=tmp_path)
+    assert p.refuses().startswith("MODEL_HIGH is set in /p/.env, and a step")
 
 
 def test_every_such_name_set_is_said_once(tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"mine": MINE}})
     monkeypatch.setenv("MODEL", "x")
     monkeypatch.setenv("EFFORT_MID", "y")
+    monkeypatch.setenv("MODEL_LOW", "y")
     p = providers.build("mine", tier="strong", where=tmp_path)
-    assert p.refuses().startswith("EFFORT_MID, MODEL are set, and")
+    assert p.refuses().startswith("EFFORT_MID, MODEL_LOW are set in the"
+                                  " shell, and")
 
 
 @pytest.mark.parametrize("blank", ["", "  "])

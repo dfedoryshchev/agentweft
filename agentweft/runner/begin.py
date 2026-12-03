@@ -11,6 +11,7 @@ from agentweft.flow.spec import REVIEWER, lead_of, off_lead, step_id
 from agentweft.guardrails import (baseline, briefing, factsguard, redorder,
                                   sacrifice, signoff, skips, snapshot)
 from agentweft.orchestrate import decisions, park, project
+from agentweft.providers import connectors
 
 from .handoff import EMPTY, Handoff
 from . import investigate
@@ -657,6 +658,9 @@ def begin(unrecorded):
                                                   per))
         print("selection (runs/" + run_id + "/" + selection.FILE + "):")
         print("\n".join(selection.lines(table)))
+    noticed = connectors.env_notice() if selection.selects(table) else ""
+    if noticed:
+        print(noticed)
     chain.wrote(folder)
     if found:
         record = found.carried(folder, run_id, order, shape,

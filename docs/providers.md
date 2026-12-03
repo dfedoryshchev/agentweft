@@ -658,10 +658,13 @@ a step on a connector reads its tier from the connector's `models` ladder
 `tiers:` and a run's `--tier-for` ask the four words, a run's `--model-for`
 with `high`, `mid` or `low` reads its `strong`, `standard` or `light`, and a
 tier the ladder does not mark is refused, the connectors file named. it reads no model or effort from
-the environment: with `MODEL`, `EFFORT`, or one of them per tier
-(`MODEL_STRONG`, `EFFORT_HIGH`, ...) set, the step is refused before it
-starts, every such name listed, so a value meant for it is never dropped
-without a word.
+the environment: with one of `MODEL` or `EFFORT` per tier (`MODEL_STRONG`,
+`EFFORT_HIGH`, ...) set, names only agentweft ever wrote, the step is refused
+before it starts, every such name listed with where it came from (the shell
+or the place's `.env`) and the fix, unset it, so a value meant for it is
+never dropped without a word. a bare `MODEL` or `EFFORT`, which other tools
+set too, is no refusal: the run says once that no step on a connector reads
+it.
 
 a step on no connector (no `select: default`, no `provider: <name>`, no inline
 block whose `provider:` names a connector, and no `AGENTWEFT_PROVIDER` naming

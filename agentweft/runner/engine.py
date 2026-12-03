@@ -64,6 +64,7 @@ def load_env(place="."):
     keep, aside = settings.sorted_out(pairs, whose, place)
     for k, v in keep:
         os.environ[k] = v
+        settings.DOTENV[k] = whose
     settings.PLACE_ENV.update(aside)
 
 
