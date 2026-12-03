@@ -107,8 +107,9 @@ class Order(object):
     """what the run holds: the start snapshot, a red proof or a skip."""
 
     def __init__(self, start, skip="", proof=None, cmd=None,
-                 additions=False):
+                 additions=False, own=()):
         self.start = start
+        self.own = set(own)
         self.skip = skip
         self.proof = proof
         self.cmd = cmd
@@ -118,7 +119,9 @@ class Order(object):
         self.watching = {}
 
     def before(self, step, writes):
-        """why `step` may not start, or "" when it may."""
+        """why `step` may not start, or "" when it may. a step of `own`
+        (`spec.own_steps`) starts with no proof held: its own red-first gate
+        shows the red after it, and that result is the proof."""
         if self.skip or writes != "product":
             return ""
         if self.start is None or not self.start.hashed:
@@ -127,6 +130,8 @@ class Order(object):
                     " there: no start snapshot, so no red test can be shown")
         if self.lost:
             return step + " writes product code, and " + self.lost
+        if not self.proof and step in self.own:
+            return ""
         if not self.proof:
             return (step + " writes product code, and the run holds no red"
                     " test yet: no red-test gate with red: true and a command"

@@ -8,9 +8,10 @@ from agentweft.roles import resolver
 
 from .config import asks_for_verdict, declared, fanout_step, verdict, where
 from agentweft import providers
-from agentweft.flow.spec import (RESUME, REVIEWER, brief_on,
+from agentweft.flow.spec import (RED_PROOF, RESUME, REVIEWER, brief_on,
                                  check_project_gates, grant_of, lead_of,
-                                 off_lead, step_id, step_name, steps_named)
+                                 off_lead, own_steps, step_id, step_name,
+                                 steps_named)
 from agentweft.guardrails import (baseline, boundary, briefing, defaults,
                                   fence, gates, redorder, rulings,
                                   shellwrite, snapshot, specfiles, starttests,
@@ -204,7 +205,9 @@ class Run(object):
         self.order = redorder.Order(self.start,
                                     additions=fm.get("spec_files")
                                     == specfiles.ADDITIONS,
-                                    cmd=redorder.test_command(fm))
+                                    cmd=redorder.test_command(fm),
+                                    own=own_steps({RED_PROOF: fm.get(
+                                        RED_PROOF), "steps": fm.steps}))
         self.committer = commits.Committer(commits.NONE, None)
         # what a gate ran and saw, by step, handed to the steps after it
         self.proven = {}

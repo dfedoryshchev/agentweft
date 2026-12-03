@@ -149,6 +149,16 @@ changes anything is sent back once, then the run stops. `--skip-tests "<reason>"
 carries tests already written, committed or not. the rules are in `docs/gates.md`, "no
 product code before a red test".
 
+a flow whose one step writes the test and the change together says so:
+
+    red_proof: own-step
+
+then a `product` step that carries its own `red-first` gate (a command with
+`{test}`) starts with no red proof held, and that gate is the proof: each
+new test runs on the start commit, red without the change and green with
+it. a `product` step without such a gate is refused as the flow loads, and
+`red_proof:` takes no other value.
+
 a test that was red before the run touched anything is not the run's doing,
 and `baseline:` says when the runner finds those out:
 

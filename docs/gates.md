@@ -879,8 +879,12 @@ replay, but its order still holds.
 
 the checker holds the shape: once any step says what it writes, every step
 has to, and every `writes: tests` step needs a red-test gate with `red: true`
-and a command. that gate on the tests step is what gives the run its red
-proof: it ran its command on a test file whose content is not what it was at
+and a command. with `red_proof: own-step` in the flow, a `writes: product`
+step that carries its own `red-first` gate (a command with `{test}`) starts
+with no proof held, and that gate's pass (each new test red on the start
+commit, green with the change) is the proof; a product step without one is
+refused as the flow loads. without the key, that gate on the tests step is
+what gives the run its red proof: it ran its command on a test file whose content is not what it was at
 the start, and the test failed. a test the run started with and left as it
 was counts too, the failing test a bug report ships with, once it is shown
 red at the start and not only now: the tests step names it on its `TEST:`

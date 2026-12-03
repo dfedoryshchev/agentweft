@@ -92,7 +92,10 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retries", "workers
          "efforts", "commits", "worktree", "sacrifice", "retro", "brief",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
-         "connectors", "consults")
+         "connectors", "consults", "red_proof")
+# `red_proof: own-step` lets a product step that carries its own red-first
+# gate start with no red proof held (`own_steps`)
+RED_PROOF, OWN_STEP = "red_proof", "own-step"
 # the runner's own last step (`runner/retro.py`): its role, skill and file
 RETRO = "retro"
 # `retro: conditional` runs it only after a run that had something to look
@@ -590,6 +593,37 @@ def proves_red(step):
     return False
 
 
+def own_gate(step):
+    """whether the step carries a red-first gate whose command takes
+    `{test}`."""
+    return any(isinstance(g, dict) and g.get("gate") == "red-first"
+               and isinstance(g.get("command"), (list, tuple))
+               and "{test}" in g["command"] for g in step.get("gates") or [])
+
+
+def own_steps(raw):
+    """-> the ids of the `writes: product` steps that may start with no red
+    proof held: under `red_proof: own-step`, each that carries its own
+    red-first gate (`own_gate`); none without the key."""
+    if raw.get(RED_PROOF) != OWN_STEP:
+        return set()
+    return set(step_id(s) for s in raw.get("steps") or []
+               if isinstance(s, dict) and (s.get("prompt") or s.get("role"))
+               and s.get("writes") == "product" and own_gate(s))
+
+
+def check_red_proof(raw):
+    if RED_PROOF not in raw:
+        return []
+    if raw[RED_PROOF] != OWN_STEP:
+        return [RED_PROOF + " should be " + OWN_STEP + " or absent"]
+    return [RED_PROOF + ": " + OWN_STEP + " needs a red-first gate with {test}"
+            " in its command on " + step_name(s) + ", which writes product"
+            for s in raw.get("steps") or []
+            if isinstance(s, dict) and (s.get("prompt") or s.get("role"))
+            and s.get("writes") == "product" and not own_gate(s)]
+
+
 def check(raw):
     """-> list of complaints. a typo in flow.yaml used to just do nothing."""
     bad = []
@@ -630,6 +664,7 @@ def check(raw):
         bad.append("spec_files should be one of " + ", ".join(SPEC_FILES))
     if "baseline" in raw and raw["baseline"] not in BASELINE + (True, False):
         bad.append("baseline should be one of " + ", ".join(BASELINE))
+    bad.extend(check_red_proof(raw))
     if "commits" in raw and raw["commits"] not in COMMITS:
         bad.append("commits should be one of " + ", ".join(COMMITS))
     said = raw.get("worktree")
