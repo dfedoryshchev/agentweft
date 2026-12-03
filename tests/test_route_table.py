@@ -215,6 +215,29 @@ def test_every_route_is_json_and_every_refusal_is_typed(
         assert (r.connector is None) == (r.auth == connectors.INHERIT)
 
 
+@pytest.mark.parametrize("case,source,file", CROSS,
+                         ids=["%d-%s-%s" % c for c in CROSS])
+def test_the_table_is_the_route_and_its_refusals_name_the_step(
+        tmp_path, monkeypatch, case, source, file):
+    from agentweft.runner import selection
+
+    said = crossed(dict((s[0], s[1]) for s in SPELLINGS)[case], source, file)
+    placed(tmp_path, monkeypatch, said)
+    fm = flow_of(said)
+    world = routing.world()
+    want_table, want_bad = [], []
+    for sid, a in selection.asks(fm, said.get("chosen"), said.get("efforts"),
+                                 said.get("run"), said.get("per") or {}):
+        r = routing.route(a, world)
+        want_table.append(r.entry())
+        want_bad.extend(sid + ": " + text for _, text in r.refused)
+    table, bad = selection.resolve(fm, said.get("chosen"),
+                                   said.get("efforts"), said.get("run"),
+                                   said.get("per") or {})
+    assert bad == list(dict.fromkeys(want_bad))
+    assert table == want_table
+
+
 def door_of(said):
     """-> (config, tier) a `build` call makes of a spelling, None for one a
     build cannot say: a run's flag, a rule by role or tier, a pinned id, an
@@ -262,3 +285,109 @@ def test_build_is_a_door_onto_the_same_route(tmp_path, monkeypatch, case,
         assert p.own_effort() == r.effort
     if r.connector is not None and not r.refused:
         assert routing.construct(r).opts == p.opts
+
+
+# a run
+
+
+def run_of(tmp_path, monkeypatch, fake_cli, steps, tail, args=(), env=None):
+    """-> (exit code, the --model of each call, the table selection.json
+    holds by step id, None for no file)."""
+    from agentweft.runner import engine
+
+    from test_model_for_role import argv_models
+    from test_trace import a_flow, answer, folders
+
+    for name, value in (env or {}).items():
+        monkeypatch.setenv(name, value)
+    a_flow(tmp_path, monkeypatch, "r", steps, tail=tail, args=list(args))
+    cli_ = fake_cli(*[answer("did it\n") for _ in steps])
+    code = engine.main()
+    runs = folders(tmp_path) if (tmp_path / "runs").exists() else []
+    path = runs[0] / "selection.json" if runs else None
+    table = None
+    if path is not None and path.is_file():
+        table = dict((e["step"], e) for e in json.loads(
+            path.read_text(encoding="utf-8"))["table"])
+    return code, argv_models(cli_.calls), table
+
+
+ON_SUB = "provider:\n  provider: claude-sub\n"
+
+
+def test_an_inline_block_naming_a_connector_serves_its_tier_on_it(
+        tmp_path, monkeypatch, fake_cli):
+    code, models, table = run_of(tmp_path, monkeypatch, fake_cli,
+                                 ["worker\ntier: strong"], ON_SUB)
+    assert (code, models) == (0, [shipped_strong()])
+    assert table["worker.md"]["connector"] == "claude-sub"
+    assert table["worker.md"]["model"] == shipped_strong()
+
+
+def test_an_untiered_inline_block_naming_a_connector_is_recorded_on_it(
+        tmp_path, monkeypatch, fake_cli):
+    code, models, table = run_of(tmp_path, monkeypatch, fake_cli,
+                                 ["worker"], ON_SUB)
+    assert (code, models) == (0, [None])
+    assert table["worker.md"]["connector"] == "claude-sub"
+    assert table["worker.md"]["auth"] == "login"
+
+
+def test_a_tier_on_a_named_built_in_keeps_its_price_as_json(
+        tmp_path, monkeypatch, fake_cli):
+    code, models, table = run_of(tmp_path, monkeypatch, fake_cli,
+                                 ["worker\ntier: strong"],
+                                 "provider: claude-sub\n")
+    assert (code, models) == (0, [shipped_strong()])
+    assert all(isinstance(v, str)
+               for v in table["worker.md"]["price"].values())
+
+
+def test_the_operator_s_environment_provider_is_in_the_table(
+        tmp_path, monkeypatch, fake_cli):
+    code, models, table = run_of(
+        tmp_path, monkeypatch, fake_cli, ["worker\ntier: strong"], "",
+        env={"AGENTWEFT_PROVIDER": "claude-sub"})
+    assert (code, models) == (0, [shipped_strong()])
+    assert (table["worker.md"]["connector"],
+            table["worker.md"]["connector_from"]) == ("claude-sub",
+                                                      "environment")
+
+
+def test_an_unknown_inline_provider_is_refused_before_the_run(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    code, models, table = run_of(tmp_path, monkeypatch, fake_cli, ["worker"],
+                                 "provider:\n  provider: nope\n")
+    assert (code, models) == (1, [])
+    assert "the run's connectors do not hold: worker.md: unknown provider:" \
+        " nope. there is: " in capsys.readouterr().out
+
+
+def test_an_admitted_inline_model_is_shown_with_its_block(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import cli, selection
+
+    from test_trace import CLAUDE, a_flow
+
+    a_flow(tmp_path, monkeypatch, "r", ["worker\ntier: strong"], tail=CLAUDE)
+    monkeypatch.setattr(sys, "argv", ["run.py", "show", "r", "--resolved"])
+    assert cli.cmd_show() == 0
+    assert "worker.md  worker  no connector (inherit): tier strong, model" \
+        " m-small," in capsys.readouterr().out
+    from agentweft.runner.config import config
+
+    entry = selection.resolve(config("r"))[0][0]
+    assert (entry["model"], entry["model_from"]) == ("m-small", "block")
+
+
+@pytest.mark.parametrize("tier", ["strong", "standard"])
+def test_an_inline_model_under_a_step_tier_resolves_and_builds(tier):
+    from agentweft import providers
+    from agentweft.runner import selection
+
+    block = {"provider": "cli", "command": "claude", "model": "opus"}
+    fm = spec.load({"name": "p", "provider": block,
+                    "steps": [{"role": "worker", "prompt": "x",
+                               "tier": tier}]})
+    assert selection.resolve(fm)[1] == []
+    assert providers.build(block, tier=tier).asks_for() == "opus"

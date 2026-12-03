@@ -576,14 +576,6 @@ def inline_refused(config):
     return ""
 
 
-def unserved(tier, block, source=None):
-    """-> whether a step on no connector asking `tier` is left with no model.
-    a model its inline block names answers a tier the step or the flow asked;
-    a tier the run asked (`source` "run") drops that model, as the run does."""
-    model = (block or {}).get("model") if source != "run" else None
-    return tier in schema.TIERS and not model
-
-
 def shipped(name):
     """-> {tier: entry} the shipped tier table maps for a built-in connector,
     {} for any other. raises ValueError when the table cannot be read."""
