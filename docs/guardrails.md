@@ -942,8 +942,9 @@ the journal or a refusal in `tool-denials.jsonl` accounts for, and a moved
 path left over is put back as the fence first read it, its line saying the
 hook kept no copy, and the head of the edits says how many and which. a
 call left over at a path the fence lists no change at is said on the head
-too. when the tool calls cannot be read (no transcript), the head says a
-write the hook never saw would read as another writer's. a
+too. when the tool calls cannot be read (no transcript, or a denials file
+that cannot be read), the head says a write the hook never saw would read
+as another writer's, and the fence holds the rest as it would. a
 journal that cannot be read (no opening line, a line that is not json, a
 copy whose sha does not match) puts back every change the fence held. the
 journal costs by the retro's edits, not by the place: over 256 MiB, or when

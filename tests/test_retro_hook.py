@@ -453,6 +453,38 @@ def test_the_cli_reads_the_retro_s_edit_calls_off_its_transcript(
     assert p.edit_calls(set()) is None
 
 
+def test_a_denials_file_that_cannot_be_read_reads_no_calls(tmp_path,
+                                                           monkeypatch):
+    from types import SimpleNamespace
+
+    from agentweft.runner import retro, trace
+
+    def refusals(folder, sessions):
+        raise PermissionError("locked")
+    monkeypatch.setattr(shellwrite, "refusals", refusals)
+    used = SimpleNamespace(edit_calls=lambda s: [("Write", "README.md")],
+                           denials=str(tmp_path / shellwrite.FILE))
+    assert retro.calls_of(used, trace.Attempt(), tmp_path) == (None, None)
+
+
+def test_the_fence_holds_when_the_retro_s_refusals_cannot_be_read(
+        tmp_path, monkeypatch):
+    from agentweft.guardrails import retrofence
+    from test_retro_fence_shapes import gates, shipped
+
+    real = shellwrite.refusals
+
+    def refusals(folder, sessions):
+        if sys._getframe(1).f_code.co_name == "calls_of":
+            raise PermissionError("locked")
+        return real(folder, sessions)
+    monkeypatch.setattr(shellwrite, "refusals", refusals)
+    out, _ = shipped(tmp_path, monkeypatch, {"README.md": "# r" + NL},
+                     {"README.md": "# r, said" + NL, "app2.py": "x = 1" + NL})
+    assert gates(out)["app2.py"] == ("product", "restored")
+    assert retrofence.CALLS_UNREAD in out.note
+
+
 def test_the_skips_are_the_platform_s_fixed_lines():
     assert len(POSIX_ONLY) == 4 and len(WINDOWS_ONLY) == 4
     assert SKIPPED == (POSIX_ONLY if WINDOWS else WINDOWS_ONLY)

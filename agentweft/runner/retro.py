@@ -1013,17 +1013,12 @@ def calls_of(used, tried, place):
     """-> (the paths below the place the retro's Write, Edit, MultiEdit and
     NotebookEdit calls named, read off its provider's own tool calls; the
     ones of them its hook refused, from the run's denials file). (None,
-    None) when the provider read no tool calls."""
+    None) when the provider read no tool calls, or they or the denials
+    file could not be read."""
     from agentweft.guardrails import shellwrite
 
     read = getattr(used, "edit_calls", None)
     sessions = trace.sessions([tried])
-    try:
-        found = read(sessions) if read is not None else None
-    except Exception:
-        found = None
-    if found is None:
-        return None, None
 
     def below(path):
         if not isinstance(path, str) or not path:
@@ -1031,13 +1026,19 @@ def calls_of(used, tried, place):
         _, rel = shellwrite.within(shellwrite.as_written(path, str(place)),
                                    [str(place)])
         return rel or None
-    called = [r for r in (below(p) for _, p in found) if r]
-    where = getattr(used, "denials", None)
-    lines = shellwrite.refusals(Path(where).parent, sessions or {None}) \
-        if where else []
-    denied = [r for r in (below(d.get("path") or d.get("refused"))
-                          for d in lines if d.get("tool") in shellwrite.EDITORS)
-              if r]
+    try:
+        found = read(sessions) if read is not None else None
+        if found is None:
+            return None, None
+        called = [r for r in (below(p) for _, p in found) if r]
+        where = getattr(used, "denials", None)
+        lines = shellwrite.refusals(Path(where).parent, sessions or {None}) \
+            if where else []
+        denied = [r for r in (below(d.get("path") or d.get("refused"))
+                              for d in lines
+                              if d.get("tool") in shellwrite.EDITORS) if r]
+    except Exception:
+        return None, None
     return called, denied
 
 
