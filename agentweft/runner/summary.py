@@ -2400,10 +2400,15 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.append(line + ("" if line.endswith((".", "!", "?")) else "."))
     if dug.get("CAUSE"):
         out.append(cause(dug["CAUSE"][0]))
+    from agentweft.guardrails.gates.base import OBSERVED
+
     gates = [g for p in every for g in p["gates"]]
-    unrun = sum(1 for g in gates if g.get("skipped"))
+    seen = sum(1 for g in gates if g.get("skipped")
+               and (g.get("detail") or "").startswith(OBSERVED))
+    unrun = sum(1 for g in gates if g.get("skipped")) - seen
     passed = sum(1 for g in gates if g["ok"] and not g.get("skipped"))
     checks = (str(passed) + " of " + str(len(gates)) + " gates passed"
+              + (", " + str(seen) + " observed" if seen else "")
               + (", " + str(unrun) + " skipped" if unrun else "")
               if gates else "")
     made = (stopped or {}).get("checked") or []

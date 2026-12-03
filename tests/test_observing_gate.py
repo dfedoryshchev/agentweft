@@ -113,6 +113,16 @@ def test_an_observing_gate_that_fails_is_on_the_head_and_the_run_ends_done(
         "regex: ")
 
 
+def test_the_checks_line_counts_an_observed_fail_apart_from_a_skip(
+        tmp_path, monkeypatch):
+    """the run ran the gate and it failed, observing: the head's checks
+    line says observed, never skipped, which is the operator's word."""
+    _, _, head, _ = run_flow(tmp_path, monkeypatch, True)
+    [suite] = [l for l in head if l.startswith("suite: ")]
+    assert "1 observed" in suite, suite
+    assert "skipped" not in suite.partition("; red first")[0], suite
+
+
 def test_the_same_gate_not_observing_sends_the_step_back(tmp_path,
                                                          monkeypatch):
     asked, code, head, lines = run_flow(tmp_path, monkeypatch, None)
