@@ -1732,6 +1732,10 @@ def left_undone(stopped, needs, changes):
     if stopped["cause"] == stops.NO_CHANGE:
         return ("not done: nothing, by decision; " + at + " found nothing to"
                 " change, and the run ends on that")
+    if stopped["cause"] == stops.NONE_AGAIN:
+        return ("not done: the work the operator's answer asked for; " + at
+                + " found nothing to change after it, and the run stops for"
+                " the operator")
     left = park.left_of(needs)
     out = "not done: the run stopped at " + at
     if left is not None and at not in left \

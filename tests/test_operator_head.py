@@ -79,7 +79,7 @@ def test_an_older_record_headed_needs_you_still_resumes(tmp_path, monkeypatch,
     monkeypatch.setattr(sys, "argv", [
         "run.py", "fix-with-test", "--force", "--flows", str(fl.FLOWS),
         "--resume", folder.name, "--answer",
-        "close it: add already adds on this code"])
+        "close: the request already holds, add already adds on this code"])
     assert engine.main() == stops.EXIT_OK
     [second] = [p for p in (tmp_path / "runs").iterdir() if p.is_dir()
                 and p != folder]

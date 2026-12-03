@@ -5,7 +5,10 @@ a step held to a red test that shows none failing, names no test, changed
 nothing, and runs under a ruling this run was given with --answer that is no
 `override:`, or under the lead's decision of the question it parked on, ends
 the run `done: no change` with that ruling cited: the request was answered
-and there is nothing to build. no send-back is spent on it. without
+and there is nothing to build. no send-back is spent on it. an answer to the
+question a step asked because it could not make a test fail ends it so only
+when it is the close option; any other such answer followed by none again
+is a stop of its own, never a done and never a second question. without
 such a ruling, with an `override:`, with a test named or a file changed, the
 red-test gate judges the answer as it always has.
 
@@ -13,6 +16,8 @@ the flows are the shipped ones, on fake answers and a real git place.
 """
 import json
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.orchestrate import decisions
@@ -99,23 +104,144 @@ def test_a_request_ruling_and_no_test_ends_with_no_change(tmp_path,
     assert (place / "calc.py").read_bytes() == before["calc.py"]
 
 
-def test_an_answer_the_step_makes_its_call_on_ends_with_no_change(
-        tmp_path, monkeypatch):
+AGAIN = handoff(NOTHING, "QUESTION: none (already asked at decisions.md:3 and"
+                " ruled on)" + NL + "RECOMMEND: none" + NL + "SIZE: none" + NL)
+BUILD = ("the request does not hold yet; write a red test for add(1, 2) =="
+         " -1")
+
+
+def none_again(tmp_path, monkeypatch, answer, said=None):
     bug_place(tmp_path)
-    place = tmp_path / "project"
     first = first_leg(tmp_path, monkeypatch, ASKS)
     assert outcome(first) == "needs the operator: ruling"
-    again = handoff(NOTHING, "QUESTION: none (already asked at decisions.md:3"
-                    " and ruled on)" + NL + "RECOMMEND: none" + NL
-                    + "SIZE: none" + NL)
-    asked, code, folder = carried(
-        tmp_path, monkeypatch, first, "No one is available to answer. Make"
-        " the call yourself and say which calls you made.", [again])
+    return carried(tmp_path, monkeypatch, first, answer,
+                   [said or handoff(NOTHING)])
+
+
+def test_an_answer_the_step_makes_its_call_on_stops_when_it_says_none_again(
+        tmp_path, monkeypatch):
+    asked, code, folder = none_again(
+        tmp_path, monkeypatch, "No one is available to answer. Make the call"
+        " yourself and say which calls you made.", AGAIN)
     assert asked.count("worker.md") == 1
+    assert outcome(folder) == stops.outcome(stops.NONE_AGAIN), \
+        (folder / "why.md").read_text(encoding="utf-8")
+    assert code == stops.EXIT_STOP
+
+
+def test_a_plain_answer_then_none_again_stops_with_its_own_cause(
+        tmp_path, monkeypatch):
+    """the operator answers the no-red question with neither the close
+    option nor an `override:`, and the step says none again: no `done: no
+    change` nobody decided, no second question; a stop of its own, the head
+    saying the answer and the step's reason first."""
+    asked, code, folder = none_again(tmp_path, monkeypatch, BUILD)
+    assert asked.count("worker.md") == 1
+    assert outcome(folder) == stops.outcome(stops.NONE_AGAIN)
+    assert code == stops.EXIT_STOP
+    line = end(tmp_path)
+    assert line.cause == stops.NONE_AGAIN
+    assert BUILD in line.why
+    head = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
+    assert stops.outcome(stops.NONE_AGAIN) in head
+    assert head.index(BUILD) < head.index("add(1, 2) gives 3 on this code")
+
+
+def test_none_again_keeps_the_same_question_open_and_names_both_answers(
+        tmp_path, monkeypatch):
+    """no second question is asked: the one left open is the step's own
+    no-red question, and the carry-on lines are the two answers that settle
+    it, never a bare resume that can only stop again."""
+    bug_place(tmp_path)
+    first = first_leg(tmp_path, monkeypatch, ASKS)
+    open_before = (first / "question.md").read_text(encoding="utf-8")
+    _, _, folder = carried(tmp_path, monkeypatch, first, BUILD,
+                           [handoff(NOTHING)])
+    assert (folder / "question.md").read_text(encoding="utf-8") \
+        == open_before
+    told = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert '--answer "' + ruling.CLOSE + '"' in told
+    assert '--answer "override: ' in told
+    carry = told[told.index("to carry on"):].split(NL)[1:3]
+    assert all("--answer" in line for line in carry), carry
+
+
+def test_after_none_again_the_close_option_ends_the_run_with_no_change(
+        tmp_path, monkeypatch):
+    _, _, folder = none_again(tmp_path, monkeypatch, BUILD)
+    asked, code, folder = carried(tmp_path, monkeypatch, folder,
+                                  ruling.CLOSE, [handoff(NOTHING)])
     assert outcome(folder) == stops.outcome(stops.NO_CHANGE), \
         (folder / "why.md").read_text(encoding="utf-8")
-    [ruled] = decisions.read(place)
+    assert code == stops.EXIT_OK
+
+
+def test_after_none_again_an_override_reaches_the_red_test_gate(
+        tmp_path, monkeypatch):
+    _, _, folder = none_again(tmp_path, monkeypatch, BUILD)
+    asked, code, folder = carried(
+        tmp_path, monkeypatch, folder, "override: the report holds; make the"
+        " test fail on it", [handoff(NOTHING)])
+    assert outcome(folder) == stops.outcome(stops.GATE)
+    assert "FAIL red-test" in gates(folder)
+
+
+def test_after_none_again_a_bare_resume_spends_no_call(tmp_path, monkeypatch,
+                                                      capsys):
+    _, _, folder = none_again(tmp_path, monkeypatch, BUILD)
+    capsys.readouterr()
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [handoff(NOTHING)]}),
+                        lambda s, n: None, "--resume", folder.name, "--force")
+    assert "worker.md" not in asked
+    assert code == stops.EXIT_STOP
+    said = capsys.readouterr().out
+    assert "waiting for a ruling" in said
+    told = said[said.index("answer it with"):].split(NL)[1:]
+    told = [line for line in told if line.strip()]
+    assert len(told) == 2, told
+    assert told[0].endswith('--answer "' + ruling.CLOSE + '"'), told
+    assert told[1].endswith('--answer "override: <the new rule>"'), told
+    assert "<the ruling>" not in said
+    assert "you decide" not in said
+
+
+def test_after_none_again_a_lead_flow_offers_no_hand_back():
+    """build-feature names a lead, and a hand-back to it would send the same
+    no-red question to it again: the close and override lines only."""
+    from agentweft.flow.spec import lead_of
+    from agentweft.runner import begin
+
+    lead = lead_of(begin.config("build-feature"))
+    assert lead
+    told = begin.answers_to({"cause": stops.NONE_AGAIN, "step": "tester.md"},
+                            "agentweft build-feature --resume r", lead)
+    assert told == [
+        '  agentweft build-feature --resume r --answer "' + ruling.CLOSE + '"',
+        '  agentweft build-feature --resume r --answer "override: <the new'
+        ' rule>"']
+
+
+@pytest.mark.parametrize("answer", [
+    ruling.CLOSE, ruling.CLOSE + ", calc.py:2 already adds"])
+def test_the_operator_s_close_option_ends_the_run_with_no_change(
+        tmp_path, monkeypatch, answer):
+    asked, code, folder = none_again(tmp_path, monkeypatch, answer)
+    assert outcome(folder) == stops.outcome(stops.NO_CHANGE)
+    assert code == stops.EXIT_OK
+    [ruled] = decisions.read(tmp_path / "project")
     assert ruled.at.strftime(stops.STAMP) in end(tmp_path).why
+
+
+def test_the_no_red_question_says_what_an_answer_does(tmp_path, monkeypatch):
+    bug_place(tmp_path)
+    first = first_leg(tmp_path, monkeypatch, ASKS)
+    asked = (first / "question.md").read_text(encoding="utf-8")
+    assert "the run ends with no change only by `" + ruling.CLOSE + "`, word" \
+        " for word, the flow's lead's or the operator's" in asked
+    assert "anything else that is no `override:` is told to worker.md, and" \
+        " if it says none again the run stops for the operator" in asked
+    assert "ends it so too" not in asked
 
 
 def test_an_override_never_ends_a_run_with_no_change(tmp_path, monkeypatch):
@@ -214,7 +340,7 @@ NONE_SAID = ("FAILS: none - the report already sorts" + NL
 ASKED_LEAD = handoff(NONE_SAID, "QUESTION: report.py:2 already sorts the"
                      " names. should the run close as already done?" + NL
                      + "RECOMMEND: close the run as already done" + NL)
-CLOSE = ("DECIDED: close the run as already done" + NL
+CLOSE = ("DECIDED: close: the request already holds" + NL
          + "why: report.py:2 already sorts, so there is nothing to build" + NL)
 
 
@@ -238,7 +364,7 @@ def test_a_lead_decision_that_nothing_is_to_change_ends_with_no_change(
     line = end(tmp_path)
     assert line.cause == stops.NO_CHANGE
     [ruled] = decisions.read(tmp_path / "project")
-    assert "close the run as already done" in ruled.decided
+    assert "close: the request already holds" in ruled.decided
     assert ruled.at.strftime(stops.STAMP) in line.why
     told = (folder / "handoff.md").read_text(encoding="utf-8")
     assert "done: no change" in told

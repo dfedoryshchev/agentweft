@@ -79,7 +79,12 @@ def carried(name, run, fm):
 def answers_to(ended, again, leads):
     """-> the lines naming each answer that decides the park `ended` (a
     leg's record of its stop), `again` the command that carries it on: a
-    hand-back among them only when the flow names a lead to take it."""
+    hand-back among them only when the flow names a lead to take it. after
+    none again only the close option and an override settle it: another
+    answer, a hand-back too, goes to the same step and stops again."""
+    if ended.get("cause") == stops.NONE_AGAIN:
+        return ["  " + again + said for said in
+                (' --answer "' + ruling.CLOSE + '"', park.OVERRIDE)]
     if ended.get("cause") == stops.CONFLICT:
         out = [park.OVERRIDE, park.REQUEST]
     elif ruling.held_edits(ended):

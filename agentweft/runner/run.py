@@ -1548,7 +1548,7 @@ class Run(object):
                 return ruling.ASKED, question
             ended = self.ruled_no_change(step, out.output)
             if ended:
-                return ruling.NO_CHANGE, ended
+                return ended
             claim = ruling.no_change_claim(step, out.output, self.workdir) \
                 if self.unchanged() and not self.overridden() else None
             if claim:
@@ -1581,13 +1581,19 @@ class Run(object):
                    == ruling.OVERRIDE for d in self.given())
 
     def ruled_no_change(self, step, output):
-        """-> why the run ends with no change, or None: `step`, held to a
+        """-> (ruling.NO_CHANGE, why the run ends with no change), (
+        ruling.NONE_AGAIN, why it stops, the no-red question it keeps open
+        for the next answer) or None: `step`, held to a
         red test, says on its `TEST:` line that it wrote none and names no
         failure, and neither it nor any step
         before it in this leg changed a file of the place, after an answer
         given with --answer to this run, or a leg before it, that is no
-        `override:`, or after the flow's lead decided the question `step`
-        parked on when it could not make a test fail (`ruling.lead_closed`).
+        `override:`, or after the flow's lead closed the question `step`
+        parked on when it could not make a test fail with the close option
+        (`ruling.lead_closed`); a decision to go on closes nothing. the
+        operator's answer to that question closes it only as the close
+        option too; any other is NONE_AGAIN, a stop, never a done nobody
+        decided and never the same question asked twice.
         the lead's ASSUMED item that answered that question on the line it
         cites does not: that match reads the cite, never whether the item
         says the request already holds. the request was answered, the spec holds or the code already does the
@@ -1605,13 +1611,25 @@ class Run(object):
         closed = [d for d in kept.read() if rulings.digest(d) in led
                   and ruling.lead_closed(d, step)]
         if closed:
-            return (step + " wrote no failing test and changed nothing, under"
-                    " the lead's decision of " + summary.stamp(closed[-1]))
+            return ruling.NO_CHANGE, (
+                step + " wrote no failing test and changed nothing, under the"
+                " lead's decision of " + summary.stamp(closed[-1]))
         answers = self.given()
         if not answers:
             return None
-        return (step + " wrote no failing test and changed nothing, under"
-                " the ruling of " + summary.stamp(answers[-1]))
+        to_red = [(d, ruling.no_red_answer(d, step)) for d in answers]
+        to_red = [(d, a) for d, a in to_red if a is not None]
+        if to_red:
+            d, answer = to_red[-1]
+            if ruling.close_pick(step, "NEEDS: " + step + ruling.NO_RED)(
+                    answer)[0] != ruling.CLOSE:
+                return (ruling.NONE_AGAIN,
+                        ruling.none_again(step, answer, output),
+                        ruling.no_red_asked(d))
+            answers = [d]
+        return ruling.NO_CHANGE, (
+            step + " wrote no failing test and changed nothing, under the"
+            " ruling of " + summary.stamp(answers[-1]))
 
     def suite_of(self, step):
         """-> what `step`'s gates that run the whole suite said of the place

@@ -64,6 +64,10 @@ OFF_TASK = "off task"
 # a lead's decision of this run: there is nothing to build, and the run ends
 # on it as done
 NO_CHANGE = "no change"
+# a step held to a red test said none again after the operator answered its
+# question with neither the close option nor an `override:`: a "done" there
+# would be a success nobody decided, and asking again would ask one risk twice
+NONE_AGAIN = "none after the answer"
 # the provider answered a step without the model running (0 turns, 0 output
 # tokens: a prompt hook or a policy in the operator's own settings refused
 # it). nothing in the run is wrong, and going again gets the same block
@@ -71,7 +75,7 @@ BLOCKED = "provider blocked"
 
 CAUSES = (GATE, REFUSED, PARKED, OUTAGE, BUDGET, EXCEPTION, INTERRUPT,
           NO_ANSWER, DECLINED, CONFLICT, OVERLAP, MOVED, UNCHECKED, OFF_TASK,
-          NO_CHANGE, BLOCKED)
+          NO_CHANGE, NONE_AGAIN, BLOCKED)
 
 # the run waits for someone on these: a person for a park or a cap, the
 # provider's limit for an outage
@@ -101,6 +105,7 @@ OUTCOME = {GATE: "stopped: gate failed",
            UNCHECKED: "stopped: merge unchecked",
            OFF_TASK: "stopped: off task",
            NO_CHANGE: "done: no change",
+           NONE_AGAIN: "stopped: nothing to change after the answer",
            BLOCKED: "stopped: provider blocked"}
 OUTCOMES = (DONE, PART) + tuple(sorted(set(OUTCOME.values())))
 # what an older record's head and manifest say for the same causes, still
@@ -133,7 +138,7 @@ def status(cause, step):
     """-> the journal's third column for a stop."""
     if checked(cause) == DECLINED:
         return "refused at " + step
-    if cause in (CONFLICT, MOVED, UNCHECKED, NO_CHANGE):
+    if cause in (CONFLICT, MOVED, UNCHECKED, NO_CHANGE, NONE_AGAIN):
         return "stopped at " + step
     return ("parked at " if cause in WAITING else "failed at ") + step
 

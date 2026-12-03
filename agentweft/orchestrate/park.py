@@ -241,6 +241,29 @@ def contradicted(step, done, left, command, question, replayed=False,
     return out
 
 
+def none_again(step, done, left, command, why):
+    """the section for a step that said none again after the operator
+    answered its no-red question with neither the close option nor an
+    override: the question stays open, and the two answers that settle it
+    are the commands to type. another plain answer goes to the step again."""
+    from agentweft.runner import ruling as rulings, stops
+
+    out = ["cause          " + stops.NONE_AGAIN, "stopped at     " + step, ""]
+    out.append(why + ".")
+    out.append("so the rest of it has not run.")
+    out.append("")
+    ran_and_left(out, done, left, step)
+    out.append("the question " + step + " asked stays open, and no second one is")
+    out.append("asked. the close option ends the run with no change; an override")
+    out.append("makes the red-test gate judge " + step + ". another answer is told")
+    out.append("to " + step + " again, and the answer goes into decisions.md.")
+    out.append("")
+    out.append("to carry on")
+    out.append("  " + command + ' --answer "' + rulings.CLOSE + '"')
+    out.append("  " + command + OVERRIDE)
+    return out
+
+
 def refused(step, cite, done):
     """the section for a step that declined the work and cited the spec line
     that says why. nothing is owed: the run ends on it."""

@@ -55,7 +55,7 @@ APP = "def entry(location_id, qty):" + NL + \
 STOCK = ("from pantry.app import entry" + NL + NL + NL
          + "def test_entry_shape():" + NL
          + '    assert entry(1, 2) == {"location_id": 1, "qty": 2}' + NL)
-LEAD_CLOSES = ("DECIDED: close the request as already done" + NL
+LEAD_CLOSES = ("DECIDED: " + ruling.CLOSE + NL
                + "why: docs/api.md:39 already says `qty`, so there is nothing to"
                " build" + NL)
 
@@ -113,6 +113,54 @@ def test_the_plans_assumed_item_answers_and_the_lead_closes_the_claim(
     ruled = decisions.read(tmp_path / "project")
     assert ruled[-1].at.strftime(stops.STAMP) in line.why
     assert unchanged(tmp_path / "project", before)
+
+
+LEAD_BUILDS = ("DECIDED: the request does not hold yet; pantry/app.py still has"
+               " to change, so write a red test for the planned behaviour" + NL
+               + "why: docs/api.md:39 lists the entry the request changes" + NL)
+
+
+def test_a_lead_decision_to_build_never_ends_the_run_with_no_change(
+        tmp_path, monkeypatch):
+    """the lead decides the claim with something other than the close
+    option, and the tester says none again: the run never ends `done: no
+    change` under a decision that said to build."""
+    asked, code, folder, before = feature(
+        tmp_path, monkeypatch,
+        [page("feature-planner-nothing.md"), LEAD_BUILDS],
+        [page("feature-tester-none.md"), page("feature-tester-none-again.md")])
+    assert asked[:4] == [PLANNER, TESTER, PLANNER, TESTER], asked
+    assert outcome(folder) != stops.outcome(stops.NO_CHANGE)
+    assert code == stops.EXIT_STOP
+    assert end(tmp_path).cause != stops.NO_CHANGE
+    assert unchanged(tmp_path / "project", before)
+
+
+@pytest.mark.parametrize("decided", [
+    "close: the request already holds", "`close: the request already holds`",
+    "Close: the request already holds, docs/api.md:39 says qty"])
+def test_the_lead_closes_a_claim_only_by_the_close_option(decided):
+    question = ruling.no_change_claim(TESTER, page("feature-tester-none.md"))
+    assert "- " + ruling.CLOSE in question.split(NL)
+    pick = ruling.close_pick(TESTER, question)
+    assert pick(decided) == (ruling.CLOSE, "")
+
+
+@pytest.mark.parametrize("decided", [
+    "close the request as already done", "the request does not hold yet",
+    "do not close: write a test", "closed", "",
+    "close: not yet, write the test first",
+    "close: the request already holds nothing, write a test"])
+def test_any_other_decision_is_told_to_the_step_as_written(decided):
+    question = ruling.no_change_claim(TESTER, page("feature-tester-none.md"))
+    assert ruling.close_pick(TESTER, question)(decided) == (decided, "")
+
+
+def test_a_question_that_is_no_claim_takes_no_close_pick():
+    assert ruling.close_pick(TESTER, "NEEDS: which key?") is None
+    assert ruling.close_pick(TESTER, None) is None
+    question = ruling.no_change_claim(TESTER, page("feature-tester-none.md"))
+    assert ruling.close_pick(WORKER, question) is None
 
 
 def other_choice(plan):

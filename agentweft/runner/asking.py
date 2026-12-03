@@ -17,13 +17,14 @@ from .handoff import parse as parse_handoff
 
 
 def to_lead(run, step, question, given, where, folder=None, pick=None,
-            output=None):
+            output=None, risk=None):
     """-> (the lead's Handoff or None, the end of `step`'s next prompt when
     the lead decided or "", the question as the operator gets it when it
     did not). a flow with no lead, and the lead's own question, go to the
     operator as they were asked. `pick` reads the decision as one of fixed
     options, -> (the option, "") or (None, why it is none), before anything
-    is recorded.
+    is recorded. the start-test reads below run when `risk`, by default
+    only with no `pick`.
 
     the question and the lead's decision are read by the reader the lead's
     own question goes through (`risk_of`): a question that names a test the
@@ -41,7 +42,9 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     head = getattr(run, "lead", None)
     if head is None or head == step:
         return None, "", question
-    if pick is None:
+    if risk is None:
+        risk = pick is None
+    if risk:
         held, record = needs_risk(run, step, question, output)
         if held:
             run.lead_held = record
@@ -71,7 +74,7 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     if wrong:
         out.meta["passed"] = wrong
         return out, "", lead.passed(question, wrong)
-    if pick is None:
+    if risk:
         held, record = decided_risk(run, step, question, decided, why)
         if held:
             run.lead_held = record

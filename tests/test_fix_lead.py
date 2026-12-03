@@ -36,7 +36,7 @@ NOTHING_TO_TEST = ("the code already does it, so no test was written." + NL
                    + "HANDOFF" + NL + "DID:" + NL
                    + "- wrote no test: the code already does the ask" + NL
                    + "QUESTION: none" + NL + "END HANDOFF" + NL)
-CLOSE = ("DECIDED: close the report as not seen on this code" + NL
+CLOSE = ("DECIDED: close: the request already holds" + NL
          + "why: calc.py:2 returns a + b, so add(1, 2) is 3 as the report"
          " wants" + NL)
 ESCALATE = "ESCALATE: the report may name another input only its writer knows" + NL
@@ -131,7 +131,7 @@ def test_the_lead_decides_a_no_red_question_and_the_run_ends_in_one_leg(
     assert not (folder / "question.md").exists()
     assert (LEAD, "decided") in steps_of(folder)
     told = sent[2]
-    assert "close the report as not seen on this code" in told
+    assert "DECIDED: close: the request already holds" in told
 
 
 def test_the_lead_is_handed_the_request_and_where_the_spec_is(tmp_path,

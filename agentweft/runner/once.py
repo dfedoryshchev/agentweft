@@ -236,12 +236,17 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if said and said[0] == ruling.NO_CHANGE:
             note("no change", said[1], stops.NO_CHANGE, output=out.output)
             return out.output, run.budget, ""
+        if said and said[0] == ruling.NONE_AGAIN:
+            note("stopped", said[1], stops.NONE_AGAIN, output=out.output)
+            return (out.output, run.budget, "stopped at " + step + ": "
+                    + said[1])
         if said:
             mine = run.taken()
             head, decided, question = to_lead(
                 run, step, said[1], given, "a run of " + flow,
                 folder=Path(trail) if trail is not None else None,
-                output=out.output)
+                output=out.output, pick=ruling.close_pick(step, said[1]),
+                risk=True)
             theirs = run.taken()
             run.attempts = mine
             off = head.meta.get("off") if head is not None else ""

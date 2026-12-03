@@ -112,6 +112,11 @@ list:
   contradicts, and the quote was at that line as the run found it (below),
   or a test the run started with went red after a product step (below).
   nothing broke; the run waits for someone to say which one holds.
+- `none after the answer` - a step held to a red test asked because it
+  could not make one fail, the operator answered with neither `close: the
+  request already holds` nor an `override:`, and the step said none again
+  (`docs/gates.md`, red-test). the why opens with the operator's answer and
+  the step's `FAILS:` / `TEST:` words; nothing is asked a second time.
 - `overlap` - a task of a fanned-out step wrote a file it did not name under
   `FILES:`, two tasks wrote the same file, or a file changed while two tasks
   ran side by side and one did not name it (`docs/flows.md`). the why names
@@ -206,6 +211,7 @@ written before that, headed `needs you`, with a `## needs you` section and
 | `merge unchecked` | `stopped: merge unchecked` |
 | `off task` | `stopped: off task` |
 | `no change` | `done: no change` |
+| `none after the answer` | `stopped: nothing to change after the answer` |
 | `provider blocked` | `stopped: provider blocked` |
 
 the map is `OUTCOME` in `agentweft/runner/stops.py`, with no default: a cause
@@ -1490,7 +1496,8 @@ refusal that cites nothing, or a line that is not there, is read as a question
 and parks for a ruling instead. the runner refusing to START a step is a
 different thing, the `refused` cause, and that is a stop. a step held to a
 red test that wrote none and changed nothing, after your `request:`, a plain
-answer to its question or the flow's lead deciding it, ends `stopped at
+answer to its question or the flow's lead picking `close: the request already
+holds`, ends `stopped at
 <step>`, cause `no change`, outcome `done: no change`, exit 0, with that
 ruling or decision as the reason (`docs/gates.md`, red-test).
 

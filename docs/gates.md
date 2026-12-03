@@ -610,12 +610,19 @@ each gate keeps its own demand over the one reading:
   question. one that asks nothing, says `TEST: none` and changed no file
   of the place, with no step before it in the leg changing one either,
   after an answer this run was given with `--answer` that is no
-  `override:` (a `request:`, or a plain answer to its question), or after
-  the flow's lead decided the question the step parked on here (read from
-  the runner's own wording of it in the lead's entry), ends the run
-  `stopped at <step>`, cause `no change`, outcome `done: no change`, exit
-  0, in the leg it is in, with that ruling or decision as the reason: the
-  request was answered and there is nothing to build. a plan's ASSUMED
+  `override:` (a `request:` to a conflict), or after the flow's lead or
+  the operator closed the question the step parked on here (the question
+  offers `close: the request already holds`, and only a line opening on
+  those words, a why after them allowed, is that option; any other answer
+  is told to the step, which goes on with it; the question says so), ends
+  the run `stopped at <step>`, cause `no change`, outcome `done: no
+  change`, exit 0, in the leg it is in, with that ruling or decision as the
+  reason: the request was answered and there is nothing to build. when the
+  operator answered that question with anything else that is no
+  `override:` and the step says none again, the run stops instead: cause
+  `none after the answer`, outcome `stopped: nothing to change after the
+  answer`, exit 2, the head saying the operator's answer and the step's
+  `FAILS:` / `TEST:` words first. nothing is asked a second time. a plan's ASSUMED
   item that answered the question on the line it cites is no such
   decision: the match reads the cite, never whether the item says the
   request already holds. with none of those,
@@ -623,7 +630,7 @@ each gate keeps its own demand over the one reading:
   test for this gate to run: it is put as its own HANDOFF question (with
   what it cites, if anything) or, when it asks none, as "does the request
   already hold?" with its `FAILS:` words, to the flow's lead first, whose
-  decision then ends the run as above once the step says none again, and
+  close then ends the run as above once the step says none again, and
   to the operator in a flow with no lead, in one leg. an `override:` never
   ends a run this way and takes no claim (the gate judges the step), an
   entry there when the run started is not its answer, and a step that

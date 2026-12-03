@@ -356,7 +356,12 @@ def go(leg):
         record.save(run.budget)
         remember(flow, run, run_id, stops.status(cause, at))
         done = [(name, secs) for name, secs, _ in timings]
-        if question:
+        if cause == stops.NONE_AGAIN:
+            needs = park.none_again(at, done,
+                                    resume.remaining(steps(flow), at),
+                                    resume_command(flow, run_id, run.caps),
+                                    why)
+        elif question:
             conflict = cause == stops.CONFLICT
             did = run.start.product_changed() \
                 if run.start is not None and worked is None \
@@ -693,6 +698,10 @@ def go(leg):
             if said and said[0] == ruling.NO_CHANGE:
                 print("no change at " + step + ": " + said[1])
                 return stop(stops.NO_CHANGE, said[1], "no change", entry)
+            if said and said[0] == ruling.NONE_AGAIN:
+                print("stopped at " + step + ": " + said[1])
+                return stop(stops.NONE_AGAIN, said[1], "stopped", entry,
+                            question=said[2])
             went_on = False
             answered = assumed_answer(run, step, said[1], run_id) \
                 if said and not own else None
@@ -713,9 +722,10 @@ def go(leg):
                 said = (said[0], answered[1])
             if said:
                 run.lead_held = None
-                head, decided, question = to_lead(run, step, said[1], given,
-                                                  run_id, folder=step_dir,
-                                                  output=out.output)
+                head, decided, question = to_lead(
+                    run, step, said[1], given, run_id, folder=step_dir,
+                    output=out.output,
+                    pick=ruling.close_pick(step, said[1]), risk=True)
                 own_asked = own_asked or run.lead_held
                 if decided and answered:
                     decided = answered[0] + decided

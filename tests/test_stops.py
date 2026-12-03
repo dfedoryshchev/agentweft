@@ -396,7 +396,8 @@ def test_the_list_is_the_one_the_rollup_counts():
                             "provider outage", "budget", "exception",
                             "interrupt", "no answer", "declined", "conflict",
                             "overlap", "target moved", "merge unchecked",
-                            "off task", "no change", "provider blocked")
+                            "off task", "no change", "none after the answer",
+                            "provider blocked")
 
 
 def run_to_a_stop(tmp_path, monkeypatch, fake_cli, cause):
@@ -474,6 +475,12 @@ def run_to_a_stop(tmp_path, monkeypatch, fake_cli, cause):
             ruling.NO_CHANGE, "worker.md wrote no failing test and changed"
             " nothing, under the ruling of a request") if step == "worker.md"
             else None)
+    elif cause == stops.NONE_AGAIN:
+        a_flow(tmp_path, monkeypatch, "f", ["worker", "reviewer"], tail=FAKE)
+        monkeypatch.setattr(engine.Run, "asked", lambda self, step, out: (
+            ruling.NONE_AGAIN, "the operator answered \"write a test\";"
+            " worker.md said none again", "NEEDS: worker.md" + ruling.NO_RED)
+            if step == "worker.md" else None)
     return engine.main()
 
 
@@ -512,6 +519,8 @@ OUTCOME = {"gate failed": "stopped: gate failed",
            "merge unchecked": "stopped: merge unchecked",
            "off task": "stopped: off task",
            "no change": "done: no change",
+           "none after the answer":
+               "stopped: nothing to change after the answer",
            "provider blocked": "stopped: provider blocked"}
 
 

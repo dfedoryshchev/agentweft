@@ -66,6 +66,7 @@ PARK = "park"
 ASKED = "ruling"
 DECLINED = "declined"
 NO_CHANGE = "no change"
+NONE_AGAIN = "none after the answer"
 OVERRIDE = "override"
 REQUEST = "request"
 ANSWERS = (OVERRIDE, REQUEST)
@@ -208,15 +209,75 @@ def place_cites(text, workdir):
 
 
 NO_RED = " could not make a test fail, and asks: "
+CLOSE = "close: the request already holds"
 
 
 def lead_closed(d, step):
-    """whether `d`, a decisions.md entry, is the flow's lead deciding the
-    question `step` parked on when it could not make a test fail (`no_red`),
-    read from the runner's own wording of that question in the entry."""
+    """whether `d`, a decisions.md entry, is the flow's lead closing the
+    question `step` parked on when it could not make a test fail (`no_red`):
+    the runner's own wording of that question, answered with the CLOSE
+    option as `close_pick` recorded it. any other decision says to go on."""
     return d.why.startswith("asked by " + step + " in ") and \
         ("\n\nNEEDS: " + step + NO_RED) in d.why and \
-        lead.LEAD_DECIDED in d.why
+        (lead.LEAD_DECIDED + "DECIDED: " + CLOSE + "\n") in d.why
+
+
+def close_pick(step, question):
+    """-> how the lead's DECIDED is read on `question`, the one `step`
+    parked on when it could not make a test fail: CLOSE when the line opens
+    on the option's own words, a why after them allowed, any other decision
+    as written, for the step to go on with; None for any other question."""
+    if not (question or "").startswith("NEEDS: " + step + NO_RED):
+        return None
+
+    def pick(decided):
+        said = " ".join((decided or "").lower().split()).lstrip("`'\"*- ")
+        rest = said[len(CLOSE):].lstrip() if said.startswith(CLOSE) else None
+        # "holds nothing, ..." runs on as the same clause and says the
+        # opposite: a why is only one set off by punctuation
+        if rest is not None and (not rest or rest[0] in "`'\".,;:-(!"):
+            return CLOSE, ""
+        return decided, ""
+    return pick
+
+
+def no_red_answer(d, step):
+    """-> the operator's answer in `d`, a decisions.md entry written by
+    --answer, to the question `step` parked on when it could not make a test
+    fail; None for an entry written any other way or to another question."""
+    found = asked_and_answered(d)
+    if not found or not found[0].startswith("asked by " + step + " in ") \
+            or ("\n\nNEEDS: " + step + NO_RED) not in found[0]:
+        return None
+    return found[1]
+
+
+def no_red_asked(d):
+    """-> the no-red question a --answer entry `d` answered, as the run
+    asked it, so a stop after it keeps that one question open."""
+    return asked_and_answered(d)[0].partition(":\n\n")[2]
+
+
+def said_of(output, key):
+    """-> what the first `key:` line of `output` says, "" for no such
+    line."""
+    for _, line in verbs.visible(output):
+        head = verbs.key_of(line)
+        if head is not None and head[0] == key and not head[2] and head[3]:
+            return head[1]
+    return ""
+
+
+def none_again(step, answer, output):
+    """-> why the run stops when `step` says none again after the operator
+    answered its no-red question with `answer`, neither the close option nor
+    an `override:`: the answer and the step's own words first."""
+    words = [k + ": " + said_of(output, k) for k in ("FAILS", "TEST")
+             if said_of(output, k)]
+    return ("the operator answered \"" + flat(answer) + "\"; " + step
+            + " said none again (" + "; ".join(words or ["no reason given"])
+            + "); only `" + CLOSE + "` ends the run with no change, and an"
+            " `override:` makes the red-test gate judge the step")
 
 
 def no_red(step, output, workdir):
@@ -250,10 +311,16 @@ def red_asks(step, said, cites, asked):
         out.append("CITES:")
         out.extend("- " + c for c in cites)
     out.append("OPTIONS:")
+    out.append("- " + CLOSE)
     if asked.get("recommend"):
         out.append("- " + flat(asked["recommend"]))
-    out.append("- anything else is told to " + step + ", which runs"
-               " again with it")
+    out.append("- anything else the flow's lead decides is told to " + step
+               + ", which runs again with it")
+    out.append("the run ends with no change only by `" + CLOSE + "`, word for"
+               " word, the flow's lead's or the operator's, once " + step
+               + " says none again; anything else that is no `override:` is"
+               " told to " + step + ", and if it says none again the run"
+               " stops for the operator")
     for key in ("recommend", "size"):
         if asked.get(key):
             out.append(key.upper() + ": " + flat(asked[key]))
