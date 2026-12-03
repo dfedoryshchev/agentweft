@@ -32,6 +32,7 @@ from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
 from agentweft.guardrails import budget, skips, specfiles, testedits
+from agentweft.guardrails.gates import base
 
 from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
                ruling, stops, trace, verbs, wouldpass)
@@ -2299,12 +2300,24 @@ def changed_lines(changes):
 
 def would_stop(passes):
     """-> what the newest red-first gate of `passes` that ran observed would
-    stop the run (`Result.would`), [] for nothing."""
-    for p in reversed(passes):
-        for g in reversed(p.get("gates") or []):
-            if g.get("gate") == "red-first" and not g.get("skipped"):
-                return list(g.get("would") or [])
-    return []
+    stop the run (`Result.would`), then what each gate that runs observing
+    said at its step's newest pass, [] for nothing."""
+    red, newest = [], {}
+    for p in passes:
+        nth = {}
+        for g in p.get("gates") or []:
+            if g.get("gate") == "red-first":
+                if not g.get("skipped"):
+                    red = list(g.get("would") or [])
+                continue
+            nth[g.get("gate")] = nth.get(g.get("gate"), 0) + 1
+            observed = (g.get("detail") or "").startswith(base.OBSERVED)
+            newest[(p.get("step"), g.get("gate"), nth[g.get("gate")])] = \
+                list(g.get("would") or []) if observed else []
+    seen = list(red)
+    for said in newest.values():
+        seen += [s for s in said if s not in seen]
+    return seen
 
 
 APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.APART)

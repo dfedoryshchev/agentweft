@@ -117,6 +117,7 @@ class Gate(object):
     start = None
     order = None
     project = None
+    observe = False
 
     def __init__(self, **opts):
         self.opts = opts
@@ -152,6 +153,39 @@ def issue_of(r):
     return r.gate + " " + said if said else ""
 
 
+MODE = "observe"
+# the red proof the run's order is read off these two
+ENFORCED = ("red-test", "red-first")
+OBSERVED = "observed only, the outcome is not changed for it: "
+
+
+def mode_said(name, value):
+    """-> what is wrong with a gate's `observe:` value in a flow, "" for
+    nothing: a yes or a no, and never on a gate the red proof is read
+    off."""
+    if not isinstance(value, bool):
+        return MODE + " should be true or false, not " + repr(value)
+    if value and name in ENFORCED:
+        return (name + " cannot observe: the run's red proof is read off it,"
+                " so it always decides")
+    return ""
+
+
+def observing(gate, r):
+    """-> `r`, or, when `gate` runs observing and `r` failed, a pass that
+    proves nothing (`skipped`, so no reader counts it as a check that held)
+    whose `would` is the gate and what it said: the fail is recorded as what
+    would have stopped the run, and the step goes on as if it passed."""
+    if r.ok or not getattr(gate, "observe", False):
+        return r
+    said = r.detail or issue_of(r) or "it gave no reason"
+    out = Result(r.gate, True, OBSERVED + said, unproven=r.unproven,
+                 skipped=True, issue=r.issue)
+    out.seconds, out.began, out.host = r.seconds, r.began, r.host
+    out.would = [r.gate + ": " + said]
+    return out
+
+
 registry = {}
 
 
@@ -178,6 +212,8 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
     line only from a step of a given role. `project` is the project.yml the
     run held as it started (`orchestrate/project.py`), for a gate that reads
     one; None reads the file now.
+
+    a gate given `observe: true` runs observing (`observing`).
     """
     name = config.get("gate")
     if name not in registry:
@@ -185,7 +221,15 @@ def build(config, where=None, ranking="", earlier=(), start=None, order=None,
                          + ", ".join(sorted(registry)))
     opts = dict(config)
     opts.pop("gate")
+    observe = opts.pop(MODE, False)
+    wrong = mode_said(name, observe)
+    if wrong:
+        raise ValueError("gate " + name + ": " + wrong)
     g = registry[name](**opts)
+    if observe:
+        g.observe = True
+        decides = g.run
+        g.run = lambda text: observing(g, decides(text))
     g.where = where
     g.ranking = ranking or ""
     g.earlier = list(earlier or ())

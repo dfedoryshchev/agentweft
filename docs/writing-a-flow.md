@@ -212,6 +212,11 @@ drop. every gate reads the files by content from the start snapshot, so a flow
 gives the same verdict in all three modes; the commits add the order they were
 made in to the handoff (`docs/journal.md`, "the run's own commits").
 
+a gate you add and do not yet trust to end a run can carry `observe: true`:
+it runs, and a fail it would have made is listed on the handoff as what would
+have stopped the run, while the step goes on (`docs/gates.md`, "a gate that
+observes"). `red-test` and `red-first` always decide.
+
 ## 6. say how many times the work can go back
 
 a reviewer's `VERDICT: redo` sends the work back, and so does a failed gate.

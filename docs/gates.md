@@ -422,6 +422,32 @@ order checks together (below), and `--skip-tests "<reason>"` is short for
 `--skip tests "<reason>"`. skipping `red-test` or `red-first` by its own name
 turns only that gate off: the order checks still want a red proof.
 
+## a gate that observes
+
+    gates:
+      - gate: regex
+        pattern: "^RISK:"
+        observe: true
+
+`observe: true` on any gate but `red-test` and `red-first` runs it
+observing: it runs as it always does, and when it fails, the step goes on as
+if it passed. the fail is not lost:
+
+- the gate's line in `gates.md`, `steps.jsonl` and `gates.jsonl` is a pass
+  that reads `observed only, the outcome is not changed for it: <what the
+  gate said>`, carries `"skipped": true` (so it proves nothing, as a skipped
+  gate proves nothing, and the checks line counts it apart) and
+  `"would": ["<gate>: <what the gate said>"]`.
+- the handoff lists it under not done, below `would stop the run, observed
+  only (the outcome is not changed for it):`, from the newest pass of that
+  step: a step that went again and passed the gate for good lists nothing.
+
+a new check that can end a built, green run lands this way first, and is
+made to decide only once one run has read its would-stops and found them
+true. `red-test` and `red-first` never observe, and a flow that asks for it
+is refused before anything runs: the run's red proof is read off those two.
+`observe:` takes `true` or `false` and nothing else.
+
 ## the ten
 
 - **regex** - `pattern`, and `present: false` to require it is absent.

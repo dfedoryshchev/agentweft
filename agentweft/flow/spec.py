@@ -447,6 +447,7 @@ def check_gates(at, gates):
     # here and not at the top: the coverage and reject gates read project.yml
     # through orchestrate, which loads this module
     from agentweft.guardrails.gates import registry
+    from agentweft.guardrails.gates.base import MODE, mode_said
 
     if not isinstance(gates, list):
         return [at + "gates should be a list"]
@@ -464,8 +465,11 @@ def check_gates(at, gates):
                        + ". there is: " + ", ".join(sorted(registry)))
             continue
         takes = registry[name].options
+        if MODE in g and mode_said(name, g[MODE]):
+            bad.append(at + "gate " + str(name) + ": "
+                       + mode_said(name, g[MODE]))
         for k in g:
-            if k != "gate" and k not in takes:
+            if k not in ("gate", MODE) and k not in takes:
                 bad.append(at + "gate " + str(name) + " has no option " + str(k)
                            + meant(k, takes)
                            + ". it takes: " + (", ".join(takes) or "nothing"))
