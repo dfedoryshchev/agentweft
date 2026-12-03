@@ -528,15 +528,6 @@ def declared(fm=None, held=None):
     return dict(operator().get("connectors") or {})
 
 
-def default_name():
-    """-> the connector a flow that names none runs on: the first of the
-    operator's `select: default`, None when the file names none."""
-    said = (operator().get("select") or {}).get("default")
-    if isinstance(said, list):
-        return said[0] if said else None
-    return said or None
-
-
 def block_of(value, declared=None):
     """-> the provider block `value` stands for: an inline block as it is, a
     connector's name as the block its adapter is built from, nothing as {}."""

@@ -1,8 +1,11 @@
 """one call's route: who serves it, with what, and where each part came from.
 
-`route(ask, world)` decides it. it reads no file and no environment variable
-itself: `world()` reads them, once per world, and nothing raises inside
-`route`.
+`route(ask, world)` is the one place that decides it, for every reader: the
+run's table (`runner/selection.py`), the providers a run makes, and `build`,
+the door the provider check, the served probe and the tests come in by. it
+reads no file and no environment variable itself: `world()` reads them, once
+per world, and nothing raises inside `route`. `construct` makes the provider
+a route names and decides nothing.
 
 who serves a call, highest first: the run's flags (`--connector-for`, then
 `--connector`), the operator's `select:` rules other than its default, a
@@ -361,3 +364,25 @@ def inherit(r, ask, world, inline, tier, pinned):
         if said:
             r.effort, r.effort_from = said, "environment"
     r.block = opts
+
+
+def construct(r, where=None, grant=None):
+    """-> the provider route `r` names, made from its block and nothing
+    else. a refused route has no provider."""
+    if r.refused:
+        raise ValueError(r.refused[0][1])
+    opts = dict(r.block)
+    name = opts.pop("provider")
+    own = dict((k, opts.pop(k, None)) for k in connectors.OWN)
+    p = registry[name](**opts)
+    p.where = where
+    p.grant = list(grant) if grant is not None else None
+    p.connector = own["connector"]
+    p.auth = own["auth"] or connectors.INHERIT
+    p.key_file = own["key_file"]
+    p.scheme = own["scheme"]
+    p.endpoint = own["endpoint"]
+    p.profile = own["profile"]
+    p.cleared_as = own["cleared_as"]
+    p.models = own["models"]
+    return p

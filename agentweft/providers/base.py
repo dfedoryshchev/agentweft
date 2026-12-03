@@ -467,11 +467,11 @@ def build(config, tier="", where=None, grant=None, connectors=None):
 
     `config` is a provider block or a connector's name, and `connectors` the
     ones the operator's file declares beside the built-ins (`connectors.py`),
-    read from that file when None. nothing named is the operator's
-    `select: default` when the file names one.
-
-    a connector's model map answers a tier with its model and effort; a model
-    named on the block wins over it, and a tier it does not map is refused.
+    read from that file when None. what serves it is decided by
+    `route.route`, the one function every reader of a route goes through;
+    this is its door, and raises ValueError with the first refusal's words.
+    a model or effort the environment names beside a connector is refused at
+    the call (`refuses`), not here.
 
     the tier is not part of the provider block on purpose. the block says HOW
     to ask - which provider, which url, how many tokens - and the tier says
@@ -486,54 +486,12 @@ def build(config, tier="", where=None, grant=None, connectors=None):
     the step for the same reason the tier does, so a step with a grant gets a
     provider of its own.
     """
-    from agentweft.runner import settings
+    from . import route as routing
 
-    from . import connectors as named
-
-    if connectors is None:
-        connectors = named.declared()
-    if not config:
-        config = named.default_name() or {}
-    config = named.block_of(config, connectors)
-    refused = named.inline_refused(config)
-    if refused:
-        raise ValueError(refused)
-    name = settings.get("provider", flow=config)
-    if name not in registry and name in named.merged(connectors):
-        config = dict(named.block_of(name, connectors),
-                      **{k: v for k, v in config.items() if k != "provider"})
-        name = config["provider"]
-    if name not in registry:
-        raise ValueError("unknown provider: " + str(name) + ". there is: "
-                         + ", ".join(sorted(registry)))
-    opts = dict(config)
-    opts.pop("provider", None)
-    own = {k: opts.pop(k, None) for k in named.OWN}
-    if own["connector"] is not None:
-        opts[ON_CONNECTOR] = True
-    if tier and own["connector"] is not None:
-        entry = named.mapped(own["connector"], own["models"], tier)
-        if not opts.get("model"):
-            opts["model"] = entry["model"]
-        if entry.get("effort") and not opts.get("effort"):
-            opts["effort"] = entry["effort"]
-    elif named.unserved(tier, opts):
-        raise ValueError("tier " + tier + " is mapped by a connector, and this"
-                         " step runs on none: name one under select: default"
-                         " in the operator's connectors file ("
-                         + named.file_named()
-                         + ")")
-    elif tier:
-        opts["tier"] = tier
-    p = registry[name](**opts)
-    p.where = where
-    p.grant = list(grant) if grant is not None else None
-    p.connector = own["connector"]
-    p.auth = own["auth"] or named.INHERIT
-    p.key_file = own["key_file"]
-    p.scheme = own["scheme"]
-    p.endpoint = own["endpoint"]
-    p.profile = own["profile"]
-    p.cleared_as = own["cleared_as"]
-    p.models = own["models"]
-    return p
+    r = routing.route(routing.Ask.of_block(config, tier),
+                      routing.world(connectors, priced=False))
+    for code, text in r.refused:
+        if code != routing.ENV_NAMES_MODEL:
+            raise ValueError(text)
+    r.refused = []
+    return routing.construct(r, where, grant)

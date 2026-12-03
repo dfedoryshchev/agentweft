@@ -213,3 +213,52 @@ def test_every_route_is_json_and_every_refusal_is_typed(
     if not r.refused:
         assert r.model is None or isinstance(r.model, str)
         assert (r.connector is None) == (r.auth == connectors.INHERIT)
+
+
+def door_of(said):
+    """-> (config, tier) a `build` call makes of a spelling, None for one a
+    build cannot say: a run's flag, a rule by role or tier, a pinned id, an
+    effort asked, a call the runner makes itself."""
+    from agentweft.runner import models
+
+    if said.get("run") or said.get("per") or said.get("call") or \
+            said.get("efforts"):
+        return None
+    if isinstance(said.get("file"), dict) and \
+            (said["file"].get("select") or {}).get("roles"):
+        return None
+    fm = flow_of(said)
+    step = fm.steps[0]
+    asked, source = models.choose(step, fm, said.get("chosen"))
+    if source == "run" or (asked and not models.is_tier(asked)):
+        return None
+    return (step.get("provider") or fm.get("provider") or {}), asked or ""
+
+
+DOOR = [c for c in CROSS if door_of(crossed(
+    dict((s[0], s[1]) for s in SPELLINGS)[c[0]], c[1], c[2])) is not None]
+
+
+@pytest.mark.parametrize("case,source,file", DOOR,
+                         ids=["%d-%s-%s" % c for c in DOOR])
+def test_build_is_a_door_onto_the_same_route(tmp_path, monkeypatch, case,
+                                             source, file):
+    from agentweft import providers
+
+    said = crossed(dict((s[0], s[1]) for s in SPELLINGS)[case], source, file)
+    r = routed(tmp_path, monkeypatch, said)
+    config, tier = door_of(said)
+    refused = [t for code, t in r.refused if code != routing.ENV_NAMES_MODEL]
+    if refused:
+        with pytest.raises(ValueError) as e:
+            providers.build(config, tier=tier)
+        assert str(e.value) == refused[0]
+        return
+    p = providers.build(config, tier=tier)
+    assert (p.connector, p.auth) == (r.connector, r.auth)
+    if p.chooses_model():
+        assert (p.asks_for() or None) == r.model
+    if r.effort_from in ("connector", "environment"):
+        assert p.own_effort() == r.effort
+    if r.connector is not None and not r.refused:
+        assert routing.construct(r).opts == p.opts
