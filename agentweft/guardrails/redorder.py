@@ -55,17 +55,20 @@ OBSERVE, ENFORCE = testread.OBSERVE, testread.ENFORCE
 CONFTESTS = OBSERVE
 
 
+CODE, BYTES = "code:", "bytes:"
+
+
 def code_sha(data):
     """-> a hash of the python code in `data` (bytes) with comments and
-    formatting out, of the bytes when it does not parse, None for no
-    file."""
+    formatting out, marked CODE, of the bytes when it does not parse,
+    marked BYTES, None for no file."""
     if data is None:
         return None
     try:
         tree = ast.parse(data.decode("utf-8"))
     except (SyntaxError, ValueError, UnicodeDecodeError):
-        return "bytes:" + _sha(data)
-    return _sha(ast.dump(tree).encode("utf-8"))
+        return BYTES + _sha(data)
+    return CODE + _sha(ast.dump(tree).encode("utf-8"))
 
 
 def ordered(fm):
@@ -341,6 +344,15 @@ class Order(object):
         except OSError:
             return None
 
+    def _kept_moved(self, c, was):
+        """whether conftest.py `c` is not as the proof kept it: by its code
+        for a kept value in `code_sha`'s marked form, by its bytes for an
+        unmarked one, which a proof kept before conftests were read by
+        their code holds."""
+        if isinstance(was, str) and not was.startswith((CODE, BYTES)):
+            return self._sha_now(c) != was
+        return self._code_now(c) != was
+
     def conftests(self, files):
         """-> {conftest.py path from the place: `code_sha` of it, None when
         there is none} for the folder of each file in `files` and each
@@ -386,7 +398,7 @@ class Order(object):
         kept = kept if isinstance(kept, dict) else {}
         self.would_drop = []
         for c in over(tests):
-            if (self._code_now(c) != kept[c]) if c in kept \
+            if self._kept_moved(c, kept[c]) if c in kept \
                     else self._moved_since_start(c):
                 (moved if CONFTESTS == ENFORCE else self.would_drop).append(c)
         if moved:

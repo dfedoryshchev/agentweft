@@ -87,6 +87,37 @@ def test_a_conftest_that_does_not_parse_is_read_by_its_bytes(tmp_path):
     assert "would drop it" in order.said()
 
 
+def test_a_kept_conftest_hash_says_its_form():
+    assert redorder.code_sha(FIXTURE.encode("utf-8")).startswith("code:")
+    assert redorder.code_sha(b"def (").startswith("bytes:")
+    assert redorder.code_sha(None) is None
+
+
+def kept_by_bytes(place, order):
+    order.proof["conftests"] = {CONFTEST: _sha((place / CONFTEST)
+                                               .read_bytes())}
+
+
+def test_a_proof_kept_before_the_code_read_holds_an_unmoved_conftest(tmp_path):
+    """a proof record from before conftests were read by their code keeps
+    their bytes' hash, unmarked: read by bytes, an untouched conftest is no
+    would-drop."""
+    place, order = an_order(tmp_path)
+    kept_by_bytes(place, order)
+    assert order.recheck() == ""
+    assert order.would_drop == []
+    assert "would" not in order.said()
+
+
+def test_a_proof_kept_before_the_code_read_sees_a_byte_change(tmp_path):
+    place, order = an_order(tmp_path)
+    kept_by_bytes(place, order)
+    (place / CONFTEST).write_text("# a comment" + NL + FIXTURE,
+                                  encoding="utf-8")
+    assert order.recheck() == ""
+    assert order.would_drop == [CONFTEST]
+
+
 def test_a_proved_test_file_that_moved_still_drops_the_proof(tmp_path):
     place, order = an_order(tmp_path)
     (place / TEST).write_text("def test_b():" + NL + "    assert True" + NL,
