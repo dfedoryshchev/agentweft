@@ -305,6 +305,22 @@ def test_the_probe_asks_each_mapped_tier_once_and_pairs_the_answer(
             for c in fake.calls] == ["m-small-1", "m-big-2"]
 
 
+def test_the_probe_asks_each_marked_rung_of_a_ladder_once(
+        fake_cli, connector_step):
+    connector_step([{"name": "small", "model": "m-small-1", "tier": "light"},
+                    {"name": "mid", "model": "m-mid-1"},
+                    {"name": "big", "model": "m-big-2", "tier": "strong"}],
+                   "strong")
+    fake = fake_cli(answer("m-small-1"), answer("m-big-2"))
+    said = served.probe("gw")
+    assert [(r["tier"], r["asked"], r["answered_by"], r["kind"])
+            for r in said] == [
+        ("light", "m-small-1", "m-small-1", served.SAME),
+        ("strong", "m-big-2", "m-big-2", served.SAME)]
+    assert [c["argv"][c["argv"].index("--model") + 1]
+            for c in fake.calls] == ["m-small-1", "m-big-2"]
+
+
 def test_the_probe_of_a_connector_with_no_map_asks_once(fake_cli):
     fake = fake_cli(answer("m-big-2"))
     said = served.probe("claude-sub")

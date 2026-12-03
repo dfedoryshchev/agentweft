@@ -195,7 +195,8 @@ def probe(name, connectors=None, where=None, timeout=120):
     if block is None:
         raise ValueError(str(name) + " names no connector. there is: "
                          + ", ".join(sorted(named.merged(declared))))
-    tiers = [t for t in schema.TIERS if t in (block.get("models") or {})]
+    tiers = [t for t in schema.TIERS
+             if t in (named.by_tier(block.get("models")) or {})]
     out = []
     for tier in tiers or [None]:
         p = build(name, tier=tier or "", where=where, connectors=declared)
