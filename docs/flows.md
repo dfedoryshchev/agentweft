@@ -307,7 +307,9 @@ model id per built-in connector, and the ask each shipped flow's roles start
 from, with the record that ask stands on or `unmeasured`. `python -m
 agentweft.tiers check` holds it (every id priced, every tier mapped, the ladder
 cheapest first, every shipped flow and role named) and the suite runs it. a
-run does not read the table yet.
+run reads its map: a tier asked of `claude-sub` or `claude-api` takes the id
+the table names, unless the operator's file maps that tier on the built-in's
+name. a run does not read its default asks yet.
 
 `provider` on a step is a provider block, or the name of a connector beside
 its `tier`: `claude-sub`, `claude-api`, `stub`, or one the operator's

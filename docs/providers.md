@@ -234,11 +234,14 @@ and is refused. a `key` goes only to the host of the connector that declares it;
 (`bedrock-runtime.<region>.amazonaws.com`); `none` carries nothing. an http
 call never follows a redirect with the credential on it. `models` maps the tier words `light`,
 `standard`, `strong` and `frontier` to a model id and, if you like, an
-effort; until a flow asks by those words, a step's `low`, `mid` and `high`
-read `light`, `standard` and `strong`. a step that asks a tier its connector
-does not map is refused, never sent to another; a model a step names by id
-wins over the map. on a built-in's name your file may set only `models`,
-`binary` and `takeover`.
+effort. a step that asks a tier its connector does not map is refused, never
+sent to another; a model a step names by id wins over the map. `claude-sub`
+and `claude-api` map all four from the shipped tier table
+(`agentweft/providers/tiers.yaml`, full model ids); `models` set on a
+built-in's name overrides that table tier by tier, and the tiers it leaves out
+still come from the table. a step that asks no tier is handed no map and runs
+on the cli's own default. on a built-in's name your file may set only
+`models`, `binary` and `takeover`.
 
 `models` is a LADDER, cheapest first, of as many rungs as you like; the
 mapping keyed by tier above is its short form, one rung per tier. each rung

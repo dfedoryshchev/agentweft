@@ -9,7 +9,7 @@ import yaml
 sys.path.insert(0, ".")
 from agentweft import providers
 from agentweft.providers import api_provider, cli_provider, connectors
-from agentweft.runner import models, settings
+from agentweft.runner import models
 
 ENV_NAMES = ("MODEL", "EFFORT", "MODEL_STRONG", "EFFORT_LIGHT", "MODEL_HIGH",
              "EFFORT_MID", "MODEL_FRONTIER", "MODEL_LOW")
@@ -35,15 +35,24 @@ def operator_file(tmp_path, monkeypatch, body):
 
 def test_a_connector_with_no_map_refuses_a_tier_naming_the_file(
         tmp_path, monkeypatch):
-    home = settings.operator_home()
+    path = operator_file(tmp_path, monkeypatch, {"connectors": {
+        "bare": {k: v for k, v in MINE.items() if k != "models"}}})
     monkeypatch.setenv("MODEL_STRONG", "from-the-shell")
     monkeypatch.setenv("MODEL", "from-the-shell")
     with pytest.raises(ValueError) as e:
-        providers.build("claude-sub", tier="strong", where=tmp_path)
+        providers.build("bare", tier="strong", where=tmp_path)
     assert str(e.value) == (
-        "claude-sub maps no strong model: map it under models: in your"
-        " connectors file (" + str(home / "connectors.yml") + "), or name"
-        " another connector")
+        "bare maps no strong model: map it under models: in your"
+        " connectors file (" + str(path) + "), or name another connector")
+
+
+def test_a_built_in_with_no_operator_map_reads_no_tier_from_the_env(
+        tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_STRONG", "from-the-shell")
+    monkeypatch.setenv("MODEL", "from-the-shell")
+    p = providers.build("claude-sub", tier="strong", where=tmp_path)
+    assert p.opts["model"] == connectors.shipped("claude-sub")["strong"][
+        "model"]
 
 
 def test_the_refusal_names_the_file_agentweft_connectors_names(

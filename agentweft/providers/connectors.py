@@ -592,11 +592,23 @@ def unserved(tier, block, source=None):
     return tier in schema.TIERS and not model
 
 
+def shipped(name):
+    """-> {tier: entry} the shipped tier table maps for a built-in connector,
+    {} for any other. raises ValueError when the table cannot be read."""
+    if name not in BUILT_IN:
+        return {}
+    from agentweft import tiers
+
+    block = (tiers.load().get("connectors") or {}).get(name) or {}
+    return by_tier(block.get("models")) or {}
+
+
 def mapped(name, models, tier):
-    """-> {model, effort} a connector maps for `tier`. raises ValueError when
-    it maps none."""
+    """-> {model, effort} a connector maps for `tier`: the operator's map
+    first, then, on a built-in, the shipped tier table's. raises ValueError
+    when neither maps it."""
     word = tier_word(tier)
-    entry = (by_tier(models) or {}).get(word)
+    entry = (by_tier(models) or {}).get(word) or shipped(name).get(word)
     if not entry:
         raise ValueError((name or "the connector") + " maps no " + word
                          + " model: map it under models: in your connectors"
