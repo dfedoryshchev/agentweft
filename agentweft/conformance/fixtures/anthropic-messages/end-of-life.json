@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-end-of-life",
+  "wire": "anthropic-messages",
+  "source": "a recorded 404 from a cloud's invoke door for a retired model, whose body is no Messages error object",
+  "says": "an error body in another shape is still an error, never an answer",
+  "reply": {"status": 404, "body": {"message": "This model version has reached the end of its life. Please refer to the AWS documentation for more details."}},
+  "expect": {"kind": "error"}
+}

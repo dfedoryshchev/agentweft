@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-empty",
+  "wire": "anthropic-messages",
+  "source": "invariant 1, no record: a 200 with an empty body",
+  "says": "a 200 with nothing in it is never an answer",
+  "reply": {"status": 200, "body": ""},
+  "expect": {"kind": "error"}
+}

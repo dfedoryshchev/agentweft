@@ -92,7 +92,8 @@ def go(monkeypatch, *args):
 def test_the_cli_provider_starts_where_it_is_told(tmp_path, monkeypatch):
     log = a_model(tmp_path, monkeypatch)
     (tmp_path / "there").mkdir()
-    p = providers.build({"provider": "cli"}, where=tmp_path / "there")
+    p = providers.build({"provider": "cli", "command": "fake-model"},
+                        where=tmp_path / "there")
     assert Path(p.ask("hello", timeout=60).text.split("\n")[2]).resolve() == \
         (tmp_path / "there").resolve()
     started = [d.resolve() for d in asked_in(log)]

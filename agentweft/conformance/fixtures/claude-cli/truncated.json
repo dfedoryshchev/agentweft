@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-truncated",
+  "wire": "claude-cli",
+  "source": "invariant 1, no record: the cli-answer page cut off mid-way",
+  "says": "a result object cut off before its end is never an answer",
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"o", "stderr": ""},
+  "expect": {"kind": "error"}
+}

@@ -128,7 +128,8 @@ KNOWN = {"$schema", "$id", "title", "type", "x-unknown", "required",
          "minimum", "$defs"}
 
 TYPES = {"object": (dict, "a mapping"), "string": (str, "text"),
-         "array": (list, "a list"), "integer": (int, "a whole number")}
+         "array": (list, "a list"), "integer": (int, "a whole number"),
+         "boolean": (bool, "true or false")}
 
 
 def text():

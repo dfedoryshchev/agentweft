@@ -1,0 +1,10 @@
+{
+  "v": 1,
+  "id": "messages-not-found",
+  "wire": "anthropic-messages",
+  "source": "a recorded Messages-wire 404 on a cloud's messages door for a model the door does not carry, scrubbed: the request id dropped",
+  "says": "a 404 naming a model the route lacks is an error, never an answer",
+  "step": {"model": "anthropic.claude-haiku-5-5"},
+  "reply": {"status": 404, "body": {"type": "error", "error": {"type": "not_found_error", "message": "The model 'anthropic.claude-haiku-5-5' does not exist"}}},
+  "expect": {"kind": "error"}
+}

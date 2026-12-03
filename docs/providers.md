@@ -1,18 +1,46 @@
 # providers
 
-a provider answers a prompt. that is the whole interface:
+## the one path
+
+every call a run makes goes through one path:
+
+1. **a connector** names a route to a model: an adapter (the wire the call
+   is made on), an endpoint, an auth (which credential, by kind, never its
+   value), a model per tier, and what the adapter can do. three are built in
+   (`claude-sub`, `claude-api`, `stub`); every other one is declared once, by
+   the operator, in the operator's connectors file ("connectors" below), and
+   never in a flow or project.yml.
+2. **a step picks** a connector by its name (`provider: <name>` on the step
+   or the flow), the operator's `select:` rules pick one by flow, role or
+   tier, and `--connector` / `--connector-for` pick one for a run; a step
+   asks a tier (`light`, `standard`, `strong`, `frontier`) and the
+   connector's map answers it with a model id.
+3. **one function decides** (`providers/route.py`): every step and every
+   call the runner makes itself is resolved once at run start and checked
+   whole; a run with a step on a connector prints the table and writes it to
+   `runs/<id>/selection.json`, and `python run.py show <flow> --resolved`
+   prints it at no cost.
+4. **the route preflight** (`providers/preflight.py`, "checking" below)
+   proves at no cost what it can about each connector: the program and every
+   argument each step will hand it, its version, its login method, a lapsed
+   cloud sign-on, the tier ids against the price table. `python run.py
+   provider` prints it.
+5. **the adapter** makes the call and says what came back: the answer, what
+   it used and cost, and which model answered ("which model answered").
+
+two connectors can serve one flow side by side, and every step's line says
+which one paid. connector examples for a gateway, Bedrock and a local server
+are in `connectors.md`; writing an adapter, and the conformance check that
+proves it fits, is `adapters.md`.
+
+an adapter answers a prompt; that is the whole interface the runner calls:
 
     ask(prompt, timeout) -> Reply(text, detail, usage, cost, session, model, retryable)
     check() -> (ok, detail)
 
-a step picks who answers it by a provider block or by a connector's name
-("connectors" below): `claude-sub` on the subscription login, `claude-api`
-on an api key, `stub` for tests, or one a project declares. two of them can
-run side by side in one flow, and every step's line says which one paid.
+## the adapters
 
-## the three
-
-- **cli** (default) - shells out to a command, `claude` unless you say
+- **claude-cli** (provider `cli`) - shells out to a command, `claude` unless you say
   otherwise. how this started and still what i run. the command is started in
   the run's place (`workdir`, see `flows.md`), so it reads and edits files
   there. `claude` is called as `claude -p --output-format json` (plus
@@ -47,15 +75,17 @@ run side by side in one flow, and every step's line says which one paid.
   is still running when the call is over, or when it times out, is ended.
   how many that was is the reply's `killed`, and `background_killed` on the
   step's line (`journal.md`).
-- **api** - plain http, no sdk. on no connector it reads `API_KEY` and
+- **anthropic-messages** (provider `api`) - plain http, no sdk. on no connector it reads `API_KEY` and
   `API_URL` from the environment; its model is its connector's map or the
   `model` its block names, never the environment (see tiers). the model id is
   never written down in the source, because a version string in a file is a
   thing that rots quietly and then surprises you. a step with `continue:
   resume` is sent its earlier messages and answers with the new prompt, the
   new prompt marked `cache_control` with the hour lifetime (`"ttl": "1h"`);
-  the messages live as long as the process.
-- **fake** - replays canned text. see below.
+  the messages live as long as the process. a 200 whose body is not json is
+  no answer: its status and the body's first characters are the reason. a
+  redirect is never followed, so no credential reaches the host it names.
+- **stub** (provider `fake`) - replays canned text. see below.
 
 ## what an answer carries
 
@@ -69,7 +99,11 @@ included, which a gate would read as claims. so a result that printed
 model (`cli_provider.no_model_ran`, read before a carried-on call's turn
 count is dropped): no text, not retried, the first line of what it printed in
 the reason, and the step is not sent back. a cli that prints no `num_turns`
-is read as before. the run stops on it as a tool fault.
+is read as before. the run stops on it as a tool fault. a `claude` call that
+exits 0 and prints no result object (nothing, plain text, or a result cut
+off before its end) is no answer either: the reason says so with the first
+line it printed. a command other than `claude` is read as before, its stdout
+the answer.
 
 besides the text:
 
@@ -118,26 +152,15 @@ a command other than `claude`, and an error that came back without a usage
 block all report nothing, and `reply.counted` is False for them. a `claude`
 error that did report usage keeps it, because the attempt was still paid for.
 
-## choosing one
+## inline blocks: what remains of them
 
-per flow:
-
-    provider:
-      provider: api
-      max_tokens: 8192
-
-or per step, which is the reason this exists at all - the planner is cheap and
-the reviewer is not:
-
-    steps:
-      - role: planner
-        prompt: planner.md
-        provider:
-          provider: cli
-      - role: reviewer
-        prompt: reviewer.md
-        provider:
-          provider: api
+a step or flow may still write a provider block inline, which names no
+credential and no endpoint: `{provider: cli, command: <program>}` for a
+program of the operator's own (called as `<command> -p <prompt>`), and the
+stub's scripted replies. such a step runs on no connector: it is handed the
+run's environment as it is, the route preflight proves no route for it, and
+its line says so. a block may not say `auth`, `endpoint`, `models` or any
+other key that picks a credential or where it goes; those are a connector's.
 
 ## connectors
 

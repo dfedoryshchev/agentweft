@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-usage-limit",
+  "wire": "claude-cli",
+  "source": "the recorded usage-limit page as the suite holds it, scrubbed (tests/test_continue.py OUT_OF_CALLS)",
+  "says": "the account's own limit is an outage with its reset, never an answer and never retried as a throttle",
+  "reply": {"exit": 1, "stdout": "{\"type\": \"result\", \"is_error\": true, \"result\": \"You've hit your usage limit\", \"api_error\": \"usage_limit_reached\", \"api_error_params\": {\"rate_limit_info\": {\"resetsAt\": 1893456000}}, \"total_cost_usd\": 0, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0}, \"modelUsage\": {}}", "stderr": ""},
+  "expect": {"kind": "outage"}
+}

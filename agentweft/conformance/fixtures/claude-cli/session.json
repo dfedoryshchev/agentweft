@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "cli-session",
+  "wire": "claude-cli",
+  "source": "the result page shape of cli-answer; the session flags as the cli's reference names them",
+  "says": "a step that keeps its session names a new one on the wire and hands its id back",
+  "exercises": ["sessions"],
+  "step": {"carry": true},
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"total_cost_usd\": 0.0012, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 1}, \"modelUsage\": {\"plug-model-standard-1\": {}}}", "stderr": ""},
+  "wire_gets": {"has": ["--session-id"]},
+  "expect": {"kind": "answer", "text": "ok", "session": true}
+}

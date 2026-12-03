@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-served-mismatch",
+  "wire": "claude-cli",
+  "source": "invariant 3, no record of a route swap exists: the cli-answer page with another model in modelUsage",
+  "says": "another model answering with nothing to say why is surfaced, kind route",
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"total_cost_usd\": 0.0012, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 1}, \"modelUsage\": {\"plug-other-model-9\": {}}}", "stderr": ""},
+  "expect": {"kind": "answer", "model": "plug-other-model-9", "served": "route"}
+}

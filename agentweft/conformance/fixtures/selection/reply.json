@@ -1,0 +1,4 @@
+{
+  "process": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 1}, \"modelUsage\": {\"plug-model-strong-1\": {}}}", "stderr": ""},
+  "http": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-strong-1", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 1}}}
+}

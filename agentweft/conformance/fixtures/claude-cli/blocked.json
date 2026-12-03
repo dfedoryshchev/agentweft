@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-blocked",
+  "wire": "claude-cli",
+  "source": "the recorded blocked page as the suite holds it, scrubbed (tests/test_provider_blocked.py BLOCKED_PAGE): a prompt hook in the operator's settings refused the prompt",
+  "says": "exit 0 and success where no model ran (no turn, no output token) is blocked, never an answer",
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"a prompt hook refused this prompt\", \"num_turns\": 0, \"total_cost_usd\": 0, \"duration_ms\": 62, \"stop_reason\": null, \"usage\": {\"input_tokens\": 0, \"output_tokens\": 0, \"cache_read_input_tokens\": 0, \"cache_creation_input_tokens\": 0}, \"modelUsage\": {}}", "stderr": ""},
+  "expect": {"kind": "blocked"}
+}

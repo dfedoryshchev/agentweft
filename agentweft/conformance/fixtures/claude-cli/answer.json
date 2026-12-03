@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "cli-answer",
+  "wire": "claude-cli",
+  "source": "the result page shape the suite holds from recorded runs (tests/test_reply_cost.py, tests/test_counted_usage.py), the model id the check's own",
+  "says": "a whole answer: its text, its usage, its cost and the model that answered",
+  "exercises": ["usage", "cost", "served_model"],
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"total_cost_usd\": 0.0012, \"stop_reason\": \"end_turn\", \"session_id\": \"00000000-0000-4000-8000-000000000001\", \"usage\": {\"input_tokens\": 12, \"output_tokens\": 1, \"cache_read_input_tokens\": 0, \"cache_creation_input_tokens\": 0}, \"modelUsage\": {\"plug-model-standard-1\": {\"inputTokens\": 12, \"outputTokens\": 1, \"costUSD\": 0.0012}}}", "stderr": ""},
+  "wire_gets": {"has": ["-p", "--output-format", "json"]},
+  "expect": {"kind": "answer", "text": "ok", "model": "plug-model-standard-1", "usage": "some", "served": "same"}
+}

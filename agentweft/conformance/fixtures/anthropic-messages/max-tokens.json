@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-max-tokens",
+  "wire": "anthropic-messages",
+  "source": "spec-derived, no record: the published Messages response with stop_reason max_tokens",
+  "says": "an answer cut at its token cap is cut, never a whole answer",
+  "reply": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": [{"type": "text", "text": "the first half of"}], "stop_reason": "max_tokens", "usage": {"input_tokens": 12, "output_tokens": 32000}}},
+  "expect": {"kind": "cut"}
+}

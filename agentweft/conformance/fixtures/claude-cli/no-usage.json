@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-no-usage",
+  "wire": "claude-cli",
+  "source": "invariant 4, no record: the cli-answer page with no usage block and no cost",
+  "says": "usage the wire did not report is none, never zero, and so is the cost",
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"modelUsage\": {\"plug-model-standard-1\": {}}}", "stderr": ""},
+  "expect": {"kind": "answer", "text": "ok", "usage": "none"}
+}

@@ -17,6 +17,11 @@ dev = ["pytest>=8.0"]
 [project.scripts]
 agentweft = "agentweft.runner.cli:entrypoint"
 
+[project.entry-points."agentweft.adapters"]
+claude-cli = "agentweft.providers.cli_provider:CliProvider"
+anthropic-messages = "agentweft.providers.api_provider:ApiProvider"
+stub = "agentweft.providers.fake_provider:FakeProvider"
+
 [tool.pytest.ini_options]
 # bench/ holds task projects and hidden suites, run only against a copy
 testpaths = ["tests"]
@@ -26,4 +31,5 @@ include = ["agentweft*"]
 
 [tool.setuptools.package-data]
 agentweft = ["fragments/*.md", "roles/library/*.md", "skills/*/SKILL.md",
-             "guardrails/prices.yaml", "providers/tiers.yaml"]
+             "guardrails/prices.yaml", "providers/tiers.yaml",
+             "conformance/fixtures/*/*.json"]

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "messages-answer",
+  "wire": "anthropic-messages",
+  "source": "a recorded Messages-wire answer on a cloud's messages door (asked anthropic.claude-opus-5-5, answered claude-opus-5-5), scrubbed: the message id dropped",
+  "says": "a whole answer, the answering id in another id scheme judged the same model, usage read",
+  "exercises": ["usage", "served_model", "cost"],
+  "step": {"model": "anthropic.claude-opus-5-5"},
+  "reply": {"status": 200, "body": {"model": "claude-opus-5-5", "type": "message", "role": "assistant", "content": [{"type": "text", "text": "ok"}], "container": null, "stop_reason": "end_turn", "stop_sequence": null, "stop_details": null, "usage": {"input_tokens": 18, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}, "output_tokens": 4, "output_tokens_details": {"thinking_tokens": 0}, "service_tier": "standard"}}},
+  "expect": {"kind": "answer", "text": "ok", "model": "claude-opus-5-5", "usage": "some", "served": "same"}
+}

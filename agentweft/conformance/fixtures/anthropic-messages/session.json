@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "messages-session",
+  "wire": "anthropic-messages",
+  "source": "spec-derived, no record: the published Messages response; the session is kept in the adapter's memory",
+  "says": "a step that keeps its session hands an id back to carry it on from",
+  "exercises": ["sessions"],
+  "step": {"carry": true},
+  "reply": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 1}}},
+  "wire_gets": {"has": ["\"cache_control\""]},
+  "expect": {"kind": "answer", "text": "ok", "session": true}
+}

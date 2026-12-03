@@ -335,6 +335,12 @@ class Provider(object):
     # the file a command handed a credential starts, resolved, None when not
     # looked for (`connectors.started`)
     command_path = None
+    # what the adapter's calls go through: "process", a runner `(argv, stdin,
+    # env) -> (exit, stdout, stderr)`; "http", an httpx transport; None for
+    # an adapter that makes no call. `transport` set stands in for the real
+    # one, as the conformance check does; None makes the real call
+    transport_kind = None
+    transport = None
 
     def __init__(self, **opts):
         self.opts = opts

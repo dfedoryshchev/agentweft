@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "cli-effort",
+  "wire": "claude-cli",
+  "source": "the result page shape of cli-answer; the effort flag as the cli's reference names it",
+  "says": "the effort a step asks reaches the wire as its own flag",
+  "exercises": ["effort"],
+  "step": {"effort": "high"},
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 1, \"total_cost_usd\": 0.0012, \"usage\": {\"input_tokens\": 12, \"output_tokens\": 1}, \"modelUsage\": {\"plug-model-standard-1\": {}}}", "stderr": ""},
+  "wire_gets": {"has": ["--effort", "high"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

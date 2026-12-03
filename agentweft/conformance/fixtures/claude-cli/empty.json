@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-empty",
+  "wire": "claude-cli",
+  "source": "invariant 1, no record: a process that exits 0 and prints nothing",
+  "says": "exit 0 with nothing on stdout is never an answer",
+  "reply": {"exit": 0, "stdout": "", "stderr": ""},
+  "expect": {"kind": "error"}
+}

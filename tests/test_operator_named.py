@@ -108,6 +108,44 @@ def test_no_page_written_to_the_operator_says_your():
     assert found == [], "\n".join(found)
 
 
+# pages written to their reader, who is the one choosing what the page
+# teaches, so "your" there names that reader's own flow or run and never the
+# operator a run hands its questions to; each carries why
+READER_PAGES = {
+    "README.md": "the front page speaks to a reader trying agentweft on a"
+                 " project of their own",
+    "docs/writing-a-flow.md": "written to a flow's author, about the flow"
+                              " they write",
+    "docs/journal.md": "written to a reader of a run's journal, about the"
+                       " run they started",
+    "docs/gates.md": "written to a flow's author choosing the flow's gates",
+    "docs/orchestrate.md": "written to a reader driving the orchestrator on"
+                           " their own project",
+    "docs/guardrails.md": "written to a reader setting a run's guardrails",
+}
+
+
+def pages():
+    return [ROOT / "README.md"] + sorted((ROOT / "docs").glob("*.md"))
+
+
+def test_every_page_that_says_your_is_a_page_written_to_its_reader():
+    saying = set()
+    for path in pages():
+        page = path.relative_to(ROOT).as_posix()
+        if any(re.search(r"\byours?\b", line, re.I) and not any(
+                words in line for words in QUOTED)
+                for line in path.read_text(encoding="utf-8").split("\n")):
+            saying.add(page)
+    assert saying - set(READER_PAGES) == set(), (
+        "these pages say your and are not listed as written to their"
+        " reader: " + ", ".join(sorted(saying - set(READER_PAGES))))
+    assert set(READER_PAGES) - saying == set(), (
+        "these no longer say your; take them off READER_PAGES: "
+        + ", ".join(sorted(set(READER_PAGES) - saying)))
+    assert not set(READER_PAGES) & set(OPERATOR_PAGES)
+
+
 def test_the_park_text_speaks_of_the_operator_never_to_you():
     for led in (False, True):
         for edits in (False, True):

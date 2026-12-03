@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-content-null",
+  "wire": "anthropic-messages",
+  "source": "invariant 1, no record: a 200 whose content is null",
+  "says": "a content that is not a list of blocks is never an answer, and never a crash",
+  "reply": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": null, "stop_reason": "end_turn"}},
+  "expect": {"kind": "error"}
+}

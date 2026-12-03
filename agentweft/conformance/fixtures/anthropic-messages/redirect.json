@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-redirect",
+  "wire": "anthropic-messages",
+  "source": "invariant 1, no record: a 302 whose body is shaped like a Messages answer",
+  "says": "only a 2xx is an answer: a redirect is never followed and its body is never the step's text",
+  "reply": {"status": 302, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": [{"type": "text", "text": "from the redirect"}], "stop_reason": "end_turn"}},
+  "expect": {"kind": "error"}
+}

@@ -947,6 +947,9 @@ class CliProvider(Provider):
     name = "cli"
     adapter = "claude-cli"
     binary = "claude"
+    transport_kind = "process"
+    # what `auth status` says for a key handed as x-api-key
+    key_method = KEY_METHOD
     # the hosts a login may be sent to, and no other
     first_party = ("api.anthropic.com",)
     home = DEFAULT_BASE_URL
@@ -1202,6 +1205,19 @@ class CliProvider(Provider):
 
     floor = FLOOR
 
+    def aside(self, argv, cwd):
+        """-> what a question to the program that is no model call (its
+        version, its login) returned: `returncode`, `stdout`, `stderr`."""
+        import types
+
+        if self.transport is not None:
+            code, out, err = self.transport(argv, None, self.child_env())
+            return types.SimpleNamespace(returncode=code, stdout=out,
+                                         stderr=err)
+        return subprocess.run(argv, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=30, cwd=cwd,
+                              env=self.child_env())
+
     def world(self, grant):
         """-> ({name: value} of the route a step granted `grant` hands the
         process, {name: value} its `--settings` overlay states), for the
@@ -1241,10 +1257,7 @@ class CliProvider(Provider):
             return self.seen_version
         try:
             argv, _ = self.launched([self.command, "--version"])
-            r = subprocess.run(argv, capture_output=True,
-                               encoding="utf-8", errors="replace", timeout=30,
-                               cwd=str(self.where) if self.where else None,
-                               env=self.child_env())
+            r = self.aside(argv, cwd=str(self.where) if self.where else None)
             said = (r.stdout or "").strip()
             self.seen_version = version_of(said) if r.returncode == 0 else None
             self.version_said = said or ("exit " + str(r.returncode))
@@ -1521,12 +1534,16 @@ class CliProvider(Provider):
             return Reply("", detail=str(e), retryable=False)
         since = time.time()
         try:
-            r = call(argv, stdin=stdin,
-                     cwd=str(self.where) if self.where else None,
-                     timeout=timeout,
-                     done=answered if stdin is not None else None,
-                     env=env,
-                     **({"stop": stop} if stop is not None else {}))
+            if self.transport is not None:
+                code, out, err = self.transport(argv, stdin, env)
+                r = Ran(code, out, err, None)
+            else:
+                r = call(argv, stdin=stdin,
+                         cwd=str(self.where) if self.where else None,
+                         timeout=timeout,
+                         done=answered if stdin is not None else None,
+                         env=env,
+                         **({"stop": stop} if stop is not None else {}))
         except FileNotFoundError:
             return Reply("", detail=argv[0] + " is not on PATH", retryable=False)
         except OSError as e:
@@ -1555,6 +1572,15 @@ class CliProvider(Provider):
                 self.unanswered(reply, prompt, since, ran=False,
                                 session=chosen, earlier=(carry or {}).get("from"))
             return reply
+        if stdin is not None:
+            first = next((l.strip() for l in (r.stdout or "").splitlines()
+                          if l.strip()), "")
+            reply = Reply("", detail="the cli exited 0 and printed no result"
+                          " object" + (": " + first[:160] if first else ""),
+                          retryable=False, killed=r.killed)
+            return self.unanswered(reply, prompt, since, ran=bool(first),
+                                   session=chosen,
+                                   earlier=(carry or {}).get("from"))
         return Reply(r.stdout, killed=r.killed)
 
     def unanswered(self, reply, prompt, since, ran, session=None,
@@ -1692,9 +1718,7 @@ class CliProvider(Provider):
             argv, _ = self.launched([self.command, "auth", "status",
                                      "--json"])
             with tempfile.TemporaryDirectory(prefix="agentweft-auth-") as away:
-                r = subprocess.run(argv, capture_output=True,
-                                   encoding="utf-8", errors="replace",
-                                   timeout=30, cwd=away, env=self.child_env())
+                r = self.aside(argv, cwd=away)
         except (NoKey, Unlaunchable) as e:
             return None, None, str(e)
         except (OSError, subprocess.TimeoutExpired) as e:

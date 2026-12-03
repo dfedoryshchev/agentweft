@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-no-usage",
+  "wire": "anthropic-messages",
+  "source": "spec-derived, no record: the published Messages response with its usage block left out",
+  "says": "usage the wire did not report is none, never zero",
+  "reply": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn"}},
+  "expect": {"kind": "answer", "text": "ok", "usage": "none"}
+}

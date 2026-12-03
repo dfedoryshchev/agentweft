@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "cli-granted",
+  "wire": "claude-cli",
+  "source": "the result page shape of cli-answer; the fence flags as the cli's reference names them",
+  "says": "a step granted read and edit is fenced to those tools on the wire, and nothing else is pre-approved",
+  "exercises": ["grants", "edits_files"],
+  "step": {"grant": ["read", "edit"]},
+  "reply": {"exit": 0, "stdout": "{\"type\": \"result\", \"subtype\": \"success\", \"is_error\": false, \"result\": \"ok\", \"num_turns\": 2, \"total_cost_usd\": 0.002, \"usage\": {\"input_tokens\": 20, \"output_tokens\": 2}, \"modelUsage\": {\"plug-model-standard-1\": {}}}", "stderr": ""},
+  "wire_gets": {"has": ["--tools", "--allowedTools", "Edit", "--strict-mcp-config", "mcp__*"], "lacks": ["Bash"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-max-turns",
+  "wire": "claude-cli",
+  "source": "the error_max_turns page shape the suite holds (tests/test_max_turns.py)",
+  "says": "a call still calling tools at its turn limit is cut, never an answer",
+  "reply": {"exit": 1, "stdout": "{\"type\": \"result\", \"subtype\": \"error_max_turns\", \"is_error\": true, \"num_turns\": 51, \"total_cost_usd\": 0.4, \"usage\": {\"input_tokens\": 900, \"output_tokens\": 300}, \"modelUsage\": {\"plug-model-standard-1\": {}}}", "stderr": ""},
+  "expect": {"kind": "cut", "usage": "some"}
+}

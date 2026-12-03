@@ -1,0 +1,136 @@
+# connectors: examples
+
+a connector is declared once, in the operator's connectors file, and picked
+by its name (`providers.md`, "the one path"). the file is the one
+`AGENTWEFT_CONNECTORS` names, else `connectors.yml` in the operator's folder:
+`AGENTWEFT_HOME`, else `agentweft` under `XDG_CONFIG_HOME`, else under
+`%APPDATA%` on Windows, else `~/.config/agentweft`. no project holds it: a
+clone ships a project's files, and where a credential comes from and where it
+goes is the operator's to say. the schema it is held to prints with `python
+-m agentweft.providers.schema`.
+
+each example below is a whole file; the tests load every one of them.
+
+## a gateway in front of the claude cli
+
+the cli reaches the gateway, which speaks the Messages wire and maps its own
+model names. the key is read from its file at each call, never written into a
+command line or a run's files, and handed as a bearer token:
+
+```yaml
+version: 1
+connectors:
+  gw:
+    adapter: claude-cli
+    endpoint: {kind: gateway, base_url: "https://gateway.example/anthropic"}
+    auth: {kind: key, scheme: bearer, file: ~/.config/agentweft/gw-key}
+    models:
+      standard: {model: gw-sonnet}
+      strong: {model: gw-opus, answers_as: claude-opus-5-5}
+select:
+  default: gw
+```
+
+with `select: default` it serves every step whose flow names no connector or
+block of its own and that no more specific rule of the file picks; without
+it, `--connector gw` picks it for every step of one run. what holds:
+
+- a step that acts and a step that only looks get the same route; `python
+  run.py provider` checks it (the route preflight), with no call.
+- a login is never sent to a gateway: a connector with `auth: {kind:
+  login}` on any `base_url` is refused at load. a `base_url` two url parsers
+  could read apart (a backslash, a space, a control character) names no host
+  and is refused too.
+- the base url and the token come from the connector: the same names in the
+  shell or an `.env` reach no step. in the operator's cli settings file the
+  base url is overruled by the connector's overlay; a token, custom headers
+  or a key helper there are not, so a step that loads that file can be
+  handed them, and `python run.py provider` names each one with the fix.
+- `answers_as` says which id the gateway answers with for a model it maps,
+  so the call is judged the same model and priced under that id; an id the
+  price table lacks runs unpriced, and `python run.py provider` says so per
+  tier.
+- a step that edits files on a model that is not claude still rides the
+  claude cli, whose vendor does not support that use: agentweft passes it
+  through and cannot promise it.
+
+## bedrock, on a cloud profile
+
+the cli signs its calls with the aws profile's own credentials; agentweft
+hands it only the names that say where they live (the profile, the region),
+never a secret:
+
+```yaml
+version: 1
+connectors:
+  work:
+    adapter: claude-cli
+    endpoint: {kind: bedrock, region: us-east-1}
+    auth: {kind: cloud-chain, cloud: aws, profile: dev}
+    models:
+      light: {model: us.anthropic.claude-haiku-5-5, answers_as: claude-haiku-5-5}
+      strong: {model: us.anthropic.claude-opus-5-5, answers_as: claude-opus-5-5}
+select:
+  roles:
+    reviewer: work
+```
+
+here the reviewer runs on bedrock (`select: roles`, which outranks a
+connector the flow names); every other step keeps its own pick. the ids are the region's inference profiles, and
+bedrock answers with the model's own id, which `answers_as` names. what
+holds:
+
+- the credential goes only to `bedrock-runtime.<region>.amazonaws.com`.
+- for a profile that signs on through single sign-on, `python run.py
+  provider` reads when the cached login lapses, without a call, and fails a
+  lapsed one with `aws sso login --profile dev`; a run does not check it at
+  its start.
+- a bedrock base url or an aws endpoint name in the operator's cli settings
+  file, an aws profile there when the connector names none, and a profile's
+  own `endpoint_url`, are not overruled by the connector: the signed calls go
+  where they say, which no check here can see, so `python run.py provider`
+  names each one.
+
+## a local server, text steps only
+
+the `anthropic-messages` adapter talks to a server that serves the Messages
+wire at `/v1/messages`, with agentweft's own http client; nothing is handed
+on a call that carries no credential:
+
+```yaml
+version: 1
+connectors:
+  local:
+    adapter: anthropic-messages
+    endpoint: {kind: local, base_url: "http://127.0.0.1:8080"}
+    auth: {kind: none}
+    models:
+      standard: {model: local-model}
+select:
+  tiers:
+    standard: local
+```
+
+every step asking the `standard` tier runs on it (`select: tiers`, which
+outranks a connector the flow names).
+
+the adapter answers a prompt with text: it edits no file and holds no grant,
+so a step with tools on it is not held to its grant (its line says
+`enforced: false`). a step that acts belongs on a `claude-cli` connector.
+
+## the built-ins
+
+`claude-sub` (the cli's own subscription login, to the first-party host
+only), `claude-api` (an api key from the file `AGENTWEFT_KEY_FILE` names)
+and `stub` need no declaring. the operator's file may set only `models`,
+`binary` and `takeover` on their names; `claude-sub` and `claude-api` answer
+a tier from the shipped tier table (`providers/tiers.yaml`) until the file
+maps it:
+
+```yaml
+version: 1
+connectors:
+  claude-sub:
+    models:
+      strong: {model: claude-opus-5-5, effort: high}
+```

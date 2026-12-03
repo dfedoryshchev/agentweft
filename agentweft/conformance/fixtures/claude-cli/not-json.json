@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "cli-not-json",
+  "wire": "claude-cli",
+  "source": "invariant 1, no record: a call asked for json that exits 0 and prints text",
+  "says": "exit 0 with text that is no result object is never an answer",
+  "reply": {"exit": 0, "stdout": "ok", "stderr": ""},
+  "expect": {"kind": "error"}
+}

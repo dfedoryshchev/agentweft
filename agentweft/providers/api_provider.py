@@ -41,6 +41,7 @@ class ApiProvider(Provider):
 
     name = "api"
     adapter = "anthropic-messages"
+    transport_kind = "http"
     # it has no login, so no host a login may go to
     first_party = ()
     home = FIRST_PARTY_URL
@@ -184,8 +185,15 @@ class ApiProvider(Provider):
                 headers["authorization"] = "Bearer " + key
             elif key:
                 headers["x-api-key"] = key
-            r = httpx.post(url, json=body, timeout=httpx.Timeout(timeout),
-                           headers=headers)
+            if self.transport is not None:
+                with httpx.Client(transport=self.transport) as client:
+                    r = client.post(url, json=body,
+                                    timeout=httpx.Timeout(timeout),
+                                    headers=headers)
+            else:
+                r = httpx.post(url, json=body,
+                               timeout=httpx.Timeout(timeout),
+                               headers=headers)
         except httpx.HTTPError as e:
             lost = isinstance(e, (httpx.TimeoutException, httpx.NetworkError,
                                   httpx.RemoteProtocolError))
@@ -198,14 +206,33 @@ class ApiProvider(Provider):
                 return Reply("", detail=detail, retryable=False,
                              outage=errors.resets(r.text))
             return Reply("", detail=detail, retryable=again(r.status_code))
-        data = r.json()
+        if not 200 <= r.status_code < 300:
+            first = (r.text or "").strip()[:120]
+            return Reply("", detail=str(r.status_code) + " is no answer, and"
+                         " a redirect is not followed"
+                         + (": " + first if first else ""), retryable=False)
+        try:
+            data = r.json()
+        except ValueError:
+            data = None
+        if not isinstance(data, dict):
+            first = (r.text or "").strip()[:120]
+            return Reply("", detail=str(r.status_code) + " and a body that is"
+                         " not json" + (": " + first if first else ""),
+                         retryable=False)
         said = dict(usage=Usage.of(data.get("usage"), requests=1),
                     model=data.get("model") or None)
         # a 200 that stopped at the cap or declined is not a whole answer
         cut = CUT.get(data.get("stop_reason"))
         if cut:
             return Reply("", detail=cut, retryable=False, **said)
-        parts = [b.get("text", "") for b in data.get("content", [])]
+        content = data.get("content", [])
+        if not isinstance(content, list) or \
+                not all(isinstance(b, dict) for b in content):
+            return Reply("", detail=str(r.status_code) + " with a content"
+                         " that is not a list of blocks", retryable=False,
+                         **said)
+        parts = [b.get("text", "") for b in content]
         return Reply("".join(parts), **said)
 
     def check(self):

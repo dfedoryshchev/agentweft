@@ -173,12 +173,37 @@ def test_another_command_keeps_plain_text_and_says_nothing_was_counted(fake_cli)
 
 @pytest.mark.parametrize("stdout", [b"plain words, no json\n", b'"ok"', b"[1, 2]",
                                     b"{not json"])
-def test_claude_answering_with_something_other_than_a_result_is_plain_text(
+def test_claude_answering_with_something_other_than_a_result_is_no_answer(
         fake_cli, stdout):
     fake_cli((0, stdout, b""))
     r = claude().ask("x")
-    assert r.text == stdout.decode("utf-8")
+    assert not r
+    assert "no result object" in r.detail
     assert r.usage is None
+
+
+@pytest.mark.parametrize("stdout", [b'{"type": "result", "result": "o',
+                                    b"Server error, retrying\n"],
+                         ids=["cut off", "words a reader would retry"])
+def test_claude_exiting_0_with_no_result_object_is_priced_and_not_retried(
+        fake_cli, stdout):
+    from agentweft.runner import errors
+
+    fake_cli((0, stdout, b""))
+    r = claude().ask("x" * 400)
+    assert not r and r.retryable is False
+    assert errors.kind_of(r) is errors.Fatal
+    assert r.metered == "estimate" and r.guess == 100
+
+
+def test_claude_exiting_0_with_no_result_object_reads_its_transcript_back(
+        fake_cli, monkeypatch):
+    seen = cli_provider.Usage.of(USAGE)
+    monkeypatch.setattr(cli_provider, "read_back",
+                        lambda prompt, since: (seen, None, "claude-x", "s-1"))
+    fake_cli((0, b"", b""))
+    r = claude().ask("x")
+    assert not r and r.metered == "transcript" and r.usage is seen
 
 
 def test_an_empty_result_is_no_answer_but_still_counted(fake_cli):

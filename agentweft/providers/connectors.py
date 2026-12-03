@@ -20,12 +20,99 @@ say where the cloud's own login lives (a profile, a region); `none` carries
 nothing. where each may go is `egress.py`'s to decide.
 """
 import os
+from importlib.metadata import entry_points
 from pathlib import Path
 
 from agentweft.flow import spec
 
 from . import schema
 from .base import adapters as ADAPTERS
+from .base import register
+
+# the entry-point groups an installed package declares an adapter or an auth
+# plug under: name = what a connector's `adapter:` or `auth: {kind:}` says,
+# value = `module:Class`. read only for a name the operator's file uses that
+# core does not have
+ADAPTER_GROUP = "agentweft.adapters"
+AUTH_GROUP = "agentweft.auth"
+# the auth plugs loaded, by kind: each hands a key at the call
+# (`credential(auth) -> str`), sent the way the auth's `scheme` says
+AUTH_PLUGS = {}
+
+
+def declared_under(group, name):
+    """-> the object an installed package declares as `name` under `group`,
+    loaded now; None when none does."""
+    for point in entry_points(group=group):
+        if point.name == name:
+            return point.load()
+    return None
+
+
+def installed_adapter(name):
+    """-> the adapter class `name` stands for, core's or one an installed
+    package declares under ADAPTER_GROUP (registered on first use); None for
+    none."""
+    if not isinstance(name, str):
+        return None
+    if name in ADAPTERS:
+        return ADAPTERS[name]
+    cls = declared_under(ADAPTER_GROUP, name)
+    if cls is None:
+        return None
+    if getattr(cls, "adapter", None) != name:
+        raise ValueError(ADAPTER_GROUP + ": " + name + " loads a class whose"
+                         " adapter is " + repr(getattr(cls, "adapter", None)))
+    return register(cls)
+
+
+def installed_auth(kind):
+    """-> the auth plug `kind` stands for, one an installed package declares
+    under AUTH_GROUP (made once); None for none or a kind core has."""
+    if not isinstance(kind, str) or kind in schema.AUTH_KINDS:
+        return None
+    if kind not in AUTH_PLUGS:
+        cls = declared_under(AUTH_GROUP, kind)
+        if cls is None:
+            return None
+        AUTH_PLUGS[kind] = cls()
+    return AUTH_PLUGS[kind]
+
+
+def plugged(block):
+    """-> the connector schema node for `block`: the shipped one, its
+    adapter and auth kind lists widened by the plugs the block names that an
+    installed package declares. raises ValueError for a name no package
+    declares."""
+    import copy
+
+    node = schema.SCHEMA["$defs"]["connector"]
+    adapter = block.get("adapter")
+    auth = block.get("auth")
+    kind = auth.get("kind") if isinstance(auth, dict) else None
+    wide_adapter = isinstance(adapter, str) and adapter not in schema.ADAPTERS
+    wide_auth = isinstance(kind, str) and kind not in schema.AUTH_KINDS
+    if not wide_adapter and not wide_auth:
+        return node
+    node = copy.deepcopy(node)
+    if wide_adapter:
+        if installed_adapter(adapter) is None:
+            raise ValueError("adapter: should be one of "
+                             + ", ".join(schema.ADAPTERS) + ", or one an"
+                             " installed package declares under "
+                             + ADAPTER_GROUP + "; none declares " + adapter)
+        node["properties"]["adapter"]["enum"].append(adapter)
+    if wide_auth:
+        plug = installed_auth(kind)
+        if plug is None:
+            raise ValueError("auth: kind: should be one of "
+                             + ", ".join(schema.AUTH_KINDS) + ", or one an"
+                             " installed package declares under "
+                             + AUTH_GROUP + "; none declares " + kind)
+        held = node["properties"]["auth"]
+        held["properties"]["kind"]["enum"].append(kind)
+        held["additionalProperties"] = True
+    return node
 
 LOGIN = "login"
 KEY = "key"
@@ -65,7 +152,8 @@ OWN = ("connector", "auth", "key_file", "scheme", "endpoint", "models",
 # an inline block may not say any of these: they pick a credential or where
 # it goes, which only a connector declares
 INLINE_REFUSED = ("auth", "key_file", "scheme", "endpoint", "models",
-                  "profile", "cleared_as", "connector", "resolved")
+                  "profile", "cleared_as", "connector", "resolved",
+                  "key_plug")
 # a resolved block carries this, which no yaml can write
 RESOLVED = object()
 
@@ -326,7 +414,11 @@ def check_connector(name, block):
     old = old_spellings(block)
     if old:
         return old
-    bad = schema.check(block, schema.SCHEMA["$defs"]["connector"])
+    try:
+        node = plugged(block)
+    except ValueError as e:
+        return [str(e)]
+    bad = schema.check(block, node)
     if bad:
         return bad
     return rules(block) + ladder_refused(block.get("models"))
@@ -381,6 +473,12 @@ def rules(block):
     adapter = block["adapter"]
     auth = block["auth"]
     kind = auth["kind"]
+    plug = kind in AUTH_PLUGS
+    if plug:
+        # a plug hands a key, so it is held where a key is: to the
+        # connector's own host, in the scheme it declares
+        kind = KEY
+        block = dict(block, auth=dict(auth, kind=KEY))
     point = block.get("endpoint") or {}
     endpoint = point.get("kind")
     bad = binary_refused(block)
@@ -393,7 +491,8 @@ def rules(block):
         return bad
     if endpoint is None:
         return ["endpoint: is required"]
-    takes = ENDPOINTS.get(adapter, ())
+    takes = ENDPOINTS.get(adapter) or tuple(
+        getattr(ADAPTERS.get(adapter), "endpoints", ()) or ())
     if endpoint not in takes:
         bad.append("endpoint: kind " + endpoint + " is not built for "
                    + adapter + "; it takes kind " + ", ".join(takes))
@@ -427,7 +526,11 @@ def rules(block):
         bad.append("endpoint: kind bedrock needs region")
     if endpoint != "bedrock" and "region" in point:
         bad.append("endpoint: region belongs to kind bedrock")
-    if kind == KEY:
+    if kind == KEY and plug:
+        if "file" in auth:
+            bad.append("auth: file belongs to {kind: key}; the plug "
+                       + auth["kind"] + " hands its own key")
+    elif kind == KEY:
         path = auth.get("file")
         if path is None:
             bad.append("auth: file: is required for {kind: key}")
@@ -488,9 +591,10 @@ def credential_of(block):
     auth = block.get("auth") or {}
     point = block.get("endpoint") or {}
     cloud = None
-    if auth.get("kind") == CLOUD:
+    kind = KEY if auth.get("kind") in AUTH_PLUGS else auth.get("kind")
+    if kind == CLOUD:
         cloud = str(auth.get("cloud")) + ":" + str(point.get("region") or "")
-    return egress.Credential(auth.get("kind"), block.get("adapter"),
+    return egress.Credential(kind, block.get("adapter"),
                              endpoint_host(block.get("adapter"), point) or None,
                              cloud)
 
@@ -543,17 +647,23 @@ def block_of(value, declared=None):
 
 
 def resolve(name, block):
-    adapter = ADAPTERS.get(block.get("adapter"))
+    adapter = installed_adapter(block.get("adapter"))
     if adapter is None:
         raise ValueError("connector " + name + ": adapter "
                          + str(block.get("adapter")) + " is not installed")
     auth = block.get("auth") or {}
-    out = {"provider": adapter.name, "connector": name,
-           "auth": auth.get("kind"), "key_file": auth.get("file"),
-           "scheme": auth.get("scheme"), "endpoint": block.get("endpoint"),
-           "models": by_tier(block.get("models")),
-           "profile": auth.get("profile"),
-           "cleared_as": credential_of(block), "resolved": RESOLVED}
+    kind = auth.get("kind")
+    out = {}
+    if installed_auth(kind) is not None:
+        out["key_plug"] = dict(auth)
+        kind = KEY
+    out.update({"provider": adapter.name, "connector": name,
+                "auth": kind, "key_file": auth.get("file"),
+                "scheme": auth.get("scheme"),
+                "endpoint": block.get("endpoint"),
+                "models": by_tier(block.get("models")),
+                "profile": auth.get("profile"),
+                "cleared_as": credential_of(block), "resolved": RESOLVED})
     for key in ("max_turns", "max_tokens", "binary"):
         if key in block:
             out[key] = block[key]
@@ -688,6 +798,12 @@ def key_refused(p):
     if why or p.auth != KEY:
         return why
     who = p.connector or p.name
+    if plug_of(p) is not None:
+        try:
+            plug_key(p)
+        except NoKey as e:
+            return str(e)
+        return ""
     named, var = key_file_of(p)
     if not named:
         return (who + " has auth: {kind: key} and no key file: set "
@@ -739,10 +855,39 @@ def key_of(p):
     why = key_refused(p)
     if why:
         raise NoKey(why)
-    named, _ = key_file_of(p)
-    key = Path(named).expanduser().read_text(encoding="utf-8").strip()
+    if plug_of(p) is not None:
+        key = plug_key(p)
+    else:
+        named, _ = key_file_of(p)
+        key = Path(named).expanduser().read_text(encoding="utf-8").strip()
     redact.handed(key)
     return key
+
+
+def plug_of(p):
+    """-> the auth plug p's connector names, None for none."""
+    said = (getattr(p, "opts", None) or {}).get("key_plug")
+    return installed_auth(said.get("kind")) if isinstance(said, dict) \
+        else None
+
+
+def plug_key(p):
+    """-> the key p's auth plug hands, asked now. raises NoKey when it
+    hands none a key could be."""
+    from agentweft.guardrails.redact import SHORTEST
+
+    said = p.opts["key_plug"]
+    who = p.connector or p.name
+    try:
+        key = plug_of(p).credential(dict(said))
+    except Exception as e:
+        raise NoKey(who + ": the auth plug " + str(said.get("kind"))
+                    + " failed: " + type(e).__name__)
+    if not isinstance(key, str) or len(key.strip()) < SHORTEST:
+        raise NoKey(who + ": the auth plug " + str(said.get("kind"))
+                    + " handed no key of " + str(SHORTEST)
+                    + " characters or more")
+    return key.strip()
 
 
 def key_var():

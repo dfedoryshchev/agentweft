@@ -32,6 +32,22 @@ jobs:
       - run: python -m pip install -e . -r requirements-dev.txt
       - run: python -m pytest -q
 
+  # run from outside the checkout, so the check and its fixtures are the
+  # installed package's and a fixture left out of the package fails here
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: python -m pip install .
+      - working-directory: ${{ runner.temp }}
+        run: |
+          python -m agentweft.conformance claude-cli
+          python -m agentweft.conformance anthropic-messages
+          python -m agentweft.conformance stub
+
   # the cases that run on windows only and the path and separator tests; the
   # whole suite on windows takes hours, so it is run by hand
   pytest-windows:

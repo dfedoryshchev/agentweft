@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "messages-effort",
+  "wire": "anthropic-messages",
+  "source": "spec-derived, no record: the published Messages request's output_config effort",
+  "says": "the effort a step asks reaches the request body",
+  "exercises": ["effort"],
+  "step": {"effort": "high"},
+  "reply": {"status": 200, "body": {"type": "message", "role": "assistant", "model": "plug-model-standard-1", "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn", "usage": {"input_tokens": 12, "output_tokens": 1}}},
+  "wire_gets": {"has": ["output_config", "effort", "high"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

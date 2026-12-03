@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "messages-not-json",
+  "wire": "anthropic-messages",
+  "source": "invariant 1, no record: a 200 whose body is a page, not json (a proxy's login page)",
+  "says": "a 200 that is not json is never an answer",
+  "reply": {"status": 200, "body": "<html><body>sign in</body></html>"},
+  "expect": {"kind": "error"}
+}
