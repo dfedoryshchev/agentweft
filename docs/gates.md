@@ -128,7 +128,9 @@ a file, never off the question's words:
   `*.test.ts`) count by the file. with no hashed snapshot, a name the
   snapshot's path rule takes for a test, in any case, counts but a python
   file not named as a test module. the same reading holds another step's
-  NEEDS and the lead's decision of it. it parks as the
+  NEEDS and the lead's decision of it, and the suite walks every recorded
+  page of either kind through it, cut to its typed lines on one small
+  place, each with the outcome intended for it. it parks as the
   test question, naming the test whose code holds a cited line, and an
   `override:` answer naming that test lets the change to it stand at the
   test-edits check, so a recommendation never designs around a start test
