@@ -977,11 +977,16 @@ not read), one that is gone, or a file that no
 longer parses drops the proof: a skipped test exits 0, which the suite and
 a test run one by one both read as passing. any change to a proved file
 read whole drops it too: a test file in another
-language, a proof whose gate named only the file, a carried proof. so does
-a `conftest.py` added, changed or removed in a proved file's folder or any
-folder above it up to the place, read against the proof as it was shown (a
-carried proof, against the place as the run started). a product
-step after a dropped proof is refused saying which file moved.
+language, a proof whose gate named only the file, a carried proof. a
+`conftest.py` added, changed or removed in a proved file's folder or any
+folder above it up to the place is read by its code against the proof as
+it was shown (a carried proof, against the place as the run started): a
+comment or a reflow moves nothing; a file that does not parse is read by
+its bytes. a conftest is tooling any step may touch, so a move of its code
+is observed first: the proof stands, and the handoff's line on the order
+ends `would drop it, observed only: <conftest> is not as the proof found
+it`. a product step after a dropped proof is refused saying which file
+moved.
 
 ## the tests the run started with, after product code
 

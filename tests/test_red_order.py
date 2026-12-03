@@ -431,7 +431,8 @@ SKIPS_ALL = ("import pytest" + NL + NL + NL + "@pytest.fixture(autouse=True)"
 ], ids=["beside it", "beside it, a Windows id", "at the place root",
         "beside a file proved whole"])
 def test_a_proof_drops_when_a_conftest_over_its_file_is_added(tmp_path, said,
-                                                              at):
+                                                              at, monkeypatch):
+    monkeypatch.setattr(redorder, "CONFTESTS", redorder.ENFORCE)
     order, path = proved_on(tmp_path, said)
     (path.parents[1] / at).write_text(SKIPS_ALL, encoding="utf-8")
     assert order.recheck() == ("the tests its red proof was shown on are not"
@@ -440,7 +441,9 @@ def test_a_proof_drops_when_a_conftest_over_its_file_is_added(tmp_path, said,
 
 
 @pytest.mark.parametrize("now", [SKIPS_ALL, None], ids=["changed", "removed"])
-def test_a_proof_drops_when_a_conftest_over_its_file_changes(tmp_path, now):
+def test_a_proof_drops_when_a_conftest_over_its_file_changes(tmp_path, now,
+                                                             monkeypatch):
+    monkeypatch.setattr(redorder, "CONFTESTS", redorder.ENFORCE)
     place = a_repo(tmp_path / "repo")
     (place / "conftest.py").write_text("X = 1" + NL, encoding="utf-8")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
@@ -457,7 +460,8 @@ def test_a_proof_drops_when_a_conftest_over_its_file_changes(tmp_path, now):
 
 @pytest.mark.parametrize("added", [False, True])
 def test_a_proof_that_kept_no_conftests_reads_them_as_the_run_started(
-        tmp_path, added):
+        tmp_path, added, monkeypatch):
+    monkeypatch.setattr(redorder, "CONFTESTS", redorder.ENFORCE)
     place = a_repo(tmp_path / "repo")
     folder = place / "tests" / ("caf" + chr(0xE9))
     folder.mkdir()

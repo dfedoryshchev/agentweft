@@ -26,11 +26,15 @@ place as it starts. neither is assumed: a carried test whose content moved
 since, or one that does not fail, carries nothing. a resumed run re-reads the
 proved tests too: a python test the gate named by its code and the code of
 its file it reads, any other proved file whole, and each conftest.py from a
-proved file's folder up to the place. a moved one drops the proof.
+proved file's folder up to the place by its code (comments and formatting
+out; a file that does not parse by its bytes). a moved test drops the
+proof; a conftest whose code moved is observed first (CONFTESTS): the proof
+stands, and the line on the order says it would be dropped.
 
 the proof is kept as runs/<id>/red-proof.json beside the start snapshot, so
 a run picked up later has both.
 """
+import ast
 import json
 import os
 import posixpath
@@ -45,6 +49,23 @@ from .gates.redtest_gate import named_test
 
 FILE = "red-proof.json"
 TEST_GATES = ("red-test", "red-first")
+OBSERVE, ENFORCE = testread.OBSERVE, testread.ENFORCE
+# a conftest is tooling any step may touch: until a run reads its drops true,
+# one whose code moved keeps the proof and is said
+CONFTESTS = OBSERVE
+
+
+def code_sha(data):
+    """-> a hash of the python code in `data` (bytes) with comments and
+    formatting out, of the bytes when it does not parse, None for no
+    file."""
+    if data is None:
+        return None
+    try:
+        tree = ast.parse(data.decode("utf-8"))
+    except (SyntaxError, ValueError, UnicodeDecodeError):
+        return "bytes:" + _sha(data)
+    return _sha(ast.dump(tree).encode("utf-8"))
 
 
 def ordered(fm):
@@ -93,6 +114,7 @@ class Order(object):
         self.cmd = cmd
         self.additions = additions
         self.lost = ""
+        self.would_drop = []
         self.watching = {}
 
     def before(self, step, writes):
@@ -308,42 +330,46 @@ class Order(object):
         except OSError:
             return None
 
+    def _code_now(self, c):
+        try:
+            return code_sha((self.start.place / c).read_bytes())
+        except OSError:
+            return None
+
     def conftests(self, files):
-        """-> {conftest.py path from the place: sha256, None when there is
-        none} for the folder of each file in `files` and each folder above
-        it up to the place: what pytest loads before those tests run."""
-        return dict((c, self._sha_now(c)) for c in over(files))
+        """-> {conftest.py path from the place: `code_sha` of it, None when
+        there is none} for the folder of each file in `files` and each
+        folder above it up to the place: what pytest loads before those
+        tests run."""
+        return dict((c, self._code_now(c)) for c in over(files))
 
     def _moved_since_start(self, c):
-        """whether conftest.py `c` (from the place) is not as the run
-        started, read from the start snapshot; True when that cannot be
-        read."""
-        try:
-            now = (self.start.place / c).read_bytes()
-        except OSError:
-            now = None
+        """whether the code of conftest.py `c` (from the place) is not as
+        the run started, read from the start commit or the files loose at
+        the start; by the start snapshot's hash when neither keeps it, and
+        True when nothing can be read."""
+        now = self._code_now(c)
         try:
             rel = (self.start.place / c).relative_to(
                 self.start.root).as_posix()
         except (TypeError, ValueError):
             return now is not None
+        was = self.start.before(rel)
+        if was is not None:
+            return now != code_sha(was)
         for hashed in (self.start.tests, self.start.specs, self.start.product):
             if rel in hashed:
-                return now is None or _sha(now) != hashed[rel]
-        was = self.start.before(rel)
-        if was is None or now is None:
-            return was is not None or now is not None
-        # a file the start commit keeps is read back as git stores it, which
-        # a checkout with autocrlf on does not match byte for byte
-        return was.replace(b"\r\n", b"\n") != now.replace(b"\r\n", b"\n")
+                return now is None or self._sha_now(c) != hashed[rel]
+        return now is not None
 
     def recheck(self):
         """drop a proof whose proved tests are not what it proved, saying why
         in `lost`: each proved python test read by its code and the code of
         its file it reads, any other proved file by its whole content, and
-        each conftest.py over a proved file as the proof found it (as the
-        run started, for a proof that did not keep them). -> the why, ""
-        when it holds."""
+        each conftest.py over a proved file by its code as the proof found
+        it (as the run started, for a proof that did not keep them), whose
+        move is `would_drop` while CONFTESTS observes. -> the why, "" when
+        it holds."""
         if not self.proof or self.start is None:
             return ""
         moved = []
@@ -353,10 +379,11 @@ class Order(object):
                 moved.append(f)
         kept = self.proof.get("conftests")
         kept = kept if isinstance(kept, dict) else {}
+        self.would_drop = []
         for c in over(tests):
-            if (self._sha_now(c) != kept[c]) if c in kept \
+            if (self._code_now(c) != kept[c]) if c in kept \
                     else self._moved_since_start(c):
-                moved.append(c)
+                (moved if CONFTESTS == ENFORCE else self.would_drop).append(c)
         if moved:
             self.lost = ("the tests its red proof was shown on are not as"
                          " they were: " + ", ".join(moved))
@@ -384,9 +411,13 @@ class Order(object):
             return "tests carried from " + self.proof["from"] + " (" + files \
                 + ")"
         source = self.proof.get("source")
-        return ("red before any product code: " + self.proof["gate"] + " on "
+        line = ("red before any product code: " + self.proof["gate"] + " on "
                 + self.proof["step"] + " (" + files
                 + (", " + source if source else "") + ")")
+        if self.would_drop:
+            line = line + "; would drop it, observed only: " + ", ".join(
+                c + " is not as the proof found it" for c in self.would_drop)
+        return line
 
     def save(self, folder):
         Path(folder).mkdir(parents=True, exist_ok=True)
