@@ -657,3 +657,12 @@ def test_an_untested_mark_after_a_finding_is_observed_at_the_end(place):
     assert asking.sibling_unfixed(run) == (None, "")
     assert run.sibling_seen[0] == "seen before"
     assert run.sibling_seen[1].startswith(m + " is taken off")
+
+
+def test_the_test_writer_is_told_a_green_sibling_test_goes_on():
+    """a mark held after a finding that no test shows broken is taken off
+    and observed, never parked: the brief says what the run does."""
+    from agentweft.runner import lead
+    told = lead.sibling_wanted("planner.md", ["spec: breaks TASK.md:3"])
+    assert "the run says so and goes on" in told
+    assert "the run asks" not in told

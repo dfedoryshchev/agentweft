@@ -249,7 +249,7 @@ def sibling_wanted(lead, marks):
             " that code line as the run found it, for its outcome, and keep"
             " the tests you wrote. name it on its own line, `SIBLING TEST:"
             " <file>::<name>`; one that passes now shows the line is not"
-            " broken there, and the run asks.\n")
+            " broken there, and the run says so and goes on.\n")
 
 
 def each_asked(found):
