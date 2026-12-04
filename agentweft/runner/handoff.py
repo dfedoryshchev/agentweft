@@ -481,18 +481,20 @@ def _quoted(text, quote):
     return quote
 
 
-def breaks(text, each=False):
+def breaks(text, each=False, edges=False):
     """-> `text` with every line break and `;` between two statements, and
     the space around them, written as one `; `. a line break just inside a
     quote, as in `python -c "<newline>import sys<newline>"`, is dropped, and
     a `;` inside a quote is a character of the quoted text, kept as it is.
     with `each`, the line breaks inside a quote are written one `; ` each,
-    so a blank line in quoted text is `; ; `."""
+    so a blank line in quoted text is `; ; `; with `edges` too, so is a line
+    break just inside a quote, as a sample's last line break before the
+    closing quote."""
     chunks = BREAK.split((text or "").strip())
     seps = BREAK.findall((text or "").strip())
     out, quote = chunks[0], _quoted(chunks[0], None)
     for sep, chunk in zip(seps, chunks[1:]):
-        inside = (quote is not None and ";" not in sep
+        inside = (not edges and quote is not None and ";" not in sep
                   and (out.endswith(quote) or chunk.startswith(quote)))
         if quote is not None and ";" in sep:
             out = out + sep
@@ -506,10 +508,13 @@ def breaks(text, each=False):
 
 def by_breaks(cited, cmd):
     """whether `cited` is `cmd` with a `; ` written for a line break, or for
-    each line break of a blank line inside a quote: the same words, the same
-    statements, in the same order."""
+    each line break of a blank line inside a quote, or for each line break
+    inside a quote, the ones beside the quote marks too: the same words, the
+    same statements, in the same order."""
     said = norm(breaks(cited))
-    return said in norm(breaks(cmd)) or said in norm(breaks(cmd, each=True))
+    return any(said in norm(breaks(cmd, each, edges))
+               for each, edges in ((False, False), (True, False),
+                                   (True, True)))
 
 
 def _stdin_script(cmd):

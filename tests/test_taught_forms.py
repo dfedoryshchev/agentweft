@@ -404,9 +404,9 @@ FEED = "printf '%s' \"$L\" | python -m calc"
      "backed"),
     ("cd calc" + NL + FEED, "cd calc; " + FEED, "backed"),
     ("L='" + NL.join(SAMPLE) + NL + "'; " + FEED,
-     "L='" + "; ".join(SAMPLE) + "; '; " + FEED, "unbacked"),
+     "L='" + "; ".join(SAMPLE) + "; '; " + FEED, "backed"),
     ('L="' + NL.join(SAMPLE) + NL + '"; ' + FEED,
-     'L="' + "; ".join(SAMPLE) + '; "; ' + FEED, "unbacked"),
+     'L="' + "; ".join(SAMPLE) + '; "; ' + FEED, "backed"),
 ], ids=["a sample in single quotes", "in double quotes", "in $'...'",
         "with crlf breaks", "with a blank line", "a break between commands",
         "single quotes, a break before the close written as ; ",
@@ -414,8 +414,7 @@ FEED = "printf '%s' \"$L\" | python -m calc"
 def test_a_verified_command_with_its_line_breaks_written_out_is_read(
         ran, cited, backed):
     """a VERIFIED `cmd:` writes each line break of the command that ran as
-    `; `. a break just before a quote's close is dropped where the command
-    is read, so a `; ` written for it holds no call: the floor."""
+    `; `, a break just before a quote's close too."""
     page = ("HANDOFF" + NL + "DID:" + NL + "- ran it" + NL + "VERIFIED:" + NL
             + "- the sample is read" + NL + "  cmd: " + cited + NL
             + "  saw: a 1" + NL + "END HANDOFF" + NL)

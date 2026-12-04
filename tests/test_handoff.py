@@ -905,6 +905,41 @@ def test_a_blank_line_inside_a_quote_is_one_semicolon_per_line_break(
     assert item["backed"] == state, item
 
 
+QUOTED_LINES = [
+    ("L='a 1\nb 2\n'; printf '%s' \"$L\" | wc -l", "2\n"),
+    ('L="a 1\nb 2\n"; printf \'%s\' "$L" | wc -l', "2\n"),
+    ("L=$'a 1\nb 2\n'; printf '%s' \"$L\" | wc -l", "2\n"),
+    ("L='a 1\r\nb 2\r\n\r\nc 3\r\n'; printf '%s' \"$L\" | wc -l", "4\n"),
+    ("L='a 1\n\nb 2\n'; printf '%s' \"$L\" | wc -l", "3\n")]
+
+
+@pytest.mark.parametrize("cited, n", [
+    ("L='a 1; b 2; '; printf '%s' \"$L\" | wc -l", 0),
+    ("L='a 1; b 2'; printf '%s' \"$L\" | wc -l", 0),
+    ('L="a 1; b 2; "; printf \'%s\' "$L" | wc -l', 1),
+    ("L=$'a 1; b 2; '; printf '%s' \"$L\" | wc -l", 2),
+    ("L='a 1; b 2; ; c 3; '; printf '%s' \"$L\" | wc -l", 3),
+    ("L='a 1; ; b 2; '; printf '%s' \"$L\" | wc -l", 4)])
+def test_a_quoted_command_with_each_line_break_written_out_is_found(cited, n):
+    """a step writes the line breaks of a quoted sample as `; `, the one
+    before the closing quote too, a blank line as `; ; `."""
+    cmd, out = QUOTED_LINES[n]
+    block = verified("- it counts\n  cmd: " + cited + "\n  saw: "
+                     + out.strip() + "\n")
+    [item] = handoff.back(block, [(cmd, out)])["verified"]
+    assert (item["backed"], item["by"]) == ("backed", handoff.BY_COMMAND), item
+
+
+@pytest.mark.parametrize("cited", [
+    "L='a 1; c 2; '; printf '%s' \"$L\" | wc -l",
+    "L='a 1; b 2; ; '; printf '%s' \"$L\" | wc -l",
+    "L='a 1 b 2'; printf '%s' \"$L\" | wc -l"])
+def test_a_written_out_break_never_backs_another_command(cited):
+    block = verified("- it counts\n  cmd: " + cited + "\n  saw: 2\n")
+    [item] = handoff.back(block, QUOTED_LINES[:1])["verified"]
+    assert item["backed"] == "unbacked", item
+
+
 SPARSE = [("sh x", "rate: 10\nerror at line 7\nexit 2\n")]
 
 
