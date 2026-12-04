@@ -129,7 +129,8 @@ def stop_of(run_id):
 
 def finished(run_id, kept):
     if kept is not None:
-        return kept.state == manifest.FINISHED
+        return kept.state == manifest.FINISHED or bool(
+            kept.data.get("cancelled"))
     line = stop_of(run_id)
     return line is not None and line.kind == "ok"
 

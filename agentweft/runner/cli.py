@@ -1,7 +1,7 @@
 import sys
 from pathlib import Path
 
-from . import state, task
+from . import doorcli, state, task
 from .config import config
 from .prompts import FLOW_ROOT, flow_path
 
@@ -160,6 +160,12 @@ def cmd_help():
   python run.py workflow          the phase list, and where it stops
   python run.py vocab             flow words against phase words, counted
   python run.py verify <run-id>   does that run's record still hold
+  python run.py status|questions <run> [--json]   where a run is, what it
+                                  waits on (docs/front-door.md)
+  python run.py events <run> [--since <n>] [--follow]   its events
+  python run.py answer <run> --option <id> [--text "..."]   answer it
+  python run.py cancel|resume <run>   close it, or start its next leg
+  python run.py report <run> --json   handoff.json
   python run.py bench <set> [--k <n>] [--live]   score a flow on tasks
   python run.py bench --compare [--base <sha>]   this commit's scores
                                   against an earlier one's
@@ -579,5 +585,6 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
             "worktree": cmd_worktree, "--help": cmd_help,
             "-h": cmd_help}
+COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
             "report", "capabilities", "doctor", "mcp", "acp", "chat", "window")

@@ -1,0 +1,240 @@
+"""the six verbs, each one function every face wraps: a leg started by a verb
+is a process of its own on a fake provider, read back from its folder."""
+import json
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.orchestrate import decisions
+from agentweft.runner import cli, door, events, report
+from test_budget_pause import a_flow
+
+pytestmark = pytest.mark.usefixtures("operator_home_for_legs")
+
+NL = chr(10)
+REPO = Path(__file__).resolve().parent.parent
+BOOT = ("import sys" + NL + "from pathlib import Path" + NL
+        + "from agentweft.runner import state" + NL
+        + "state.RUNS = Path(sys.argv.pop(1))" + NL
+        + "from agentweft.runner.cli import entrypoint" + NL
+        + "sys.exit(entrypoint())" + NL)
+
+
+def fake(replies, file=None):
+    """a flow's provider block: each step in `replies` answers from its own
+    list; any other step answers what `file` holds when it runs, which a
+    test changes between legs (each leg is a process, and a list starts
+    again in each)."""
+    body = "provider:" + NL + "  provider: fake" + NL
+    if file is not None:
+        body = body + "  file: " + json.dumps(str(file)) + NL
+    body = body + "  replies:" + NL
+    for step, said in replies.items():
+        body = body + "    " + step + ":" + NL
+        for one in said:
+            body = body + "      - " + json.dumps(one) + NL
+    return body
+
+
+def asks_then_answers(legs, monkeypatch):
+    """-> the file b.md answers from: a question now, done once written."""
+    said = legs / "b-says.txt"
+    said.write_text("NEEDS: which colour?" + NL, encoding="utf-8")
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["done a"]}, file=said))
+    return said
+
+
+@pytest.fixture
+def legs(tmp_path, monkeypatch):
+    """legs started by a verb run this repo's agentweft on the test's runs
+    folder."""
+    boot = tmp_path / "boot.py"
+    boot.write_text(BOOT, encoding="utf-8")
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable, str(boot),
+                                         str(tmp_path / "runs")])
+    monkeypatch.setenv("PYTHONPATH", str(REPO))
+    monkeypatch.delenv(events.ON, raising=False)
+    events._KNOWN.clear()
+    return tmp_path
+
+
+def test_a_leg_reads_the_test_s_operator_folder_never_the_machine_s(
+        legs, monkeypatch):
+    from agentweft.runner import settings
+
+    probe = legs / "probe.py"
+    probe.write_text(
+        "from agentweft.runner import settings" + NL
+        + "from agentweft.providers import connectors" + NL
+        + "print(settings.operator_home())" + NL
+        + "print(connectors.file_named())" + NL, encoding="utf-8")
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable, str(probe)])
+    assert door.spawn([], "f-probe", {}, detached=False) == 0
+    said = Path(str(door.kept("f-probe")) + ".out").read_text(
+        encoding="utf-8").splitlines()
+    home = settings.operator_home()
+    assert said[:2] == [str(home), str(home / "connectors.yml")], said
+
+
+def a_place(tmp_path):
+    place = tmp_path / "place"
+    place.mkdir()
+    return place
+
+
+def test_start_runs_a_leg_and_status_reads_it(legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["done a"], "b.md": ["done b"]}))
+    got = door.start("f", place=a_place(legs), task_by="agent:codex")
+    assert got["exit"] == 0
+    found = door.status(got["run"])
+    assert (found["status"], found["reason"], found["run"]) == \
+        ("completed", None, got["run"])
+    first = door.of_events(got["run"])[0]
+    assert (first["type"], first["data"]["task_by"]) == ("run.started",
+                                                         "agent:codex")
+    assert door.of_events(got["run"], since=first["seq"])[0]["seq"] == 2
+
+
+def test_an_answer_reaches_the_runner_as_the_string_answer_takes(
+        legs, monkeypatch):
+    said = asks_then_answers(legs, monkeypatch)
+    place = a_place(legs)
+    got = door.start("f", place=place)
+    said.write_text("done b" + NL, encoding="utf-8")
+    found = door.status(got["run"])
+    assert found["status"] == "input_required"
+    [q] = found["questions"]
+    with pytest.raises(ValueError):
+        door.answer(got["run"], "override", "x")
+    with pytest.raises(ValueError):
+        door.answer(got["run"], "answer", "blue", question_id="q-other")
+    for by in ("lead", "operator", "agent:codex"):
+        with pytest.raises(ValueError):
+            door.answer(got["run"], "answer", "blue", by=by)
+    then = door.answer(got["run"], "answer", "blue", question_id=q["id"],
+                       by="relayed:codex")
+    assert then["exit"] == 0
+    found = door.status(got["run"])
+    assert (found["status"], found["leg"]) == ("completed", then["leg"])
+    entry = decisions.read(place)[-1]
+    assert entry.decided == "ruling for b.md: blue"
+    [answered] = [e for e in door.of_events(got["run"])
+                  if e["type"] == events.QUESTION_ANSWERED]
+    assert (answered["data"]["answer"], answered["data"]["by"],
+            answered["data"]["question"]) == ("blue", "relayed:codex",
+                                              q["id"])
+    assert found["decided_for_you"][0]["by"] == "relayed:codex"
+    with pytest.raises(ValueError):
+        door.answer(got["run"], "answer", "again")
+
+
+def test_an_operator_answer_is_not_decided_for_the_operator(legs,
+                                                           monkeypatch):
+    said = asks_then_answers(legs, monkeypatch)
+    got = door.start("f", place=a_place(legs))
+    said.write_text("done b" + NL, encoding="utf-8")
+    assert door.answer(got["run"], "answer", "blue")["exit"] == 0
+    assert door.status(got["run"])["decided_for_you"] == []
+
+
+def test_cancel_closes_a_parked_run_and_nothing_carries_it_on(legs,
+                                                             monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["NEEDS: which colour?"]}))
+    got = door.start("f", place=a_place(legs))
+    found = door.cancel(got["run"])
+    assert (found["status"], found["reason"], found["exit"]) == \
+        ("cancelled", "interrupted", 130)
+    kinds = [e["type"] for e in door.of_events(got["run"])]
+    assert kinds[-1] == "run.ended" and kinds.count("leg.ended") == 1
+    with pytest.raises(ValueError):
+        door.resume(got["run"])
+    with pytest.raises(ValueError):
+        door.cancel(got["run"])
+    with pytest.raises(ValueError):
+        door.answer(got["run"], "answer", "blue")
+
+
+SLOW = ("gates:", "  - gate: command",
+        "    command: [" + json.dumps(sys.executable).replace("\\\\", "/")
+        + ", -c, \"import time; time.sleep(60)\"]")
+
+
+def until(check, secs=60):
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        if check():
+            return True
+        time.sleep(0.3)
+    return False
+
+
+def test_a_detached_leg_runs_on_and_cancel_stops_it(legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", list(SLOW)), ("b", [])],
+           tail=fake({"a.md": ["done a"], "b.md": ["done b"]}))
+    place = a_place(legs)
+    got = door.start("f", place=place, detached=True)
+    assert isinstance(got["pid"], int)
+    assert until(lambda: door.status(got["run"]) is not None)
+    assert door.status(got["run"])["status"] == "working"
+    assert door.status(got["run"])["alive"] is True
+    with pytest.raises(ValueError):
+        door.start("f", place=place)
+    found = door.cancel(got["run"])
+    assert found["status"] == "cancelled"
+    assert until(lambda: door.alive(got["pid"]) is False, 30)
+    assert door.in_progress(place) is None
+
+
+def test_report_json_prints_and_writes_handoff_json(legs, monkeypatch,
+                                                    capsys):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["done a"], "b.md": ["done b"]}))
+    got = door.start("f", place=a_place(legs))
+    monkeypatch.setattr(sys, "argv", ["agentweft", "report", got["run"],
+                                      "--json"])
+    assert cli.entrypoint() == 0
+    printed = json.loads(capsys.readouterr().out)
+    path = door.newest(got["run"]) / report.FILE
+    assert json.loads(path.read_text(encoding="utf-8")) == printed
+    assert (printed["v"], printed["run"], printed["status"]) == \
+        (1, got["run"], "completed")
+    assert [p["step"] for p in printed["passes"]][:2] == ["a.md", "b.md"]
+
+
+def test_the_verbs_on_the_command_line(legs, monkeypatch, capsys):
+    said = asks_then_answers(legs, monkeypatch)
+    got = door.start("f", place=a_place(legs))
+    said.write_text("done b" + NL, encoding="utf-8")
+    run = got["run"]
+    for argv, code in ((["status", run, "--json"], 0),
+                       (["questions", run, "--json"], 0),
+                       (["events", run, "--since", "0"], 0),
+                       (["status", "nothere"], 1),
+                       (["answer", run], 1),
+                       (["answer", run, "--option", "answer", "--text",
+                         "blue"], 0),
+                       (["status", run, "--json"], 0)):
+        monkeypatch.setattr(sys, "argv", ["agentweft"] + argv)
+        assert cli.entrypoint() == code, argv
+    out = capsys.readouterr().out
+    last = json.loads([l for l in out.split(NL) if l.startswith("{")][-1])
+    assert last["status"] == "completed"
+
+
+def test_a_verb_s_name_is_kept_from_every_flow():
+    for name in door_names():
+        assert cli.reserved(name), name
+        assert cli.reserved(name.upper()), name
+
+
+def door_names():
+    from agentweft.runner import doorcli
+
+    return list(doorcli.COMMANDS) + ["capabilities", "doctor", "mcp", "acp",
+                                     "chat", "window"]

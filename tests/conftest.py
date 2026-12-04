@@ -383,3 +383,12 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
                         [tmp_path / "operator-config"])
     monkeypatch.setattr(settings, "PLACE_ENV", {}, raising=False)
     monkeypatch.setattr(settings, "STARTED_IN_PLACE", None, raising=False)
+
+
+@pytest.fixture
+def operator_home_for_legs(monkeypatch):
+    """a leg started as a process of its own reads the test's operator
+    folder, its connectors file and settings included, never the machine's:
+    the patch above holds in this process only."""
+    monkeypatch.setenv(settings.HOME, str(settings.operator_home()))
+    monkeypatch.delenv("AGENTWEFT_CONNECTORS", raising=False)

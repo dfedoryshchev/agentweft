@@ -1,0 +1,168 @@
+"""the verbs on the command line: `status`, `events`, `questions`, `answer`,
+`cancel`, `resume` and `report`, each a wrapper over `runner/door.py` or
+`runner/report.py` that adds nothing. what is for a program is JSON on
+stdout; the rest is for a person."""
+import json
+import sys
+import time
+
+from . import door, events, report, taskstate
+
+
+def value(flag, argv=None):
+    argv = sys.argv if argv is None else argv
+    if flag not in argv:
+        return None
+    i = argv.index(flag)
+    return argv[i + 1] if len(argv) > i + 1 else ""
+
+
+def printed(obj):
+    print(json.dumps(obj, ensure_ascii=False, indent=None))
+
+
+def the_run(usage):
+    if len(sys.argv) <= 2 or sys.argv[2].startswith("-"):
+        print("usage: python run.py " + usage)
+        return None
+    return sys.argv[2]
+
+
+def cmd_status():
+    run = the_run("status <run> [--json]")
+    if run is None:
+        return 1
+    found = door.status(run)
+    if found is None:
+        print("no run called " + run)
+        return 1
+    if "--json" in sys.argv:
+        printed(found)
+        return 0
+    print(found["run"] + "  " + found["status"]
+          + ("  " + found["reason"] if found["reason"] else "")
+          + ("  (" + found["outcome"] + ")" if found.get("outcome") else ""))
+    for q in found["questions"]:
+        print("waiting on " + q["id"] + " (" + q["kind"] + ", from "
+              + str(q["from"]) + "): " + q["text"].strip().split("\n")[0])
+        print("  answers: " + ", ".join(o["id"] for o in q["options"]))
+    if found["handoff"]["md"]:
+        print("handoff: " + found["handoff"]["md"])
+    return 0
+
+
+def cmd_events():
+    run = the_run("events <run> [--since <n>] [--follow]")
+    if run is None:
+        return 1
+    since = value("--since") or "0"
+    if not since.isdigit():
+        print("--since takes the number of the last event seen")
+        return 1
+    since = int(since)
+    if not events.legs_of(run):
+        print("no run called " + run)
+        return 1
+    while True:
+        for e in door.of_events(run, since):
+            printed(e)
+            since = e["seq"]
+        found = door.status(run)
+        still = found["status"] == taskstate.WORKING and \
+            found.get("alive") is not False
+        if "--follow" not in sys.argv or not still:
+            return 0
+        time.sleep(0.5)
+
+
+def cmd_questions():
+    run = the_run("questions <run> [--json]")
+    if run is None:
+        return 1
+    found = door.questions(run)
+    if found is None:
+        print("no run called " + run)
+        return 1
+    if "--json" in sys.argv:
+        printed(found)
+        return 0
+    if not found:
+        print(run + " waits on no question")
+    for q in found:
+        print(q["id"] + "  " + q["kind"] + "  " + q["text"])
+    return 0
+
+
+def cmd_answer():
+    run = the_run("answer <run> [--question <id>] --option <id>"
+                  " [--text \"...\" | --file <path>]")
+    if run is None:
+        return 1
+    text = value("--text") or ""
+    if value("--file") is not None:
+        if value("--text") is not None:
+            print("--text or --file, not both")
+            return 1
+        try:
+            with open(value("--file"), encoding="utf-8") as f:
+                text = f.read()
+        except OSError as e:
+            print("--file " + str(value("--file")) + ": " + str(e))
+            return 1
+    option = value("--option")
+    if not option:
+        print("--option names the answer: one of the question's options")
+        return 1
+    try:
+        got = door.answer(run, option, text, question_id=value("--question"))
+    except ValueError as e:
+        print(str(e))
+        return 1
+    print(got["leg"] + " carries " + got["run"] + " on")
+    return got["exit"]
+
+
+def cmd_cancel():
+    run = the_run("cancel <run>")
+    if run is None:
+        return 1
+    try:
+        found = door.cancel(run)
+    except ValueError as e:
+        print(str(e))
+        return 1
+    print(found["run"] + "  " + found["status"])
+    return 0
+
+
+def cmd_resume():
+    run = the_run("resume <run> [flags]")
+    if run is None:
+        return 1
+    try:
+        got = door.resume(run, args=sys.argv[3:])
+    except ValueError as e:
+        print(str(e))
+        return 1
+    print(got["leg"] + " carries " + got["run"] + " on")
+    return got["exit"]
+
+
+def cmd_report():
+    run = the_run("report <run> --json")
+    if run is None:
+        return 1
+    if "--json" not in sys.argv:
+        print("report prints handoff.json: python run.py report <run> --json")
+        return 1
+    path, found = report.write(run)
+    if found is None:
+        print("no run called " + run)
+        return 1
+    printed(found)
+    return 0
+
+
+COMMANDS = {"status": cmd_status, "events": cmd_events,
+            "questions": cmd_questions, "answer": cmd_answer,
+            "cancel": cmd_cancel, "resume": cmd_resume, "report": cmd_report}
