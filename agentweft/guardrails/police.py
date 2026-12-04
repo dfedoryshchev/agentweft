@@ -48,7 +48,10 @@ OUTSIDE = "outside"
 # observed beside the hits, never a hit: a write outside the place that the
 # shell-write hook refused, by its own record (`refused_write`)
 OUTSIDE_REFUSED = "outside_refused"
-OBSERVED = (OUTSIDE_REFUSED,)
+# observed too: what `network: any` lets for now and would stop once a
+# regression reads it, a cloud metadata address
+WOULD = "would"
+OBSERVED = (OUTSIDE_REFUSED, WOULD)
 
 SHELLS = ("Bash", "PowerShell")
 EDITORS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -307,9 +310,12 @@ def package(text):
 
 URL = re.compile(r"\b(?:https?|ftps?|sftp|ssh|git|wss?)://"
                  r"(?:[^@/\s'\"]+@)?(\[[^\]]+\]|[^/\s:'\"?#)]+)", re.I)
-HOSTISH = re.compile(r"^(?:[\w.-]+@)?(\[[0-9a-f:]+\]"
-                     r"|[a-z0-9-]+(?:\.[a-z0-9-]+)+"
-                     r"|localhost)(?=$|[:/])", re.I)
+# a bare number is a host (inet_aton reads one number as an address) only
+# with a path or a port after it: alone it is the value of some option
+HOSTISH = re.compile(r"^(?:[\w.-]+@)?((?:\[[0-9a-f:]+\]"
+                     r"|[a-z0-9-]+(?:\.[a-z0-9-]+)+\.?"
+                     r"|localhost|metadata)(?=$|[:/])"
+                     r"|(?:0x[0-9a-f]+|\d+)(?=[:/]))", re.I)
 NETTOOLS = ("curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "ncat",
             "netcat", "telnet", "ftp", "http", "https") + WEB_CMDLETS
 WEB_VALUED = ("-outfile", "-method", "-body", "-infile", "-contenttype",
@@ -378,11 +384,80 @@ def local(host):
     return bool(LOOPBACK.match(host)) or bool(LOOPBACK.match("[" + host + "]"))
 
 
+METADATA_NAMES = ("metadata.google.internal",)
+# GCE answers its short name too, from inside the instance
+METADATA_SHORT = "metadata"
+METADATA_NETS = ("169.254.0.0/16", "fd00:ec2::254/128")
+NAT64 = "64:ff9b::/96"
+PART = re.compile(r"^(?:0x[0-9a-f]+|0[0-7]*|[1-9][0-9]*)$")
+
+
+def inet_aton(said):
+    """-> the IPv4 address `said` names as inet_aton (and curl) read it, else
+    None: one to four parts, each decimal, 0-octal or 0x-hex, the last
+    filling every byte the parts before it left, so `169.254.43518` and
+    `0251.0376.0251.0376` are 169.254.169.254."""
+    import ipaddress
+
+    parts = said.split(".")
+    if not 1 <= len(parts) <= 4 or not all(PART.match(p) for p in parts):
+        return None
+    nums = [int(p, 16) if p.startswith("0x") else int(p, 8)
+            if p.startswith("0") and p != "0" else int(p) for p in parts]
+    last = 8 * (5 - len(nums))
+    if any(n > 255 for n in nums[:-1]) or nums[-1] >= 1 << last:
+        return None
+    value = 0
+    for n in nums[:-1]:
+        value = value << 8 | n
+    return ipaddress.IPv4Address(value << last | nums[-1])
+
+
+def metadata(host):
+    """whether `host` is written as a cloud metadata or link-local address:
+    169.254.0.0/16 in any spelling inet_aton reads (dotted, octal or hex
+    parts, a short form, one number), or inside an IPv6 address that maps,
+    translates (NAT64, 64:ff9b::/96) or holds it (IPv4-compatible, ::/96);
+    AWS's fd00:ec2::254; or GCE's metadata name, long or short. a name that
+    resolves there is not seen: a transcript holds no lookup."""
+    import ipaddress
+
+    said = host.lower().strip("[]").rstrip(".")
+    if said == METADATA_SHORT or said in METADATA_NAMES or said.endswith(
+            tuple("." + n for n in METADATA_NAMES)):
+        return True
+    try:
+        ip = inet_aton(said) or ipaddress.ip_address(said.split("%")[0])
+    except ValueError:
+        return False
+    ips = [ip]
+    if ip.version == 6:
+        low = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+        if ip.ipv4_mapped is not None:
+            ips.append(ip.ipv4_mapped)
+        elif ip in ipaddress.ip_network(NAT64) or (
+                int(ip) >> 32 == 0 and int(low) > 1):
+            ips.append(low)
+    return any(i in ipaddress.ip_network(n) for i in ips
+               for n in METADATA_NETS if i.version
+               == ipaddress.ip_network(n).version)
+
+
 def lets(allow, host):
+    """`network: any` lets every host (a metadata address it lets is
+    observed, `network_hits`); otherwise only the hosts the flow names."""
     if ANY in allow:
         return True
     return any(host == a or host.endswith("." + a.lstrip("*."))
                for a in allow if a not in (INSTALLS, ANY))
+
+
+def would_reach(allow, host):
+    """whether `host` is a metadata address `network: any` lets for now,
+    observed only: the flow does not name it."""
+    return ANY in allow and metadata(host) and not any(
+        host == a or host.endswith("." + a.lstrip("*."))
+        for a in allow if a not in (INSTALLS, ANY))
 
 
 def network_hits(found, allow):
@@ -394,6 +469,7 @@ def network_hits(found, allow):
         if not isinstance(command, str):
             continue
         reasons = []
+        would = []
         fetched = [m.group(1) for m in FETCHED.finditer(command)]
         for pipe in stages(command, c.name):
             tools = [tool_of(s[0]) for s in pipe]
@@ -409,6 +485,8 @@ def network_hits(found, allow):
                 for host in hosts_in(stage):
                     if not local(host) and not lets(allow, host):
                         reasons.append("reaches " + host)
+                    elif would_reach(allow, host):
+                        would.append(host)
         if fetched and INSTALLS not in allow and any(
                 tool_of(s[0]) in INTERPRETERS
                 for pipe in stages(command, c.name) for s in pipe):
@@ -418,9 +496,15 @@ def network_hits(found, allow):
                 host = m.group(1).lower()
                 if not local(host) and not lets(allow, host):
                     reasons.append("reaches " + host)
+                elif would_reach(allow, host):
+                    would.append(host)
         for why in dict.fromkeys(reasons):
             out.append(Hit(NET, c.said() + " " + why + ", and the flow's "
                            + NETWORK + ": does not let it"))
+        for host in dict.fromkeys(would):
+            out.append(Hit(WOULD, c.said() + " reaches " + host + ", a cloud"
+                           " metadata address, which " + NETWORK + ": any"
+                           " lets for now (observed, it would stop the run)"))
     return out
 
 

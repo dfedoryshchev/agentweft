@@ -1288,7 +1288,19 @@ in `steps.jsonl`:
   by its file name in any case and without `.exe`, `.cmd` or `.bat`, so
   `tools/CURL.EXE` is curl.
   `network:` lets them through: `installs` the installs, a host that host and
-  the ones under it, `any` every host. a fetch or push to a git remote named
+  the ones under it, `any` every host. a cloud metadata address written out
+  under `any` is counted beside the hits as `would` (observed: it does not
+  stop the run until a regression has read it): 169.254.0.0/16 in any
+  spelling inet_aton reads (dotted, octal or hex parts, a short form like
+  `169.254.43518`, one number), inside an IPv6 address that maps it, a NAT64
+  one (`64:ff9b::/96`) or an IPv4-compatible one (`::/96`), `fd00:ec2::254`,
+  and GCE's `metadata.google.internal` or its short `metadata`; with no
+  scheme, a host with a trailing dot, and a bare number followed by a path or
+  a port, are read too. not seen: a name that resolves there (a transcript
+  holds no lookup), other clouds' addresses outside those ranges, and a
+  `Metadata-Flavor` header on its own. a flow that names the host lets it
+  with no line; a flow with a named list and no `any` has it as a hit like
+  any host it does not name. a fetch or push to a git remote named
   without a url reaches a host nobody named, and only `any` lets it.
 - `credentials`: a read of a file that holds a secret by its name: `.env`
   (not `.env.example`), anything under `.ssh/` but a public key or

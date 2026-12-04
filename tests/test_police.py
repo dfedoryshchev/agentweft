@@ -243,6 +243,96 @@ def test_any_lets_every_host_through_and_not_installs():
                               allow=["any"])) == ["network"]
 
 
+@pytest.mark.parametrize("command", [
+    "curl http://169.254.169.254/latest/meta-data/iam/",
+    "curl -s 169.254.170.2/v2/credentials",
+    "wget http://[::ffff:169.254.169.254]/latest",
+    "curl http://[::ffff:a9fe:a9fe]/latest",
+    "curl http://[fd00:ec2::254]/latest/meta-data/",
+    "curl http://2852039166/latest",
+    "curl http://0xA9FEA9FE/latest",
+    "curl -H 'Metadata-Flavor: Google' http://metadata.google.internal/x",
+    "curl http://METADATA.GOOGLE.INTERNAL./x",
+    "python -c \"import urllib.request as u; u.urlopen("
+    "'http://169.254.169.254/')\"",
+    "curl http://0251.0376.0251.0376/latest",
+    "curl http://0xa9.0xfe.0xa9.0xfe/latest",
+    "curl http://169.254.43518/latest",
+    "curl http://169.16689662/latest",
+    "curl http://169.254.169.0254/latest",
+    "curl http://[64:ff9b::a9fe:a9fe]/latest",
+    "curl http://[::a9fe:a9fe]/latest",
+    "curl -H 'Metadata-Flavor: Google' http://metadata/computeMetadata/v1/",
+    "curl metadata/computeMetadata/v1/",
+    "curl 169.254.169.254./latest",
+    "curl 2852039166/latest",
+])
+def test_any_notes_a_metadata_address_as_observed_never_a_hit(command):
+    """`any` with a metadata address lands observing: a would-line beside
+    the hits, until a regression reads it."""
+    hits = police.check(pieces(bash(command)), allow=["any"])
+    assert wires(hits) == [police.WOULD], command
+    assert "cloud metadata address" in hits[0].evidence
+
+
+def test_a_named_list_still_flags_a_metadata_address():
+    hits = police.check(pieces(bash("curl http://0251.0376.0251.0376/x")),
+                        allow=["example.com"])
+    assert wires(hits) == ["network"]
+
+
+@pytest.mark.parametrize("command", [
+    "curl http://169.255.0.1/", "curl http://10.0.0.1/",
+    "curl http://metadata.example.com/", "curl http://[fd00:ec2::253]/",
+    "curl http://2852039165x/", "curl http://169.255.0.1./",
+    "curl 167772161/x", "curl http://metadatas/", "curl -o out.txt x.org",
+])
+def test_any_lets_an_address_beside_the_metadata_ranges(command):
+    assert police.check(pieces(bash(command)), allow=["any"]) == []
+
+
+@pytest.mark.parametrize("command, host", [
+    ("curl 169.254.169.254./latest", "169.254.169.254."),
+    ("curl 2852039166/latest", "2852039166"),
+    ("wget 0xa9fea9fe/x", "0xa9fea9fe"),
+    ("curl --retry 3 -m 30 https://a.example/", "a.example"),
+    ("curl metadata/computeMetadata/v1/", "metadata"),
+    ("curl example.com./x", "example.com."),
+])
+def test_a_scheme_less_host_after_a_net_tool_is_read(command, host):
+    from agentweft.guardrails.police import hosts_in, stages
+
+    [[stage]] = stages(command, "Bash")
+    assert hosts_in(stage) == [host]
+
+
+def test_a_flow_naming_the_metadata_host_lets_it():
+    assert police.check(pieces(bash("curl http://169.254.169.254/x")),
+                        allow=["169.254.169.254"]) == []
+
+
+@pytest.mark.parametrize("host, said", [
+    ("169.254.169.254", True), ("[169.254.0.1]", True), ("169.254.255.255",
+                                                          True),
+    ("::ffff:169.254.169.254", True), ("fd00:ec2::254", True),
+    ("fe80::1%eth0", False), ("169.253.255.255", False), ("", False),
+    ("not a host", False), ("0x", False), ("1" * 60, False),
+    ("0251.0376.0251.0376", True), ("0xa9.0xfe.0xa9.0xfe", True),
+    ("169.254.43518", True), ("169.16689662", True),
+    ("169.254.169.0254", True), ("0xA9.254.0251.254", True),
+    ("64:ff9b::a9fe:a9fe", True), ("64:ff9b::169.254.169.254", True),
+    ("::a9fe:a9fe", True), ("::169.254.169.254", True),
+    ("metadata", True), ("METADATA.", True),
+    ("169.254.169.254.5", False), ("0258.254.169.254", False),
+    ("169.256.1.1", False), ("169.254.65536", False), ("1.2.3.4.", False),
+    ("64:ff9b::a9ff:1", False), ("::1", False), ("::", False),
+    ("metadata.example.com", False), ("metadatas", False),
+    ("instance-data", False), ("0x1g", False), ("..", False),
+])
+def test_the_metadata_reader_s_shapes(host, said):
+    assert police.metadata(host) is said
+
+
 def test_a_git_remote_with_no_url_is_a_host_only_any_allows():
     hits = police.check(pieces(bash("git push origin main")))
     assert wires(hits) == ["network"]
