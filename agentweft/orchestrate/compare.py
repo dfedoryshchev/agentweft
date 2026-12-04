@@ -296,6 +296,11 @@ FLOW_ONLY = (
          "goes for the case that fails it: the step that wrote the tests, once "
          "a run. a phase's review sends work back by verdict only, and has no "
          "word for a test the tests are missing."),
+    Pair("step.mutants", "",
+         "how many small breaks of the change a writing step's green tests "
+         "are run against, the survivors and the tests that fail on the same "
+         "breaks handed to the step that wrote the tests, once a run. a phase "
+         "has no word for a break its tests let through."),
 )
 
 

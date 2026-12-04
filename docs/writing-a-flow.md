@@ -82,6 +82,19 @@ prompt. `fix-with-test` fixes a bug. `build-feature` builds one from a spec:
   the worker and both reviewers go again behind it. when the suite already
   passes with the case in, the worker does not go again and the second
   reviewer takes the work (`docs/journal.md`)
+- `mutants: <n>` on a `writes: product` step (off when absent or 0, as both
+  shipped flows leave it) breaks the change in up to n small ways over the
+  source lines the run changed once the step's gates pass, and runs the new
+  tests and the suite the run started with against each break. each break
+  no test fails on is a `SURVIVES: <file>:<line> <the break>` line, and
+  tests that fail on exactly the same breaks a `SAME KILLS: <test>, <test>`
+  line. once a run, the lines go to the step a reviewer's `on_missed` names
+  (the tester), else back to the step itself, with the rule: a case for each
+  survivor, one test of each group merged into the others. a mutation run
+  that judged nothing (no source line to break, no new test green with the
+  change, an error) says `did not run: <why>` on the step's line and sends
+  nothing. it runs pytest on a copy of the place, so it takes the flow's
+  python tests only
 
 a second reviewer is a second lens, not a second opinion. when a flow runs
 more than one reviewer, each says in `lens:` the one line it reads for, no

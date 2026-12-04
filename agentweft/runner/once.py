@@ -10,8 +10,8 @@ from .config import config, steps
 from .handoff import EMPTY
 from .errors import Outage
 from .prompts import flow_path
-from . import (investigate, retro, router, ruling, stops, summary, trace,
-               upkeep, wouldpass, wrongtest)
+from . import (investigate, mutation, retro, router, ruling, selection,
+               stops, summary, trace, upkeep, wouldpass, wrongtest)
 from .asking import lead_pass, rides, to_lead, worked_then_asked
 from .fanout import run_fanout
 from .gating import (LEFT_OUT, SIZED, and_forged, boundary_note, check_step,
@@ -317,6 +317,21 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if blocked:
             note("gate failed", blocked, stops.GATE, output=out.output)
             return out.output, run.budget, blocked
+        broke, survived = (None, None) if not honest or getattr(
+            run, "mutated", False) else mutation.check(
+                run, selection.step_of(fm, step))
+        if broke is not None:
+            run.mutated = True
+            out.meta["gates"] = list(out.meta.get("gates") or []) + [broke]
+        if survived:
+            writer = mutation.target(route, step)
+            note(trace.ROUTED, "breaks the tests let through, back to "
+                 + writer + " for the cases", to=writer, output=out.output)
+            run.gate_said[writer] = mutation.told(step, survived)
+            state["out"] = given.get(writer, EMPTY)
+            state["came_from"] = step
+            state["step"] = writer
+            continue
         unproven = investigate.unrooted(step, out.output)
         if unproven:
             note("parked", unproven, stops.PARKED, output=out.output,

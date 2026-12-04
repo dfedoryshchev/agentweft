@@ -129,7 +129,7 @@ SPEC_FILES = ("read-only", "additions")
 STEP_KNOWN = ("role", "prompt", "fanout", "on_redo", "must_produce", "workers",
               "gates", "provider", "preflight", "pause", "tier", "tools",
               "reports", "writes_tests", "writes", "effort", "verbosity",
-              "continue", "brief", "lens", "on_missed")
+              "continue", "brief", "lens", "on_missed", "mutants")
 WRITES = ("tests", "product", "spec", "none")
 # a `writes: spec` step with no `tools:` of its own: looking and editing, no
 # shell, since a shell writes where no grant can say
@@ -840,6 +840,12 @@ def check(raw):
                 for s in (raw.get("steps") or [])[:i]):
             bad.append(at + "on_missed names " + str(target) + ", which is"
                        " not the role of a step before it that writes: tests")
+        if "mutants" in step:
+            if not counts(step["mutants"]):
+                bad.append(at + "mutants should be a whole number, 0 or more")
+            elif step["mutants"] and step.get("writes") != "product":
+                bad.append(at + "mutants breaks the code a step writes, so it"
+                           " goes on a step with writes: product")
         for name in (step["role"], step_name(step)):
             if name not in earlier:
                 earlier.append(name)

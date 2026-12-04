@@ -21,7 +21,7 @@ from . import stops
 from . import summary
 from . import trace
 from . import worktrees
-from . import front, undone, wouldpass, wrongtest
+from . import front, mutation, selection, undone, wouldpass, wrongtest
 from .asking import (RUNNER, asked_file, assumed_answer, finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
                      lead_pass, red_first_held,
@@ -873,6 +873,31 @@ def go(leg):
                 print(blocked + " - not going on")
                 return stop(stops.GATE, blocked, "gate failed", entry,
                             index="FAILED  " + flow + "  at " + step)
+
+            broke, survived = (None, None) if not honest or getattr(
+                run, "mutated", False) else mutation.check(
+                    run, selection.step_of(fm, step))
+            if broke is not None:
+                run.mutated = True
+                entry.gates = list(entry.gates) + [broke]
+                print("  " + repr(broke))
+                with open(step_dir / "gates.md", "a",
+                          encoding="utf-8") as gf:
+                    gf.write("## " + step + NEWLINE + repr(broke) + NEWLINE)
+            if survived:
+                writer = mutation.target(route, step)
+                print("small breaks of " + step + "'s code survive its tests,"
+                      " sent to " + writer + " for the cases")
+                trail.close(entry, trace.ROUTED, why="breaks the tests let"
+                            " through, back to " + writer + " for the cases",
+                            to=writer)
+                record.mark(step, manifest.REDO, run_id, out.output)
+                record.save(run.budget)
+                run.gate_said[writer] = mutation.told(step, survived)
+                out = given.get(writer, EMPTY)
+                came_from = step
+                step = writer
+                continue
 
             if honest and lead_decides(run, step, out, run_id):
                 entry.decided = True
