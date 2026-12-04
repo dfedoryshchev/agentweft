@@ -31,6 +31,8 @@ LEGS = ".legs"
 BREAKAWAY = 0x01000000
 # what starts a leg: this interpreter running this install's agentweft
 LAUNCH = [sys.executable, "-m", "agentweft"]
+# a verb's leg runs on the JSON face, so its exit is the result object's
+JSON_FACE = ("--output-format", "json")
 
 
 def newest(run):
@@ -216,11 +218,13 @@ def spawn(argv, run_id, env, detached):
 
     base = kept(run_id)
     base.parent.mkdir(parents=True, exist_ok=True)
+    by = env.get(events.ANSWER_BY) or "operator:cli"
     env = dict(os.environ, **env)
     env[events.ON] = "1"
     env[RUN_ID] = run_id
+    env[events.ANSWER_BY] = by
     env["PYTHONIOENCODING"] = "utf-8"
-    full = list(LAUNCH) + list(argv)
+    full = list(LAUNCH) + list(argv) + [JSON_FACE[0], JSON_FACE[1]]
     output = Path(str(base) + ".out")
     if not detached:
         r = subprocess.run(full, env=env, stdin=subprocess.DEVNULL,
@@ -386,6 +390,9 @@ def resume(run, args=(), detached=False):
                          + "; there is nothing to carry on")
     if found["status"] == taskstate.WORKING and found.get("alive") is True:
         raise ValueError(str(run) + " is working")
+    if any(str(a).startswith("--answer") for a in args):
+        raise ValueError("a resume carries no answer: answer the run's"
+                         " question with answer, which records how it came")
     return next_leg(run, found, list(args), {}, detached)
 
 

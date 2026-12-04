@@ -97,6 +97,34 @@ def test_an_answer_is_an_event_of_the_leg_that_takes_it(tmp_path, monkeypatch,
         [e["seq"] for e in events.of_run(second.name)]
 
 
+def test_a_hand_back_taken_as_carrying_on_is_no_answer(tmp_path, monkeypatch,
+                                                       capsys):
+    from agentweft.runner import engine, ruling
+    from test_resume_owner import NL, a_flow, folders, run
+
+    monkeypatch.setenv(events.ON, "1")
+    events._KNOWN.clear()
+    d = a_flow(tmp_path, monkeypatch, "paused", ["a", "b"])
+    (d / "flow.yaml").write_text(
+        (d / "flow.yaml").read_text(encoding="utf-8").replace(
+            "prompt: a.md", "prompt: a.md" + NL + "    pause: user"),
+        encoding="utf-8")
+    monkeypatch.setattr(engine, "call",
+                        lambda prompt, timeout=None, cap=3, step="?",
+                        provider=None: ("done by " + step + NL, False))
+    run(monkeypatch, "paused", "--force")
+    [first] = folders(tmp_path)
+    assert manifest.load(first).question is None
+    run(monkeypatch, "paused", "--force", "--resume", first.name, "--answer",
+        ruling.YOU_DECIDE)
+    assert "taken as carrying it on" in capsys.readouterr().out
+    [second] = [f for f in folders(tmp_path) if f != first]
+    said = events.read(second)
+    assert [e for e in said if e["type"] == events.QUESTION_ANSWERED] == []
+    [started] = [e for e in said if e["type"] == events.LEG_STARTED]
+    assert started["data"]["how"] == "resume"
+
+
 def test_a_run_on_the_text_face_writes_no_events(tmp_path, monkeypatch,
                                                  capsys):
     monkeypatch.delenv(events.ON, raising=False)

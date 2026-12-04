@@ -77,8 +77,15 @@ def task_by_wrong(value):
             + ", ".join(TASK_BY_VALUES) + " or " + TASK_BY_PREFIX + "<client>")
 
 
-def answer_by_wrong(value):
-    """-> why `value` is not how an answer can have come, "" when it is."""
+def answer_by_wrong(value, source=False):
+    """-> why `value` is not how an answer can have come, "" when it is.
+    `source` for a value handed in from outside the run (a verb, the
+    environment): `lead` is the runner's own mark for a hand-back it read,
+    never something a caller says."""
+    if source and value == "lead":
+        return (ANSWER_BY + "=lead is the runner's own mark for an answer"
+                " the run's lead gave under you decide; no caller can hand"
+                " it in")
     if value in ANSWER_BY_VALUES or (value or "").startswith(
             ANSWER_BY_PREFIX) and len(value) > len(ANSWER_BY_PREFIX):
         return ""
@@ -161,7 +168,8 @@ def _answer_by(answer):
     if ruling.handed_back(answer):
         return "lead"
     said = os.environ.get(ANSWER_BY)
-    return said if said and not answer_by_wrong(said) else "operator:cli"
+    return said if said and not answer_by_wrong(said, source=True) \
+        else "operator:cli"
 
 
 def saved(record):
@@ -185,6 +193,9 @@ def saved(record):
                 if (Path(folder) / "selection.json").is_file() else None,
                 "record": manifest.FILE}, record=record)
         answer, _ = ruling.answer_of(sys.argv)
+        if answer is not None and record.resumes and ruling.carries_on(
+                manifest.load(Path(folder).parent / record.resumes), answer):
+            answer = None
         emit(folder, LEG_STARTED, data={
             "resumes": record.resumes,
             "how": "answer" if answer is not None

@@ -1517,6 +1517,18 @@ def handed_back(answer):
     return bool(m) and m.group(1).lower() == YOURS
 
 
+def carries_on(found, answer):
+    """whether `answer`, given on the parked leg `found` (its manifest), is
+    taken as carrying it on and answers nothing: a hand-back on a park that
+    asked no question."""
+    from . import stops
+
+    return (answer is not None and found is not None
+            and found.question is None and handed_back(answer)
+            and (found.data.get("stopped") or {}).get("cause")
+            == stops.PARKED)
+
+
 def authorised(question):
     """-> the spec lines a conflict's question cites, the ones an override
     may change."""

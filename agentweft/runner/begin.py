@@ -290,9 +290,7 @@ def begin(unrecorded):
             ended, resume_command(flow, pick_up, found.data.get("caps")),
             leads)))
         return stops.exit_code(stops.PARKED)
-    if answer is not None and question is None and found and \
-            ruling.handed_back(answer) and (found.data.get("stopped") or {}
-                                            ).get("cause") == stops.PARKED:
+    if ruling.carries_on(found, answer):
         print(pick_up + " parked for the operator to carry it on, and takes"
               " no answer: " + ruling.YOU_DECIDE + " is taken as carrying it"
               " on")

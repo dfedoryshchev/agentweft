@@ -104,7 +104,13 @@ in with everything that call started and saves its stop. a leg that has not
 stopped after 30 seconds is killed with its process tree; the run is called
 cancelled only once its leg is gone, and a leg that cannot be stopped is
 said so, not called cancelled. a parked run, and one a failed leg left to be
-carried on (a provider's limit), are closed the same way. `report --json`
+carried on (a provider's limit), are closed the same way. a leg a verb starts
+runs on the JSON face, so `answer` and `resume` exit with the code its result
+carries (4 for a failed route, 5 for a run waiting again). an answer comes
+only through `answer`, which records how it came: `resume` refuses
+`--answer`, every leg a verb starts is told its answer's source rather than
+inheriting one, and `lead` is never a source a caller can name (only the
+runner writes it, for a "you decide" it read). `report --json`
 prints `handoff.json`, the handoff's facts under a schema (files read and
 changed, the gates with their commands, the gates not run, the assumed lines,
 the decisions and who made each, what was left unverified, each pass), and

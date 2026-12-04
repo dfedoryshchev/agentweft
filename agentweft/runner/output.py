@@ -115,6 +115,9 @@ def run(fmt, main):
     flow = sys.argv[1] if len(sys.argv) > 1 else None
     wrong = events.task_by_wrong(os.environ[events.TASK_BY]) \
         if os.environ.get(events.TASK_BY) else ""
+    if not wrong and os.environ.get(events.ANSWER_BY):
+        wrong = events.answer_by_wrong(os.environ[events.ANSWER_BY],
+                                       source=True)
     if wrong or not flow:
         emit(out, result.refused(flow, wrong or "no flow named"))
         return 1
