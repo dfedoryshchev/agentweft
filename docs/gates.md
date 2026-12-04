@@ -378,7 +378,14 @@ saying `run again: the first run failed on <it>`. a fault that holds on the
 second run is the gate's issue, `could not run ...: <the fault>`, and a
 broke fail. the run stops there with the gate's line and the step is not
 sent back: going again would meet the same machine; a scored eval run
-stops the same way. only `OSError` itself
+stops the same way. so does any failed gate that `broke` (it could not run:
+no program on PATH, no rule with a pattern to check, a setting it cannot
+read), when no gate that ran failed beside it: a pass of the step cannot
+change it, so it never spends a send-back. a program or a quote source the
+gate could not find that is a path in the place (`./check.py`,
+`scripts/lint.cmd`, `docs/spec.md`) is not that: the step may have deleted or
+moved it, so the step goes back as before; a program named with no folder
+(looked up on PATH) or a path outside the place is. only `OSError` itself
 counts; its subclasses (`FileNotFoundError`, `PermissionError`) and every
 other exception are what wrong code raises too, and stay the change's red
 (`guardrails/hostfault.py`). and a bare `OSError` is the machine's only when

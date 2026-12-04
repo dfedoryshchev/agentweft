@@ -102,12 +102,14 @@ class Result(object):
     failed command's own output named red, every one it counted, None when
     it named none or not all of them. `would` is each thing the gate saw
     that would have stopped the run and, observed only, did not change what
-    it decided.
+    it decided. `needs` is, on a broke result, the path the gate could not
+    find or start (a command's program, a quote gate's source), None when it
+    names none (`machines`).
     """
 
     __slots__ = ("gate", "ok", "_detail", "unproven", "tests", "skipped",
                  "broke", "issue", "seconds", "began", "named", "host",
-                 "ran", "failing", "would")
+                 "ran", "failing", "would", "needs")
 
     @property
     def detail(self):
@@ -134,6 +136,7 @@ class Result(object):
         self.ran = True
         self.failing = None
         self.would = ()
+        self.needs = None
 
     def __bool__(self):
         return self.ok
@@ -176,6 +179,28 @@ class Gate(object):
         """a pass or a fail given without doing the job: `issue` says what
         it could not do. see Result."""
         return Result(self.name, ok, detail, issue=issue)
+
+
+def machines(r, place):
+    """whether a failed result is the machine's alone, so a pass of the step
+    cannot change it: it `broke`, and what it `needs` is not a path in the
+    place. a program named with no folder is looked up on PATH; a script or
+    a source in the place is the step's to put back (it may have deleted or
+    moved it), so that result is the step's."""
+    if r.ok or not getattr(r, "broke", False):
+        return False
+    needs = getattr(r, "needs", None)
+    if not needs or not place:
+        return True
+    from agentweft.guardrails.shellwrite import inside
+
+    said = str(needs)
+    if not os.path.isabs(said) and not any(s in said for s in ("/", "\\")):
+        return True
+    try:
+        return not inside(said, str(place), str(place))
+    except (OSError, ValueError):
+        return False
 
 
 def issue_of(r):

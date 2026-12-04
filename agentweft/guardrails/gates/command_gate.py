@@ -121,11 +121,14 @@ class CommandGate(Gate):
                              env=env,
                              timeout=int(self.opts.get("timeout", 60)))
         except FileNotFoundError:
-            return self.broke("not on PATH: " + argv[0])
+            out = self.broke("not on PATH: " + argv[0])
+            out.needs = argv[0]
+            return out
         except OSError as e:
             out = self.broke("cannot start " + argv[0] + ": "
                              + (e.strerror or str(e)))
             out.host = hostfault.line(hostfault.named(e))
+            out.needs = argv[0]
             return out
         except subprocess.TimeoutExpired:
             return self.could_not(False, "timed out",

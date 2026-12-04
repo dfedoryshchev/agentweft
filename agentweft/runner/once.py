@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.flow.spec import REVIEWER
+from agentweft.guardrails.gates.base import machines
 from agentweft.roles import resolver
 
 from .config import config, steps
@@ -294,6 +295,13 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             return (out.output, run.budget, "gate " + failed + " could not run"
                     " at " + step + ": the machine could not start a process,"
                     " twice")
+        if failed and all(machines(r, run.workdir) for r in
+                          out.meta["gates"] if not r.ok):
+            note("gate failed", gate_why(out.meta["gates"]) + "; " + step
+                 + " was not sent back: the gate could not run, which a pass"
+                 " of the step cannot change", stops.GATE, output=out.output)
+            return (out.output, run.budget, "gate " + failed + " could not run"
+                    " at " + step)
         again = route.gate_back(step) if failed else None
         if again:
             note("gate failed", gate_why(out.meta["gates"]), to=again,

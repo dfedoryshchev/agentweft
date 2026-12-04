@@ -40,7 +40,9 @@ class QuoteGate(Gate):
         elif root.is_dir():
             files = sorted(p for p in root.rglob("*") if p.is_file())
         else:
-            return self.broke(source + " is not there to hold the quotes to")
+            out = self.broke(source + " is not there to hold the quotes to")
+            out.needs = str(root)
+            return out
         held = []
         for f in files:
             try:

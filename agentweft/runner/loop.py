@@ -8,6 +8,7 @@ from agentweft.guardrails import (baseline, police, redorder, signoff, skips,
                                   snapshot)
 from agentweft.guardrails.budget import REACHING
 from agentweft.guardrails import blocks, sacrifice
+from agentweft.guardrails.gates.base import machines
 from agentweft.orchestrate import decisions, park
 
 from .config import steps
@@ -830,6 +831,16 @@ def go(leg):
                             + "; " + step + " was not sent back: the fault"
                             " is the machine's, not the step's",
                             "gate failed", entry,
+                            index="GATE  " + flow + "  " + failed + " at "
+                            + step)
+            if failed and all(machines(r, run.workdir) for r in
+                              out.meta["gates"] if not r.ok):
+                print("gate " + failed + " could not run at " + step
+                      + ", stopping: a pass of the step cannot change that")
+                return stop(stops.GATE, gate_why(out.meta["gates"])
+                            + "; " + step + " was not sent back: the gate"
+                            " could not run, which a pass of the step cannot"
+                            " change", "gate failed", entry,
                             index="GATE  " + flow + "  " + failed + " at "
                             + step)
             if failed:
