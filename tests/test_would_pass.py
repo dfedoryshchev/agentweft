@@ -149,6 +149,26 @@ def test_a_reviewer_whose_case_passes_on_the_code_caught_a_test_gap(
     assert handed_won(folder)[0] == "caught-test-gap"
 
 
+def test_a_case_go_its_own_gate_sends_back_is_still_told_the_case(
+        tmp_path, monkeypatch):
+    no_collect = RIGHT + NL + NL + ("def test_mul_two_five(:" + NL
+                                    + "    pass" + NL)
+    answers = {"planner.md": [PLAN], "tester.md": [TESTER, TESTER, TESTER],
+               "worker.md": [WORKER], "reviewer.md": [NAMED, NAMED],
+               "reviewer-runs.md": [OK]}
+    writes = {"tester.md": [("tests/test_mul.py", RIGHT),
+                            ("tests/test_mul.py", no_collect),
+                            ("tests/test_mul.py", MORE)],
+              "worker.md": [("calc.py", SIX), ("calc.py", AFTER)]}
+    asked, sent = run_it(tmp_path, monkeypatch, answers, writes)[:2]
+    assert asked[:6] == ["planner.md", "tester.md", "worker.md",
+                         "reviewer.md", "tester.md", "tester.md"]
+    third = sent[5]
+    assert "this go is still for the case reviewer.md named" in third
+    assert WRONG_WAY in third
+    assert third.rstrip().endswith("CATCH: " + CASE)
+
+
 def test_the_held_reviewer_line_keeps_the_chain_whole(tmp_path, monkeypatch):
     from agentweft.runner import chain
 

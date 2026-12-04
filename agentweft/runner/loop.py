@@ -842,7 +842,10 @@ def go(leg):
                                 why=gate_why(out.meta["gates"]), to=again)
                     record.mark(step, manifest.REDO, run_id, out.output)
                     record.save(run.budget)
-                    run.gate_said[again] = gate_told(out.meta["gates"])
+                    run.gate_said[again] = gate_told(out.meta["gates"]) + (
+                        wouldpass.still(case_for["named"],
+                                        *case_for["missed"])
+                        if case_for and again == case_for["writer"] else "")
                     out = handed
                     step = again
                     continue

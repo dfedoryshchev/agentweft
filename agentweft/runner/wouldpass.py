@@ -20,7 +20,9 @@ changes the code of none it had written added no case: the test writer goes once
 such go the record says `no case added` and the steps after it go again,
 the code never let through on a case that is not there. the reviewer's line
 reads `routed`, never a redo, and the test writer's line keeps `case`: the
-reviewer caught something only when the case failed on the code. once a run: a
+reviewer caught something only when the case failed on the code. a go for the
+case that its own gate sends back is told the case again, after what the gate
+said, so the next go is still the case's. once a run: a
 reviewer that names another one the next time is read and not sent. a redo
 is the reviewer's verdict on the code and goes where `on_redo` says.
 
@@ -151,6 +153,16 @@ def removed(run):
                 if line not in out:
                     out.append(line)
     return out
+
+
+def still(step, wrong, catch):
+    """-> what the test writer's prompt keeps when its own gate sends back
+    the go `step` routed a case to: the go is still for that case."""
+    return ("\n\nthis go is still for the case " + step + " named: add the"
+            " one case that fails it, beside the tests you wrote, and change"
+            " none of them. the gate above judged that case. what " + step
+            + " said:\n\n" + KEY + ": " + wrong + "\n"
+            + (CATCH + ": " + catch + "\n" if catch else ""))
 
 
 def none_added(step, wrong, catch):
