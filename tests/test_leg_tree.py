@@ -43,7 +43,8 @@ def test_a_leg_registers_the_tree_it_owns(legs):
     assert said["born"] and said["run"] == leg.leg
     if sys.platform == "win32":
         assert said["kind"] == tree.JOB
-        assert said["name"] == "agentweft-" + leg.leg
+        assert said["name"] == tree.name(leg.leg)
+        assert said["name"].startswith("agentweft-" + leg.leg + "-")
     else:
         assert said["kind"] == tree.SESSION and said["sid"] == leg.proc.pid
     assert tree.empty(leg.leg) is False
@@ -125,7 +126,223 @@ def test_a_registered_pid_reused_by_another_process_is_not_the_leg(
     assert tree.empty("f-reused") is True
 
 
+def test_two_installs_never_name_one_job_for_a_leg_id(tmp_path, monkeypatch):
+    from agentweft.runner import state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "one" / "runs")
+    one = tree.name("f-2026-12-03-120000")
+    monkeypatch.setattr(state, "RUNS", tmp_path / "two" / "runs")
+    assert tree.name("f-2026-12-03-120000") != one
+
+
 def test_a_test_process_owns_no_tree():
     assert tree.own("f-in-test") is None
     assert tree.owned() is None
     assert tree.close("f-in-test") is None
+
+
+def register(leg, **said):
+    tree.folder().mkdir(parents=True, exist_ok=True)
+    tree.registration(leg).write_text(json.dumps(dict(said, run=leg)),
+                                      encoding="utf-8")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the named job is "
+                    "Windows'")
+def test_a_job_name_that_will_not_open_is_gone_only_once_the_leg_is(tmp_path):
+    import os
+
+    me = os.getpid()
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=me, born=tree.born(me), kind=tree.JOB,
+             name="agentweft-no-such-job-" + str(time.time()))
+    assert tree.members(leg) is None
+    assert tree.empty(leg) is None
+    assert tree.kill(leg) is None
+    register(leg, pid=me, born="0", kind=tree.JOB,
+             name="agentweft-no-such-job-" + str(time.time()))
+    assert tree.members(leg) == []
+    assert tree.empty(leg) is True
+
+
+@pytest.fixture
+def listed(monkeypatch):
+    """a process table of stand-ins, {pid: (pgid, sid, born)}: what the
+    readers see of the system, and every signal they would send, recorded,
+    so no real process is touched."""
+    import os
+
+    procs = {}
+    sent = {"pids": [], "groups": []}
+
+    def end_pid(pid):
+        sent["pids"].append(pid)
+        procs.pop(pid, None)
+
+    def killpg(pgid, sig):
+        sent["groups"].append(pgid)
+        for pid in [p for p, v in procs.items() if v[0] == pgid]:
+            procs.pop(pid)
+
+    def no_kill(pid, sig):
+        raise ProcessLookupError(pid)
+
+    monkeypatch.setattr(tree, "table",
+                        lambda: [(p, v[0]) for p, v in procs.items()])
+    monkeypatch.setattr(tree, "exists", lambda pid: pid in procs)
+    monkeypatch.setattr(tree, "session_of",
+                        lambda pid: procs[pid][1] if pid in procs else None)
+    monkeypatch.setattr(tree, "born",
+                        lambda pid: procs[pid][2] if pid in procs else None)
+    monkeypatch.setattr(tree, "running", lambda pid: pid in procs)
+    monkeypatch.setattr(tree, "end_pid", end_pid)
+    monkeypatch.setattr(os, "killpg", killpg, raising=False)
+    monkeypatch.setattr(tree.signal, "SIGKILL", 9, raising=False)
+    monkeypatch.setattr(os, "kill", no_kill)
+    monkeypatch.setattr(tree.time, "sleep", lambda s: None)
+    return procs, sent
+
+
+def note(leg, *lines):
+    tree.groups_path(leg).write_text("".join(line + "\n" for line in lines),
+                                     encoding="utf-8")
+
+
+def test_a_ledger_group_whose_number_another_process_now_leads_is_not_the_leg_s(
+        tmp_path, listed):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.LEDGER)
+    note(leg, "2000 b2000")
+    procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "foreign"),
+                  2001: (2000, 2000, "x")})
+    assert sorted(tree.members(leg)) == [1000]
+    tree.kill(leg)
+    assert 2000 not in sent["groups"]
+    assert not {2000, 2001} & set(sent["pids"])
+    assert set(procs) == {2000, 2001}
+
+
+def test_a_ledger_group_still_led_by_its_call_or_left_by_it_is_the_leg_s(
+        tmp_path, listed):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.LEDGER)
+    note(leg, "2000 b2000", "3000 b3000")
+    procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "b2000"),
+                  2001: (2000, 2000, "x"), 3001: (3000, 3000, "y")})
+    assert sorted(tree.members(leg)) == [1000, 2000, 2001, 3001]
+
+
+def test_a_ledger_group_noted_with_no_start_time_is_never_trusted(
+        tmp_path, listed):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.LEDGER)
+    note(leg, "2000")
+    procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "foreign")})
+    assert sorted(tree.members(leg)) == [1000]
+
+
+def test_a_session_is_judged_by_its_leader_alone(tmp_path, listed):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.SESSION, sid=1000)
+    note(leg, "3000 z")
+    procs.update({1000: (1000, 1000, "b1000"), 1001: (1000, 1000, "y"),
+                  3000: (3000, 3000, "z")})
+    assert sorted(tree.members(leg)) == [1000, 1001]
+
+
+def test_a_dead_leg_s_session_number_held_by_another_leader_is_not_its_tree(
+        tmp_path, listed):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.SESSION, sid=1000)
+    note(leg, "3000 z")
+    procs.update({1000: (1000, 1000, "other"), 1001: (1000, 1000, "y"),
+                  3000: (3000, 3000, "z")})
+    assert tree.members(leg) == []
+    assert tree.empty(leg) is True
+    tree.kill(leg)
+    assert sent == {"pids": [], "groups": []}
+    assert set(procs) == {1000, 1001, 3000}
+
+
+def test_a_leg_s_end_reads_the_tree_it_owns_not_the_file(tmp_path, listed,
+                                                          monkeypatch):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    mine = {"pid": 1000, "born": "b1000", "kind": tree.LEDGER, "run": leg}
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "job": None, "run": leg,
+                                        "said": mine})
+    register(leg, pid=5000, born="b5000", kind=tree.LEDGER)
+    note(leg, "2000 b2000")
+    procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "b2000"),
+                  5000: (5000, 5000, "b5000")})
+    proof = tree.close(leg)
+    assert 2000 in sent["pids"] and 5000 not in sent["pids"]
+    assert proof["proof"] == tree.LEDGER
+
+
+def test_a_call_s_group_leaves_the_ledger_once_the_call_has_ended_it(
+        tmp_path, listed, monkeypatch):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "job": None, "run": leg})
+    tree.folder().mkdir(parents=True, exist_ok=True)
+    procs.update({2000: (2000, 2000, "b2000"), 3000: (3000, 3000, "b3000")})
+    tree.noted(2000)
+    tree.noted(3000)
+    assert tree.groups(leg) == {2000: "b2000", 3000: "b3000"}
+    tree.end_group(2000)
+    assert sent["groups"] == [2000]
+    assert tree.groups(leg) == {3000: "b3000"}
+
+
+def test_a_leg_id_clash_is_refused_and_leaves_the_other_leg_s_registration(
+        tmp_path, monkeypatch):
+    import os
+
+    leg = "f-2026-12-03-140000"
+    other = os.getppid()
+    register(leg, pid=other, born=tree.born(other), kind=tree.JOB,
+             name=tree.name(leg))
+    before = tree.registration(leg).read_text(encoding="utf-8")
+    held = None
+    if sys.platform == "win32":
+        # the other leg's job, as it holds it
+        held = tree.kernel32().CreateJobObjectW(None, tree.name(leg))
+    monkeypatch.setattr(tree, "ON", True)
+    try:
+        with pytest.raises(tree.Taken):
+            tree.own(leg, leg)
+        assert tree.registration(leg).read_text(encoding="utf-8") == before
+        assert tree.owned() is None
+    finally:
+        tree.OWNED.clear()
+        if held:
+            tree.kernel32().CloseHandle(held)
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the named job is "
+                    "Windows'")
+def test_a_leg_that_cannot_own_its_tree_says_so(tmp_path, monkeypatch,
+                                                capsys):
+    import os
+
+    leg = "f-2026-12-03-140000"
+    k = tree.kernel32()
+    held = k.CreateJobObjectW(None, tree.name(leg))
+    assert held
+    monkeypatch.setattr(tree, "ON", True)
+    try:
+        assert tree.own(leg, leg) == tree.NONE
+        said = tree.registered(leg)
+        assert said["kind"] == tree.NONE and said["pid"] == os.getpid()
+        assert "could not own" in capsys.readouterr().err
+    finally:
+        tree.OWNED.clear()
+        k.CloseHandle(held)

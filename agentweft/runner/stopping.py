@@ -3,10 +3,14 @@
 `cancel` (runner/door.py) asks by writing `runs/.legs/<leg id>.cancel`; a
 leg listens for that file from its first moment, on every face, so a leg
 no verb started (no pid kept for it) is asked the same way. on POSIX a
-SIGTERM asks too. asked, the leg is interrupted as a ctrl-c interrupts it:
-the call in progress ends its process tree (`providers/cli_provider.py`
-`end_tree`) and the run saves its stop as interrupted, so what it started
-is gone before the leg is.
+SIGTERM asks too.
+
+asked, the leg sets `STOP`, one flag for the whole process. from then on
+no process is started (`tree.run` raises `Asked` instead), and every call
+waiting on one, in any thread, ends its process tree and raises `Asked`
+within one poll; `Asked` is a KeyboardInterrupt, so the run saves its stop
+as interrupted, as a ctrl-c does. the main thread is also interrupted, as
+a nudge; nothing depends on it.
 """
 import os
 import threading
@@ -16,6 +20,25 @@ from . import state
 
 EVERY = 0.2
 LISTENING = {}
+STOP = threading.Event()
+# held while a process is started, and while STOP is set, so no process is
+# born after STOP reads set
+BIRTH = threading.Lock()
+
+
+class Asked(KeyboardInterrupt):
+    """the leg was asked to stop."""
+
+
+def halt():
+    with BIRTH:
+        STOP.set()
+
+
+def check():
+    """raises Asked once the leg was asked to stop."""
+    if STOP.is_set():
+        raise Asked()
 
 
 def path(leg):
@@ -33,8 +56,7 @@ def ask(leg, by):
 
 
 def listen(leg):
-    """from now until `quiet`, a cancel asked of `leg` interrupts this
-    process's main thread."""
+    """from now until `quiet`, a cancel asked of `leg` stops this process."""
     import _thread
 
     quiet()
@@ -46,7 +68,7 @@ def listen(leg):
         while not done.wait(EVERY):
             if where.exists():
                 if not done.is_set():
-                    done.set()
+                    halt()
                     _thread.interrupt_main()
                 return
 
@@ -58,7 +80,8 @@ def listen(leg):
         import signal
 
         def stop(signum, frame):
-            raise KeyboardInterrupt()
+            halt()
+            raise Asked()
 
         BEFORE.append(signal.signal(signal.SIGTERM, stop))
 
@@ -82,3 +105,4 @@ def quiet():
         import signal
 
         signal.signal(signal.SIGTERM, BEFORE.pop())
+    STOP.clear()

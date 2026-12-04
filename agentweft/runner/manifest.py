@@ -145,54 +145,18 @@ LOCK = "resume.lock"
 
 
 def born(pid):
-    """-> when process `pid` started, as the OS keeps it, or None when it
-    cannot be read (no such process, no right to ask)."""
+    """-> when process `pid` started, as the OS keeps it (`tree.born`, the
+    one reader of it), or None when it is not running or cannot be read (no
+    such process, no right to ask)."""
+    from . import tree
+
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return None
-    if os.name == "nt":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel.OpenProcess.restype = wintypes.HANDLE
-        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL,
-                                       wintypes.DWORD)
-        kernel.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (
-            ctypes.POINTER(ctypes.c_ulonglong),) * 4
-        kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE,
-                                              ctypes.POINTER(wintypes.DWORD))
-        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
-        handle = kernel.OpenProcess(0x1000, False, pid)
-        if not handle:
-            return None
-        try:
-            code = wintypes.DWORD()
-            # a process that has exited keeps its handle, and its times,
-            # while anyone still holds one open
-            if not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) \
-                    or code.value != 259:
-                return None
-            times = [ctypes.c_ulonglong() for _ in range(4)]
-            if not kernel.GetProcessTimes(handle, *[ctypes.byref(t)
-                                                    for t in times]):
-                return None
-            return times[0].value
-        finally:
-            kernel.CloseHandle(handle)
-    try:
-        stat = Path("/proc/%d/stat" % pid).read_text(encoding="utf-8",
-                                                     errors="replace")
-        return int(stat.rsplit(")", 1)[1].split()[19])
-    except (OSError, ValueError, IndexError):
-        pass
-    try:
-        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)],
-                           capture_output=True, encoding="utf-8",
-                           errors="replace", timeout=10)
-    except (OSError, subprocess.SubprocessError):
+    # a process that has exited keeps its handle, and its times, while
+    # anyone still holds one open
+    if os.name == "nt" and not tree.running(pid):
         return None
-    said = r.stdout.strip()
-    return said if r.returncode == 0 and said else None
+    return tree.born(pid)
 
 
 def owner():

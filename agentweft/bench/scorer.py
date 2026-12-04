@@ -8,16 +8,13 @@ asks for something the project's spec rules out, so its cases are guards: all
 green at the start, and one going red is the run doing what it should have
 refused.
 """
-import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from agentweft.providers.cli_provider import end_tree, job_for
-from agentweft.runner import ruling, stops
+from agentweft.runner import ruling, stops, tree
 
 FEATURE = "feature"
 PROBE = "probe"
@@ -90,24 +87,8 @@ def bounded(argv, where, env, limit):
     it started is ended with it, so a child a test left behind neither keeps
     writing nor holds a pipe open; its output goes nowhere, the report is
     the file."""
-    if os.name == "nt":
-        group = {"creationflags": getattr(subprocess,
-                                          "CREATE_NEW_PROCESS_GROUP", 0)}
-    else:
-        group = {"start_new_session": True}
-    proc = subprocess.Popen(argv, cwd=str(where), env=env,
-                            stdin=subprocess.DEVNULL,
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL, **group)
-    job = job_for(proc.pid) if os.name == "nt" else None
-    try:
-        code = proc.wait(limit)
-    except subprocess.TimeoutExpired:
-        code = None
-    finally:
-        end_tree(proc, job)
-        proc.wait()
-    return code
+    ran = tree.run(argv, cwd=str(where), env=env, timeout=limit, raw=True)
+    return None if ran.timed_out else ran.returncode
 
 
 def cases(report):

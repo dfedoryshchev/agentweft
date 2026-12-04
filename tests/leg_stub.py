@@ -68,7 +68,7 @@ def main():
 
     state.RUNS = Path(runs)
     if "listen" in what:
-        stopping.listen(leg, run=os.environ.get("STUB_RUN") or leg)
+        stopping.listen(leg)
     tree.own(leg, os.environ.get("STUB_RUN") or leg)
     note(notes, "leg", os.getpid())
     if "plain-orphan" in what:

@@ -1,0 +1,404 @@
+"""one way to start a process and one flag to stop them all: once a leg is
+asked to stop, `tree.run` starts nothing and every call waiting on a
+process, in any thread, ends that process's tree and raises `Asked`; a
+gate's command goes through it, so a gate's timeout ends a test runner's
+workers too. a scan of the package holds that nothing else starts a
+process. the processes here are python sleepers, every one confirmed gone
+at the end."""
+import ast
+import os
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails.gates import base
+from agentweft.runner import stopping, tree
+
+import leg_stub
+
+ROOT = Path(tree.__file__).resolve().parents[1]
+
+
+def workers_of(notes):
+    return [int(line.split()[1]) for line in
+            Path(notes).read_text(encoding="utf-8").split("\n")
+            if line.startswith("worker ")]
+
+
+def gone_within(pids, secs):
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
+        if not [p for p in pids if leg_stub.up(p)]:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+@pytest.fixture
+def notes(tmp_path):
+    path = tmp_path / "notes.txt"
+    path.write_text("", encoding="utf-8")
+    yield path
+    left = workers_of(path)
+    for pid in left:
+        leg_stub.put_down(pid)
+    assert gone_within(left, 10)
+
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def through_the_trampoline(tmp_path, *program):
+    argv = list(tree.TRAMPOLINE)
+    if os.name == "nt":
+        # Windows has no process groups, and its exec starts a new process
+        # that does not keep the caller's pipes; the rest runs as is
+        argv = [a.replace("os.setpgid(0, 0)", "pass").replace(
+            "os.execvp(sys.argv[1], sys.argv[1:])",
+            "sys.exit(__import__('subprocess').call(sys.argv[1:]))")
+            for a in argv]
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    return subprocess.run(argv + list(program), cwd=str(tmp_path), env=env,
+                          capture_output=True, encoding="utf-8",
+                          errors="replace", timeout=60,
+                          creationflags=NO_WINDOW)
+
+
+def test_the_group_trampoline_runs_where_the_package_cannot_be_imported(
+        tmp_path):
+    assert "-I" in tree.TRAMPOLINE
+    assert not [a for a in tree.TRAMPOLINE if "agentweft" in a]
+    done = through_the_trampoline(tmp_path, sys.executable, "-c",
+                                  "print(41 + 1)")
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == "42"
+    missing = through_the_trampoline(tmp_path, "no-such-program-here")
+    assert missing.returncode == 127, missing.stderr
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the trampoline is used only "
+                    "where a call takes a process group of its own")
+def test_a_relative_program_is_found_from_the_call_s_folder(tmp_path,
+                                                             monkeypatch):
+    monkeypatch.setattr(tree, "GROUP_KW", False)
+    (tmp_path / "bin").mkdir()
+    tool = tmp_path / "bin" / "tool"
+    tool.write_text("#!/bin/sh\necho from-the-place\n", encoding="utf-8")
+    tool.chmod(0o755)
+    seen = []
+
+    def start(argv, **kw):
+        seen.append((argv, kw.get("cwd")))
+        return "started"
+
+    monkeypatch.setattr(subprocess, "Popen", start)
+    assert tree.started(["./bin/tool"], subprocess.Popen, None,
+                        cwd=str(tmp_path)) == "started"
+    assert seen[0][0][-1] == "./bin/tool"
+    with pytest.raises(FileNotFoundError):
+        tree.started(["./bin/none"], subprocess.Popen, None,
+                     cwd=str(tmp_path))
+
+
+def test_once_asked_nothing_is_started(notes):
+    begun = []
+    stopping.halt()
+    with pytest.raises(stopping.Asked):
+        tree.run(leg_stub.spawner(str(notes), 1),
+                 start=lambda *a, **k: begun.append(a))
+    with pytest.raises(stopping.Asked):
+        tree.ran(["git", "--version"], lambda *a, **k: begun.append(a),
+                 timeout=5)
+    with pytest.raises(stopping.Asked):
+        base.captured(leg_stub.spawner(str(notes), 1), timeout=5)
+    assert begun == []
+    assert workers_of(notes) == []
+    assert isinstance(stopping.Asked(), KeyboardInterrupt)
+
+
+def test_a_call_in_another_thread_ends_its_tree_when_asked(notes):
+    got = []
+
+    def call():
+        try:
+            tree.run(leg_stub.spawner(str(notes), 2), timeout=60)
+            got.append("returned")
+        except stopping.Asked:
+            got.append("asked")
+
+    t = threading.Thread(target=call)
+    t.start()
+    end = time.monotonic() + 20
+    while len(workers_of(notes)) < 2 and time.monotonic() < end:
+        time.sleep(0.05)
+    assert len(workers_of(notes)) == 2
+    asked_at = time.monotonic()
+    stopping.halt()
+    t.join(10)
+    assert got == ["asked"]
+    assert time.monotonic() - asked_at < 3
+    assert gone_within(workers_of(notes), 5)
+
+
+def test_a_gate_timeout_ends_the_command_s_workers(notes):
+    with pytest.raises(subprocess.TimeoutExpired):
+        base.captured(leg_stub.spawner(str(notes), 2), timeout=3)
+    assert len(workers_of(notes)) == 2
+    assert gone_within(workers_of(notes), 5)
+
+
+def test_a_gate_command_s_output_and_code_read_as_before(tmp_path):
+    r = base.captured([sys.executable, "-c", "import sys; print('out');"
+                       " sys.stderr.write('err\\n'); sys.exit(3)"],
+                      cwd=str(tmp_path), env=None, timeout=30)
+    assert r.returncode == 3
+    assert r.stdout == "out\n"
+    assert r.stderr == "err\n"
+
+
+def test_a_stand_in_for_subprocess_run_still_answers_a_gate(monkeypatch):
+    import types
+
+    seen = []
+
+    def fake(argv, **kw):
+        seen.append(argv)
+        return types.SimpleNamespace(returncode=0, stdout=b"ok\r\n",
+                                     stderr=b"")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    r = base.captured(["no-such-program"], subprocess.run, timeout=5)
+    assert seen == [["no-such-program"]] and r.stdout == "ok\n"
+
+
+def test_a_missing_gate_command_raises_as_subprocess_did(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        base.captured(["agentweft-no-such-command"], cwd=str(tmp_path),
+                      timeout=10)
+
+
+@pytest.fixture
+def legs(tmp_path):
+    started = []
+
+    def start(what, **kw):
+        leg = leg_stub.Leg(tmp_path, what, **kw)
+        started.append(leg)
+        return leg
+
+    yield start
+    for leg in started:
+        leg.end()
+    for leg in started:
+        assert leg.lies == [], leg.lies
+
+
+def test_a_leg_asked_inside_a_gate_stops_with_its_workers(legs):
+    leg = legs("listen gate")
+    leg.wait("ready")
+    workers = leg.pids("worker")
+    assert len(workers) == 2
+    stopping.ask(leg.leg, "operator:cli")
+    assert leg.proc.wait(10) == 130
+    assert leg.saw("asked")
+    assert gone_within(workers, 5)
+    assert tree.ended(leg.leg)["proof"] == (
+        tree.JOB if sys.platform == "win32" else tree.SESSION)
+
+
+# where a process may be started, and the short calls left on
+# subprocess.run, each by (file, function)
+STARTERS = {("runner/tree.py", None), ("runner/door.py", "spawn")}
+# hands its own module's starter to tree.run, the one the suite stands in for
+SEAMS = {("providers/cli_provider.py", "call")}
+# the hard kill a cancel escalates to today, until it goes through tree.kill
+KILLS = {("runner/door.py", "kill")}
+SHORT = {
+    ("bench/history.py", "git"), ("guardrails/shellwrite.py", "ignored"),
+    ("mcp/client.py", "_session"), ("mcp/server.py", "child"),
+    ("runner/brief.py", "ignored"), ("runner/cli.py", "pytest_said"),
+}
+# short git calls with no timeout of their own: born in the leg's tree and
+# ended with it, the floor a timeout on each would raise
+UNBOUNDED = {
+    ("evals/harness.py", "committed"), ("guardrails/fence.py", "_git"),
+    ("guardrails/gates/redfirst_gate.py", "py_files"),
+    ("guardrails/signoff.py", "_git"), ("guardrails/snapshot.py", "_git"),
+    ("guardrails/worktree.py", "_git"), ("runner/commits.py", "_git"),
+    ("runner/door.py", "kill"),
+    ("runner/fan.py", "_listed"), ("runner/manifest.py", "_git"),
+    ("runner/summary.py", "_git"),
+}
+BANNED_WORDS = ("Popen", "creationflags", "start_new_session", "taskkill",
+                "killpg", "process_group", "preexec_fn", "ProcessPoolExecutor")
+SUBPROCESS_STARTS = ("call", "check_call", "check_output", "getoutput",
+                     "getstatusoutput")
+OS_STARTS = ("system", "popen", "fork", "forkpty")
+OS_PREFIXES = ("spawn", "exec", "posix_spawn")
+BANNED_MODULES = ("multiprocessing",)
+
+
+def os_start(attr):
+    return attr in OS_STARTS or attr.startswith(OS_PREFIXES)
+
+
+def sites():
+    """-> (file, function, what, has a timeout) for every place the package
+    names a way to start or kill processes, through any name a module is
+    imported as."""
+    out = []
+    for path in sorted(ROOT.rglob("*.py")):
+        rel = path.relative_to(ROOT).as_posix()
+        tree_ = ast.parse(path.read_text(encoding="utf-8"))
+        names = {}
+        for node in ast.walk(tree_):
+            if isinstance(node, ast.Import):
+                for a in node.names:
+                    names[a.asname or a.name.split(".")[0]] = a.name
+        stack = []
+
+        def at():
+            return stack[0] if stack else None
+
+        class Seen(ast.NodeVisitor):
+            def visit_FunctionDef(self, node):
+                stack.append(node.name)
+                self.generic_visit(node)
+                stack.pop()
+
+            visit_AsyncFunctionDef = visit_FunctionDef
+
+            def visit_Import(self, node):
+                for a in node.names:
+                    if a.name.split(".")[0] in BANNED_MODULES:
+                        out.append((rel, at(), a.name, None))
+
+            def visit_ImportFrom(self, node):
+                module = node.module or ""
+                if module == "subprocess":
+                    out.append((rel, at(), "from subprocess import", None))
+                elif module.split(".")[0] in BANNED_MODULES:
+                    out.append((rel, at(), "from " + module + " import", None))
+                for a in node.names:
+                    if module == "os" and os_start(a.name):
+                        out.append((rel, at(), "os." + a.name, None))
+                    elif a.name in BANNED_WORDS:
+                        out.append((rel, at(), a.name, None))
+
+            def visit_Call(self, node):
+                f = node.func
+                if isinstance(f, ast.Attribute) and f.attr == "run" and \
+                        isinstance(f.value, ast.Name) and \
+                        names.get(f.value.id) == "subprocess":
+                    out.append((rel, at(), "run",
+                                any(k.arg == "timeout"
+                                    for k in node.keywords)))
+                self.generic_visit(node)
+
+            def visit_Attribute(self, node):
+                owner = names.get(node.value.id) if isinstance(
+                    node.value, ast.Name) else None
+                if node.attr in BANNED_WORDS:
+                    out.append((rel, at(), node.attr, None))
+                elif owner == "subprocess" and \
+                        node.attr in SUBPROCESS_STARTS:
+                    out.append((rel, at(), "subprocess." + node.attr, None))
+                elif owner == "os" and os_start(node.attr):
+                    out.append((rel, at(), "os." + node.attr, None))
+                elif owner == "pty" and node.attr == "spawn":
+                    out.append((rel, at(), "pty.spawn", None))
+                elif node.attr.startswith("create_subprocess_") or \
+                        node.attr in ("subprocess_exec", "subprocess_shell"):
+                    out.append((rel, at(), node.attr, None))
+                self.generic_visit(node)
+
+            def visit_keyword(self, node):
+                if node.arg in BANNED_WORDS:
+                    out.append((rel, stack[0] if stack else None, node.arg,
+                                None))
+                self.generic_visit(node)
+
+            def visit_Constant(self, node):
+                if isinstance(node.value, str) and node.value == "taskkill":
+                    out.append((rel, stack[0] if stack else None, "taskkill",
+                                None))
+
+        Seen().visit(tree_)
+    return out
+
+
+def allowed(rel, fn, pins):
+    return (rel, None) in pins or (rel, fn) in pins
+
+
+def test_nothing_else_in_the_package_starts_or_kills_a_process():
+    wrong = []
+    for rel, fn, what, timed in sites():
+        if what == "run":
+            if allowed(rel, fn, STARTERS):
+                continue
+            if allowed(rel, fn, SHORT) and timed:
+                continue
+            if allowed(rel, fn, UNBOUNDED) and not timed:
+                continue
+            wrong.append((rel, fn, "subprocess.run", timed))
+        elif what in ("killpg", "taskkill") and allowed(rel, fn, KILLS):
+            continue
+        elif what == "Popen" and allowed(rel, fn, SEAMS):
+            continue
+        elif not allowed(rel, fn, STARTERS):
+            wrong.append((rel, fn, what))
+    assert wrong == []
+
+
+def test_the_scan_sees_every_other_way_to_start_a_process(tmp_path,
+                                                          monkeypatch):
+    pkg = tmp_path / "pkg" / "runner"
+    pkg.mkdir(parents=True)
+    (pkg / "stray.py").write_text("\n".join([
+        "import asyncio, os, pty, subprocess",
+        "import multiprocessing",
+        "from subprocess import Popen, check_output",
+        "import subprocess as sp",
+        "import os as o",
+        "from concurrent.futures import ProcessPoolExecutor",
+        "def a():",
+        "    subprocess.check_output(['x'])",
+        "    subprocess.call(['x'])",
+        "    subprocess.check_call(['x'])",
+        "    subprocess.getoutput('x')",
+        "    sp.run(['x'])",
+        "    sp.Popen(['x'])",
+        "    os.system('x')",
+        "    os.popen('x')",
+        "    o.spawnv(os.P_NOWAIT, 'x', ['x'])",
+        "    os.execvp('x', ['x'])",
+        "    os.posix_spawn('x', ['x'], {})",
+        "    pty.spawn('x')",
+        "    asyncio.create_subprocess_exec('x')",
+        "    asyncio.create_subprocess_shell('x')",
+        ""]), encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path / "pkg")
+    seen = {what for _, _, what, _ in sites()}
+    for what in ("run", "Popen", "subprocess.check_output", "subprocess.call",
+                 "subprocess.check_call", "subprocess.getoutput",
+                 "from subprocess import", "os.system", "os.popen",
+                 "os.spawnv", "os.execvp", "os.posix_spawn", "pty.spawn",
+                 "create_subprocess_exec", "create_subprocess_shell",
+                 "multiprocessing", "ProcessPoolExecutor"):
+        assert what in seen, (what, sorted(seen))
+
+
+def test_the_scan_sees_a_stray_start():
+    rel = "runner/tree.py"
+    assert allowed(rel, "run", STARTERS)
+    assert not allowed("runner/fanout.py", "run_fanout", STARTERS)
+    found = [s for s in sites() if s[0] == "runner/tree.py"
+             and s[2] == "Popen"]
+    assert found, "the scan no longer sees subprocess.Popen in tree.py"

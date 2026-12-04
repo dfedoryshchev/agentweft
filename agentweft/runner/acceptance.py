@@ -32,7 +32,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from agentweft.guardrails.gates.base import Result, fresh_python
+from agentweft.guardrails.gates.base import Result, captured, fresh_python
 
 from . import ruling
 
@@ -142,10 +142,8 @@ def outcome(cmd, name, where, timeout):
     argv = [name if a == "{test}" else a for a in cmd]
     try:
         with fresh_python() as env:
-            r = subprocess.run(argv, cwd=str(where), capture_output=True,
-                               timeout=timeout, env=env,
-                               creationflags=getattr(subprocess,
-                                                     "CREATE_NO_WINDOW", 0))
+            r = captured(argv, subprocess.run, cwd=str(where), env=env,
+                         timeout=timeout)
     except subprocess.TimeoutExpired:
         return "could not run (timed out)"
     except OSError as e:

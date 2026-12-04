@@ -67,7 +67,14 @@ def groups_path(leg):
 
 
 def name(leg):
-    return "agentweft-" + str(leg)
+    """-> the job's name: a job name is seen by every process of the
+    login session, so two installs (two runs folders) with a leg of the
+    same id must not meet in one job."""
+    import hashlib
+
+    where = os.path.normcase(os.path.abspath(str(state.RUNS)))
+    return "agentweft-" + str(leg) + "-" + hashlib.sha256(
+        where.encode("utf-8")).hexdigest()[:12]
 
 
 KERNEL32 = []
@@ -209,18 +216,68 @@ def running(pid):
     return bool(ok) and code.value == 259
 
 
+class Taken(SystemExit):
+    """another live leg holds this leg id's registration: this one does not
+    start."""
+
+
+def claim(leg, said):
+    """take the leg's registration for this process, made exclusively, so
+    a second leg of the same id never writes over the first's. one left by
+    a leg that is gone is taken over."""
+    path = registration(leg)
+    for _ in range(3):
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(json.dumps(dict(said, kind=NONE)))
+            return
+        except FileExistsError:
+            pass
+        prior = registered(leg)
+        if prior is None:
+            try:
+                fresh = time.time() - path.stat().st_mtime < 10
+            except OSError:
+                fresh = False
+            # a registration still being written by a leg that just started
+            if fresh:
+                break
+        elif prior["pid"] == said["pid"]:
+            path.write_text(json.dumps(dict(said, kind=NONE)),
+                            encoding="utf-8")
+            return
+        elif alive(prior["pid"], prior.get("born")) is not False:
+            break
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    raise Taken(str(leg) + " is already running as another process, so "
+                "this one does not start")
+
+
 def own(leg, run=None):
     """make this process the owner of the tree of `leg`, before it starts
-    any child, and say so in its registration. -> the kind it owns by."""
+    any child, and say so in its registration. -> the kind it owns by.
+    raises Taken when another live leg holds the same id."""
     if not ON:
         return None
     me = os.getpid()
     said = {"pid": me, "born": born(me), "run": str(run or leg)}
+    folder().mkdir(parents=True, exist_ok=True)
+    claim(leg, said)
     kind, handle = NONE, None
     if sys.platform == "win32":
+        import ctypes
+
         try:
             k = kernel32()
+            ctypes.set_last_error(0)
             handle = k.CreateJobObjectW(None, name(leg))
+            # ERROR_ALREADY_EXISTS: another process's job, never joined
+            if handle and ctypes.get_last_error() == 183:
+                k.CloseHandle(handle)
+                handle = None
         except (OSError, AttributeError):
             handle = None
         if handle and kill_on_close(handle) and \
@@ -241,8 +298,12 @@ def own(leg, run=None):
     said["kind"] = kind
     OWNED.clear()
     OWNED.update({"leg": str(leg), "kind": kind, "job": handle,
-                  "run": said["run"]})
-    folder().mkdir(parents=True, exist_ok=True)
+                  "run": said["run"], "said": said})
+    if kind == NONE:
+        sys.stderr.write(
+            "this leg could not own its process tree: each call still ends"
+            " what it started, but what outlives the leg is not ended for"
+            " it, and its end proves only its own exit\n")
     for stale in (end_path(leg), groups_path(leg)):
         try:
             stale.unlink()
@@ -258,14 +319,15 @@ def owned():
 
 
 def noted(pgid):
-    """note a process group a call started in the ledger of the leg this
-    process owns, when its tree is a ledger or a session."""
+    """note a process group a call started, with when its leader was born,
+    in the ledger of the leg this process owns, when its tree is a ledger
+    (a session is its tree by itself)."""
     leg = OWNED.get("leg")
-    if leg is None or OWNED.get("kind") not in (LEDGER, SESSION):
+    if leg is None or OWNED.get("kind") != LEDGER:
         return
     with LEDGER_LOCK:
         with open(groups_path(leg), "a", encoding="utf-8") as f:
-            f.write(str(pgid) + "\n")
+            f.write(str(pgid) + " " + str(born(pgid) or "-") + "\n")
 
 
 def registered(leg):
@@ -311,11 +373,36 @@ def proved(leg, said=None):
 
 
 def groups(leg):
+    """-> {pgid: when its leader was born, None when not known} for every
+    group the leg's ledger holds."""
     try:
         raw = groups_path(leg).read_text(encoding="utf-8")
     except OSError:
+        return {}
+    out = {}
+    for line in raw.split("\n"):
+        ids = line.split()
+        if ids and ids[0].isdigit():
+            when = ids[1] if len(ids) > 1 and ids[1] != "-" else None
+            out[int(ids[0])] = when
+    return out
+
+
+def ours(lead, when):
+    """-> whether the group or session numbered `lead` is still the one
+    recorded: its leader (pid == the number) is the process born at `when`,
+    or is gone. a number is free for reuse once its group or session is
+    empty, and then another process may lead it."""
+    if not exists(lead):
+        return True
+    now = born(lead)
+    return now is not None and when is not None and now == when
+
+
+def held_groups(leg, said):
+    if said["kind"] != LEDGER:
         return set()
-    return {int(g) for g in raw.split() if g.isdigit()}
+    return {g for g, when in groups(leg).items() if ours(g, when)}
 
 
 PROC = Path("/proc")
@@ -403,32 +490,41 @@ JOB_ACCESS = 0x0004 | 0x0008
 NOT_FOUND = 2
 
 
-def opened(leg):
-    """-> (a handle on the leg's named job or None, whether it is gone)."""
+def opened(said):
+    """-> (a handle on the job a registration names or None, whether it is
+    gone)."""
     import ctypes
 
+    if not isinstance(said.get("name"), str):
+        return None, False
     k = kernel32()
-    handle = k.OpenJobObjectW(JOB_ACCESS, False, name(leg))
+    handle = k.OpenJobObjectW(JOB_ACCESS, False, said["name"])
     if handle:
         return handle, False
     return None, ctypes.get_last_error() == NOT_FOUND
 
 
-def members(leg):
+def closed(said):
+    """-> whether a job whose name does not open is the kernel's closing of
+    it: only once the leg it names is gone too. a reader in another login
+    session (a scheduled run, a service) cannot open a live job's name."""
+    return alive(said["pid"], said.get("born")) is False
+
+
+def members(leg, said=None):
     """-> the pids in the tree of `leg`, the leg's own included while it
     runs; [] once the tree is gone; None when it cannot be told (no
-    registration, or one that owns nothing)."""
-    said = registered(leg)
+    registration, or one that owns nothing). `said` stands in for the
+    registration when the leg reads its own tree."""
+    said = said or registered(leg)
     if said is None or said["kind"] == NONE:
         return None
     if said["kind"] == JOB:
         if sys.platform != "win32":
             return None
-        handle, gone = opened(leg)
+        handle, gone = opened(said)
         if handle is None:
-            # a name that no longer opens is a job the kernel closed, and
-            # with it every process it held
-            return [] if gone else None
+            return [] if gone and closed(said) else None
         try:
             return job_ids(handle)
         finally:
@@ -436,34 +532,41 @@ def members(leg):
     listed = table()
     if listed is None:
         return None
-    held = groups(leg)
-    sid = said.get("sid") if said["kind"] == SESSION else None
-    if sid is not None:
-        held.add(sid)
     leader = said["pid"]
     out = []
+    if said["kind"] == SESSION:
+        sid = said.get("sid")
+        if not isinstance(sid, int):
+            return None
+        if not ours(sid, said.get("born")):
+            return []
+        for pid, pgid in listed:
+            if exists(pid) and session_of(pid) == sid:
+                out.append(pid)
+        return out
+    held = held_groups(leg, said)
     for pid, pgid in listed:
         if not exists(pid):
             # the listing's own `ps`, already reaped
             continue
-        if pgid in held or (sid is not None and session_of(pid) == sid):
+        if pgid in held:
             out.append(pid)
         elif pid == leader and alive(pid, said.get("born")) is not False:
             out.append(pid)
     return out
 
 
-def empty(leg):
+def empty(leg, said=None):
     """-> True when nothing of the leg's tree runs, False while something
     does, None when it cannot be told: a missing or unreadable registration
     is never read as empty."""
-    said = registered(leg)
+    said = said or registered(leg)
     if said is None:
         return None
     if said["kind"] == NONE:
         up = alive(said["pid"], said.get("born"))
         return None if up is None else not up
-    found = members(leg)
+    found = members(leg, said)
     if found is None:
         return None
     return not found
@@ -484,32 +587,33 @@ def end_pid(pid):
         pass
 
 
-def kill(leg, tries=50):
+def kill(leg, tries=50, said=None):
     """end every process in the tree of `leg`, the leg last; -> whether the
     tree then reads empty (None when that cannot be told). from inside the
-    leg this does not return when the leg is ended too."""
-    said = registered(leg)
+    leg this does not return when the leg is ended too. `said` stands in
+    for the registration when the leg ends its own tree."""
+    said = said or registered(leg)
     if said is None:
         return None
     me = said["pid"]
     if said["kind"] == NONE:
         if alive(me, said.get("born")):
             end_pid(me)
-        return empty(leg)
+        return empty(leg, said)
     if said["kind"] == JOB:
         if sys.platform != "win32":
             return None
-        handle, gone = opened(leg)
+        handle, gone = opened(said)
         if handle is None:
-            return True if gone else None
+            return True if gone and closed(said) else None
         try:
             kernel32().TerminateJobObject(handle, 1)
         finally:
             kernel32().CloseHandle(handle)
-        return empty(leg)
+        return empty(leg, said)
     clear = 0
     for _ in range(tries):
-        found = members(leg)
+        found = members(leg, said)
         if found is None:
             return None
         rest = [p for p in found if p != me]
@@ -519,7 +623,7 @@ def kill(leg, tries=50):
                 break
             continue
         clear = 0
-        for pgid in groups(leg) - {me}:
+        for pgid in held_groups(leg, said) - {me}:
             try:
                 os.killpg(pgid, signal.SIGKILL)
             except OSError:
@@ -531,7 +635,281 @@ def kill(leg, tries=50):
         os._exit(1)
     if alive(me, said.get("born")):
         end_pid(me)
-    return empty(leg)
+    return empty(leg, said)
+
+
+class Ran(object):
+    """what a call left: its exit code, both outputs as text (bytes when
+    asked for raw), how many of the processes it started were still running
+    and were ended (None when that could not be told), and whether it ran
+    out of time."""
+
+    __slots__ = ("returncode", "stdout", "stderr", "killed", "timed_out")
+
+    def __init__(self, returncode, stdout, stderr, killed, timed_out=False):
+        self.returncode = returncode
+        self.stdout = stdout
+        self.stderr = stderr
+        self.killed = killed
+        self.timed_out = timed_out
+
+
+def text(raw):
+    """utf-8 whatever the platform default, line ends as text mode gives them."""
+    return raw.decode("utf-8", "replace").replace("\r\n", "\n") \
+        .replace("\r", "\n")
+
+
+# how long a process that printed its whole answer is given to exit
+GRACE = 5
+NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+# a call's process takes a group of its own inside the leg's session, so it
+# can be ended alone; python 3.10 has no `process_group`, a group set by the
+# parent after the start fails once the child has run its program, and
+# `preexec_fn` is unsafe beside a fanned step's threads. so the child sets
+# its own group and becomes the program. it imports nothing of this package
+# and runs isolated: the call's folder is not the clone the leg came from,
+# and its files must not shadow what the child imports.
+GROUP_KW = sys.version_info >= (3, 11)
+TRAMPOLINE = [sys.executable, "-I", "-c", "\n".join([
+    "import os, sys",
+    "os.setpgid(0, 0)",
+    "try:",
+    "    os.execvp(sys.argv[1], sys.argv[1:])",
+    "except OSError as e:",
+    "    sys.stderr.write(sys.argv[1] + ': ' + str(e) + '\\n')",
+    "    sys.exit(127)"])]
+
+
+def started(argv, start, env, **kw):
+    """-> the process of `argv`, started by `start` in a group of its own:
+    on Windows a new process group (the job is made by the caller), elsewhere
+    a process group inside this leg's session."""
+    if os.name == "nt":
+        return start(argv, creationflags=NEW_GROUP, env=env, **kw)
+    if GROUP_KW:
+        return start(argv, process_group=0, env=env, **kw)
+    if start is not subprocess.Popen:
+        return start(argv, env=env, **kw)
+    import shutil
+
+    program = str(argv[0])
+    if os.sep in program or "/" in program:
+        found = os.path.join(str(kw.get("cwd") or "."), program)
+        found = found if os.path.isfile(found) else None
+    else:
+        found = shutil.which(program, path=(env or os.environ).get("PATH"))
+    if found is None:
+        raise FileNotFoundError(2, "No such file or directory", program)
+    return start(TRAMPOLINE + list(argv), env=env, **kw)
+
+
+def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
+        stop=None, start=None, raw=False):
+    """-> Ran. the one place a child process is started. argv runs in a
+    group of its own (a job on Windows), both pipes are read as they come so
+    neither fills up and stalls it, and the call is over when `done` says
+    the output so far is the whole answer, when the process exits, at the
+    timeout, or once `stop` is set, whichever is first; the last two count
+    as timed out. whatever it started that is still running then is ended.
+
+    once the leg is asked to stop (`stopping.STOP`) nothing is started and
+    a call in progress, in any thread, ends its tree and raises
+    `stopping.Asked`. `start` stands in for subprocess.Popen.
+
+    waiting for the pipes to close is not enough: a shell the process left in
+    the background holds them open, and the call would last as long as it.
+    """
+    from . import stopping
+
+    begin = start or subprocess.Popen
+    with stopping.BIRTH:
+        stopping.check()
+        proc = started(argv, begin, env, cwd=cwd,
+                       stdin=subprocess.PIPE if stdin is not None
+                       else subprocess.DEVNULL,
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if os.name == "nt":
+            job = job_for(proc.pid)
+        else:
+            job = None
+            noted(proc.pid)
+    out, err = [], []
+    answer, eof, woke = threading.Event(), threading.Event(), threading.Event()
+
+    def take(pipe, into, watch):
+        try:
+            while True:
+                chunk = pipe.read1(65536)
+                if not chunk:
+                    break
+                into.append(chunk)
+                if watch and done and done(text(b"".join(into))):
+                    answer.set()
+                    woke.set()
+        except (OSError, ValueError):
+            pass
+        if watch:
+            eof.set()
+            woke.set()
+
+    def give(data):
+        try:
+            proc.stdin.write(data)
+            proc.stdin.close()
+        except OSError:
+            pass
+
+    hands = [threading.Thread(target=take, args=(proc.stdout, out, True)),
+             threading.Thread(target=take, args=(proc.stderr, err, False))]
+    if stdin is not None:
+        hands.append(threading.Thread(target=give,
+                                      args=(stdin.encode("utf-8"),)))
+    for t in hands:
+        t.daemon = True
+        t.start()
+
+    end = None if timeout is None else time.monotonic() + timeout
+
+    def left(most=None):
+        if end is None:
+            return most
+        rest = max(0.0, end - time.monotonic())
+        return rest if most is None else min(most, rest)
+
+    timed_out = False
+    ended_it = False
+    try:
+        while not woke.is_set() and proc.poll() is None:
+            stopping.check()
+            if (end is not None and left() <= 0) or \
+                    (stop is not None and stop.is_set()):
+                timed_out = True
+                break
+            woke.wait(left(0.05))
+        if not timed_out and proc.poll() is None:
+            most = left(GRACE) if answer.is_set() else left()
+            until = None if most is None else time.monotonic() + most
+            while proc.poll() is None:
+                stopping.check()
+                if until is not None and time.monotonic() >= until:
+                    ended_it = answer.is_set()
+                    timed_out = not ended_it
+                    break
+                time.sleep(0.05)
+    except BaseException:
+        # in a group of its own it no longer hears the ctrl-c the runner got
+        end_tree(proc, job)
+        raise
+    killed = end_tree(proc, job)
+    for t in hands:
+        t.join(5)
+    try:
+        code = proc.wait(5)
+    except subprocess.TimeoutExpired:
+        code = None
+    if ended_it:
+        code = 0
+    if raw:
+        return Ran(code, b"".join(out), b"".join(err), killed, timed_out)
+    return Ran(code, text(b"".join(out)), text(b"".join(err)), killed,
+               timed_out)
+
+
+def ran(argv, run=None, **how):
+    """-> what `run` (subprocess.run by default) returns for a short call
+    with its own timeout: refused, as every start is, once the leg is asked
+    to stop. it is born in the leg's tree and ends with it."""
+    from . import stopping
+
+    if "timeout" not in how:
+        raise ValueError("a short call carries its own timeout")
+    with stopping.BIRTH:
+        stopping.check()
+    return (run or subprocess.run)(argv, **how)
+
+
+def end_tree(proc, job):
+    """-> how many processes besides proc were still running, None when that
+    could not be told. all of them, proc too, are ended."""
+    if os.name == "nt":
+        return end_job(proc, job)
+    return end_group(proc.pid)
+
+
+def job_for(pid):
+    """-> a job object holding pid, and every process it starts from here on,
+    ending them all when it is closed, or None when one could not be made.
+
+    on Windows a process group is no handle on the tree: `taskkill /T` walks
+    parent ids, and a shell whose parent has already exited is not found by
+    it. a job keeps every descendant, orphaned or not. inside a leg's own
+    job it is nested in it.
+    """
+    try:
+        k = kernel32()
+    except (OSError, AttributeError):
+        return None
+    job = k.CreateJobObjectW(None, None)
+    if not job:
+        return None
+    # PROCESS_SET_QUOTA | PROCESS_TERMINATE
+    handle = k.OpenProcess(0x0100 | 0x0001, False, pid)
+    ok = bool(handle) and kill_on_close(job) and \
+        bool(k.AssignProcessToJobObject(job, handle))
+    if handle:
+        k.CloseHandle(handle)
+    if not ok:
+        k.CloseHandle(job)
+        return None
+    return job
+
+
+def end_job(proc, job):
+    if job is None:
+        if proc.poll() is None:
+            try:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                               capture_output=True, timeout=30,
+                               creationflags=getattr(
+                                   subprocess, "CREATE_NO_WINDOW", 0))
+            except (OSError, subprocess.SubprocessError):
+                pass
+        return None
+    ids = job_ids(job)
+    killed = None if ids is None else len([i for i in ids if i != proc.pid])
+    kernel32().TerminateJobObject(job, 1)
+    kernel32().CloseHandle(job)
+    return killed
+
+
+def end_group(pgid):
+    listed = table()
+    killed = None if listed is None else len(
+        [pid for pid, g in listed if g == pgid and pid != pgid])
+    try:
+        os.killpg(pgid, signal.SIGKILL)
+    except OSError:
+        pass
+    forgot(pgid)
+    return killed
+
+
+def forgot(pgid):
+    """take a group the leg's call has ended out of its ledger: its number
+    is free from now on, and another process may come to lead it."""
+    leg = OWNED.get("leg")
+    if leg is None or OWNED.get("kind") != LEDGER:
+        return
+    with LEDGER_LOCK:
+        try:
+            raw = groups_path(leg).read_text(encoding="utf-8")
+        except OSError:
+            return
+        kept = [line for line in raw.split("\n")
+                if line.split() and line.split()[0] != str(pgid)]
+        groups_path(leg).write_text("".join(line + "\n" for line in kept),
+                                    encoding="utf-8")
 
 
 def close(leg=None):
@@ -545,11 +923,12 @@ def close(leg=None):
         return None
     me = os.getpid()
     kind = OWNED.get("kind")
+    said = OWNED.get("said")
     ended_now = set()
     left = None
     if kind != NONE:
         for _ in range(50):
-            found = members(leg)
+            found = members(leg, said)
             if found is None:
                 break
             rest = [p for p in found if p != me]

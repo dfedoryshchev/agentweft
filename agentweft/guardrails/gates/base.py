@@ -35,15 +35,37 @@ def decoded(line):
                            errors="replace")
 
 
+REAL_RUN = subprocess.run
+
+
 def captured(argv, run=None, **how):
     """-> the finished process of `argv` with its stdout and stderr as plain
     text (`plain`): what the child is handed, its environment included, is
     left as the caller gave it. `run` is the caller's own `subprocess.run`,
     so whatever stands in for that module's processes sees this one too.
-    raises as `subprocess.run` does."""
-    r = (run or subprocess.run)(argv, capture_output=True, **how)
-    r.stdout, r.stderr = plain(r.stdout), plain(r.stderr)
-    return r
+    raises as `subprocess.run` does.
+
+    the real one is not called: the command starts through `tree.run`, so a
+    timeout ends every process it started (a test runner's workers too), and
+    a leg asked to stop ends it at once."""
+    if run is not None and run is not REAL_RUN:
+        r = run(argv, capture_output=True, **how)
+        r.stdout, r.stderr = plain(r.stdout), plain(r.stderr)
+        return r
+    from agentweft.runner import tree
+
+    timeout = how.pop("timeout", None)
+    unknown = set(how) - {"cwd", "env"}
+    if unknown:
+        raise TypeError("captured takes cwd, env and timeout, not "
+                        + ", ".join(sorted(unknown)))
+    ran = tree.run(argv, cwd=how.get("cwd"), env=how.get("env"),
+                   timeout=timeout, raw=True)
+    if ran.timed_out:
+        raise subprocess.TimeoutExpired(argv, timeout, plain(ran.stdout),
+                                        plain(ran.stderr))
+    return subprocess.CompletedProcess(argv, ran.returncode, plain(ran.stdout),
+                                       plain(ran.stderr))
 
 
 # the provider credentials the run may hold: a gate runs the project's
