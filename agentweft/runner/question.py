@@ -181,6 +181,11 @@ def compose(q, option, text=""):
     if option in NEEDS_TEXT and not text:
         raise ValueError(option + " needs the text of the answer")
     if option == ANSWER:
+        if ruling.handed_back(text):
+            raise ValueError("an answer that opens with \"" + text[:20]
+                             + "\" reads as handing the question to the"
+                             " lead: to do that, pick " + YOU_DECIDE
+                             + "; else say the answer another way")
         return text
     if option in (OVERRIDE, REQUEST):
         return OPENS[option] + text
@@ -238,6 +243,5 @@ def from_form(q, content):
         raise ValueError("the answer's option and text are words")
     if option not in ids_of(q):
         raise ValueError(str(option) + " is not an answer to " + q["id"])
-    if option in NEEDS_TEXT and not text.strip():
-        raise ValueError(option + " needs the text of the answer")
+    resume_args(q, option, text)
     return option, text
