@@ -8,7 +8,8 @@ from agentweft.roles import resolver
 
 from .config import asks_for_verdict, declared, fanout_step, verdict, where
 from agentweft import providers
-from agentweft.flow.spec import (RED_PROOF, RESUME, REVIEWER, brief_on,
+from agentweft.flow.spec import (MID_BUILD, RED_PROOF, RESUME, REVIEWER,
+                                 TEST_STOPS, brief_on,
                                  check_project_gates, grant_of, lead_of,
                                  off_lead, own_steps, step_id, step_name,
                                  steps_named)
@@ -1257,6 +1258,16 @@ class Run(object):
         if not left:
             self.keep_claims(output, [test for test, _, _ in ruled])
             return testedits.passed(found, ruled), None
+        from .asking import handed_back
+        if not led and not handed_back(self) and self.claims_tests(decided):
+            kept = self.held_claims = getattr(self, "held_claims", None) or {}
+            for test, how in left:
+                kept.setdefault(test, step)
+            return Result(testedits.NAME, True, step + " changed tests the"
+                          " run started with after the operator's answer: "
+                          + ", ".join(t + " (" + how + ")" for t, how in left)
+                          + "; held as one claim, asked once after the last"
+                          " gate"), None
         line = testedits.held(step, left, any(
             ruling.kind_of(ruling.answered(d)) == ruling.OVERRIDE
             for d in decided))
@@ -1275,6 +1286,72 @@ class Run(object):
         return line, ("needs a ruling: " + line.detail, question,
                       ruling.edits_asked((test for test, _ in left),
                                          held=True))
+
+    def claims_tests(self, decided=None):
+        """whether a start test a step changes is held to one park after the
+        last gate (`closing_claim`) rather than stopping the build: the flow
+        does not say `test_stops: mid-build`, and the operator answered a
+        test question the runner asked in this run (its record names tests,
+        `ruling.asked_edits`) with an `override:`, or handed it back to the
+        lead (`ruling.hands_back_to`). read from the runner's records, never
+        the answer's words."""
+        if (getattr(self, "fm", None) or {}).get(TEST_STOPS) == MID_BUILD:
+            return False
+        if decided is None:
+            decided = self.spec_rulings()
+        asked = self.runner_asked(ruling.asked_edits)
+        handed = self.handed_over()
+        for d in decided:
+            if ruling.hands_back_to(d, handed)[0]:
+                return True
+            found = ruling.asked_and_answered(d)
+            m = ruling.ASKED_IN.match(d.why)
+            if found and m and ruling.kind_of(found[1]) == ruling.OVERRIDE \
+                    and asked.get(m.group(1)):
+                return True
+        return False
+
+    def closing_claim(self):
+        """-> (why, the question, what the run's record keeps of it) for the
+        one park after the last gate: each start test changed after the
+        operator's answer (`claims_tests`) that no ruling covers yet, read
+        again on the tree as the build left it, with its diff and the step
+        that changed it; None when there is none."""
+        kept = getattr(self, "held_claims", None)
+        if not kept:
+            return None
+        found = testedits.changes(getattr(self, "start", None)) or []
+        decided = self.spec_rulings()
+        cites = []
+        left = []
+        for edit, test, how, d, _ in self.edits_ruled(found, "", decided):
+            if d is not None:
+                continue
+            left.append(test)
+            cites.append("- " + test + " - " + how + ", by "
+                         + kept.get(test, "a step"))
+            cites.extend("  " + l for l in
+                         testedits.diff_of(edit, test).split("\n") if l)
+        if not left:
+            return None
+        why = ("start tests changed after the operator's answer, held to the"
+               " end: " + ", ".join(left))
+        question = "\n".join(
+            ["NEEDS: the build is done and every gate passed. "
+             + ", ".join(left) + (" was" if len(left) == 1 else " were")
+             + " changed after the operator's answer to the run's test"
+             " question; may " + ("it" if len(left) == 1 else "they")
+             + " change?", "CITES:"] + cites
+            + ["OPTIONS:",
+               "- override: <why the change holds>. name each test above,"
+               " and the change to it stands",
+               "- put them back: the step runs again and puts each test back"
+               " as the run found it",
+               "- any other answer decides nothing, and the run stays parked"
+               " on this question"])
+        asked = ruling.edits_asked(left, held=True)
+        asked["closing"] = True
+        return why, question, asked
 
     def ruled_lines(self):
         """-> [(spec file, its line number as the run found it, the line)]

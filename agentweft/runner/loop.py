@@ -128,7 +128,7 @@ def go(leg):
     if fm.get("journal", True):
         ending.journal(fm["name"], stops.RUNNING, started, run=run_id,
                        origin=origin, ticks=ticks)
-    step = todo[0]
+    step = None if getattr(leg, "closing", False) else todo[0]
     used = run.provider
     wrote = set()
     # the place as it was before the step running now, by content, to tell a
@@ -1174,6 +1174,17 @@ def go(leg):
                         index="PARKED  " + flow + "  at " + came_from,
                         waiting="user", question=unfixed, kind=trace.ASKED,
                         by=SIBLING_END + came_from)
+        closing = run.closing_claim()
+        if closing:
+            print("start tests changed after the operator's answer are asked"
+                  " once, now the build is done")
+            return stop(stops.PARKED, "needs a ruling: " + closing[0],
+                        "parked",
+                        entry=trail.open(came_from, [], used, came_from),
+                        index="PARKED  " + flow + "  at " + came_from,
+                        waiting="user", question=closing[1],
+                        stopped_for="changed tests the run started with",
+                        asked=closing[2], kind=trace.HELD)
         signed = signoff.check(run.workdir, run.signoff)
         if signed.state in (signoff.CONFLICT, signoff.UNCHECKED):
             cause = stops.MOVED if signed.state == signoff.CONFLICT \

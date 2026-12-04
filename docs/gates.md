@@ -1199,6 +1199,20 @@ in `gates.md`:
   covered by a ruling`, and handoff.md lists each test the override to this
   check's question covers as `<test> <- ruling <when> <heading> (named in the
   override to the test-edits question)`.
+- once the operator answered a test question the runner asked in this run
+  with an `override:` or handed it back to the lead, a start test a step
+  changes after that does not stop the build: the check passes it as `held as
+  one claim, asked once after the last gate`, a step's NEEDS or the lead's
+  decision naming such a test goes to the lead instead of the operator, and
+  after the last gate the run parks once, naming every such test no ruling
+  covers yet with its diff and the step that changed it; an `override:` naming
+  each lets the change stand and carries the run on to its end with no step
+  run again (the build was done) when the place is as it was at the park; a
+  place changed since the park, or one git cannot read, runs the step again
+  so its gates read it, as "put them back" does. a flow with `test_stops: mid-build` keeps the
+  stop at each change, and a run whose test question was answered any other
+  way, or never asked, keeps it too. under the operator's `you decide` the
+  check still goes to the lead's pick first, as above.
 - or unless the run holds an override that lets the spec lines the test pins
   change, and an answer of this run names the test on a `WRONG TEST:` line
   whose `spec:` line quotes those lines, as the run found them or as the

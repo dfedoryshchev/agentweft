@@ -408,6 +408,13 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             state["out"] = given.get(named, out)
         state["came_from"] = step
         state["step"] = nxt
+    closing = run.closing_claim() if hasattr(run, "closing_claim") else None
+    if closing:
+        state["step"] = state["came_from"]
+        note("parked", closing[1], stops.PARKED, kind=trace.HELD)
+        return (state["out"].output, run.budget, "parked at "
+                + state["came_from"] + " for a ruling: "
+                + closing[1].split("\n")[0])
     return state["out"].output, run.budget, ""
 
 

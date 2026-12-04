@@ -50,6 +50,24 @@ def first_reader(flow, fm, order, start):
     return start
 
 
+def closing_over(found, start, answer):
+    """whether `answer` is an `override:` to the one park after the last gate
+    (`Run.closing_claim`, marked `closing` in the record of the stop) at
+    `start`: the build was done, so the run goes on to its end and no step
+    runs again. "put them back" and any other answer take the step's path."""
+    stopped = (found.data.get("stopped") if found is not None else None) or {}
+    said = stopped.get("runner") or {}
+    return answer is not None and said.get("closing") is True \
+        and ruling.held_edits(stopped) and stopped.get("step") == start \
+        and ruling.kind_of(answer) == ruling.OVERRIDE
+
+
+def readable(kept):
+    """whether a `manifest.tree` read the place through git at all."""
+    return bool(kept) and (kept.get("head") is not None
+                           or bool(kept.get("dirty")))
+
+
 def valued(flag):
     """-> the value given after `flag`, "" when it has none, None when the
     flag was not given."""
@@ -626,6 +644,7 @@ def begin(unrecorded):
                 start = first_reader(flow, fm, order, start)
     out = EMPTY
     came_from = None
+    closing = False
     todo = order[order.index(start):]
     origin = None
     earlier = []
@@ -665,9 +684,11 @@ def begin(unrecorded):
                               "what " + given_by + " produced, and what "
                               "comes after it works from the edited file."))
         last, kept_at = found.last_tree() if found else (None, None)
+        unmoved = False
         if last:
-            moved = manifest.moved(last, manifest.tree(run.workdir,
-                                                       state.RUNS))
+            now = manifest.tree(run.workdir, state.RUNS)
+            moved = manifest.moved(last, now)
+            unmoved = not moved and readable(last) and readable(now)
             if moved and found.data.get("tree"):
                 print("the place has changed since " + pick_up + " stopped: "
                       + ", ".join(moved))
@@ -692,6 +713,23 @@ def begin(unrecorded):
             entry = found.step(planner) if found else None
             run.plan_kept = resume.step_output(
                 (entry or {}).get("in") or pick_up, planner)
+        closing = closing_over(found, start, answer)
+        if closing and not unmoved:
+            closing = False
+            print("the place is not as it was when " + pick_up + " parked"
+                  " after its last gate, so " + start + " runs again and"
+                  " its gates read it")
+        if closing:
+            entry = found.step(start) or {}
+            out = Handoff(run.role_for(start), resume.step_output(
+                entry.get("in") or pick_up, start),
+                meta={"rulings": run.rulings()},
+                carried=list(run.constraints), asked=list(run.questions))
+            came_from = start
+            run.held_claims = dict((t, start) for t in ruling.asked_edits(
+                found.data.get("stopped")))
+            print("the build was done before " + pick_up + " parked, so the"
+                  " override closes it: no step runs again")
         print("picking " + pick_up + " up at " + start)
     seen = state.last_output(flow, run.workdir, asked)
     folder = state.RUNS / run_id
@@ -742,6 +780,10 @@ def begin(unrecorded):
             record.data["task"] = asked
             for name in order[order.index(start):]:
                 record.mark(name, manifest.NOT_RUN)
+        if closing:
+            record.mark(start, manifest.PASSED,
+                        (found.step(start) or {}).get("in") or pick_up,
+                        out.output)
     else:
         record = manifest.Manifest.new(folder, run_id, flow, fm["name"], order,
                                        shape, task=asked, models=chosen,
@@ -793,6 +835,9 @@ def begin(unrecorded):
         if kind == ruling.REQUEST:
             print("ruled: the request is amended, and the run starts again at "
                   + start)
+        elif closing:
+            print("ruled: the change to the tests stands, and the run goes on"
+                  " to its end")
         else:
             run.ruled[start] = stood + ruling.told(
                 question, answer, kind, files, lead=leads, step=start,
@@ -803,4 +848,4 @@ def begin(unrecorded):
                clock=clock, made=made, origin=origin, earlier=earlier, asked=asked,
                pick_up=pick_up, order=order, todo=todo, start=start,
                found=found, seen=seen, out=out, came_from=came_from,
-               uncut=uncut, stands=stands)
+               uncut=uncut, stands=stands, closing=closing)

@@ -160,6 +160,8 @@ FLOW_ONLY = (
     Pair("flow.timeout", "", "how long one call gets before it is a failure."),
     Pair("flow.retro_timeout", "", "how long the retro's call gets, never past the"
          " step timeout."),
+    Pair("flow.test_stops", "", "when a start test changed after the operator's"
+         " answer is asked about: once at the end, or at each change."),
     Pair("flow.retries", "", "how many tries one call gets before it is given up on."),
     Pair("flow.workers", "", "the default width, which a step may override."),
     Pair("flow.max_calls", "", "the ceiling on calls. a phase has no ceiling."),

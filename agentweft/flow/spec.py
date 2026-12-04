@@ -93,7 +93,13 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retro_timeout",
          "efforts", "commits", "worktree", "sacrifice", "retro", "brief",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
-         "connectors", "consults", "red_proof", "presets", "acceptance")
+         "connectors", "consults", "red_proof", "presets", "acceptance",
+         "test_stops")
+# `test_stops: mid-build` stops a build on each start test a step changes
+# after the operator answered the run's test question; the default, `end`,
+# holds them to one park after the last gate (`Run.claims_tests`)
+TEST_STOPS, TEST_STOP_WHEN, MID_BUILD = "test_stops", ("end", "mid-build"), \
+    "mid-build"
 # `red_proof: own-step` lets a product step that carries its own red-first
 # gate start with no red proof held (`own_steps`)
 RED_PROOF, OWN_STEP = "red_proof", "own-step"
@@ -729,6 +735,9 @@ def check(raw):
         bad.append("on_stop should be one of " + ", ".join(ON_STOP))
     if "on_fallback" in raw and raw["on_fallback"] not in ON_FALLBACK:
         bad.append("on_fallback should be one of " + ", ".join(ON_FALLBACK))
+    if TEST_STOPS in raw and raw[TEST_STOPS] not in TEST_STOP_WHEN:
+        bad.append(TEST_STOPS + " should be one of "
+                   + ", ".join(TEST_STOP_WHEN))
     if "spec_files" in raw and raw["spec_files"] not in SPEC_FILES:
         bad.append("spec_files should be one of " + ", ".join(SPEC_FILES))
     if "baseline" in raw and raw["baseline"] not in BASELINE + (True, False):

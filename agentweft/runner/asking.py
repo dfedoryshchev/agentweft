@@ -2355,7 +2355,8 @@ def lead_parks(run, step, out, consulting=()):
     return "", None
 
 
-def risk_of(run, step, asked, cites, rec, size, texts, split, who=""):
+def risk_of(run, step, asked, cites, rec, size, texts, split, who="",
+            claimed=False):
     """-> (the question as the operator gets it, what the run's record keeps
     of it or None) when the program finds a typed risk the team cannot
     settle, else ("", None). the one reader every entry of a question goes
@@ -2367,11 +2368,22 @@ def risk_of(run, step, asked, cites, rec, size, texts, split, who=""):
     - SPLIT: a typed `SPLIT:` line that is not none, its quote checked where
       it can be (`split_checked`).
     a start test file `texts` name only where it holds no test is observed
-    only, said as `who`'s (`no_test_seen`)."""
+    only, said as `who`'s (`no_test_seen`). `claimed` is another step's
+    NEEDS or the lead's decision of one: once the operator answered the
+    run's test question (`Run.claims_tests`) its TEST is not asked again,
+    the lead has it, and a test it changes joins the one park after the
+    last gate (`Run.closing_claim`)."""
     dropped = []
     files, ids = start_tests(run, texts, dropped)
     if not files and who:
         no_test_seen(run, who, dropped)
+    claims = getattr(run, "claims_tests", None)
+    if files and claimed and callable(claims) and claims():
+        print(step + " names " + ", ".join(ids or files) + ", tests the"
+              " run started with; the operator answered the run's test"
+              " question, so a change to them is asked once after the last"
+              " gate")
+        files = []
     if files:
         named = ids or files
         return "\n".join(
@@ -2458,7 +2470,8 @@ def needs_risk(run, step, question, output):
             "UNREAD: " + u + UNREAD_SAID for u in unread]), None
     return risk_of(run, step, asked, cites, "", "", [question],
                    typed[0] if typed else "", step + "'s question to "
-                   + (getattr(run, "lead", None) or "the lead"))
+                   + (getattr(run, "lead", None) or "the lead"),
+                   claimed=True)
 
 
 def decided_risk(run, step, question, decided, why):
@@ -2473,7 +2486,8 @@ def decided_risk(run, step, question, decided, why):
         no_test_seen(run, (getattr(run, "lead", None) or "the lead")
                      + "'s decision of " + step + "'s question", dropped)
         return "", None
-    return risk_of(run, step, asked, cites, decided, "", [decided, why], "")
+    return risk_of(run, step, asked, cites, decided, "", [decided, why], "",
+                   claimed=True)
 
 
 def no_test_seen(run, who, dropped):
