@@ -59,7 +59,9 @@ SCHEMA = {
         "wall_s": {"type": ["integer", "null"]},
         "selection": TEXT_OR_NULL,
         "alive": {"type": ["boolean", "null"]},
-        "apart": {"enum": ["breakaway", "group", "session", None]}}}
+        "apart": {"enum": ["breakaway", "group", "session", None]},
+        "stopping": {"type": "object", "required": ["by", "at"]},
+        "proof": {"enum": ["job", "session", "ledger", "leg-exit", None]}}}
 
 
 def cost_of(spend):

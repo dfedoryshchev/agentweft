@@ -7,7 +7,9 @@ it adds no fact. each event is written by the call that writes the record
 it stands for, and names that record:
 
 - `run.started`, `leg.started`, `question.asked`, `leg.ended`, `run.ended`:
-  `Manifest.save` (`manifest.json`), as the leg starts, parks and ends
+  `Manifest.save` (`manifest.json`), as the leg starts, parks and ends; a
+  run being cancelled ends only when `door.settle` writes `cancelled`, and
+  its `run.ended` carries the `proof` it was closed on
 - `step.finished`: the line of `steps.jsonl` it names, by its number and the
   sha256 of the line as written
 - `gate.result`: the line of `gates.jsonl` it names
@@ -212,7 +214,7 @@ def saved(record):
                 "question": record.resumes, "answer": answer,
                 "by": _answer_by(answer), "record": "decisions.md"},
                 record=record)
-    state, reason = taskstate.of_record(record)
+    state, reason = taskstate.of_record_asked(record)
     stopped = data.get("stopped") or {}
     if state == taskstate.INPUT and QUESTION_ASKED not in seen:
         q = question.of_record(record)
@@ -227,12 +229,14 @@ def saved(record):
             "record": manifest.FILE}, record=record)
     if state in (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED) \
             and ended and RUN_ENDED not in seen:
-        emit(folder, RUN_ENDED, step=stopped.get("step"), data={
-            "state": state, "reason": reason, "outcome": data.get("outcome"),
-            "cause": stopped.get("cause"),
-            "handoff": {"md": "handoff.md", "json": "handoff.json"},
-            "spend": data.get("spend") or {}, "record": manifest.FILE},
-            record=record)
+        said = {"state": state, "reason": reason,
+                "outcome": data.get("outcome"), "cause": stopped.get("cause"),
+                "handoff": {"md": "handoff.md", "json": "handoff.json"},
+                "spend": data.get("spend") or {}, "record": manifest.FILE}
+        if isinstance(data.get("cancelled"), dict):
+            said["proof"] = data["cancelled"].get("proof")
+        emit(folder, RUN_ENDED, step=stopped.get("step"), data=said,
+             record=record)
 
 
 def line_written(folder, number, text, written):

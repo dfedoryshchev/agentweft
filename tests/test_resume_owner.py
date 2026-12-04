@@ -487,6 +487,21 @@ def test_the_run_lock_is_let_go_when_the_leg_ends(tmp_path, monkeypatch):
     assert sorted(p.name for p in first.iterdir()) == before
 
 
+def test_the_run_lock_goes_before_the_place_at_the_leg_s_end(monkeypatch):
+    import threading
+
+    from agentweft.runner import door, stopping, tree
+
+    order = []
+    monkeypatch.setattr(tree, "close", lambda: order.append("tree"))
+    monkeypatch.setattr(manifest, "release", lambda: order.append("lock"))
+    monkeypatch.setattr(door, "let_go", lambda leg: order.append("place"))
+    monkeypatch.setitem(stopping.LISTENING, "r-ending", threading.Event())
+    monkeypatch.setattr(stopping, "ENDING", threading.Event())
+    stopping.ended()
+    assert order == ["tree", "lock", "place"]
+
+
 def test_a_carried_leg_s_lock_is_the_first_leg_s(tmp_path):
     first = a_kept(tmp_path, manifest.STOPPED, manifest.owner())
     first.save()

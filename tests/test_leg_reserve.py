@@ -73,7 +73,7 @@ def test_a_place_whose_leg_is_gone_is_free_again(frozen, monkeypatch):
     tmp_path, spawned = frozen
     place = a_place(tmp_path, "a")
     door.start("f", place=place, detached=True)
-    monkeypatch.setattr(door, "alive", lambda pid: False)
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: False)
     door.start("f", place=place, detached=True)
     assert len(spawned) == 2
 

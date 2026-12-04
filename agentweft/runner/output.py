@@ -8,8 +8,11 @@
 
 the result object is printed on every ending, a refusal before the run
 started included, and the process exits with the code it carries: the
-JSON faces' codes (`taskstate.exit_of`), where a failed route is 4. the
-practice is Claude Code's own `-p --output-format json | stream-json`.
+JSON faces' codes (`taskstate.exit_of`), where a failed route is 4. a leg
+that stopped because its run is being cancelled exits 130 with its run
+still `working` and the ask in `stopping`: the run is called cancelled
+only once every leg of it is shown stopped (`door.settle`). the practice
+is Claude Code's own `-p --output-format json | stream-json`.
 """
 import datetime
 import json
@@ -19,7 +22,7 @@ import threading
 import time
 import traceback
 
-from . import events, result, state, taskstate
+from . import events, result, state, stops, taskstate
 
 FLAG = "--output-format"
 FORMATS = ("text", "json", "stream-json")
@@ -132,6 +135,9 @@ def run(fmt, main):
     code = None
     try:
         code = main()
+    except KeyboardInterrupt:
+        # landed after the run saved its stop: its record says what it is
+        pass
     except Exception:
         traceback.print_exc(file=kept)
     finally:
@@ -143,6 +149,23 @@ def run(fmt, main):
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+    for _ in range(2):
+        try:
+            found = ended_as(leg, flow, code, kept)
+            emit(out, found)
+            return found["exit"]
+        except KeyboardInterrupt:
+            continue
+    return stops.EXIT_INTERRUPT
+
+
+def ended_as(leg, flow, code, kept):
+    """-> the result object of the leg this process ran, as its records
+    say. a run whose stop the leg saved while its run's stop stands is
+    still working, asked to stop, until `door.settle` calls it cancelled;
+    the leg itself exits as interrupted."""
+    from . import manifest, stopping
+
     found = result.of_run(leg) if (state.RUNS / leg / "manifest.json"
                                    ).is_file() else None
     if found is None and resumed_of(sys.argv):
@@ -153,10 +176,16 @@ def run(fmt, main):
             found["status"], found["reason"] = taskstate.COMPLETED, None
         else:
             found = result.refused(flow, kept.last())
+        return found
+    asked = stopping.held(found["run"])
+    now = taskstate.of_ask(found["status"], found["reason"], manifest.load(
+        state.RUNS / str(found["leg"])), asked)
+    if now != (found["status"], found["reason"]):
+        found.update(status=now[0], reason=now[1], stopping=asked,
+                     exit=stops.EXIT_INTERRUPT)
     elif found["status"] == taskstate.WORKING:
         # the leg is this process, which is past its run: no one works on it
         found["status"], found["reason"] = taskstate.of_leg(
             found["status"], found["reason"], False)
         found["exit"] = taskstate.exit_of(found["status"], found["reason"])
-    emit(out, found)
-    return found["exit"]
+    return found

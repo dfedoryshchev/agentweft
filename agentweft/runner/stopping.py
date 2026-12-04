@@ -1,8 +1,9 @@
 """a leg stops itself when it is asked to.
 
-`cancel` (runner/door.py) asks by writing `runs/.legs/<leg id>.cancel`; a
-leg listens for that file from its first moment, on every face, so a leg
-no verb started (no pid kept for it) is asked the same way. on POSIX a
+`cancel` (runner/door.py) asks the run by writing `runs/.legs/<run>.stop`
+(`stop_run`); a leg listens for that file, and for its own
+`runs/.legs/<leg id>.cancel`, from its first moment, on every face, so a
+leg no verb started (no pid kept for it) is asked the same way. on POSIX a
 SIGTERM asks too.
 
 asked, the leg sets `STOP`, one flag for the whole process. from then on
@@ -10,7 +11,8 @@ no process is started (`tree.run` raises `Asked` instead), and every call
 waiting on one, in any thread, ends its process tree and raises `Asked`
 within one poll; `Asked` is a KeyboardInterrupt, so the run saves its stop
 as interrupted, as a ctrl-c does. the main thread is also interrupted, as
-a nudge; nothing depends on it.
+a nudge, never once the leg's last act (`ended`) has begun; nothing
+depends on it.
 """
 import json
 import os
@@ -23,6 +25,10 @@ from . import state
 EVERY = 0.2
 LISTENING = {}
 STOP = threading.Event()
+# set as the leg's last act begins; under LAST, so no nudge is sent once it
+# is set
+ENDING = threading.Event()
+LAST = threading.Lock()
 # held while a process is started, and while STOP is set, so no process is
 # born after STOP reads set
 BIRTH = threading.Lock()
@@ -91,7 +97,8 @@ def stop_run(run, by):
 
 
 def held(run):
-    """-> the ask standing for `run` ({by, at}), None when none does. one
+    """-> the ask standing for `run` ({by, at}, and `cancelled` once a run
+    that never wrote a record was closed on it), None when none does. one
     that cannot be read still stands, stamped by its file."""
     p = run_path(run)
     try:
@@ -106,8 +113,24 @@ def held(run):
     if not isinstance(data, dict):
         data = {}
     at = data.get("at")
-    return {"by": str(data.get("by") or "?"),
-            "at": at if isinstance(at, (int, float)) else stamp}
+    out = {"by": str(data.get("by") or "?"),
+           "at": at if isinstance(at, (int, float)) else stamp}
+    if isinstance(data.get("cancelled"), dict):
+        out["cancelled"] = data["cancelled"]
+    return out
+
+
+def closed(run, said):
+    """record on the standing ask of `run` that the run was closed on it:
+    for a run whose first leg never wrote a record to say so."""
+    asked = held(run)
+    if asked is None:
+        return
+    p = run_path(run)
+    fresh = p.with_name(p.name + ".new")
+    fresh.write_text(json.dumps({"by": asked["by"], "at": asked["at"],
+                                 "cancelled": said}), encoding="utf-8")
+    os.replace(str(fresh), str(p))
 
 
 def asked_at(leg, run):
@@ -150,7 +173,12 @@ def listen(leg, run=None):
     the run it belongs to, stops this process."""
     import _thread
 
+    # loaded now, not in `ended`: the nudge to the main thread can land
+    # while `ended` runs, and a slow first import there widens that window
+    from . import door  # noqa: F401
+
     quiet()
+    ENDING.clear()
     done = threading.Event()
     LISTENING[leg] = done
     where = [path(leg)] + ([run_path(run)] if run else [])
@@ -158,11 +186,12 @@ def listen(leg, run=None):
     def watch():
         while not done.wait(EVERY):
             if SIGNALLED or any(p.exists() for p in where):
-                if not done.is_set():
-                    halt()
-                    at = None if SIGNALLED else asked_at(leg, run)
-                    arm(at if at is not None else time.time())
-                    _thread.interrupt_main()
+                with LAST:
+                    if not done.is_set() and not ENDING.is_set():
+                        halt()
+                        at = None if SIGNALLED else asked_at(leg, run)
+                        arm(at if at is not None else time.time())
+                        _thread.interrupt_main()
                 return
 
     t = threading.Thread(target=watch, name="agentweft-cancel-" + str(leg))
@@ -191,14 +220,37 @@ def ended():
     """the leg's last act, on any end: a leg that was asked to stop is saved
     as interrupted if its record still says running (a stop heard in a
     step that swallowed it, the retro's, still ends the run as asked), what
-    is left of its tree is ended and its proof written (`tree.close`), then
-    it stops listening."""
-    from . import tree
+    is left of its tree is ended and its proof written (`tree.close`), the
+    run lock it holds (`manifest.release`) and then the place it held are
+    let go, then it stops listening. no nudge is sent from
+    the moment it begins."""
+    for _ in range(2):
+        try:
+            with LAST:
+                ENDING.set()
+            last_act()
+            return
+        except KeyboardInterrupt:
+            # the one nudge sent just before ENDING was set lands here;
+            # every act is safe to do again
+            continue
+
+
+def last_act():
+    from . import door, manifest, tree
 
     if STOP.is_set():
         for leg in list(LISTENING):
             saved(leg)
     tree.close()
+    # the next leg takes the place first and the run lock after it, so the
+    # lock goes before the place: whoever holds the place finds it free
+    manifest.release()
+    for leg in list(LISTENING):
+        try:
+            door.let_go(leg)
+        except (OSError, ValueError):
+            pass
     quiet()
 
 

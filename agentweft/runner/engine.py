@@ -13,7 +13,7 @@ from . import errors, unknown
 from .errors import Fatal, Outage, kind_of
 from .settings import get as setting  # noqa: F401
 from . import begin, loop
-from . import manifest, warm
+from . import warm
 from . import worktrees
 from .asking import lead_pass, rides, to_lead, worked_then_asked  # noqa: F401
 from .begin import (Leg, caps_given, carried, first_reader,  # noqa: F401
@@ -180,9 +180,6 @@ def main():
 
         warm.stop_all()
         stopping.ended()
-        # the run lock outlives the tree: a resume may not start while a
-        # child of this leg still writes into the place
-        manifest.release()
 
 
 def run_flow(unrecorded):

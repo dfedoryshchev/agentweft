@@ -97,16 +97,47 @@ python run.py report <run> --json
 a run is named by its first leg's id, or any leg's. a leg's id is reserved
 as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts
 in one second take two ids, and the place a started leg works in is held
-(`runs/.legs/place-<hash>.lock`) until that leg's process is gone: a start,
-an answer or a resume there is refused meanwhile. `answer` and `resume`
-start the next leg; `cancel` closes the run, and nothing carries a cancelled
-run on. a leg in progress is asked to stop (`runs/.legs/<leg id>.cancel`,
-which every leg listens for, and SIGTERM on POSIX): it ends the call it is
-in with everything that call started and saves its stop. a leg that has not
-stopped after 30 seconds is killed with its process tree; the run is called
-cancelled only once its leg is gone, and a leg that cannot be stopped is
-said so, not called cancelled. a parked run, and one a failed leg left to be
-carried on (a provider's limit), are closed the same way. a leg a verb starts
+(`runs/.legs/place-<hash>.lock`) until that leg ends, which lets it go: a
+start, an answer or a resume there is refused meanwhile. a hold whose leg
+died without letting it go is taken over once nothing that leg started
+still runs. `answer` and `resume` start the next leg; `cancel` closes the
+run, and nothing carries a cancelled run on.
+
+every leg owns its process tree from its first moment, before it starts
+anything: on Windows a job object that ends every process in it when the
+leg ends, for any reason; elsewhere the session a verb-started leg leads, or,
+for a leg started from a terminal, a ledger of the process group of each
+call it makes, with a reaper process that ends what is left once the leg is
+gone. `cancel` asks the run to stop (`runs/.legs/<run>.stop`, which every
+leg of the run listens for; SIGTERM asks a leg too on POSIX). from then on
+no leg of the run starts, `answer` and `resume` included, and a leg in
+progress ends every process call it is in, in any thread, with everything
+each started (a call to an API ends at its own timeout), saves its stop,
+ends whatever is left in its tree and writes its end
+(`runs/.legs/<leg id>.end`), which proves the tree empty only when the leg
+could show that. a leg still up 30 seconds after the ask ends its own tree;
+past that deadline `cancel` and `status` also end from outside the tree of
+every leg whose registration (`runs/.legs/<leg id>.tree.json`) still reads
+and whose end does not prove it empty. the run is called cancelled only once
+every leg of it is shown stopped (an end proving the kind the leg
+registered and its process gone, or its tree read empty) and no leg started
+to carry it on is still coming up; the result says what showed it in
+`proof`: `job`, `session` or `ledger`, or `leg-exit` when only a leg's own
+exit is known: a leg that owned no tree, one that registered none, or a run
+cancelled before its first leg wrote a record. elsewhere than Windows a
+tree is read from /proc where there is one (Linux), else from `ps`
+(macOS); a host with neither cannot read a session or ledger tree. a leg
+that cannot be shown stopped is never called cancelled: `cancel` says it
+still runs, with the pids it still sees, and `status` shows `stopping`, the
+ask, and closes the run itself once it can, so a cancel whose caller is
+gone still completes. until then the event stream, a leg's JSON result
+(which exits 130) and `report --json` say `working` too; the run's
+`run.ended` comes when it is closed, with its `proof`. a parked run, and one
+a failed leg left to be carried on (a provider's limit), are closed the same
+way. a process that leaves its tree on purpose is outside all this:
+elsewhere one that calls setsid or daemonises; on Windows one started
+through a service, WMI or the task scheduler, and a step's process that
+asks to break away from the job is refused its start. a leg a verb starts
 runs on the JSON face, so `answer` and `resume` exit with the code its result
 carries (4 for a failed route, 5 for a run waiting again). an answer comes
 only through `answer`, which records how it came (`operator:cli`, or

@@ -24,13 +24,13 @@ def test_status_of_a_dead_leg_is_failed_not_working(tmp_path, monkeypatch):
     record.save()
     door.kept("f-1").parent.mkdir(parents=True, exist_ok=True)
     door.write_leg("f-1", {"pid": 4242, "apart": "session"})
-    monkeypatch.setattr(door, "alive", lambda pid: False)
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: False)
     found = door.status("f-1")
     assert (found["status"], found["reason"], found["alive"]) == (
         "failed", "fault", False)
     assert found["exit"] == taskstate.exit_of("failed", "fault")
     assert door.in_progress(tmp_path) is None
-    monkeypatch.setattr(door, "alive", lambda pid: True)
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: True)
     assert door.status("f-1")["status"] == "working"
     assert door.in_progress(tmp_path) == "f-1"
 
@@ -44,10 +44,10 @@ def test_a_leg_with_no_folder_yet_reads_from_its_pid_and_its_output(
     assert door.unstarted("../f-2") is None
     door.kept("f-2").parent.mkdir(parents=True, exist_ok=True)
     door.write_leg("f-2", {"pid": 4242, "apart": "group", "argv": ["f"]})
-    monkeypatch.setattr(door, "alive", lambda pid: True)
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: True)
     up = door.unstarted("f-2")
     assert (up["status"], up["run"], up["alive"]) == ("working", "f-2", True)
-    monkeypatch.setattr(door, "alive", lambda pid: False)
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: False)
     gone = door.unstarted("f-2")
     assert gone["status"] == "failed" and "before it wrote" in gone["head"]
     said = {"type": "result", "status": "failed", "reason": "could_not_start",

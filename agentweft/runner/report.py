@@ -39,7 +39,7 @@ def of_run(run, runs=None):
         return None
     newest = folders[-1]
     record = manifest.load(newest)
-    status, reason = taskstate.of_record(record)
+    status, reason = taskstate.of_record_asked(record)
     try:
         fm = config(record.data.get("flow"))
         roles = dict((step_id(s), s["role"]) for s in fm.steps)

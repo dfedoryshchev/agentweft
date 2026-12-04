@@ -147,9 +147,13 @@ def test_cancel_closes_a_parked_run_and_nothing_carries_it_on(legs,
     a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
            tail=fake({"a.md": ["NEEDS: which colour?"]}))
     got = door.start("f", place=a_place(legs))
+    asked = time.monotonic()
     found = door.cancel(got["run"])
+    assert time.monotonic() - asked < 5
     assert (found["status"], found["reason"], found["exit"]) == \
         ("cancelled", "interrupted", 130)
+    assert found["proof"] in (("job",) if sys.platform == "win32"
+                              else ("session", "ledger"))
     kinds = [e["type"] for e in door.of_events(got["run"])]
     assert kinds[-1] == "run.ended" and kinds.count("leg.ended") == 1
     with pytest.raises(ValueError):

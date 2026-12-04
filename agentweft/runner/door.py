@@ -8,10 +8,15 @@ on and the id the leg takes picked first, so it can say the id before the
 leg has written anything. `detached` starts the leg apart from the caller:
 in a process group of its own, out of the caller's job and on a console no
 window shows on Windows, so it
-runs to its park or its end with the caller gone. the leg's pid, and how far
-apart it was started, go in `runs/.legs/<leg id>.json` (what it printed in
-`.out` beside it), which is how `status` tells a leg that died from one that
-runs, and how `cancel` stops one.
+runs to its park or its end with the caller gone. the leg's pid, when it was
+born and how far apart it was started go in `runs/.legs/<leg id>.json`
+(what it printed in `.out` beside it); the leg itself says what process tree
+it owns (`runner/tree.py`). that is how `status` tells a leg that died from
+one that runs, and how `cancel` knows nothing of a run still runs.
+
+a cancel asks the run to stop (`runner/stopping.py`), so no leg of it starts
+from then on, and the run is called cancelled by `settle` alone, once every
+leg of it is shown stopped.
 
 a run is named by its first leg's id; every verb takes that or any leg's.
 """
@@ -20,9 +25,11 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
-from . import events, manifest, question, result, state, stops, taskstate
+from . import (events, manifest, question, result, state, stopping, stops,
+               taskstate, tree)
 
 LEGS = ".legs"
 # CREATE_BREAKAWAY_FROM_JOB: the leg leaves the job its caller's console or
@@ -40,10 +47,14 @@ def newest(run):
     return folders[-1] if folders else None
 
 
-def alive(pid):
-    """-> whether a process with `pid` runs, None when it cannot be told."""
+def alive(pid, born=None):
+    """-> whether a process with `pid` runs, None when it cannot be told.
+    given when it was `born`, a pid another process now holds reads as
+    gone."""
     if not isinstance(pid, int) or pid <= 0:
         return None
+    if born:
+        return tree.alive(pid, born)
     if sys.platform == "win32":
         import ctypes
 
@@ -79,6 +90,19 @@ def leg_of(folder):
         return {}
 
 
+def up(leg):
+    """-> whether the leg named `leg` runs: read off what the leg itself
+    registered (its own pid and birth: the pid a verb kept may be a
+    launcher's), else off the pid a verb kept; None when neither tells."""
+    said = tree.registered(leg)
+    if said is not None:
+        return tree.alive(said["pid"], said.get("born"))
+    data = leg_of(Path(state.RUNS) / str(leg))
+    if not data.get("pid"):
+        return None
+    return alive(data.get("pid"), data.get("born"))
+
+
 def working():
     """-> {the folder a run works in: that run's id} for every run working
     now, its leg alive or not known to be dead."""
@@ -93,7 +117,7 @@ def working():
         if record is None or taskstate.of_record(record)[0] != \
                 taskstate.WORKING:
             continue
-        if alive(leg_of(folder).get("pid")) is False:
+        if up(folder.name) is False:
             continue
         try:
             out[Path(record.data.get("workdir") or "").resolve()] = \
@@ -114,20 +138,37 @@ def pending(run, after=None):
     legs = Path(state.RUNS) / LEGS
     if not legs.is_dir():
         return None
+    for leg, carries in started_legs():
+        if carries != folder.name:
+            continue
+        if (Path(state.RUNS) / leg / manifest.FILE).is_file() or \
+                up(leg) is not False:
+            return leg
+    return None
+
+
+def started_legs():
+    """-> [(leg id, the leg it carries on or None)] for every leg a verb
+    started, read off `.legs/<id>.json`."""
+    legs = Path(state.RUNS) / LEGS
+    if not legs.is_dir():
+        return []
+    out = []
     for path in legs.glob("*.json"):
+        if path.name.endswith(".tree.json"):
+            continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         argv = (data.get("argv") if isinstance(data, dict) else None) or []
-        if "--resume" not in argv or argv[argv.index("--resume") + 1:][:1] \
-                != [folder.name]:
+        if not argv:
             continue
-        leg = path.name[:-len(".json")]
-        if (Path(state.RUNS) / leg / manifest.FILE).is_file() or \
-                alive(data.get("pid")) is not False:
-            return leg
-    return None
+        after = None
+        if "--resume" in argv and argv.index("--resume") + 1 < len(argv):
+            after = str(argv[argv.index("--resume") + 1])
+        out.append((path.name[:-len(".json")], after))
+    return out
 
 
 def in_progress(place):
@@ -184,7 +225,8 @@ def hold(place, run_id, pid=None):
     path = hold_path(place)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "x", encoding="utf-8") as f:
-        f.write(json.dumps({"run": run_id, "pid": pid, "place": str(place)}))
+        f.write(json.dumps({"run": run_id, "pid": pid, "born": tree.born(pid),
+                            "place": str(place)}))
 
 
 def holder(place):
@@ -206,18 +248,17 @@ def holder(place):
         return "" if age < HOLD_FRESH else None
     pid = data.get("pid")
     if isinstance(pid, int):
-        return data["run"] if alive(pid) is not False else None
+        return data["run"] if alive(pid, data.get("born")) is not False \
+            else None
     return data["run"] if age < HOLD_FRESH else None
 
 
 def take(place, run_id, pid=None, after=None):
     """hold `place` for `run_id`; raises ValueError while another leg
-    holds it. a hold whose leg is gone is taken over, and one held by
-    `after` (the leg this one carries on, which may still be closing after
-    it parked) is waited for first."""
-    import time
-
-    end = time.monotonic() + ASKED_WAIT
+    holds it. a hold whose leg is gone is taken over once nothing of that
+    leg's tree runs, and one held by `after` (the leg this one carries on,
+    which may still be closing after it parked) is waited for first."""
+    end = time.monotonic() + stopping.ASKED_WAIT
     for _ in range(2):
         try:
             return hold(place, run_id, pid)
@@ -232,6 +273,10 @@ def take(place, run_id, pid=None, after=None):
             if by is not None:
                 raise ValueError(str(place) + " has a run in progress: "
                                  + (by or "a leg starting"))
+            gone = hold_of(seen)
+            if gone and swept(gone) is False:
+                raise ValueError(str(place) + " still has processes of " + gone
+                                 + ", whose leg is gone, running")
             if seen is not None and not taken_over(place, seen):
                 raise ValueError(str(place) + " has a run in progress: a leg"
                                  " that took it over just now")
@@ -243,6 +288,33 @@ def read_hold(place):
         return hold_path(place).read_text(encoding="utf-8")
     except OSError:
         return None
+
+
+def hold_of(seen):
+    """-> the leg id a hold's text names, None when it names none."""
+    try:
+        data = json.loads(seen or "")
+    except ValueError:
+        return None
+    run = data.get("run") if isinstance(data, dict) else None
+    return run if isinstance(run, str) and run else None
+
+
+def swept(leg):
+    """-> whether nothing of the tree of `leg`, a leg that is gone, runs
+    after what was left of it is ended: True, False, or None when it cannot
+    be told (a leg that registered nothing, or one not known to be gone: a
+    leg still running is never ended here)."""
+    said = tree.registered(leg)
+    if said is None:
+        return None
+    if tree.proved(leg, said) is not None:
+        return True
+    if tree.alive(said["pid"], said.get("born")) is not False:
+        return None
+    if tree.empty(leg, said) is True:
+        return True
+    return tree.kill(leg, said=said)
 
 
 def taken_over(place, seen):
@@ -299,9 +371,27 @@ def release(place, run_id):
 
 
 def held_by(place, run_id, pid):
+    """name the started leg's pid on the hold `run_id` took, unless that leg
+    has already ended and let it go."""
     path = hold_path(place)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict) or data.get("run") != run_id:
+        return
     path.write_text(json.dumps({"run": run_id, "pid": pid,
+                                "born": tree.born(pid),
                                 "place": str(place)}), encoding="utf-8")
+
+
+def let_go(leg):
+    """at the end of `leg`, any end: the place its run works in is no longer
+    held for it."""
+    record = manifest.load(Path(state.RUNS) / str(leg))
+    place = record.data.get("workdir") if record is not None else None
+    if place:
+        release(place, str(leg))
 
 
 def spawn(argv, run_id, env, detached):
@@ -347,7 +437,8 @@ def spawn(argv, run_id, env, detached):
             p = subprocess.Popen(full, start_new_session=True, **kw)
     finally:
         out.close()
-    write_leg(run_id, {"pid": p.pid, "apart": apart, "argv": list(argv)})
+    write_leg(run_id, {"pid": p.pid, "born": tree.born(p.pid), "apart": apart,
+                       "argv": list(argv)})
     return p.pid
 
 
@@ -398,15 +489,57 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
 
 def status(run):
     """-> the result object of the run, with `alive` for its newest leg
-    (None when no verb started it, so no pid is kept) and `apart`, how far
-    from its caller it was started; None for no such run."""
+    (None when nothing tells: no pid kept and no tree registered) and
+    `apart`, how far from its caller it was started; None for no such run.
+    a run asked to stop is settled here when it can be (`settle`), so a
+    poll completes a cancel whose canceller is gone; until then it carries
+    `stopping`, the ask, and a cancelled run carries the `proof` it was
+    closed on."""
+    found = looked(run)
+    if found is None or found["status"] in (taskstate.COMPLETED,
+                                            taskstate.CANCELLED):
+        return proved(found)
+    asked = stopping.held(found["run"])
+    if asked is None:
+        return found
+    if settle(run) is not None:
+        found = looked(run)
+        if found is not None and found["status"] in (taskstate.COMPLETED,
+                                                     taskstate.CANCELLED):
+            return proved(found)
+    if found is not None:
+        found["stopping"] = asked
+    return found
+
+
+def proved(found):
+    """-> `found`, a cancelled run with the proof it was closed on."""
+    if found is None or found["status"] != taskstate.CANCELLED:
+        return found
+    record = manifest.load(Path(state.RUNS) / str(found["leg"]))
+    said = (record.data.get("cancelled") if record is not None else None) \
+        or (stopping.held(found["run"]) or {}).get("cancelled") or {}
+    found["proof"] = said.get("proof") if isinstance(said, dict) else None
+    return found
+
+
+def looked(run):
+    """-> the result object of the run as its records and its newest leg's
+    process say, nothing settled."""
     for read in range(2):
         found = result.of_run(run)
         if found is None:
             return unstarted(run)
         leg = leg_of(Path(state.RUNS) / str(found["leg"]))
-        found["alive"] = alive(leg.get("pid")) if leg.get("pid") else None
+        found["alive"] = up(found["leg"])
         found["apart"] = leg.get("apart")
+        state_, reason = taskstate.of_ask(
+            found["status"], found["reason"],
+            manifest.load(Path(state.RUNS) / str(found["leg"])),
+            stopping.held(found["run"]))
+        if (state_, reason) != (found["status"], found["reason"]):
+            found.update(status=state_, reason=reason, exit=None)
+            return found
         state_, reason = taskstate.of_leg(found["status"], found["reason"],
                                           found["alive"])
         if (state_, reason) == (found["status"], found["reason"]):
@@ -430,11 +563,20 @@ def unstarted(run):
     if not argv:
         return None
     flow = str(argv[0])
-    up = alive(data.get("pid"))
-    if up is not False:
+    living = up(run)
+    if living is not False:
         found = result.refused(flow, None)
         found.update(run=run, leg=run, status=taskstate.WORKING, reason=None,
-                     exit=None, alive=up, apart=data.get("apart"))
+                     exit=None, alive=living, apart=data.get("apart"))
+        return found
+    closed = (stopping.held(run) or {}).get("cancelled")
+    if closed:
+        found = result.refused(flow, None)
+        found.update(run=run, leg=run, status=taskstate.CANCELLED,
+                     reason=taskstate.INTERRUPTED,
+                     exit=taskstate.exit_of(taskstate.CANCELLED),
+                     outcome="cancelled by " + str(closed.get("by")),
+                     alive=False, apart=data.get("apart"))
         return found
     said = None
     try:
@@ -495,8 +637,15 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
 
 def next_leg(run, found, more, env, detached):
     """start the leg after the run's newest one, holding the place it works
-    in while it runs."""
+    in while it runs. refused while the run is asked to stop, and while
+    anything the newest leg left behind it still runs."""
+    if stopping.held(found["run"]):
+        raise ValueError(str(found["run"]) + " is being cancelled, so no leg"
+                         " of it starts")
     folder = newest(run)
+    if swept(folder.name) is False:
+        raise ValueError(str(found["run"]) + ": what its leg " + folder.name
+                         + " started still runs")
     place = manifest.load(folder).data.get("workdir")
     run_id = new_id(found["flow"])
     if place:
@@ -532,7 +681,7 @@ def resume(run, args=(), detached=False):
     if found["status"] in (taskstate.COMPLETED, taskstate.CANCELLED):
         raise ValueError(str(run) + " is " + found["status"]
                          + "; there is nothing to carry on")
-    if found["status"] == taskstate.WORKING and found.get("alive") is True:
+    if found["status"] == taskstate.WORKING and up(found["leg"]) is True:
         raise ValueError(str(run) + " is working")
     if any(str(a).startswith("--answer") for a in args):
         raise ValueError("a resume carries no answer: answer the run's"
@@ -540,114 +689,246 @@ def resume(run, args=(), detached=False):
     return next_leg(run, found, list(args), {}, detached)
 
 
-def kill(pid):
-    """stop the process `pid` and every process it started, the hard way:
-    for a leg that did not stop itself when asked."""
-    if sys.platform == "win32":
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
-                       capture_output=True)
-        return
-    import signal
+class Ended(ValueError):
+    """the run had already ended (completed or cancelled) when it was asked
+    to be cancelled; `found` is its result object."""
 
-    try:
-        os.killpg(os.getpgid(pid), signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        pass
+    def __init__(self, message, found=None):
+        ValueError.__init__(self, message)
+        self.found = found
 
 
-# how long a leg asked to stop is given to end its call and save its stop,
-# and how long after a hard kill it is given to be gone
-ASKED_WAIT = 30
-KILLED_WAIT = 10
+class StillRuns(ValueError):
+    """the run was asked to stop, its legs were ended from outside past the
+    deadline, and something of it still runs, or its legs cannot be shown
+    stopped; `pids` are the processes still seen."""
+
+    def __init__(self, message, pids=()):
+        ValueError.__init__(self, message)
+        self.pids = sorted(set(pids))
 
 
-def gone(folder, pid):
-    """-> whether the leg of `folder` has stopped: its process is gone, or,
-    with no pid kept for it, its record no longer says running."""
+def legs_in(origin):
+    """-> the id of every leg of the run `origin`: those with a record,
+    those a verb started to carry it on, and those whose tree says it is
+    theirs, written or not."""
+    names = set(Path(f).name for f in events.legs_of(origin)) | {origin}
+    started = started_legs()
+    more = True
+    while more:
+        more = False
+        for leg, after in started:
+            if after in names and leg not in names:
+                names.add(leg)
+                more = True
+    folder = tree.folder()
+    if folder.is_dir():
+        for path in folder.glob("*.tree.json"):
+            leg = path.name[:-len(".tree.json")]
+            said = tree.registered(leg)
+            if said is not None and said.get("run") == origin:
+                names.add(leg)
+    return sorted(names)
+
+
+def judged(leg):
+    """-> (stopped, the proof or the pids still seen) of one leg: stopped is
+    True once nothing of it runs, False while something does, None when it
+    cannot be told. a leg's end proves it only when it proves the kind the
+    leg registered (`tree.proved`); else its registered tree read empty
+    does; a leg that registered nothing (it ran before trees were kept, or
+    its registration is gone) is stopped once its pid is gone or, with no
+    pid, once its record no longer says running."""
+    said = tree.registered(leg)
+    if tree.ended(leg) is not None and said is not None and \
+            tree.alive(said["pid"], said.get("born")):
+        # the end is written as the leg's last act, a moment before its
+        # process is gone
+        return False, [said["pid"]]
+    proof = tree.proved(leg, said)
+    if proof is not None:
+        return True, proof
+    if said is not None:
+        empty = tree.empty(leg, said)
+        if empty is True:
+            return True, (tree.LEG_EXIT if said["kind"] == tree.NONE
+                          else said["kind"])
+        if empty is False:
+            return False, tree.members(leg, said) or [said["pid"]]
+        return None, [said["pid"]]
+    data = leg_of(Path(state.RUNS) / leg)
+    pid = data.get("pid")
     if isinstance(pid, int) and pid > 0:
-        return alive(pid) is False
-    record = manifest.load(folder)
-    return record is None or record.data.get("state") != manifest.RUNNING
+        living = alive(pid, data.get("born"))
+        if living is False:
+            return True, tree.LEG_EXIT
+        return (False if living else None), [pid]
+    record = manifest.load(Path(state.RUNS) / leg)
+    if record is None:
+        return True, None
+    if record.data.get("state") != manifest.RUNNING:
+        return True, tree.LEG_EXIT
+    return None, []
 
 
-def waited(folder, pid, secs):
-    import time
+def read_legs(origin):
+    """-> ({leg: proof} of the legs shown stopped, {leg: pids} of the rest)."""
+    stopped, rest = {}, {}
+    for leg in legs_in(origin):
+        done, said = judged(leg)
+        if done:
+            stopped[leg] = said
+        else:
+            rest[leg] = said or []
+    return stopped, rest
 
-    end = time.monotonic() + secs
-    while not gone(folder, pid):
-        if time.monotonic() >= end:
-            return False
-        time.sleep(0.2)
-    return True
+
+def ended_from_outside(rest):
+    """end, from outside, the tree of every leg in `rest` that registered
+    one and left no end proving it empty: for legs whose threads are all
+    wedged past the deadline, and those whose close could not show it."""
+    for leg in rest:
+        said = tree.registered(leg)
+        if said is not None and tree.proved(leg, said) is None:
+            tree.kill(leg, said=said)
 
 
-def cancel(run, by="operator:cli"):
-    """-> the run's result object once it is closed as cancelled. a leg in
-    progress is asked to stop (`runner/stopping.py`) and waited for; one
-    that does not stop is killed with what it started; the run is said to
-    be cancelled only once its leg is gone. a parked run, or one a failed
-    leg left to be carried on, is closed the same way. raises ValueError
-    for no such run, one that already ended, or a leg that could not be
-    stopped."""
-    from . import stopping
-
-    folder = newest(run)
-    early = folder is None and unstarted(run) is not None
-    if early:
-        pid = leg_of(Path(state.RUNS) / run).get("pid")
-        if alive(pid) is not False:
-            stopping.ask(run, by)
-            if not waited(Path(state.RUNS) / run, pid, ASKED_WAIT):
-                kill(pid)
-                waited(Path(state.RUNS) / run, pid, KILLED_WAIT)
+def settle(run):
+    """-> the proof a run asked to stop was closed on, writing `cancelled`
+    on it: the one writer of `cancelled`. it is written only when every leg
+    of the run is shown stopped (`judged`) and no leg a verb started to carry
+    it on is pending; else -> None and nothing is written. past the ask's
+    deadline what is left is ended from outside first. idempotent."""
+    found = result.of_run(run)
+    origin = found["run"] if found is not None else run
+    asked = stopping.held(origin)
+    if asked is None:
+        return None
+    record = manifest.load(Path(state.RUNS) / found["leg"]) \
+        if found is not None else None
+    if record is not None and record.data.get("cancelled"):
+        said = record.data["cancelled"]
+        return said.get("proof") if isinstance(said, dict) else None
+    if found is None and asked.get("cancelled"):
+        return asked["cancelled"].get("proof")
+    if found is not None and found["status"] == taskstate.COMPLETED:
+        return None
+    stopped, rest = read_legs(origin)
+    if rest and time.time() >= asked["at"] + stopping.ASKED_WAIT:
+        ended_from_outside(rest)
+        stopped, rest = read_legs(origin)
+    if rest or pending(run) is not None:
+        return None
+    proofs = [p for p in stopped.values() if p]
+    proof = tree.LEG_EXIT if not proofs or tree.LEG_EXIT in proofs \
+        else proofs[-1]
+    said = {"by": asked["by"], "at": datetime.datetime.now(
+        datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "proof": proof}
+    lock = Path(state.RUNS) / LEGS / (origin + ".settling")
+    try:
+        with open(lock, "x", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+    except FileExistsError:
+        try:
+            stale = time.time() - lock.stat().st_mtime > SETTLE_STALE
+        except OSError:
+            stale = False
+        if stale:
+            try:
+                lock.unlink()
+            except OSError:
+                pass
+        # another status or cancel is writing it: the next read sees it
+        return None
+    try:
         folder = newest(run)
         if folder is None:
-            return unstarted(run)
-    if folder is None:
-        raise ValueError("no run called " + str(run))
+            stopping.closed(origin, said)
+        else:
+            closed_on(folder, said)
+    finally:
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+    return proof
+
+
+# how old a settle's lock is when the process that took it is taken to
+# have died while writing
+SETTLE_STALE = 10
+
+
+def closed_on(folder, said):
+    """write `cancelled` on the record of the run's newest leg, and its line
+    in the journal."""
     record = manifest.load(folder)
+    if record is None or record.data.get("cancelled"):
+        return
     was, _ = taskstate.of_record(record)
-    if was == taskstate.COMPLETED or (was == taskstate.CANCELLED and
-                                      not early):
-        raise ValueError(str(run) + " already ended: " + was)
-    pid = leg_of(folder).get("pid")
-    if was == taskstate.WORKING and not gone(folder, pid):
-        stopping.ask(folder.name, by)
-        if not waited(folder, pid, ASKED_WAIT):
-            if not (isinstance(pid, int) and pid > 0):
-                raise ValueError(str(run) + " was asked to stop and still"
-                                 " runs, and no pid is kept for its leg to"
-                                 " stop it by: cancel it again")
-            kill(pid)
-            if not waited(folder, pid, KILLED_WAIT):
-                raise ValueError(str(run) + ": its leg " + str(pid)
-                                 + " could not be stopped")
-    try:
-        stopping.path(folder.name).unlink()
-    except OSError:
-        pass
-    record = manifest.load(folder)
-    if record is None:
-        raise ValueError(str(run) + " has no record to close")
+    why = "cancelled by " + said["by"]
     at = (record.data.get("stopped") or {}).get("step") or next(
         (s["step"] for s in record.data.get("steps") or []
          if s.get("state") not in manifest.DONE), None)
     if record.data.get("state") == manifest.RUNNING:
         record.data["state"] = manifest.STOPPED
         record.data["stopped"] = {"step": at, "cause": stops.INTERRUPT,
-                                  "why": "cancelled by " + by}
-    record.data["cancelled"] = {
-        "by": by, "at": datetime.datetime.now(
-            datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+                                  "why": why}
+    record.data["cancelled"] = said
     if record.data.get("outcome") is None or was in (taskstate.INPUT,
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
     from .ending import journal
 
-    started = datetime.datetime.now()
     journal(record.data.get("name") or record.data.get("flow"),
-            stops.status(stops.INTERRUPT, at or "?"), started, run=record.run,
-            cause=stops.INTERRUPT, why="cancelled by " + by,
+            stops.status(stops.INTERRUPT, at or "?"), datetime.datetime.now(),
+            run=record.run, cause=stops.INTERRUPT, why=why,
             origin=record.origin if record.origin != record.run else None)
-    return status(run)
+
+
+def cancel(run, by="operator:cli", wait=None):
+    """-> the run's result object: cancelled once `settle` closed it, else,
+    after `wait` seconds, still working with the ask it carries
+    (`stopping`). the run is asked to stop (`runner/stopping.py`): every leg
+    of it ends its calls and saves its stop, and no leg of it starts from
+    now on. a leg still up at the ask's deadline ends its own tree, and so
+    does this, from outside. raises Ended for a run already ended, StillRuns
+    (with the pids) once what was ended from outside still runs or its legs
+    cannot be shown stopped, ValueError for no such run."""
+    found = looked(run)
+    if found is None:
+        raise ValueError("no run called " + str(run))
+    if found["status"] in (taskstate.COMPLETED, taskstate.CANCELLED):
+        raise Ended(str(run) + " already ended: " + found["status"],
+                    proved(found))
+    origin = found["run"]
+    asked = stopping.stop_run(origin, by)
+    begun = time.monotonic()
+    hard = None
+    while True:
+        settle(run)
+        now = looked(run)
+        if now is not None and now["status"] == taskstate.CANCELLED:
+            return proved(now)
+        if now is not None and now["status"] == taskstate.COMPLETED:
+            raise Ended(str(run) + " ended before it stopped: completed", now)
+        if hard is None and time.time() >= asked["at"] + stopping.ASKED_WAIT:
+            hard = time.monotonic()
+        if hard is not None and time.monotonic() >= \
+                hard + stopping.KILLED_WAIT:
+            _, rest = read_legs(origin)
+            pids = sorted(set(p for said in rest.values() for p in said))
+            if pids:
+                why = ": processes " + ", ".join(str(p) for p in pids)
+            elif rest:
+                why = ", or its legs cannot be shown stopped: " + \
+                    ", ".join(sorted(rest))
+            else:
+                why = ": a leg carrying it on has not ended"
+            raise StillRuns(str(run) + " was asked to stop and still runs"
+                            + why, pids)
+        if wait is not None and hard is None and \
+                time.monotonic() >= begun + wait:
+            return status(run)
+        time.sleep(0.2)

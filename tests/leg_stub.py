@@ -71,6 +71,8 @@ def main():
         stopping.listen(leg, os.environ.get("STUB_RUN") or leg)
     tree.own(leg, os.environ.get("STUB_RUN") or leg)
     note(notes, "leg", os.getpid())
+    if "nudge" in what:
+        return nudged_in_the_last_act(leg, notes)
     if "plain-orphan" in what:
         subprocess.run(orphaner(notes), creationflags=NO_WINDOW, timeout=30)
         wait_for(notes, "window")
@@ -96,7 +98,7 @@ def main():
             stopping.ended()
             return 130
     if "fan" in what:
-        return fanned(notes)
+        return fanned(notes, orphans="orphans" in what)
     if "deaf" in what:
         note(notes, "ready", 0)
         while True:
@@ -113,11 +115,51 @@ def main():
     return 0
 
 
-def fanned(notes):
+def nudged_in_the_last_act(leg, notes):
+    """the leg is asked to stop while it lets its place go, its last act,
+    and waits there past the listener's poll."""
+    from agentweft.runner import door, stopping
+
+    let_go = door.let_go
+
+    def asked_meanwhile(name):
+        stopping.ask(name, "operator:cli")
+        end = time.monotonic() + 4 * stopping.EVERY + 0.5
+        while time.monotonic() < end:
+            time.sleep(0.05)
+        let_go(name)
+        note(notes, "let-go", 0)
+
+    door.let_go = asked_meanwhile
+    stopping.ended()
+    return 130
+
+
+def worker_with_orphan(notes):
+    """-> argv of a python that starts a child which starts a sleeping
+    grandchild and exits, so the grandchild is an orphan, then notes itself
+    and sleeps, as a gate's command can."""
+    child = ("import subprocess, sys\n"
+             "p = subprocess.Popen([sys.executable, '-c', %r],"
+             " creationflags=%d)\n"
+             "open(%r, 'a').write('orphan ' + str(p.pid) + '\\n')\n"
+             % (SLEEPER, NO_WINDOW, notes))
+    code = ("import os, subprocess, sys, time\n"
+            "subprocess.run([sys.executable, '-c', %r], creationflags=%d,"
+            " timeout=30)\n"
+            "open(%r, 'a').write('worker ' + str(os.getpid()) + '\\n')\n"
+            "time.sleep(120)\n" % (child, NO_WINDOW, notes))
+    return [sys.executable, "-c", code]
+
+
+def fanned(notes, orphans=False):
     """a fanned step of three tasks, each a call whose process starts a
-    sleeping child, the way a worker's cli starts its tools."""
+    sleeping child, the way a worker's cli starts its tools; with `orphans`
+    two tasks, each a call whose process leaves an orphan."""
     from agentweft.runner import fan, fanout, handoff, stopping
     from agentweft.providers import cli_provider
+
+    n = 2 if orphans else 3
 
     fan.hashes = lambda *a, **k: {}
     fan.check = lambda windows: ""
@@ -134,20 +176,27 @@ def fanned(notes):
             return "worker"
 
         def width_for(self, step):
-            return 3
+            return n
 
         def rulings(self):
             return []
 
         def step(self, step, previous=None, extra="", task=None):
-            cli_provider.call(spawner(notes, 1), timeout=120)
+            cli_provider.call(worker_with_orphan(notes) if orphans
+                              else spawner(notes, 1), timeout=120)
             return handoff.Handoff("worker", "done " + str(task))
 
     plan = handoff.Handoff("planner", "\n".join(
-        fan.TASK + " " + str(n) + "\n" + fan.FILES + "\n- f" + str(n)
-        + ".py\n" for n in (1, 2, 3)))
-    threading.Thread(target=lambda: wait_for(notes, "worker", 3)
-                     or note(notes, "ready", 0), daemon=True).start()
+        fan.TASK + " " + str(i) + "\n" + fan.FILES + "\n- f" + str(i)
+        + ".py\n" for i in range(1, n + 1)))
+
+    def ready():
+        wait_for(notes, "worker", n)
+        if orphans:
+            wait_for(notes, "orphan", n)
+        note(notes, "ready", 0)
+
+    threading.Thread(target=ready, daemon=True).start()
     try:
         fanout.run_fanout(Run(), plan)
     except KeyboardInterrupt:

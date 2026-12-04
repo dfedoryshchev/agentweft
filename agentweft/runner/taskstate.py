@@ -92,6 +92,28 @@ def of_leg(state, reason, alive):
     return state, reason
 
 
+def of_ask(state, reason, record, asked):
+    """-> (state, reason) of a run while a stop is `asked` of it: a leg
+    that saved its stop as interrupted has not made the run cancelled, which
+    is said only once nothing of the run runs and `cancelled` is written on
+    its record (`door.settle`). until then it is still working."""
+    if asked and state == CANCELLED and not (
+            record is not None and record.data.get("cancelled")):
+        return WORKING, None
+    return state, reason
+
+
+def of_record_asked(record):
+    """-> (state, reason) of a run from its manifest, read through the stop
+    standing for it (`of_ask`): what every reader outside door says."""
+    from . import stopping
+
+    state, reason = of_record(record)
+    if record is None:
+        return state, reason
+    return of_ask(state, reason, record, stopping.held(record.origin))
+
+
 def exit_of(state, reason=None, textual=False):
     """-> the exit code of a leg that ended in `state`; `textual` for the
     text face's codes."""

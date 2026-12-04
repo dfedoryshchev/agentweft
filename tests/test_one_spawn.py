@@ -220,8 +220,8 @@ STARTERS = {("runner/tree.py", None), ("runner/door.py", "spawn"),
             ("mcp/window.py", "chat")}
 # hands its own module's starter to tree.run, the one the suite stands in for
 SEAMS = {("providers/cli_provider.py", "call")}
-# the hard kill a cancel escalates to today, until it goes through tree.kill
-KILLS = {("runner/door.py", "kill")}
+# a cancel ends a tree through tree.kill alone: nothing else kills by number
+KILLS = set()
 SHORT = {
     ("bench/history.py", "git"), ("guardrails/shellwrite.py", "ignored"),
     ("mcp/client.py", "_session"), ("mcp/server.py", "child"),
@@ -234,7 +234,6 @@ UNBOUNDED = {
     ("guardrails/gates/redfirst_gate.py", "py_files"),
     ("guardrails/signoff.py", "_git"), ("guardrails/snapshot.py", "_git"),
     ("guardrails/worktree.py", "_git"), ("runner/commits.py", "_git"),
-    ("runner/door.py", "kill"),
     ("runner/fan.py", "_listed"), ("runner/manifest.py", "_git"),
     ("runner/summary.py", "_git"),
 }

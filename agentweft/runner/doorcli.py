@@ -42,6 +42,9 @@ def cmd_status():
     print(found["run"] + "  " + found["status"]
           + ("  " + found["reason"] if found["reason"] else "")
           + ("  (" + found["outcome"] + ")" if found.get("outcome") else ""))
+    if found.get("stopping"):
+        print("asked to stop by " + str(found["stopping"]["by"])
+              + "; not every process of it is shown stopped yet")
     for q in found["questions"]:
         print("waiting on " + q["id"] + " (" + q["kind"] + ", from "
               + str(q["from"]) + "): " + q["text"].strip().split("\n")[0])
@@ -142,7 +145,8 @@ def cmd_cancel():
     except ValueError as e:
         print(str(e))
         return 1
-    print(found["run"] + "  " + found["status"])
+    print(found["run"] + "  " + found["status"]
+          + ("  (" + found["proof"] + ")" if found.get("proof") else ""))
     return 0
 
 
