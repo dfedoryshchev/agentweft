@@ -644,6 +644,86 @@ def test_a_name_that_only_starts_like_a_model_is_not_told_so():
         settings.NOT_READ)
 
 
+TABLE_READERS = ("agentweft/providers/preflight.py",
+                 "agentweft/providers/served.py")
+
+
+def table_reads(path, tree):
+    """-> each `<path>:<line>` of `tree` that names `route.tier_table`, as
+    the module's attribute (any dotted chain ending in `route`, an alias of
+    it, or a `getattr` of it) or imported by name, called or not."""
+    import ast
+
+    imported, aliases = set(), {"route"}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                if (node.module or "").split(".")[-1] == "route" and \
+                        a.name == "tier_table":
+                    imported.add(a.asname or a.name)
+                if a.name == "route":
+                    aliases.add(a.asname or a.name)
+        elif isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name.split(".")[-1] == "route" and a.asname:
+                    aliases.add(a.asname)
+
+    def is_route(value):
+        if isinstance(value, ast.Name):
+            return value.id in aliases
+        return isinstance(value, ast.Attribute) and value.attr == "route"
+
+    out = []
+    for node in ast.walk(tree):
+        hit = (isinstance(node, ast.Attribute) and node.attr == "tier_table"
+               and is_route(node.value)) or (
+                   isinstance(node, ast.Name) and node.id in imported
+                   and isinstance(node.ctx, ast.Load)) or (
+                   isinstance(node, ast.Call)
+                   and isinstance(node.func, ast.Name)
+                   and node.func.id == "getattr" and len(node.args) > 1
+                   and is_route(node.args[0])
+                   and isinstance(node.args[1], ast.Constant)
+                   and node.args[1].value == "tier_table")
+        if hit and path + ":" + str(node.lineno) not in out:
+            out.append(path + ":" + str(node.lineno))
+    return out
+
+
+def test_only_the_listed_readers_take_the_shipped_tier_table():
+    """tier_table hands the shipped map as is: a module that picks a model
+    off it decides a route the guard above cannot see, so its callers are a
+    fixed list of readers that only list or price the rungs."""
+    import ast
+    from pathlib import Path
+
+    found = set()
+    for path in sorted(Path("agentweft").rglob("*.py")):
+        if path.as_posix() in DECIDERS:
+            continue
+        if table_reads(path.as_posix(),
+                       ast.parse(path.read_text(encoding="utf-8"))):
+            found.add(path.as_posix())
+    assert found == set(TABLE_READERS)
+
+
+@pytest.mark.parametrize("source", [
+    "from ..providers import route\nroute.tier_table('claude-sub')\n",
+    "from agentweft.providers import route as r\nr.tier_table('x')\n",
+    "from .route import tier_table\ntier_table('x')\n",
+    "from .route import tier_table as t\nt('x')\n",
+    "import agentweft.providers.route as r\nr.tier_table('x')\n",
+    "import agentweft.providers.route\n"
+    "agentweft.providers.route.tier_table('x')\n",
+    "from ..providers import route\nf = route.tier_table\n",
+    "from ..providers import route\ngetattr(route, 'tier_table')('x')\n"])
+def test_the_table_guard_catches_every_spelling(source):
+    import ast
+
+    assert table_reads("agentweft/x.py", ast.parse(source)) == \
+        ["agentweft/x.py:2"]
+
+
 def test_the_guard_passes_an_unrelated_call():
     import ast
 
