@@ -489,9 +489,10 @@ def begin(unrecorded):
     ticks = time.monotonic()
     clock = ticks
     run_id = new_run_id(flow, started)
-    from . import stopping
+    from . import stopping, tree
 
     stopping.listen(run_id)
+    tree.own(run_id, found.origin if found else run_id)
 
     def undo(code):
         """-> code, once a checkout this run made and never used is gone."""

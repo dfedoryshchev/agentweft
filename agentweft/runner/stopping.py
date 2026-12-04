@@ -66,6 +66,15 @@ def listen(leg):
 BEFORE = []
 
 
+def ended():
+    """the leg's last act, on any end: what is left of its tree is ended and
+    its proof written (`tree.close`), then it stops listening."""
+    from . import tree
+
+    tree.close()
+    quiet()
+
+
 def quiet():
     for leg in list(LISTENING):
         LISTENING.pop(leg).set()

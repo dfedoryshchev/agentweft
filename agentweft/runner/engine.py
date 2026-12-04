@@ -178,8 +178,10 @@ def main():
     finally:
         from . import stopping
 
-        stopping.quiet()
         warm.stop_all()
+        stopping.ended()
+        # the run lock outlives the tree: a resume may not start while a
+        # child of this leg still writes into the place
         manifest.release()
 
 

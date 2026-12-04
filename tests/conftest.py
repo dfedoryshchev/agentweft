@@ -369,6 +369,22 @@ def cp1252(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def not_a_leg_of_its_own():
+    """the test process runs legs in itself, but it is never one: it owns no
+    process tree, so no sweep or deadline of a leg can end it."""
+    from agentweft.runner import stopping, tree
+
+    # set outright, not through monkeypatch: a test that calls
+    # monkeypatch.undo() midway would otherwise turn it back on in the
+    # pytest worker, which would then own a kill-on-close job of its own
+    tree.ON = False
+    yield
+    tree.ON = False
+    if hasattr(stopping, "STOP"):
+        stopping.STOP.clear()
+
+
+@pytest.fixture(autouse=True)
 def runs_and_state_of_its_own(tmp_path, monkeypatch):
     monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
