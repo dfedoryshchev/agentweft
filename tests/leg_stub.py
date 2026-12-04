@@ -304,8 +304,11 @@ class Leg(object):
         self.poller.join(5)
         from agentweft.runner import tree
 
+        said = tree.registered(self.leg) or {}
         tree.kill(self.leg)
-        for pid in self.pids() + [self.proc.pid]:
+        reaper = [said["reaper"]] if isinstance(said.get("reaper"), int) \
+            else []
+        for pid in self.pids() + [self.proc.pid] + reaper:
             if up(pid):
                 put_down(pid)
         try:

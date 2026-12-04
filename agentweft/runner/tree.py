@@ -304,6 +304,12 @@ def own(leg, run=None):
             "this leg could not own its process tree: each call still ends"
             " what it started, but what outlives the leg is not ended for"
             " it, and its end proves only its own exit\n")
+    if kind in (SESSION, LEDGER):
+        said["reaper"] = reaper(leg)
+        if said["reaper"] is None:
+            sys.stderr.write(
+                "no reaper could be started for this leg: if it is killed,"
+                " what it started is not ended for it\n")
     for stale in (end_path(leg), groups_path(leg)):
         try:
             stale.unlink()
@@ -311,6 +317,34 @@ def own(leg, run=None):
             pass
     registration(leg).write_text(json.dumps(said), encoding="utf-8")
     return kind
+
+
+def reaper(leg):
+    """-> the pid of the process that ends the leg's tree once the leg is
+    gone (`runner/reaper.py`), None when it could not be started. it reads
+    a pipe whose writing end only this process holds: a pipe end is not
+    handed to children, so the leg's own end is the pipe's. it starts in
+    the folder this package sits in: `-m` puts the folder it starts in first
+    on its path, and the leg's own folder may hold files that would shadow
+    what it imports."""
+    here = str(Path(__file__).resolve().parents[2])
+    env = dict(os.environ)
+    env["PYTHONPATH"] = here + (os.pathsep + env["PYTHONPATH"]
+                                if env.get("PYTHONPATH") else "")
+    r, w = os.pipe()
+    try:
+        p = subprocess.Popen(
+            [sys.executable, "-m", "agentweft.runner.reaper", str(leg),
+             str(Path(state.RUNS).resolve())], stdin=r,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
+            cwd=here, start_new_session=True)
+    except OSError:
+        os.close(w)
+        return None
+    finally:
+        os.close(r)
+    OWNED["pipe"] = w
+    return p.pid
 
 
 def owned():
@@ -424,8 +458,8 @@ def table():
     if r.returncode != 0:
         return None
     out = []
-    for row in r.stdout.split("\n"):
-        ids = row.split()
+    for line in r.stdout.split("\n"):
+        ids = line.split()
         if len(ids) == 2 and ids[0].isdigit() and ids[1].isdigit():
             out.append((int(ids[0]), int(ids[1])))
     return out

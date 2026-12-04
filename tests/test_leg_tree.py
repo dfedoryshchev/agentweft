@@ -51,8 +51,6 @@ def test_a_leg_registers_the_tree_it_owns(legs):
     assert leg.proc.pid in tree.members(leg.leg)
 
 
-@pytest.mark.skipif(sys.platform != "win32", reason="the kernel's job is"
-                    " Windows'; elsewhere the reaper ends an orphaned tree")
 def test_a_leg_killed_alone_takes_its_orphan_with_it(legs):
     leg = legs("plain-orphan")
     leg.wait("ready")
@@ -61,6 +59,55 @@ def test_a_leg_killed_alone_takes_its_orphan_with_it(legs):
     leg_stub.put_down(leg.proc.pid)
     assert leg.all_gone(10), "the orphan outlived its leg"
     assert tree.empty(leg.leg) is True
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows' kernel ends"
+                    " the job; the reaper is the other systems'")
+def test_the_reaper_lives_as_long_as_its_leg(legs):
+    leg = legs("idle")
+    leg.wait("ready")
+    reaper = tree.registered(leg.leg)["reaper"]
+    assert leg_stub.up(reaper)
+    assert reaper not in tree.members(leg.leg)
+    leg_stub.put_down(leg.proc.pid)
+    end = time.monotonic() + 10
+    while leg_stub.up(reaper) and time.monotonic() < end:
+        time.sleep(0.05)
+    assert not leg_stub.up(reaper)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the reaper is the"
+                    " systems' with no job")
+def test_the_reaper_imports_nothing_from_the_folder_the_leg_is_in(
+        tmp_path, monkeypatch):
+    import os
+
+    foreign = tmp_path / "place"
+    marker = tmp_path / "foreign-ran"
+    (foreign / "agentweft" / "runner").mkdir(parents=True)
+    (foreign / "agentweft" / "__init__.py").write_text("", encoding="utf-8")
+    (foreign / "agentweft" / "runner" / "__init__.py").write_text(
+        "", encoding="utf-8")
+    (foreign / "agentweft" / "runner" / "reaper.py").write_text(
+        "open(" + repr(str(marker)) + ", 'w').write('ran')\n",
+        encoding="utf-8")
+    monkeypatch.chdir(foreign)
+    monkeypatch.setattr(tree, "OWNED", {})
+    pid = tree.reaper("f-2026-12-03-160000")
+    assert pid
+    os.close(tree.OWNED.pop("pipe"))
+    end = time.monotonic() + 10
+    while leg_stub.up(pid) and time.monotonic() < end:
+        time.sleep(0.05)
+    assert not leg_stub.up(pid)
+    assert not marker.exists()
+
+
+def test_the_reaper_wants_its_leg_and_runs_folder():
+    from agentweft.runner import reaper
+
+    assert reaper.main([]) == 2
+    assert reaper.main(["f-1"]) == 2
 
 
 def test_an_orphan_started_by_any_call_is_in_the_tree_and_has_no_window(
@@ -284,6 +331,21 @@ def test_a_leg_s_end_reads_the_tree_it_owns_not_the_file(tmp_path, listed,
     proof = tree.close(leg)
     assert 2000 in sent["pids"] and 5000 not in sent["pids"]
     assert proof["proof"] == tree.LEDGER
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the reaper owns a dead "
+                    "leg's tree only where there is no job")
+def test_a_leg_whose_reaper_did_not_start_says_so(tmp_path, monkeypatch,
+                                                  capsys):
+    leg = "f-2026-12-03-140000"
+    monkeypatch.setattr(tree, "reaper", lambda leg: None)
+    monkeypatch.setattr(tree, "ON", True)
+    try:
+        assert tree.own(leg, leg) in (tree.SESSION, tree.LEDGER)
+        assert tree.registered(leg)["reaper"] is None
+        assert "no reaper" in capsys.readouterr().err
+    finally:
+        tree.OWNED.clear()
 
 
 def test_a_call_s_group_leaves_the_ledger_once_the_call_has_ended_it(
