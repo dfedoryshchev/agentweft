@@ -1,0 +1,172 @@
+"""what a run is now, read off its folders: the status of a run in progress
+and the result object of one that ended, one shape on every face.
+
+    {"type": "result", "v": 1, "run", "leg", "flow", "status", "reason",
+     "exit", "head", "handoff": {"md", "json"}, "questions": [...],
+     "decided_for_you": [...], "cost": {"usd", "kind"}, "tokens", "wall_s",
+     "selection"}
+
+`run` is the id the run's first leg took, `leg` its newest leg's. `status`
+and `reason` are the task state (`taskstate`); `exit` the code the JSON
+faces exit with. `questions` are the open question objects (`question`),
+`decided_for_you` every answer the operator did not give in person: the
+lead's under "you decide", and one relayed by a client, which agentweft
+never saw. both lists are read from the run's events, and are null for a
+run that wrote none (it ran on the text face). `cost.kind` says what the
+dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
+calls had no price) or `nothing spent`. nothing here is written: every field
+is read from a record the run already keeps.
+"""
+from pathlib import Path
+
+from . import events, manifest, question, state, stops, taskstate
+
+V = 1
+TEXT_OR_NULL = {"type": ["string", "null"]}
+SCHEMA = {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "urn:agentweft:result:1",
+    "title": "agentweft run result",
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["type", "v", "run", "leg", "flow", "status", "reason",
+                 "exit", "outcome", "head", "handoff", "questions",
+                 "decided_for_you", "cost", "tokens", "wall_s", "selection"],
+    "properties": {
+        "type": {"const": "result"},
+        "v": {"const": V},
+        "run": TEXT_OR_NULL, "leg": TEXT_OR_NULL, "flow": TEXT_OR_NULL,
+        "status": {"enum": list(taskstate.STATES)},
+        "reason": {"enum": list(taskstate.REASONS) + [None]},
+        "exit": {"type": ["integer", "null"]},
+        "outcome": TEXT_OR_NULL, "head": TEXT_OR_NULL,
+        "handoff": {"type": "object", "additionalProperties": False,
+                    "required": ["md", "json"],
+                    "properties": {"md": TEXT_OR_NULL,
+                                   "json": TEXT_OR_NULL}},
+        "questions": {"type": "array", "items": {"type": "object"}},
+        "decided_for_you": {"type": ["array", "null"],
+                            "items": {"type": "object"}},
+        "cost": {"type": "object", "additionalProperties": False,
+                 "required": ["usd", "kind"],
+                 "properties": {"usd": TEXT_OR_NULL,
+                                "kind": {"enum": ["priced", "partly priced",
+                                                  "unpriced",
+                                                  "nothing spent"]}}},
+        "tokens": {"type": "object"},
+        "wall_s": {"type": ["integer", "null"]},
+        "selection": TEXT_OR_NULL,
+        "alive": {"type": ["boolean", "null"]},
+        "apart": {"enum": ["breakaway", "group", "session", None]}}}
+
+
+def cost_of(spend):
+    calls = int(spend.get("calls") or 0)
+    unpriced = int(spend.get("unpriced") or 0) if not isinstance(
+        spend.get("unpriced"), dict) else len(spend["unpriced"])
+    priced = int(spend.get("priced_calls") or 0)
+    if not calls:
+        kind = "nothing spent"
+    elif unpriced and not priced:
+        kind = "unpriced"
+    elif unpriced:
+        kind = "partly priced"
+    else:
+        kind = "priced"
+    usd = spend.get("usd")
+    return {"usd": None if kind == "unpriced" else usd, "kind": kind}
+
+
+def seconds_of(legs):
+    """-> the seconds the journal says each leg took, summed; None when no
+    leg has a line there."""
+    path = Path(state.RUNS) / "journal.md"
+    if not path.is_file():
+        return None
+    names = set(Path(f).name for f in legs)
+    found = None
+    for text in path.read_text(encoding="utf-8").split("\n"):
+        said = stops.read(text) if text.strip() else None
+        if said is None or said.run not in names or said.kind == "running":
+            continue
+        try:
+            secs = int(str(said.secs).rstrip("s"))
+        except ValueError:
+            continue
+        found = (found or 0) + secs
+    return found
+
+
+def decided_for_you(answers):
+    """-> the answers of `question.answered` events the operator did not
+    give in person, each with how to reverse it."""
+    out = []
+    for e in answers:
+        by = e["data"].get("by") or ""
+        if by == "lead" or by.startswith(events.ANSWER_BY_PREFIX):
+            out.append({"question": e["data"].get("question"), "by": by,
+                        "answer": e["data"].get("answer"),
+                        "said": "decided by the run's lead under the"
+                        " operator's you decide" if by == "lead" else
+                        "came through " + by[len(events.ANSWER_BY_PREFIX):]
+                        + ", not seen by agentweft",
+                        "reverse": "resume the run with another answer"})
+    return out
+
+
+def head_of(folder):
+    from . import summary
+
+    path = Path(folder) / summary.FILE
+    if not path.is_file():
+        return None
+    lines = path.read_text(encoding="utf-8").split("\n")
+    return "\n".join(summary.top(lines))
+
+
+def of_run(run, runs=None):
+    """-> the result object of the run named `run` (its first leg's id or
+    any leg's), None for no such run."""
+    folders = events.legs_of(run, runs)
+    if not folders:
+        return None
+    newest = folders[-1]
+    record = manifest.load(newest)
+    status, reason = taskstate.of_record(record)
+    asked = []
+    if status == taskstate.INPUT:
+        q = question.of_record(record)
+        asked = [q] if q is not None else []
+    said = [e for f in folders for e in events.read(f)]
+    answers = [e for e in said if e.get("type") == events.QUESTION_ANSWERED]
+    spend = record.data.get("spend") or {}
+    selection = newest / "selection.json"
+    return {"type": "result", "v": V, "run": record.origin,
+            "leg": record.run, "flow": record.data.get("flow"),
+            "status": status, "reason": reason,
+            "exit": None if status == taskstate.WORKING
+            else taskstate.exit_of(status, reason),
+            "outcome": record.data.get("outcome"),
+            "head": head_of(newest),
+            "handoff": {"md": str(newest / "handoff.md")
+                        if (newest / "handoff.md").is_file() else None,
+                        "json": str(newest / "handoff.json")
+                        if (newest / "handoff.json").is_file() else None},
+            "questions": asked,
+            "decided_for_you": decided_for_you(answers) if said else None,
+            "cost": cost_of(spend),
+            "tokens": {"counted": spend.get("counted"),
+                       "estimated": spend.get("estimated")},
+            "wall_s": seconds_of(folders),
+            "selection": str(selection) if selection.is_file() else None}
+
+
+def refused(flow, why, code=stops.EXIT_START):
+    """-> the result object of a leg refused before it started a run."""
+    return {"type": "result", "v": V, "run": None, "leg": None, "flow": flow,
+            "status": taskstate.FAILED, "reason": taskstate.COULD_NOT_START,
+            "exit": code, "outcome": None, "head": why,
+            "handoff": {"md": None, "json": None}, "questions": [],
+            "decided_for_you": [], "cost": cost_of({}),
+            "tokens": {"counted": None, "estimated": None}, "wall_s": None,
+            "selection": None}

@@ -1,0 +1,86 @@
+"""the result object and handoff.json are read off a run's folders: the state,
+the open question, what the operator did not decide in person, and the cost
+said with its kind."""
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.runner import events, report, result
+from test_golden import CASES, replay
+
+
+def answered(by, answer="blue"):
+    return {"type": events.QUESTION_ANSWERED,
+            "data": {"question": "q-1", "answer": answer, "by": by}}
+
+
+def test_the_lead_s_answer_and_a_relayed_one_are_decided_for_the_operator():
+    said = result.decided_for_you([answered("lead", "you decide"),
+                                   answered("relayed:codex"),
+                                   answered("operator:cli"),
+                                   answered("operator:dialog"),
+                                   answered("operator:typed")])
+    assert [d["by"] for d in said] == ["lead", "relayed:codex"]
+    assert "you decide" in said[0]["said"]
+    assert said[1]["said"] == "came through codex, not seen by agentweft"
+    assert all(d["reverse"] for d in said)
+
+
+@pytest.mark.parametrize("spend, kind, usd", [
+    ({}, "nothing spent", None),
+    ({"calls": 2, "priced_calls": 2, "usd": "0.40"}, "priced", "0.40"),
+    ({"calls": 2, "priced_calls": 1, "unpriced": 1, "usd": "0.20"},
+     "partly priced", "0.20"),
+    ({"calls": 2, "unpriced": 2, "usd": "0"}, "unpriced", None)])
+def test_the_cost_says_what_its_dollars_are(spend, kind, usd):
+    assert result.cost_of(spend) == {"usd": usd, "kind": kind}
+
+
+def a_replay(tmp_path, monkeypatch, capsys, path, by=None):
+    monkeypatch.setenv(events.ON, "1")
+    if by:
+        monkeypatch.setenv(events.ANSWER_BY, by)
+    events._KNOWN.clear()
+    replay("fix-with-test", CASES[("fix-with-test", path)], tmp_path,
+           monkeypatch, capsys)
+    first = sorted(p for p in (tmp_path / "runs").iterdir() if p.is_dir())[0]
+    return first.name
+
+
+def test_a_parked_run_s_result_carries_its_question(tmp_path, monkeypatch,
+                                                    capsys):
+    run = a_replay(tmp_path, monkeypatch, capsys, "conflict")
+    found = result.of_run(run)
+    assert (found["status"], found["exit"]) == ("input_required", 2)
+    [q] = found["questions"]
+    assert q["kind"] == "conflict" and q["id"] == found["leg"]
+    assert found["decided_for_you"] == []
+    assert result.of_run("no-such-run") is None
+
+
+@pytest.mark.parametrize("by, listed", [("relayed:codex", True),
+                                        ("operator:typed", False)])
+def test_a_relayed_answer_is_on_the_result_and_a_typed_one_is_not(
+        tmp_path, monkeypatch, capsys, by, listed):
+    run = a_replay(tmp_path, monkeypatch, capsys, "ruling-resume", by=by)
+    found = result.of_run(run)
+    assert found["run"] == run and found["leg"] != run
+    assert bool(found["decided_for_you"]) == listed
+
+
+def test_handoff_json_holds_the_gates_with_their_commands(tmp_path,
+                                                          monkeypatch,
+                                                          capsys):
+    run = a_replay(tmp_path, monkeypatch, capsys, "pass")
+    path, found = report.write(run)
+    assert path.name == "handoff.json" and path.parent.name == run
+    assert (found["v"], found["status"], found["run"]) == (1, "completed",
+                                                           run)
+    assert found["gates"] and all(
+        set(g) == {"step", "gate", "ok", "command", "detail", "skipped"}
+        for g in found["gates"])
+    assert any(g["command"] for g in found["gates"])
+    assert found["passes"] and all(p["leg"] == 1 for p in found["passes"])
+    assert found["files"]["changed"] == sorted(found["files"]["changed"])
+    assert report.write("no-such-run") == (None, None)
