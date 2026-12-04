@@ -27,6 +27,9 @@ handoff file.
    handoff's path. Do not summarise the handoff; whoever needs it opens the file.
 5. Never edit files in the folder while a run works there (the plugin's hook
    refuses those tools meanwhile). To stop a run, `run_cancel`.
-6. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format
+6. In agentweft's own window (`agentweft chat`), `run_start` takes `flow` and
+   `utterances`, the ids agentweft gave the operator's typed messages; there is
+   no `place` and no answer tool there, and the window's own instructions hold.
+7. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format
    json`, read `status` in the result it prints, answer with `agentweft answer
    <run> --option <id> --text "..."`.

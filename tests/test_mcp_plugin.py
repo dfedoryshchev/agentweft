@@ -68,6 +68,38 @@ def test_the_skills_name_only_tools_the_server_lists():
     assert set(re.findall(r"`(run_[a-z]+)`", typed)) <= names
 
 
+def test_the_lead_s_voice_is_confined_to_the_window_s_three_tools():
+    text = read("agents", "lead.md")
+    said = front(text)
+    assert said["name"] == "lead" and said["description"]
+    assert said["tools"] == "mcp__agentweft__*"
+    for kept in ("hooks", "mcpServers", "permissionMode", "model"):
+        assert kept not in said
+    used = set(re.findall(r"`(run_[a-z]+)`", text))
+    assert used == {"run_start", "run_wait", "run_cancel"}
+    assert "utterances" in text and "[[aw " in text
+
+
+def test_the_plugin_s_files_ship_in_the_package():
+    text = (PLUGIN.parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    block = text.split("[tool.setuptools.package-data]", 1)[1]
+    block = block.split("agentweft = [", 1)[1].split("]", 1)[0]
+    globs = re.findall(r'"([^"]+)"', block)
+    root = PLUGIN.parents[1]
+    shipped = set()
+    for g in globs:
+        shipped |= set(p.resolve() for p in root.glob(g))
+    for path in PLUGIN.rglob("*"):
+        if path.is_file():
+            assert path.resolve() in shipped, path
+
+
+def test_the_skills_say_what_run_start_takes_in_the_lead_s_window():
+    for skill in (("skills", "agentweft", "SKILL.md"),
+                  ("skills", "run", "SKILL.md")):
+        assert "utterances" in read(*skill), skill
+
+
 @pytest.fixture
 def held(tmp_path, monkeypatch):
     monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
