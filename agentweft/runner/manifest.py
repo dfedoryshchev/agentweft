@@ -564,14 +564,124 @@ class Manifest(object):
             was = load(self.folder)
             if was is not None and was.data.get("cancelled"):
                 self.data["cancelled"] = was.data["cancelled"]
-        tmp = path.with_name(FILE + ".tmp")
-        tmp.write_bytes((json.dumps(self.data, indent=2, ensure_ascii=False)
-                         + "\n").encode("utf-8"))
-        os.replace(str(tmp), str(path))
+        tmp = writer_tmp(path)
+        try:
+            tmp.write_bytes((json.dumps(self.data, indent=2,
+                                        ensure_ascii=False)
+                             + "\n").encode("utf-8"))
+            replaced(tmp, path)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
         from . import events
 
         events.saved(self)
         return path
+
+
+def writer_tmp(path):
+    """-> a temporary name no other writer of `path` uses: a leg's save and
+    a cancel's save from another process may run at once."""
+    import secrets
+    import threading
+
+    return Path(path).with_name("%s.%d.%d.%s.tmp" % (
+        Path(path).name, os.getpid(), threading.get_ident(),
+        secrets.token_hex(4)))
+
+
+def replaced(tmp, path, secs=5.0):
+    """swap `tmp` in as `path`, atomically. on Windows the swap replaces a
+    file our own readers hold (they open it shared for delete, `load`); a
+    reader that did not (another program) refuses it for a moment, so past
+    `secs` the refusal is raised."""
+    import time
+
+    end = time.monotonic() + secs
+    while True:
+        try:
+            if os.name != "nt" or not posix_replaced(tmp, path):
+                os.replace(str(tmp), str(path))
+            return
+        except PermissionError:
+            if time.monotonic() >= end:
+                raise
+            time.sleep(0.02)
+
+
+def kernel32():
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = wintypes.HANDLE
+    k.CreateFileW.argtypes = (wintypes.LPCWSTR, wintypes.DWORD,
+                              wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                              wintypes.DWORD, wintypes.HANDLE)
+    k.SetFileInformationByHandle.restype = wintypes.BOOL
+    k.SetFileInformationByHandle.argtypes = (wintypes.HANDLE, ctypes.c_int,
+                                             ctypes.c_void_p, wintypes.DWORD)
+    k.CloseHandle.argtypes = (wintypes.HANDLE,)
+    return k
+
+
+def win_open(path, access):
+    """-> a Windows handle on `path` shared for read, write and delete;
+    raises the OSError Windows gave."""
+    import ctypes
+    from ctypes import wintypes
+
+    k = kernel32()
+    # 7: FILE_SHARE_READ | WRITE | DELETE; 3: OPEN_EXISTING
+    h = k.CreateFileW(str(path), access, 7, None, 3, 0x80, None)
+    if h is None or h == wintypes.HANDLE(-1).value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    return k, h
+
+
+def posix_replaced(tmp, path):
+    """rename `tmp` over `path` with POSIX semantics, which replaces a file
+    held open shared for delete (classic os.replace refuses it then);
+    -> False where the volume or the system does not offer it."""
+    import ctypes
+    from ctypes import wintypes
+
+    k, h = win_open(tmp, 0x00010000)
+    try:
+        name = os.path.abspath(str(path))
+
+        class Info(ctypes.Structure):
+            _fields_ = [("flags", wintypes.DWORD), ("root", wintypes.HANDLE),
+                        ("length", wintypes.DWORD),
+                        ("name", wintypes.WCHAR * (len(name) + 1))]
+
+        # 1 | 2: replace if it exists, POSIX semantics; 22: FileRenameInfoEx
+        info = Info(0x1 | 0x2, None, len(name) * 2, name)
+        if k.SetFileInformationByHandle(h, 22, ctypes.byref(info),
+                                        ctypes.sizeof(info)):
+            return True
+        err = ctypes.get_last_error()
+    finally:
+        k.CloseHandle(h)
+    # 1, 50, 87: not offered here (an older system, a FAT or network volume)
+    if err in (1, 50, 87):
+        return False
+    raise ctypes.WinError(err)
+
+
+def opened_shared(path):
+    """-> `path` open to read; on Windows shared for delete, so a writer's
+    swap is never held up by this reader."""
+    if os.name != "nt":
+        return open(str(path), "rb")
+    import msvcrt
+
+    k, h = win_open(path, 0x80000000)
+    try:
+        return open(msvcrt.open_osfhandle(h, os.O_RDONLY), "rb")
+    except BaseException:
+        k.CloseHandle(h)
+        raise
 
 
 def load(folder):
@@ -581,7 +691,8 @@ def load(folder):
     path = Path(folder) / FILE
     for tries in range(10):
         try:
-            data = json.loads(path.read_bytes().decode("utf-8"))
+            with opened_shared(path) as f:
+                data = json.loads(f.read().decode("utf-8"))
             return Manifest(folder, data)
         except PermissionError:
             # on Windows the file is briefly unreadable while the leg that
