@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -382,17 +383,22 @@ def task_of(found):
     return out
 
 
+ASKED = threading.local()
+
+
 def waited(run, until=None):
-    """-> the run's result object once it is not working, or once `until`
-    (a monotonic time) passes."""
+    """-> the run's result object once it is not working, once `until` (a
+    monotonic time) passes, or once the client cancels the request that
+    waits."""
     until = time.monotonic() + WAIT_S if until is None else until
+    stop = getattr(ASKED, "stop", None) or threading.Event()
     while True:
         found = now_of(run)
         if found is None or found["status"] != taskstate.WORKING:
             return found
-        if time.monotonic() >= until:
+        if time.monotonic() >= until or stop.is_set():
             return found
-        time.sleep(POLL_MS / 4000.0)
+        stop.wait(POLL_MS / 4000.0)
 
 
 def run_start(args, params, legacy):
@@ -824,16 +830,41 @@ def read_resource(uri):
     raise ValueError("no such resource: " + uri)
 
 
+# the requests answered on a thread of their own: a call may wait for a leg,
+# and a cancel waits for one to stop
+APART = ("tools/call", "tasks/cancel")
+
+
 def serve(stdin=None, stdout=None):
     server = Server()
+    asked = {}
+    guard = threading.Lock()
 
     def handle(msg):
+        if msg.get("method") == "notifications/cancelled":
+            said = (msg.get("params") or {}).get("requestId")
+            with guard:
+                stop = asked.get(json.dumps(said))
+            if stop is not None:
+                stop.set()
+            return None
+        key = json.dumps(msg.get("id"))
+        stop = threading.Event()
+        with guard:
+            asked[key] = stop
+        ASKED.stop = stop
         try:
-            return {"result": server.handle(msg)}
+            out = {"result": server.handle(msg)}
         except Refused as e:
             err = {"code": e.code, "message": str(e)}
             if e.data is not None:
                 err["data"] = e.data
-            return {"error": err}
+            out = {"error": err}
+        finally:
+            ASKED.stop = None
+            with guard:
+                asked.pop(key, None)
+        return transport.SILENT if stop.is_set() else out
 
-    return transport.loop(handle, stdin, stdout)
+    return transport.loop(handle, stdin, stdout,
+                          apart=lambda msg: msg.get("method") in APART)

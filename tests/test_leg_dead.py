@@ -33,3 +33,26 @@ def test_status_of_a_dead_leg_is_failed_not_working(tmp_path, monkeypatch):
     monkeypatch.setattr(door, "alive", lambda pid: True)
     assert door.status("f-1")["status"] == "working"
     assert door.in_progress(tmp_path) == "f-1"
+
+
+def test_a_leg_with_no_folder_yet_reads_from_its_pid_and_its_output(
+        tmp_path, monkeypatch):
+    import json
+
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    assert door.unstarted("f-2") is None
+    assert door.unstarted("../f-2") is None
+    door.kept("f-2").parent.mkdir(parents=True, exist_ok=True)
+    door.write_leg("f-2", {"pid": 4242, "apart": "group", "argv": ["f"]})
+    monkeypatch.setattr(door, "alive", lambda pid: True)
+    up = door.unstarted("f-2")
+    assert (up["status"], up["run"], up["alive"]) == ("working", "f-2", True)
+    monkeypatch.setattr(door, "alive", lambda pid: False)
+    gone = door.unstarted("f-2")
+    assert gone["status"] == "failed" and "before it wrote" in gone["head"]
+    said = {"type": "result", "status": "failed", "reason": "could_not_start",
+            "head": "f takes a task"}
+    out = door.kept("f-2").parent / "f-2.out"
+    out.write_text("noise\n" + json.dumps(said) + "\n", encoding="utf-8")
+    read = door.unstarted("f-2")
+    assert (read["head"], read["alive"]) == ("f takes a task", False)

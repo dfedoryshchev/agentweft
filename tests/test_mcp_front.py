@@ -292,6 +292,88 @@ def test_a_flow_off_the_list_and_a_place_outside_are_refused(home, tmp_path):
         if p.is_dir() and not p.name.startswith(".")]
 
 
+def test_a_start_the_flow_refuses_reaches_the_client_in_words(home):
+    tmp_path, _, open_ = home
+    c = open_(tasks=False)
+    got = c.call("run_start", flow="f", place=str(tmp_path / "place"))
+    view = got["structuredContent"]
+    assert got["isError"] and view["status"] == "failed", got
+    assert "takes a task" in view["head"], view
+    assert "Traceback" not in json.dumps(got)
+
+
+# what Claude Code 2.1.332 sent on every request to a stdio server in a
+# headless session (written down from its wire log on 2026-12-03): the
+# revision, roots and form and url elicitation, and no tasks extension
+CLAUDE_CODE_META = {
+    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+    "io.modelcontextprotocol/clientCapabilities": {
+        "roots": {"listChanged": True},
+        "elicitation": {"form": {}, "url": {}}}}
+
+
+def test_claude_code_s_recorded_requests_get_the_plain_call_tier(home):
+    tmp_path, said, open_ = home
+    c = open_()
+    c.meta = lambda: dict(CLAUDE_CODE_META)
+    assert c.ok("server/discover")["supportedVersions"] == [PROTOCOL]
+    assert [t["name"] for t in c.ok("tools/list")["tools"]][0] == "run_start"
+    got = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))
+    assert got["resultType"] == "input_required", got
+    [(qid, request)] = got["inputRequests"].items()
+    assert request["method"] == "elicitation/create"
+    assert request["params"]["mode"] == "form"
+    assert json.loads(got["requestState"])["question"] == qid
+
+
+def test_a_call_that_waits_never_holds_the_others_and_ends_when_cancelled(
+        home):
+    import queue
+    import threading
+
+    from agentweft.runner import door
+
+    tmp_path, _, open_ = home
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    sleeper = subprocess.Popen([sys.executable, "-c",
+                                "import time; time.sleep(120)"],
+                               creationflags=flags)
+    try:
+        door.kept("f-waits").parent.mkdir(parents=True, exist_ok=True)
+        Path(str(door.kept("f-waits")) + ".json").write_text(json.dumps(
+            {"pid": sleeper.pid, "apart": "group", "argv": ["f"]}),
+            encoding="utf-8")
+        c = open_(tasks=False)
+        lines = queue.Queue()
+
+        def read():
+            for line in iter(c.proc.stdout.readline, b""):
+                lines.put(json.loads(line.decode("utf-8")))
+
+        threading.Thread(target=read, daemon=True).start()
+
+        def send(msg):
+            msg = dict(msg, jsonrpc="2.0")
+            msg.setdefault("params", {})["_meta"] = c.meta()
+            c.proc.stdin.write((json.dumps(msg) + "\n").encode("utf-8"))
+            c.proc.stdin.flush()
+
+        send({"id": 1, "method": "tools/call", "params": {
+            "name": "run_wait", "arguments": {"run": "f-waits"}}})
+        send({"id": 2, "method": "tools/list"})
+        assert lines.get(timeout=20)["id"] == 2
+        send({"method": "notifications/cancelled",
+              "params": {"requestId": 1}})
+        send({"id": 3, "method": "ping"})
+        assert lines.get(timeout=20)["id"] == 3
+        time.sleep(1)
+        assert lines.empty()
+    finally:
+        sleeper.kill()
+        sleeper.wait(20)
+
+
 def test_a_leg_outlives_its_server(home):
     tmp_path, _, open_ = home
     c = open_()

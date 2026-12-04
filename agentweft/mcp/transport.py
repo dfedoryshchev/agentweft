@@ -43,25 +43,28 @@ def write(stream, payload):
     stream.flush()
 
 
-def loop(handle, stdin=None, stdout=None):
+# what `handle` returns for a request that was cancelled: it gets no reply
+SILENT = object()
+# how long a closed input waits for the requests still being answered
+DRAIN = 5
+
+
+def loop(handle, stdin=None, stdout=None, apart=None):
     """`handle(msg)` -> {"result": ...} or {"error": {...}}; a message with
-    no id is a notification and gets no reply."""
+    no id is a notification and gets no reply. a request `apart(msg)` picks
+    is answered on a thread of its own, so a call that waits holds no other
+    request up; replies are written whole, one at a time."""
+    import threading
+
     stdin = stdin or getattr(sys.stdin, "buffer", sys.stdin)
     stdout = stdout or sys.stdout
-    while True:
-        try:
-            msg = read(stdin)
-        except (ValueError, UnicodeDecodeError):
-            write(stdout, {"jsonrpc": "2.0", "id": None,
-                           "error": {"code": -32700, "message": "parse error"}})
-            continue
-        if msg is None:
-            return 0
-        if not isinstance(msg, dict):
-            write(stdout, {"jsonrpc": "2.0", "id": None,
-                           "error": {"code": -32600,
-                                     "message": "invalid request"}})
-            continue
+    writing = threading.Lock()
+
+    def put(payload):
+        with writing:
+            write(stdout, payload)
+
+    def answer(msg):
         try:
             out = handle(msg)
         except Exception as e:
@@ -69,9 +72,35 @@ def loop(handle, stdin=None, stdout=None):
 
             traceback.print_exc(file=sys.stderr)
             out = {"error": {"code": -32603, "message": str(e)}}
-        if msg.get("id") is None:
-            continue
+        if msg.get("id") is None or out is SILENT:
+            return
         reply = {"jsonrpc": "2.0", "id": msg.get("id")}
         reply.update(out if isinstance(out, dict) and (
             "result" in out or "error" in out) else {"result": out})
-        write(stdout, reply)
+        put(reply)
+
+    running = []
+    while True:
+        try:
+            msg = read(stdin)
+        except (ValueError, UnicodeDecodeError):
+            put({"jsonrpc": "2.0", "id": None,
+                 "error": {"code": -32700, "message": "parse error"}})
+            continue
+        if msg is None:
+            import time
+
+            end = time.monotonic() + DRAIN
+            for t in running:
+                t.join(max(0.0, end - time.monotonic()))
+            return 0
+        if not isinstance(msg, dict):
+            put({"jsonrpc": "2.0", "id": None,
+                 "error": {"code": -32600, "message": "invalid request"}})
+            continue
+        if apart is not None and msg.get("id") is not None and apart(msg):
+            t = threading.Thread(target=answer, args=(msg,), daemon=True)
+            t.start()
+            running = [r for r in running if r.is_alive()] + [t]
+            continue
+        answer(msg)

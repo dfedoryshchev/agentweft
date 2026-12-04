@@ -50,7 +50,10 @@ that takes form elicitation then gets an `input_required` result, and the
 retry carrying its answer (and the `requestState` echoed back) answers the
 question and waits again; any other client gets the question objects to
 relay with `run_answer`. a client that opens with `initialize` (2025-11-25
-and older) is served the same tools, a park coming back as data.
+and older) is served the same tools, a park coming back as data. a call that
+waits is answered on a thread of its own, so every other request (a cancel
+included) is answered meanwhile, and a `notifications/cancelled` for it ends
+the wait with no reply; the run goes on.
 
 ## the allowlists
 
