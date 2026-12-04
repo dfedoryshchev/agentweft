@@ -29,7 +29,8 @@ import time
 from pathlib import Path
 
 from agentweft.guardrails import police
-from agentweft.runner import door, question, state, stops, taskstate
+from agentweft.runner import (door, question, state, stopping, stops,
+                              taskstate)
 
 from . import transport, window
 
@@ -45,9 +46,14 @@ META_SERVER = "io.modelcontextprotocol/serverInfo"
 INVALID = -32602
 NO_METHOD = -32601
 UNSUPPORTED = -32022
+MISSING_CAPABILITY = -32021
+TASK_METHODS = ("tasks/get", "tasks/update", "tasks/cancel")
 # a run that failed is a task error of the application's own, outside the
 # range JSON-RPC and MCP keep
 RUN_FAILED = 1
+# how long a cancel waits for the run to stop before it answers; a run not
+# stopped by then is answered as still working, asked to stop
+CANCEL_WAIT = 2
 
 # the flows a client may start when the operator's file names none: the two
 # coding flows and the three that read and report
@@ -269,6 +275,9 @@ def view(found):
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
             "head", "handoff", "questions", "decided_for_you", "cost")
     out = dict((k, found.get(k)) for k in keep)
+    for k in ("stopping", "proof"):
+        if found.get(k):
+            out[k] = found[k]
     if out.get("head") and len(out["head"]) > MOST:
         out["head"] = out["head"][:MOST] + "\n[cut: the head is in the" \
             " handoff file]"
@@ -376,12 +385,32 @@ def asking(q, source=None):
                 "text": {"type": "string", "title": "words"}}}}}
 
 
+ASKED_TO_STOP = "asked to stop: not every process of the run is shown" \
+    " stopped yet"
+
+
+def stop_said(found):
+    """-> the statusMessage of a run asked to stop: once its legs were ended
+    from outside and given their time to be gone, the pids still seen."""
+    at = (found.get("stopping") or {}).get("at")
+    if not isinstance(at, (int, float)) or time.time() < \
+            at + stopping.ASKED_WAIT + stopping.KILLED_WAIT:
+        return ASKED_TO_STOP
+    _, rest = door.read_legs(found["run"])
+    pids = sorted(set(p for said in rest.values() for p in said))
+    if not pids:
+        return ASKED_TO_STOP
+    return ("asked to stop: its legs were ended from outside and processes "
+            + ", ".join(str(p) for p in pids) + " still run")
+
+
 def task_of(found):
     """-> the task object of a run (`tasks/get`'s result)."""
     run = found["run"]
     folder = Path(state.RUNS) / run
     out = {"taskId": run, "status": found["status"],
-           "statusMessage": (found.get("outcome") or found["status"]),
+           "statusMessage": stop_said(found) if found.get("stopping") else (
+               found.get("outcome") or found["status"]),
            "createdAt": stamp(folder), "lastUpdatedAt": stamp(
                Path(state.RUNS) / (found.get("leg") or run) / "manifest.json"),
            "ttlMs": None, "pollIntervalMs": POLL_MS}
@@ -518,13 +547,28 @@ def run_answer(args, params, legacy):
                 + " on. run_wait for what comes next", error=False)
 
 
-def run_cancel(args, params, legacy):
+def cancelled(run, by):
+    """-> a tool's result for a cancel of `run`: the run's state once it is
+    closed, or still working and asked to stop when it has not stopped
+    within CANCEL_WAIT (run_wait or a later cancel reads it closed); an
+    error carrying the pids when it still runs after its legs were ended
+    from outside; the run as it ended when it already had."""
     try:
-        found = door.cancel(str(args.get("run") or ""),
-                            by="relayed:" + client_of(params))
+        found = door.cancel(run, by=by, wait=CANCEL_WAIT)
+    except door.Ended as e:
+        return called(e.found) if e.found else said(str(e), error=False)
+    except door.StillRuns as e:
+        out = said(str(e))
+        out["structuredContent"] = {"run": run, "pids": e.pids}
+        return out
     except ValueError as e:
         return said(str(e))
     return called(found)
+
+
+def run_cancel(args, params, legacy):
+    return cancelled(str(args.get("run") or ""),
+                     "relayed:" + client_of(params))
 
 
 TOOLS = {"run_start": run_start, "run_wait": run_wait,
@@ -618,10 +662,9 @@ def window_wait(args, params, legacy, w):
 def window_cancel(args, params, legacy, w):
     try:
         run = owned(args, w)
-        found = door.cancel(run, by="window-model")
-    except (Refused, ValueError) as e:
+    except Refused as e:
         return said(str(e))
-    return called(found)
+    return cancelled(run, "window-model")
 
 
 WINDOW_TOOLS = {"run_start": window_start, "run_wait": window_wait,
@@ -662,14 +705,19 @@ def task_update(params):
 
 
 def task_cancel(params):
+    """-> the empty acknowledgement the revision asks of every accepted
+    cancel: the run is asked to stop and given CANCEL_WAIT, and what is true
+    of it then (cancelled, still asked to stop, ended before, or still
+    running with its pids) is said by tasks/get alone."""
     run = str(params.get("taskId") or "")
     if door.status(run) is None:
         raise Refused(INVALID, "unknown task id")
     try:
-        door.cancel(run, by="operator:dialog")
-    except ValueError:
-        # cancelling is cooperative: a run that already ended stays as it is
+        door.cancel(run, by="operator:dialog", wait=CANCEL_WAIT)
+    except (door.Ended, door.StillRuns):
         pass
+    except ValueError as e:
+        raise Refused(INVALID, str(e))
     return {}
 
 
@@ -761,6 +809,12 @@ class Server(object):
                 raise Refused(INVALID, str(e))
             return {"contents": [{"uri": uri, "mimeType": "text/markdown",
                                   "text": text}]}
+        if not self.legacy and method in TASK_METHODS and \
+                not tasks_on(params, self.legacy):
+            raise Refused(MISSING_CAPABILITY,
+                          "Missing required client capability",
+                          {"requiredCapabilities": {"extensions": {
+                              TASKS: {}}}})
         if not self.legacy and method == "tasks/get":
             return task_get(params)
         if not self.legacy and method == "tasks/update":
@@ -790,12 +844,13 @@ def resources():
 def child(argv, timeout):
     """a python process of this repo's, both ends of its pipe in utf-8: left
     to the platform, each end picks the locale's, which cannot hold every
-    character a model or a flow name has."""
-    import subprocess
+    character a model or a flow name has. on a console no window shows: a
+    server Claude Code starts may have none, and a console program started
+    from a process with none opens a window of its own."""
+    from agentweft.runner import tree
 
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    return subprocess.run(argv, capture_output=True, encoding="utf-8",
-                          errors="replace", env=env, timeout=timeout)
+    return tree.run(argv, timeout=timeout, env=env, hidden=True)
 
 
 def marked(text, uri, folders):

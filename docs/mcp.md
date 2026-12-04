@@ -26,7 +26,13 @@ run another one started, and a run goes on with its server gone.
   an option id of the open question and their words; recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no
   argument can make it an operator's own answer or the lead's.
-- `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`).
+- `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
+  it asks the run to stop and waits up to 2 seconds. a run closed by then
+  comes back `cancelled` with its `proof`; one not yet shown stopped comes
+  back still `working` with `stopping` (asked, not yet stopped: `run_wait`
+  or a later `run_cancel` reads it closed); one that had already ended
+  comes back as it ended. only a run whose processes still run after its
+  tree was ended from outside is an error, naming the pids it still sees.
 
 no tool takes a model, a connector, a tier or a budget: those are the
 operator's settings.
@@ -41,9 +47,19 @@ question is in `inputRequests` under the question's id, asked as a form (the
 question's words and cited lines, one choice of its titled options with the
 recommended one first, and one text). the answer comes back through
 `tasks/update`, is recorded `by: operator:dialog` and starts the next leg; a
-declined or dismissed form leaves the run parked. `tasks/cancel` cancels.
-`completed` carries the tool result; `failed` an error whose `data` is the
-same view of the run.
+declined or dismissed form leaves the run parked. `tasks/cancel` asks the
+run to stop the same way as `run_cancel`, waits up to 2 seconds, and
+answers every cancel it accepts with the empty result the revision asks
+for; what is true is said by `tasks/get`: `cancelled` once the run is shown
+stopped, else still `working` with a `statusMessage` saying it was asked to
+stop, and naming the pids still seen once the run's tree was ended from
+outside and something of it is still up. an unknown task id is a -32602
+error. `tasks/get`, `tasks/update` and `tasks/cancel` from a request whose
+client capabilities do not declare the tasks extension are refused with
+-32021. `completed` carries the tool result; `failed` an error whose `data`
+is the same view of the run.
+the server's own child processes (the rollup) start on a console no window
+shows, since a server a client starts may have no console of its own.
 
 without the extension the call waits for the leg to park or end. a client
 that takes form elicitation then gets an `input_required` result, and the

@@ -224,7 +224,7 @@ SEAMS = {("providers/cli_provider.py", "call")}
 KILLS = set()
 SHORT = {
     ("bench/history.py", "git"), ("guardrails/shellwrite.py", "ignored"),
-    ("mcp/client.py", "_session"), ("mcp/server.py", "child"),
+    ("mcp/client.py", "_session"),
     ("runner/brief.py", "ignored"), ("runner/cli.py", "pytest_said"),
 }
 # short git calls with no timeout of their own: born in the leg's tree and

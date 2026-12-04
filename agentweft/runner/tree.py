@@ -715,12 +715,17 @@ TRAMPOLINE = [sys.executable, "-I", "-c", "\n".join([
     "    sys.exit(127)"])]
 
 
-def started(argv, start, env, **kw):
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def started(argv, start, env, hidden=False, **kw):
     """-> the process of `argv`, started by `start` in a group of its own:
-    on Windows a new process group (the job is made by the caller), elsewhere
-    a process group inside this leg's session."""
+    on Windows a new process group (the job is made by the caller), on a
+    console no window shows when `hidden`; elsewhere a process group inside
+    this leg's session."""
     if os.name == "nt":
-        return start(argv, creationflags=NEW_GROUP, env=env, **kw)
+        return start(argv, creationflags=NEW_GROUP | (NO_WINDOW if hidden
+                                                      else 0), env=env, **kw)
     if GROUP_KW:
         return start(argv, process_group=0, env=env, **kw)
     if start is not subprocess.Popen:
@@ -739,7 +744,7 @@ def started(argv, start, env, **kw):
 
 
 def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
-        stop=None, start=None, raw=False):
+        stop=None, start=None, raw=False, hidden=False):
     """-> Ran. the one place a child process is started. argv runs in a
     group of its own (a job on Windows), both pipes are read as they come so
     neither fills up and stalls it, and the call is over when `done` says
@@ -749,7 +754,9 @@ def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
 
     once the leg is asked to stop (`stopping.STOP`) nothing is started and
     a call in progress, in any thread, ends its tree and raises
-    `stopping.Asked`. `start` stands in for subprocess.Popen.
+    `stopping.Asked`. `start` stands in for subprocess.Popen. `hidden`
+    starts it on a console no window shows, for a caller that may have no
+    console of its own (Windows).
 
     waiting for the pipes to close is not enough: a shell the process left in
     the background holds them open, and the call would last as long as it.
@@ -759,7 +766,7 @@ def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
     begin = start or subprocess.Popen
     with stopping.BIRTH:
         stopping.check()
-        proc = started(argv, begin, env, cwd=cwd,
+        proc = started(argv, begin, env, hidden=hidden, cwd=cwd,
                        stdin=subprocess.PIPE if stdin is not None
                        else subprocess.DEVNULL,
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)

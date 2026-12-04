@@ -22,6 +22,10 @@ SERVE = ("import sys" + NL + "from pathlib import Path" + NL
          + "state.RUNS = Path(sys.argv[1])" + NL
          + "prompts.FLOW_ROOT[0] = sys.argv[2]" + NL
          + "door.LAUNCH = [sys.executable, sys.argv[3], sys.argv[1]]" + NL
+         + "import os" + NL
+         + "if os.environ.get('SERVER_KILLS_NOTHING'):" + NL
+         + "    from agentweft.runner import tree" + NL
+         + "    tree.kill = lambda *a, **k: False" + NL
          + "from agentweft.mcp import server" + NL
          + "server.POLL_MS = 200" + NL
          + "sys.exit(server.serve())" + NL)
@@ -32,12 +36,14 @@ TASKS = "io.modelcontextprotocol/tasks"
 class Client(object):
     """one stdio server process and the requests sent to it."""
 
-    def __init__(self, home, tasks=True, elicit=True, name="test-client"):
+    def __init__(self, home, tasks=True, elicit=True, name="test-client",
+                 env=None):
         self.home, self.tasks, self.elicit, self.name = home, tasks, elicit, \
             name
         self.n = 0
         env = dict(os.environ, PYTHONPATH=str(REPO), PYTHONIOENCODING="utf-8",
-                   AGENTWEFT_CONNECTORS=str(home / "connectors.yml"))
+                   AGENTWEFT_CONNECTORS=str(home / "connectors.yml"),
+                   **(env or {}))
         self.err = open(home / ("server-%d.err" % id(self)), "wb")
         self.proc = subprocess.Popen(
             [sys.executable, str(home / "serve.py"), str(home / "runs"),
@@ -267,14 +273,166 @@ def test_a_client_named_like_the_operator_still_records_a_relay(home):
         assert by.startswith("relayed:") and ":" not in by[len("relayed:"):]
 
 
+def acked(got):
+    """the revision's CancelTaskResult: an empty acknowledgement."""
+    assert got["resultType"] == "complete", got
+    assert set(got) == {"resultType", "_meta"}, got
+
+
+def watched_by(tmp_path, notes=None):
+    from test_door_stop import Watched
+
+    notes = notes or tmp_path / "no-gate.txt"
+    if not notes.exists():
+        notes.write_text("", encoding="utf-8")
+    return Watched(notes)
+
+
 def test_cancel_closes_a_parked_task(home):
+    tmp_path, _, open_ = home
+    c = open_()
+    watched = watched_by(tmp_path)
+    try:
+        run = c.call("run_start", flow="f", task="paint it",
+                     place=str(tmp_path / "place"))["taskId"]
+        watched.runs.append(run)
+        c.poll(run, ("input_required",))
+        acked(c.ok("tasks/cancel", {"taskId": run}))
+        assert c.ok("tasks/get", {"taskId": run})["status"] == "cancelled"
+        # a run that has ended is acknowledged the same way
+        acked(c.ok("tasks/cancel", {"taskId": run}))
+        tool = c.call("run_cancel", run=run)
+        assert not tool["isError"]
+        assert tool["structuredContent"]["status"] == "cancelled"
+        assert watched.lies == []
+    finally:
+        watched.end()
+
+
+def test_the_task_methods_need_the_tasks_extension(home):
     tmp_path, _, open_ = home
     c = open_()
     run = c.call("run_start", flow="f", task="paint it",
                  place=str(tmp_path / "place"))["taskId"]
     c.poll(run, ("input_required",))
-    assert c.ok("tasks/cancel", {"taskId": run})["resultType"] == "complete"
-    assert c.ok("tasks/get", {"taskId": run})["status"] == "cancelled"
+    bare = open_(tasks=False)
+    for method, params in (("tasks/get", {"taskId": run}),
+                           ("tasks/update", {"taskId": run,
+                                             "inputResponses": {}}),
+                           ("tasks/cancel", {"taskId": run})):
+        reply = bare.send(method, params)
+        assert reply["error"]["code"] == -32021, reply
+        assert TASKS in reply["error"]["data"]["requiredCapabilities"][
+            "extensions"]
+    assert c.ok("tasks/get", {"taskId": run})["status"] == "input_required"
+    reply = c.send("tasks/cancel", {"taskId": "no-such-run"})
+    assert reply["error"]["code"] == -32602, reply
+
+
+def gated(tmp_path):
+    """a flow `h` whose first step waits in a gate command that notes its
+    pid, allowed beside f and g; -> the notes file."""
+    from test_door_stop import BOOT as STOP_BOOT
+
+    notes = tmp_path / "gate-pids.txt"
+    gate = NL.join(["import os, time",
+                    "with open(" + repr(str(notes)) + ", 'a') as f:",
+                    "    f.write(str(os.getpid()) + chr(10))",
+                    "time.sleep(120)"])
+    d = tmp_path / "flows" / "h"
+    d.mkdir(parents=True)
+    (d / "a.md").write_text("you are a. {TASK}" + NL, encoding="utf-8")
+    (d / "flow.yaml").write_text(NL.join([
+        "name: h", "steps:", "  - role: a", "    prompt: a.md",
+        "    gates:", "      - gate: command",
+        "        command: " + json.dumps([sys.executable, "-c", gate]),
+        fake({"a.md": ["done a"]})]), encoding="utf-8")
+    (tmp_path / "connectors.yml").write_text(
+        "version: 1" + NL + "mcp:" + NL + "  flows: [f, g, h]" + NL,
+        encoding="utf-8")
+    (tmp_path / "boot.py").write_text(STOP_BOOT, encoding="utf-8")
+    return notes
+
+
+def gate_pids(notes):
+    try:
+        return [int(p) for p in notes.read_text(encoding="utf-8").split()]
+    except OSError:
+        return []
+
+
+def put_down(run, notes):
+    from agentweft.runner import tree
+
+    import leg_stub
+
+    said = tree.registered(run) or {}
+    tree.kill(run)
+    pids = gate_pids(notes) + ([said["pid"]] if said.get("pid") else [])
+    for pid in pids:
+        if leg_stub.up(pid):
+            leg_stub.put_down(pid)
+    end = time.monotonic() + 10
+    while time.monotonic() < end and [p for p in pids if leg_stub.up(p)]:
+        time.sleep(0.05)
+    assert [p for p in pids if leg_stub.up(p)] == []
+
+
+def started_gate(c, tmp_path, notes):
+    run = c.call("run_start", flow="h", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    end = time.monotonic() + 60
+    while not gate_pids(notes):
+        assert time.monotonic() < end, c.ok("tasks/get", {"taskId": run})
+        time.sleep(0.1)
+    return run
+
+
+def test_a_cancel_not_done_in_its_wait_says_working_then_settles(home):
+    import leg_stub
+
+    tmp_path, _, open_ = home
+    notes = gated(tmp_path)
+    c = open_(env={"LEG_DEAF": "1", "AGENTWEFT_ASKED_WAIT": "4",
+                   "AGENTWEFT_KILLED_WAIT": "2"})
+    watched = watched_by(tmp_path, notes)
+    run = started_gate(c, tmp_path, notes)
+    watched.runs.append(run)
+    try:
+        acked(c.ok("tasks/cancel", {"taskId": run}))
+        got = c.ok("tasks/get", {"taskId": run})
+        assert got["status"] == "working", got
+        assert got["statusMessage"].startswith("asked to stop"), got
+        done = c.poll(run, ("cancelled",), secs=30)
+        assert done["status"] == "cancelled"
+        assert not [p for p in gate_pids(notes) if leg_stub.up(p)]
+        assert watched.lies == []
+    finally:
+        try:
+            watched.end()
+        finally:
+            put_down(run, notes)
+
+
+def test_a_run_still_running_after_its_tree_was_ended_says_its_pids_on_get(
+        home):
+    tmp_path, _, open_ = home
+    notes = gated(tmp_path)
+    c = open_(env={"LEG_DEAF": "1", "LEG_NO_DEADLINE": "1",
+                   "AGENTWEFT_ASKED_WAIT": "1", "AGENTWEFT_KILLED_WAIT": "1",
+                   "SERVER_KILLS_NOTHING": "1"})
+    run = started_gate(c, tmp_path, notes)
+    try:
+        acked(c.ok("tasks/cancel", {"taskId": run}))
+        got = c.ok("tasks/get", {"taskId": run})
+        assert got["status"] == "working", got
+        assert got["statusMessage"].startswith("asked to stop"), got
+        for pid in gate_pids(notes):
+            assert str(pid) in got["statusMessage"], got
+        tool = c.call("run_cancel", run=run)
+        assert tool["isError"] and "still runs" in tool["content"][0]["text"]
+    finally:
+        put_down(run, notes)
 
 
 def test_a_flow_off_the_list_and_a_place_outside_are_refused(home, tmp_path):
