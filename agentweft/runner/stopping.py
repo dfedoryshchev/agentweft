@@ -90,12 +90,36 @@ BEFORE = []
 
 
 def ended():
-    """the leg's last act, on any end: what is left of its tree is ended and
-    its proof written (`tree.close`), then it stops listening."""
+    """the leg's last act, on any end: a leg that was asked to stop is saved
+    as interrupted if its record still says running (a stop heard in a
+    step that swallowed it, the retro's, still ends the run as asked), what
+    is left of its tree is ended and its proof written (`tree.close`), then
+    it stops listening."""
     from . import tree
 
+    if STOP.is_set():
+        for leg in list(LISTENING):
+            saved(leg)
     tree.close()
     quiet()
+
+
+def saved(leg):
+    """the record of `leg`, while it says the run is still running, saved as
+    stopped by the operator's ask. a run that finished stays finished: the
+    ask came after its work, its result and its handoff were saved."""
+    from . import manifest, stops
+
+    record = manifest.load(Path(state.RUNS) / str(leg))
+    if record is None or record.data.get("state") != manifest.RUNNING:
+        return
+    at = next((s.get("step") for s in record.data.get("steps") or []
+               if s.get("state") not in manifest.DONE), None)
+    record.data["state"] = manifest.STOPPED
+    record.data["stopped"] = {"step": at, "cause": stops.INTERRUPT,
+                              "why": "asked to stop"}
+    record.data["outcome"] = stops.outcome(stops.INTERRUPT)
+    record.save()
 
 
 def quiet():

@@ -4,7 +4,30 @@ import time
 
 from .config import VERDICTS
 from .handoff import EMPTY, Handoff, merge
-from . import fan, manifest, state
+from . import fan, manifest, state, stopping
+
+# how often the fan's own thread looks at the stop while its tasks run
+EVERY = 0.2
+
+
+def together(each, turns, width):
+    """run `each` over `turns` on `width` threads and wait for all of them,
+    re-raising the first error in turn order. once the leg is asked to stop,
+    the turns not begun are dropped and the stop is raised as soon as the
+    running ones have ended their calls, which they do within a poll."""
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=width)
+    try:
+        futures = [pool.submit(each, turn) for turn in turns]
+        waiting = set(futures)
+        while waiting:
+            _, waiting = concurrent.futures.wait(waiting, timeout=EVERY)
+            if stopping.STOP.is_set():
+                pool.shutdown(wait=True, cancel_futures=True)
+                raise stopping.Asked()
+        for f in futures:
+            f.result()
+    finally:
+        pool.shutdown(wait=True, cancel_futures=True)
 
 
 def fanned_verdict(parts):
@@ -78,6 +101,7 @@ def run_fanout(run, plan):
     def in_turn(turn):
         before = None
         for t in turn:
+            stopping.check()
             got[t.n], before = one(t, before)
 
     # three workers and two tasks means an idle thread and a pool i paid to
@@ -86,8 +110,7 @@ def run_fanout(run, plan):
     # that gets to be plural, and it says so itself.
     turns = fan.turns(tasks)
     width = min(run.width_for(run.fan), len(turns)) or 1
-    with concurrent.futures.ThreadPoolExecutor(max_workers=width) as pool:
-        list(pool.map(in_turn, turns))
+    together(in_turn, turns, width)
     parts = [got[t.n] for t in tasks]
     overlap = "; ".join(said for said in (
         fan.check(windows),
