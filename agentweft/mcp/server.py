@@ -263,17 +263,38 @@ def view(found):
             out["said"] = ("the task text was written by the window's model,"
                            " not typed by the operator: this window's hooks"
                            " did not run")
+    if policed(found):
+        out = data_marked(out, "run " + str(found.get("run")))
     return out
+
+
+def policed(found):
+    run = found.get("run")
+    return bool(run) and police.was_on(Path(state.RUNS) / run)
+
+
+# the fields of a view that hold words a model wrote or read
+WORDS = ("head", "text", "quote", "answer")
+
+
+def data_marked(value, source):
+    """-> `value` with every field of WORDS wrapped as data: a client may
+    hand the structured half of a result to its model as it is."""
+    if isinstance(value, dict):
+        return dict((k, police.untrusted(v, source)
+                     if k in WORDS and isinstance(v, str) and v
+                     else data_marked(v, source)) for k, v in value.items())
+    if isinstance(value, list):
+        return [data_marked(v, source) for v in value]
+    return value
 
 
 def shown(found):
     """-> the text a client shows for a run, marked as data where a model's
     words are in it."""
     text = json.dumps(view(found), ensure_ascii=False, indent=1)
-    run = found.get("run")
-    folder = Path(state.RUNS) / run if run else None
-    if folder is not None and police.was_on(folder):
-        return police.untrusted(text, "run " + str(run))
+    if policed(found):
+        return police.untrusted(text, "run " + str(found.get("run")))
     return text
 
 
@@ -309,10 +330,11 @@ def now_of(run):
     return found
 
 
-def asking(q):
+def asking(q, source=None):
     """-> the elicitation that asks `q` of a person: its own words, the
     cited lines, and one choice (titled options, the recommended one first)
-    and one text."""
+    and one text. `source` names a policed run: the words are then marked
+    as data."""
     form = question.form(q)
     choice = form["properties"]["option"]
     titled = [{"const": i, "title": t}
@@ -321,10 +343,15 @@ def asking(q):
     for c in q.get("cites") or []:
         lines.append(("%s:%s \"%s\"" % (c["file"], c["line"], c["quote"]))
                      if "file" in c else c.get("text", ""))
-    lines.append("asked by " + str(q.get("from")) + " at "
-                 + str(q.get("step")))
+    words = "\n".join(l for l in lines if l)
+    if source:
+        words = police.untrusted(words, source)
+    if words and not words.endswith("\n"):
+        words = words + "\n"
+    words = words + "asked by " + str(q.get("from")) + " at " \
+        + str(q.get("step"))
     return {"method": "elicitation/create", "params": {
-        "mode": "form", "message": "\n".join(l for l in lines if l),
+        "mode": "form", "message": words,
         "requestedSchema": {
             "type": "object", "required": ["option"],
             "properties": {
@@ -343,7 +370,8 @@ def task_of(found):
                Path(state.RUNS) / (found.get("leg") or run) / "manifest.json"),
            "ttlMs": None, "pollIntervalMs": POLL_MS}
     if found["status"] == taskstate.INPUT:
-        out["inputRequests"] = dict((q["id"], asking(q))
+        source = ("run " + str(run)) if policed(found) else None
+        out["inputRequests"] = dict((q["id"], asking(q, source))
                                     for q in found["questions"])
     elif found["status"] == taskstate.COMPLETED:
         out["result"] = called(found)
@@ -406,8 +434,9 @@ def parked(found, params, legacy):
     if found["status"] == taskstate.INPUT and found["questions"] and \
             elicits(params, legacy):
         q = found["questions"][0]
+        source = ("run " + str(found["run"])) if policed(found) else None
         return {"resultType": "input_required",
-                "inputRequests": {q["id"]: asking(q)},
+                "inputRequests": {q["id"]: asking(q, source)},
                 "requestState": json.dumps({"run": found["run"],
                                             "question": q["id"]})}
     return called(found, error=found["status"] == taskstate.FAILED)
