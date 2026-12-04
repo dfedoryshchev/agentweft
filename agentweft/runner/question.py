@@ -1,0 +1,243 @@
+"""the one shape every park takes, on every face, and the answer it takes.
+
+a run that waits for the operator waits on one question object:
+
+    {"id", "kind", "from", "step", "text", "cites", "options", "recommended",
+     "answer": {"option": {"enum": [...]}, "text": {"type": "string"}},
+     "may_answer": ["operator"]}
+
+`kind` is one of KINDS. the option ids of a conflict and of a test park are
+the words today's `--answer` opens with, so an answer given on any face is
+composed (`compose`) into the very string `--resume <run> --answer` takes,
+and read by the one parser in `runner/ruling.py`: there is no second
+grammar. the answer is one choice and one text, flat, so it is a valid form
+as it stands for an MCP elicitation (`form`). only the operator answers:
+"you decide" hands the question to the run's lead, it is never an agent's
+answer.
+"""
+import re
+
+from . import ruling, stops, verbs
+
+NEEDS = "needs"
+CONFLICT = "conflict"
+PAUSE = "pause"
+SIGNOFF = "signoff"
+BUDGET = "budget"
+TAKEOVER = "takeover"
+KINDS = (NEEDS, CONFLICT, PAUSE, SIGNOFF, BUDGET, TAKEOVER)
+
+OVERRIDE = "override"
+REQUEST = "request"
+YOU_DECIDE = "you-decide"
+PUT_BACK = "put-back"
+CLOSE = "close"
+ANSWER = "answer"
+GO = "go"
+RAISE = "raise"
+MOVE, WAIT, STOP = "move", "wait", "stop"
+
+LABELS = {OVERRIDE: ("let the request win",
+                     "the spec line is changed by a ruling"),
+          REQUEST: ("keep the spec", "the request is narrowed by your words"),
+          YOU_DECIDE: ("the lead decides",
+                       "the run's lead picks by its recommendation, and the"
+                       " head lists it as decided for the operator"),
+          PUT_BACK: ("put the tests back",
+                     "the step runs again and puts each test back as the run"
+                     " found it"),
+          CLOSE: ("close it", "the run ends with no change: the request"
+                  " already holds"),
+          ANSWER: ("answer", "the step runs again with the answer"),
+          GO: ("carry on", "the run carries on from where it waits"),
+          RAISE: ("raise the cap", "the run carries on under the new cap"),
+          MOVE: ("move", "the step goes to the connector standing by"),
+          WAIT: ("wait", "the run waits for its own connector"),
+          STOP: ("stop", "the run stops here")}
+# the edits park's override lets a changed test stand, not a spec line
+STANDS = ("let the change stand", "each changed test stands, as the answer"
+          " names it")
+# the words each option id is composed into, for the kinds `--answer` takes
+OPENS = {OVERRIDE: "override: ", REQUEST: "request: ",
+         YOU_DECIDE: ruling.YOU_DECIDE, PUT_BACK: "put them back",
+         CLOSE: ruling.CLOSE}
+NEEDS_TEXT = (OVERRIDE, REQUEST, ANSWER)
+MAY_ANSWER = ["operator"]
+CITE = re.compile(r"""^[`'"]?([^\s:`'"]+):(\d+)(?:-\d+)?[`'"]?\s+"(.*)"\s*$""")
+
+
+def options_of(kind, ids, edits=False):
+    out = []
+    for i in ids:
+        label, effect = STANDS if (edits and i == OVERRIDE) else LABELS[i]
+        out.append({"id": i, "label": label, "effect": effect})
+    return out
+
+
+def cites_of(text):
+    """-> each CITES line of `text` as {file, line, quote}, or {text} for
+    one that is not in that form."""
+    out = []
+    for said in verbs.parse(text or "").cites:
+        m = CITE.match(said.strip())
+        out.append({"file": m.group(1), "line": int(m.group(2)),
+                    "quote": m.group(3)} if m else {"text": said})
+    return out
+
+
+def recommended_of(text, ids):
+    """-> the option id the step's RECOMMEND line opens with, None when it
+    names none of `ids`."""
+    said = (verbs.parse(text or "").recommend or "").strip().lower()
+    for i in ids:
+        word = OPENS.get(i, i).strip().rstrip(":")
+        if word and said.startswith(word):
+            return i
+    return None
+
+
+def of_stop(stopped, run, role=None, leads=False, question=None):
+    """-> the question object of a leg's stop (`manifest.json`'s `stopped`),
+    None for a stop that waits on no one. `run` is the leg's id, the
+    question's id; `role` the asking step's role; `leads` whether the flow
+    names a lead a "you decide" can hand the question to; `question` is
+    `Manifest.question`, None when the step was not parked for a ruling."""
+    stopped = stopped or {}
+    cause = stopped.get("cause")
+    step = stopped.get("step")
+    asked = stopped.get("question")
+    if isinstance(asked, dict) and asked.get("kind") == TAKEOVER:
+        ids = [MOVE, WAIT, STOP]
+        return shaped(run, TAKEOVER, role, step, stopped.get("why") or "",
+                      ids, asked.get("recommended"))
+    text = question if question is not None else (stopped.get("why") or "")
+    if cause == stops.CONFLICT:
+        ids = [OVERRIDE, REQUEST] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, CONFLICT, role, step, text, ids,
+                      recommended_of(text, ids))
+    if cause == stops.NONE_AGAIN:
+        return shaped(run, NEEDS, role, step, text, [CLOSE, OVERRIDE], None)
+    if cause == stops.PARKED and ruling.held_edits(stopped):
+        ids = [OVERRIDE, PUT_BACK] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, NEEDS, role, step, text, ids,
+                      recommended_of(text, ids), edits=True)
+    if cause == stops.PARKED and question is not None:
+        ids = [ANSWER] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, NEEDS, role, step, text, ids, None)
+    if cause in (stops.PARKED, stops.OFF_TASK):
+        return shaped(run, PAUSE, role, step, text, [GO], GO)
+    if cause == stops.BUDGET:
+        return shaped(run, BUDGET, role, step, text, [RAISE], RAISE)
+    return None
+
+
+def leader(record):
+    """-> (the role of the step a leg stopped at, whether its flow names a
+    lead), read from the flow as it is now; (None, False) for a flow that
+    will not load, which offers no "you decide"."""
+    try:
+        from agentweft.flow.spec import lead_of, off_lead, step_id
+
+        from .config import config
+
+        spec = config(record.data.get("flow"))
+        roles = dict((step_id(s), s["role"]) for s in spec.steps)
+        step = (record.data.get("stopped") or {}).get("step")
+        return roles.get(step), bool(lead_of(spec) or off_lead(spec))
+    except Exception:
+        return None, False
+
+
+def of_record(record):
+    """-> the question object a leg's manifest waits on, None for none."""
+    role, leads = leader(record)
+    return of_stop(record.data.get("stopped"), record.run, role=role,
+                   leads=leads, question=record.question)
+
+
+def shaped(run, kind, role, step, text, ids, recommended, edits=False):
+    return {"id": run, "kind": kind, "from": role or step, "step": step,
+            "text": text, "cites": cites_of(text),
+            "options": options_of(kind, ids, edits),
+            "recommended": recommended,
+            "answer": {"option": {"enum": list(ids)},
+                       "text": {"type": "string"}},
+            "may_answer": list(MAY_ANSWER)}
+
+
+def ids_of(q):
+    return list(q["answer"]["option"]["enum"])
+
+
+def compose(q, option, text=""):
+    """-> the string `--answer` takes for `option` (and `text`) on `q`,
+    byte for byte what a person types there. raises ValueError for an
+    option `q` does not offer, a text it needs and lacks, and an option
+    answered by resuming (`resume_args`), not by `--answer`."""
+    text = (text or "").strip()
+    if option not in ids_of(q):
+        raise ValueError(str(option) + " is not an answer to " + q["id"]
+                         + ": it takes " + ", ".join(ids_of(q)))
+    if option in NEEDS_TEXT and not text:
+        raise ValueError(option + " needs the text of the answer")
+    if option == ANSWER:
+        return text
+    if option in (OVERRIDE, REQUEST):
+        return OPENS[option] + text
+    if option in (YOU_DECIDE, PUT_BACK):
+        return OPENS[option] + (": " + text if text else "")
+    if option == CLOSE:
+        return OPENS[option] + ("; " + text if text else "")
+    raise ValueError(option + " is answered by carrying the run on, not by"
+                     " --answer")
+
+
+def resume_args(q, option, text="", cap=None):
+    """-> what goes after `--resume <run>` to answer `q` with `option`:
+    `--answer` and its string, nothing for a pause, the raised cap's flag
+    for a budget (`cap` is `max_calls` or `max_tokens`)."""
+    from .ending import FLAG_OF
+
+    if option not in ids_of(q):
+        compose(q, option, text)
+    if option == GO:
+        return []
+    if option == RAISE:
+        if not (text or "").strip().isdigit():
+            raise ValueError("raise needs the new cap, a whole number")
+        return [FLAG_OF[cap or "max_calls"], text.strip()]
+    if q["kind"] == TAKEOVER:
+        raise ValueError("a takeover is not answered on resume yet")
+    return ["--answer", compose(q, option, text)]
+
+
+def form(q):
+    """-> the flat form an MCP elicitation asks `q` with: one choice and
+    one text, the recommended choice first."""
+    ids = ids_of(q)
+    if q.get("recommended") in ids:
+        ids = [q["recommended"]] + [i for i in ids if i != q["recommended"]]
+    names = dict((o["id"], o["label"]) for o in q["options"])
+    return {"type": "object",
+            "properties": {
+                "option": {"type": "string", "title": "answer", "enum": ids,
+                           "enumNames": [names[i] for i in ids]},
+                "text": {"type": "string", "title": "words"}},
+            "required": ["option"]}
+
+
+def from_form(q, content):
+    """-> (option, text) read off an elicitation's answer to `form(q)`,
+    checked: raises ValueError for anything `compose` or `resume_args`
+    would refuse."""
+    if not isinstance(content, dict):
+        raise ValueError("the answer is not a form")
+    option = content.get("option")
+    text = content.get("text") or ""
+    if not isinstance(option, str) or not isinstance(text, str):
+        raise ValueError("the answer's option and text are words")
+    if option not in ids_of(q):
+        raise ValueError(str(option) + " is not an answer to " + q["id"])
+    if option in NEEDS_TEXT and not text.strip():
+        raise ValueError(option + " needs the text of the answer")
+    return option, text
