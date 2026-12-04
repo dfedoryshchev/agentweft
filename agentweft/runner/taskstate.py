@@ -82,6 +82,16 @@ def of_record(record):
     return WORKING, None
 
 
+def of_leg(state, reason, alive):
+    """-> (state, reason) of a run whose newest leg's process is `alive`
+    (None when no pid is kept to tell): a leg that died without saving its
+    stop (killed, the power, out of memory) left a run no one works on,
+    which is a fault, not work in progress."""
+    if state == WORKING and alive is False:
+        return FAILED, FAULT
+    return state, reason
+
+
 def exit_of(state, reason=None, textual=False):
     """-> the exit code of a leg that ended in `state`; `textual` for the
     text face's codes."""

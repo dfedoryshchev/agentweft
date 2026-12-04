@@ -14,7 +14,7 @@ MCP (`runner/taskstate.py`):
 | `working` | a leg is running |
 | `input_required` | the run waits for the operator: a question, a conflict, a cap, an off-task stop |
 | `completed` | it got through; `reason` is `part` (work the request named left undone), `declined` (a step refused, citing the spec) or `no_change`, or none |
-| `failed` | `reason` says why: `could_not_start`, `gate`, `route` (a provider's limit or a blocked prompt), `fault` |
+| `failed` | `reason` says why: `could_not_start`, `gate`, `route` (a provider's limit or a blocked prompt), `fault` (a crash, or a leg whose process died without saving its stop) |
 | `cancelled` | interrupted, or closed with `cancel` |
 
 one table reads them off the run's cause, and the exit code is read from the

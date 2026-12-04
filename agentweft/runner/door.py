@@ -318,6 +318,11 @@ def status(run):
     leg = leg_of(newest(run))
     found["alive"] = alive(leg.get("pid")) if leg.get("pid") else None
     found["apart"] = leg.get("apart")
+    state_, reason = taskstate.of_leg(found["status"], found["reason"],
+                                      found["alive"])
+    if (state_, reason) != (found["status"], found["reason"]):
+        found.update(status=state_, reason=reason,
+                     exit=taskstate.exit_of(state_, reason))
     return found
 
 

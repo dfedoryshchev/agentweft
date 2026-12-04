@@ -154,7 +154,9 @@ def run(fmt, main):
         else:
             found = result.refused(flow, kept.last())
     elif found["status"] == taskstate.WORKING:
-        found["status"], found["reason"] = taskstate.FAILED, taskstate.FAULT
-        found["exit"] = taskstate.exit_of(*taskstate.of_cause("exception"))
+        # the leg is this process, which is past its run: no one works on it
+        found["status"], found["reason"] = taskstate.of_leg(
+            found["status"], found["reason"], False)
+        found["exit"] = taskstate.exit_of(found["status"], found["reason"])
     emit(out, found)
     return found["exit"]
