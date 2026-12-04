@@ -974,10 +974,20 @@ def marked(run, step, out, answered=()):
     its cite. a spec line the code already breaks for a sibling path
     (`adjacent_fix`) is fixed rather than asked, and a plain `breaks` of
     that same line on the same page is the same breach on the new path,
-    fixed with it. [] for any other step. each sends the lead's questions
-    to the person."""
+    fixed with it. a `breaks` typed kept (`kept_mark`) is the lead's own
+    decision only on a page whose QUESTION cites that same line, whose
+    decision the run records; on a page that asks none, or asks about
+    another line, it is a plain `breaks`. [] for any
+    other step. each sends the lead's questions to the person."""
     if step != getattr(run, "lead", None):
         return []
+    said = [ruling.flat(q.get("question") or "")
+            for q in out.block.get("questions") or []]
+    asked = set()
+    if out.block.get("state") in (PRESENT, PARTIAL):
+        for t in said:
+            if t and not ruling.says_none(t):
+                asked |= set((f, n) for _, f, n in ruling.mark_lines(t))
     start = getattr(run, "start", None)
     ruled = [r for r in (getattr(run, "spec_line_covered", None),
                          getattr(run, "spec_line_held", None),
@@ -994,7 +1004,9 @@ def marked(run, step, out, answered=()):
         cited = ruling.mark_lines(m)
         if cited and cited <= put:
             continue
-        if adjacent_fix(run, out, m):
+        if adjacent_fix(run, out, m) or (
+                kept_mark(run, m) and cited
+                and set((f, n) for _, f, n in cited) <= asked):
             continue
         if cited and ruling.BREAKS.match(m) and not ruling.ALREADY.match(m) \
                 and set(f + ":" + str(n) for _, f, n in cited) <= fixing:
@@ -1010,6 +1022,29 @@ def marked(run, step, out, answered=()):
 
 
 UNREAD_SPEC = "read as a spec line not in a taught form: "
+
+
+def kept_mark(run, mark):
+    """whether `mark` is a plan's `spec: breaks <spec file>:<line>, kept`,
+    its recommendation leaving that line's words as they are, read so only
+    in a flow whose `spec_files:` is `additions` or `read-only`: there the
+    spec files' check holds the line unchanged to the end, and a lead's
+    entry never lets it change. in any other flow, for a file that is no
+    spec file of the run, a line the file did not have when the run
+    started, a range or any words after `kept`, it is a plain `breaks`."""
+    from agentweft.guardrails import specfiles
+
+    fm = getattr(run, "fm", None)
+    mode = fm.get("spec_files") if fm is not None else None
+    m = ruling.KEPT.match(mark or "")
+    start = getattr(run, "start", None)
+    if mode not in (specfiles.ADDITIONS, specfiles.READ_ONLY) or not m \
+            or start is None:
+        return False
+    rel, n = ruling.path_of(m.group(1)), int(m.group(2))
+    if not in_specs(rel, start):
+        return False
+    return ruling.lines_of(run.workdir, rel, n, n, start)[0] is not None
 
 
 SIBLING = "SIBLING TEST"

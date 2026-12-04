@@ -409,7 +409,17 @@ under it giving two readings of the request's words or of one spec line
 `RECOMMEND: none` (a recommendation that leaves the answer to you, such as
 `The person names a date`, counts as none). a gap two readings of which
 would change what is built and that the lead does not type as a SPLIT is
-decided and listed first. a `spec: breaks` mark parks the run with no
+decided and listed first. a mark typed kept, `spec: breaks
+<spec file>:<line>, kept` (one line of a spec file the run started with,
+nothing after `kept`), is the lead's own decision, its recommendation
+leaving the line as it is, but only in a flow whose `spec_files:` is
+`additions` or `read-only`: there the spec files' check holds that line
+unchanged to the end and a lead's entry never lets it change, and only on a
+plan whose QUESTION cites that same line, whose decision goes on record; on
+a plan that asks none or asks about another line, and in any other flow, it
+parks like a plain `spec: breaks`, as
+does `, changed`. a `spec:
+breaks` mark parks the run with no
 question too, but one in the second form, `spec: breaks <file>:<line>,
 already at <code file>:<line> "<quote>"`, whose quote is on that code line
 as the run found it (or, when it is not, on exactly one line of that code

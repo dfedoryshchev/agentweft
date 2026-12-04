@@ -819,6 +819,8 @@ ALREADY = re.compile(r"""^\s*(?:-\s*)?spec:\s*breaks\s+[`'"]?([^\s:`'",]+)"""
                      r"""([^\s:`'"]+):(\d+)[`'"]?\s+"(.*)"\s*$""", re.I)
 FIX = re.compile(r"""^\s*-\s*behaviour:\s*fix:\s*[`'"]?([^\s:`'",]+):(\d+)""",
                  re.I)
+KEPT = re.compile(r"""^\s*(?:-\s*)?spec:\s*breaks\s+[`'"]?([^\s:`'",]+)"""
+                  r""":(\d+)[`'"]?\s*,\s*kept[\s.`'"]*$""", re.I)
 
 
 def already_at(mark, workdir, start=None, now=False):
@@ -2507,7 +2509,10 @@ HANDS_BACK = (MAKE_IT + " every later QUESTION of the flow's lead in this"
               " stopped is already decided by that RECOMMEND, on record;"
               " where you now answer one of them otherwise, say so"
               " on a line of its own: `DEPARTS: <the question's first words>"
-              " - <the new answer> - <why>`.")
+              " - <the new answer> - <why>`. anything such a RECOMMEND left"
+              " for a separate ruling, or to ask later, is decided by you in"
+              " this leg, never a new question: decide each on a DEPARTS line"
+              " for the question it sat under.")
 
 
 def took(question):
