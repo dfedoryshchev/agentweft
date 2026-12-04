@@ -60,12 +60,18 @@ _writing = threading.Lock()
 _KNOWN = {}
 
 
-def on(folder=None):
+def on(folder=None, resumes=None):
     """whether events are written: asked for in the environment, or the
     leg in `folder` already has them, so a verb run from another process
-    (a cancel) keeps its stream whole."""
-    return os.environ.get(ON) == "1" or (
-        folder is not None and (Path(folder) / FILE).is_file())
+    (a cancel) keeps its stream whole, or the leg it `resumes` has them, so
+    a run started by a verb and answered from a terminal keeps one stream
+    across its legs."""
+    if os.environ.get(ON) == "1":
+        return True
+    if folder is not None and (Path(folder) / FILE).is_file():
+        return True
+    return bool(folder is not None and resumes and
+                (Path(folder).parent / str(resumes) / FILE).is_file())
 
 
 def task_by_wrong(value):
@@ -175,7 +181,7 @@ def _answer_by(answer):
 def saved(record):
     """the manifest of one leg was just written: write what it says that
     the leg's events do not yet."""
-    if not on(record.folder):
+    if not on(record.folder, record.resumes):
         return
     from . import manifest, question, ruling, taskstate
 

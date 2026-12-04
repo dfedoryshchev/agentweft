@@ -11,8 +11,10 @@ and `reason` are the task state (`taskstate`); `exit` the code the JSON
 faces exit with. `questions` are the open question objects (`question`),
 `decided_for_you` every answer the operator did not give in person: the
 lead's under "you decide", and one relayed by a client, which agentweft
-never saw. both lists are read from the run's events, and are null for a
-run that wrote none (it ran on the text face). `cost.kind` says what the
+never saw. both lists are read from the run's events, and
+`decided_for_you` is null when any leg of the run wrote none (it ran on the
+text face): a list read off part of a run would say nothing was decided in
+the legs it cannot see. `cost.kind` says what the
 dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
 calls had no price) or `nothing spent`. nothing here is written: every field
 is read from a record the run already keeps.
@@ -153,7 +155,8 @@ def of_run(run, runs=None):
                         "json": str(newest / "handoff.json")
                         if (newest / "handoff.json").is_file() else None},
             "questions": asked,
-            "decided_for_you": decided_for_you(answers) if said else None,
+            "decided_for_you": decided_for_you(answers) if all(
+                (f / events.FILE).is_file() for f in folders) else None,
             "cost": cost_of(spend),
             "tokens": {"counted": spend.get("counted"),
                        "estimated": spend.get("estimated")},
