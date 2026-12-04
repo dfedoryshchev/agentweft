@@ -135,7 +135,10 @@ written, and `rollup.py` refuses one it finds.
 `run.py` exits 0 when the run finished, was not due or a step declined with a
 cite, 1 when it could not start, 2 when it stopped, 3 when it finished with
 work the request named left undone (`done in part`, below), and 130 on an
-interrupt.
+interrupt. each is read from the run's state, one of the five MCP task
+states (`runner/taskstate.py`): `working`, `input_required` (a park, a
+conflict, a cap, an off-task stop), `completed`, `failed` (with a reason) and
+`cancelled`.
 
 what it prints is UTF-8 when piped to a file or a program, whatever the
 locale, unless `PYTHONIOENCODING` says otherwise. on a terminal a character

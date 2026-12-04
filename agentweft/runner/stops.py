@@ -115,8 +115,10 @@ OPERATOR = "the operator"
 WAS_OPERATOR = "user"
 
 EXIT_OK = 0
+EXIT_START = 1
 EXIT_STOP = 2
 EXIT_PART = 3
+EXIT_ROUTE = 4
 EXIT_INTERRUPT = 130
 
 RUNNING = "running"
@@ -160,9 +162,11 @@ def done(unproven=0, part=False):
 
 
 def exit_code(cause):
-    if checked(cause) in (DECLINED, NO_CHANGE):
-        return EXIT_OK
-    return EXIT_INTERRUPT if cause == INTERRUPT else EXIT_STOP
+    """-> the text face's exit code of a leg that stopped for `cause`, read
+    from its state (`taskstate`)."""
+    from . import taskstate
+
+    return taskstate.exit_of(*taskstate.of_cause(cause), textual=True)
 
 
 def of(error):
