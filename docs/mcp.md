@@ -81,11 +81,36 @@ a full path to a folder stops the server at its start.
 `agentweft mcp`, the `agentweft` skill tells a session how to drive a run
 (start it, wait, relay the operator's answer as given, hand back the head and
 the handoff's path), `/agentweft:run <flow> <task>` starts one in the
-session's folder, and one `PreToolUse` hook, `agentweft mcp guard`, refuses
-the session's own Write, Edit and shell tools while a run works in its folder
-(or the file they name is in one). the hook guards the session, never the
-run: with hooks off the run's gates hold as before. load it for one session
-with `claude --plugin-dir <that folder>`.
+session's folder, and one `PreToolUse` hook on every tool, `agentweft mcp
+guard`. while a run works in a folder it refuses any tool of the session but
+the ones that only read and agentweft's own: one used in that folder, one
+whose arguments name a path under it (another MCP server's write tool
+included), a shell command that names it from elsewhere. it also refuses a
+shell command that answers a run's question as the operator (`agentweft
+answer` without its own `--relayed <client>`, `agentweft mcp`, Python code
+naming agentweft) or starts an agentweft server of its own, whose dialog
+answers would be recorded as the operator's; it reads the command program
+by program, so a `--relayed` after a `;` or `&&` does not count. it fails
+closed for a tool that may write: a guard that raises or passes its own
+20 s deadline refuses it, and a second entry on the built-in tools that
+write (`Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit`, `agentweft mcp
+ready || ...`) refuses them, saying why, when `agentweft` cannot start or
+import. a tool that only reads, and agentweft's own, are never refused for
+the guard's own failure, so a session with no `agentweft` on its PATH keeps
+them. left open: another server's tool while `agentweft` cannot start, and
+a hook Claude Code kills at its 30 s timeout before the guard answers; both
+let the call through. it cannot see a shell command that
+reaches the folder without naming it (a variable, a script, a link). the
+hook guards the
+session, never the run: with hooks off the run's gates hold as before. load
+it for one session with `claude --plugin-dir <that folder>`.
+
+an answer recorded `operator:dialog` is one that came back through a
+`tasks/update` or an MRTR retry from the client the server serves. in this
+face that client is the operator's own session, so the record means the
+session's dialog, on the session's trust: a hook the session runs on
+`Elicitation` could fill it in with no person (mode A's launcher looks for
+such a hook in the user settings and marks the answers, docs/workflows.md).
 
 ## the resources
 

@@ -1,9 +1,12 @@
 """the Claude Code plugin folder and its one hook: the manifest, the server
 entry, the hook entry and the two skills are what Claude Code reads; the
 hook refuses a session's write, edit or shell tool while a run works in its
-folder, and lets it through otherwise. no process is started here."""
+folder, and lets it through otherwise. two cases start a process with no
+window: the hook's entry through the system shell, and a guard held past
+its deadline."""
 import io
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -43,14 +46,31 @@ def test_the_manifest_the_server_and_the_hook_entries():
     assert manifest["name"] == "agentweft"
     entry = json.loads(read(".mcp.json"))["mcpServers"]["agentweft"]
     assert (entry["command"], entry["args"]) == ("agentweft", ["mcp"])
-    [hook] = json.loads(read("hooks", "hooks.json"))["hooks"]["PreToolUse"]
-    tools = hook["matcher"].split("|")
-    for name in ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash",
-                 "PowerShell"):
-        assert name in tools
-    [run] = hook["hooks"]
-    assert (run["type"], run["command"], run["args"]) == (
-        "command", "agentweft", ["mcp", "guard"])
+    [run] = guard_entry()["hooks"]
+    assert (run["type"], run["command"]) == ("command", "agentweft mcp guard")
+    assert "args" not in run and run["timeout"] > guard.DEADLINE_S
+    [run] = writes_entry()["hooks"]
+    assert run["command"].startswith("agentweft mcp ready || ")
+
+
+def entries():
+    return json.loads(read("hooks", "hooks.json"))["hooks"]["PreToolUse"]
+
+
+def guard_entry():
+    [hook] = [e for e in entries() if e["matcher"] == "*"]
+    return hook
+
+
+def writes_entry():
+    [hook] = [e for e in entries() if e["matcher"] == "|".join(guard.WRITES)]
+    return hook
+
+
+def test_the_plugin_s_hooks_are_the_guard_s_two_entries_only():
+    assert sorted(e["matcher"] for e in entries()) == sorted(
+        ["*", "|".join(guard.WRITES)])
+    assert "window" not in read("hooks", "hooks.json")
 
 
 def test_the_skills_name_only_tools_the_server_lists():
@@ -153,6 +173,175 @@ def test_an_unreadable_call_is_judged_by_the_folder_the_hook_runs_in(
     assert code == guard.REFUSE
     monkeypatch.chdir(other)
     assert guard.main(stdin=io.StringIO(""), stderr=io.StringIO()) == 0
+
+
+def test_the_hook_sees_every_tool():
+    assert guard_entry()["matcher"] == "*"
+
+
+@pytest.mark.parametrize("tool,given", [
+    ("mcp__files__write_file", {"path": "{place}/a.py", "content": "x"}),
+    ("mcp__files__move", {"to": {"dest": "{place}/b.py"}}),
+    ("Frobnicate", {"anything": 1}),
+    ("Write", {"file_path": "{place}/a.py"})])
+def test_a_tool_that_may_write_into_a_held_folder_is_refused(held, tool,
+                                                             given):
+    place, other = held
+    text = json.dumps(given).replace("{place}",
+                                     str(place).replace("\\", "/"))
+    cwd = place if tool == "Frobnicate" else other
+    code, said = guarded({"tool_name": tool, "cwd": str(cwd),
+                          "tool_input": json.loads(text)})
+    assert code == guard.REFUSE, (tool, said)
+
+
+@pytest.mark.parametrize("tool", ["Read", "Grep", "Glob",
+                                  "mcp__agentweft__run_wait",
+                                  "mcp__agentweft__run_cancel"])
+def test_a_tool_that_only_reads_or_is_agentweft_s_own_runs(held, tool):
+    place, _ = held
+    code, said = guarded({"tool_name": tool, "cwd": str(place),
+                          "tool_input": {"file_path": str(place / "a.py"),
+                                         "run": "f-1"}})
+    assert (code, said) == (0, "")
+
+
+@pytest.mark.parametrize("spelt", [
+    lambda p: "echo x > " + str(p / "a.py"),
+    lambda p: "rm -rf '" + str(p).replace("\\", "/") + "/src'",
+    lambda p: "cd " + str(p).upper() + " && make"])
+def test_a_shell_command_naming_a_held_folder_from_elsewhere_is_refused(
+        held, spelt):
+    place, other = held
+    if "upper" in spelt.__code__.co_names and sys.platform != "win32":
+        pytest.skip("folder names are case-blind on Windows only")
+    code, said = guarded({"tool_name": "Bash", "cwd": str(other),
+                          "tool_input": {"command": spelt(place)}})
+    assert code == guard.REFUSE, said
+
+
+@pytest.mark.parametrize("command,refused", [
+    ("agentweft answer f-1 --option answer --text blue", True),
+    ("python -m agentweft answer f-1 --option go", True),
+    ("python run.py answer f-1 --option go", True),
+    ("agentweft mcp", True),
+    ("agentweft.exe mcp < req.json", True),
+    ("agentweft answer f-1 --option go --relayed codex", False),
+    ("agentweft status f-1", False),
+    ("echo agentweft answers questions", False),
+    ("& '\\tools\\agentweft.exe' answer f-1 --option answer --text x", True),
+    ("agentweft answer f-1 --option answer --text x; echo --relayed", True),
+    ("agentweft answer f-1 --option go && echo --relayed codex", True),
+    ("agentweft answer f-1 --option go --relayed", True),
+    ("python -c \"from agentweft.mcp import server; server.serve()\"", True),
+    ("venv\\Scripts\\python.exe -m agentweft mcp", True),
+    ("echo $(agentweft answer f-1 --option go)", True),
+    ("cmd /c \"agentweft answer f-1 --option go\"", True),
+    ("FOO=1 agentweft answer f-1 --option go", True),
+    ("agentweft answer 'f-1 --option go", True),
+    ("git log --grep agentweft", False),
+    ("python -m pytest tests/test_agentweft.py", False)])
+def test_the_session_s_shell_never_answers_as_the_operator(held, command,
+                                                           refused):
+    _, other = held
+    code, said = guarded({"tool_name": "Bash", "cwd": str(other),
+                          "tool_input": {"command": command}})
+    assert (code == guard.REFUSE) is refused, said
+
+
+def test_a_guard_that_breaks_refuses(held, monkeypatch):
+    place, other = held
+    monkeypatch.setattr(door, "working", lambda: 1 / 0)
+    code, said = guarded({"tool_name": "Edit", "cwd": str(other),
+                          "tool_input": {"file_path": str(other / "a.py")}})
+    assert code == guard.REFUSE and "could not" in said
+
+
+@pytest.mark.parametrize("tool,refused", [
+    ("Edit", True), ("Frobnicate", True), ("Read", False),
+    ("mcp__agentweft__run_start", False)])
+def test_a_guard_whose_import_fails_refuses_only_what_may_write(
+        held, monkeypatch, tool, refused):
+    import agentweft.runner
+
+    _, other = held
+    monkeypatch.delattr(agentweft.runner, "door")
+    monkeypatch.setitem(sys.modules, "agentweft.runner.door", None)
+    code, said = guarded({"tool_name": tool, "cwd": str(other),
+                          "tool_input": {"file_path": str(other / "a.py")}})
+    assert (code == guard.REFUSE) is refused, said
+    assert not refused or "could not" in said
+
+
+def child(code, stdin=b"{}"):
+    import subprocess
+
+    from test_door import REPO
+
+    return subprocess.run(
+        code, input=stdin, capture_output=True, timeout=60, shell=True,
+        env=dict(os.environ, PYTHONPATH=str(REPO)),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def matched(matcher, tool):
+    assert re.fullmatch(r"\*|[A-Za-z_|]+", matcher), matcher
+    return matcher == "*" or tool in matcher.split("|")
+
+
+@pytest.mark.parametrize("tool,refused", [
+    ("Read", False), ("Grep", False), ("mcp__agentweft__run_start", False),
+    ("mcp__agentweft__run_wait", False), ("Write", True), ("Edit", True),
+    ("Bash", True), ("PowerShell", True)])
+def test_with_no_agentweft_to_start_only_a_tool_that_may_write_is_refused(
+        tool, refused):
+    """a session started with --plugin-dir where no `agentweft` is on the
+    PATH: the entries matching the tool run as Claude Code runs them, through
+    the shell, and only a tool that may write is refused, saying why."""
+    codes, said = [], b""
+    call = json.dumps({"tool_name": tool, "cwd": os.getcwd(),
+                       "tool_input": {}}).encode()
+    for entry in entries():
+        if not matched(entry["matcher"], tool):
+            continue
+        command = entry["hooks"][0]["command"]
+        r = child(command.replace("agentweft ", "agentweft-not-here ", 1),
+                  stdin=call)
+        codes.append(r.returncode)
+        said += r.stderr
+    assert (guard.REFUSE in codes) is refused, (codes, said)
+    if refused:
+        assert b"guard" in said and b"agentweft" in said
+
+
+def test_with_agentweft_to_start_the_write_entry_lets_the_guard_judge(
+        tmp_path):
+    import shlex
+    import subprocess
+
+    command = writes_entry()["hooks"][0]["command"]
+    here = subprocess.list2cmdline([sys.executable]) if os.name == "nt" \
+        else shlex.quote(sys.executable)
+    r = child(command.replace("agentweft ", here + " -m agentweft ", 1),
+              stdin=json.dumps({"tool_name": "Write", "cwd": str(tmp_path),
+                                "tool_input": {}}).encode())
+    assert r.returncode == 0, r.stderr
+
+
+def test_a_guard_past_its_deadline_refuses():
+    r = child(subprocess_line(
+        "import time; from agentweft.mcp import guard;"
+        " guard.judged = lambda call: time.sleep(30) or '';"
+        " raise SystemExit(guard.main(secs=0.5))"))
+    assert r.returncode == guard.REFUSE
+    assert b"did not finish in time" in r.stderr
+
+
+def subprocess_line(code):
+    import subprocess
+
+    return subprocess.list2cmdline([sys.executable, "-c", code]) \
+        if os.name == "nt" else sys.executable + " -c " + json.dumps(code)
 
 
 def test_a_second_run_start_in_a_folder_a_leg_holds_is_refused(held,

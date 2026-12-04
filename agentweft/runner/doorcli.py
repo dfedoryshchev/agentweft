@@ -175,15 +175,21 @@ def cmd_report():
 
 
 def cmd_mcp():
-    """`mcp`: the MCP server on stdio; `mcp guard`: the plugin's hook."""
+    """`mcp`: the MCP server on stdio; `mcp guard`: the plugin's hook;
+    `mcp ready`: exits 0 once the guard could judge a call here."""
     rest = sys.argv[2:]
     if rest == ["guard"]:
         from agentweft.mcp import guard
 
         return guard.main()
+    if rest == ["ready"]:
+        from agentweft.mcp import guard
+
+        return guard.ready()
     if rest:
         print("usage: agentweft mcp          the MCP server, on stdio")
         print("       agentweft mcp guard    the Claude Code plugin's hook")
+        print("       agentweft mcp ready    exits 0 when the guard can run")
         return 1
     from agentweft.mcp import server
 
