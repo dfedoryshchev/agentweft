@@ -231,6 +231,18 @@ def begin(unrecorded):
         print(pick_up + " is not waiting for a ruling, so --answer has nothing"
               " to answer")
         return 1
+    if found and ended.get("cause") == stops.NONE_AGAIN and \
+            ruling.handed_back(answer):
+        print(pick_up + " stopped when " + str(ended.get("step")) + " said"
+              " none again, and only the close option or an override settles"
+              " that: " + ruling.YOU_DECIDE + " would hand the lead the same"
+              " question, so it decides nothing and the run stays parked.")
+        print("")
+        print("answer it with")
+        print("\n".join(answers_to(
+            ended, resume_command(flow, pick_up, found.data.get("caps")),
+            leads)))
+        return stops.EXIT_STOP
     # only a conflict's answer is read for override: or request:, since a free
     # answer to any other question may well start with "request:" and mean
     # nothing by it; a free answer is read for a hand-back alone

@@ -222,6 +222,34 @@ def test_after_none_again_a_lead_flow_offers_no_hand_back():
         ' rule>"']
 
 
+@pytest.mark.parametrize("handed", ["you decide", "You decide: build it"])
+def test_after_none_again_a_typed_hand_back_in_a_lead_flow_is_refused(
+        tmp_path, monkeypatch, capsys, handed):
+    """the lines no longer offer a hand-back after none again, and one typed
+    anyway would hand the lead the same no-red question: refused, the run
+    stays parked on it, the close and override answers named."""
+    from agentweft.runner import begin
+
+    _, _, folder = none_again(tmp_path, monkeypatch, BUILD)
+    monkeypatch.setattr(begin, "off_lead", lambda fm: "architect.md")
+    capsys.readouterr()
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [handoff(NOTHING)]}),
+                        lambda s, n: None, "--resume", folder.name,
+                        "--answer", handed)
+    assert asked == [], asked
+    assert code == stops.EXIT_STOP
+    said = capsys.readouterr().out
+    assert "close" in said.split(NL)[0] and "override" in said.split(NL)[0], \
+        said
+    told = said[said.index("answer it with"):].split(NL)[1:]
+    told = [line for line in told if line.strip()]
+    assert told[0].endswith('--answer "' + ruling.CLOSE + '"'), told
+    assert told[1].endswith('--answer "override: <the new rule>"'), told
+    assert len(told) == 2, told
+    assert folders(tmp_path)[-1] == folder
+
+
 @pytest.mark.parametrize("answer", [
     ruling.CLOSE, ruling.CLOSE + ", calc.py:2 already adds"])
 def test_the_operator_s_close_option_ends_the_run_with_no_change(

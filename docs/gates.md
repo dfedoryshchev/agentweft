@@ -624,7 +624,9 @@ each gate keeps its own demand over the one reading:
   `override:` and the step says none again, the run stops instead: cause
   `none after the answer`, outcome `stopped: nothing to change after the
   answer`, exit 2, the head saying the operator's answer and the step's
-  `FAILS:` / `TEST:` words first. nothing is asked a second time. a plan's ASSUMED
+  `FAILS:` / `TEST:` words first. nothing is asked a second time, and a
+  `you decide` typed then is refused with the close and override answers
+  named, since it would hand the lead the same question. a plan's ASSUMED
   item that answered the question on the line it cites is no such
   decision: the match reads the cite, never whether the item says the
   request already holds. with none of those,
