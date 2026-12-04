@@ -166,6 +166,9 @@ def cmd_help():
   python run.py answer <run> --option <id> [--text "..."]   answer it
   python run.py cancel|resume <run>   close it, or start its next leg
   python run.py report <run> --json   handoff.json
+  agentweft chat [--place <dir>] [--model <id>] [--dry-run]   the lead's
+                                  window: Claude Code as agentweft's lead
+                                  (docs/workflows.md)
   python run.py bench <set> [--k <n>] [--live]   score a flow on tasks
   python run.py bench --compare [--base <sha>]   this commit's scores
                                   against an earlier one's
