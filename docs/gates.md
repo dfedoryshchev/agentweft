@@ -134,7 +134,14 @@ a file, never off the question's words:
   test question, naming the test whose code holds a cited line, and an
   `override:` answer naming that test lets the change to it stand at the
   test-edits check, so a recommendation never designs around a start test
-  unasked.
+  unasked. beside it the same hold is read by its effect, observed only:
+  when every test it names is green (the flow's own test command, one run
+  over every id it names, kept for that tree so a hold read again on it runs
+  nothing) and unchanged on the tree as the asking step left it, the head lists
+  it under `would go to the lead, read by its effect, observed only (the
+  outcome is not changed for it):` and the question is still held; a test
+  changed or red there, a module named whole, or a tree that cannot be read
+  writes nothing.
 - a `SPLIT:` line under the question: `the request "<its words>" reads as
   <one>, or as <the other>`, or the same with `TASK.md:<line> "<the
   line>"`, a colon after either `as` read the same. any such line parks,

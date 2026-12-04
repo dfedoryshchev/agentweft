@@ -1606,14 +1606,51 @@ def green_now(run, test, timeout=120):
     """-> "" when `test` runs on the code as the run leaves it and passes,
     by every value of a parametrized one, else why not: it could not run,
     no result of it is there, or one did not pass."""
-    from agentweft.guardrails import redorder, starttests
+    return greens_now(run, [test], timeout)[test]
+
+
+def greens_now(run, tests, timeout=120):
+    """-> {test: `green_now`'s answer} for every one of `tests`, from ONE
+    run of the flow's test command over every id that can run alone, kept
+    on the run for the tree it read (`snapshot.fingerprint` of the place):
+    the same ids asked again on the same tree run nothing."""
+    from agentweft.guardrails import redorder, snapshot, starttests
+
+    from . import state
 
     fm = getattr(run, "fm", None)
     cmd = redorder.test_command(fm) if fm is not None else None
-    if ".py::" not in test or not cmd:
-        return test + " could not be run alone"
-    found, why = starttests.run_tests(starttests.base_of(cmd), [test],
-                                      run.workdir, timeout)
+    out = {}
+    alone = []
+    for test in tests:
+        if ".py::" not in test or not cmd:
+            out[test] = test + " could not be run alone"
+        elif test not in alone:
+            alone.append(test)
+    if not alone:
+        return out
+    try:
+        tree = snapshot.fingerprint(run.workdir, own=state.RUNS)
+    except (OSError, ValueError):
+        tree = None
+    kept = getattr(run, "greens", None)
+    if tree is None or not isinstance(kept, dict) or kept.get("tree") != tree:
+        kept = {"tree": tree, "said": {}}
+        try:
+            run.greens = kept
+        except AttributeError:
+            pass
+    todo = [t for t in alone if t not in kept["said"]]
+    if todo:
+        found, why = starttests.run_tests(starttests.base_of(cmd), todo,
+                                          run.workdir, timeout)
+        for test in todo:
+            kept["said"][test] = _green_of(found, why, test)
+    out.update((t, kept["said"][t]) for t in alone)
+    return out
+
+
+def _green_of(found, why, test):
     if found is None:
         return (test + " could not be run on the code as the run leaves it: "
                 + why)
@@ -2386,6 +2423,7 @@ def risk_of(run, step, asked, cites, rec, size, texts, split, who="",
         files = []
     if files:
         named = ids or files
+        effect_seen(run, step, ids, files)
         return "\n".join(
             [asked, "CITES:"]
             + ["- " + t + " - a test the run started with" for t in named]
@@ -2403,6 +2441,67 @@ def risk_of(run, step, asked, cites, rec, size, texts, split, who="",
         said.insert(1, split_line(run, split))
         return "\n".join(said), None
     return "", None
+
+
+def by_effect(run, ids, files):
+    """-> [(a named start test or file, why it holds by its effect)]: it is
+    changed on the tree as the asking step left it (`testedits.changes`, a
+    change of its file's shared code included), red there (`greens_now`, one
+    run of the run's own test command over every named id, kept for the
+    tree), a file named whole (not run alone), or the tree
+    could not be read. [] means every named test is green and unchanged,
+    which by its effect is the lead's."""
+    from agentweft.guardrails import testedits
+
+    if getattr(run, "start", None) is None:
+        return [(n, "no start snapshot to read it against")
+                for n in (ids or files)]
+    try:
+        found = testedits.changes(run.start) or []
+    except (OSError, ValueError) as e:
+        return [(n, "the tests could not be read: " + type(e).__name__)
+                for n in (ids or files)]
+    changed = {}
+    for edit in found:
+        for test, how in edit.items:
+            changed[test.replace("\\", "/")] = how
+    out = []
+    run_alone = []
+    for name in ids or files:
+        flat = name.replace("\\", "/")
+        how = changed.get(flat) or changed.get(flat.split("::")[0])
+        if how:
+            out.append((name, "changed (" + how + ")"))
+        elif "::" not in flat:
+            out.append((name, "a file named whole, not run alone"))
+        else:
+            run_alone.append(name)
+    said = greens_now(run, run_alone) if run_alone else {}
+    out.extend((name, said[name]) for name in run_alone if said.get(name))
+    named = list(ids or files)
+    return sorted(out, key=lambda o: named.index(o[0]))
+
+
+def effect_seen(run, step, ids, files):
+    """keep, once, the observed line for a start-test hold that its effect
+    would give the lead (`by_effect` empty), on `run.held_seen` and
+    `run.sibling_seen` under `front.BY_EFFECT`; the hold is not changed."""
+    from . import front
+
+    if by_effect(run, ids, files):
+        return
+    line = front.Observed(step + "'s question names " + ", ".join(
+        ids or files) + ", each green and unchanged on the tree as " + step
+        + " left it", front.BY_EFFECT)
+    for name in ("held_seen", "sibling_seen"):
+        kept = getattr(run, name, None)
+        if kept is None:
+            kept = []
+            setattr(run, name, kept)
+        if line in kept:
+            return
+        kept.append(line)
+    print(front.BY_EFFECT + " " + line)
 
 
 def split_line(run, split):
