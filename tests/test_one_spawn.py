@@ -44,10 +44,15 @@ def notes(tmp_path):
     path = tmp_path / "notes.txt"
     path.write_text("", encoding="utf-8")
     yield path
-    left = workers_of(path)
-    for pid in left:
-        leg_stub.put_down(pid)
-    assert gone_within(left, 10)
+    kept = leg_stub.Kept()
+    for pid, when in leg_stub.noted(path.read_text(encoding="utf-8"),
+                                    word="worker"):
+        kept.see(pid, when)
+        kept.put_down(pid)
+    end = time.monotonic() + 10
+    while time.monotonic() < end and kept.live():
+        time.sleep(0.05)
+    assert kept.live() == []
 
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)

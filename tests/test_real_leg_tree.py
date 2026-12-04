@@ -42,11 +42,8 @@ class RealLeg(object):
         flows = tmp_path / "flows" / "f"
         flows.mkdir(parents=True)
         self.notes = tmp_path / "gate-pids.txt"
-        gate = NL.join([
-            "import os, time",
-            "with open(" + repr(str(self.notes)) + ", 'a') as f:",
-            "    f.write(str(os.getpid()) + chr(10))",
-            "time.sleep(120)"])
+        self.kept = leg_stub.Kept()
+        gate = leg_stub.noting_gate(self.notes)
         (flows / "a.md").write_text("you are a." + NL, encoding="utf-8")
         (flows / "flow.yaml").write_text(NL.join([
             "name: f", "steps:", "  - role: a", "    prompt: a.md",
@@ -83,11 +80,11 @@ class RealLeg(object):
             return ""
 
     def gates(self):
-        try:
-            raw = self.notes.read_text(encoding="utf-8")
-        except OSError:
-            return []
-        return [int(p) for p in raw.split() if p.isdigit()]
+        out = []
+        for pid, when in leg_stub.noted_in(self.notes, "gate"):
+            self.kept.see(pid, when)
+            out.append(pid)
+        return out
 
     def wait_for_gate(self, secs=60):
         end = time.monotonic() + secs
@@ -106,12 +103,11 @@ class RealLeg(object):
             self.proc.wait(10)
         self.held.close()
         for pid in self.gates():
-            leg_stub.put_down(pid)
+            self.kept.put_down(pid)
         end = time.monotonic() + 10
-        while time.monotonic() < end and [
-                p for p in self.gates() if leg_stub.up(p)]:
+        while time.monotonic() < end and self.kept.live(self.gates()):
             time.sleep(0.05)
-        assert not [p for p in self.gates() if leg_stub.up(p)]
+        assert not self.kept.live(self.gates())
 
 
 @pytest.fixture

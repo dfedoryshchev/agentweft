@@ -12,22 +12,68 @@ from pathlib import Path
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 SLEEPER = "import time; time.sleep(120)"
+# code that names `born(pid)`: the start time a noted pid is written with
+BORN = ("import sys\n"
+        "sys.path.insert(0, %r)\n"
+        "try:\n"
+        "    from agentweft.runner.tree import born\n"
+        "except Exception:\n"
+        "    born = lambda pid: None\n"
+        % str(Path(__file__).resolve().parents[1]))
 
 
 def note(notes, what, pid):
+    from agentweft.runner import tree
+
+    when = tree.born(pid) if pid > 0 else None
     with open(notes, "a", encoding="utf-8") as f:
-        f.write(what + " " + str(pid) + "\n")
+        f.write(what + " " + str(pid) + (" " + when if when else "") + "\n")
         f.flush()
+
+
+def noted(text, words=("leg", "orphan", "worker"), word=None):
+    """-> [(pid, born or None)] of the `name pid [born]` lines in `text`
+    whose name is one of `words` (any name when None; `word` alone when
+    given)."""
+    out = []
+    for line in text.split("\n"):
+        parts = line.split(None, 2)
+        if len(parts) >= 2 and parts[1].isdigit() and int(parts[1]) > 0 \
+                and (words is None or parts[0] in words) \
+                and (word is None or parts[0] == word):
+            out.append((int(parts[1]),
+                        parts[2].strip() if len(parts) == 3 else None))
+    return out
+
+
+def noted_in(path, word=None):
+    """-> noted() of the file at `path`, any name, [] when it cannot be
+    read."""
+    try:
+        return noted(Path(path).read_text(encoding="utf-8"), words=None,
+                     word=word)
+    except OSError:
+        return []
+
+
+def noting_gate(notes):
+    """-> the code of a gate command that notes `gate <pid> <born>` in
+    `notes` and sleeps."""
+    return (BORN + "import os, time\n"
+            "open(%r, 'a').write('gate %%d %%s\\n'"
+            " %% (os.getpid(), born(os.getpid()) or ''))\n"
+            "time.sleep(120)\n" % str(notes))
 
 
 def spawner(notes, sleepers):
     """-> argv of a python that starts `sleepers` sleeping children, notes
     them, and then sleeps itself."""
-    code = ("import subprocess, sys, time\n"
+    code = (BORN + "import subprocess, time\n"
             "for i in range(%d):\n"
             "    p = subprocess.Popen([sys.executable, '-c', %r],"
             " creationflags=%d)\n"
-            "    open(%r, 'a').write('worker ' + str(p.pid) + '\\n')\n"
+            "    open(%r, 'a').write('worker %%d %%s\\n'"
+            " %% (p.pid, born(p.pid) or ''))\n"
             "time.sleep(120)\n" % (sleepers, SLEEPER, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
 
@@ -41,10 +87,11 @@ def orphaner(notes):
              " if sys.platform == 'win32' else 0\n"
              "open(%r, 'a').write('window ' + str(w) + '\\n')\n"
              "time.sleep(120)\n" % notes)
-    code = ("import subprocess, sys\n"
+    code = (BORN + "import subprocess\n"
             "p = subprocess.Popen([sys.executable, '-c', %r],"
             " creationflags=%d)\n"
-            "open(%r, 'a').write('orphan ' + str(p.pid) + '\\n')\n"
+            "open(%r, 'a').write('orphan %%d %%s\\n'"
+            " %% (p.pid, born(p.pid) or ''))\n"
             % (grand, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
 
@@ -139,15 +186,17 @@ def worker_with_orphan(notes):
     """-> argv of a python that starts a child which starts a sleeping
     grandchild and exits, so the grandchild is an orphan, then notes itself
     and sleeps, as a gate's command can."""
-    child = ("import subprocess, sys\n"
+    child = (BORN + "import subprocess\n"
              "p = subprocess.Popen([sys.executable, '-c', %r],"
              " creationflags=%d)\n"
-             "open(%r, 'a').write('orphan ' + str(p.pid) + '\\n')\n"
+             "open(%r, 'a').write('orphan %%d %%s\\n'"
+             " %% (p.pid, born(p.pid) or ''))\n"
              % (SLEEPER, NO_WINDOW, notes))
-    code = ("import os, subprocess, sys, time\n"
+    code = (BORN + "import os, subprocess, time\n"
             "subprocess.run([sys.executable, '-c', %r], creationflags=%d,"
             " timeout=30)\n"
-            "open(%r, 'a').write('worker ' + str(os.getpid()) + '\\n')\n"
+            "open(%r, 'a').write('worker %%d %%s\\n'"
+            " %% (os.getpid(), born(os.getpid()) or ''))\n"
             "time.sleep(120)\n" % (child, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
 
@@ -256,6 +305,50 @@ def put_down(pid):
         pass
 
 
+class Kept(object):
+    """the processes a test saw, each by pid and the start time it was
+    noted with or first read at; one is killed or counted only while that
+    pid still runs the process born then. under parallel workers a pid freed
+    by a process of ours can be taken by another worker's leg or anything on
+    the machine."""
+
+    def __init__(self):
+        self.born = {}
+
+    def see(self, pid, when=None):
+        from agentweft.runner import tree
+
+        if not isinstance(pid, int) or pid <= 0:
+            return
+        if self.born.get(pid) is None:
+            self.born[pid] = when or (None if pid in self.born
+                                      else tree.born(pid))
+
+    def ours(self, pid):
+        from agentweft.runner import tree
+
+        when = self.born.get(pid)
+        return bool(when) and tree.alive(pid, when) is True and up(pid)
+
+    def live(self, pids=None):
+        return [p for p in (list(self.born) if pids is None else pids)
+                if self.ours(p)]
+
+    def put_down(self, pid):
+        if self.ours(pid):
+            put_down(pid)
+
+    def gone(self, pids=None, secs=15):
+        """whether none of `pids` (every one kept when None) runs the
+        process kept for it, waited for up to `secs`."""
+        end = time.monotonic() + secs
+        while self.live(pids):
+            if time.monotonic() >= end:
+                return False
+            time.sleep(0.05)
+        return True
+
+
 class Leg(object):
     """one stand-in leg started for a test, with what it noted and a poller
     that fails the test if the leg's tree ever reads empty, or its end proof
@@ -285,17 +378,17 @@ class Leg(object):
              str(self.notes)], env=e, stdin=subprocess.DEVNULL,
             stdout=self.out, stderr=subprocess.STDOUT, cwd=str(tmp_path),
             **kw)
+        self.kept = Kept()
+        self.kept.see(self.proc.pid)
         self.poller = threading.Thread(target=self.poll, daemon=True)
         self.poller.start()
 
     def pids(self, word=None):
         out = []
-        for line in self.notes.read_text(encoding="utf-8").split("\n"):
-            parts = line.split()
-            if len(parts) == 2 and parts[1].isdigit() and int(parts[1]) > 0 \
-                    and parts[0] in ("leg", "orphan", "worker") \
-                    and (word is None or parts[0] == word):
-                out.append(int(parts[1]))
+        for pid, when in noted(self.notes.read_text(encoding="utf-8"),
+                               word=word):
+            self.kept.see(pid, when)
+            out.append(pid)
         return out
 
     def saw(self, word):
@@ -330,9 +423,10 @@ class Leg(object):
             proof = tree.proved(self.leg)
             leg = self.pids("leg")
             if empty is True:
-                live = [p for p in self.pids() if up(p)]
+                live = self.kept.live(self.pids())
             elif proof is not None:
-                live = [p for p in self.pids() if p not in leg and up(p)]
+                live = self.kept.live([p for p in self.pids()
+                                       if p not in leg])
             else:
                 live = []
             if live:
@@ -342,7 +436,7 @@ class Leg(object):
     def all_gone(self, secs=10):
         end = time.monotonic() + secs
         while time.monotonic() < end:
-            if not [p for p in self.pids() if up(p)]:
+            if not self.kept.live(self.pids()):
                 return True
             time.sleep(0.05)
         return False
@@ -354,18 +448,20 @@ class Leg(object):
         from agentweft.runner import tree
 
         said = tree.registered(self.leg) or {}
-        tree.kill(self.leg)
         reaper = [said["reaper"]] if isinstance(said.get("reaper"), int) \
             else []
-        for pid in self.pids() + [self.proc.pid] + reaper:
-            if up(pid):
-                put_down(pid)
+        for pid in reaper:
+            self.kept.see(pid)
+        pids = self.pids()
+        tree.kill(self.leg)
+        for pid in pids + [self.proc.pid] + reaper:
+            self.kept.put_down(pid)
         try:
             self.proc.wait(10)
         except subprocess.TimeoutExpired:
             pass
         self.out.close()
-        left = [p for p in self.pids() if up(p)]
+        left = self.kept.live(self.pids())
         assert left == [], "left running: " + str(left)
 
 

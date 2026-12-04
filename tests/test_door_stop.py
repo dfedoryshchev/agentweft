@@ -50,13 +50,15 @@ BOOT = NL.join([
     ""])
 # the gate's command: it starts a child that starts a sleeping grandchild
 # and exits, so the grandchild is an orphan, then sleeps itself
-GATE = NL.join([
+GATE = leg_stub.BORN + NL.join([
     "import os, subprocess, sys, time",
     "notes = sys.argv[1]",
     "flags = 0x08000000 if sys.platform == 'win32' else 0",
     "def note(what, pid):",
+    "    when = born(pid) if pid > 0 else None",
     "    with open(notes, 'a') as f:",
-    "        f.write(what + ' ' + str(pid) + chr(10))",
+    "        f.write(what + ' ' + str(pid) + (' ' + when if when else '')",
+    "                + chr(10))",
     "if len(sys.argv) > 2:",
     "    p = subprocess.Popen([sys.executable, '-c',",
     "                          'import time; time.sleep(120)'],",
@@ -80,46 +82,45 @@ class Watched(object):
         self.notes = notes
         self.runs = []
         self.lies = []
-        self.seen = set()
+        self.kept = leg_stub.Kept()
         self.watching = True
         self.poller = threading.Thread(target=self.poll, daemon=True)
         self.poller.start()
 
     def noted(self, word=None):
         try:
-            lines = self.notes.read_text(encoding="utf-8").split(NL)
+            text = self.notes.read_text(encoding="utf-8")
         except OSError:
             return []
-        return [int(p[1]) for p in (x.split() for x in lines)
-                if len(p) == 2 and p[1].isdigit() and int(p[1]) > 0
-                and (word is None or p[0] == word)]
+        out = []
+        for pid, when in leg_stub.noted(text, words=None, word=word):
+            self.kept.see(pid, when)
+            out.append(pid)
+        return out
 
     def legs(self):
-        out = set()
         folder = tree.folder()
         if not folder.is_dir():
-            return out
+            return
         for path in folder.glob("*.json"):
             if path.name.endswith(".tree.json"):
                 said = tree.registered(path.name[:-len(".tree.json")])
                 if said is not None:
-                    out.add(said["pid"])
+                    self.kept.see(said["pid"], said.get("born"))
             else:
-                pid = door.leg_of(Path(runs_state.RUNS)
-                                  / path.name[:-len(".json")]).get("pid")
-                if isinstance(pid, int) and pid > 0:
-                    out.add(pid)
-        return out
+                said = door.leg_of(Path(runs_state.RUNS)
+                                   / path.name[:-len(".json")])
+                self.kept.see(said.get("pid"), said.get("born"))
 
     def poll(self):
         while self.watching:
-            self.seen.update(self.noted())
-            self.seen.update(self.legs())
+            self.noted()
+            self.legs()
             for run in list(self.runs):
                 found = door.looked(run)
                 if found is not None and \
                         found["status"] == taskstate.CANCELLED:
-                    live = [p for p in self.seen if leg_stub.up(p)]
+                    live = self.kept.live()
                     if live:
                         self.lies.append((run, live))
             time.sleep(0.05)
@@ -144,16 +145,14 @@ class Watched(object):
         if folder.is_dir():
             for path in folder.glob("*.tree.json"):
                 tree.kill(path.name[:-len(".tree.json")])
-        self.seen.update(self.noted())
-        self.seen.update(self.legs())
-        for pid in self.seen:
-            if leg_stub.up(pid):
-                leg_stub.put_down(pid)
+        self.noted()
+        self.legs()
+        for pid in list(self.kept.born):
+            self.kept.put_down(pid)
         end = time.monotonic() + 10
-        while time.monotonic() < end and [p for p in self.seen
-                                          if leg_stub.up(p)]:
+        while time.monotonic() < end and self.kept.live():
             time.sleep(0.05)
-        assert [p for p in self.seen if leg_stub.up(p)] == []
+        assert self.kept.live() == []
 
 
 @pytest.fixture
@@ -223,6 +222,8 @@ def test_an_answer_leg_held_before_it_begins_is_gone_before_the_run_is_cancelled
     hold = tmp_path / "hold"
     monkeypatch.setenv("LEG_HOLD", str(hold))
     then = door.answer(run, "answer", "blue", detached=True)
+    watched.legs()
+    watched.kept.see(then["pid"])
     end = time.monotonic() + 30
     while not Path(str(hold) + ".seen").exists():
         assert time.monotonic() < end
@@ -243,7 +244,7 @@ def test_an_answer_leg_held_before_it_begins_is_gone_before_the_run_is_cancelled
     canceller.join(30)
     assert out["found"]["status"] == taskstate.CANCELLED
     assert not (Path(runs_state.RUNS) / then["leg"]).exists()
-    assert not leg_stub.up(then["pid"])
+    assert watched.kept.gone([then["pid"]])
     with pytest.raises(ValueError):
         door.answer(run, "answer", "blue")
     with pytest.raises(ValueError):
@@ -318,6 +319,8 @@ def test_a_dead_leg_s_run_resumed_is_cancelled_with_both_legs_gone(
     tmp_path, watched = stop_legs
     run = started_then_killed(tmp_path, monkeypatch, watched)
     then = door.resume(run, detached=True)
+    watched.legs()
+    watched.kept.see(then["pid"])
     end = time.monotonic() + 60
     while readies(watched) < 2:
         assert time.monotonic() < end, door.status(run)
@@ -327,7 +330,9 @@ def test_a_dead_leg_s_run_resumed_is_cancelled_with_both_legs_gone(
                                                  OWNS_BY), found
     assert found["leg"] == then["leg"]
     assert not [p for p in watched.noted() if leg_stub.up(p)]
-    assert not leg_stub.up(then["pid"])
+    assert tree.ended(then["leg"]) is not None
+    # the end is the leg's last write, a moment before its process exits
+    assert watched.kept.gone([then["pid"]])
     assert watched.lies == []
 
 
@@ -379,7 +384,7 @@ def test_a_leg_whose_registration_is_gone_is_never_called_cancelled(
     leg = start(env={"LEG_DEAF": "1", "AGENTWEFT_ASKED_WAIT": "1"})
     leg.wait_for_gate()
     run = test_real_leg_tree.RUN
-    watched.seen.update(watched.legs())
+    watched.legs()
     tree.registration(run).unlink()
     with pytest.raises(door.StillRuns, match="still runs"):
         door.cancel(run)

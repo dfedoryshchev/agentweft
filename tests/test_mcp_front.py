@@ -334,11 +334,10 @@ def gated(tmp_path):
     pid, allowed beside f and g; -> the notes file."""
     from test_door_stop import BOOT as STOP_BOOT
 
+    import leg_stub
+
     notes = tmp_path / "gate-pids.txt"
-    gate = NL.join(["import os, time",
-                    "with open(" + repr(str(notes)) + ", 'a') as f:",
-                    "    f.write(str(os.getpid()) + chr(10))",
-                    "time.sleep(120)"])
+    gate = leg_stub.noting_gate(notes)
     d = tmp_path / "flows" / "h"
     d.mkdir(parents=True)
     (d / "a.md").write_text("you are a. {TASK}" + NL, encoding="utf-8")
@@ -355,10 +354,9 @@ def gated(tmp_path):
 
 
 def gate_pids(notes):
-    try:
-        return [int(p) for p in notes.read_text(encoding="utf-8").split()]
-    except OSError:
-        return []
+    import leg_stub
+
+    return [pid for pid, _ in leg_stub.noted_in(notes, "gate")]
 
 
 def put_down(run, notes):
@@ -366,16 +364,18 @@ def put_down(run, notes):
 
     import leg_stub
 
+    kept = leg_stub.Kept()
     said = tree.registered(run) or {}
+    kept.see(said.get("pid"), said.get("born"))
+    for pid, when in leg_stub.noted_in(notes, "gate"):
+        kept.see(pid, when)
     tree.kill(run)
-    pids = gate_pids(notes) + ([said["pid"]] if said.get("pid") else [])
-    for pid in pids:
-        if leg_stub.up(pid):
-            leg_stub.put_down(pid)
+    for pid in list(kept.born):
+        kept.put_down(pid)
     end = time.monotonic() + 10
-    while time.monotonic() < end and [p for p in pids if leg_stub.up(p)]:
+    while time.monotonic() < end and kept.live():
         time.sleep(0.05)
-    assert [p for p in pids if leg_stub.up(p)] == []
+    assert kept.live() == []
 
 
 def started_gate(c, tmp_path, notes):
