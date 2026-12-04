@@ -158,6 +158,8 @@ FLOW_ONLY = (
          "host, or the hosts named. a phase has no word for the network."),
     Pair("flow.schedule", "", "when it runs unasked. nothing runs a phase at all."),
     Pair("flow.timeout", "", "how long one call gets before it is a failure."),
+    Pair("flow.retro_timeout", "", "how long the retro's call gets, never past the"
+         " step timeout."),
     Pair("flow.retries", "", "how many tries one call gets before it is given up on."),
     Pair("flow.workers", "", "the default width, which a step may override."),
     Pair("flow.max_calls", "", "the ceiling on calls. a phase has no ceiling."),

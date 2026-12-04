@@ -279,6 +279,8 @@ def go(leg):
                         record.data["outcome"], folder, stopped,
                         state.RUNS / pick_up if pick_up else None)
             record.data[chain.FIELD] = trail.head()
+            record.data["runner"]["wall_with_retro"] = round(
+                time.monotonic() - lap.began, 1)
             record.save(run.budget)
             if len(trail.closed) > went:
                 looked = run.retro_seen

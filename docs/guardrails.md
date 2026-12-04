@@ -368,7 +368,11 @@ so the three add up to the wall; then the runner's seconds by phase
 asks, checks, after, finish, stop, handoff), each the time the runner spent
 in it less the model's and the gates' time inside it, so the phases add up
 to the runner's figure. the run's `manifest.json` keeps the same under
-`runner`: `{"wall", "steps", "gates", "phases": {phase: seconds}}`.
+`runner`: `{"wall", "steps", "gates", "phases": {phase: seconds}}`. the
+retro runs after the handoff is written, so on a flow with a retro the
+record adds `wall_with_retro`, the seconds up to the retro's end. the retro
+gets the step timeout; a flow's `retro_timeout` lowers it, never past the
+step timeout.
 
 ## the promises
 

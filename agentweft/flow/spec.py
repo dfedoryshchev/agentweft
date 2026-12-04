@@ -85,7 +85,8 @@ def steps_named(steps, name):
 
 
 REQUIRED = ("name", "steps")
-KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retries", "workers",
+KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retro_timeout",
+         "retries", "workers",
          "journal", "max_calls", "max_tokens", "provider", "context", "workdir",
          "tiers", "investigate", "tests_e2e", "tests_integration", "verify",
          "send_backs", "lead", "on_stop", "spec_files", "baseline",
@@ -479,7 +480,8 @@ def check_sacrifice(raw):
     return bad + presets
 
 
-TYPES = {"timeout": int, "retries": int, "workers": int, "max_calls": int,
+TYPES = {"timeout": int, "retro_timeout": int, "retries": int, "workers": int,
+         "max_calls": int,
          "max_tokens": int, "journal": bool, "name": str, "workdir": str,
          "tests_e2e": bool, "brief": bool}
 

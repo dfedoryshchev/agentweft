@@ -157,8 +157,10 @@ def test_the_sides_are_not_the_same_size():
     #
     # `acceptance` is one more, one way: a phase has no call after its last
     # step that checks each requested item on the start and the end state.
+    #
+    # `retro_timeout` is one more, one way: a phase has no retro to time.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 58
+    assert len(compare.flow_only()) == 59
     assert len(compare.phase_only()) == 7
 
 

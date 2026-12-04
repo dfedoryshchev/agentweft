@@ -1919,11 +1919,23 @@ class Run(object):
         if key in self.answers:
             print("step " + step + " came from the cache")
             return engine.Answer(self.answers[key], True)
-        answer = engine.call(prompt, timeout=self.timeout, cap=self.retries,
-                             step=step, provider=used)
+        answer = engine.call(prompt, timeout=self.timeout_for(step),
+                             cap=self.retries, step=step, provider=used)
         if answer[0]:
             self.answers[key] = answer[0]
         return answer
+
+    def timeout_for(self, step):
+        """-> a step's timeout; the retro's too, lowered only by the flow's
+        `retro_timeout`, never past a step's."""
+        from . import retro
+
+        if step != retro.STEP:
+            return self.timeout
+        said = (getattr(self, "fm", None) or {}).get("retro_timeout")
+        own = said if isinstance(said, int) and not isinstance(said, bool) \
+            and said > 0 else self.timeout
+        return min(own, self.timeout)
 
     def policed_now(self):
         """-> what the off task check found since this was last asked."""
