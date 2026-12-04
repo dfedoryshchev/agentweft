@@ -50,6 +50,7 @@ import builtins
 import getpass
 import hashlib
 import keyword
+import os
 import re
 from pathlib import Path
 
@@ -1697,6 +1698,50 @@ def files_to_change(answer, request, specs):
         out[rel] = "the answer" if rel not in out \
             else "the request and the answer"
     return out
+
+
+SAID_BACK = "said-back.txt"
+
+
+def specs_named(answer, question):
+    """-> the spec files the conflict's `question` cites, in its order, that
+    a `request:` answer names by path, bare or with a line: a request keeps
+    the spec, so such an answer may be asking for an edit it cannot make. a
+    cited code or test file is no spec (`snapshot.is_spec`, the run's spec
+    globs), so a request naming it is taken as given. case is folded on
+    Windows; a folder, a glob or another file names none."""
+    from agentweft.guardrails.snapshot import is_spec
+
+    def same(a, b):
+        return os.path.normcase(a) == os.path.normcase(b)
+
+    cited = []
+    for m in MARKED.finditer(question or ""):
+        rel = path_of(m.group(1))
+        if rel not in cited and is_spec(rel):
+            cited.append(rel)
+    words = [path_of(t) for t in TOKENS.findall(answer or "")]
+    words += [path_of(m.group(1)) for m in MARKED.finditer(answer or "")]
+    return [rel for rel in cited if any(same(rel, w) for w in words)]
+
+
+def said_back(folder, answer):
+    """whether `answer` was said back once already on the run in `folder`
+    (the same words, spacing aside): the second entry is taken as given.
+    the first is kept there; an unreadable or unwritable file reads as not
+    said, so the answer is said back again rather than taken unread."""
+    words = " ".join((answer or "").split())
+    path = Path(folder) / SAID_BACK
+    try:
+        if path.read_text(encoding="utf-8").strip() == words:
+            return True
+    except OSError:
+        pass
+    try:
+        path.write_text(words + "\n", encoding="utf-8")
+    except OSError:
+        pass
+    return False
 
 
 def files_named(d, asked, request, specs):

@@ -291,6 +291,19 @@ def begin(unrecorded):
     conflicted = answer is not None and \
         (found.data.get("stopped") or {}).get("cause") == stops.CONFLICT
     kind = ruling.kind_of(answer) if conflicted else None
+    if kind == ruling.REQUEST:
+        # Run sets the project's spec list only once it is made, after this
+        snapshot.project_globs = project.kept(
+            state.RUNS / pick_up, found.data.get("workdir")
+            or resume.workdir(pick_up)).spec()
+    named = ruling.specs_named(answer, question) \
+        if kind == ruling.REQUEST else []
+    if named and not ruling.said_back(state.RUNS / pick_up, answer):
+        print("a request: keeps the spec, and this one names "
+              + ", ".join(named) + ". to change " + named[0] + " answer"
+              " override: <the new rule>; to keep it, give the same answer"
+              " again and it is taken as given")
+        return 1
     picking = None
     if conflicted and kind is None and ruling.handed_back(answer):
         picking = asking.CONFLICT_PICK

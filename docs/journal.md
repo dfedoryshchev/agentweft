@@ -1735,7 +1735,11 @@ conflict`, exit 2, and the question is in `question.md` and in the handoff's
   stays word for word above them, and the run starts again from its first
   step that is handed the request: in fix-with-test a conflict at the patcher
   goes back to the worker, because the test was written against the request
-  as it was.
+  as it was. a `request:` that names a spec file the conflict cites (one the
+  spec globs name; a cited code or test file is taken as given) is said back
+  once, before anything runs (`a request: keeps the spec, and this one names
+  docs/api.md. to change docs/api.md answer override: ...`); the same answer
+  given again is taken as it is.
 
 either goes into `decisions.md` with the question. an answer that starts with
 neither word is refused for a conflict, since it would not say which one
