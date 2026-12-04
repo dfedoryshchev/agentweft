@@ -39,3 +39,12 @@ def test_an_unknown_resource_is_an_error_not_an_empty_read():
 def test_an_unknown_method_is_an_error():
     out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "wat"}])
     assert "error" in out[0]
+
+
+def test_every_exit_a_run_has_is_said_in_words():
+    from agentweft.runner import stops, taskstate
+
+    codes = {stops.EXIT_START, stops.EXIT_STOP, stops.EXIT_PART,
+             stops.EXIT_ROUTE, taskstate.EXIT_WAITING, stops.EXIT_INTERRUPT}
+    assert codes <= set(server.EXITS)
+    assert "waiting" in server.EXITS[taskstate.EXIT_WAITING]

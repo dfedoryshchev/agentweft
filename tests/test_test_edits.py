@@ -905,10 +905,17 @@ def test_an_answer_that_decides_nothing_leaves_the_test_park_standing(
     place, first, does = patcher_parks(tmp_path, monkeypatch, False)
     legs = len(folders())
     capsys.readouterr()
+    from agentweft.runner import taskstate
+    real = taskstate.exit_of
+    monkeypatch.setattr(taskstate, "exit_of",
+                        lambda state, reason=None, textual=False: 77
+                        if state == taskstate.INPUT
+                        else real(state, reason, textual))
     code, called = running(tmp_path, monkeypatch, place, does, False,
                            "--resume", first.name, "--answer", answer)
     said = capsys.readouterr().out
     assert called == []
+    assert code == 77
     assert code == stops.exit_code(stops.PARKED)
     assert len(folders()) == legs
     assert "decides nothing and the run stays parked" in said

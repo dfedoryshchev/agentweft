@@ -157,6 +157,9 @@ def run_flow(name, task=None):
 # run waiting for someone, and the client should not read it as broken.
 EXITS = {1: "the run could not start",
          2: "the run stopped before the end",
+         3: "the run finished with work the request named left undone",
+         4: "the run's provider route failed: try later or change the setting",
+         5: "the run is waiting for the operator",
          130: "the run was interrupted"}
 
 

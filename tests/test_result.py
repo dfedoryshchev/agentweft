@@ -52,7 +52,7 @@ def test_a_parked_run_s_result_carries_its_question(tmp_path, monkeypatch,
                                                     capsys):
     run = a_replay(tmp_path, monkeypatch, capsys, "conflict")
     found = result.of_run(run)
-    assert (found["status"], found["exit"]) == ("input_required", 2)
+    assert (found["status"], found["exit"]) == ("input_required", 5)
     [q] = found["questions"]
     assert q["kind"] == "conflict" and q["id"] == found["leg"]
     assert found["decided_for_you"] == []

@@ -109,7 +109,7 @@ def test_a_run_waiting_for_the_operator_carries_its_question(
     code, said, _ = ran(tmp_path, monkeypatch, capsys, TWO,
                         answer=lambda s: ("NEEDS: which colour?" + NL)
                         if s == "a.md" else "done" + NL)
-    assert code == 2
+    assert code == 5
     assert said[0]["status"] == "input_required"
     [q] = said[0]["questions"]
     assert (q["kind"], q["step"], q["id"]) == ("needs", "a.md",

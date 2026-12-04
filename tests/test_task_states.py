@@ -54,13 +54,17 @@ def test_the_exit_code_is_read_from_the_state():
     assert taskstate.exit_of("cancelled", "interrupted") == 130
 
 
-def test_a_run_waiting_for_the_operator_still_exits_2():
-    # exit 3 is done in part, shipped before the task states; the code a wait
-    # gets is one constant
-    assert taskstate.exit_of("input_required", None) == stops.EXIT_STOP == 2
+def test_a_run_waiting_for_the_operator_exits_5_and_2_on_the_text_face():
+    assert taskstate.exit_of("input_required", None) == \
+        taskstate.EXIT_WAITING == 5
+    assert taskstate.exit_of("input_required", None, textual=True) == \
+        stops.EXIT_STOP == 2
     for cause in (stops.PARKED, stops.CONFLICT, stops.BUDGET, stops.OFF_TASK):
         assert taskstate.of_cause(cause)[0] == "input_required", cause
         assert stops.exit_code(cause) == 2, cause
+    assert len({stops.EXIT_OK, stops.EXIT_START, stops.EXIT_STOP,
+                stops.EXIT_PART, stops.EXIT_ROUTE, stops.EXIT_INTERRUPT,
+                taskstate.EXIT_WAITING}) == 7
 
 
 def test_stops_and_the_states_share_one_classifier(monkeypatch):

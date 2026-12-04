@@ -104,7 +104,11 @@ def test_you_decide_to_a_park_of_the_shipped_fix_flow_keeps_the_park(
     monkeypatch.setattr(sys, "argv", [
         "run.py", "fix-with-test", "--force", "--flows", str(FLOWS),
         "--resume", folder.name, "--answer", "you decide"])
-    assert engine.main() == stops.EXIT_STOP
+    from agentweft.runner import taskstate
+    monkeypatch.setattr(taskstate, "exit_of",
+                        lambda state, reason=None, textual=False: 77
+                        if state == taskstate.INPUT else 0)
+    assert engine.main() == 77
     assert asked == ["worker.md"]
     assert "this flow names no lead to decide it, so the answer you decide" \
         " decides nothing and the run stays parked" in capsys.readouterr().out

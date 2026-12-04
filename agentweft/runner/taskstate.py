@@ -12,9 +12,10 @@ journal, the result object, every face and the process's exit code read
 the one table, so two readers of a stop cannot disagree. a cause added to
 `stops.CAUSES` without a row here fails where it is read.
 
-a failed route exits 4 on the JSON faces (`--output-format json` and
-`stream-json`) and 2 on the text one, `textual`: the text face's codes are
-read by programs written against them, and move with those programs.
+a failed route exits 4 and a run waiting for the operator 5 on the JSON
+faces (`--output-format json` and `stream-json`), and both 2 on the text
+one, `textual`: the text face's codes are read by programs written against
+them, and move with those programs.
 """
 from . import manifest, stops
 
@@ -38,9 +39,8 @@ NO_CHANGE = "no_change"
 REASONS = (COULD_NOT_START, GATE, BUDGET, ROUTE, RECORD, INTERRUPTED, FAULT,
            PART, DECLINED, NO_CHANGE)
 
-# exit 3 was done in part before a wait had a code of its own, so a run
-# waiting for the operator exits as any stop did
-EXIT_WAITING = stops.EXIT_STOP
+# exit 3 was done in part before a wait had a code of its own
+EXIT_WAITING = 5
 
 BY_CAUSE = {stops.GATE: (FAILED, GATE),
             stops.REFUSED: (FAILED, GATE),
@@ -88,7 +88,7 @@ def exit_of(state, reason=None, textual=False):
     if state == COMPLETED:
         return stops.EXIT_PART if reason == PART else stops.EXIT_OK
     if state == INPUT:
-        return EXIT_WAITING
+        return stops.EXIT_STOP if textual else EXIT_WAITING
     if state == CANCELLED:
         return stops.EXIT_INTERRUPT
     if state == FAILED:

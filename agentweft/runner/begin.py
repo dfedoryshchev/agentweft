@@ -288,7 +288,7 @@ def begin(unrecorded):
         print("\n".join(answers_to(
             ended, resume_command(flow, pick_up, found.data.get("caps")),
             leads)))
-        return stops.EXIT_STOP
+        return stops.exit_code(stops.PARKED)
     if answer is not None and question is None and found and \
             ruling.handed_back(answer) and (found.data.get("stopped") or {}
                                             ).get("cause") == stops.PARKED:
@@ -311,7 +311,7 @@ def begin(unrecorded):
         print("\n".join(answers_to(
             ended, resume_command(flow, pick_up, found.data.get("caps")),
             leads)))
-        return stops.EXIT_STOP
+        return stops.exit_code(stops.NONE_AGAIN)
     # only a conflict's answer is read for override: or request:, since a free
     # answer to any other question may well start with "request:" and mean
     # nothing by it; a free answer is read for a hand-back alone
@@ -359,7 +359,7 @@ def begin(unrecorded):
         print("\n".join(answers_to(
             ended, resume_command(flow, pick_up, found.data.get("caps")),
             leads)))
-        return stops.EXIT_STOP
+        return stops.exit_code(stops.PARKED)
     try:
         asked = task.settle(flow, task.places(flow_path(flow), fm),
                             task.given(sys.argv),

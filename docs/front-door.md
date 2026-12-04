@@ -68,7 +68,7 @@ the run started included:
 
 ```json
 {"type": "result", "v": 1, "run": "...", "leg": "...", "flow": "fix-with-test",
- "status": "input_required", "reason": null, "exit": 2, "outcome": "...",
+ "status": "input_required", "reason": null, "exit": 5, "outcome": "...",
  "head": "<the top of handoff.md>", "handoff": {"md": "...", "json": null},
  "questions": [...], "decided_for_you": [], "cost": {"usd": "0.02", "kind": "priced"},
  "tokens": {...}, "wall_s": 41, "selection": null}
@@ -76,9 +76,9 @@ the run started included:
 
 `decided_for_you` lists every answer the operator did not give in person:
 the lead's under "you decide", and one relayed by a client. the process exits
-with `exit`: 0 completed, 1 could not start, 2 stopped or waiting, 3 done in
-part, 4 the route failed, 130 cancelled. on the text face a failed route
-exits 2, as it always did.
+with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
+route failed, 5 waiting for the operator, 130 cancelled. on the text face a
+failed route and a wait both exit 2, as they always did.
 
 ## the verbs
 

@@ -141,7 +141,8 @@ conflict, a cap, an off-task stop), `completed`, `failed` (with a reason) and
 `cancelled`. with `--output-format json` or `stream-json` the run prints one
 result object on stdout as it ends (`runner/output.py`), and a run whose
 provider's route failed (`provider outage`, `provider blocked`: try later or
-change the setting) exits 4, not 2.
+change the setting) exits 4, not 2, and a run waiting for the operator exits
+5, not 2.
 
 what it prints is UTF-8 when piped to a file or a program, whatever the
 locale, unless `PYTHONIOENCODING` says otherwise. on a terminal a character
