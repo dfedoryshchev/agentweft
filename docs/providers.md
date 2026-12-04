@@ -964,6 +964,25 @@ crashes and lets the call through is no check. it catches the shell's write
 syntax and the programs whose job is writing, not every program that writes a
 file on the way to something else.
 
+the same hook refuses git that throws away or hides work in the place's tree,
+since the runner's record of what a step changed would no longer hold:
+`git stash` (but `stash list`, `stash show` and `stash create`), `git
+restore`, `git reset`, `git clean` (but with `-n` or `--dry-run`), a `git
+checkout` with `--`, `-f` or `-p` or naming a path that is there (`.`
+included), a `git switch` with `-f` or `--discard-changes`, and any git call
+that sets an alias with `-c alias.<name>`. a checkout of a branch, `-b` /
+`-B`, and a help page pass. it reads git's own options (`-C`, `-c`,
+`--no-pager`, `--work-tree`, `--git-dir`, and GIT_WORK_TREE / GIT_DIR before
+the call, the work tree winning over `-C`), a command handed to a shell by
+`-c` or a heredoc, and git started by `nice`, `timeout`, `stdbuf`, `ionice`,
+`nohup`, `chrt`, `taskset`, PowerShell's `Start-Process`, `xargs`, `find
+-exec` and `parallel` (the last three may hand a checkout paths it cannot
+see, so any such checkout is refused). a `cd` before git is not followed, an
+alias already in the place's git config is not read, and git run by `eval`,
+`iex` or a script file is not read. the reason names the edit tool. git whose
+work tree is outside the place passes; with no place named, every such call
+is refused.
+
 a write into the system's temp folder is outside the place like any other
 and is refused with a reason that names the run's own `runs/<run-id>/tmp/`
 instead: `/tmp`, `$TMPDIR`, `$TEMP`, `$TMP`, `$env:TEMP` or the folder by its

@@ -645,6 +645,157 @@ def writes(command, cwd=None, scratch=None, temps=None):
     return ""
 
 
+UNDO = ("refused: `{0}` throws away or hides work in the place's tree (git"
+        " stash, restore, reset, clean; checkout of paths, with `--`, `-f` or"
+        " `-p`; switch with `-f` or `--discard-changes`; or a git alias), and"
+        " the runner's record of what the step changed would no longer hold."
+        " change files with the edit tool; to take a change back, edit it"
+        " back")
+# the verbs that drop or hide a change in the work tree or the index; a verb
+# in the second set only reads
+UNDOING = ("stash", "restore", "reset", "clean")
+STASH_READS = ("list", "show", "create")
+# git's own options before the verb that take the next word as their value
+GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace",
+              "--exec-path", "--config-env", "--super-prefix")
+# programs that run the git named among their words with arguments of their
+# own around it; the ones in the second set may add operands git is not shown
+LAUNCHERS = {"nice", "timeout", "stdbuf", "ionice", "nohup", "chrt",
+             "taskset", "start-process", "xargs", "find", "parallel"}
+FEEDERS = {"xargs", "find", "parallel"}
+
+
+def git_verb(args, cwd, env=None):
+    """-> (the folder a git call works in, its verb, the words after it, the
+    `-c` settings it carries) of git's arguments `args`; the verb "" when
+    there is none. the work tree named by `--work-tree` or GIT_WORK_TREE,
+    else the git folder's parent by `--git-dir` or GIT_DIR, is the folder
+    over `-C`."""
+    env = env or {}
+    where, k, tree, gitdir, settings = cwd, 0, None, None, []
+    while k < len(args) and unquoted(args[k]).startswith("-"):
+        flag = unquoted(args[k])
+        key, _, value = flag.partition("=")
+        if key in GIT_VALUED and not value and k + 1 < len(args):
+            value = unquoted(args[k + 1])
+        if key == "-C" and value:
+            where = os.path.join(where, value)
+        elif key == "-c":
+            settings.append(value)
+        elif key == "--work-tree":
+            tree = value
+        elif key == "--git-dir":
+            gitdir = value
+        k = k + (2 if flag in GIT_VALUED else 1)
+    tree = tree or env.get("GIT_WORK_TREE")
+    gitdir = gitdir or env.get("GIT_DIR")
+    if tree:
+        where = os.path.join(where, tree)
+    elif gitdir:
+        where = os.path.dirname(os.path.join(where, gitdir).rstrip("/\\"))
+    if k >= len(args):
+        return where, "", [], settings
+    return (where, unquoted(args[k]).lower(),
+            [unquoted(a) for a in args[k + 1:]], settings)
+
+
+def launched(words):
+    """-> (the words of the git call a launcher runs, whether the launcher
+    may hand it operands it does not show), or (None, False) when `words` run
+    no git."""
+    name, args = program(words)
+    if name == "git":
+        return words, False
+    if name not in LAUNCHERS:
+        return None, False
+    for k, word in enumerate(args):
+        base = os.path.basename(bare(word).replace("\\", "/")).lower()
+        if base in ("git", "git.exe"):
+            rest = list(args[k + 1:])
+            if name == "find":
+                rest = [w for w in rest if unquoted(w) not in
+                        (";", "+", "{}", "\\;")]
+            if name == "start-process":
+                at = [i for i, w in enumerate(rest)
+                      if unquoted(w).lower() in ("-argumentlist", "-args")]
+                rest = [] if not at else [
+                    p.strip() for w in rest[at[0] + 1:at[0] + 2]
+                    for p in unquoted(w.replace("','", " ")).split()]
+            return [word] + rest, name in FEEDERS
+    return None, False
+
+
+def throws_away(verb, rest, where, fed):
+    """whether git's `verb` with the words `rest` after it, working in
+    `where`, drops or hides work in its tree. a checkout of a lone branch, a
+    new branch, a dry-run clean and a help page keep it."""
+    if any(a in ("-h", "--help") for a in rest):
+        return False
+    if verb == "stash":
+        return not (rest and rest[0].lower() in STASH_READS)
+    if verb == "clean":
+        return not any(a == "--dry-run" or (re.match(r"^-[A-Za-z]+$", a)
+                                            and "n" in a) for a in rest)
+    if verb in UNDOING:
+        return True
+    if verb == "switch":
+        return any(a in ("-f", "--force", "--discard-changes") for a in rest)
+    if verb != "checkout":
+        return False
+    if any(a in ("--", "-f", "--force", "-p", "--patch") or
+           (re.match(r"^-[A-Za-z]+$", a) and set(a[1:]) & set("fp"))
+           for a in rest):
+        return True
+    if any(a in ("-b", "-B", "--orphan") for a in rest):
+        return False
+    if fed:
+        return True
+    return any(not a.startswith("-") and os.path.lexists(
+        os.path.join(where, a)) for a in rest)
+
+
+def undoes(command, cwd=None, places=()):
+    """-> the part of a shell command that runs git which throws away or
+    hides work in the place (`throws_away`), or carries a git alias, "" when
+    none does. a shell handed a command by `-c` or a heredoc is read the
+    same way, and so is git run by a launcher (`launched`). git pointed at a
+    folder outside every spelling of the place passes; with no place named,
+    every such call is the place's. raises ValueError when the command
+    cannot be read."""
+    cwd = cwd or os.getcwd()
+    found, bodies = segments(command)
+    for words in found:
+        name, args = program(words)
+        if name in SHELLS:
+            plain = [unquoted(a) for a in args]
+            code = [unquoted(args[k + 1]) for k, a in enumerate(plain)
+                    if SHELL_C.match(a) and k + 1 < len(args)]
+            if not code and "<<" in words:
+                code = list(bodies)
+            for text in code:
+                hit = undoes(text, cwd, places)
+                if hit:
+                    return hit
+            continue
+        call, fed = launched(words)
+        if call is None:
+            continue
+        env = {}
+        for w in words:
+            if not re.match(r"^[A-Za-z_]\w*=", w):
+                break
+            env[w.split("=", 1)[0]] = unquoted(w.split("=", 1)[1])
+        where, verb, rest, settings = git_verb(program(call)[1], cwd, env)
+        alias = any(s.lower().startswith("alias.") for s in settings)
+        if not alias and not throws_away(verb, rest, where, fed):
+            continue
+        if places and not any(same(where, p, cwd) or inside(where, p, cwd)
+                              for p in places):
+            continue
+        return " ".join(words)
+    return ""
+
+
 def snippet(text, most=120):
     text = " ".join(text.split())
     return text if len(text) <= most else text[:most - 3] + "..."
@@ -1038,6 +1189,9 @@ def decide(argv, raw):
             temps = []
             hit = writes(command, data.get("cwd") or None, scratch, temps)
             said = REASON.format(snippet(hit))
+            if not hit:
+                hit = undoes(command, data.get("cwd") or None, places)
+                said = UNDO.format(snippet(hit))
             if hit and temps:
                 more = {"path": temps[0], "outside": True}
                 if scratch:
