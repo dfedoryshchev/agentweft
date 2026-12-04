@@ -20,7 +20,6 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 from . import events, manifest, question, result, state, stops, taskstate
@@ -288,19 +287,15 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
     argv = [flow, "--force"] + flow_args()
     if place is not None:
         argv = argv + ["--workdir", str(place)]
-    held = None
     if task is not None:
-        fd, held = tempfile.mkstemp(suffix=".md", prefix="agentweft-task-")
-        with os.fdopen(fd, "wb") as f:
-            f.write(task.encode("utf-8"))
-        argv = argv + ["--task-file", held]
+        held = Path(str(kept(run_id)) + ".task.md")
+        held.write_bytes(task.encode("utf-8"))
+        argv = argv + ["--task-file", str(held)]
     argv = argv + list(args)
     got = None
     try:
         got = spawn(argv, run_id, {events.TASK_BY: task_by}, detached)
     finally:
-        if held is not None and not detached:
-            os.remove(held)
         if place is not None and (got is None or not detached):
             release(place, run_id)
     if place is not None and detached:
@@ -371,6 +366,14 @@ def next_leg(run, found, more, env, detached):
     run_id = new_id(found["flow"])
     if place:
         take(place, run_id, None if detached else os.getpid())
+    more = list(more)
+    if "--answer" in more:
+        # a pasted answer can pass the command line's length limit, which
+        # Windows reports as a missing file
+        i = more.index("--answer")
+        held = Path(str(kept(run_id)) + ".answer")
+        held.write_bytes(more[i + 1].encode("utf-8"))
+        more[i:i + 2] = ["--answer-file", str(held)]
     argv = [found["flow"], "--resume", folder.name] + flow_args() + more
     got = None
     try:

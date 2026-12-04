@@ -110,7 +110,12 @@ carries (4 for a failed route, 5 for a run waiting again). an answer comes
 only through `answer`, which records how it came: `resume` refuses
 `--answer`, every leg a verb starts is told its answer's source rather than
 inheriting one, and `lead` is never a source a caller can name (only the
-runner writes it, for a "you decide" it read). `report --json`
+runner writes it, for a "you decide" it read). the answer, and a task given
+to `start`, go to the leg in a file beside its pid
+(`runs/.legs/<leg id>.answer`, `.task.md`), so a pasted one of any length
+arrives byte for byte; an `answer` text the runner would read as another
+option (one opening "you decide" is a hand-back) is refused, and the
+hand-back is its own option. `report --json`
 prints `handoff.json`, the handoff's facts under a schema (files read and
 changed, the gates with their commands, the gates not run, the assumed lines,
 the decisions and who made each, what was left unverified, each pass), and
