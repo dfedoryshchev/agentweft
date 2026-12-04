@@ -91,16 +91,22 @@ class Reply(object):
     `blocked` is True for a call the provider answered without the model
     running (no turn, no output token): the operator's own settings refused
     the prompt, and going again is refused the same way.
+
+    `ended` says, for an answer taken from the session's transcript while
+    the provider's process was still open, that it was ended after its
+    reply and what was still running; None for every other answer.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
-                 "writes", "kept", "turns", "blocked")
+                 "writes", "kept", "turns", "blocked", "ended")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
                  models=None, killed=None, metered=None, guess=None,
-                 writes=None, kept=None, turns=None, blocked=False):
+                 writes=None, kept=None, turns=None, blocked=False,
+                 ended=None):
+        self.ended = ended
         self.blocked = blocked
         self.turns = turns
         self.kept = kept

@@ -135,6 +135,8 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
                 setattr(reply, field, redact.redact(said))
         heard.append(reply)
         if reply:
+            if getattr(reply, "ended", None):
+                print("step " + step + ": " + reply.ended)
             return True, reply.text
         kind = kind_of(reply)
         print("step " + step + " failed (" + kind.__name__.lower() + "): "

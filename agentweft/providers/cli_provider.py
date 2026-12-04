@@ -20,6 +20,12 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 # transcript is read back after the step, so it gets this long to exit itself.
 GRACE = 5
 
+# in print mode the cli waits after the model's last turn for background
+# work and wakes the session with its result, so a still transcript ending on
+# a final message is not over; this tells it to end that work itself, before
+# the step's timeout (`bg_wait`)
+BG_WAIT_VAR = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"
+
 # a grant word, as the built-in tools claude calls it by. the keys are
 # `spec.GRANTS` in its order, which a test holds them to.
 TOOLS = {"read": ("Read", "Glob"),
@@ -513,14 +519,10 @@ def spent_in(rows):
     return usage, models, ", ".join(named) or None
 
 
-def read_back(prompt, since):
-    """-> (Usage, models, model, session) from the transcript the cli wrote
-    for this prompt since `since`, or None when there is none to read.
-
-    a go that never answered printed no session id, so its file is the one
-    started in this window whose first message is the prompt. the folder is
-    never guessed: every project's sessions are looked at.
-    """
+def started_for(prompt, since):
+    """-> (path, rows) of the transcript started since `since` whose first
+    message is `prompt`, or None. the folder is never guessed: every
+    project's sessions are looked at."""
     from agentweft.runner import handoff
 
     found = []
@@ -536,15 +538,128 @@ def read_back(prompt, since):
             rows = rows_of(path)
         except OSError:
             continue
-        if (first_prompt(rows) or "").strip() != prompt.strip():
-            continue
-        spent = spent_in(rows)
-        if spent is None:
-            return None
-        session = next((d.get("sessionId") for d in rows
-                        if d.get("sessionId")), None) or path.stem
-        return spent + (session,)
+        if (first_prompt(rows) or "").strip() == prompt.strip():
+            return path, rows
     return None
+
+
+def read_back(prompt, since):
+    """-> (Usage, models, model, session) from the transcript the cli wrote
+    for this prompt since `since`, or None when there is none to read.
+
+    a go that never answered printed no session id, so its file is the one
+    started in this window whose first message is the prompt.
+    """
+    started = started_for(prompt, since)
+    if started is None:
+        return None
+    path, rows = started
+    spent = spent_in(rows)
+    if spent is None:
+        return None
+    session = next((d.get("sessionId") for d in rows
+                    if d.get("sessionId")), None) or path.stem
+    return spent + (session,)
+
+
+def final_of(rows, earlier=()):
+    """-> the text of a transcript's last message when it is the model's
+    final one, else None: an assistant message the cli marked `end_turn`,
+    calling no tool, with text in it and no user message after it. the cli
+    writes one message in several rows (its thinking, then its text), so
+    every row of that message is read. rows whose message id is in
+    `earlier` were copied from the session this one carries on."""
+    said = [(d.get("type"), d["message"]) for d in rows
+            if isinstance(d, dict) and d.get("type") in ("user", "assistant")
+            and isinstance(d.get("message"), dict)
+            and d["message"].get("id") not in earlier]
+    if not said or said[-1][0] != "assistant":
+        return None
+    last = said[-1][1].get("id")
+    pieces = []
+    for kind, message in reversed(said):
+        if kind != "assistant" or message.get("id") != last:
+            break
+        content = message.get("content")
+        pieces[:0] = [c for c in (content if isinstance(content, list) else [])
+                      if isinstance(c, dict)]
+    if said[-1][1].get("stop_reason") != "end_turn" or \
+            any(c.get("type") == "tool_use" for c in pieces):
+        return None
+    text = "\n".join(c.get("text") for c in pieces if c.get("type") == "text"
+                     and isinstance(c.get("text"), str)).strip()
+    return text or None
+
+
+def bg_wait(timeout, given=None):
+    """-> the milliseconds the cli may wait for background work after the
+    last turn: a fifth of the step's `timeout` (at least 30 s, never past
+    half of it) before the timeout, or the operator's own `given` value when
+    it is a number below that."""
+    margin = min(max(30, timeout // 5), timeout / 2)
+    most = int((timeout - margin) * 1000)
+    try:
+        own = int(given)
+    except (TypeError, ValueError):
+        return most
+    return own if 0 < own < most else most
+
+
+class Settles(object):
+    """reads a go's transcript once the go has run out of time: `final` is
+    the model's final message there (`final_of`), the session `session`'s,
+    else the one started since `since` for `prompt`."""
+
+    def __init__(self, session, prompt, since, earlier=None):
+        self.session = session
+        self.prompt = prompt
+        self.since = since
+        self.earlier = earlier
+        self.path = None
+        self.mark = None
+        self.text = None
+        self.old = None
+
+    def find(self):
+        from agentweft.runner import handoff
+
+        if self.path is not None:
+            return self.path
+        if self.session:
+            found = handoff.found("*/" + self.session + ".jsonl")
+            self.path = found[0] if found else None
+        else:
+            started = started_for(self.prompt, self.since)
+            self.path = started[0] if started else None
+        return self.path
+
+    def copied(self):
+        from agentweft.runner import handoff
+
+        if self.old is None:
+            self.old = set()
+            if self.earlier:
+                for path in handoff.found("*/" + self.earlier + ".jsonl"):
+                    self.old.update((d.get("message") or {}).get("id")
+                                    for d in rows_of(path)
+                                    if isinstance(d.get("message"), dict))
+                self.old.discard(None)
+        return self.old
+
+    def final(self):
+        """-> the final message's text as the transcript holds it now."""
+        try:
+            path = self.find()
+            if path is None:
+                return None
+            stat = path.stat()
+            mark = (stat.st_size, stat.st_mtime)
+            if mark != self.mark:
+                self.mark = mark
+                self.text = final_of(rows_of(path), self.copied())
+        except OSError:
+            return None
+        return self.text
 
 
 # a call that only keeps a session's cache from lapsing: the session is
@@ -1575,6 +1690,8 @@ class CliProvider(Provider):
             return Reply("", detail=str(e), retryable=False)
         flags = session_flags(carry, chosen) if carry is not None else ()
         warming = carry is not None and not chosen
+        if is_claude(self.command) and timeout and env is not None:
+            env[BG_WAIT_VAR] = str(bg_wait(timeout, env.get(BG_WAIT_VAR)))
         argv, stdin = self.argv(prompt, flags, effort,
                                 tools_used=not warming)
         try:
@@ -1582,6 +1699,9 @@ class CliProvider(Provider):
         except Unlaunchable as e:
             return Reply("", detail=str(e), retryable=False)
         since = time.time()
+        earlier = (carry or {}).get("from")
+        watch = Settles(chosen, prompt, since, earlier) \
+            if stdin is not None and not warming else None
         try:
             if self.transport is not None:
                 code, out, err = self.transport(argv, stdin, env)
@@ -1600,14 +1720,18 @@ class CliProvider(Provider):
                          retryable=False)
         finally:
             gone(written)
+        data = answered(r.stdout) if stdin is not None else None
+        final = watch.final() if watch is not None and data is None and \
+            r.timed_out else None
+        if final:
+            return self.ended(final, r, prompt, since, chosen, earlier)
         if r.timed_out:
             reply = Reply("", detail="timed out after " + str(timeout) + "s",
                           retryable=True, killed=r.killed)
             if stdin is not None:
                 self.unanswered(reply, prompt, since, ran=True,
-                                session=chosen, earlier=(carry or {}).get("from"))
+                                session=chosen, earlier=earlier)
             return reply
-        data = answered(r.stdout) if stdin is not None else None
         if data is not None:
             return self.read(data, r, carry, chosen)
         if r.returncode != 0:
@@ -1631,6 +1755,19 @@ class CliProvider(Provider):
                                    session=chosen,
                                    earlier=(carry or {}).get("from"))
         return Reply(r.stdout, killed=r.killed)
+
+    def ended(self, text, r, prompt, since, chosen, earlier):
+        """-> the reply of a go that was ended after its transcript held the
+        model's final message, the cli still open: that message is its
+        answer, and what it used is read back from the transcript."""
+        reply = Reply(text, killed=r.killed, session=chosen)
+        self.unanswered(reply, prompt, since, ran=True, session=chosen,
+                        earlier=earlier)
+        n = r.killed
+        reply.ended = "the session was ended after its reply" + (
+            "" if n is None else ", " + str(n) + " process"
+            + ("" if n == 1 else "es") + " still running")
+        return reply
 
     def unanswered(self, reply, prompt, since, ran, session=None,
                    earlier=None):

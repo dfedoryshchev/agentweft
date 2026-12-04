@@ -75,6 +75,23 @@ an adapter answers a prompt; that is the whole interface the runner calls:
   is still running when the call is over, or when it times out, is ended.
   how many that was is the reply's `killed`, and `background_killed` on the
   step's line (`journal.md`).
+
+  a task the cli moved to the background (a shell command past its own
+  timeout) keeps the cli open after the model's last turn, with no result
+  printed: in print mode it waits for that work and wakes the session with
+  its result, so a still transcript is not an ended one. a `claude` step is
+  started with `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` set under the step's
+  timeout (a fifth of it before the timeout, at least 30 seconds and never
+  past half of it; an operator's lower value is kept), a chosen figure that
+  tells the cli to end that work itself and print its result. the variable
+  sits behind a flag of the cli's own, and that it takes effect has not been
+  checked here. as a fallback, when the timeout comes with the model's final
+  message in the transcript (`end_turn`, no tool call in it, nothing after
+  it), that message is the step's answer, never a retry, its usage read back
+  from the transcript (`cost_from: transcript`). the console and the step's
+  line say `ended`: the session was ended after its reply, and how many
+  processes were still running. such a reply keeps no session, so a
+  `continue:` step starts its next pass fresh from the handoff.
 - **anthropic-messages** (provider `api`) - plain http, no sdk. on no connector it reads `API_KEY` and
   `API_URL` from the environment; its model is its connector's map or the
   `model` its block names, never the environment (see tiers). the model id is

@@ -403,6 +403,8 @@ and `continued`
   scope of a fact with a `check:`: per fact, its id, scope, claim and check,
   the `result` (`held`, `broken` or `could not run`) and what it `said`
   (`docs/guardrails.md`, "a fact's check"). `past_end` is only on the line of a step whose block named a `<file>:<lines>` past the end of the file as the step left it, a step that asks, parks or stops on a conflict before its gates among them, and on the lead's line at a question and the retro's, whose whole answer is read since it writes no block: `[{"cite", "lines", "changed"}]`, `changed` true, false or null for not known (the read section, below).
+  `ended` is only on the line of a step whose answer was taken from its
+  session's transcript while the cli was still open (`docs/providers.md`).
 - a go that never answered, one that timed out say, stated no cost and was
   paid for all the same. it is in `cost` at the price table's figure: from
   its session's transcript when the cli wrote one, else estimated from the

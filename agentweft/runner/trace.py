@@ -1000,6 +1000,10 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
         out["turns"] = said["turns"]
     if said["thinking"] is not None:
         out["thinking"] = said["thinking"]
+    ended = [r.ended for a in attempts for r in a.replies
+             if getattr(r, "ended", None)]
+    if ended:
+        out["ended"] = ended[-1]
     from .stops import OFF_TASK
 
     if cause == OFF_TASK and why:

@@ -154,6 +154,8 @@ def kept(reply):
         out["writes"] = dict(reply.writes)
     if getattr(reply, "kept", None) is not None:
         out["kept"] = reply.kept
+    if getattr(reply, "ended", None):
+        out["ended"] = reply.ended
     return redacted(out)
 
 
@@ -167,7 +169,7 @@ def reply_of(call):
                  cost=call.get("cost"), session=call.get("session"),
                  model=call.get("model"), retryable=call.get("retryable"),
                  outage=call.get("outage"), writes=call.get("writes"),
-                 kept=call.get("kept"),
+                 kept=call.get("kept"), ended=call.get("ended"),
                  models=None if not models
                  else {k: Usage(raw) for k, raw in models.items()})
 
