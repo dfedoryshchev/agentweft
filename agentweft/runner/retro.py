@@ -729,7 +729,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         why = "nothing came out of " + STEP
     done = Maintained()
     held_back = HELD_BACK if not why and parks_on_fallback(
-        getattr(run, "fm", None)) and trace.fallback([tried]) else None
+        getattr(run, "fm", None)) and trace.fell_back(
+            trace.fallback([tried])) else None
     fenced = retrofence.Fenced()
     if writes:
         try:

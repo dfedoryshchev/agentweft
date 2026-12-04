@@ -460,6 +460,72 @@ def test_no_connector_standing_by_stays():
     assert selection.takeover(entry_with(), "outage")["decision"] == "stay"
 
 
+def an_outage_run(tmp_path, monkeypatch, body):
+    from agentweft.runner import errors
+
+    stub_run(tmp_path, monkeypatch, body=body)
+
+    def limited(prompt, timeout=None, cap=3, step="?", provider=None):
+        raise errors.Outage("limit reached")
+
+    monkeypatch.setattr(engine, "call", limited)
+    return engine.main()
+
+
+def test_an_outage_with_a_connector_standing_by_records_the_takeover(
+        tmp_path, monkeypatch, capsys):
+    """the call site at a step's start: the outage park reads what the
+    takeover would do and keeps it on the step's line, observing: the run
+    still parks for the limit, and nothing moves."""
+    code = an_outage_run(tmp_path, monkeypatch, {
+        "connectors": {"s1": STUB, "s2": STUB},
+        "select": {"roles": {"worker": ["s1", "s2"]}}})
+    assert code == 2
+    folder = folders(tmp_path)[0]
+    [line] = lines(folder)
+    assert (line["step"], line["cause"]) == ("worker.md", "provider outage")
+    assert line["connector"] == "s1"
+    assert line["takeover"] == {"cause": "outage", "decision": "ask",
+                                "to": "s2", "why": "s2 says takeover: ask",
+                                "observing": "would_ask"}
+    out = capsys.readouterr().out
+    assert ("worker.md: s2 stands by; takeover: ask would ask the operator to"
+            " move it there (observing; the run waits for the limit)") in out
+    doc = json.loads((folder / "selection.json").read_text(encoding="utf-8"))
+    assert "revisions" not in doc
+
+
+@pytest.mark.parametrize("bad", [ValueError("Expecting value"),
+                                 KeyError("takeover"), TypeError("list")])
+def test_an_unreadable_takeover_table_never_loses_the_outage_park(
+        tmp_path, monkeypatch, capsys, bad):
+    def broken(folder, step, cause):
+        raise bad
+
+    monkeypatch.setattr(selection, "at_step", broken)
+    code = an_outage_run(tmp_path, monkeypatch, {
+        "connectors": {"s1": STUB, "s2": STUB},
+        "select": {"roles": {"worker": ["s1", "s2"]}}})
+    assert code == 2
+    folder = folders(tmp_path)[0]
+    [line] = lines(folder)
+    assert (line["cause"], line["outcome"]) == ("provider outage", "parked")
+    assert "takeover" not in line
+    assert (folder / "why.md").is_file()
+    assert "takeover not read: " + type(bad).__name__ in \
+        capsys.readouterr().out
+
+
+def test_an_outage_with_no_connector_standing_by_records_no_takeover(
+        tmp_path, monkeypatch):
+    assert an_outage_run(tmp_path, monkeypatch,
+                         {"connectors": {"s1": STUB},
+                          "select": {"default": "s1"}}) == 2
+    [line] = lines(folders(tmp_path)[0])
+    assert line["cause"] == "provider outage"
+    assert "takeover" not in line
+
+
 def test_a_standing_connector_carries_its_takeover_and_model(tmp_path,
                                                             monkeypatch):
     operator_file(tmp_path, monkeypatch, {

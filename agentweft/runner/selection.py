@@ -29,7 +29,10 @@ connector standing by takes it only at the tier it was asked, `auto` only
 onto the same model id, `ask` asks a typed question (`question`: kind
 `takeover`, options move, wait, stop), `never` does not move. a connector
 outside the step's set is never moved to. `auto` lands observing: it says
-`would_move` and asks as `ask` does. nothing calls it at a step's start yet.
+`would_move` and asks as `ask` does. a step that hits an outage at its start
+reads it through `at_step`, observing for now: its line keeps the decision
+(`takeover`), an `ask` marked `would_ask`, and the run parks for the limit as
+it always did; neither the question nor the move is made yet.
 """
 import hashlib
 import json
@@ -44,6 +47,7 @@ CONNECTOR_FOR_FLAG = "--connector-for"
 KIND = "takeover"
 OPTIONS = ("move", "wait", "stop")
 WOULD_MOVE = "would_move"
+WOULD_ASK = "would_ask"
 # the typed causes a move may follow: about the route, never about the work
 ROUTE_CAUSES = ("outage", "credential", "route-error")
 INHERIT = None
@@ -254,6 +258,39 @@ def takeover(entry, cause, to=None):
             "why": nxt["connector"] + " says takeover: " + nxt["takeover"]
             + ("" if nxt.get("model") == entry.get("model") else
                ", and serves another model at this tier")}
+
+
+def at_step(folder, step, cause):
+    """-> what `takeover` decides when `step` of the run in `folder` fails
+    for `cause` at its start, read from the table the run was started with,
+    with the cause and the observing mark: nothing moves and nothing is
+    asked yet, an `ask` says `would_ask`. None when the run wrote no table,
+    the step has no entry, or nothing stands by for it."""
+    doc = load(folder)
+    entry = next((r for r in (doc or {}).get("table") or ()
+                  if isinstance(r, dict) and r.get("step") == step), None)
+    if entry is None or not entry.get("standing_by"):
+        return None
+    out = dict(takeover(entry, cause), cause=cause)
+    if out["decision"] == "ask" and not out.get("observing"):
+        out["observing"] = WOULD_ASK
+    return out
+
+
+def said(step, decided):
+    """-> the console line for `at_step`'s answer."""
+    to = decided.get("to")
+    if decided.get("observing") == WOULD_MOVE:
+        return (step + ": " + to + " stands by; takeover: auto would move it"
+                " there (observing; the run waits for the limit)")
+    if decided["decision"] == "ask":
+        why = decided["why"]
+        why = why[len(to + " says "):] if why.startswith(to + " says ") \
+            else why
+        return (step + ": " + to + " stands by; " + why + " would ask the"
+                " operator to move it there (observing; the run waits for the"
+                " limit)")
+    return step + ": " + decided["why"] + " (observing; the run waits)"
 
 
 def question(entry, cause, decided):

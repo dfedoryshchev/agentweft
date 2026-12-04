@@ -59,6 +59,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
+    "- worker.md was answered by model-in-replay, not worker-in-replay: nothing records the provider switching, so the route swapped the model; its output is that model's",
+    "- reviewer.md was answered by model-in-replay, not opus: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: worker.md <secs>s -> reviewer.md <secs>s",
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
@@ -170,6 +172,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "served": [
+        {
+          "asked": "worker-in-replay",
+          "answered_by": "model-in-replay",
+          "kind": "route"
+        }
+      ],
       "chain": {
         "prev": null,
         "files": {
@@ -288,6 +297,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "served": [
+        {
+          "asked": "opus",
+          "answered_by": "model-in-replay",
+          "kind": "route"
+        }
+      ],
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -400,7 +416,9 @@
     "  reviewer.md  reviewer  claude-sub: model opus, effort the provider's default, unpriced  [connector from built-in default]",
     "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
+    "worker.md was answered by model-in-replay, not worker-in-replay: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "started reviewer.md",
+    "reviewer.md was answered by model-in-replay, not opus: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "promise not checked: every finding names a file and a line",
     "promise not checked: a finding is a problem, not a preference",
     "promise not checked: nothing is reported that the diff does not show",

@@ -346,8 +346,11 @@ when it is not), `auto` onto the same model id is observed for now (it says
 `would_move` and asks as `ask` does), and `auto` onto another model asks. a
 connector outside the step's set is never moved to, and a refusal, a blocked
 reply, a failed gate or a send-back never moves anything. the decision and
-its question are built (`runner/selection.py`); a run does not yet make the
-move at a step's start.
+its question are built (`runner/selection.py`). a step that hits an outage
+at its start reads the decision, observing: its step line keeps it as
+`takeover` (`{"cause", "decision", "to", "why", "observing"}`, an `ask`
+marked `would_ask`), the console says it, and the run parks for the limit
+as before; the question is not asked and the move is not made yet.
 
 a flow or `project.yml` that declares `connectors:` is refused at load: where
 a credential comes from and where it goes is the operator's to say, and
@@ -1167,8 +1170,13 @@ and the way to learn the `answers_as` line a route needs. a built-in is
 asked each tier the operator's file maps on it (once, untiered, when it maps
 none), and its entries end with one naming the shipped rungs left unasked,
 since a tiered step on it sends one of them; `every=True` asks those shipped
-rungs too, one priced call each. the step line does not carry the pairs yet, and no command runs
-the probe yet.
+rungs too, one priced call each. no command runs the probe yet.
+
+the runner keeps every mismatched pair on the step line as `served`
+(`journal.md`), prints it when the step ends and opens the handoff's run
+section with it. `on_fallback: park` parks on `provider-fallback` alone; a
+`route` or `unasked` pair under it is recorded `would_park` and the run goes
+on, until a measured run reads those would-parks.
 
 ### the runaway guard
 

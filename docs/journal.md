@@ -309,6 +309,19 @@ and `continued`
   takes its output; on the retro's own line, `fallback` also carries `held`,
   the note that its facts and tickets were not kept, and the
   handoff's line says so too.
+- `served` lists each pair the step's adapter judged another model than the
+  one asked (`providers.md`, "which model answered"), one `{"asked",
+  "answered_by", "kind"}` per pair, kind `provider-fallback`, `route` (no
+  record says the provider switched: a gateway or a route that swaps the
+  model) or `unasked` (a model the step did not ask for and its connector
+  does not map). it is left out when every answer was the model asked or the
+  adapter names none. each pair is printed when the step ends and opens the
+  handoff's run section. `on_fallback: park` parks on `provider-fallback`
+  only; under it a `route` or `unasked` pair carries `"would_park": true`
+  and its line says the park would hold it, and the run goes on.
+- `takeover`, on a step that stopped on a provider outage while a connector
+  stands by for it, is what a move would do (`providers.md`): its cause, the
+  decision, the connector, why, and the observing mark. nothing moves yet.
 - `model_choice` is what this step's role was asked to run on, null when
   nothing chose and the provider's own model answered:
   `{"role": "reviewer", "asked": "low", "from": "run", "applies": true}`.

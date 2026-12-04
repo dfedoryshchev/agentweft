@@ -27,6 +27,7 @@ import time
 from decimal import Decimal
 
 from agentweft.guardrails import redact
+from agentweft.providers import served as served_kinds
 
 from . import chain
 from .task import FILE as TASK
@@ -294,7 +295,7 @@ class Entry(object):
                  "fanned", "gates", "ungated", "handoff", "written", "took",
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
-                 "kind", "calls", "consulted", "waits")
+                 "kind", "calls", "consulted", "waits", "parks", "takeover")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -337,6 +338,11 @@ class Entry(object):
         self.waits = False
         # on a consult's line only: what the runner did with its answer
         self.consulted = None
+        # the flow says `on_fallback: park` (`Trail.parks`)
+        self.parks = False
+        # on a step stopped for a route cause: what a move to a connector
+        # standing by would do (`selection.at_step`)
+        self.takeover = None
 
 
 class Trail(object):
@@ -356,6 +362,9 @@ class Trail(object):
         self.gate_seconds = 0.0
         self.gated = []
         self.task_file = TASK if (folder / TASK).is_file() else None
+        # whether the flow parks on another model answering: what a served
+        # pair of a kind the park does not take yet would have done
+        self.parks = False
         self.lines = chain.raw(folder)
         chain.kept(folder)
 
@@ -378,6 +387,7 @@ class Trail(object):
         entry = Entry(self.seq, step, attempts, provider, came_from, kept,
                       fanned)
         entry.calls = calls
+        entry.parks = self.parks
         if self.plan is not None:
             entry.took = self.plan.opened()
         self.unclosed.append(entry)
@@ -409,8 +419,14 @@ class Trail(object):
             entry.written["past_end"] = entry.past_end
         if entry.went_on:
             entry.written["went_on"] = entry.went_on
+        if entry.takeover:
+            entry.written["takeover"] = entry.takeover
         if entry.written.get("fallback"):
             print(switched_said(entry.step, entry.written["fallback"]))
+        for e in entry.written.get("served") or ():
+            if e.get("kind") != served_kinds.FELL or \
+                    not entry.written.get("fallback"):
+                print(served_said(entry.step, e))
         entry.waits = waits
         won = (entry.written.get("case") or {}).get("won") \
             if isinstance(entry.written.get("case"), dict) else None
@@ -534,12 +550,9 @@ FALLBACK = "model_refusal_fallback"
 def transcript(session):
     """-> every record of `session`'s transcript, None when there is none
     to read."""
-    from agentweft.runner.handoff import projects
+    from agentweft.runner import handoff
 
-    try:
-        found = sorted(projects().glob("*/" + session + ".jsonl"))
-    except OSError:
-        return None
+    found = handoff.found("*/" + session + ".jsonl")
     if not found:
         return None
     out = []
@@ -568,10 +581,13 @@ def effort_used(attempts):
 
 
 def fallback(attempts):
-    """-> {"asked", "answered_by"} when a session of the step records the
-    provider's fallback, the model it switched to answering in place of the
-    one asked; None for a step answered by the model it asked, or with no
-    transcript to tell."""
+    """-> {"asked", "answered_by", "kind"} for the first model a session of
+    the step had answer in place of the one it asked: kind
+    `provider-fallback` when the session records the provider's fallback
+    (the first such session wins), `route` when nothing records why; None for
+    a step answered by the model it asked, or with no transcript to tell.
+    only the first kind is what `on_fallback: park` holds."""
+    route = None
     for s in sorted(sessions(attempts)):
         records = transcript(s)
         if records is None:
@@ -587,17 +603,68 @@ def fallback(attempts):
                     and message.get("model") and message["model"] != asked:
                 switched = {"asked": asked, "answered_by": message["model"]}
         if fell and switched:
-            return switched
-    return None
+            return dict(switched, kind=served_kinds.FELL)
+        if switched and route is None and not served_kinds.same(
+                switched["asked"], switched["answered_by"]):
+            route = dict(switched, kind=served_kinds.ROUTE)
+    return route
+
+
+def fell_back(fell):
+    """whether `fallback`'s answer is the provider's own switch."""
+    return bool(fell) and fell.get("kind") == served_kinds.FELL
+
+
+def served_of(p, attempts):
+    """-> each pair the step's adapter judged another model than asked
+    (`Provider.served`), read from each call's transcript where it has one,
+    in the order they came; [] when every answer was the model asked; None
+    when the adapter judged no call (it names no answering model)."""
+    said = getattr(p, "served", None)
+    if said is None:
+        return None
+    out, read = [], False
+    for a in attempts:
+        for r in a.replies:
+            session = getattr(r, "session", None)
+            records = transcript(session) if session else None
+            try:
+                judged = said(r, records)
+            except (AttributeError, TypeError, ValueError):
+                judged = None
+            read = read or judged is not None
+            for e in served_kinds.mismatched(judged):
+                e = {"asked": e.get("asked"), "answered_by":
+                     e.get("answered_by"), "kind": e.get("kind")}
+                if e not in out:
+                    out.append(e)
+    return out if read else None
 
 
 SWITCHED = ": the provider switched models; its output is that model's"
+ROUTE_SWAPPED = (": nothing records the provider switching, so the route swapped the"
+          " model; its output is that model's")
+WOULD_PARK = " (on_fallback: park would hold it; observing)"
 
 
 def switched_said(where, fell):
     """-> the line that says another model answered `where`."""
     return (where + " was answered by " + str(fell.get("answered_by"))
             + ", not " + str(fell.get("asked")) + SWITCHED)
+
+
+def served_said(where, e):
+    """-> the line that says a model other than the one asked answered
+    `where`, by the kind of the pair (`served_of`)."""
+    if e.get("kind") == served_kinds.FELL:
+        said = switched_said(where, e)
+    elif e.get("kind") == served_kinds.UNASKED:
+        said = (where + " was also answered by " + str(e.get("answered_by"))
+                + ", which it did not ask for and its route does not map")
+    else:
+        said = (where + " was answered by " + str(e.get("answered_by"))
+                + ", not " + str(e.get("asked")) + ROUTE_SWAPPED)
+    return said + (WOULD_PARK if e.get("would_park") else "")
 
 
 def unchecked(p):
@@ -966,9 +1033,18 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
         verdict = routed(entry.case, gates)
         out["case"] = dict(entry.case, won=verdict) if verdict \
             else entry.case
-    fell = fallback(attempts)
-    if fell:
+    raw = fallback(attempts)
+    if fell_back(raw):
+        fell = {"asked": raw["asked"], "answered_by": raw["answered_by"]}
         if entry.held:
             fell["held"] = entry.held
         out["fallback"] = fell
+    said = served_of(p, attempts)
+    if said is None:
+        said = [raw] if raw and not fell_back(raw) else []
+    if said:
+        out["served"] = [dict(e, would_park=True) if entry.parks and
+                         e.get("kind") in (served_kinds.ROUTE,
+                                           served_kinds.UNASKED) else e
+                         for e in said]
     return out

@@ -120,6 +120,7 @@ def go(leg):
     trail = trace.Trail(folder,
                         after=trace.last_seq(state.RUNS / pick_up)
                         if pick_up else 0, plan=plan)
+    trail.parks = parks_on_fallback(fm)
     if fm.get("journal", True):
         ending.journal(fm["name"], stops.RUNNING, started, run=run_id,
                        origin=origin, ticks=ticks)
@@ -298,7 +299,7 @@ def go(leg):
     def stop(cause, why, outcome, entry=None, index=None, waiting=None,
              told=None, at=None, handed=None, question=None, replayed=False,
              checked=(), worked=None, stopped_for=None, asked=None,
-             rerun=False, kind=None, by=""):
+             rerun=False, kind=None, by="", takeover=None):
         """every way a run ends short goes out through here: the step's line
         and why.md say why, handoff.md says all of it with a "needs the
         operator" section when someone is waited for, and the journal line carries the
@@ -320,7 +321,8 @@ def go(leg):
         answer was not held): carrying on runs it again. `kind` is what
         parked it (`trace.ASKED` or `trace.HELD`), for the step's `won`.
         `by` names the runner's own check that raised the question, "" for
-        a question a step raised.
+        a question a step raised. `takeover` is what a move to a connector
+        standing by would do (`selection.at_step`), kept on the line.
 
         -> the exit code.
         """
@@ -334,6 +336,7 @@ def go(leg):
                 run.workdir, own=state.RUNS)
         if entry is not None:
             entry.kind = kind
+            entry.takeover = takeover
             trail.close(entry, outcome, why=why, cause=cause)
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "why.md").write_text(
@@ -1018,6 +1021,7 @@ def go(leg):
             nxt = route.next(step, out)
             fell = trace.fallback(entry.attempts) \
                 if parks_on_fallback(fm) else None
+            fell = fell if trace.fell_back(fell) else None
             waiting = run.pause_for(step) or ("user" if stuck or fell
                                               else None)
             if out.verdict == "redo" and nxt and not stuck:
@@ -1146,9 +1150,18 @@ def go(leg):
         if cause == stops.OUTAGE:
             why = and_forged(outage_why(e), forged)
             print("provider outage at " + at + ": " + why)
+            try:
+                moved = selection.at_step(folder, at, "outage")
+                if moved:
+                    print(selection.said(at, moved))
+            except (OSError, ValueError, KeyError, TypeError,
+                    AttributeError) as bad:
+                moved = None
+                print("takeover not read: " + type(bad).__name__ + ": "
+                      + str(bad))
             return stop(cause, why, "parked", trail.still_open(),
                         index="PARKED  " + flow + "  at " + at,
-                        waiting="the limit to reset")
+                        waiting="the limit to reset", takeover=moved)
         if cause == stops.INTERRUPT:
             why = "interrupted while " + at + " was running"
         elif cause == stops.BLOCKED:

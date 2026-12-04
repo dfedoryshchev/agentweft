@@ -1,6 +1,8 @@
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.mcp import server
@@ -137,7 +139,7 @@ def test_a_step_answered_after_the_fallback_says_which_model_answered(
     fell_back(tmp_path / "projects", "s-1", "m-small-1", "m-big-1")
     a_flow(tmp_path, monkeypatch, "two", ["worker", "reviewer"])
     fake_cli(switched_answer("did the thing\n"),
-             answer("VERDICT: ok\n\nfine\n", session="s-2"))
+             answer("VERDICT: ok\n\nfine\n", session="s-2", model="m-small"))
     engine.main()
     [folder] = folders(tmp_path)
     worker, reviewer = lines(folder)
@@ -196,6 +198,142 @@ def test_a_flow_that_parks_on_a_fallback_runs_through_a_clean_call(
     said = (folder / "handoff.md").read_text(encoding="utf-8")
     assert "the provider switched models" not in said
     assert "the provider switched models" not in capsys.readouterr().out
+
+
+def swapped(where, session, asked, answered, extra=()):
+    """a transcript where `answered` took the turn asked of `asked` and no
+    record says the provider switched: what a gateway that swaps the model
+    leaves."""
+    rows = [{"type": "assistant", "requestedModel": asked,
+             "message": {"id": "a", "model": answered, "usage": {}}}]
+    rows += list(extra)
+    path = where / "project" / (session + ".jsonl")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n",
+                    encoding="utf-8")
+
+
+ROUTED = ("worker.md was answered by m-big-1, not m-small: nothing records"
+          " the provider switching, so the route swapped the model; its output"
+          " is that model's")
+
+
+def test_a_model_the_route_swapped_in_is_on_the_step_line_and_said_at_once(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    from agentweft.runner import handoff
+
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    swapped(tmp_path / "projects", "s-1", "m-small", "m-big-1")
+    a_flow(tmp_path, monkeypatch, "two", ["worker", "reviewer"])
+    fake_cli(answer("did the thing\n", model="m-big-1"),
+             answer("VERDICT: ok\n\nfine\n", session="s-2", model="m-small"))
+    assert engine.main() == 0
+    [folder] = folders(tmp_path)
+    worker, reviewer = lines(folder)
+    assert worker["served"] == [{"asked": "m-small", "answered_by": "m-big-1",
+                                 "kind": "route"}]
+    assert "fallback" not in worker
+    assert "served" not in reviewer
+    printed = capsys.readouterr().out.split("\n")
+    assert printed.index(ROUTED) < printed.index("started reviewer.md")
+    said = (folder / "handoff.md").read_text(encoding="utf-8").split("\n")
+    run = said[said.index("## run") + 1:]
+    assert run[0] == "- " + ROUTED
+
+
+@pytest.mark.parametrize("park", [True, False])
+def test_the_provider_s_switch_keeps_its_kind_when_the_adapter_names_no_model(
+        tmp_path, monkeypatch, fake_cli, capsys, park):
+    """an adapter that names no answering model (the base `served`, as a
+    recorder or a replay has) leaves the step line to the transcript's raw
+    reading; the provider's own switch there is the fallback, never also a
+    route swap."""
+    from agentweft.providers import base
+    from agentweft.providers.cli_provider import CliProvider
+    from agentweft.runner import handoff
+
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    monkeypatch.setattr(CliProvider, "served", base.Provider.served)
+    fell_back(tmp_path / "projects", "s-1", "m-small", "m-big-1")
+    a_flow(tmp_path, monkeypatch, "held", ["worker", "reviewer"],
+           tail=("on_fallback: park\n" if park else "") + CLAUDE)
+    fake_cli(answer("did the thing\n", model="m-big-1"),
+             answer("VERDICT: ok\n\nfine\n", session="s-2", model="m-small"))
+    engine.main()
+    worker = lines(folders(tmp_path)[0])[0]
+    out = capsys.readouterr().out
+    assert worker["fallback"]["answered_by"] == "m-big-1"
+    assert "served" not in worker
+    assert "route swapped" not in out
+    if park:
+        assert (worker["outcome"], worker["cause"]) == (stops.PARKED,
+                                                        stops.PARKED)
+    else:
+        assert worker["outcome"] == "ok"
+
+
+def test_a_route_swap_under_on_fallback_park_only_says_it_would_park(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    """the park on the new kinds lands observing: the run goes on, the line
+    records what the park would have done."""
+    from agentweft.runner import handoff
+
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    swapped(tmp_path / "projects", "s-1", "m-small", "m-big-1")
+    a_flow(tmp_path, monkeypatch, "held", ["worker", "reviewer"],
+           tail="on_fallback: park\n" + CLAUDE)
+    cli_ = fake_cli(answer("did the thing\n", model="m-big-1"),
+                    answer("VERDICT: ok\n\nfine\n", session="s-2",
+                           model="m-small"))
+    assert engine.main() == 0
+    assert len(cli_.calls) == 2
+    [folder] = folders(tmp_path)
+    worker, reviewer = lines(folder)
+    assert worker["outcome"] == "ok"
+    assert worker["served"] == [{"asked": "m-small", "answered_by": "m-big-1",
+                                 "kind": "route", "would_park": True}]
+    assert ROUTED + " (on_fallback: park would hold it; observing)" in \
+        capsys.readouterr().out.split("\n")
+
+
+def test_a_model_the_step_never_asked_for_is_an_unasked_answer(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    from agentweft.runner import handoff
+
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    swapped(tmp_path / "projects", "s-1", "m-small", "m-small", extra=[
+        {"type": "assistant",
+         "message": {"id": "c", "model": "m-other-9", "usage": {}}}])
+    a_flow(tmp_path, monkeypatch, "two", ["worker", "reviewer"])
+    fake_cli(answer("did the thing\n", model="m-small"),
+             answer("VERDICT: ok\n\nfine\n", session="s-2", model="m-small"))
+    assert engine.main() == 0
+    worker = lines(folders(tmp_path)[0])[0]
+    assert worker["served"] == [{"asked": None, "answered_by": "m-other-9",
+                                 "kind": "unasked"}]
+    assert ("worker.md was also answered by m-other-9, which it did not ask"
+            " for and its route does not map") in \
+        capsys.readouterr().out.split("\n")
+
+
+def test_the_provider_s_own_fallback_keeps_its_line_and_its_park(
+        tmp_path, monkeypatch):
+    from agentweft.runner import handoff
+
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    fell_back(tmp_path / "projects", "s-1", "m-small-1", "m-big-1")
+    swapped(tmp_path / "projects", "s-2", "m-small", "m-big-1")
+
+    class Tried(object):
+        def __init__(self, session):
+            self.replies = [type("R", (), {"session": session})()]
+
+    assert trace.fallback([Tried("s-1")]) == {
+        "asked": "m-small-1", "answered_by": "m-big-1",
+        "kind": "provider-fallback"}
+    assert trace.fallback([Tried("s-2")]) == {
+        "asked": "m-small", "answered_by": "m-big-1", "kind": "route"}
+    assert trace.fallback([Tried("s-3")]) is None
 
 
 def test_on_fallback_is_flag_or_park():
@@ -296,7 +434,10 @@ def test_a_two_step_run_writes_one_line_per_step(tmp_path, monkeypatch,
     engine.main()
     [folder] = folders(tmp_path)
     first, second = lines(folder)
-    assert list(first) == KEYS and list(second) == KEYS
+    served = KEYS[:-1] + ["served", "chain"]
+    assert list(first) == served and list(second) == served
+    assert first["served"] == [{"asked": "m-small", "answered_by":
+                                "m-small-1", "kind": "route"}]
     assert first["seq"] == 1 and second["seq"] == 2
     assert first["step"] == "worker.md" and first["from"] is None
     assert first["to"] == "reviewer.md"

@@ -677,10 +677,15 @@ def fallen(passes):
     fallback, and what the runner held back of it, if anything."""
     out = []
     for p in passes:
-        fell = (p.get("facts") or {}).get("fallback")
+        facts = p.get("facts") or {}
+        fell = facts.get("fallback")
         if isinstance(fell, dict) and fell.get("answered_by"):
             out.append("- " + trace.switched_said(at(p), fell)
                        + ("; " + fell["held"] if fell.get("held") else ""))
+        for e in facts.get("served") or ():
+            if isinstance(e, dict) and e.get("answered_by") and (
+                    e.get("kind") != "provider-fallback" or not fell):
+                out.append("- " + trace.served_said(at(p), e))
     return out
 
 
@@ -722,6 +727,8 @@ def facts_of(line, root=None):
     out["searched"] = searched_of(sessions, root, line.get("continued"))
     out["conformance"] = line.get("conformance") or []
     out["past_end"] = line.get("past_end") or []
+    if line.get("served"):
+        out["served"] = line["served"]
     out["checked"] = line.get("checked")
     out["checked_said"] = line.get("checked_said")
     out["prevented"] = [g.get("gate") or "a gate" for g in line.get("gates")
