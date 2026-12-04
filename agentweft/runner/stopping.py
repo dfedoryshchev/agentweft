@@ -12,8 +12,10 @@ within one poll; `Asked` is a KeyboardInterrupt, so the run saves its stop
 as interrupted, as a ctrl-c does. the main thread is also interrupted, as
 a nudge; nothing depends on it.
 """
+import json
 import os
 import threading
+import time
 from pathlib import Path
 
 from . import state
@@ -55,20 +57,111 @@ def ask(leg, by):
     p.write_text(str(by), encoding="utf-8")
 
 
-def listen(leg):
-    """from now until `quiet`, a cancel asked of `leg` stops this process."""
+def wait_of(name, default):
+    try:
+        return float(os.environ.get(name) or default)
+    except ValueError:
+        return default
+
+
+# how long a leg asked to stop is given to end its calls and save its stop
+# before its tree is killed, from the ask's own stamp; and how long after a
+# hard end it is given to be gone
+ASKED_WAIT = wait_of("AGENTWEFT_ASKED_WAIT", 30)
+KILLED_WAIT = wait_of("AGENTWEFT_KILLED_WAIT", 10)
+
+
+def run_path(run):
+    """the ask that stops every leg of the run named by its first leg's id,
+    and keeps any more from starting."""
+    return Path(state.RUNS) / ".legs" / (str(run) + ".stop")
+
+
+def stop_run(run, by):
+    """-> the ask standing for `run`, made now unless one stands already: a
+    second ask keeps the first's stamp, so it does not move the deadline."""
+    p = run_path(run)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with open(p, "x", encoding="utf-8") as f:
+            f.write(json.dumps({"by": str(by), "at": time.time()}))
+    except FileExistsError:
+        pass
+    return held(run)
+
+
+def held(run):
+    """-> the ask standing for `run` ({by, at}), None when none does. one
+    that cannot be read still stands, stamped by its file."""
+    p = run_path(run)
+    try:
+        raw = p.read_text(encoding="utf-8")
+        stamp = p.stat().st_mtime
+    except OSError:
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    at = data.get("at")
+    return {"by": str(data.get("by") or "?"),
+            "at": at if isinstance(at, (int, float)) else stamp}
+
+
+def asked_at(leg, run):
+    """-> when the ask this leg heard was made, None when none stands."""
+    found = held(run) if run else None
+    if found:
+        return found["at"]
+    try:
+        return path(leg).stat().st_mtime
+    except OSError:
+        return None
+
+
+TIMER = []
+
+
+def arm(at):
+    """the leg's own deadline: `ASKED_WAIT` after the ask, a process still up
+    kills its own tree, with no canceller needed for it."""
+    while TIMER:
+        TIMER.pop().cancel()
+    t = threading.Timer(max(0.0, at + ASKED_WAIT - time.time()), escalate)
+    t.daemon = True
+    TIMER.append(t)
+    t.start()
+
+
+def escalate():
+    from . import tree
+
+    leg = tree.owned()
+    if leg is None:
+        return
+    tree.kill(leg, said=tree.OWNED.get("said"))
+    os._exit(1)
+
+
+def listen(leg, run=None):
+    """from now until `quiet`, a cancel asked of `leg`, or a stop asked of
+    the run it belongs to, stops this process."""
     import _thread
 
     quiet()
     done = threading.Event()
     LISTENING[leg] = done
-    where = path(leg)
+    where = [path(leg)] + ([run_path(run)] if run else [])
 
     def watch():
         while not done.wait(EVERY):
-            if where.exists():
+            if SIGNALLED or any(p.exists() for p in where):
                 if not done.is_set():
                     halt()
+                    at = None if SIGNALLED else asked_at(leg, run)
+                    arm(at if at is not None else time.time())
                     _thread.interrupt_main()
                 return
 
@@ -79,14 +172,19 @@ def listen(leg):
             threading.main_thread():
         import signal
 
-        def stop(signum, frame):
-            halt()
-            raise Asked()
-
-        BEFORE.append(signal.signal(signal.SIGTERM, stop))
+        BEFORE.append(signal.signal(signal.SIGTERM, terminated))
 
 
 BEFORE = []
+SIGNALLED = []
+
+
+def terminated(signum, frame):
+    """a SIGTERM asks the leg to stop. a handler runs on the main thread
+    between two of its steps, maybe while that thread holds BIRTH to start
+    a process, so it takes no lock: it leaves a mark, and the listener's
+    next poll stops the leg."""
+    SIGNALLED.append(signum)
 
 
 def ended():
@@ -129,4 +227,7 @@ def quiet():
         import signal
 
         signal.signal(signal.SIGTERM, BEFORE.pop())
+    while TIMER:
+        TIMER.pop().cancel()
+    del SIGNALLED[:]
     STOP.clear()
