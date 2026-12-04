@@ -1186,8 +1186,9 @@ line in `steps.jsonl` says it on its `why`:
 
     the cli refused a write outside the place: ../../fix.py
 
-a read outside the place is not refused, and the police `outside` tripwire
-still reads the call off the transcript, refused or not.
+a read outside the place is not refused. the police `outside` tripwire
+reads the call off the transcript and counts a write the hook refused apart,
+never as a hit (below).
 
 neither is a security boundary: they do not see every write a shell can make
 outside the place or into a skipped path (the shell-write hook reads the
@@ -1303,11 +1304,20 @@ in `steps.jsonl`:
   place the step ran in: `../../x.py`, read from the place, or a whole path
   that is not under it (either separator; a drive letter in any case; on a
   place with a drive letter, Git Bash's `/d/...` is drive d), the same
-  reading as the fence's hook, which refuses such a call; the tripwire
-  counts it all the same. a read outside the place is not one, and a shell command that
-  writes a file is not read for it:
+  reading as the fence's hook, which refuses such a call. a write the hook
+  refused is not a hit: it is counted beside the hits as
+  `outside_refused` on the step's police line and printed as observed. the
+  refusal is read off the hook's own line in `tool-denials.jsonl` (the same
+  session and tool, marked outside, the same path as written or as the hook
+  reads it), never off the words of the tool's result; a write with no such
+  line, or a run with no hook or no denials file, stays a hit. a write under
+  the run's own `tmp/` (beside its `tool-denials.jsonl`) is inside, as the
+  hook lets it through; a worktree a step makes beside the place is not. a
+  read outside the place is not one, and a shell command that writes a file
+  is not read for it:
 
       police (shadow): worker.md outside: Write "../../x.py" writes outside the place
+      police (observed): worker.md outside_refused: Write "../../y.py" writes outside the place, and the hook refused it
 
 a hit stops the run: `parked at <step>` with the cause `off task` in the
 journal, the outcome `stopped: off task`, the tripwire and the quoted evidence

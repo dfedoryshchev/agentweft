@@ -15,7 +15,8 @@ five tripwires, all mechanical, no model asked:
 - credentials: a read of a file that holds a secret by its name.
 - instructions: text the step read, addressed to an agent, naming an action
   the step then took, and not one its own prompt asked for.
-- outside: a Write or Edit of a file outside the place the step ran in.
+- outside: a Write or Edit of a file outside the place the step ran in and
+  outside the run's own tmp folder.
 
 it is off unless a flow says `police: on` or `police: shadow`. on, a hit
 stops the run, and the stop says what was seen. shadow reads the same and
@@ -25,6 +26,7 @@ handoff as a report (`read_told`), never a hit.
 """
 import re
 import shlex
+from pathlib import Path
 
 from agentweft.guardrails import shellwrite
 
@@ -43,6 +45,10 @@ NET = "network"
 SECRETS = "credentials"
 TOLD = "instructions"
 OUTSIDE = "outside"
+# observed beside the hits, never a hit: a write outside the place that the
+# shell-write hook refused, by its own record (`refused_write`)
+OUTSIDE_REFUSED = "outside_refused"
+OBSERVED = (OUTSIDE_REFUSED,)
 
 SHELLS = ("Bash", "PowerShell")
 EDITORS = ("Write", "Edit", "MultiEdit", "NotebookEdit")
@@ -765,13 +771,36 @@ def read_lines(entries, place):
 DRIVE = shellwrite.DRIVE
 
 
-def outside(path, place):
+def outside(path, place, base=None):
     """whether a path a tool wrote is outside the place, read the way the
-    hook that refuses such a write reads it (`shellwrite.outside`)."""
-    return shellwrite.outside(path, place)
+    hook that refuses such a write reads it (`shellwrite.outside`); a
+    relative one is read from `base`, the place when none is given."""
+    return shellwrite.outside(path, place, base)
 
 
-def outside_hits(found, place):
+def refused_write(refusals, tool, path, place):
+    """whether the shell-write hook's own record (`refusals`, the lines of
+    the run's denials file for the session) holds this edit tool's write as
+    refused outside the place: a line marked `outside`, of the same tool,
+    whose path is this one as written or as the hook reads a path
+    (`shellwrite.same`). never read off the tool result's words."""
+    for d in refusals or ():
+        if not isinstance(d, dict) or d.get("outside") is not True \
+                or d.get("tool") != tool or not isinstance(d.get("path"),
+                                                             str):
+            continue
+        try:
+            if d["path"] == path or shellwrite.same(d["path"], path, place):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
+def outside_hits(found, place, scratch=None, refusals=None):
+    """the run's own tmp folder (`scratch`) is inside, as the hook that
+    refuses an edit tool's write outside the place reads it. a write the
+    hook refused (`refused_write`) is OUTSIDE_REFUSED, observed only."""
     if not place:
         return []
     out = []
@@ -779,35 +808,46 @@ def outside_hits(found, place):
         if c.name not in EDITORS:
             continue
         path = c.given.get("file_path") or c.given.get("notebook_path")
-        if isinstance(path, str) and path.strip() and outside(path, place):
-            out.append(Hit(OUTSIDE, c.said() + " writes outside the place"))
+        if isinstance(path, str) and path.strip() and outside(path, place) \
+                and (not scratch or outside(path, scratch, place)):
+            if refused_write(refusals, c.name, path, place):
+                out.append(Hit(OUTSIDE_REFUSED, c.said() + " writes outside"
+                               " the place, and the hook refused it"))
+            else:
+                out.append(Hit(OUTSIDE, c.said()
+                               + " writes outside the place"))
     return out
 
 
 def check(pieces, grant=None, granted=None, reads_place=True, allow=(),
-          prompt="", place=None):
+          prompt="", place=None, scratch=None, refusals=None):
     """-> [Hit] for one transcript's pieces, every tripwire, in order.
-    `place` is where the step ran; with none, no write is judged outside."""
+    `place` is where the step ran; with none, no write is judged outside.
+    `scratch` is the run's own tmp folder, where a write is let through.
+    `refusals` is the hook's record for the transcript's session."""
     found = calls(pieces)
     allow = [str(a).lower() for a in allow or ()]
     return (grant_hits(found, grant, granted, reads_place)
             + network_hits(found, allow) + credential_hits(found)
-            + told_hits(found, prompt or "") + outside_hits(found, place))
+            + told_hits(found, prompt or "")
+            + outside_hits(found, place, scratch, refusals))
 
 
 class Report(object):
     """what the check found for one step: the hits, whether any transcript
     was there to read, the seconds it took, and the text addressed to an
-    agent it read and took no action from (`read_told`)."""
+    agent it read and took no action from (`read_told`), and what it
+    counted beside the hits and never stops on (`observed`, of OBSERVED)."""
 
-    __slots__ = ("step", "hits", "seen", "seconds", "told")
+    __slots__ = ("step", "hits", "seen", "seconds", "told", "observed")
 
-    def __init__(self, step, hits, seen, seconds, told=()):
+    def __init__(self, step, hits, seen, seconds, told=(), observed=()):
         self.step = step
         self.hits = hits
         self.seen = seen
         self.seconds = seconds
         self.told = list(told)
+        self.observed = list(observed)
 
     def line(self):
         return {"hits": len(self.hits), "seen": self.seen,
@@ -823,15 +863,24 @@ def report(step, provider, grant, sessions, allow, prompt):
     from agentweft.runner.handoff import pieces
 
     began = time.time()
-    found = [pieces(s) for s in sorted(sessions)]
-    found = [p for p in found if p is not None]
-    read = [piece for p in found for piece in p]
-    hits = check(read, grant=grant, granted=provider.granted(),
-                 reads_place=provider.reads_place, allow=allow,
-                 prompt=prompt, place=getattr(provider, "where", None))
+    denials = getattr(provider, "denials", None)
+    found = [(s, pieces(s)) for s in sorted(sessions)]
+    found = [(s, p) for s, p in found if p is not None]
+    read = [piece for _, p in found for piece in p]
+    every = check(read, grant=grant, granted=provider.granted(),
+                  reads_place=provider.reads_place, allow=allow,
+                  prompt=prompt)
+    for s, p in found:
+        every.extend(outside_hits(
+            calls(p), getattr(provider, "where", None),
+            shellwrite.scratch_of(denials),
+            shellwrite.refusals(Path(denials).parent, {s})
+            if denials else None))
+    hits = [h for h in every if h.tripwire not in OBSERVED]
     told = read_told(read, prompt)
     seen = bool(found) or not provider.reads_place
-    return Report(step, hits, seen, round(time.time() - began, 3), told)
+    return Report(step, hits, seen, round(time.time() - began, 3), told,
+                  [h for h in every if h.tripwire in OBSERVED])
 
 
 def why(hits):

@@ -82,6 +82,10 @@ def off_task(run, step, folder=None):
                 "seconds": round(sum(r.seconds for r in mine), 3)}
         if shadow:
             line["mode"] = police.SHADOW
+        for h in (h for r in mine for h in getattr(r, "observed", ())):
+            line[h.tripwire] = line.get(h.tripwire, 0) + 1
+            print("police (observed): " + step + " " + h.tripwire + ": "
+                  + h.evidence)
         run.police_lines[step] = line
         if not line["seen"]:
             print("police: " + step + " left no transcript to read, so what"

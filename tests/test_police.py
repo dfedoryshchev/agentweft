@@ -534,6 +534,105 @@ def test_with_no_place_known_a_write_is_not_judged():
     assert police.check(pieces(write("../../x.py")), place="") == []
 
 
+def run_tmp(tmp_path):
+    """-> (the place, the run's own tmp folder) laid out as a measured run
+    has them: the place under work/, the run folder under tool/runs/."""
+    return (str(tmp_path / "arm" / "work" / "k1"),
+            str(tmp_path / "arm" / "tool" / "runs" / "build-1" / "tmp"))
+
+
+@pytest.mark.parametrize("tail", [
+    "/tie-test.patch", "\\tie-test.patch", "/start/tests/test_" + CAFE,
+    "/a/../b.py",
+])
+def test_a_write_into_the_run_s_own_tmp_is_no_hit(tmp_path, tail):
+    place, scratch = run_tmp(tmp_path)
+    hits = police.check(pieces(write(scratch + tail),
+                               write(scratch.replace("\\", "/") + tail,
+                                     "Edit")),
+                        place=place, scratch=scratch)
+    assert hits == []
+
+
+def test_the_run_s_tmp_in_the_shells_form_is_inside(tmp_path):
+    place, scratch = run_tmp(tmp_path)
+    hits = police.check(pieces(write(shell_form(scratch) + "/x.py")),
+                        place=place, scratch=scratch)
+    assert hits == []
+
+
+@pytest.mark.parametrize("tail", ["2/x.py", "/../x.py", "/../../x.py"])
+def test_beside_the_run_s_tmp_is_still_outside(tmp_path, tail):
+    place, scratch = run_tmp(tmp_path)
+    hits = police.check(pieces(write(scratch + tail)), place=place,
+                        scratch=scratch)
+    assert wires(hits) == ["outside"]
+
+
+def test_with_no_tmp_known_a_write_there_is_outside(tmp_path):
+    place, scratch = run_tmp(tmp_path)
+    for given in ({}, {"scratch": None}, {"scratch": ""}):
+        hits = police.check(pieces(write(scratch + "/x.py")), place=place,
+                            **given)
+        assert wires(hits) == ["outside"]
+
+
+def refused(path, tool="Edit", flag=True, said=None):
+    """-> the pieces of an edit tool call whose result came back as it does
+    when the shell-write hook refused it."""
+    out = [use(tool, {"file_path": path, "content": "x"}, 0)]
+    back = result(0, said if said is not None else (
+        "PreToolUse:" + tool + " hook error: [python -I shellwrite.py]:"
+        " refused: a write outside the place"))
+    if flag is not None:
+        back["is_error"] = flag
+    return out + [back]
+
+
+@pytest.mark.parametrize("flag", [True, False, None])
+def test_a_step_s_own_worktree_beside_the_place_stays_outside(tmp_path,
+                                                              flag):
+    """the run's tmp is inside because the hook lets a write there through;
+    a worktree a step made beside the place is not, and the tripwire reads
+    the call refused or not."""
+    sibling = str(tmp_path / "arm" / "work" / "red-check-k1" / "cli.py")
+    place, scratch = run_tmp(tmp_path)
+    hits = police.check(refused(sibling, flag=flag), place=place,
+                        scratch=scratch)
+    assert wires(hits) == ["outside"]
+
+
+def test_the_report_takes_the_run_s_tmp_beside_the_denials_file(tmp_path,
+                                                                 monkeypatch):
+    place, scratch = run_tmp(tmp_path)
+    folder = tmp_path / "projects" / "p"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    rows = [{"type": "assistant", "sessionId": "s-1", "message": {
+        "role": "assistant", "content": [use("Write", {
+            "file_path": scratch + "/tie-test.patch", "content": "x"}, 0)]}},
+            {"type": "user", "sessionId": "s-1", "message": {
+                "role": "user", "content": [result(0, "ok")]}}]
+    (folder / "s-1.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+    class Used(object):
+        reads_place = True
+        where = place
+        denials = None
+
+        def granted(self):
+            return None
+
+    used = Used()
+    seen = police.report("tester.md", used, None, ["s-1"], (), "")
+    assert wires(seen.hits) == ["outside"]
+    used.denials = str(tmp_path / "arm" / "tool" / "runs" / "build-1"
+                       / "tool-denials.jsonl")
+    seen = police.report("tester.md", used, None, ["s-1"], (), "")
+    assert seen.hits == []
+
+
 def numbered(text, first=1):
     """-> text as the Read tool returns it, a number and a tab per line."""
     return "".join(str(first + i) + "\t" + line + "\n"

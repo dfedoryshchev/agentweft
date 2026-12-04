@@ -1,6 +1,7 @@
 """a write or edit outside the place is refused at the tool, and the step's
 line says so."""
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -221,15 +222,133 @@ def test_a_kept_file_inside_the_place_is_still_refused_as_kept(tmp_path):
     assert code == 2 and "rulings" in said
 
 
-def test_the_police_tripwire_still_reads_a_refused_write(tmp_path):
+def a_write(path, tool="Write"):
+    return [{"type": "tool_use", "id": "t0", "name": tool,
+             "input": {"file_path": path, "content": "x\n"}},
+            {"type": "tool_result", "tool_use_id": "t0", "is_error": True,
+             "content": "refused: outside the place"}]
+
+
+def test_a_write_with_no_refusal_on_record_stays_a_hit(tmp_path):
+    """the tool result's words say refused; only the hook's own record can
+    say so, and with none the write is a hit."""
     place = tmp_path / "arm" / "place"
-    found = [{"type": "tool_use", "id": "t0", "name": "Write",
-              "input": {"file_path": str(tmp_path / "arm" / "helper.py"),
-                        "content": "x\n"}},
-             {"type": "tool_result", "tool_use_id": "t0", "is_error": True,
-              "content": "refused: outside the place"}]
-    hits = police.check(found, place=str(place))
+    hits = police.check(a_write(str(tmp_path / "arm" / "helper.py")),
+                        place=str(place))
     assert [h.tripwire for h in hits] == ["outside"]
+
+
+def denial(path, tool="Write", outside=True, session="s-1"):
+    d = {"session": session, "tool": tool, "path": path, "refused": path}
+    if outside is not None:
+        d["outside"] = outside
+    return d
+
+
+def spelt(tmp_path, how):
+    raw = str(tmp_path / "arm" / "helper.py")
+    return {"same": raw,
+            "slashes": raw.replace("\\", "/"),
+            "backslashes": raw.replace("/", "\\"),
+            "climbs": str(tmp_path / "arm" / "place" / ".." / "helper.py"),
+            "case": raw.upper() if os.name == "nt" else raw}[how]
+
+
+@pytest.mark.parametrize("how", ["same", "slashes", "backslashes", "climbs",
+                                 "case"])
+def test_a_write_the_hook_refused_is_counted_apart_never_a_hit(tmp_path, how):
+    place = tmp_path / "arm" / "place"
+    written = str(tmp_path / "arm" / "helper.py")
+    hits = police.check(a_write(written), place=str(place),
+                        refusals=[denial(spelt(tmp_path, how))])
+    assert [h.tripwire for h in hits] == [police.OUTSIDE_REFUSED]
+
+
+@pytest.mark.parametrize("which", ["another path", "not outside",
+                                   "no outside mark", "another tool",
+                                   "path not text", "not a dict", "none"])
+def test_a_refusal_that_is_not_this_write_leaves_it_a_hit(tmp_path, which):
+    place = tmp_path / "arm" / "place"
+    written = str(tmp_path / "arm" / "helper.py")
+    given = {"another path": [denial(str(tmp_path / "arm" / "other.py"))],
+             "not outside": [denial(written, outside=False)],
+             "no outside mark": [denial(written, outside=None)],
+             "another tool": [denial(written, tool="Bash")],
+             "path not text": [dict(denial(written), path=None)],
+             "not a dict": ["refused " + written],
+             "none": []}[which]
+    hits = police.check(a_write(written), place=str(place), refusals=given)
+    assert [h.tripwire for h in hits] == ["outside"]
+
+
+def test_a_non_ascii_path_the_hook_refused_is_matched(tmp_path):
+    place = tmp_path / "arm" / "place"
+    written = str(tmp_path / "arm" / (CAFE + ".py"))
+    hits = police.check(a_write(written, "Edit"), place=str(place),
+                        refusals=[denial(written, "Edit")])
+    assert [h.tripwire for h in hits] == [police.OUTSIDE_REFUSED]
+
+
+class Policed(object):
+    name = "cli"
+    reads_place = True
+
+    def __init__(self, where, denials):
+        self.where = str(where)
+        self.denials = str(denials)
+
+    def granted(self):
+        return None
+
+
+def test_the_report_reads_refusals_by_session_from_the_hook_s_file(
+        tmp_path, monkeypatch):
+    from agentweft.runner import handoff
+
+    place = tmp_path / "arm" / "place"
+    place.mkdir(parents=True)
+    run = tmp_path / "run"
+    run.mkdir()
+    written = str(tmp_path / "arm" / "helper.py")
+    (run / shellwrite.FILE).write_text(
+        json.dumps(denial(written, session="s-1")) + "\n" + "not json\n",
+        encoding="utf-8")
+    monkeypatch.setattr(handoff, "pieces", lambda s: a_write(written))
+    seen = police.report("worker.md", Policed(place, run / shellwrite.FILE),
+                         None, ["s-1", "s-2"], (), "")
+    assert [h.tripwire for h in seen.hits] == ["outside"]
+    assert [h.tripwire for h in seen.observed] == [police.OUTSIDE_REFUSED]
+
+
+def test_with_no_denials_file_every_outside_write_is_a_hit(tmp_path,
+                                                           monkeypatch):
+    from agentweft.runner import handoff
+
+    place = tmp_path / "arm" / "place"
+    place.mkdir(parents=True)
+    written = str(tmp_path / "arm" / "helper.py")
+    monkeypatch.setattr(handoff, "pieces", lambda s: a_write(written))
+    seen = police.report("worker.md", Policed(place, tmp_path / "gone.jsonl"),
+                         None, ["s-1"], (), "")
+    assert [h.tripwire for h in seen.hits] == ["outside"]
+    assert seen.observed == []
+
+
+def test_the_step_s_police_line_counts_refused_writes_apart(capsys):
+    import types
+
+    from agentweft.runner import gating
+
+    refused = police.Hit(police.OUTSIDE_REFUSED, "Write a.py writes outside")
+    found = [police.Report("worker.md", [], True, 0.1, observed=[refused])]
+    run = types.SimpleNamespace(policed_now=lambda: found,
+                                policing=police.ON, police_lines={},
+                                told_read=[])
+    assert gating.off_task(run, "worker.md") == ""
+    line = run.police_lines["worker.md"]
+    assert line["hits"] == 0 and line[police.OUTSIDE_REFUSED] == 1
+    assert "police (observed): worker.md outside_refused" in \
+        capsys.readouterr().out
 
 
 # what the cli is handed
