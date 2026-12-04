@@ -546,6 +546,46 @@ def findings(run, step, out):
     return found
 
 
+SPEC_DOUBT = ("a doubt citing spec line {} would go to the lead as a finding"
+              " (observed: nothing is asked and nothing stops on it)")
+
+
+def spec_doubts(run, step, out):
+    """-> [{"cites", "would"}] for each DOUBTS item of a non-lead step's
+    handoff that cites a single line of a spec file of the run (the start
+    snapshot types the file, never a word), in the file as it is now or as
+    the run found it: the lines it cites and what would happen if such a
+    doubt were placed as an ADJACENT finding is. observed only. [] for the
+    lead's answer, the retro, a flow with no lead and a run with no
+    snapshot."""
+    from .retro import STEP as RETRO
+
+    head = getattr(run, "lead", None)
+    block = getattr(out, "block", None)
+    if head is None or step in (head, RETRO) or not isinstance(block, dict) \
+            or block.get("state") not in (PRESENT, PARTIAL):
+        return []
+    start = getattr(run, "start", None)
+    said = []
+    for doubt in block.get("doubts") or []:
+        if not isinstance(doubt, str):
+            continue
+        try:
+            specs = [c for c in spec_cites(doubt, run.workdir, start, now=True)
+                     if c[1] == c[2]]
+        except (OSError, ValueError):
+            continue
+        lines = []
+        for c in specs:
+            cite = c[0] + ":" + str(c[1])
+            if cite not in lines:
+                lines.append(cite)
+        if lines:
+            said.append({"cites": lines,
+                         "would": SPEC_DOUBT.format(", ".join(lines))})
+    return said
+
+
 def finding_question(run, found):
     """-> the findings as one ask, each a NEEDS line under its number with
     the two lines it cites printed from the tree `findings` read them in

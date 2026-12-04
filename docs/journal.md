@@ -403,6 +403,11 @@ and `continued`
   scope of a fact with a `check:`: per fact, its id, scope, claim and check,
   the `result` (`held`, `broken` or `could not run`) and what it `said`
   (`docs/guardrails.md`, "a fact's check"). `past_end` is only on the line of a step whose block named a `<file>:<lines>` past the end of the file as the step left it, a step that asks, parks or stops on a conflict before its gates among them, and on the lead's line at a question and the retro's, whose whole answer is read since it writes no block: `[{"cite", "lines", "changed"}]`, `changed` true, false or null for not known (the read section, below).
+  `spec_doubts` is only on the line of a step other than the lead and the
+  retro, in a flow with a lead, whose `DOUBTS:` items cite a single line of a
+  spec file of the run: one `{"cites", "would"}` per such item, the spec
+  lines it cites and what would happen if it went to the lead as a finding.
+  it is observed only: nothing is asked and nothing stops on it.
   `ended` is only on the line of a step whose answer was taken from its
   session's transcript while the cli was still open (`docs/providers.md`).
 - a go that never answered, one that timed out say, stated no cost and was

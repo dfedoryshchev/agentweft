@@ -26,7 +26,8 @@ from . import (acceptance, front, mutation, selection, undone, wouldpass,
 from .asking import (RUNNER, asked_file, assumed_answer, finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
                      lead_pass, red_first_held,
-                     rides, sibling_proved, sibling_unfixed, test_writer,
+                     rides, sibling_proved, sibling_unfixed, spec_doubts,
+                     test_writer,
                      to_lead, worked_then_asked)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
                      resume_command, show, write_index)
@@ -575,6 +576,7 @@ def go(leg):
                                output=out.output, fanned=step == run.fan)
             entry.handoff = out.block
             entry.past_end = cited_past_end(run, out) or None
+            entry.spec_doubts = spec_doubts(run, step, out) or None
 
             forged = forged_first(run, step, out)
             if forged:

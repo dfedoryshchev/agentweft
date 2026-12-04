@@ -295,7 +295,8 @@ class Entry(object):
                  "fanned", "gates", "ungated", "handoff", "written", "took",
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
-                 "kind", "calls", "consulted", "waits", "parks", "takeover")
+                 "kind", "calls", "consulted", "waits", "parks", "takeover",
+                 "spec_doubts")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -343,6 +344,8 @@ class Entry(object):
         # on a step stopped for a route cause: what a move to a connector
         # standing by would do (`selection.at_step`)
         self.takeover = None
+        # the DOUBTS items of the pass citing a spec line (`asking.spec_doubts`)
+        self.spec_doubts = None
 
 
 class Trail(object):
@@ -421,6 +424,8 @@ class Trail(object):
             entry.written["went_on"] = entry.went_on
         if entry.takeover:
             entry.written["takeover"] = entry.takeover
+        if entry.spec_doubts:
+            entry.written["spec_doubts"] = entry.spec_doubts
         if entry.written.get("fallback"):
             print(switched_said(entry.step, entry.written["fallback"]))
         for e in entry.written.get("served") or ():
