@@ -594,6 +594,12 @@ class Manifest(object):
             self.data["spend"] = budget.saved()
         self.folder.mkdir(parents=True, exist_ok=True)
         path = self.folder / FILE
+        if not self.data.get("cancelled"):
+            # a cancel is written by another process into the file this
+            # leg holds in memory; its next save must not drop it
+            was = load(self.folder)
+            if was is not None and was.data.get("cancelled"):
+                self.data["cancelled"] = was.data["cancelled"]
         tmp = path.with_name(FILE + ".tmp")
         tmp.write_bytes((json.dumps(self.data, indent=2, ensure_ascii=False)
                          + "\n").encode("utf-8"))

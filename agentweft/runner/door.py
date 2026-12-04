@@ -390,7 +390,8 @@ def resume(run, args=(), detached=False):
 
 
 def kill(pid):
-    """stop the process `pid` and every process it started."""
+    """stop the process `pid` and every process it started, the hard way:
+    for a leg that did not stop itself when asked."""
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                        capture_output=True)
@@ -398,26 +399,73 @@ def kill(pid):
     import signal
 
     try:
-        os.killpg(os.getpgid(pid), signal.SIGTERM)
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
     except (ProcessLookupError, PermissionError):
         pass
 
 
+# how long a leg asked to stop is given to end its call and save its stop,
+# and how long after a hard kill it is given to be gone
+ASKED_WAIT = 30
+KILLED_WAIT = 10
+
+
+def gone(folder, pid):
+    """-> whether the leg of `folder` has stopped: its process is gone, or,
+    with no pid kept for it, its record no longer says running."""
+    if isinstance(pid, int) and pid > 0:
+        return alive(pid) is False
+    record = manifest.load(folder)
+    return record is None or record.data.get("state") != manifest.RUNNING
+
+
+def waited(folder, pid, secs):
+    import time
+
+    end = time.monotonic() + secs
+    while not gone(folder, pid):
+        if time.monotonic() >= end:
+            return False
+        time.sleep(0.2)
+    return True
+
+
 def cancel(run, by="operator:cli"):
-    """-> the run's result object once it is closed as cancelled: the leg in
-    progress is stopped, and a parked run is closed the same way. raises
-    ValueError for no such run, or one that already ended."""
+    """-> the run's result object once it is closed as cancelled. a leg in
+    progress is asked to stop (`runner/stopping.py`) and waited for; one
+    that does not stop is killed with what it started; the run is said to
+    be cancelled only once its leg is gone. a parked run, or one a failed
+    leg left to be carried on, is closed the same way. raises ValueError
+    for no such run, one that already ended, or a leg that could not be
+    stopped."""
+    from . import stopping
+
     folder = newest(run)
     if folder is None:
         raise ValueError("no run called " + str(run))
     record = manifest.load(folder)
-    now, _ = taskstate.of_record(record)
-    if now in (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED):
-        raise ValueError(str(run) + " already ended: " + now)
+    was, _ = taskstate.of_record(record)
+    if was in (taskstate.COMPLETED, taskstate.CANCELLED):
+        raise ValueError(str(run) + " already ended: " + was)
     pid = leg_of(folder).get("pid")
-    if now == taskstate.WORKING and alive(pid):
-        kill(pid)
+    if was == taskstate.WORKING and not gone(folder, pid):
+        stopping.ask(folder.name, by)
+        if not waited(folder, pid, ASKED_WAIT):
+            if not (isinstance(pid, int) and pid > 0):
+                raise ValueError(str(run) + " was asked to stop and still"
+                                 " runs, and no pid is kept for its leg to"
+                                 " stop it by: cancel it again")
+            kill(pid)
+            if not waited(folder, pid, KILLED_WAIT):
+                raise ValueError(str(run) + ": its leg " + str(pid)
+                                 + " could not be stopped")
+    try:
+        stopping.path(folder.name).unlink()
+    except OSError:
+        pass
     record = manifest.load(folder)
+    if record is None:
+        raise ValueError(str(run) + " has no record to close")
     at = (record.data.get("stopped") or {}).get("step") or next(
         (s["step"] for s in record.data.get("steps") or []
          if s.get("state") not in manifest.DONE), None)
@@ -428,7 +476,8 @@ def cancel(run, by="operator:cli"):
     record.data["cancelled"] = {
         "by": by, "at": datetime.datetime.now(
             datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
-    if record.data.get("outcome") is None or now == taskstate.INPUT:
+    if record.data.get("outcome") is None or was in (taskstate.INPUT,
+                                                     taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
     from .ending import journal

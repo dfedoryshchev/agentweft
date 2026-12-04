@@ -491,6 +491,9 @@ def begin(unrecorded):
     ticks = time.monotonic()
     clock = ticks
     run_id = new_run_id(flow, started)
+    from . import stopping
+
+    stopping.listen(run_id)
 
     def undo(code):
         """-> code, once a checkout this run made and never used is gone."""

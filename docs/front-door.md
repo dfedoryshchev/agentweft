@@ -97,8 +97,14 @@ as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts
 in one second take two ids, and the place a started leg works in is held
 (`runs/.legs/place-<hash>.lock`) until that leg's process is gone: a start,
 an answer or a resume there is refused meanwhile. `answer` and `resume`
-start the next leg; `cancel` stops the leg in progress and closes the run, a
-parked one included, and nothing carries a cancelled run on. `report --json`
+start the next leg; `cancel` closes the run, and nothing carries a cancelled
+run on. a leg in progress is asked to stop (`runs/.legs/<leg id>.cancel`,
+which every leg listens for, and SIGTERM on POSIX): it ends the call it is
+in with everything that call started and saves its stop. a leg that has not
+stopped after 30 seconds is killed with its process tree; the run is called
+cancelled only once its leg is gone, and a leg that cannot be stopped is
+said so, not called cancelled. a parked run, and one a failed leg left to be
+carried on (a provider's limit), are closed the same way. `report --json`
 prints `handoff.json`, the handoff's facts under a schema (files read and
 changed, the gates with their commands, the gates not run, the assumed lines,
 the decisions and who made each, what was left unverified, each pass), and

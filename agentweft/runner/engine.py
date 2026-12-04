@@ -176,6 +176,9 @@ def main():
             worktrees.discard(made)
         raise
     finally:
+        from . import stopping
+
+        stopping.quiet()
         warm.stop_all()
         manifest.release()
 
