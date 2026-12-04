@@ -626,16 +626,20 @@ a carried-on step's prompt with the hour lifetime itself (above).
   Console's usage page for the key is the truth of what paid.
 - the gates take provider credentials out by name: a key copied into a
   variable of another name reaches them.
-- a login-free world for a step on a gateway. a step on a `key` gateway holds
-  its token and no login token, and the method check refuses it when the cli
-  says it would log in another way; but the cli still finds a login it saved
-  on this machine, so a token the gateway rejects mid-run could fall back to
-  it. a config folder of the step's own would hide the saved login (read on
-  Windows, 2.1.330: `loggedIn: false`), and it would also move the session
-  files the runner reads back, so it is not built yet. what no program here
-  can hold either: the cli's own internals, and a managed settings file of
-  the operator's organisation, which ranks above the command line; the method check
-  reads the result of both.
+- a login kept outside the cli's config folder. a step on a route that takes
+  no login (`key`, `cloud-chain`) starts the cli with `CLAUDE_CONFIG_DIR` set
+  to a folder of its own, `child-home` in the folder of the run's first leg
+  (a fresh temporary folder for a call made outside a run), so the login the
+  cli saved on this machine (`.credentials.json` in its own folder) is not
+  there to fall back to; a stored login found in that folder refuses the step.
+  the runner reads that folder's session files back beside the operator's, and
+  a session is carried on only inside the folder it was written in: a
+  `continue:` from a login step into such a step, or out of one, starts
+  fresh. whether the cli still finds a login it keeps in the system's
+  keychain (macOS) when started in that folder was not seen here. what no
+  program here can hold either: the cli's own internals, and a managed
+  settings file of the operator's organisation, which ranks above the command
+  line; the method check reads the result of both.
 
 ## tiers
 

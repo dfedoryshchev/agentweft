@@ -103,6 +103,9 @@ READ_ONE = re.compile(r"^Read\s+[`'\"]?([^\s`'\"]+)[`'\"]?$")
 TO_FILE = re.compile(r"(?:^|\s)[1&]?>>?(?!&)")
 
 PROJECTS = None
+# the config folders the running run starts its steps on a route that takes
+# no login in (`CliProvider.login_free`), set when the run starts
+HOMES = []
 
 
 def empty(state=MISSING, why=None):
@@ -783,6 +786,19 @@ def projects():
     return Path(home) / "projects"
 
 
+def found(pattern):
+    """-> every transcript matching `pattern` under the person's projects
+    folder and under each config folder of the run's own (`HOMES`), the
+    person's first; [] when none can be read."""
+    out = []
+    for root in [projects()] + [Path(h) / "projects" for h in HOMES]:
+        try:
+            out.extend(sorted(root.glob(pattern)))
+        except OSError:
+            continue
+    return out
+
+
 def _text(content):
     if isinstance(content, str):
         return content
@@ -804,14 +820,11 @@ def _pieces(session, earlier=None):
     """
     if not session:
         return None
-    try:
-        found = sorted(projects().glob("*/" + session + ".jsonl"))
-    except OSError:
-        return None
-    if not found:
+    files = found("*/" + session + ".jsonl")
+    if not files:
         return None
     out = []
-    for raw in found[0].read_text(encoding="utf-8", errors="replace").split("\n"):
+    for raw in files[0].read_text(encoding="utf-8", errors="replace").split("\n"):
         try:
             data = json.loads(raw)
         except ValueError:

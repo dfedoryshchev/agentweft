@@ -1110,14 +1110,12 @@ TRAPS = (
 def recovered(session):
     """-> how many of the model's messages in a session's transcript name a
     shell trap it walked into, None when there is no transcript to read."""
-    from agentweft.runner.handoff import _text, projects
+    from agentweft.runner import handoff
+    from agentweft.runner.handoff import _text
 
     if not session:
         return None
-    try:
-        found = sorted(projects().glob("*/" + session + ".jsonl"))
-    except OSError:
-        return None
+    found = handoff.found("*/" + session + ".jsonl")
     if not found:
         return None
     hit = set()

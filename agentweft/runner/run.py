@@ -46,6 +46,7 @@ from . import wrongtest
 STALE = 24 * 3600
 # the step whose `fold:` line takes tickets into the run's plan
 PLANNER = "planner.md"
+CHILD_HOME = "child-home"
 
 
 def spec_paths(workdir):
@@ -456,20 +457,29 @@ class Run(object):
                 redorder.norm(f) for f in proof.get("tests") or {}):
             self.order.proof = None
 
-    def keep_in(self, folder):
+    def keep_in(self, folder, origin=None):
         """every provider of this run notes a refused shell write in folder,
         hands a file's facts on a read from the index written there, and
-        passes the place's instruction files from the brief written there."""
+        passes the place's instruction files from the brief written there.
+        a step on a route that takes no login starts the cli in the config
+        folder of the run's first leg (`origin`, this one when None), so a
+        session a later leg carries on is where it was written."""
+        from . import handoff
+
         index = self.facts_index(folder)
         read = {"place": Path(self.workdir).resolve().as_posix(),
                 "index": index.as_posix(),
                 "log": (Path(folder) / factsread.FILE).as_posix()} \
             if index is not None else None
         brief = briefing.write(folder, getattr(self, "handed", ()))
+        home = (Path(folder).parent / origin if origin else Path(folder)) \
+            / CHILD_HOME
+        handoff.HOMES[:] = [str(home)]
         for p in list(self.by_step.values()) + [self.provider]:
             p.denials = folder / shellwrite.FILE
             p.facts_read = read
             p.brief_file = brief
+            p.child_home = home
 
     def read_facts(self, tried, used):
         """the facts the on-read hook handed in `tried`'s sessions join the

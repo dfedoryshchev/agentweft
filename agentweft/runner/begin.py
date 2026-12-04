@@ -640,7 +640,7 @@ def begin(unrecorded):
             print(why)
         if digest is not None:
             run.briefed, run.handed = digest, files
-    run.keep_in(folder)
+    run.keep_in(folder, origin)
     if pick_up:
         from .asking import carry_state
         run.kept.carry(state.RUNS / pick_up)

@@ -123,6 +123,9 @@ BASE_URL_VAR = "ANTHROPIC_BASE_URL"
 DEFAULT_BASE_URL = "https://api.anthropic.com"
 TOKEN_KEY_VAR = "ANTHROPIC_AUTH_TOKEN"
 BEDROCK = "CLAUDE_CODE_USE_BEDROCK"
+# the cli keeps its sessions and its stored login under this folder
+CONFIG_VAR = "CLAUDE_CONFIG_DIR"
+STORED_LOGIN = ".credentials.json"
 
 
 def based(name):
@@ -518,19 +521,16 @@ def read_back(prompt, since):
     started in this window whose first message is the prompt. the folder is
     never guessed: every project's sessions are looked at.
     """
-    from agentweft.runner.handoff import projects
+    from agentweft.runner import handoff
 
     found = []
-    try:
-        for path in projects().glob("*/*.jsonl"):
-            try:
-                when = path.stat().st_mtime
-            except OSError:
-                continue
-            if when >= since - SLACK:
-                found.append((when, path))
-    except OSError:
-        return None
+    for path in handoff.found("*/*.jsonl"):
+        try:
+            when = path.stat().st_mtime
+        except OSError:
+            continue
+        if when >= since - SLACK:
+            found.append((when, path))
     for _, path in sorted(found, reverse=True):
         try:
             rows = rows_of(path)
@@ -600,16 +600,16 @@ def read_session(session, earlier=None):
     """-> (Usage, models, model, session) from the transcript of `session`
     itself, or None when there is none. a carried-on session's file starts
     with a copy of `earlier`'s rows, whose messages are not its own."""
-    from agentweft.runner.handoff import projects
+    from agentweft.runner import handoff
 
     try:
-        found = sorted(projects().glob("*/" + session + ".jsonl"))
+        found = handoff.found("*/" + session + ".jsonl")
         if not found:
             return None
         rows = rows_of(found[0])
         old = set()
         if earlier:
-            for path in projects().glob("*/" + earlier + ".jsonl"):
+            for path in handoff.found("*/" + earlier + ".jsonl"):
                 old.update((d.get("message") or {}).get("id")
                            for d in rows_of(path)
                            if isinstance(d.get("message"), dict))
@@ -1065,6 +1065,9 @@ class CliProvider(Provider):
             raise ValueError("max_turns should be a whole number, 0 for no"
                              " limit, not " + repr(turns))
         self.turns = turns
+        # shared by every copy of this provider (`world` copies it), so they
+        # all start the cli in one folder (`login_free`)
+        self.made = {}
 
     @property
     def command(self):
@@ -1180,6 +1183,8 @@ class CliProvider(Provider):
                 self.cleared_as, host, self.connector or self.name))
         out.update(names)
         out.update(self.pins())
+        if self.auth != connectors.LOGIN and is_claude(self.command):
+            out[CONFIG_VAR] = str(self.login_free())
         if self.auth == connectors.KEY and self.scheme == connectors.BEARER:
             out[TOKEN_KEY_VAR] = connectors.key_of(self)
             out.update(ON_KEY)
@@ -1187,6 +1192,36 @@ class CliProvider(Provider):
             out[KEY_VAR] = connectors.key_of(self)
             out.update(ON_KEY)
         return out
+
+    def login_free(self):
+        """-> the config folder the cli starts in on a route that takes no
+        login: the run's (`child_home`, set when the run starts), else one
+        made for this provider. the cli keeps its stored login in its config
+        folder, so one of its own holds none of the person's. raises NoKey
+        when a login is stored there anyway."""
+        import tempfile
+
+        from agentweft.runner import handoff
+
+        from . import connectors
+
+        home = getattr(self, "child_home", None)
+        if home is None:
+            if "home" not in self.made:
+                self.made["home"] = Path(tempfile.mkdtemp(
+                    prefix="agentweft-cli-"))
+            home = self.made["home"]
+            if str(home) not in handoff.HOMES:
+                handoff.HOMES.append(str(home))
+        home = Path(home)
+        home.mkdir(parents=True, exist_ok=True)
+        if (home / STORED_LOGIN).exists():
+            raise connectors.NoKey(
+                (self.connector or self.name) + " starts the cli in "
+                + str(home) + ", which holds a stored login (" + STORED_LOGIN
+                + "); a step on a route that takes no login starts with none:"
+                " remove the file")
+        return home
 
     def route(self):
         """-> ({name: value} the connector's endpoint is reached by, the host
@@ -1231,8 +1266,8 @@ class CliProvider(Provider):
         s = copy.copy(self)
         s.grant = grant
         names = {k: v for k, v in s.child_env().items()
-                 if k.upper().startswith(OWN) or k.upper() in ROUTE_NAMES
-                 or k.upper() in ROUTE_SECRETS}
+                 if (k.upper().startswith(OWN) or k.upper() in ROUTE_NAMES
+                     or k.upper() in ROUTE_SECRETS) and k.upper() != CONFIG_VAR}
         argv = s.argv("")[0]
         lay = {}
         if "--settings" in argv:
@@ -1412,13 +1447,23 @@ class CliProvider(Provider):
     def holds(self, session):
         """the cli keeps its sessions itself, under its projects folder. one
         that folder does not have would fail every go at carrying it on; a
-        folder that is not there at all says nothing either way."""
+        folder that is not there at all says nothing either way. a step on a
+        route that takes no login keeps them in its own config folder
+        (`login_free`), so a session from the person's folder is not carried
+        into it, nor one from there out."""
+        from . import connectors
         from agentweft.runner.handoff import projects
 
         if not is_claude(self.command) or not session:
             return False
         try:
             folder = projects()
+            if self.auth not in (connectors.LOGIN, connectors.INHERIT):
+                home = getattr(self, "child_home", None) or \
+                    getattr(self, "made", {}).get("home")
+                folder = Path(home) / "projects" if home else None
+                return bool(folder) and folder.is_dir() and any(
+                    folder.glob("*/" + session + ".jsonl"))
             if not folder.is_dir():
                 return True
             return any(folder.glob("*/" + session + ".jsonl"))
