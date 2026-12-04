@@ -6,6 +6,8 @@ run_start takes the task as the window's model wrote it, recorded so. driven
 over stdio by the scripted client of test_mcp_front; every step is the stub
 provider, no model."""
 import json
+import os
+import re
 import sys
 
 import pytest
@@ -358,6 +360,85 @@ def test_a_window_opened_again_carries_on_with_the_runs_left_in_its_folder(
     assert c.call("run_wait", run=run)["structuredContent"]["status"] == \
         "input_required"
     assert run in window.attached(wid)
+
+
+def test_the_window_end_to_end_with_its_hooks_run_as_claude_code_runs_them(
+        home, monkeypatch):
+    """the launcher's files, then each hook as a process from its settings
+    entry (`agentweft window <verb> --window <id>`, scripted stdin), the
+    server from its MCP entry's environment, a stub run to its question and
+    a typed answer to its end. no Claude Code, no model."""
+    import subprocess
+
+    from agentweft.mcp import window
+    from test_door import REPO
+
+    tmp_path, said, open_ = home
+    wid = window.prepare(tmp_path / "place", "2.1.332", "haiku")
+    settings = json.loads((window.folder(wid) / "settings.json").read_text(
+        encoding="utf-8"))
+    entry = json.loads((window.folder(wid) / "mcp.json").read_text(
+        encoding="utf-8"))["mcpServers"]["agentweft"]
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    # the flows come from the operator's file, as an installed hook finds
+    # them; the hook's own folder, the place, holds none
+    (tmp_path / "connectors.yml").write_text(
+        "version: 1" + NL + "mcp:" + NL + "  flows: [f, g]" + NL
+        + "  flows_root: " + json.dumps(str(tmp_path / "flows")) + NL,
+        encoding="utf-8")
+    env = dict(os.environ, PYTHONPATH=str(REPO), PYTHONIOENCODING="utf-8",
+               AGENTWEFT_CONNECTORS=str(tmp_path / "connectors.yml"))
+    # what `-m agentweft` is in this test: the test's runs, and the legs a
+    # hook starts take them too
+    (tmp_path / "hook.py").write_text(
+        "import sys" + NL + "from pathlib import Path" + NL
+        + "from agentweft.runner import state, door" + NL
+        + "state.RUNS = Path(sys.argv.pop(1))" + NL
+        + "door.LAUNCH = [sys.executable, sys.argv.pop(1), str(state.RUNS)]"
+        + NL + "from agentweft.runner.cli import entrypoint" + NL
+        + "sys.exit(entrypoint())" + NL, encoding="utf-8")
+    assert not (tmp_path / "place" / "flows").exists()
+
+    def run_hook(event, payload):
+        [group] = settings["hooks"][event]
+        [hook] = group["hooks"]
+        assert hook["args"][:2] == ["-m", "agentweft"]
+        argv = [sys.executable, str(tmp_path / "hook.py"),
+                str(tmp_path / "runs"),
+                str(tmp_path / "boot.py")] + hook["args"][2:]
+        r = subprocess.run(argv, input=json.dumps(payload).encode("utf-8"),
+                           capture_output=True, env=env, timeout=60,
+                           creationflags=flags, cwd=str(tmp_path / "place"))
+        assert r.returncode == 0, r.stderr
+        return json.loads(r.stdout.decode("ascii")) if r.stdout else None
+
+    run_hook("SessionStart", {"session_id": "s", "source": "startup",
+                              "agent_type": "agentweft:lead"})
+    for k, v in entry["env"].items():
+        monkeypatch.setenv(k, v)
+    c = open_()
+    assert [t["name"] for t in c.ok("tools/list")["tools"]] == [
+        "run_start", "run_wait", "run_cancel"]
+    got = run_hook("UserPromptSubmit", {"prompt": TYPED})
+    [uid] = re.findall(r"u-[0-9]+", got["hookSpecificOutput"][
+        "additionalContext"])
+    shown = run_hook("PreToolUse", {
+        "tool_name": "mcp__agentweft__run_start",
+        "tool_input": {"flow": "f", "utterances": [uid]}})
+    assert uid in shown["systemMessage"] and set(shown) == {"systemMessage"}
+    run = c.call("run_start", flow="f", utterances=[uid])["taskId"]
+    c.poll(run, ("input_required",))
+    said.write_text("done b" + NL, encoding="utf-8")
+    got = run_hook("UserPromptSubmit", {"prompt": "answer: blue"})
+    assert "answered" in got["hookSpecificOutput"]["additionalContext"]
+    done = c.poll(run, ("completed", "failed"))
+    assert done["status"] == "completed"
+    marker = done["result"]["structuredContent"]["marker"]
+    got = run_hook("MessageDisplay", {"delta": marker + "\n", "final": True})
+    assert "run " + run + " completed" in got["hookSpecificOutput"][
+        "displayContent"]
+    assert [e["data"]["task_by"] for e in events_of(run)
+            if e["type"] == "run.started"] == ["operator:typed"]
 
 
 def test_a_window_waits_on_and_cancels_only_its_own_runs(home, monkeypatch):
