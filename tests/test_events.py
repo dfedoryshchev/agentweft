@@ -1,0 +1,130 @@
+"""a run's events add no fact: on replays of both shipped coding flows, the
+step events are the steps.jsonl lines one for one, the questions are the
+parks, and the end is the manifest's outcome."""
+import json
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.runner import chain, events, manifest, question, taskstate
+from test_golden import CASES, replay
+
+ENDS = ["pass", "ruling-resume", "conflict", "interrupted", "capped-resume",
+        "gate-fail", "provider-blocked", "resume-carried"]
+WHICH = [(f, p) for f in ("fix-with-test", "build-feature") for p in ENDS
+         if (f, p) in CASES]
+
+
+def legs(tmp_path):
+    runs = tmp_path / "runs"
+    return sorted((p for p in runs.iterdir()
+                   if p.is_dir() and manifest.load(p) is not None),
+                  key=lambda p: p.name)
+
+
+@pytest.mark.parametrize("flow,path", WHICH,
+                         ids=[f + "/" + p for f, p in WHICH])
+def test_the_events_of_a_replay_are_its_records(flow, path, tmp_path,
+                                                monkeypatch, capsys):
+    monkeypatch.setenv(events.ON, "1")
+    events._KNOWN.clear()
+    replay(flow, CASES[(flow, path)], tmp_path, monkeypatch, capsys)
+    seqs = []
+    for folder in legs(tmp_path):
+        record = manifest.load(folder)
+        said = events.read(folder)
+        seqs.extend(e["seq"] for e in said)
+        assert all(e["v"] == 1 and e["run"] == record.origin
+                   and e["type"] in events.TYPES for e in said)
+        lines = chain.raw(folder)
+        steps = [e for e in said if e["type"] == events.STEP_FINISHED]
+        assert [(e["data"]["line"], e["data"]["digest"]) for e in steps] == \
+            [(n, events.digest(t)) for n, t in enumerate(lines, 1)], folder
+        assert [e["step"] for e in steps] == \
+            [json.loads(t)["step"] for t in lines]
+        state, reason = taskstate.of_record(record)
+        asked = [e for e in said if e["type"] == events.QUESTION_ASKED]
+        if state == taskstate.INPUT:
+            q = question.of_stop(record.data["stopped"], record.run,
+                                 question=record.question)
+            assert [a["data"]["question"]["kind"] for a in asked] == \
+                [q["kind"]]
+            assert asked[0]["data"]["question"]["text"] == q["text"]
+        else:
+            assert asked == []
+        [ended] = [e for e in said if e["type"] == events.LEG_ENDED]
+        assert (ended["data"]["state"], ended["data"]["reason"],
+                ended["data"]["outcome"]) == (state, reason,
+                                              record.data["outcome"])
+        run_ended = [e for e in said if e["type"] == events.RUN_ENDED]
+        if state in (taskstate.COMPLETED, taskstate.FAILED,
+                     taskstate.CANCELLED):
+            assert [e["data"]["state"] for e in run_ended] == [state]
+        else:
+            assert run_ended == []
+        started = [e["type"] for e in said[:2]]
+        assert started == ([events.RUN_STARTED, events.LEG_STARTED]
+                           if not record.resumes else
+                           [events.LEG_STARTED, said[1]["type"]])
+        gates = (folder / "gates.jsonl")
+        n = len([t for t in gates.read_text(encoding="utf-8").split("\n")
+                 if t.strip()]) if gates.is_file() else 0
+        assert len([e for e in said if e["type"] == events.GATE_RESULT]) == n
+    assert seqs == list(range(1, len(seqs) + 1)), "one numbering, no gaps"
+
+
+def test_an_answer_is_an_event_of_the_leg_that_takes_it(tmp_path, monkeypatch,
+                                                        capsys):
+    monkeypatch.setenv(events.ON, "1")
+    monkeypatch.setenv(events.ANSWER_BY, "relayed:some-client")
+    events._KNOWN.clear()
+    replay("fix-with-test", CASES[("fix-with-test", "ruling-resume")],
+           tmp_path, monkeypatch, capsys)
+    first, second = legs(tmp_path)[:2]
+    [asked] = [e for e in events.read(first)
+               if e["type"] == events.QUESTION_ASKED]
+    [answered] = [e for e in events.read(second)
+                  if e["type"] == events.QUESTION_ANSWERED]
+    assert answered["data"]["question"] == asked["data"]["question"]["id"] \
+        == first.name
+    assert answered["data"]["by"] == "relayed:some-client"
+    given = [leg for leg in CASES[("fix-with-test", "ruling-resume")]["legs"]
+             if "--answer" in leg][0]
+    assert answered["data"]["answer"] == \
+        given[given.index("--answer") + 1].strip()
+    assert [e["seq"] for e in events.of_run(first.name)] == \
+        [e["seq"] for e in events.of_run(second.name)]
+
+
+def test_a_run_on_the_text_face_writes_no_events(tmp_path, monkeypatch,
+                                                 capsys):
+    monkeypatch.delenv(events.ON, raising=False)
+    replay("fix-with-test", CASES[("fix-with-test", "pass")], tmp_path,
+           monkeypatch, capsys)
+    assert not list((tmp_path / "runs").rglob(events.FILE))
+
+
+@pytest.mark.parametrize("value, wrong", [
+    ("operator:cli", ""), ("operator:typed", ""), ("window-model", ""),
+    ("agent:codex", ""), ("agent:", "x"), ("lead", "x"), ("", "x"),
+    (None, "x")])
+def test_who_wrote_a_task_is_one_of_a_closed_set(value, wrong):
+    assert bool(events.task_by_wrong(value)) == bool(wrong)
+
+
+@pytest.mark.parametrize("value, wrong", [
+    ("operator:dialog", ""), ("operator:dialog-hooked", ""),
+    ("operator:typed", ""), ("operator:cli", ""), ("lead", ""),
+    ("relayed:codex", ""), ("relayed:", "x"), ("agent:codex", "x"),
+    ("operator", "x"), (None, "x")])
+def test_how_an_answer_came_is_one_of_a_closed_set(value, wrong):
+    assert bool(events.answer_by_wrong(value)) == bool(wrong)
+
+
+def test_a_cut_last_line_is_read_past(tmp_path):
+    (tmp_path / events.FILE).write_text(
+        json.dumps({"seq": 1, "type": "run.started"}) + "\n{\"seq\": 2, \"ty",
+        encoding="utf-8")
+    assert [e["seq"] for e in events.read(tmp_path)] == [1]
+    assert events.read(tmp_path / "none") == []

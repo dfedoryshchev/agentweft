@@ -1,0 +1,273 @@
+"""a run's events: one stream, the same on every face, `runs/<id>/events.jsonl`.
+
+    {"v": 1, "seq": 41, "ts": "<UTC>", "run": "<id>", "leg": 2,
+     "type": "step.finished", "step": "<step id>", "data": {...}}
+
+it adds no fact. each event is written by the call that writes the record
+it stands for, and names that record:
+
+- `run.started`, `leg.started`, `question.asked`, `leg.ended`, `run.ended`:
+  `Manifest.save` (`manifest.json`), as the leg starts, parks and ends
+- `step.finished`: the line of `steps.jsonl` it names, by its number and the
+  sha256 of the line as written
+- `gate.result`: the line of `gates.jsonl` it names
+- `question.answered`: the leg that takes the answer, as it starts (its
+  `--answer` is the one decisions.md keeps)
+
+a leg is one run folder. the run is named by the id its first leg took (the
+manifest's `origin`), and its events count on across its legs in one
+numbering, each leg's in its own folder. times are UTC.
+
+events are written when `AGENTWEFT_EVENTS` is `1`: a face that reads them
+(`--output-format json` or `stream-json`, the verbs that start a leg) sets
+it for the legs it starts, so a run on the text face writes the files it
+always wrote and nothing beside them.
+"""
+import datetime
+import hashlib
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+V = 1
+FILE = "events.jsonl"
+ON = "AGENTWEFT_EVENTS"
+TASK_BY = "AGENTWEFT_TASK_BY"
+ANSWER_BY = "AGENTWEFT_ANSWER_BY"
+
+RUN_STARTED = "run.started"
+LEG_STARTED = "leg.started"
+STEP_FINISHED = "step.finished"
+GATE_RESULT = "gate.result"
+QUESTION_ASKED = "question.asked"
+QUESTION_ANSWERED = "question.answered"
+LEG_ENDED = "leg.ended"
+RUN_ENDED = "run.ended"
+TYPES = (RUN_STARTED, LEG_STARTED, STEP_FINISHED, GATE_RESULT, QUESTION_ASKED,
+         QUESTION_ANSWERED, LEG_ENDED, RUN_ENDED)
+
+# who wrote the task text, and how the operator's answer travelled
+TASK_BY_VALUES = ("operator:typed", "operator:cli", "window-model")
+TASK_BY_PREFIX = "agent:"
+ANSWER_BY_VALUES = ("operator:dialog", "operator:dialog-hooked",
+                    "operator:typed", "operator:cli", "lead")
+ANSWER_BY_PREFIX = "relayed:"
+
+_writing = threading.Lock()
+# per folder: the run, the leg, the newest seq and the types written there
+_KNOWN = {}
+
+
+def on(folder=None):
+    """whether events are written: asked for in the environment, or the
+    leg in `folder` already has them, so a verb run from another process
+    (a cancel) keeps its stream whole."""
+    return os.environ.get(ON) == "1" or (
+        folder is not None and (Path(folder) / FILE).is_file())
+
+
+def task_by_wrong(value):
+    """-> why `value` is not who can have written a task, "" when it is."""
+    if value in TASK_BY_VALUES or (value or "").startswith(TASK_BY_PREFIX) \
+            and len(value) > len(TASK_BY_PREFIX):
+        return ""
+    return (TASK_BY + "=" + str(value) + " is not who can write a task: "
+            + ", ".join(TASK_BY_VALUES) + " or " + TASK_BY_PREFIX + "<client>")
+
+
+def answer_by_wrong(value):
+    """-> why `value` is not how an answer can have come, "" when it is."""
+    if value in ANSWER_BY_VALUES or (value or "").startswith(
+            ANSWER_BY_PREFIX) and len(value) > len(ANSWER_BY_PREFIX):
+        return ""
+    return (ANSWER_BY + "=" + str(value) + " is not how an answer comes: "
+            + ", ".join(ANSWER_BY_VALUES) + " or " + ANSWER_BY_PREFIX
+            + "<client>")
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ")
+
+
+def read(folder):
+    """-> every event in one leg's folder, in order; a last line cut short
+    by the process dying under it is left out."""
+    path = Path(folder) / FILE
+    if not path.is_file():
+        return []
+    out = []
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
+        if not text.strip():
+            continue
+        try:
+            said = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(said, dict):
+            out.append(said)
+    return out
+
+
+def known(folder, record=None):
+    from . import manifest
+
+    key = str(Path(folder).resolve())
+    if key in _KNOWN:
+        return _KNOWN[key]
+    record = record or manifest.load(folder)
+    legs, _ = manifest.legs(folder) if record is not None else ([folder], None)
+    seq = 0
+    for leg in legs:
+        seq = max([seq] + [e.get("seq") or 0 for e in read(leg)])
+    mine = read(folder)
+    _KNOWN[key] = {"run": record.origin if record is not None
+                   else Path(folder).name,
+                   "leg": len(legs), "seq": seq,
+                   "types": set(e.get("type") for e in mine)}
+    return _KNOWN[key]
+
+
+def emit(folder, kind, step=None, data=None, record=None):
+    """append one event to the leg in `folder`; -> the event."""
+    with _writing:
+        at = known(folder, record)
+        at["seq"] = at["seq"] + 1
+        event = {"v": V, "seq": at["seq"], "ts": now(), "run": at["run"],
+                 "leg": at["leg"], "type": kind, "step": step,
+                 "data": data or {}}
+        Path(folder).mkdir(parents=True, exist_ok=True)
+        with open(Path(folder) / FILE, "a", encoding="utf-8",
+                  newline="\n") as f:
+            f.write(json.dumps(event, ensure_ascii=False) + "\n")
+        at["types"].add(kind)
+        return event
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _task_by():
+    said = os.environ.get(TASK_BY)
+    return said if said and not task_by_wrong(said) else "operator:cli"
+
+
+def _answer_by(answer):
+    from . import ruling
+
+    if ruling.handed_back(answer):
+        return "lead"
+    said = os.environ.get(ANSWER_BY)
+    return said if said and not answer_by_wrong(said) else "operator:cli"
+
+
+def saved(record):
+    """the manifest of one leg was just written: write what it says that
+    the leg's events do not yet."""
+    if not on(record.folder):
+        return
+    from . import manifest, question, ruling, taskstate
+
+    folder = record.folder
+    seen = known(folder, record)["types"]
+    data = record.data
+    if LEG_STARTED not in seen:
+        if not record.resumes and RUN_STARTED not in seen:
+            task = record.task
+            emit(folder, RUN_STARTED, data={
+                "flow": data.get("flow"), "place": data.get("workdir"),
+                "task_digest": manifest.of_text(task),
+                "task_by": _task_by(),
+                "selection": "selection.json"
+                if (Path(folder) / "selection.json").is_file() else None,
+                "record": manifest.FILE}, record=record)
+        answer, _ = ruling.answer_of(sys.argv)
+        emit(folder, LEG_STARTED, data={
+            "resumes": record.resumes,
+            "how": "answer" if answer is not None
+            else ("resume" if record.resumes else "start"),
+            "record": manifest.FILE}, record=record)
+        if answer is not None and record.resumes:
+            emit(folder, QUESTION_ANSWERED, data={
+                "question": record.resumes, "answer": answer,
+                "by": _answer_by(answer), "record": "decisions.md"},
+                record=record)
+    state, reason = taskstate.of_record(record)
+    stopped = data.get("stopped") or {}
+    if state == taskstate.INPUT and QUESTION_ASKED not in seen:
+        q = question.of_record(record)
+        if q is not None:
+            emit(folder, QUESTION_ASKED, step=stopped.get("step"),
+                 data={"question": q, "record": manifest.FILE},
+                 record=record)
+    ended = data.get("outcome") is not None or data.get("cancelled")
+    if state != taskstate.WORKING and ended and LEG_ENDED not in seen:
+        emit(folder, LEG_ENDED, step=stopped.get("step"), data={
+            "state": state, "reason": reason, "outcome": data.get("outcome"),
+            "record": manifest.FILE}, record=record)
+    if state in (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED) \
+            and ended and RUN_ENDED not in seen:
+        emit(folder, RUN_ENDED, step=stopped.get("step"), data={
+            "state": state, "reason": reason, "outcome": data.get("outcome"),
+            "cause": stopped.get("cause"),
+            "handoff": {"md": "handoff.md", "json": "handoff.json"},
+            "spend": data.get("spend") or {}, "record": manifest.FILE},
+            record=record)
+
+
+def line_written(folder, number, text, written):
+    """line `number` (from 1) of a leg's steps.jsonl was just written."""
+    if not on(folder):
+        return
+    emit(folder, STEP_FINISHED, step=written.get("step"), data={
+        "line": number, "digest": digest(text), "seq": written.get("seq"),
+        "outcome": written.get("outcome"), "cause": written.get("cause"),
+        "record": "steps.jsonl"})
+
+
+def gate_written(folder, line):
+    """`line` was just written as the last line of a leg's gates.jsonl."""
+    if not on(folder):
+        return
+    text = (Path(folder) / "gates.jsonl").read_bytes().decode("utf-8",
+                                                               "replace")
+    number = len([t for t in text.split("\n") if t.strip()])
+    emit(folder, GATE_RESULT, step=line.get("step"), data={
+        "line": number, "gate": line.get("gate"), "ok": line.get("ok"),
+        "issue": line.get("issue"), "record": "gates.jsonl"})
+
+
+def legs_of(run, runs=None):
+    """-> the folders of every leg of the run named `run` (its first leg's
+    id, or any leg's), first leg first; [] for no such run."""
+    from . import manifest, state
+
+    runs = Path(runs or state.RUNS)
+    first = manifest.load(runs / run)
+    origin = first.origin if first is not None else run
+    out = []
+    if runs.is_dir():
+        for folder in runs.iterdir():
+            m = manifest.load(folder) if folder.is_dir() else None
+            if m is not None and m.origin == origin:
+                out.append(folder)
+    if not out:
+        return []
+    by_name = dict((f.name, f) for f in out)
+    ends = [f for f in out if not any(
+        (manifest.load(g).resumes == f.name) for g in out)]
+    newest = sorted(ends, key=lambda f: f.name)[-1]
+    chain, _ = manifest.legs(newest)
+    return [by_name.get(Path(f).name, Path(f)) for f in chain]
+
+
+def of_run(run, since=0, runs=None):
+    """-> every event of the run named `run` with a seq above `since`, in
+    order, across its legs."""
+    out = []
+    for folder in legs_of(run, runs):
+        out.extend(e for e in read(folder) if (e.get("seq") or 0) > since)
+    return sorted(out, key=lambda e: e.get("seq") or 0)

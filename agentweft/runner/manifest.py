@@ -598,6 +598,9 @@ class Manifest(object):
         tmp.write_bytes((json.dumps(self.data, indent=2, ensure_ascii=False)
                          + "\n").encode("utf-8"))
         os.replace(str(tmp), str(path))
+        from . import events
+
+        events.saved(self)
         return path
 
 

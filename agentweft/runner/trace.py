@@ -29,7 +29,7 @@ from decimal import Decimal
 from agentweft.guardrails import redact
 from agentweft.providers import served as served_kinds
 
-from . import chain
+from . import chain, events
 from .task import FILE as TASK
 
 FILE = "steps.jsonl"
@@ -485,6 +485,9 @@ class Trail(object):
                                                 ensure_ascii=False))
                 f.write(text + "\n")
                 self.lines.append(text)
+                f.flush()
+                events.line_written(self.folder, len(self.lines), text,
+                                    done.written)
         for done, _ in ready:
             for g in done.gates:
                 self.timed(g.gate, done.step, g.seconds, g.ok, done.seq,
@@ -513,6 +516,7 @@ class Trail(object):
         self.folder.mkdir(parents=True, exist_ok=True)
         with open(self.folder / GATES, "a", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")
+        events.gate_written(self.folder, line)
 
     def busy(self):
         """-> (start, end) of every go of a pass this trail closed and of
