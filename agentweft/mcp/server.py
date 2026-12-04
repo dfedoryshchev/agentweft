@@ -30,7 +30,7 @@ from pathlib import Path
 from agentweft.guardrails import police
 from agentweft.runner import door, question, state, stops, taskstate
 
-from . import transport
+from . import transport, window
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -146,6 +146,9 @@ def tools():
     flows = allowed()
     run = {"type": "string", "description": "the run's id, as run_start"
            " returned it"}
+    w = window.current()
+    if w is not None:
+        return window_tools(w, flows, run)
     return [
         {"name": "run_start",
          "description": "start an agentweft run of one allowed flow on a task,"
@@ -191,15 +194,70 @@ def tools():
                          "required": ["run"], "properties": {"run": run}}}]
 
 
+def window_tools(w, flows, run):
+    """-> the lead's window's tools: start, wait, cancel. no answer tool
+    (a question is the operator's, by dialog, typed line or terminal), and
+    no tool takes task text unless the window's hooks did not run."""
+    start = {"flow": {"type": "string", "enum": flows}}
+    if w.get("held"):
+        start["utterances"] = {
+            "type": "array", "minItems": 1,
+            "items": {"type": "string", "pattern": "^u-[0-9]+$"},
+            "description": "the ids agentweft gave the operator's typed"
+            " messages that state the task, in order"}
+        said = ("start an agentweft run of one allowed flow on the task the"
+                " operator typed, named by the ids of those messages; it"
+                " works in this window's folder")
+    else:
+        start["task"] = {"type": "string", "description": "the operator's"
+                         " words exactly as typed; the run records them as"
+                         " written by the window's model"}
+        said = ("start an agentweft run of one allowed flow on the"
+                " operator's words; this window's hooks did not run, so the"
+                " run records the task as written by the window's model")
+    return [
+        {"name": "run_start", "description": said,
+         "inputSchema": {"type": "object", "additionalProperties": False,
+                         "required": sorted(start), "properties": start}},
+        {"name": "run_wait",
+         "description": "wait until one of this window's runs asks a"
+         " question or ends, then return its state and its marker line",
+         "inputSchema": {"type": "object", "additionalProperties": False,
+                         "required": ["run"], "properties": {"run": run}}},
+        {"name": "run_cancel",
+         "description": "cancel one of this window's runs when the operator"
+         " asks: its leg is stopped and the run closed",
+         "inputSchema": {"type": "object", "additionalProperties": False,
+                         "required": ["run"], "properties": {"run": run}}}]
+
+
+def task_by_of(run):
+    from agentweft.runner import events
+
+    for e in door.of_events(run):
+        if e.get("type") == events.RUN_STARTED:
+            return (e.get("data") or {}).get("task_by")
+    return None
+
+
 def view(found):
     """-> what a tool's result says of a run: its state, the open
-    questions, the head and the paths; never the handoff's text."""
+    questions, the head and the paths; never the handoff's text. in the
+    lead's window also the marker line its model prints and who wrote the
+    task."""
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
             "head", "handoff", "questions", "decided_for_you", "cost")
     out = dict((k, found.get(k)) for k in keep)
     if out.get("head") and len(out["head"]) > MOST:
         out["head"] = out["head"][:MOST] + "\n[cut: the head is in the" \
             " handoff file]"
+    if window.current() is not None and found.get("run"):
+        out["marker"] = window.marker(found["run"])
+        out["task_by"] = task_by_of(found["run"])
+        if out["task_by"] == "window-model":
+            out["said"] = ("the task text was written by the window's model,"
+                           " not typed by the operator: this window's hooks"
+                           " did not run")
     return out
 
 
@@ -378,8 +436,7 @@ def retried(args, params, legacy):
             found["questions"][0]["id"] != qid:
         raise Refused(INVALID, "that question is no longer open")
     try:
-        done = answered(found, params.get("inputResponses"),
-                        "operator:dialog")
+        done = answered(found, params.get("inputResponses"), dialog_by())
     except ValueError as e:
         return said(str(e))
     if done is None:
@@ -419,15 +476,107 @@ TOOLS = {"run_start": run_start, "run_wait": run_wait,
          "run_answer": run_answer, "run_cancel": run_cancel}
 
 
+def dialog_by():
+    """-> how an answer through a dialog came: in a window where an
+    Elicitation hook could answer it with no person (found by the launcher,
+    or in the user settings read again now: a hook added while the window
+    is open runs too), it is marked so."""
+    w = window.current()
+    if not w:
+        return "operator:dialog"
+    return "operator:dialog-hooked" if w.get("dialog_hooked") or \
+        window.dialog_hooked() else "operator:dialog"
+
+
+def window_place(w):
+    """-> the window's folder, checked as any place is when the operator's
+    file names the places a run may start in."""
+    place = Path(w.get("place") or "")
+    if not place.is_absolute() or not place.is_dir():
+        raise Refused(INVALID, "this window's folder is gone: "
+                      + str(w.get("place")))
+    if operator_mcp().get("places"):
+        return placed(str(place))
+    return place.resolve()
+
+
+def window_start(args, params, legacy, w):
+    if w.get("broken"):
+        return said(w["broken"])
+    flow = args.get("flow")
+    if flow not in allowed():
+        return said("not a flow this server starts: " + str(flow)
+                    + ". it starts: " + ", ".join(allowed()))
+    takes = ("flow", "utterances") if w.get("held") else ("flow", "task")
+    extra = sorted(set(args) - set(takes))
+    if extra:
+        return said("run_start in this window takes " + " and ".join(takes)
+                    + " only, not " + ", ".join(extra))
+    try:
+        if w.get("held"):
+            task = window.task_of(w["window"], args.get("utterances"))
+            task_by = "operator:typed"
+        else:
+            task = args.get("task")
+            if not isinstance(task, str) or not task.strip():
+                return said("task is the operator's words, as typed")
+            task_by = "window-model"
+        place = window_place(w)
+        got = door.start(flow, task=task, place=str(place), task_by=task_by,
+                         detached=True)
+    except (Refused, ValueError) as e:
+        return said(str(e))
+    run = got["run"]
+    window.attach(w["window"], run, "started")
+    if tasks_on(params, legacy):
+        return dict(task_of({"run": run, "status": taskstate.WORKING,
+                             "outcome": "leg 1 running", "leg": run}),
+                    resultType="task")
+    return parked(waited(run), params, legacy)
+
+
+def owned(args, w):
+    """-> the run `args` names when it is one of this window's, else
+    raises Refused."""
+    run = str(args.get("run") or "")
+    if w.get("broken") or run not in window.attached(w["window"]):
+        raise Refused(INVALID, run + " is not a run of this window")
+    return run
+
+
+def window_wait(args, params, legacy, w):
+    try:
+        run = owned(args, w)
+    except Refused as e:
+        return said(str(e))
+    return run_wait({"run": run}, params, legacy)
+
+
+def window_cancel(args, params, legacy, w):
+    try:
+        run = owned(args, w)
+        found = door.cancel(run, by="window-model")
+    except (Refused, ValueError) as e:
+        return said(str(e))
+    return called(found)
+
+
+WINDOW_TOOLS = {"run_start": window_start, "run_wait": window_wait,
+                "run_cancel": window_cancel}
+
+
 def tool_call(params, legacy):
     name = params.get("name")
     args = params.get("arguments") or {}
-    if name not in TOOLS:
+    w = window.current()
+    if name not in (TOOLS if w is None else WINDOW_TOOLS):
         raise Refused(INVALID, "unknown tool: " + str(name))
     if not isinstance(args, dict):
         raise Refused(INVALID, "arguments is an object")
     if name == "run_start" and params.get("requestState") is not None:
         return retried(args, params, legacy)
+    if w is not None:
+        return WINDOW_TOOLS[name](args, params, legacy, w)
     return TOOLS[name](args, params, legacy)
 
 
@@ -443,7 +592,7 @@ def task_update(params):
     if found is None:
         raise Refused(INVALID, "unknown task id")
     try:
-        answered(found, params.get("inputResponses"), "operator:dialog")
+        answered(found, params.get("inputResponses"), dialog_by())
     except ValueError as e:
         raise Refused(INVALID, str(e))
     return {}
@@ -465,9 +614,15 @@ def discovered():
     return {"supportedVersions": [PROTOCOL],
             "capabilities": {"tools": {}, "resources": {},
                              "extensions": {TASKS: {}}},
-            "instructions": INSTRUCTIONS}
+            "instructions": WINDOW_SAYS if window.current() is not None
+            else INSTRUCTIONS}
 
 
+WINDOW_SAYS = ("agentweft's lead window: run_start starts a run on the task"
+               " the operator typed, named by the ids of those messages;"
+               " run_wait waits for its question or its end; run_cancel stops"
+               " it. a question is the operator's, by dialog; print the"
+               " marker line a result names, alone on its line.")
 INSTRUCTIONS = ("agentweft runs a flow on a task in a folder. run_start"
                 " starts one; run_wait waits for its question or its end;"
                 " a question is the operator's to answer, relayed with"

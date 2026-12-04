@@ -20,10 +20,13 @@ def test_the_lead_s_answer_and_a_relayed_one_are_decided_for_the_operator():
                                    answered("relayed:codex"),
                                    answered("operator:cli"),
                                    answered("operator:dialog"),
-                                   answered("operator:typed")])
-    assert [d["by"] for d in said] == ["lead", "relayed:codex"]
+                                   answered("operator:typed"),
+                                   answered("operator:dialog-hooked")])
+    assert [d["by"] for d in said] == ["lead", "relayed:codex",
+                                       "operator:dialog-hooked"]
     assert "you decide" in said[0]["said"]
     assert said[1]["said"] == "came through codex, not seen by agentweft"
+    assert "no person" in said[2]["said"]
     assert all(d["reverse"] for d in said)
 
 

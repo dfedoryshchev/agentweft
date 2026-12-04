@@ -75,7 +75,9 @@ the run started included:
 ```
 
 `decided_for_you` lists every answer the operator did not give in person:
-the lead's under "you decide", and one relayed by a client. the process exits
+the lead's under "you decide", one relayed by a client, and one given through
+a dialog an Elicitation hook could have answered (`operator:dialog-hooked`,
+the lead's window, docs/workflows.md). the process exits
 with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
 route failed, 5 waiting for the operator, 130 cancelled. on the text face a
 failed route and a wait both exit 2, as they always did.

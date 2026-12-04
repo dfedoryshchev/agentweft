@@ -1,0 +1,236 @@
+"""the MCP server as the lead's window sees it: with AGENTWEFT_WINDOW set
+and the window's handshake written, the tool list is run_start {flow,
+utterances}, run_wait and run_cancel, and no tool takes task text, an
+answer, a model or a connector; with no handshake the window is unheld and
+run_start takes the task as the window's model wrote it, recorded so. driven
+over stdio by the scripted client of test_mcp_front; every step is the stub
+provider, no model."""
+import json
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from test_door import NL
+from test_mcp_front import home  # noqa: F401  (the fixture)
+
+FORBIDDEN = {"task", "task_file", "text", "answer", "model", "connector",
+             "tier", "budget", "by", "place"}
+
+
+def opened(home, monkeypatch, held=True, hooked=False):
+    from agentweft.mcp import window
+
+    tmp_path, said, open_ = home
+    config = tmp_path / "claude-config"
+    config.mkdir(exist_ok=True)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(config))
+    wid = window.prepare(tmp_path / "place", "2.1.332", "haiku", hooked)
+    if held:
+        window.write_json(window.folder(wid) / "handshake.json",
+                          {"window": wid})
+    monkeypatch.setenv("AGENTWEFT_WINDOW", wid)
+    return wid, open_()
+
+
+def utter(wid, text):
+    """what the heard hook writes for one typed line, written the way the
+    hook writes it."""
+    from agentweft.mcp import window
+
+    return window.store(wid, text, session="s-1")
+
+
+def events_of(run):
+    from agentweft.runner import door
+
+    return door.of_events(run)
+
+
+def test_a_held_window_lists_three_tools_and_none_takes_words(home,
+                                                              monkeypatch):
+    wid, c = opened(home, monkeypatch)
+    tools = c.ok("tools/list")["tools"]
+    assert [t["name"] for t in tools] == ["run_start", "run_wait",
+                                          "run_cancel"]
+    start = tools[0]["inputSchema"]
+    assert set(start["properties"]) == {"flow", "utterances"}
+    assert start["properties"]["flow"]["enum"] == ["f", "g"]
+    assert start["additionalProperties"] is False
+    for t in tools:
+        assert not set(t["inputSchema"]["properties"]) & FORBIDDEN, t
+
+
+def test_an_unheld_window_takes_the_task_and_still_has_no_answer_tool(
+        home, monkeypatch):
+    wid, c = opened(home, monkeypatch, held=False)
+    tools = c.ok("tools/list")["tools"]
+    assert [t["name"] for t in tools] == ["run_start", "run_wait",
+                                          "run_cancel"]
+    assert set(tools[0]["inputSchema"]["properties"]) == {"flow", "task"}
+
+
+def test_run_answer_is_no_tool_in_a_window(home, monkeypatch):
+    wid, c = opened(home, monkeypatch)
+    reply = c.send("tools/call", {"name": "run_answer", "arguments": {
+        "run": "x", "question": "x", "option": "answer", "text": "t"}})
+    assert reply["error"]["code"] == -32602
+
+
+def test_a_window_id_with_no_window_behind_it_starts_nothing(home,
+                                                             monkeypatch):
+    tmp_path, _, open_ = home
+    monkeypatch.setenv("AGENTWEFT_WINDOW", "w-20000101-000000")
+    c = open_()
+    names = [t["name"] for t in c.ok("tools/list")["tools"]]
+    assert "run_answer" not in names
+    got = c.call("run_start", flow="f", task="paint it")
+    assert got["isError"] and "agentweft chat" in got["content"][0]["text"]
+    assert not (tmp_path / "runs").exists() or not [
+        p for p in (tmp_path / "runs").iterdir()
+        if p.is_dir() and not p.name.startswith(".")]
+
+
+def test_an_unheld_start_records_the_window_s_model_as_the_task_s_writer(
+        home, monkeypatch):
+    tmp_path, said, _ = home
+    wid, c = opened(home, monkeypatch, held=False)
+    got = c.call("run_start", flow="f", task="paint it")
+    run = got["taskId"]
+    c.poll(run, ("input_required",))
+    first = events_of(run)[0]
+    assert first["data"]["task_by"] == "window-model"
+    assert first["data"]["place"] == str((tmp_path / "place").resolve())
+    view = c.ok("tasks/get", {"taskId": run})
+    asked = c.call("run_wait", run=run)["structuredContent"]
+    assert asked["task_by"] == "window-model"
+    assert "written by the window's model" in asked["said"]
+    assert view["status"] == "input_required"
+
+
+def test_a_start_in_a_window_takes_no_place_and_no_extra_argument(
+        home, monkeypatch, tmp_path):
+    wid, c = opened(home, monkeypatch, held=False)
+    got = c.call("run_start", flow="f", task="x", place=str(tmp_path))
+    assert got["isError"] and "takes" in got["content"][0]["text"]
+    wid2, c2 = opened(home, monkeypatch)
+    got = c2.call("run_start", flow="f", task="x", utterances=["u-0001"])
+    assert got["isError"]
+
+
+def test_a_dialog_answer_in_a_hooked_window_is_marked(home, monkeypatch):
+    tmp_path, said, _ = home
+    wid, c = opened(home, monkeypatch, held=False, hooked=True)
+    run = c.call("run_start", flow="f", task="paint it")["taskId"]
+    asked = c.poll(run, ("input_required",))
+    [qid] = list(asked["inputRequests"])
+    said.write_text("done b" + NL, encoding="utf-8")
+    c.ok("tasks/update", {"taskId": run, "inputResponses": {qid: {
+        "action": "accept", "content": {"option": "answer",
+                                        "text": "blue"}}}})
+    c.poll(run, ("completed", "failed"))
+    [answered] = [e for e in events_of(run)
+                  if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "operator:dialog-hooked"
+
+
+def test_a_hook_added_while_the_window_is_open_marks_the_dialog_answer(
+        home, monkeypatch):
+    tmp_path, said, _ = home
+    wid, c = opened(home, monkeypatch, held=False)
+    run = c.call("run_start", flow="f", task="paint it")["taskId"]
+    asked = c.poll(run, ("input_required",))
+    [qid] = list(asked["inputRequests"])
+    (tmp_path / "claude-config" / "settings.json").write_text(json.dumps(
+        {"hooks": {"Elicitation": [{"hooks": []}]}}), encoding="utf-8")
+    said.write_text("done b" + NL, encoding="utf-8")
+    c.ok("tasks/update", {"taskId": run, "inputResponses": {qid: {
+        "action": "accept", "content": {"option": "answer",
+                                        "text": "blue"}}}})
+    done = c.poll(run, ("completed", "failed"))
+    [answered] = [e for e in events_of(run)
+                  if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "operator:dialog-hooked"
+    listed = done["result"]["structuredContent"]["decided_for_you"]
+    assert [d["by"] for d in listed] == ["operator:dialog-hooked"]
+
+
+CYRILLIC = "".join(map(chr, (0x43f, 0x440, 0x438, 0x432, 0x456, 0x442)))
+TYPED = ("fix the empty case\r\n\tin caf" + chr(0xe9) + " " + CYRILLIC
+         + " \"dq\" 'sq' $HOME %PATH%\n<pasted_content>\nline one\r\n"
+         "</pasted_content>\n")
+
+
+def test_the_task_recorded_is_the_typed_bytes(home, monkeypatch):
+    from agentweft.runner import door
+
+    tmp_path, said, _ = home
+    wid, c = opened(home, monkeypatch)
+    uid = utter(wid, TYPED)
+    run = c.call("run_start", flow="f", utterances=[uid])["taskId"]
+    c.poll(run, ("input_required",))
+    kept = door.kept(run).parent / (run + ".task.md")
+    assert kept.read_bytes() == TYPED.encode("utf-8")
+    first = events_of(run)[0]
+    assert first["data"]["task_by"] == "operator:typed"
+    asked = c.call("run_wait", run=run)["structuredContent"]
+    assert asked["task_by"] == "operator:typed" and "said" not in asked
+    seq = [e["seq"] for e in events_of(run)
+           if e["type"] == "question.asked"][-1]
+    assert asked["marker"] == "[[aw " + run + " " + str(seq) + "]]"
+
+
+def test_two_messages_make_one_task_in_their_order(home, monkeypatch):
+    from agentweft.runner import door
+
+    wid, c = opened(home, monkeypatch)
+    a, b = utter(wid, "first"), utter(wid, "second")
+    run = c.call("run_start", flow="f", utterances=[b, a])["taskId"]
+    kept = door.kept(run).parent / (run + ".task.md")
+    assert kept.read_bytes() == b"second\n\nfirst"
+
+
+@pytest.mark.parametrize("ids", [["u-0009"], [], "u-0001", ["u-0001",
+                                                             "u-0001"]])
+def test_an_id_this_window_does_not_hold_starts_nothing(home, monkeypatch,
+                                                        ids):
+    tmp_path, _, _ = home
+    wid, c = opened(home, monkeypatch)
+    utter(wid, "paint it")
+    got = c.call("run_start", flow="f", utterances=ids)
+    assert got["isError"], got
+    assert not [p for p in (tmp_path / "runs").iterdir()
+                if p.is_dir() and not p.name.startswith(".")]
+
+
+def test_another_window_s_message_or_an_edited_line_starts_nothing(
+        home, monkeypatch):
+    from agentweft.mcp import window
+
+    tmp_path, _, open_ = home
+    other = window.prepare(tmp_path / "place", "2.1.332", "haiku")
+    uid = utter(other, "paint it")
+    wid, c = opened(home, monkeypatch)
+    assert c.call("run_start", flow="f", utterances=[uid])["isError"]
+    mine = utter(wid, "paint it")
+    path = window.folder(wid) / "utterances.jsonl"
+    path.write_text(path.read_text(encoding="utf-8").replace(
+        "paint it", "paint it red"), encoding="utf-8")
+    got = c.call("run_start", flow="f", utterances=[mine])
+    assert got["isError"] and "digest" in got["content"][0]["text"]
+
+
+def test_a_window_waits_on_and_cancels_only_its_own_runs(home, monkeypatch):
+    tmp_path, said, open_ = home
+    monkeypatch.delenv("AGENTWEFT_WINDOW", raising=False)
+    other = open_()
+    run = other.call("run_start", flow="g", task="paint it",
+                     place=str(tmp_path / "place"))["taskId"]
+    other.poll(run, ("input_required",))
+    wid, c = opened(home, monkeypatch)
+    for name in ("run_wait", "run_cancel"):
+        got = c.call(name, run=run)
+        assert got["isError"] and "not a run of this window" in \
+            got["content"][0]["text"]
+    assert other.ok("tasks/get", {"taskId": run})["status"] == \
+        "input_required"

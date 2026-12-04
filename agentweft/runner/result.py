@@ -105,15 +105,23 @@ def decided_for_you(answers):
     out = []
     for e in answers:
         by = e["data"].get("by") or ""
-        if by == "lead" or by.startswith(events.ANSWER_BY_PREFIX):
-            out.append({"question": e["data"].get("question"), "by": by,
-                        "answer": e["data"].get("answer"),
-                        "said": "decided by the run's lead under the"
-                        " operator's you decide" if by == "lead" else
-                        "came through " + by[len(events.ANSWER_BY_PREFIX):]
-                        + ", not seen by agentweft",
-                        "reverse": "resume the run with another answer"})
+        if by == "lead":
+            said = "decided by the run's lead under the operator's you decide"
+        elif by.startswith(events.ANSWER_BY_PREFIX):
+            said = ("came through " + by[len(events.ANSWER_BY_PREFIX):]
+                    + ", not seen by agentweft")
+        elif by == DIALOG_HOOKED:
+            said = ("came through a dialog that an Elicitation hook could have"
+                    " answered with no person")
+        else:
+            continue
+        out.append({"question": e["data"].get("question"), "by": by,
+                    "answer": e["data"].get("answer"), "said": said,
+                    "reverse": "resume the run with another answer"})
     return out
+
+
+DIALOG_HOOKED = "operator:dialog-hooked"
 
 
 def head_of(folder):

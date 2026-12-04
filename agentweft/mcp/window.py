@@ -256,7 +256,213 @@ def chat(argv):
         return 1
 
 
-VERBS = {}
+def current(environ=None):
+    """-> the window this process belongs to (`window.json` plus `held`,
+    whether its SessionStart hook wrote the handshake), None outside one.
+    an id with no window behind it comes back `broken`: a server in it
+    starts nothing, and never falls back to a face with more tools."""
+    environ = os.environ if environ is None else environ
+    wid = (environ.get(ENV) or "").strip()
+    if not wid:
+        return None
+    data = read_json(folder(wid) / "window.json") \
+        if WINDOW_ID.fullmatch(wid) else None
+    if data is None:
+        return {"window": wid, "held": False, "broken": (
+            "no window " + wid + " under " + str(Path(state.RUNS) / WINDOWS)
+            + ": open the window with agentweft chat")}
+    data["held"] = (folder(wid) / "handshake.json").is_file()
+    return data
+
+
+def attach(wid, run, how):
+    if run in attached(wid):
+        return
+    with open(folder(wid) / "runs.jsonl", "a", encoding="utf-8",
+              newline="\n") as f:
+        f.write(json.dumps({"run": run, "how": how}) + "\n")
+
+
+def attached(wid):
+    """-> the runs this window started or found in progress in its place,
+    oldest first."""
+    out = []
+    for entry in read_jsonl(folder(wid) / "runs.jsonl"):
+        if isinstance(entry.get("run"), str) and entry["run"] not in out:
+            out.append(entry["run"])
+    return out
+
+
+def read_jsonl(path):
+    try:
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return []
+    out = []
+    for line in raw.split("\n"):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(entry, dict):
+            out.append(entry)
+    return out
+
+
+def digest(text):
+    import hashlib
+
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def store_lines(path):
+    """-> every non-blank line of the store as written, a torn or broken
+    one included: a line's place in the file is its id's number."""
+    try:
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return []
+    return [line for line in raw.split("\n") if line.strip()]
+
+
+def store(wid, prompt, session=None):
+    """record one line the operator typed, as Claude Code handed it to the
+    hook, with its sha256; -> its id, which is the line's number in the
+    store."""
+    path = folder(wid) / "utterances.jsonl"
+    uid = "u-%04d" % (len(store_lines(path)) + 1)
+    try:
+        ends = Path(path).read_bytes()[-1:]
+    except OSError:
+        ends = b""
+    entry = {"id": uid, "t": datetime.datetime.now(
+        datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "session": session, "prompt": prompt,
+        "bytes": len(prompt.encode("utf-8", "surrogatepass")),
+        "sha256": digest(prompt)}
+    # ensure_ascii: every character, a lone surrogate included, comes back
+    # as the same string. a torn last line with no line end would swallow
+    # this one, and the next line would be minted this id again
+    with open(path, "a", encoding="utf-8", newline="\n") as f:
+        f.write(("\n" if ends not in (b"", b"\n") else "")
+                + json.dumps(entry, ensure_ascii=True) + "\n")
+    return uid
+
+
+def kept_lines(wid):
+    """-> {id: entry} of the store, each id read only from the line in its
+    own place (u-0003 is the third line). a line whose id is not its place,
+    or an id written on more than one line, is something other than the
+    hook writing: those ids map to None and start nothing."""
+    out = {}
+    for n, line in enumerate(store_lines(folder(wid) / "utterances.jsonl"),
+                             1):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue
+        uid = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(uid, str):
+            continue
+        if uid in out or uid != "u-%04d" % n:
+            out[uid] = None
+        else:
+            out[uid] = entry
+    return out
+
+
+def task_of(wid, ids):
+    """-> the task the operator typed as the messages `ids` of this window,
+    in that order, a blank line between two. raises ValueError for an id
+    this window's store does not hold, one written twice or out of its
+    place, or a line whose text no longer matches the sha256 the hook
+    stored: such a start is refused and nothing runs. the sha256 is
+    computed here, on read; it catches a line changed or torn, and proves
+    nothing against a writer that rewrites both."""
+    if not isinstance(ids, list) or not ids or not all(
+            isinstance(i, str) for i in ids):
+        raise ValueError("utterances is a list of message ids, such as"
+                         " u-0001")
+    if len(set(ids)) != len(ids):
+        raise ValueError("an utterance is named twice: " + ", ".join(ids))
+    kept = kept_lines(wid)
+    missing = [i for i in ids if i not in kept]
+    if missing:
+        raise ValueError(", ".join(missing) + (" is" if len(missing) == 1
+                                               else " are")
+                         + " not a message typed in this window; nothing"
+                         " was started")
+    parts = []
+    for i in ids:
+        if kept[i] is None:
+            raise ValueError(i + " is written more than once or out of its"
+                             " place in this window's store, which only"
+                             " its hook writes; nothing was started")
+        said = kept[i].get("prompt")
+        if not isinstance(said, str) or digest(said) != kept[i].get(
+                "sha256"):
+            raise ValueError(i + " no longer matches the digest recorded"
+                             " when it was typed; nothing was started")
+        parts.append(said)
+    return "\n\n".join(parts)
+
+
+def window_arg(argv):
+    wid = value("--window", argv) or os.environ.get(ENV) or ""
+    if not WINDOW_ID.fullmatch(wid) or not folder(wid).is_dir():
+        return None
+    return wid
+
+
+def hook_input(stdin):
+    raw = (stdin or sys.stdin.buffer).read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8", "surrogatepass")
+    data = json.loads(raw.decode("utf-8", "surrogatepass"))
+    return data if isinstance(data, dict) else {}
+
+
+def emit(stdout, data):
+    """write a hook's answer as ASCII JSON: no console code page can break
+    it."""
+    stream = stdout or sys.stdout.buffer
+    stream.write((json.dumps(data, ensure_ascii=True) + "\n").encode("ascii"))
+    stream.flush()
+
+
+def heard(argv, stdin=None, stdout=None):
+    """UserPromptSubmit: record what the operator typed and hand the
+    window's model its id, never a changed text. it blocks nothing: on any
+    failure the prompt goes on with no id, so it can start no run."""
+    try:
+        wid = window_arg(argv)
+        data = hook_input(stdin)
+        prompt = data.get("prompt")
+        if wid is None or not isinstance(prompt, str):
+            return 0
+        uid = store(wid, prompt, data.get("session_id"))
+        said = ("agentweft recorded this message as utterance " + uid
+                + ".")
+        emit(stdout, {"hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit", "additionalContext": said}})
+    except Exception:
+        return 0
+    return 0
+
+
+def marker(run):
+    """-> the marker line the window's model prints for the run's newest
+    question or its end, None when there is neither."""
+    from agentweft.runner import door, events
+
+    seq = None
+    for e in door.of_events(run):
+        if e.get("type") in (events.QUESTION_ASKED, events.RUN_ENDED):
+            seq = e.get("seq")
+    return None if seq is None else "[[aw " + run + " " + str(seq) + "]]"
+
+
+VERBS = {"heard": heard}
 
 
 def verb(argv):
