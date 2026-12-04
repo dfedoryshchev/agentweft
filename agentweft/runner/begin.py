@@ -144,7 +144,8 @@ def new_run_id(flow, started):
         return given
     base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
     run_id, n = base, 1
-    while (state.RUNS / run_id).exists():
+    while (state.RUNS / run_id).exists() or \
+            (state.RUNS / ".legs" / (run_id + ".json")).exists():
         n = n + 1
         run_id = base + "-" + str(n)
     return run_id

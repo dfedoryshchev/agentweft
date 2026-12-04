@@ -92,7 +92,11 @@ python run.py resume <run> [flags]
 python run.py report <run> --json
 ```
 
-a run is named by its first leg's id, or any leg's. `answer` and `resume`
+a run is named by its first leg's id, or any leg's. a leg's id is reserved
+as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts
+in one second take two ids, and the place a started leg works in is held
+(`runs/.legs/place-<hash>.lock`) until that leg's process is gone: a start,
+an answer or a resume there is refused meanwhile. `answer` and `resume`
 start the next leg; `cancel` stops the leg in progress and closes the run, a
 parked one included, and nothing carries a cancelled run on. `report --json`
 prints `handoff.json`, the handoff's facts under a schema (files read and

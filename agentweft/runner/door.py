@@ -98,10 +98,116 @@ def in_progress(place):
     return None
 
 
-def new_id(flow):
-    from .begin import new_run_id
+def now():
+    return datetime.datetime.now()
 
-    return new_run_id(flow, datetime.datetime.now())
+
+def write_leg(run_id, data):
+    Path(str(kept(run_id)) + ".json").write_text(json.dumps(data),
+                                                 encoding="utf-8")
+
+
+def new_id(flow):
+    """-> a leg id no other leg has or will take: `runs/.legs/<id>.json` is
+    created exclusively as it is picked, so two starts in one second, from
+    one process or two, step on to -2, -3."""
+    base = flow + "-" + now().strftime("%Y-%m-%d-%H%M%S")
+    folder = Path(state.RUNS) / LEGS
+    folder.mkdir(parents=True, exist_ok=True)
+    run_id, n = base, 1
+    while True:
+        if not (Path(state.RUNS) / run_id).exists():
+            try:
+                with open(str(kept(run_id)) + ".json", "x",
+                          encoding="utf-8") as f:
+                    f.write("{}")
+                return run_id
+            except FileExistsError:
+                pass
+        n = n + 1
+        run_id = base + "-" + str(n)
+
+
+# how long a place's hold with no live pid behind it is still honoured: the
+# gap between taking it and the leg's pid being written
+HOLD_FRESH = 60
+
+
+def hold_path(place):
+    import hashlib
+
+    key = os.path.normcase(os.path.abspath(str(Path(place).resolve())))
+    return Path(state.RUNS) / LEGS / ("place-" + hashlib.sha256(
+        key.encode("utf-8")).hexdigest()[:16] + ".lock")
+
+
+def hold(place, run_id, pid=None):
+    """take `place` for `run_id`, exclusively; raises FileExistsError when
+    something holds it already."""
+    path = hold_path(place)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "x", encoding="utf-8") as f:
+        f.write(json.dumps({"run": run_id, "pid": pid, "place": str(place)}))
+
+
+def holder(place):
+    """-> the run holding `place`, "" for a hold that cannot be read but is
+    still fresh, None when nothing holds it."""
+    import time
+
+    path = hold_path(place)
+    try:
+        raw = path.read_text(encoding="utf-8")
+        age = time.time() - path.stat().st_mtime
+    except OSError:
+        return None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("run"), str):
+        return "" if age < HOLD_FRESH else None
+    pid = data.get("pid")
+    if isinstance(pid, int):
+        return data["run"] if alive(pid) is not False else None
+    return data["run"] if age < HOLD_FRESH else None
+
+
+def take(place, run_id, pid=None):
+    """hold `place` for `run_id`; raises ValueError while another leg
+    holds it. a hold whose leg is gone is taken over."""
+    for _ in range(2):
+        try:
+            return hold(place, run_id, pid)
+        except FileExistsError:
+            by = holder(place)
+            if by is not None:
+                raise ValueError(str(place) + " has a run in progress: "
+                                 + (by or "a leg starting"))
+            try:
+                hold_path(place).unlink()
+            except OSError:
+                pass
+    raise ValueError(str(place) + " has a run in progress: a leg starting")
+
+
+def release(place, run_id):
+    path = hold_path(place)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if isinstance(data, dict) and data.get("run") == run_id:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+
+
+def held_by(place, run_id, pid):
+    path = hold_path(place)
+    path.write_text(json.dumps({"run": run_id, "pid": pid,
+                                "place": str(place)}), encoding="utf-8")
 
 
 def spawn(argv, run_id, env, detached):
@@ -145,8 +251,7 @@ def spawn(argv, run_id, env, detached):
             p = subprocess.Popen(full, start_new_session=True, **kw)
     finally:
         out.close()
-    Path(str(base) + ".json").write_text(json.dumps(
-        {"pid": p.pid, "apart": apart, "argv": list(argv)}), encoding="utf-8")
+    write_leg(run_id, {"pid": p.pid, "apart": apart, "argv": list(argv)})
     return p.pid
 
 
@@ -174,20 +279,28 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
         if busy:
             raise ValueError(str(place) + " has a run in progress: " + busy)
     run_id = new_id(flow)
+    if place is not None:
+        take(place, run_id, None if detached else os.getpid())
     argv = [flow, "--force"] + flow_args()
     if place is not None:
         argv = argv + ["--workdir", str(place)]
+    held = None
     if task is not None:
         fd, held = tempfile.mkstemp(suffix=".md", prefix="agentweft-task-")
         with os.fdopen(fd, "wb") as f:
             f.write(task.encode("utf-8"))
         argv = argv + ["--task-file", held]
     argv = argv + list(args)
+    got = None
     try:
         got = spawn(argv, run_id, {events.TASK_BY: task_by}, detached)
     finally:
-        if task is not None and not detached:
+        if held is not None and not detached:
             os.remove(held)
+        if place is not None and (got is None or not detached):
+            release(place, run_id)
+    if place is not None and detached:
+        held_by(place, run_id, got)
     return {"run": run_id, ("pid" if detached else "exit"): got}
 
 
@@ -238,10 +351,26 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     cap = cap_of((manifest.load(newest(run)).data.get("stopped")
                   or {}).get("why") or "")
     more = question.resume_args(q, option, text, cap=cap)
-    leg = newest(run).name
+    return next_leg(run, found, more, {events.ANSWER_BY: by}, detached)
+
+
+def next_leg(run, found, more, env, detached):
+    """start the leg after the run's newest one, holding the place it works
+    in while it runs."""
+    folder = newest(run)
+    place = manifest.load(folder).data.get("workdir")
     run_id = new_id(found["flow"])
-    argv = [found["flow"], "--resume", leg] + flow_args() + more
-    got = spawn(argv, run_id, {events.ANSWER_BY: by}, detached)
+    if place:
+        take(place, run_id, None if detached else os.getpid())
+    argv = [found["flow"], "--resume", folder.name] + flow_args() + more
+    got = None
+    try:
+        got = spawn(argv, run_id, env, detached)
+    finally:
+        if place and (got is None or not detached):
+            release(place, run_id)
+    if place and detached:
+        held_by(place, run_id, got)
     return {"run": found["run"], "leg": run_id,
             ("pid" if detached else "exit"): got}
 
@@ -257,12 +386,7 @@ def resume(run, args=(), detached=False):
                          + "; there is nothing to carry on")
     if found["status"] == taskstate.WORKING and found.get("alive") is True:
         raise ValueError(str(run) + " is working")
-    leg = newest(run).name
-    run_id = new_id(found["flow"])
-    argv = [found["flow"], "--resume", leg] + flow_args() + list(args)
-    got = spawn(argv, run_id, {}, detached)
-    return {"run": found["run"], "leg": run_id,
-            ("pid" if detached else "exit"): got}
+    return next_leg(run, found, list(args), {}, detached)
 
 
 def kill(pid):
