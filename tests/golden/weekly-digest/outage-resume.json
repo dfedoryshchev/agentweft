@@ -54,6 +54,7 @@
     "  merge.md",
     "  reviewer.md",
     "planner.md produced nothing, so it runs again when the operator carries on.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
@@ -816,6 +817,7 @@
       "  merge.md",
       "  reviewer.md",
       "planner.md produced nothing, so it runs again when the operator carries on.",
+      "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
       "  python run.py weekly-digest --resume weekly-digest-<run> --force",
       "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"

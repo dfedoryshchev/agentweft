@@ -41,6 +41,7 @@
     "what worker.md produced is beside this file, as worker.md.",
     "read it before carrying on. that file is what the next step gets handed,",
     "so editing it is how the operator changes what the rest of the run works from.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py risky-edit --resume risky-edit-<run> --force",
     "## assumed - tell me if wrong",
@@ -302,6 +303,7 @@
     "what worker.md produced is beside this file, as worker.md.",
     "read it before carrying on. that file is what the next step gets handed,",
     "so editing it is how the operator changes what the rest of the run works from.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py risky-edit --resume risky-edit-<run> --force",
     "handoff: <tmp>/runs/risky-edit-<run>/handoff.md"

@@ -54,6 +54,7 @@
     "  merge.md",
     "  reviewer.md",
     "planner.md produced nothing, so it runs again when the operator carries on.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py repo-audit --resume repo-audit-<run> --force",
     "## assumed - tell me if wrong",
@@ -796,6 +797,7 @@
       "  merge.md",
       "  reviewer.md",
       "planner.md produced nothing, so it runs again when the operator carries on.",
+      "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
       "  python run.py repo-audit --resume repo-audit-<run> --force",
       "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"

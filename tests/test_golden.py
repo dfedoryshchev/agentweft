@@ -333,6 +333,7 @@ MUL_ESCALATES = ("ESCALATE: rounding is not in the spec, so it is not mine to"
                  "RECOMMEND: keep: return the product as it is\n"
                  "SIZE: none\nEND HANDOFF\n")
 MUL_REDO = "VERDICT: redo\n\nmul is not tried on a negative number\n"
+MUL_UP = "ESCALATE: whether mul needs a negative case is the operator's call\n"
 MUL_ROUNDED = "# calc\n\nmul(a, b) returns a times b, rounded\n"
 
 CASES = {
@@ -635,7 +636,7 @@ CASES = {
     ("build-feature", "redo-stuck"): {
         "place": {"calc.py": ADD_ONLY},
         "args": ["--task", FEATURE], "ends": ["parked"], "answers": {
-            "planner.md": [MUL_PLAN],
+            "planner.md": [MUL_PLAN, MUL_UP],
             "tester.md": [MUL_RED],
             "worker.md": [say(MUL_BUILT, {"calc.py": WITH_MUL})] * 2,
             "reviewer.md": [MUL_REDO]}},

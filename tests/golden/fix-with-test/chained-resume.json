@@ -63,6 +63,7 @@
     "left",
     "  patcher.md",
     "patcher.md produced nothing, so it runs again when the operator carries on.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
@@ -141,6 +142,7 @@
     "left",
     "  patcher.md",
     "patcher.md produced nothing, so it runs again when the operator carries on.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
@@ -1042,6 +1044,7 @@
       "left",
       "  patcher.md",
       "patcher.md produced nothing, so it runs again when the operator carries on.",
+      "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
       "  python run.py fix-with-test --resume fix-with-test-<run> --force",
       "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
@@ -1087,6 +1090,7 @@
       "left",
       "  patcher.md",
       "patcher.md produced nothing, so it runs again when the operator carries on.",
+      "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
       "  python run.py fix-with-test --resume fix-with-test-<run> --force",
       "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"

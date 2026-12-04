@@ -57,6 +57,7 @@
     "  reviewer.md",
     "  reviewer-runs.md",
     "planner.md produced nothing, so it runs again when the operator carries on.",
+    "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
     "  python run.py build-feature --resume build-feature-<run> --force",
     "## assumed - tell me if wrong",
@@ -1124,6 +1125,7 @@
       "  reviewer.md",
       "  reviewer-runs.md",
       "planner.md produced nothing, so it runs again when the operator carries on.",
+      "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
       "  python run.py build-feature --resume build-feature-<run> --force",
       "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
