@@ -98,6 +98,30 @@ def roots():
         else [Path(os.getcwd()).resolve()]
 
 
+def flows_root():
+    """-> the folder the flows a client starts are read from: the
+    operator's `mcp: flows_root:`, else the flows beside this install (a
+    clone's `flows/`). never the folder the server was started in, which is
+    the session's, so a repository's own `flows/` could supply the steps
+    behind a name the operator allowed. raises ValueError for a root that
+    is not a full path to a folder."""
+    named = operator_mcp().get("flows_root")
+    if named is None:
+        return (state.HERE.parent / "flows").resolve()
+    p = Path(named).expanduser()
+    if not p.is_absolute() or not p.is_dir():
+        raise ValueError("mcp: flows_root: should be the full path of a"
+                         " folder of flows, not " + str(named))
+    return p.resolve()
+
+
+def rooted():
+    """point every leg this process starts at `flows_root()`."""
+    from agentweft.runner import prompts
+
+    prompts.FLOW_ROOT[0] = str(flows_root())
+
+
 def placed(place):
     """-> the folder `place` names, checked to be one a run may start in.
     raises Refused for anything else."""
@@ -836,6 +860,22 @@ APART = ("tools/call", "tasks/cancel")
 
 
 def serve(stdin=None, stdout=None):
+    from agentweft.runner import prompts
+
+    was = prompts.FLOW_ROOT[0]
+    if was == "flows":
+        try:
+            rooted()
+        except ValueError as e:
+            sys.stderr.write(str(e) + "\n")
+            return 1
+    try:
+        return served(stdin, stdout)
+    finally:
+        prompts.FLOW_ROOT[0] = was
+
+
+def served(stdin, stdout):
     server = Server()
     asked = {}
     guard = threading.Lock()

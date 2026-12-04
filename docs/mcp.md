@@ -63,11 +63,17 @@ may start and where:
     mcp:
       flows: [fix-with-test, build-feature]
       places: [~/src]
+      flows_root: ~/agentweft/flows
 
 with no `mcp:` block the flows are `fix-with-test`, `build-feature`,
 `weekly-digest`, `ops-check` and `summarise-and-check`, and the place is the
 folder the server was started in, or one under it. no file in a project can
-widen either.
+widen either. the steps behind an allowed name are read from `flows_root`,
+else from the `flows/` folder beside this install (a clone's), never from
+the folder the server was started in: that is the session's, and a
+repository's own `flows/fix-with-test/` would otherwise supply the steps and
+gate commands behind a name the operator allowed. a `flows_root` that is not
+a full path to a folder stops the server at its start.
 
 ## the Claude Code plugin
 
