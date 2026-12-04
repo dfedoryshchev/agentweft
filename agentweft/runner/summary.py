@@ -2493,11 +2493,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  + " (" + ", ".join(roles) + ")"
                  for f, roles in beside_it if f["fixed"]]))
     settled_later, opened = {}, []
+    typed, untaken = typed_answers(every)
     for n, (role, b) in enumerate(blocks):
         if _present(b):
-            for i in b["not_verified"]:
-                by = gate_answered(i, n, every) or answered_by(
-                    i, n, every, on_record)
+            for k, i in enumerate(b["not_verified"]):
+                by = typed.get((n, "n", k)) or gate_answered(
+                    i, n, every) or answered_by(i, n, every, on_record)
                 if by:
                     settled_later[(n, i)] = by
                 else:
@@ -2512,7 +2513,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if by:
             settled_later[(n, i)] = by
     for n, k, d in doubted:
-        by = reason_answered(d[0], n, every, on_record, pool)
+        by = typed.get((n, "d", k)) or reason_answered(d[0], n, every,
+                                                       on_record, pool)
         if by:
             taken.add((id(blocks[n][1]), k))
             later.append(({"role": blocks[n][0], "text": d[0]}, by))
@@ -2527,6 +2529,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
                 (front.WOULD_STOP, would_stop(every)),
+                (NOT_TAKEN, untaken),
                 (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line
                                               for step, line in unsure]),
@@ -2911,6 +2914,125 @@ def pass_label(passes, n):
     p = passes[n]
     count = sum(1 for q in passes[:n + 1] if q.get("leg") == p.get("leg"))
     return at(p) + ", pass " + str(count) + " of the run"
+
+
+FILE_LINE = re.compile(r"^([^\s:`'\"(),]+):(\d+)$")
+NOT_TAKEN = "answers the runner did not take:"
+
+
+def green_at_end(test, passes):
+    """-> the newest red-first record of the run that holds `test`, when it
+    holds it green with the change; "" when that record holds it red, and
+    when no record holds it."""
+    for n in range(len(passes) - 1, -1, -1):
+        for g in reversed(passes[n]["gates"]):
+            if g["gate"] != "red-first" or g.get("skipped"):
+                continue
+            ran = [t for t in (g.get("tests") or [])
+                   if isinstance(t, dict) and t.get("test")
+                   and ran_whole(t["test"], test_id(test))]
+            if not ran:
+                continue
+            if all(t.get("after") == "green" for t in ran):
+                return ("green with the change on the red-first gate on "
+                        + pass_label(passes, n))
+            return ""
+    return ""
+
+
+def first_held(test, passes):
+    """-> the index of the first pass whose red-first record holds `test`,
+    None when none does."""
+    for n, p in enumerate(passes):
+        for g in p["gates"]:
+            if g["gate"] == "red-first" and not g.get("skipped") and any(
+                    isinstance(t, dict) and t.get("test")
+                    and ran_whole(t["test"], test_id(test))
+                    for t in g.get("tests") or []):
+                return n
+    return None
+
+
+def names_whole(text, word):
+    """whether `text` holds `word` (a `<file>:<line>`, a path, a test id)
+    as a whole: never inside a longer path ending in it, nor followed by
+    more of a name or a line number it begins."""
+    return re.search(r"(?<![\w./\\-])" + re.escape(word) + r"(?![\w-])",
+                     text or "") is not None
+
+
+def tied(item, test, passes, n):
+    """whether the open `item` of the `n`th pass and `test` belong
+    together: the item names the test's file or the test itself, or the
+    test was first held by a red-first record at or after that pass."""
+    whole = test_id(test)
+    named = [whole, whole.split("::")[0], whole.split("::")[-1].split("[")[0]]
+    if any(names_whole(str(item), w) for w in named if w):
+        return True
+    first = first_held(test, passes)
+    return first is not None and first >= n
+
+
+def typed_answers(passes):
+    """-> ({(n, kind, k): what answered it} for the open items an
+    `ANSWERS:` line of a later pass answers by a typed link, [a line for
+    each such line the runner did not take]). the `k`th (from 0) doubt
+    (`d`) or NOT VERIFIED line (`n`) of the `n`th pass is the item the id
+    names: the newest pass of that role before the answering one. a test
+    id answers only while the newest red-first record holding it holds it
+    green at the end, and only an item it is tied to (`tied`); a
+    `<file>:<line>` only by a VERIFIED item of the answering pass, its
+    transcript backing it, that cites it as a whole. an id no pass
+    handed on, a test not held green, and a line in no such form are
+    printed, never taken."""
+    got, refused = {}, []
+    for m, p in enumerate(passes):
+        b = p["block"]
+        if not _present(b):
+            continue
+        found, unread = handoff.answers(b)
+        for line in unread:
+            refused.append(p["role"] + ": ANSWERS: " + line + " - not in the"
+                           " form `ANSWERS: <id> by <test id or file:line>`")
+        for role, kind, k, by, line in found:
+            said = p["role"] + ": ANSWERS: " + line + " - "
+            n = next((i for i in range(m - 1, -1, -1)
+                      if passes[i]["role"] == role), None)
+            key = "doubts" if kind == "d" else "not_verified"
+            items = passes[n]["block"].get(key) or [] \
+                if n is not None and _present(passes[n]["block"]) else []
+            if k >= len(items):
+                refused.append(said + "no open item by that id was handed on")
+                continue
+            if "::" in by:
+                proof = green_at_end(by, passes)
+                if not proof:
+                    refused.append(said + by + " is not held green at the end"
+                                   " by a red-first record")
+                    continue
+                if not tied(items[k], by, passes, n):
+                    refused.append(said + by + " is not tied to that item: the"
+                                   " item names neither it nor its file, and"
+                                   " a red-first record held it before the"
+                                   " pass that handed the item on")
+                    continue
+            elif FILE_LINE.match(by):
+                claim = next((v["claim"] for v in b.get("verified") or []
+                              if v.get("backed") == "backed"
+                              and names_whole(v.get("claim", ""), by)), None)
+                if claim is None:
+                    refused.append(said + "no backed VERIFIED item of its own"
+                                   " cites " + by)
+                    continue
+                proof = "verified: " + claim
+            else:
+                refused.append(said + by + " is neither a test id nor a"
+                               " <file>:<line>")
+                continue
+            got[(n, kind, k)] = (pass_label(passes, m) + ": ANSWERS "
+                                 + handoff.item_id(role, key, k) + " by " + by
+                                 + ", " + proof)
+    return got, refused
 
 
 def answered_by(text, asked, passes, record):

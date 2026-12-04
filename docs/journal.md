@@ -937,7 +937,17 @@ it answers, in order:
   four letters or more of the item's matter with it, so a reason that names
   the role about something else answers nothing (` - answered by patcher.md, pass 2 of the run: its reason
   names worker's item and led to <test>, and the command gate on ...`); a
-  doubt answered so is listed under `## answered in the run`. then each
+  doubt answered so is listed under `## answered in the run`. first of all,
+  each doubt and not-verified line a step hands on carries an id in the next
+  step's brief (`[worker.n1]`, `[worker.d1]`), and a later step's typed
+  `ANSWERS: <id> by <test id>` answers it while the newest red-first record
+  holding that test holds it green at the end, or `ANSWERS: <id> by
+  <file>:<line>` by a backed VERIFIED item of that step citing it (` -
+  answered by reviewer.md, pass 4 of the run: ANSWERS worker.n1 by <test>,
+  green with the change on the red-first gate on worker.md, pass 3 of the
+  run`); an id nobody handed on, a test not held green and a line in no such
+  form are listed under `answers the runner did not take:` and the item
+  stays open. then each
   defect a step found beside the change and left (`found beside the change,
   not fixed:`); one whose every cited code line the runner's own check
   showed fixed (`already-broken`, its sibling test red on the start commit
