@@ -6,7 +6,8 @@ a run is a chain of legs, each one process, and nothing runs between them.
 a verb that starts a leg starts `agentweft <flow> ...` with the run's events
 on and the id the leg takes picked first, so it can say the id before the
 leg has written anything. `detached` starts the leg apart from the caller:
-in a process group of its own, out of the caller's job on Windows, so it
+in a process group of its own, out of the caller's job and on a console no
+window shows on Windows, so it
 runs to its park or its end with the caller gone. the leg's pid, and how far
 apart it was started, go in `runs/.legs/<leg id>.json` (what it printed in
 `.out` beside it), which is how `status` tells a leg that died from one that
@@ -127,7 +128,9 @@ def spawn(argv, run_id, env, detached):
     apart = "session"
     try:
         if sys.platform == "win32":
-            flags = (subprocess.DETACHED_PROCESS
+            # a hidden console, not none: a leg with no console makes every
+            # console program it starts open a window of its own
+            flags = (subprocess.CREATE_NO_WINDOW
                      | subprocess.CREATE_NEW_PROCESS_GROUP)
             try:
                 p = subprocess.Popen(full, creationflags=flags | BREAKAWAY,
