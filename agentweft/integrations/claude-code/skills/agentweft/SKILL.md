@@ -31,5 +31,6 @@ handoff file.
    `utterances`, the ids agentweft gave the operator's typed messages; there is
    no `place` and no answer tool there, and the window's own instructions hold.
 7. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format
-   json`, read `status` in the result it prints, answer with `agentweft answer
-   <run> --option <id> --text "..."`.
+   json`, and read `status` in the result it prints. A question it waits on is
+   the operator's to answer at their own terminal: show it to them exactly as
+   `agentweft questions <run>` prints it, and answer nothing yourself.

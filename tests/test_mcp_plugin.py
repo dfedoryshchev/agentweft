@@ -94,6 +94,13 @@ def test_the_plugin_s_files_ship_in_the_package():
             assert path.resolve() in shipped, path
 
 
+def test_no_skill_teaches_the_model_to_answer_a_question():
+    for path in PLUGIN.rglob("*.md"):
+        text = path.read_text(encoding="utf-8")
+        assert "agentweft answer" not in text, path
+        assert "--relayed" not in text, path
+
+
 def test_the_skills_say_what_run_start_takes_in_the_lead_s_window():
     for skill in (("skills", "agentweft", "SKILL.md"),
                   ("skills", "run", "SKILL.md")):

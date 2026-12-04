@@ -95,9 +95,19 @@ def cmd_questions():
 
 def cmd_answer():
     run = the_run("answer <run> [--question <id>] --option <id>"
-                  " [--text \"...\" | --file <path>]")
+                  " [--text \"...\" | --file <path>] [--relayed <client>]")
     if run is None:
         return 1
+    by = "operator:cli"
+    if value("--relayed") is not None:
+        from agentweft.mcp.server import named
+
+        client = named(value("--relayed"))
+        if not client:
+            print("--relayed names the program that passes the operator's"
+                  " answer on")
+            return 1
+        by = "relayed:" + client
     text = value("--text") or ""
     if value("--file") is not None:
         if value("--text") is not None:
@@ -114,7 +124,8 @@ def cmd_answer():
         print("--option names the answer: one of the question's options")
         return 1
     try:
-        got = door.answer(run, option, text, question_id=value("--question"))
+        got = door.answer(run, option, text, question_id=value("--question"),
+                          by=by)
     except ValueError as e:
         print(str(e))
         return 1

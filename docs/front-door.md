@@ -88,7 +88,7 @@ failed route and a wait both exit 2, as they always did.
 python run.py status <run> [--json]
 python run.py events <run> [--since <n>] [--follow]
 python run.py questions <run> [--json]
-python run.py answer <run> [--question <id>] --option <id> [--text "..." | --file <path>]
+python run.py answer <run> [--question <id>] --option <id> [--text "..." | --file <path>] [--relayed <client>]
 python run.py cancel <run>
 python run.py resume <run> [flags]
 python run.py report <run> --json
@@ -109,7 +109,9 @@ said so, not called cancelled. a parked run, and one a failed leg left to be
 carried on (a provider's limit), are closed the same way. a leg a verb starts
 runs on the JSON face, so `answer` and `resume` exit with the code its result
 carries (4 for a failed route, 5 for a run waiting again). an answer comes
-only through `answer`, which records how it came: `resume` refuses
+only through `answer`, which records how it came (`operator:cli`, or
+`relayed:<client>` with `--relayed`, for a program that passes the
+operator's words on): `resume` refuses
 `--answer`, every leg a verb starts is told its answer's source rather than
 inheriting one, and `lead` is never a source a caller can name (only the
 runner writes it, for a "you decide" it read). the answer, and a task given

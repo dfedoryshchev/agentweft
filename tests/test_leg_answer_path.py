@@ -89,3 +89,32 @@ def test_lead_is_kept_for_the_runner_and_out_of_every_answer_source():
     assert not events.answer_by_wrong("lead")
     for by in ("operator:dialog", "operator:cli", "relayed:codex"):
         assert not events.answer_by_wrong(by, source=True)
+
+
+@pytest.mark.parametrize("argv,by", [
+    ([], "operator:cli"),
+    (["--relayed", "codex"], "relayed:codex"),
+    (["--relayed", "operator:cli"], "relayed:operator-cli"),
+    (["--relayed", "lead"], "relayed:lead")])
+def test_an_answer_from_a_terminal_says_whether_it_was_relayed(monkeypatch,
+                                                               argv, by):
+    from agentweft.runner import doorcli
+
+    got = []
+    monkeypatch.setattr(door, "answer", lambda run, option, text, **k: (
+        got.append(k.get("by", "operator:cli")) or {"run": run, "leg": "l",
+                                                    "exit": 0}))
+    monkeypatch.setattr(sys, "argv", ["agentweft", "answer", "f-1",
+                                      "--option", "answer", "--text", "x"]
+                        + argv)
+    assert doorcli.cmd_answer() == 0
+    assert got == [by]
+
+
+def test_a_relay_with_no_client_named_is_refused(monkeypatch, capsys):
+    from agentweft.runner import doorcli
+
+    monkeypatch.setattr(door, "answer", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(sys, "argv", ["agentweft", "answer", "f-1",
+                                      "--option", "answer", "--relayed", ""])
+    assert doorcli.cmd_answer() == 1

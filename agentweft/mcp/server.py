@@ -123,8 +123,13 @@ def client_of(params):
     nothing."""
     said = ((params.get("_meta") or {}).get(META_CLIENT) or {})
     name = said.get("name") if isinstance(said, dict) else None
-    name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(name or "")).strip("-")
-    return (name or "mcp-client")[:64]
+    return named(name) or "mcp-client"
+
+
+def named(name):
+    """-> a client's name as the record keeps it, "" for none: no `:` in
+    it, so it can never read as another source."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", str(name or "")).strip("-")[:64]
 
 
 def caps_of(params):
