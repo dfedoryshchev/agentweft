@@ -154,7 +154,8 @@ def passes(trail, run, fm):
                                   or entry.case,
                                   went_on=entry.went_on or "",
                                   leads=entry.step == getattr(run, "lead",
-                                                             None)))
+                                                             None),
+                                  struck=entry.struck))
     return summary.routes(out, seqs)
 
 

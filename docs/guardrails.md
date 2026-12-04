@@ -1085,7 +1085,14 @@ file. it stays there until a later check of that fact holds or the retro
 keeps a nice-to-do on the matched file; the run does not wait on it. the
 step that writes the file is handed the breach on its next go in the run,
 after its prompt: fix it in a few lines of that file, or say why not on a
-DOUBTS line.
+DOUBTS line. from then on every reviewer step is handed each fix the runner
+handed in, by fact id and the line its check matched, as in the run's scope;
+a reviewer's redo that names one, by its fact id or the line its check
+matched, has it struck: whatever the redo asked of it, the step the work goes
+back to is told to keep the fix, the reviewer's step line keeps `struck`, and
+the handoff says under why that the redo names the handed fix. the
+redo itself stands; a redo whose only finding is such an undo is not read
+apart from one with other findings.
 
     conformance: fail
 

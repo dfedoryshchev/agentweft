@@ -195,6 +195,11 @@ def breach_brief(run, step):
             if writes(step) and writes(step) == breach_writes(c)]
     if not mine:
         return ""
+    kept = getattr(run, "handed_in", None)
+    if kept is None:
+        kept = run.handed_in = {}
+    for c in mine:
+        kept.setdefault(c["fact"], dict(c, to=step))
     lines = []
     for c in mine:
         at = breach_at(c)
@@ -209,6 +214,87 @@ def breach_brief(run, step):
             " named; when it is not this run's to fix, leave it and say why on"
             " a DOUBTS line. until its check holds or a ticket on that file"
             " carries it, the handoff's head lists it for the operator.\n")
+
+
+def handed_at(c):
+    """-> `<file>:<line>` the check of a handed fact matched, "" for none."""
+    at = breach_at(c)
+    return at[0] + ":" + str(at[1]) if at else ""
+
+
+def reviews(run, step):
+    try:
+        return run.role_for(step) == "reviewer"
+    except (AttributeError, KeyError):
+        return False
+
+
+def handed_brief(run, step):
+    """-> what `step` is handed of the fixes the runner handed in this run
+    (`breach_brief` keeps them on `run.handed_in`), "" for none: a reviewer
+    gets each as in the run's scope, and a step that writes a fact's files
+    gets the strike of a reviewer's redo naming it (`struck_of`)."""
+    kept = getattr(run, "handed_in", None) or {}
+    if not kept:
+        return ""
+    if reviews(run, step):
+        lines = ["- " + c["fact"] + " on " + ", ".join(c.get("scope") or [])
+                 + ": " + c.get("claim", "") + (", matched at " + handed_at(c)
+                                                if handed_at(c) else "")
+                 + ", handed to " + c["to"] for _, c in sorted(kept.items())]
+        return ("\n\nWHAT THE RUNNER HANDED IN TO FIX, in this run's scope:"
+                " a convention the run's own check read broken, handed to the"
+                " step that writes its file:\n" + NEWLINE.join(lines)
+                + "\n\na change that makes one of these hold is this run's"
+                " work, not a change the feature does not need. a redo that"
+                " names one tells the step it goes back to to keep that"
+                " fix.\n")
+    struck = getattr(run, "struck", None) or {}
+    writes = getattr(run, "writes_for", None)
+    mine = [(kept[f], by) for f, by in sorted(struck.items())
+            if f in kept and writes is not None and writes(step)
+            and writes(step) == breach_writes(kept[f])]
+    if not mine:
+        return ""
+    return "".join("\n\nSTRUCK BY THE RUNNER: " + names_said(
+        by, c["fact"], handed_at(c), "you") + ", and work on the rest of what "
+        + by + " found.\n" for c, by in mine)
+
+
+def names_said(by, fact, at, to):
+    """-> what is known of a redo naming a fix the runner handed in: that it
+    names it, never what it asked of it."""
+    return (by + "'s redo names the handed fix " + fact
+            + (" at " + at if at else "") + ", which the runner handed "
+            + to + " to fix: keep that fix")
+
+
+def struck_of(run, step, output):
+    """-> [{fact, at, to}] for each fix the runner handed in (`handed_in`)
+    that a reviewer's redo names, by its fact id (case folded) or by the line
+    its check matched (either separator, a leading `./`): the step the work
+    goes back to is told to keep it. a page that is not a reviewer's redo
+    strikes nothing and clears the strike before it."""
+    from .config import verdict
+
+    kept = getattr(run, "handed_in", None) or {}
+    redo = verdict(output or "", asked=True) == "redo"
+    if not kept or not reviews(run, step):
+        return []
+    run.struck = {}
+    if not redo:
+        return []
+    flat = (output or "").replace("\\", "/").replace("./", "/")
+    out = []
+    for fact, c in sorted(kept.items()):
+        at = handed_at(c)
+        if re.search(r"(?<![\w-])" + re.escape(fact) + r"(?![\w-])", flat,
+                     re.I) or \
+                (at and re.search(r"(?<![\w./-])/?" + re.escape(at)
+                                  + r"(?!\d)", flat)):
+            run.struck[fact] = step
+            out.append({"fact": fact, "at": at, "to": c["to"]})
+    return out
 
 
 AS_FOUND = "red as found: "

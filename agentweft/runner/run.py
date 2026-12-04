@@ -2018,8 +2018,8 @@ class Run(object):
                             1) if briefed else head
         if extra:
             prompt = prompt + extra
-        from .gating import breach_brief
-        prompt = prompt + breach_brief(self, step)
+        from .gating import breach_brief, handed_brief
+        prompt = prompt + breach_brief(self, step) + handed_brief(self, step)
         ran = [line for k, lines in getattr(self, "proven", {}).items()
                if k != step for line in lines]
         if ran:

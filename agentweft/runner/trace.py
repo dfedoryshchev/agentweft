@@ -297,7 +297,7 @@ class Entry(object):
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts", "would_let")
+                 "spec_doubts", "would_let", "struck")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -352,6 +352,9 @@ class Entry(object):
         # on a redo parked at the cap: the lead's let-through, observed only
         # ({by, why}, `asking.cap_pass`)
         self.would_let = None
+        # on a reviewer's redo: the fixes the runner handed in that it
+        # names, struck (`gating.struck_of`)
+        self.struck = None
 
 
 class Trail(object):
@@ -436,6 +439,8 @@ class Trail(object):
             entry.written["spec_doubts"] = entry.spec_doubts
         if entry.would_let:
             entry.written["would_let"] = entry.would_let
+        if entry.struck:
+            entry.written["struck"] = entry.struck
         if entry.written.get("fallback"):
             print(switched_said(entry.step, entry.written["fallback"]))
         for e in entry.written.get("served") or ():

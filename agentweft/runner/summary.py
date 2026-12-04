@@ -639,7 +639,8 @@ def redo_why(said):
 
 
 def a_pass(step, role, seconds, block, gates, ungated, outcome, said,
-           facts=None, writes="", case=None, went_on="", leads=False):
+           facts=None, writes="", case=None, went_on="", leads=False,
+           struck=None):
     """one pass of one step, the shape `build` reads. `facts` is what its
     steps.jsonl line holds for the retro and the files its transcript shows
     it read (`facts_of`); `writes` is what the flow says the step writes
@@ -651,10 +652,12 @@ def a_pass(step, role, seconds, block, gates, ungated, outcome, said,
     `overruled` or `escalated`, `lead.finding_answers`), and `would` its
     WOULD PASS and CATCH lines (`wouldpass.read`). `went_on` is the question
     the run went on past, the pass's work green, "" when there was none.
-    `leads` says the pass is the flow's lead's, whose work is the plan."""
+    `leads` says the pass is the flow's lead's, whose work is the plan.
+    `struck` is what of a reviewer's redo the runner struck as fixes it
+    handed in (`gating.struck_of`), kept only when there is some."""
     ruled = lead.read(said)[0] or lead.all_decided(said) \
         if outcome == "decided" else None
-    return {"step": step, "role": role, "seconds": seconds, "writes": writes,
+    out = {"step": step, "role": role, "seconds": seconds, "writes": writes,
             "block": block if isinstance(block, dict) else handoff.empty(),
             "gates": gates, "ungated": ungated, "outcome": outcome,
             "verbs": verbs.parse(said), "asks": verbs.every_needs(said),
@@ -665,6 +668,24 @@ def a_pass(step, role, seconds, block, gates, ungated, outcome, said,
             "redo_why": redo_why(said) if outcome == "redo" else "",
             "facts": facts or {}, "case": case, "went_on": went_on or "",
             "lead": bool(leads)}
+    if struck:
+        out["struck"] = struck
+    return out
+
+
+def struck_lines(passes):
+    """-> a line for each fix the runner had handed in that a reviewer's
+    redo names, and struck."""
+    from .gating import names_said
+
+    out = []
+    for p in passes:
+        for s in p.get("struck") or ():
+            if not isinstance(s, dict):
+                continue
+            out.append(names_said(p["step"], str(s.get("fact")),
+                                  s.get("at") or "", str(s.get("to"))))
+    return out
 
 
 RETRO = ("cost", "cost_from", "cached", "retries", "background_killed",
@@ -871,7 +892,9 @@ def line_pass(line, folder, roles, fm, root=None):
                   case=line.get("case")
                   if isinstance(line.get("case"), dict) else None,
                   went_on=line.get("went_on") or "",
-                  leads=step is not None and step == lead_of(fm))
+                  leads=step is not None and step == lead_of(fm),
+                  struck=line.get("struck")
+                  if isinstance(line.get("struck"), list) else None)
 
 
 def cases(path, every=False):
@@ -2497,6 +2520,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if line not in dropped:
             dropped.append(line)
     why.append(("tried and dropped, and why:", dropped))
+    why.append(("struck by the runner, as fixes it handed in:",
+                struck_lines(every)))
     why.append(("assumed - tell me if wrong:",
                 [role + ": " + assumed(i) for role, b in blocks
                  if _present(b) for i in b["assumed"]]))

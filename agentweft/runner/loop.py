@@ -38,11 +38,11 @@ from .fanout import run_fanout
 from .laps import Laps
 from .gating import (NEWLINE, and_forged, boundary_note, check_step,
                      cited_past_end, forged_by, forged_first, gate_told,
-                     gate_why, held_after_stop, nothing_why, off_task,
-                     outage_why,
+                     gate_why, held_after_stop, names_said, nothing_why,
+                     off_task, outage_why,
                      police_line, preflight_after, preflight_before, risk_map,
-                     reviewers_on, sent_back_times, since, SIZED, times,
-                     unwired_lines)
+                     reviewers_on, sent_back_times, since, SIZED, struck_of,
+                     times, unwired_lines)
 
 
 SIBLING_CHECK = "the runner's check of the sibling test, after "
@@ -587,6 +587,9 @@ def go(leg):
             entry.handoff = out.block
             entry.past_end = cited_past_end(run, out) or None
             entry.spec_doubts = spec_doubts(run, step, out) or None
+            entry.struck = struck_of(run, step, out.output) or None
+            for s in entry.struck or ():
+                print(names_said(step, s["fact"], s["at"], s["to"]))
 
             forged = forged_first(run, step, out)
             if forged:
