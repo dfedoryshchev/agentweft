@@ -695,6 +695,12 @@ def no_tools():
         "args": ["-I", "-c", NO_TOOLS]}]}]}
 
 
+def before_tool(matcher, hook):
+    """-> the `hooks` setting that runs `hook` (a `{"hooks": [...]}` group)
+    before every call of a tool `matcher` names."""
+    return {"PreToolUse": [dict(hook, matcher=matcher)]}
+
+
 def session_flags(carry, chosen):
     """-> the flags that carry `carry`'s session on into a copy named
     `chosen`, the saved one left as it was; with no `chosen`, a copy that is

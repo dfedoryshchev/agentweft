@@ -220,6 +220,146 @@ def test_another_window_s_message_or_an_edited_line_starts_nothing(
     assert got["isError"] and "digest" in got["content"][0]["text"]
 
 
+def test_a_typed_line_starts_one_run_only(home, monkeypatch):
+    from agentweft.mcp import window
+
+    tmp_path, _, _ = home
+    wid, c = opened(home, monkeypatch)
+    uid = utter(wid, "paint it")
+    run = c.call("run_start", flow="f", utterances=[uid])["taskId"]
+    again = c.call("run_start", flow="f", utterances=[uid])
+    assert again["isError"] and "taken already" in again["content"][0]["text"]
+    assert window.attached(wid) == [run]
+    assert window.taken_ids(wid, run) == [uid]
+    fresh = utter(wid, "paint it")
+    assert window.task_of(wid, [fresh]) == "paint it"
+    assert not window.is_taken(wid, fresh)
+
+
+def test_a_start_whose_leg_cannot_be_spawned_spends_no_line(home,
+                                                            monkeypatch):
+    from agentweft.mcp import server, window
+    from agentweft.runner import door
+
+    wid, c = opened(home, monkeypatch)
+    uid = utter(wid, "paint it")
+
+    def broken(*a, **k):
+        raise OSError(12, "not enough memory")
+
+    monkeypatch.setattr(door, "start", broken)
+    monkeypatch.setattr(server, "allowed", lambda: ["f"])
+    with pytest.raises(OSError):
+        server.window_start({"flow": "f", "utterances": [uid]}, {}, False,
+                            window.current())
+    assert not window.is_taken(wid, uid)
+    assert window.attached(wid) == []
+
+
+def legs_here(home, monkeypatch):
+    """the legs a hook starts in this process take the test's runs and
+    flows, as the server's do."""
+    from agentweft.runner import door, prompts
+
+    from test_door import REPO
+
+    tmp_path, _, _ = home
+    monkeypatch.setenv("PYTHONPATH", str(REPO))
+    monkeypatch.setenv("AGENTWEFT_CONNECTORS", str(tmp_path / "connectors.yml"))
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable,
+                                         str(tmp_path / "boot.py"),
+                                         str(tmp_path / "runs")])
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+
+
+def heard(wid, text):
+    import io
+
+    from agentweft.mcp import window
+
+    out = io.BytesIO()
+    window.heard(["--window", wid], stdin=io.BytesIO(json.dumps(
+        {"prompt": text}).encode("utf-8")), stdout=out)
+    return json.loads(out.getvalue())["hookSpecificOutput"][
+        "additionalContext"]
+
+
+def test_a_typed_answer_is_the_operator_s_and_carries_the_run_on(
+        home, monkeypatch):
+    from agentweft.mcp import window
+    from agentweft.orchestrate import decisions
+
+    tmp_path, said, _ = home
+    legs_here(home, monkeypatch)
+    wid, c = opened(home, monkeypatch)
+    told = heard(wid, "request: only before the question")
+    assert "answered" not in told
+    run = c.call("run_start", flow="f",
+                 utterances=[utter(wid, "paint it")])["taskId"]
+    c.poll(run, ("input_required",))
+    said.write_text("done b" + NL, encoding="utf-8")
+    assert "answered" not in heard(wid, "what colour was it again?")
+    told = heard(wid, "answer: blue")
+    assert "answered the open question of run " + run in told
+    done = c.poll(run, ("completed", "failed"))
+    assert done["status"] == "completed"
+    [answered] = [e for e in events_of(run)
+                  if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "operator:typed"
+    assert decisions.read(tmp_path / "place")[-1].decided == \
+        "ruling for b.md: blue"
+    kept = window.read_jsonl(window.folder(wid) / "utterances.jsonl")
+    assert [k["prompt"] for k in kept][-1] == "answer: blue"
+    got = c.call("run_start", flow="f", utterances=[kept[-1]["id"]])
+    assert got["isError"] and "taken already" in got["content"][0]["text"]
+
+
+def test_a_marker_shows_the_record_s_words(home, monkeypatch):
+    import io
+
+    from agentweft.mcp import window
+
+    tmp_path, said, _ = home
+    wid, c = opened(home, monkeypatch)
+    run = c.call("run_start", flow="f",
+                 utterances=[utter(wid, "paint it")])["taskId"]
+    asked = c.poll(run, ("input_required",))
+    marker = c.call("run_wait", run=run)["structuredContent"]["marker"]
+    out = io.BytesIO()
+    window.shown(["--window", wid], stdin=io.BytesIO(json.dumps(
+        {"delta": "the run asks:\n" + marker + "\n"}).encode("utf-8")),
+        stdout=out)
+    shown = json.loads(out.getvalue())["hookSpecificOutput"]["displayContent"]
+    seq = int(marker.rstrip("]").split()[-1])
+    assert shown == "window: the run asks:\n" + window.said_of(run, seq) + "\n"
+    assert "which colour?" in shown and "b asks" in shown
+    assert asked["status"] == "input_required"
+
+
+def test_a_window_opened_again_carries_on_with_the_runs_left_in_its_folder(
+        home, monkeypatch):
+    import io
+
+    from agentweft.mcp import window
+
+    tmp_path, said, open_ = home
+    monkeypatch.delenv("AGENTWEFT_WINDOW", raising=False)
+    other = open_()
+    run = other.call("run_start", flow="g", task="paint it",
+                     place=str(tmp_path / "place"))["taskId"]
+    other.poll(run, ("input_required",))
+    wid, c = opened(home, monkeypatch, held=False)
+    out = io.BytesIO()
+    window.hello(["--window", wid], stdin=io.BytesIO(b'{"source": "startup"}'),
+                 stdout=out)
+    told = json.loads(out.getvalue())["hookSpecificOutput"][
+        "additionalContext"]
+    assert "run " + run + " is input required here" in told
+    assert c.call("run_wait", run=run)["structuredContent"]["status"] == \
+        "input_required"
+    assert run in window.attached(wid)
+
+
 def test_a_window_waits_on_and_cancels_only_its_own_runs(home, monkeypatch):
     tmp_path, said, open_ = home
     monkeypatch.delenv("AGENTWEFT_WINDOW", raising=False)

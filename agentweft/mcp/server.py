@@ -261,15 +261,6 @@ def window_tools(w, flows, run):
                          "required": ["run"], "properties": {"run": run}}}]
 
 
-def task_by_of(run):
-    from agentweft.runner import events
-
-    for e in door.of_events(run):
-        if e.get("type") == events.RUN_STARTED:
-            return (e.get("data") or {}).get("task_by")
-    return None
-
-
 def view(found):
     """-> what a tool's result says of a run: its state, the open
     questions, the head and the paths; never the handoff's text. in the
@@ -283,7 +274,7 @@ def view(found):
             " handoff file]"
     if window.current() is not None and found.get("run"):
         out["marker"] = window.marker(found["run"])
-        out["task_by"] = task_by_of(found["run"])
+        out["task_by"] = window.task_by(found["run"])
         if out["task_by"] == "window-model":
             out["said"] = ("the task text was written by the window's model,"
                            " not typed by the operator: this window's hooks"
@@ -576,6 +567,7 @@ def window_start(args, params, legacy, w):
     if extra:
         return said("run_start in this window takes " + " and ".join(takes)
                     + " only, not " + ", ".join(extra))
+    taken = []
     try:
         if w.get("held"):
             task = window.task_of(w["window"], args.get("utterances"))
@@ -586,12 +578,19 @@ def window_start(args, params, legacy, w):
                 return said("task is the operator's words, as typed")
             task_by = "window-model"
         place = window_place(w)
+        if w.get("held"):
+            taken = window.take(w["window"], args["utterances"],
+                                "start " + str(flow))
         got = door.start(flow, task=task, place=str(place), task_by=task_by,
                          detached=True)
     except (Refused, ValueError) as e:
+        window.release(w["window"], taken)
         return said(str(e))
+    except BaseException:
+        window.release(w["window"], taken)
+        raise
     run = got["run"]
-    window.attach(w["window"], run, "started")
+    window.attach(w["window"], run, "started", taken)
     if tasks_on(params, legacy):
         return dict(task_of({"run": run, "status": taskstate.WORKING,
                              "outcome": "leg 1 running", "leg": run}),

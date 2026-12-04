@@ -105,29 +105,76 @@ def test_the_window_files_go_under_the_runs_folder_and_the_launch_runs(home):
     assert said["version"] == "2.1.332"
 
 
-def test_the_settings_carry_three_hooks_and_the_status_line_and_no_gate(
+def test_the_settings_carry_the_hooks_and_the_status_line_and_no_gate(
         home):
     tmp_path, _, place = home
     wid = window.prepare(place, "2.1.332", "haiku")
     folder = state.RUNS / ".windows" / wid
     s = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
     assert s["disableAllHooks"] is False
-    assert sorted(s["hooks"]) == ["MessageDisplay", "SessionStart",
-                                  "UserPromptSubmit"]
+    assert sorted(s["hooks"]) == ["MessageDisplay", "PreToolUse",
+                                  "SessionStart", "UserPromptSubmit"]
     for event, verb in (("SessionStart", "hello"),
                         ("UserPromptSubmit", "heard"),
-                        ("MessageDisplay", "shown")):
+                        ("MessageDisplay", "shown"),
+                        ("PreToolUse", "starting")):
         [group] = s["hooks"][event]
         [hook] = group["hooks"]
         assert hook["type"] == "command"
         assert hook["args"][-4:] == ["window", verb, "--window", wid]
         assert Path(hook["command"]).name.lower().startswith("python")
-    assert "PreToolUse" not in s["hooks"] and "Elicitation" not in s["hooks"]
+    [notice] = s["hooks"]["PreToolUse"]
+    assert notice["matcher"] == "mcp__agentweft__run_start"
+    assert "Elicitation" not in s["hooks"]
     assert "window status --window " + wid in s["statusLine"]["command"]
     m = json.loads((folder / "mcp.json").read_text(encoding="utf-8"))
     entry = m["mcpServers"]["agentweft"]
     assert entry["args"][-1] == "mcp"
     assert entry["env"] == {"AGENTWEFT_WINDOW": wid}
+
+
+def path_without_agentweft():
+    names = ("agentweft", "agentweft.exe", "agentweft.cmd", "agentweft.bat")
+    return os.pathsep.join(
+        d for d in os.environ.get("PATH", "").split(os.pathsep)
+        if d and not any((Path(d) / n).exists() for n in names))
+
+
+def test_every_window_hook_runs_with_no_agentweft_on_the_path(home):
+    """opened from `python run.py chat` or an unactivated venv, Claude Code
+    hands its hooks a PATH with no `agentweft`: each entry of the window
+    names this install's interpreter, and the start notice still shows."""
+    tmp_path, _, place = home
+    wid = window.prepare(place, "2.1.332", "haiku")
+    folder = state.RUNS / ".windows" / wid
+    window.store(wid, "fix the parser")
+    s = json.loads((folder / "settings.json").read_text(encoding="utf-8"))
+    entries = [h for groups in s["hooks"].values() for g in groups
+               for h in g["hooks"]]
+    for hook in entries:
+        assert Path(hook["command"]) == Path(sys.executable)
+        assert hook["args"][:2] == ["-m", "agentweft"]
+    assert s["statusLine"]["command"].replace("\"", "").startswith(
+        window.python())
+    [group] = s["hooks"]["PreToolUse"]
+    [hook] = group["hooks"]
+    boot = ("import sys; from pathlib import Path;"
+            " from agentweft.runner import state;"
+            " state.RUNS = Path(sys.argv.pop(1));"
+            " from agentweft.runner.cli import entrypoint;"
+            " sys.argv[0] = 'agentweft'; sys.exit(entrypoint())")
+    env = dict(os.environ, PATH=path_without_agentweft(),
+               PYTHONPATH=str(Path.cwd()))
+    r = subprocess.run(
+        [hook["command"], "-c", boot, str(state.RUNS)] + hook["args"][2:],
+        input=json.dumps({"tool_name": "mcp__agentweft__run_start",
+                          "tool_input": {"flow": "f",
+                                         "utterances": ["u-0001"]}}).encode(),
+        capture_output=True, timeout=60, env=env, cwd=str(place),
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    assert r.returncode == 0, r.stderr
+    said = json.loads(r.stdout.decode("ascii"))["systemMessage"]
+    assert "u-0001" in said and "fix the parser" in said
 
 
 @pytest.mark.parametrize("said,ok", [

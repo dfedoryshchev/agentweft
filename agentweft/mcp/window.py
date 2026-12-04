@@ -15,6 +15,7 @@ model: what the operator typed, byte for byte (`heard`), and a run's words
 from its record (`shown`). a hook never blocks anything; when one does not
 run, the window says so and every guarantee still holds.
 """
+import contextlib
 import datetime
 import json
 import os
@@ -140,13 +141,20 @@ def hook(verb, wid, timeout):
 
 
 def settings_of(wid):
+    """-> the window's settings. every hook names this install's
+    interpreter, so none needs `agentweft` on the PATH Claude Code hands it
+    (a window opened by `python run.py chat` has none)."""
+    from agentweft.providers import cli_provider
+
     py = python()
     status = (('"' + py + '"') if " " in py else py) + \
         " -m agentweft window status --window " + wid
-    return {"disableAllHooks": False,
-            "hooks": {"SessionStart": [hook("hello", wid, 10)],
-                      "UserPromptSubmit": [hook("heard", wid, 10)],
-                      "MessageDisplay": [hook("shown", wid, 5)]},
+    hooks = {"SessionStart": [hook("hello", wid, 10)],
+             "UserPromptSubmit": [hook("heard", wid, 10)],
+             "MessageDisplay": [hook("shown", wid, 5)]}
+    hooks.update(cli_provider.before_tool("mcp__agentweft__run_start",
+                                          hook("starting", wid, 10)))
+    return {"disableAllHooks": False, "hooks": hooks,
             "statusLine": {"type": "command", "command": status,
                            "refreshInterval": 5}}
 
@@ -274,12 +282,64 @@ def current(environ=None):
     return data
 
 
-def attach(wid, run, how):
+def attach(wid, run, how, utterances=None):
     if run in attached(wid):
         return
+    entry = {"run": run, "how": how}
+    if utterances:
+        entry["utterances"] = list(utterances)
     with open(folder(wid) / "runs.jsonl", "a", encoding="utf-8",
               newline="\n") as f:
-        f.write(json.dumps({"run": run, "how": how}) + "\n")
+        f.write(json.dumps(entry) + "\n")
+
+
+def taken_ids(wid, run):
+    """-> the utterance ids the start of `run` took, [] for a run this
+    window found or started from the model's words."""
+    for entry in read_jsonl(folder(wid) / "runs.jsonl"):
+        if entry.get("run") == run:
+            ids = entry.get("utterances")
+            return [i for i in ids if isinstance(i, str)] \
+                if isinstance(ids, list) else []
+    return []
+
+
+def take(wid, ids, by):
+    """spend the utterances `ids`: a line starts one run or answers one
+    question, once. raises ValueError, spending none, when one was taken
+    already. the exclusive create holds between two starts at once."""
+    where = folder(wid) / "taken"
+    where.mkdir(exist_ok=True)
+    made = []
+    for uid in ids:
+        try:
+            with open(where / uid, "x", encoding="utf-8") as f:
+                f.write(str(by))
+        except FileExistsError:
+            release(wid, made)
+            raise ValueError(uid + " was taken already by a start or an"
+                             " answer; type the line again to start from"
+                             " it; nothing was started")
+        made.append(uid)
+    return made
+
+
+def release(wid, ids):
+    for uid in ids:
+        try:
+            (folder(wid) / "taken" / uid).unlink()
+        except OSError:
+            pass
+
+
+def is_taken(wid, uid):
+    return (folder(wid) / "taken" / uid).is_file()
+
+
+def lines_of(wid, ids):
+    """-> [(id, text or None)] read from the store, for showing."""
+    kept = kept_lines(wid)
+    return [(i, (kept.get(i) or {}).get("prompt")) for i in ids]
 
 
 def attached(wid):
@@ -431,8 +491,10 @@ def emit(stdout, data):
 
 def heard(argv, stdin=None, stdout=None):
     """UserPromptSubmit: record what the operator typed and hand the
-    window's model its id, never a changed text. it blocks nothing: on any
-    failure the prompt goes on with no id, so it can start no run."""
+    window's model its id, never a changed text. a line in the answer
+    grammar while one of this window's runs waits on a question answers it,
+    recorded as typed by the operator. it blocks nothing: on any failure
+    the prompt goes on with no id, so it can start no run."""
     try:
         wid = window_arg(argv)
         data = hook_input(stdin)
@@ -442,10 +504,339 @@ def heard(argv, stdin=None, stdout=None):
         uid = store(wid, prompt, data.get("session_id"))
         said = ("agentweft recorded this message as utterance " + uid
                 + ".")
+        got = typed_answer(wid, prompt)
+        if got is not None:
+            run, option, wrong = got
+            if not wrong:
+                take(wid, [uid], "answer " + run)
+            said = said + (
+                (" it answered the open question of run " + run + " ("
+                 + option + "), recorded as typed by the operator; the"
+                 " run's next leg runs. say that in one line and start"
+                 " nothing.") if not wrong else
+                (" it reads as an answer to run " + run + "'s question and"
+                 " was refused: " + wrong + ". say that in one line."))
         emit(stdout, {"hookSpecificOutput": {
             "hookEventName": "UserPromptSubmit", "additionalContext": said}})
     except Exception:
         return 0
+    return 0
+
+
+def typed(q, line):
+    """-> (option, text) when `line` is an answer to `q` in the grammar the
+    run reads (`override: ...`, `request: ...`, the you-decide words, `put
+    them back`, `answer: ...`, the close option's own words with a why set
+    off by punctuation), None when it is not one."""
+    from agentweft.runner import question, ruling
+
+    ids = question.ids_of(q)
+    said = line.strip()
+    if question.CLOSE in ids and said.lower().startswith(ruling.CLOSE):
+        rest = said[len(ruling.CLOSE):].strip()
+        # as close_pick reads it: "holds nothing" says the opposite
+        if not rest or rest[0] in "`'\".,;:-(!":
+            return question.CLOSE, rest.lstrip("`'\".,;:-(! ").strip()
+        return None
+    kind = ruling.kind_of(said)
+    if kind is not None:
+        return (kind, said.split(":", 1)[1].strip()) if kind in ids else None
+    if ruling.handed_back(said):
+        if question.YOU_DECIDE not in ids:
+            return None
+        rest = ruling.HANDS_BACK_WORDS.sub("", said, count=1)
+        return question.YOU_DECIDE, rest.lstrip(" :,-").strip()
+    if re.match(r"(?i)put them back\W*$", said) and question.PUT_BACK in ids:
+        return question.PUT_BACK, ""
+    m = re.match(r"(?i)answer\s*:", said)
+    if m and question.ANSWER in ids:
+        return question.ANSWER, said[m.end():].strip()
+    return None
+
+
+def typed_answer(wid, line):
+    """-> (run, option, why refused or "") for a line that answers the open
+    question of one of this window's runs, None for a line that is not an
+    answer to any."""
+    from agentweft.runner import door, taskstate
+
+    for run in reversed(attached(wid)):
+        found = door.status(run)
+        if found is None or found["status"] != taskstate.INPUT or \
+                not found["questions"] or door.pending(run, found["leg"]):
+            continue
+        q = found["questions"][0]
+        got = typed(q, line)
+        if got is None:
+            return None
+        try:
+            with flows_of_the_server():
+                door.answer(run, got[0], got[1], question_id=q["id"],
+                            by="operator:typed", detached=True)
+        except ValueError as e:
+            return run, got[0], str(e)
+        return run, got[0], ""
+    return None
+
+
+@contextlib.contextmanager
+def flows_of_the_server():
+    """the legs a hook starts read the flows the server's would (the
+    operator's `mcp: flows_root:` or the install's), never the `flows/` of
+    the hook's own folder, which is the place. raises ValueError for a
+    flows root the server would refuse."""
+    from agentweft.runner import prompts
+
+    from . import server
+
+    was = prompts.FLOW_ROOT[0]
+    if was == "flows":
+        server.rooted()
+    try:
+        yield
+    finally:
+        prompts.FLOW_ROOT[0] = was
+
+
+PREFIX = "window: "
+MARKER = re.compile(r"^\s*`*\[\[aw ([A-Za-z0-9._-]+) (\d+)\]\]`*\s*$")
+
+
+def said_of(run, seq):
+    """-> the words event `seq` of `run` stands for, read from the run's
+    record; None when the run has no such event."""
+    from agentweft.runner import door, events
+
+    hit = [e for e in door.of_events(run) if e.get("seq") == seq]
+    if not hit:
+        return None
+    e, lines = hit[0], []
+    data = e.get("data") or {}
+    if e.get("type") == events.QUESTION_ASKED:
+        q = data.get("question") or {}
+        lines.append(str(q.get("from")) + " asks, at " + str(q.get("step"))
+                     + " (run " + run + "):")
+        lines.append(q.get("text") or "")
+        for c in q.get("cites") or []:
+            lines.append("  " + (("%s:%s \"%s\"" % (c["file"], c["line"],
+                                                    c["quote"]))
+                                 if "file" in c else c.get("text", "")))
+        lines.append("answers: " + ", ".join(
+            o["id"] + " (" + o["label"] + ")" for o in q.get("options") or [])
+            + ". pick one in the dialog, or type it here as the option's"
+            " word and a colon, then your words")
+    elif e.get("type") == events.RUN_ENDED:
+        found = door.status(run) or {}
+        lines.append("run " + run + " " + str(data.get("state"))
+                     + (" (" + str(data.get("reason")) + ")"
+                        if data.get("reason") else "") + ": "
+                     + str(data.get("outcome") or ""))
+        lines.append(found.get("head") or "")
+        if (found.get("handoff") or {}).get("md"):
+            lines.append("handoff: " + found["handoff"]["md"])
+        if task_by(run) == "window-model":
+            lines.append("the task text was written by the window's model,"
+                         " not typed by the operator")
+    else:
+        lines.append("run " + run + ": " + str(e.get("type")) + " at "
+                     + str(e.get("step")))
+    return "\n".join(l for l in lines if l)
+
+
+def task_by(run):
+    from agentweft.runner import door, events
+
+    for e in door.of_events(run):
+        if e.get("type") == events.RUN_STARTED:
+            return (e.get("data") or {}).get("task_by")
+    return None
+
+
+def shown(argv, stdin=None, stdout=None):
+    """MessageDisplay: a line that is only a marker of one of this window's
+    runs shows the record's words in its place; every other line the
+    window's model wrote shows with a `window:` prefix. display only: the
+    transcript and the model keep the original. on any failure Claude Code
+    shows the original, so a marker stays a pointer, never a paraphrase."""
+    try:
+        wid = window_arg(argv)
+        data = hook_input(stdin)
+        delta = data.get("delta")
+        if wid is None or not isinstance(delta, str) or not delta:
+            return 0
+        mine = attached(wid)
+        out = []
+        for line in delta.splitlines(True):
+            body = line.rstrip("\r\n")
+            end = line[len(body):]
+            m = MARKER.match(body)
+            if m:
+                text = said_of(m.group(1), int(m.group(2))) \
+                    if m.group(1) in mine else None
+                out.append(line if text is None else text + end)
+            elif body.strip():
+                out.append(PREFIX + line)
+            else:
+                out.append(line)
+        emit(stdout, {"hookSpecificOutput": {
+            "hookEventName": "MessageDisplay", "displayContent": "".join(out)}})
+    except Exception:
+        return 0
+    return 0
+
+
+def reattach(wid, place):
+    """-> [(run, state)] for every run working or waiting on a question in
+    `place`, each attached to this window: a window opened again in a
+    folder carries on with the runs left there."""
+    from agentweft.runner import door, manifest, taskstate
+
+    root = Path(state.RUNS)
+    seen, out = set(), []
+    if not place or not root.is_dir():
+        return out
+    try:
+        here = Path(place).resolve()
+    except OSError:
+        return out
+    for leg in sorted(root.iterdir()):
+        if leg.name.startswith(".") or not leg.is_dir():
+            continue
+        record = manifest.load(leg)
+        if record is None or record.origin in seen:
+            continue
+        workdir = record.data.get("workdir")
+        if not isinstance(workdir, str) or not workdir.strip():
+            continue
+        try:
+            there = Path(workdir).resolve()
+        except OSError:
+            continue
+        if there != here:
+            continue
+        seen.add(record.origin)
+        found = door.status(record.origin)
+        if found and found["status"] in (taskstate.WORKING, taskstate.INPUT):
+            attach(wid, record.origin, "found")
+            out.append((record.origin, found["status"]))
+    return out
+
+
+def hello(argv, stdin=None, stdout=None):
+    """SessionStart: write the handshake that tells the server this
+    window's hooks run, then name the place, the flows allowed and the runs
+    left in progress there, which the window takes up again."""
+    try:
+        wid = window_arg(argv)
+        data = hook_input(stdin)
+        if wid is None:
+            return 0
+        w = read_json(folder(wid) / "window.json") or {}
+        write_json(folder(wid) / "handshake.json", {
+            "window": wid, "session": data.get("session_id"),
+            "source": data.get("source"), "agent": data.get("agent_type"),
+            "model": data.get("model"), "cwd": data.get("cwd"),
+            "t": datetime.datetime.now(datetime.timezone.utc).strftime(
+                "%Y-%m-%dT%H:%M:%SZ")})
+        from . import server
+
+        try:
+            flows = ", ".join(server.allowed())
+        except ValueError as e:
+            flows = "none (" + str(e) + ")"
+        lines = ["agentweft window " + wid + " on " + str(w.get("place"))
+                 + "; flows allowed: " + flows]
+        found = reattach(wid, w.get("place"))
+        for run, now in found:
+            lines.append("run " + run + " is " + now.replace("_", " ")
+                         + " here; this window carries it on")
+        if not found:
+            lines.append("no run in progress in this folder")
+        emit(stdout, {"systemMessage": "agentweft: " + " | ".join(lines),
+                      "hookSpecificOutput": {
+                          "hookEventName": "SessionStart",
+                          "additionalContext": "\n".join(lines)}})
+    except Exception:
+        return 0
+    return 0
+
+
+SHOWN_MOST = 4000
+SAID = {"\r": "\\r", "\t": "\\t"}
+
+
+def plain(text):
+    """-> `text` with every control character written out (`\\x1b`), so a
+    line cannot move the cursor or wipe what the notice shows."""
+    return "".join(
+        c if 32 <= ord(c) < 127 or ord(c) >= 160
+        else SAID.get(c, "\\x%02x" % ord(c)) for c in text)
+
+
+def starting(argv, stdin=None, stdout=None):
+    """the window's hook before a run_start call: show the operator, before
+    the start runs, the lines the window's model named as the task, read
+    from the store, control characters written out. display only: it never
+    decides on the call, and on any failure or outside a window it shows
+    nothing and the start goes on as it would."""
+    try:
+        wid = window_arg(argv)
+        data = hook_input(stdin)
+        ids = (data.get("tool_input") or {}).get("utterances")
+        if wid is None or not isinstance(ids, list) or not ids or \
+                not all(isinstance(i, str) for i in ids):
+            return 0
+        lines = ["agentweft: this start takes as its task what you typed as "
+                 + ", ".join(ids) + ":"]
+        for uid, text in lines_of(wid, ids):
+            if text is None:
+                lines.append("  " + uid + ": not a line of this window (the"
+                             " start will be refused)")
+                continue
+            lines.append("  " + uid + (" (taken already: the start will be"
+                                       " refused)" if is_taken(wid, uid)
+                                       else "") + ":")
+            lines.extend("    " + plain(l) for l in text.split("\n"))
+        lines.append("if that is not the task, cancel the run (say so) and"
+                     " type it again")
+        said = "\n".join(lines)
+        if len(said) > SHOWN_MOST:
+            said = said[:SHOWN_MOST] + "\n[cut: the whole task is in the" \
+                " run's task file]"
+        emit(stdout, {"systemMessage": said})
+    except Exception:
+        return 0
+    return 0
+
+
+def status(argv, stdin=None, stdout=None):
+    """the status line: this window's newest run, read from its folder,
+    with the utterances its start took."""
+    from agentweft.runner import door
+
+    line = "agentweft | no run"
+    try:
+        wid = window_arg(argv)
+        runs = attached(wid) if wid else []
+        found = door.status(runs[-1]) if runs else None
+        if found is not None:
+            line = "agentweft | " + found["run"] + " " + found["status"] \
+                + (" " + found["reason"] if found.get("reason") else "")
+            if found.get("outcome"):
+                line = line + " | " + found["outcome"].split("\n")[0][:80]
+            usd = (found.get("cost") or {}).get("usd")
+            if usd is not None:
+                line = line + " | $" + ("%.2f" % usd)
+            took = lines_of(wid, taken_ids(wid, runs[-1]))
+            if took:
+                first = (took[0][1] or "").strip().split("\n")[0]
+                line = line + " | task " + ",".join(i for i, _ in took) \
+                    + ": " + first[:60]
+    except Exception:
+        line = "agentweft | status unreadable"
+    stream = stdout or sys.stdout.buffer
+    stream.write(line.encode("ascii", "replace"))
+    stream.flush()
     return 0
 
 
@@ -461,7 +852,8 @@ def marker(run):
     return None if seq is None else "[[aw " + run + " " + str(seq) + "]]"
 
 
-VERBS = {"heard": heard}
+VERBS = {"hello": hello, "heard": heard, "starting": starting,
+         "shown": shown, "status": status}
 
 
 def verb(argv):
