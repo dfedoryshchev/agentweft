@@ -222,19 +222,67 @@ def take(place, run_id, pid=None, after=None):
         try:
             return hold(place, run_id, pid)
         except FileExistsError:
+            seen = read_hold(place)
             by = holder(place)
             while by is not None and after is not None and by == after and \
                     time.monotonic() < end:
                 time.sleep(0.1)
+                seen = read_hold(place)
                 by = holder(place)
             if by is not None:
                 raise ValueError(str(place) + " has a run in progress: "
                                  + (by or "a leg starting"))
-            try:
-                hold_path(place).unlink()
-            except OSError:
-                pass
+            if seen is not None and not taken_over(place, seen):
+                raise ValueError(str(place) + " has a run in progress: a leg"
+                                 " that took it over just now")
     raise ValueError(str(place) + " has a run in progress: a leg starting")
+
+
+def read_hold(place):
+    try:
+        return hold_path(place).read_text(encoding="utf-8")
+    except OSError:
+        return None
+
+
+def taken_over(place, seen):
+    """move the stale hold `seen` (its text as read) out of the way; ->
+    whether it was that hold, or no hold is there any more. two starts that both read one stale hold both
+    get here: a rename moves a file once, and the one that moved a hold
+    other than the one it read (the winner's fresh one) puts it back, never
+    over a hold a third start made meanwhile."""
+    import uuid
+
+    path = hold_path(place)
+    aside = path.with_name(path.name + "." + uuid.uuid4().hex + ".stale")
+    try:
+        os.rename(str(path), str(aside))
+    except FileNotFoundError:
+        # its leg let it go after it was read: nothing is in the way, and
+        # the exclusive create after this still lets one start take it
+        return True
+    except OSError:
+        return False
+    try:
+        moved = aside.read_text(encoding="utf-8")
+    except OSError:
+        moved = None
+    if moved == seen:
+        try:
+            aside.unlink()
+        except OSError:
+            pass
+        return True
+    try:
+        with open(path, "x", encoding="utf-8") as f:
+            f.write(moved or "")
+    except OSError:
+        pass
+    try:
+        aside.unlink()
+    except OSError:
+        pass
+    return False
 
 
 def release(place, run_id):

@@ -114,6 +114,68 @@ def test_the_next_leg_of_a_run_holds_its_place_too(frozen, monkeypatch):
     assert len(spawned) == 1
 
 
+def a_dead_pid():
+    import subprocess
+
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    p = subprocess.Popen([sys.executable, "-c", "pass"], creationflags=flags)
+    p.wait()
+    return p.pid
+
+
+def test_a_stale_hold_is_taken_over_by_one_start_only(frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-dead", a_dead_pid())
+    seen = door.hold_path(place).read_text(encoding="utf-8")
+    door.take(place, "f-first")
+    # a second start that read the same stale hold before the first took it
+    # over must not take the fresh one
+    assert door.taken_over(place, seen) is False
+    held = json.loads(door.hold_path(place).read_text(encoding="utf-8"))
+    assert held["run"] == "f-first"
+    assert [p.name for p in door.hold_path(place).parent.iterdir()
+            if p.name.startswith("place-")] == [door.hold_path(place).name]
+
+
+def test_a_stale_hold_read_as_it_is_is_taken_over(frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-dead", a_dead_pid())
+    seen = door.hold_path(place).read_text(encoding="utf-8")
+    assert door.taken_over(place, seen) is True
+    assert not door.hold_path(place).exists()
+
+
+def test_a_hold_let_go_between_its_two_reads_is_no_takeover(
+        frozen, monkeypatch):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-old", os.getpid())
+    read = door.holder
+
+    def let_go_then_read(where):
+        # the leg before lets its hold go after the hold's text was read
+        # and before it is judged
+        door.release(place, "f-old")
+        return read(where)
+
+    monkeypatch.setattr(door, "holder", let_go_then_read)
+    door.take(place, "f-next", after="f-old")
+    held = json.loads(door.hold_path(place).read_text(encoding="utf-8"))
+    assert held["run"] == "f-next"
+
+
+def test_a_vanished_stale_hold_is_out_of_the_way(frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-dead", a_dead_pid())
+    seen = door.hold_path(place).read_text(encoding="utf-8")
+    door.hold_path(place).unlink()
+    assert door.taken_over(place, seen) is True
+    assert not door.hold_path(place).exists()
+
+
 def test_the_same_place_spelt_two_ways_is_one_hold(frozen):
     tmp_path, _ = frozen
     place = a_place(tmp_path, "Mixed")
