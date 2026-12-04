@@ -24,27 +24,43 @@ def test_a_notification_gets_no_reply():
     assert out == []
 
 
+META = {"io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {}}
+
+
 def test_the_journal_is_listed():
-    out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "resources/list"}])
+    out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "resources/list",
+                "params": {"_meta": META}}])
     uris = [r["uri"] for r in out[0]["result"]["resources"]]
     assert "flows://journal" in uris
 
 
 def test_an_unknown_resource_is_an_error_not_an_empty_read():
     out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "resources/read",
-                "params": {"uri": "flows://nope"}}])
-    assert "error" in out[0]
+                "params": {"uri": "flows://nope", "_meta": META}}])
+    assert out[0]["error"]["code"] == -32602
+
+
+def test_a_run_folder_name_cannot_walk_out_of_the_runs():
+    out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "resources/read",
+                "params": {"uri": "flows://run/../agentweft", "_meta": META}},
+               {"jsonrpc": "2.0", "id": 2, "method": "resources/read",
+                "params": {"uri": "flows://run/.legs", "_meta": META}}])
+    assert "error" in out[0] and "error" in out[1]
+
+
+def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():
+    stdin = io.StringIO("{nope\n" + json.dumps(
+        {"jsonrpc": "2.0", "id": 7, "method": "ping",
+         "params": {"_meta": META}}) + "\n")
+    stdout = io.StringIO()
+    server.serve(stdin, stdout)
+    out = [json.loads(l) for l in stdout.getvalue().split("\n") if l.strip()]
+    assert out[0]["error"]["code"] == -32700 and out[0]["id"] is None
+    assert out[1]["id"] == 7 and out[1]["result"]["resultType"] == "complete"
 
 
 def test_an_unknown_method_is_an_error():
     out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "wat"}])
     assert "error" in out[0]
 
-
-def test_every_exit_a_run_has_is_said_in_words():
-    from agentweft.runner import stops, taskstate
-
-    codes = {stops.EXIT_START, stops.EXIT_STOP, stops.EXIT_PART,
-             stops.EXIT_ROUTE, taskstate.EXIT_WAITING, stops.EXIT_INTERRUPT}
-    assert codes <= set(server.EXITS)
-    assert "waiting" in server.EXITS[taskstate.EXIT_WAITING]

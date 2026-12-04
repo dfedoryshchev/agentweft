@@ -777,19 +777,13 @@ def test_spend_prints_every_line_that_spent(tmp_path, monkeypatch, capsys):
     assert any("provider outage" in l for l in out)
 
 
-def test_the_server_says_a_stopped_run_stopped(monkeypatch):
-    import types
-
-    monkeypatch.setattr(server.subprocess, "run", lambda *a, **k:
-                        types.SimpleNamespace(returncode=2, stdout="parked",
-                                              stderr=""))
-    said = server.run_flow("weekly-digest")
-    assert said.startswith("the run stopped before the end (exit 2)")
-    monkeypatch.setattr(server.subprocess, "run", lambda *a, **k:
-                        types.SimpleNamespace(returncode=130, stdout="",
-                                              stderr=""))
-    assert server.run_flow("weekly-digest").startswith(
-        "the run was interrupted (exit 130)")
+def test_the_server_says_a_stopped_run_stopped():
+    gate = {"run": "f-1", "status": "failed", "reason": "gate", "exit": 2}
+    said = server.called(gate, error=True)
+    assert said["isError"] and said["structuredContent"]["status"] == "failed"
+    cut = {"run": "f-1", "status": "cancelled", "reason": "interrupted",
+           "exit": 130}
+    assert server.called(cut)["structuredContent"]["reason"] == "interrupted"
 
 
 # the limit, read by the provider

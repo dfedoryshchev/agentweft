@@ -51,6 +51,13 @@ SCHEMA = {
                 "roles": {"$ref": "#/$defs/by_role"},
                 "flows": {"type": "object",
                           "additionalProperties": {"$ref": "#/$defs/flow"}}}},
+        "mcp": {
+            "type": "object",
+            "x-unknown": "is not a key of mcp",
+            "additionalProperties": False,
+            "properties": {
+                "flows": {"type": "array", "minItems": 1, "items": TEXT},
+                "places": {"type": "array", "minItems": 1, "items": TEXT}}},
     },
     "$defs": {
         "names": {"type": ["string", "array"], "minLength": 1, "minItems": 1,

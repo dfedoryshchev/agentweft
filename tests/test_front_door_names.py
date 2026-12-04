@@ -40,12 +40,11 @@ def from_run_py(argv, monkeypatch):
     return e.value.code
 
 
-def test_every_front_door_verb_is_reserved_and_none_is_a_command_today():
+def test_every_front_door_verb_is_reserved():
     assert set(cli.RESERVED) == set(VERBS)
-    assert not set(cli.RESERVED) & set(cli.COMMANDS)
 
 
-@pytest.mark.parametrize("name", VERBS)
+@pytest.mark.parametrize("name", [v for v in VERBS if v not in cli.COMMANDS])
 def test_a_flow_named_for_a_front_door_verb_is_refused_before_the_run(
         name, flow_root, monkeypatch, capsys):
     a_flow(flow_root, name)
@@ -56,6 +55,18 @@ def test_a_flow_named_for_a_front_door_verb_is_refused_before_the_run(
     assert name + " is a name agentweft keeps for a command" in out
     assert "rename the folder" in out
     assert not (flow_root.parent / "runs").exists()
+
+
+@pytest.mark.parametrize("name", [v for v in VERBS if v in cli.COMMANDS])
+def test_a_flow_named_for_a_verb_built_today_runs_the_verb_never_the_flow(
+        name, flow_root, monkeypatch, capsys):
+    a_flow(flow_root, name)
+    code = from_run_py(["run.py", name, "--flows", str(flow_root)],
+                       monkeypatch)
+    assert code == 1
+    runs = flow_root.parent / "runs"
+    assert not runs.exists() or not [
+        p for p in runs.iterdir() if p.is_dir() and not p.name.startswith(".")]
 
 
 @pytest.mark.parametrize("name", ["Status", "WINDOW", "Mcp"])

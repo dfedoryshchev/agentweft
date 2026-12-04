@@ -1,25 +1,555 @@
-"""a stdio json-rpc server so an agent can read the journal without me pasting it.
+"""the MCP server: a session (any MCP client) starts, waits on, answers and
+cancels agentweft runs, and reads what the flows did.
 
-hand rolled. the protocol is a handful of methods over line delimited json on
-stdin and stdout, and pulling in a dependency to write forty lines of dict
-handling is how i ended up with pydantic and jinja in here twice.
+revision 2026-07-28 over stdio: every request carries its protocol version
+and the client's capabilities in `_meta`, and the server keeps nothing
+between requests. a run lives in its folders (`runner/door.py`), so a
+server process started fresh answers for a run another one started. an
+`initialize` selects the older handshake for that process instead, and the
+tools then answer with data.
+
+a run is an MCP task when the request that starts it carries the tasks
+extension (`io.modelcontextprotocol/tasks`); its id is the run's. a parked
+run is `input_required`, its question asked as a form, and the answer comes
+back through `tasks/update`. without the extension the call waits for the
+leg to park or end; a park then comes back as an `input_required` result
+the client answers by calling again, or, to a client that asks no person,
+as the question objects for `run_answer` to relay.
+
+hand rolled, as before: request and reply over line delimited json, and a
+dependency for a few hundred lines of dict handling is one more install
+every user pays for.
 """
+import json
 import os
-import subprocess
+import re
 import sys
-import tempfile
+import time
+from pathlib import Path
 
 from agentweft.guardrails import police
-from agentweft.runner import state, stops
+from agentweft.runner import door, question, state, stops, taskstate
 
 from . import transport
 
-VERSION = "2024-11-05"
-NAME = "flows"
+PROTOCOL = "2026-07-28"
+LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
+NAME = "agentweft"
+TASKS = "io.modelcontextprotocol/tasks"
+META_VERSION = "io.modelcontextprotocol/protocolVersion"
+META_CAPS = "io.modelcontextprotocol/clientCapabilities"
+META_CLIENT = "io.modelcontextprotocol/clientInfo"
+META_SERVER = "io.modelcontextprotocol/serverInfo"
 
-# an agent that can start anything can start repo-audit in a loop, and that one
-# has a twenty six call ceiling. so: nothing runs unless it is named here.
-ALLOWED = ("weekly-digest", "ops-check", "summarise-and-check")
+INVALID = -32602
+NO_METHOD = -32601
+UNSUPPORTED = -32022
+# a run that failed is a task error of the application's own, outside the
+# range JSON-RPC and MCP keep
+RUN_FAILED = 1
+
+# the flows a client may start when the operator's file names none: the two
+# coding flows and the three that read and report
+FLOWS = ("fix-with-test", "build-feature", "weekly-digest", "ops-check",
+         "summarise-and-check")
+POLL_MS = 2000
+# a blocking call returns before a client's idle limit can end it; the run
+# goes on, and run_wait picks it up again
+WAIT_S = 25 * 60
+# what one result may carry: the head and the paths, never a handoff
+MOST = 20000
+
+
+class Refused(Exception):
+    def __init__(self, code, message, data=None):
+        Exception.__init__(self, message)
+        self.code, self.data = code, data
+
+
+def info():
+    from importlib import metadata
+
+    try:
+        version = metadata.version("agentweft")
+    except metadata.PackageNotFoundError:
+        version = "0"
+    return {"name": NAME, "version": version}
+
+
+def operator_mcp():
+    """-> the `mcp:` block of the operator's connectors file, {} when it
+    has none. a project's file never sets it: which flows a client may
+    start, and where, is the operator's to say."""
+    from agentweft.providers import connectors
+
+    return connectors.operator().get("mcp") or {}
+
+
+def allowed():
+    return list(operator_mcp().get("flows") or FLOWS)
+
+
+def roots():
+    """-> the folders a run may be started in, and under: the operator's
+    `mcp: places:`, else the folder the server was started in."""
+    named = operator_mcp().get("places")
+    return [Path(p).expanduser().resolve() for p in named] if named \
+        else [Path(os.getcwd()).resolve()]
+
+
+def placed(place):
+    """-> the folder `place` names, checked to be one a run may start in.
+    raises Refused for anything else."""
+    if not isinstance(place, str) or not place.strip():
+        raise Refused(INVALID, "place is the full path of the folder the run"
+                      " works in")
+    p = Path(place).expanduser()
+    if not p.is_absolute():
+        raise Refused(INVALID, "place should be a full path: " + place)
+    p = p.resolve()
+    if not p.is_dir():
+        raise Refused(INVALID, "no folder at " + str(p))
+    for root in roots():
+        if p == root or root in p.parents:
+            return p
+    raise Refused(INVALID, str(p) + " is outside the folders a run may start"
+                  " in: " + ", ".join(str(r) for r in roots())
+                  + " (mcp: places: in the operator's connectors file)")
+
+
+def client_of(params):
+    """-> the client's name as the record keeps it: `relayed:<it>` and
+    `agent:<it>`. self-reported and for the record only: it decides
+    nothing."""
+    said = ((params.get("_meta") or {}).get(META_CLIENT) or {})
+    name = said.get("name") if isinstance(said, dict) else None
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", str(name or "")).strip("-")
+    return (name or "mcp-client")[:64]
+
+
+def caps_of(params):
+    return (params.get("_meta") or {}).get(META_CAPS) or {}
+
+
+def tasks_on(params, legacy):
+    return not legacy and TASKS in (caps_of(params).get("extensions") or {})
+
+
+def elicits(params, legacy):
+    said = caps_of(params).get("elicitation")
+    if legacy or not isinstance(said, dict):
+        return False
+    return not said or "form" in said
+
+
+def tools():
+    flows = allowed()
+    run = {"type": "string", "description": "the run's id, as run_start"
+           " returned it"}
+    return [
+        {"name": "run_start",
+         "description": "start an agentweft run of one allowed flow on a task,"
+         " in a folder. returns the run's id at once as a task where the"
+         " client takes tasks; else it waits until the run asks a question"
+         " or ends. give it nothing but these three.",
+         "inputSchema": {
+             "type": "object", "additionalProperties": False,
+             "required": ["flow", "place"],
+             "properties": {
+                 "flow": {"type": "string", "enum": flows},
+                 "task": {"type": "string", "description": "what the run is"
+                          " for, as the operator said it"},
+                 "task_file": {"type": "string", "description": "a file"
+                               " holding the task, instead of task"},
+                 "place": {"type": "string", "description": "the full path"
+                           " of the folder the run works in"}}}},
+        {"name": "run_wait",
+         "description": "wait until the run asks a question or ends, then"
+         " return its state, its open question and the handoff's path. call"
+         " nothing else while waiting.",
+         "inputSchema": {"type": "object", "additionalProperties": False,
+                         "required": ["run"], "properties": {"run": run}}},
+        {"name": "run_answer",
+         "description": "relay the operator's answer to the run's open"
+         " question, as they gave it: an option id and their words. it is"
+         " recorded as relayed by this client. never answer for them.",
+         "inputSchema": {
+             "type": "object", "additionalProperties": False,
+             "required": ["run", "question", "option"],
+             "properties": {
+                 "run": run,
+                 "question": {"type": "string", "description": "the open"
+                              " question's id"},
+                 "option": {"type": "string", "description": "one of the"
+                            " question's option ids"},
+                 "text": {"type": "string", "description": "the operator's"
+                          " words, where the option needs them"}}}},
+        {"name": "run_cancel",
+         "description": "cancel the run: its leg is stopped and the run"
+         " closed",
+         "inputSchema": {"type": "object", "additionalProperties": False,
+                         "required": ["run"], "properties": {"run": run}}}]
+
+
+def view(found):
+    """-> what a tool's result says of a run: its state, the open
+    questions, the head and the paths; never the handoff's text."""
+    keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
+            "head", "handoff", "questions", "decided_for_you", "cost")
+    out = dict((k, found.get(k)) for k in keep)
+    if out.get("head") and len(out["head"]) > MOST:
+        out["head"] = out["head"][:MOST] + "\n[cut: the head is in the" \
+            " handoff file]"
+    return out
+
+
+def shown(found):
+    """-> the text a client shows for a run, marked as data where a model's
+    words are in it."""
+    text = json.dumps(view(found), ensure_ascii=False, indent=1)
+    run = found.get("run")
+    folder = Path(state.RUNS) / run if run else None
+    if folder is not None and police.was_on(folder):
+        return police.untrusted(text, "run " + str(run))
+    return text
+
+
+def called(found, error=False):
+    return {"content": [{"type": "text", "text": shown(found)}],
+            "structuredContent": view(found), "isError": bool(error)}
+
+
+def said(text, error=True):
+    return {"content": [{"type": "text", "text": text}], "isError": error}
+
+
+def stamp(path):
+    try:
+        t = Path(path).stat().st_mtime
+    except (OSError, TypeError):
+        t = time.time()
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def now_of(run):
+    """-> the run's result object as a task sees it: a leg an answer just
+    started counts as working before it has written anything."""
+    found = door.status(run)
+    if found is None:
+        return None
+    if found["status"] == taskstate.INPUT and door.pending(run, found["leg"]):
+        again = door.status(run)
+        if again is not None and again["leg"] != found["leg"]:
+            return again
+        found = dict(found, status=taskstate.WORKING, reason=None,
+                     exit=None, questions=[])
+    return found
+
+
+def asking(q):
+    """-> the elicitation that asks `q` of a person: its own words, the
+    cited lines, and one choice (titled options, the recommended one first)
+    and one text."""
+    form = question.form(q)
+    choice = form["properties"]["option"]
+    titled = [{"const": i, "title": t}
+              for i, t in zip(choice["enum"], choice["enumNames"])]
+    lines = [q.get("text") or ""]
+    for c in q.get("cites") or []:
+        lines.append(("%s:%s \"%s\"" % (c["file"], c["line"], c["quote"]))
+                     if "file" in c else c.get("text", ""))
+    lines.append("asked by " + str(q.get("from")) + " at "
+                 + str(q.get("step")))
+    return {"method": "elicitation/create", "params": {
+        "mode": "form", "message": "\n".join(l for l in lines if l),
+        "requestedSchema": {
+            "type": "object", "required": ["option"],
+            "properties": {
+                "option": {"type": "string", "title": "answer",
+                           "oneOf": titled},
+                "text": {"type": "string", "title": "words"}}}}}
+
+
+def task_of(found):
+    """-> the task object of a run (`tasks/get`'s result)."""
+    run = found["run"]
+    folder = Path(state.RUNS) / run
+    out = {"taskId": run, "status": found["status"],
+           "statusMessage": (found.get("outcome") or found["status"]),
+           "createdAt": stamp(folder), "lastUpdatedAt": stamp(
+               Path(state.RUNS) / (found.get("leg") or run) / "manifest.json"),
+           "ttlMs": None, "pollIntervalMs": POLL_MS}
+    if found["status"] == taskstate.INPUT:
+        out["inputRequests"] = dict((q["id"], asking(q))
+                                    for q in found["questions"])
+    elif found["status"] == taskstate.COMPLETED:
+        out["result"] = called(found)
+    elif found["status"] == taskstate.FAILED:
+        out["error"] = {"code": RUN_FAILED,
+                        "message": "the run failed: " + str(found["reason"]),
+                        "data": view(found)}
+    return out
+
+
+def waited(run, until=None):
+    """-> the run's result object once it is not working, or once `until`
+    (a monotonic time) passes."""
+    until = time.monotonic() + WAIT_S if until is None else until
+    while True:
+        found = now_of(run)
+        if found is None or found["status"] != taskstate.WORKING:
+            return found
+        if time.monotonic() >= until:
+            return found
+        time.sleep(POLL_MS / 4000.0)
+
+
+def run_start(args, params, legacy):
+    flow = args.get("flow")
+    if flow not in allowed():
+        return said("not a flow this server starts: " + str(flow)
+                    + ". it starts: " + ", ".join(allowed()))
+    task, task_file = args.get("task"), args.get("task_file")
+    if task is not None and task_file is not None:
+        return said("give task or task_file, not both")
+    if task_file is not None:
+        try:
+            task = Path(str(task_file)).read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            return said("task_file could not be read: " + type(e).__name__)
+    if task is not None and not isinstance(task, str):
+        return said("task is text")
+    try:
+        place = placed(args.get("place"))
+        got = door.start(flow, task=task, place=str(place),
+                         task_by="agent:" + client_of(params), detached=True)
+    except Refused as e:
+        return said(str(e))
+    except ValueError as e:
+        return said(str(e))
+    run = got["run"]
+    if tasks_on(params, legacy):
+        return dict(task_of({"run": run, "status": taskstate.WORKING,
+                             "outcome": "leg 1 running", "leg": run}),
+                    resultType="task")
+    return parked(waited(run), params, legacy)
+
+
+def parked(found, params, legacy):
+    """-> the result of a call that waited: an input_required result for a
+    client that asks a person, else the run's state as data."""
+    if found is None:
+        return said("no such run")
+    if found["status"] == taskstate.INPUT and found["questions"] and \
+            elicits(params, legacy):
+        q = found["questions"][0]
+        return {"resultType": "input_required",
+                "inputRequests": {q["id"]: asking(q)},
+                "requestState": json.dumps({"run": found["run"],
+                                            "question": q["id"]})}
+    return called(found, error=found["status"] == taskstate.FAILED)
+
+
+def answered(found, responses, by):
+    """answer the run's open question from `responses` (an elicitation's
+    results keyed by question id); -> what was done, None when nothing in
+    them answers it (declined, cancelled, or another key)."""
+    if found is None or found["status"] != taskstate.INPUT or \
+            not found["questions"]:
+        return None
+    q = found["questions"][0]
+    got = (responses or {}).get(q["id"])
+    if not isinstance(got, dict) or got.get("action") != "accept":
+        return None
+    option, text = question.from_form(q, got.get("content"))
+    return door.answer(found["run"], option, text, question_id=q["id"],
+                       by=by, detached=True)
+
+
+def retried(args, params, legacy):
+    """a plain call carrying the answer to the park it returned (MRTR)."""
+    try:
+        held = json.loads(params.get("requestState") or "")
+        run, qid = held["run"], held["question"]
+    except (ValueError, TypeError, KeyError):
+        raise Refused(INVALID, "requestState is not one this server wrote")
+    found = now_of(run)
+    if found is None or not found["questions"] or \
+            found["questions"][0]["id"] != qid:
+        raise Refused(INVALID, "that question is no longer open")
+    try:
+        done = answered(found, params.get("inputResponses"),
+                        "operator:dialog")
+    except ValueError as e:
+        return said(str(e))
+    if done is None:
+        return called(found)
+    return parked(waited(run), params, legacy)
+
+
+def run_wait(args, params, legacy):
+    found = waited(str(args.get("run") or ""))
+    if found is None:
+        return said("no such run")
+    return called(found, error=found["status"] == taskstate.FAILED)
+
+
+def run_answer(args, params, legacy):
+    try:
+        got = door.answer(str(args.get("run") or ""), args.get("option"),
+                          args.get("text") or "",
+                          question_id=args.get("question"),
+                          by="relayed:" + client_of(params), detached=True)
+    except ValueError as e:
+        return said(str(e))
+    return said("answered; " + got["leg"] + " carries " + got["run"]
+                + " on. run_wait for what comes next", error=False)
+
+
+def run_cancel(args, params, legacy):
+    try:
+        found = door.cancel(str(args.get("run") or ""),
+                            by="relayed:" + client_of(params))
+    except ValueError as e:
+        return said(str(e))
+    return called(found)
+
+
+TOOLS = {"run_start": run_start, "run_wait": run_wait,
+         "run_answer": run_answer, "run_cancel": run_cancel}
+
+
+def tool_call(params, legacy):
+    name = params.get("name")
+    args = params.get("arguments") or {}
+    if name not in TOOLS:
+        raise Refused(INVALID, "unknown tool: " + str(name))
+    if not isinstance(args, dict):
+        raise Refused(INVALID, "arguments is an object")
+    if name == "run_start" and params.get("requestState") is not None:
+        return retried(args, params, legacy)
+    return TOOLS[name](args, params, legacy)
+
+
+def task_get(params):
+    found = now_of(str(params.get("taskId") or ""))
+    if found is None:
+        raise Refused(INVALID, "unknown task id")
+    return task_of(found)
+
+
+def task_update(params):
+    found = now_of(str(params.get("taskId") or ""))
+    if found is None:
+        raise Refused(INVALID, "unknown task id")
+    try:
+        answered(found, params.get("inputResponses"), "operator:dialog")
+    except ValueError as e:
+        raise Refused(INVALID, str(e))
+    return {}
+
+
+def task_cancel(params):
+    run = str(params.get("taskId") or "")
+    if door.status(run) is None:
+        raise Refused(INVALID, "unknown task id")
+    try:
+        door.cancel(run, by="operator:dialog")
+    except ValueError:
+        # cancelling is cooperative: a run that already ended stays as it is
+        pass
+    return {}
+
+
+def discovered():
+    return {"supportedVersions": [PROTOCOL],
+            "capabilities": {"tools": {}, "resources": {},
+                             "extensions": {TASKS: {}}},
+            "instructions": INSTRUCTIONS}
+
+
+INSTRUCTIONS = ("agentweft runs a flow on a task in a folder. run_start"
+                " starts one; run_wait waits for its question or its end;"
+                " a question is the operator's to answer, relayed with"
+                " run_answer as they gave it; run_cancel stops it. never"
+                " edit the folder while a run works in it.")
+
+
+class Server(object):
+    """one per process. the only thing it holds is whether the client
+    opened with the older handshake, which then holds for the process."""
+
+    def __init__(self):
+        self.legacy = False
+
+    def handle(self, msg):
+        method = msg.get("method")
+        params = msg.get("params") or {}
+        if not isinstance(params, dict):
+            raise Refused(INVALID, "params is an object")
+        if method == "initialize":
+            self.legacy = True
+            asked = params.get("protocolVersion")
+            return {"protocolVersion": asked if asked in LEGACY
+                    else LEGACY[0],
+                    "serverInfo": info(),
+                    "capabilities": {"resources": {"subscribe": False},
+                                     "tools": {}},
+                    "instructions": INSTRUCTIONS}
+        if method is not None and method.startswith("notifications/"):
+            return None
+        if not self.legacy:
+            self.modern(params)
+        out = self.answer(method, params)
+        if out is None or self.legacy:
+            return out
+        out = dict(out)
+        out.setdefault("resultType", "complete")
+        meta = dict(out.get("_meta") or {})
+        meta[META_SERVER] = info()
+        out["_meta"] = meta
+        return out
+
+    def modern(self, params):
+        meta = params.get("_meta")
+        if not isinstance(meta, dict) or not isinstance(
+                meta.get(META_VERSION), str) or not isinstance(
+                meta.get(META_CAPS), dict):
+            raise Refused(INVALID, "every request carries "
+                          + META_VERSION + " and " + META_CAPS + " in _meta"
+                          " (protocol " + PROTOCOL + "), or the client opens"
+                          " with initialize")
+        if meta[META_VERSION] != PROTOCOL:
+            raise Refused(UNSUPPORTED, "Unsupported protocol version",
+                          {"supported": [PROTOCOL] + list(LEGACY),
+                           "requested": meta[META_VERSION]})
+
+    def answer(self, method, params):
+        if method == "server/discover":
+            return discovered()
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": tools()}
+        if method == "tools/call":
+            return tool_call(params, self.legacy)
+        if method == "resources/list":
+            return {"resources": resources()}
+        if method == "resources/read":
+            uri = params.get("uri", "")
+            try:
+                text = read_resource(uri)
+            except ValueError as e:
+                raise Refused(INVALID, str(e))
+            return {"contents": [{"uri": uri, "mimeType": "text/markdown",
+                                  "text": text}]}
+        if not self.legacy and method == "tasks/get":
+            return task_get(params)
+        if not self.legacy and method == "tasks/update":
+            return task_update(params)
+        if not self.legacy and method == "tasks/cancel":
+            return task_cancel(params)
+        raise Refused(NO_METHOD, "method not found: " + str(method))
 
 
 def resources():
@@ -31,7 +561,9 @@ def resources():
             "mimeType": "text/markdown"}]
     runs = state.RUNS
     if runs.exists():
-        for d in sorted((p for p in runs.iterdir() if p.is_dir()), reverse=True)[:20]:
+        for d in sorted((p for p in runs.iterdir()
+                         if p.is_dir() and not p.name.startswith(".")),
+                        reverse=True)[:20]:
             out.append({"uri": "flows://run/" + d.name, "name": d.name,
                         "mimeType": "text/markdown"})
     return out
@@ -41,6 +573,8 @@ def child(argv, timeout):
     """a python process of this repo's, both ends of its pipe in utf-8: left
     to the platform, each end picks the locale's, which cannot hold every
     character a model or a flow name has."""
+    import subprocess
+
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     return subprocess.run(argv, capture_output=True, encoding="utf-8",
                           errors="replace", env=env, timeout=timeout)
@@ -58,9 +592,9 @@ def journaled(text):
     """-> the run folders the journal's lines name."""
     out = []
     for line in text.split("\n"):
-        said = stops.read(line) if line.strip() else None
-        if said is not None and said.run:
-            out.append(state.RUNS / said.run)
+        said_ = stops.read(line) if line.strip() else None
+        if said_ is not None and said_.run:
+            out.append(state.RUNS / said_.run)
     return out
 
 
@@ -75,10 +609,12 @@ def read_resource(uri):
             return "nothing yet"
         parts = []
         read = []
-        for d in sorted((p for p in runs.iterdir() if p.is_dir()), reverse=True)[:10]:
+        for d in sorted((p for p in runs.iterdir() if p.is_dir()),
+                        reverse=True)[:10]:
             g = d / "gates.md"
             if g.exists():
-                parts.append("# " + d.name + "\n\n" + g.read_text(encoding="utf-8"))
+                parts.append("# " + d.name + "\n\n"
+                             + g.read_text(encoding="utf-8"))
                 read.append(d)
         return marked("\n\n".join(parts), uri, read) if parts \
             else "no gates have run yet"
@@ -86,8 +622,10 @@ def read_resource(uri):
         r = child([sys.executable, "rollup.py"], timeout=60)
         return r.stdout or "nothing yet"
     if uri.startswith("flows://run/"):
-        d = state.RUNS / uri[len("flows://run/"):]
-        if not d.is_dir():
+        name = uri[len("flows://run/"):]
+        d = state.RUNS / name
+        if not name or name.startswith(".") or Path(name).name != name or \
+                not d.is_dir():
             raise ValueError("no such run: " + uri)
         parts = []
         for f in sorted(p for p in d.rglob("*") if p.is_file()):
@@ -97,101 +635,16 @@ def read_resource(uri):
     raise ValueError("no such resource: " + uri)
 
 
-def tools():
-    return [{"name": "run_flow",
-             "description": "run one of the flows and return what it produced. "
-                            "allowed: " + ", ".join(ALLOWED),
-             "inputSchema": {"type": "object",
-                             "properties": {
-                                 "flow": {"type": "string"},
-                                 "task": {"type": "string",
-                                          "description": "what the run is "
-                                          "for, for a flow that takes one"}},
-                             "required": ["flow"]}}]
-
-
-def policed(name):
-    """whether the flow has the off task check on or in shadow, so what its
-    run printed goes back marked as data."""
-    from agentweft.runner.config import config
-
-    try:
-        return police.mode(config(name)) != police.OFF
-    except Exception:
-        # a flow that will not load is run.py's to refuse, and says so
-        return False
-
-
-def run_flow(name, task=None):
-    if name not in ALLOWED:
-        return ("not allowed: " + str(name) + ". this server can run: "
-                + ", ".join(ALLOWED))
-    if task is not None and not isinstance(task, str):
-        return "task should be text, not " + type(task).__name__
-
-    argv = [sys.executable, "run.py", name, "--force"]
-    held = None
-    if task is not None:
-        # a file, not --task: argv goes through the platform's encoding and
-        # its length limit, and a task is often a pasted report
-        fd, held = tempfile.mkstemp(suffix=".md")
-        with os.fdopen(fd, "wb") as f:
-            f.write(task.encode("utf-8"))
-        argv = argv + ["--task-file", held]
-    try:
-        r = child(argv, timeout=900)
-    finally:
-        if held:
-            os.remove(held)
-    out = (r.stdout or "") + (r.stderr or "")
-    if policed(name):
-        out = police.untrusted(out, "run_flow " + name)
-    if r.returncode in EXITS:
-        return EXITS[r.returncode] + " (exit " + str(r.returncode) + "):\n\n" + out
-    if r.returncode != 0:
-        return "the run failed (exit " + str(r.returncode) + "):\n\n" + out
-    return out
-
-
-# what run.py's exit code means. a stop is not always a failure: a park is a
-# run waiting for someone, and the client should not read it as broken.
-EXITS = {1: "the run could not start",
-         2: "the run stopped before the end",
-         3: "the run finished with work the request named left undone",
-         4: "the run's provider route failed: try later or change the setting",
-         5: "the run is waiting for the operator",
-         130: "the run was interrupted"}
-
-
-def handle(msg):
-    method = msg.get("method")
-    if method == "initialize":
-        # the client sends its own protocolVersion and expects mine back, and
-        # a notification with no id afterwards that i must NOT reply to
-        return {"protocolVersion": msg.get("params", {}).get("protocolVersion", VERSION),
-                "serverInfo": {"name": NAME, "version": "0.1"},
-                "capabilities": {"resources": {"subscribe": False}, "tools": {}}}
-    if method == "notifications/initialized":
-        return None
-    if method == "resources/list":
-        return {"resources": resources()}
-    if method == "tools/list":
-        return {"tools": tools()}
-    if method == "tools/call":
-        params = msg.get("params", {})
-        name = params.get("name")
-        if name != "run_flow":
-            raise ValueError("unknown tool: " + str(name))
-        args = params.get("arguments", {})
-        return {"content": [{"type": "text",
-                             "text": run_flow(args.get("flow", ""),
-                                              args.get("task"))}]}
-    if method == "resources/read":
-        uri = msg.get("params", {}).get("uri", "")
-        return {"contents": [{"uri": uri, "mimeType": "text/markdown",
-                              "text": read_resource(uri)}]}
-    raise ValueError("unknown method: " + str(method))
-
-
 def serve(stdin=None, stdout=None):
+    server = Server()
+
+    def handle(msg):
+        try:
+            return {"result": server.handle(msg)}
+        except Refused as e:
+            err = {"code": e.code, "message": str(e)}
+            if e.data is not None:
+                err["data"] = e.data
+            return {"error": err}
+
     return transport.loop(handle, stdin, stdout)

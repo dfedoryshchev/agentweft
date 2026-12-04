@@ -1,0 +1,11 @@
+{
+  "name": "agentweft",
+  "displayName": "agentweft",
+  "version": "0.1.0",
+  "description": "Start, wait on, answer and cancel agentweft runs from a Claude Code session, through agentweft's MCP server",
+  "author": {
+    "name": "agentweft"
+  },
+  "license": "Apache-2.0",
+  "keywords": ["agentweft", "runs", "mcp"]
+}

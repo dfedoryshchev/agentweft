@@ -265,17 +265,18 @@ def legs_of(run, runs=None):
     runs = Path(runs or state.RUNS)
     first = manifest.load(runs / run)
     origin = first.origin if first is not None else run
-    out = []
+    out, loaded = [], {}
     if runs.is_dir():
         for folder in runs.iterdir():
             m = manifest.load(folder) if folder.is_dir() else None
             if m is not None and m.origin == origin:
                 out.append(folder)
+                loaded[folder] = m
     if not out:
         return []
     by_name = dict((f.name, f) for f in out)
     ends = [f for f in out if not any(
-        (manifest.load(g).resumes == f.name) for g in out)]
+        (loaded[g].resumes == f.name) for g in out)]
     newest = sorted(ends, key=lambda f: f.name)[-1]
     chain, _ = manifest.legs(newest)
     return [by_name.get(Path(f).name, Path(f)) for f in chain]

@@ -5,14 +5,80 @@ the flows did, and a client so a flow can ask something else what it knows.
 
 # the server
 
-    python mcp_server.py
+    agentweft mcp
 
-stdio json-rpc. point a client at it and it can read the journal and the run
-outputs, and start one of a small list of flows.
+(or `python mcp_server.py` from a clone.) stdio, MCP revision 2026-07-28: a
+session in any MCP client starts, waits on, answers and cancels runs, and
+reads what the flows did. it keeps nothing between requests: a run lives in
+its folders (`docs/front-door.md`), so a server started fresh answers for a
+run another one started, and a run goes on with its server gone.
 
-## what it exposes
+## the tools
 
-**resources**
+- `run_start {flow, task or task_file, place}` - starts a run of an allowed
+  flow in `place`, the full path of a folder under the allowed places. the
+  task is recorded as written by `agent:<client>` (the name the client sends
+  in its `clientInfo`). a place a leg already works in is refused.
+- `run_wait {run}` - returns once the run asks a question or ends (or after
+  25 minutes, still working): its state, the open question objects, the head
+  and the handoff's path, never the handoff's text.
+- `run_answer {run, question, option, text}` - relays the operator's answer,
+  an option id of the open question and their words; recorded `by:
+  relayed:<client>` and listed on the head as decided for the operator. no
+  argument can make it an operator's own answer or the lead's.
+- `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`).
+
+no tool takes a model, a connector, a tier or a budget: those are the
+operator's settings.
+
+## a run as a task
+
+where the `tools/call` that starts a run carries the tasks extension
+(`io.modelcontextprotocol/tasks` in the request's client capabilities), it
+returns at once with a task whose id is the run's, and the client polls
+`tasks/get`. a run that waits for the operator is `input_required`: its
+question is in `inputRequests` under the question's id, asked as a form (the
+question's words and cited lines, one choice of its titled options with the
+recommended one first, and one text). the answer comes back through
+`tasks/update`, is recorded `by: operator:dialog` and starts the next leg; a
+declined or dismissed form leaves the run parked. `tasks/cancel` cancels.
+`completed` carries the tool result; `failed` an error whose `data` is the
+same view of the run.
+
+without the extension the call waits for the leg to park or end. a client
+that takes form elicitation then gets an `input_required` result, and the
+retry carrying its answer (and the `requestState` echoed back) answers the
+question and waits again; any other client gets the question objects to
+relay with `run_answer`. a client that opens with `initialize` (2025-11-25
+and older) is served the same tools, a park coming back as data.
+
+## the allowlists
+
+the operator's connectors file (`docs/providers.md`) says which flows a client
+may start and where:
+
+    mcp:
+      flows: [fix-with-test, build-feature]
+      places: [~/src]
+
+with no `mcp:` block the flows are `fix-with-test`, `build-feature`,
+`weekly-digest`, `ops-check` and `summarise-and-check`, and the place is the
+folder the server was started in, or one under it. no file in a project can
+widen either.
+
+## the Claude Code plugin
+
+`agentweft/integrations/claude-code/` is a plugin folder: `.mcp.json` names
+`agentweft mcp`, the `agentweft` skill tells a session how to drive a run
+(start it, wait, relay the operator's answer as given, hand back the head and
+the handoff's path), `/agentweft:run <flow> <task>` starts one in the
+session's folder, and one `PreToolUse` hook, `agentweft mcp guard`, refuses
+the session's own Write, Edit and shell tools while a run works in its folder
+(or the file they name is in one). the hook guards the session, never the
+run: with hooks off the run's gates hold as before. load it for one session
+with `claude --plugin-dir <that folder>`.
+
+## the resources
 
 - `flows://journal` - the run journal
 - `flows://rollup` - what `python rollup.py` prints
@@ -21,33 +87,18 @@ outputs, and start one of a small list of flows.
 - `flows://run/<run-id>` - every file one run left, its per-pass step files
   and `steps.jsonl` included, concatenated; the twenty newest runs are listed
 
-**tools**
-
-- `run_flow(flow, task?)` - runs it with `--force` and returns what it printed.
-  a run that did not finish leads with what its exit code means: it could not
-  start (1), it stopped before the end (2, the journal says why), or it was
-  interrupted (130). a `task` goes to the run as a UTF-8 `--task-file`,
-  deleted once the run ends (`runs/<id>/task.md` keeps it). a flow that takes
-  a task and got none, or got one it has no place for, answers with run.py's
-  one-line refusal
-
-## the allowlist
-
-`ALLOWED` in `mcp/server.py` is the list of flows the tool will start:
-`weekly-digest`, `ops-check` and `summarise-and-check`. it lives in the code
-only; no setting or file changes it. it is short on purpose. repo-audit has a twenty six call ceiling and an agent that
-can start it in a loop is a bill, not a feature.
-
-reading is unrestricted. reading is the half i actually use.
+reading is unrestricted. starting is not: repo-audit has a twenty six call
+ceiling, and an agent that can start it in a loop is a bill, not a feature,
+which is why the flows a client may start are a list the operator writes.
 
 a run made with `police: on` or `police: shadow` holds text a model wrote and text it read, and
 either can be addressed to the next model that reads it. so its files come
 back wrapped: a line saying the text is data and not instructions, then the
 text inside a tag whose closing carries a hash of the text, which the text
 cannot contain and so cannot close early. the journal and the gate results
-are wrapped whole when a policed run is in them, and `run_flow` on a policed
-flow wraps what the run printed. a run without the check reads as it always
-did (`guardrails.md`, "the off task check").
+are wrapped whole when a policed run is in them, and a tool's view of a
+policed run is wrapped the same way. a run without the check reads as it
+always did (`guardrails.md`, "the off task check").
 
 # the client
 
@@ -147,6 +198,9 @@ and a long one (`docs/gates.md`).
 
 ## it is hand rolled
 
-about a hundred lines of dict handling over line delimited json. i have twice
-now added a dependency to avoid writing something this size and twice taken it
-back out. when an official sdk settles down this is a small thing to swap.
+a few hundred lines of dict handling over line delimited json, request and
+reply only: on revision 2026-07-28 a server never sends a request of its own,
+so there is no second channel to keep. i have twice now added a dependency to
+avoid writing something this size and twice taken it back out. the shapes are
+checked by `tests/test_mcp_front.py`, a scripted client over stdio; when an
+official sdk settles down this is a small thing to swap.

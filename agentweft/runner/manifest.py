@@ -612,12 +612,20 @@ class Manifest(object):
 
 def load(folder):
     """-> the Manifest in a run folder, or None for a run that has none."""
+    import time
+
     path = Path(folder) / FILE
-    try:
-        data = json.loads(path.read_bytes().decode("utf-8"))
-    except (OSError, ValueError):
-        return None
-    return Manifest(folder, data)
+    for tries in range(10):
+        try:
+            data = json.loads(path.read_bytes().decode("utf-8"))
+            return Manifest(folder, data)
+        except PermissionError:
+            # on Windows the file is briefly unreadable while the leg that
+            # owns it swaps a new copy in; another process reads it then
+            time.sleep(0.02)
+        except (OSError, ValueError):
+            return None
+    return None
 
 
 def legs(folder):

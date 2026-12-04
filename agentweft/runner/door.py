@@ -79,24 +79,60 @@ def leg_of(folder):
         return {}
 
 
-def in_progress(place):
-    """-> the id of a run working in `place` now, None when none is."""
+def working():
+    """-> {the folder a run works in: that run's id} for every run working
+    now, its leg alive or not known to be dead."""
     root = Path(state.RUNS)
-    here = Path(place).resolve()
+    out = {}
     if not root.is_dir():
-        return None
+        return out
     for folder in root.iterdir():
-        record = manifest.load(folder) if folder.is_dir() else None
+        if folder.name.startswith(".") or not folder.is_dir():
+            continue
+        record = manifest.load(folder)
         if record is None or taskstate.of_record(record)[0] != \
                 taskstate.WORKING:
             continue
+        if alive(leg_of(folder).get("pid")) is False:
+            continue
         try:
-            same = Path(record.data.get("workdir") or "").resolve() == here
+            out[Path(record.data.get("workdir") or "").resolve()] = \
+                record.origin
         except OSError:
-            same = False
-        if same and alive(leg_of(folder).get("pid")) is not False:
-            return record.origin
+            pass
+    return out
+
+
+def pending(run, after=None):
+    """-> the id of a leg a verb started to carry on the run's leg `after`
+    (its newest, by default), its process still up or its record already
+    written, None when there is none: between an answer and the next leg's
+    first record the run is working, not still waiting."""
+    folder = Path(state.RUNS) / after if after else newest(run)
+    if folder is None:
+        return None
+    legs = Path(state.RUNS) / LEGS
+    if not legs.is_dir():
+        return None
+    for path in legs.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        argv = (data.get("argv") if isinstance(data, dict) else None) or []
+        if "--resume" not in argv or argv[argv.index("--resume") + 1:][:1] \
+                != [folder.name]:
+            continue
+        leg = path.name[:-len(".json")]
+        if (Path(state.RUNS) / leg / manifest.FILE).is_file() or \
+                alive(data.get("pid")) is not False:
+            return leg
     return None
+
+
+def in_progress(place):
+    """-> the id of a run working in `place` now, None when none is."""
+    return working().get(Path(place).resolve())
 
 
 def now():
@@ -174,14 +210,23 @@ def holder(place):
     return data["run"] if age < HOLD_FRESH else None
 
 
-def take(place, run_id, pid=None):
+def take(place, run_id, pid=None, after=None):
     """hold `place` for `run_id`; raises ValueError while another leg
-    holds it. a hold whose leg is gone is taken over."""
+    holds it. a hold whose leg is gone is taken over, and one held by
+    `after` (the leg this one carries on, which may still be closing after
+    it parked) is waited for first."""
+    import time
+
+    end = time.monotonic() + ASKED_WAIT
     for _ in range(2):
         try:
             return hold(place, run_id, pid)
         except FileExistsError:
             by = holder(place)
+            while by is not None and after is not None and by == after and \
+                    time.monotonic() < end:
+                time.sleep(0.1)
+                by = holder(place)
             if by is not None:
                 raise ValueError(str(place) + " has a run in progress: "
                                  + (by or "a leg starting"))
@@ -307,17 +352,59 @@ def status(run):
     """-> the result object of the run, with `alive` for its newest leg
     (None when no verb started it, so no pid is kept) and `apart`, how far
     from its caller it was started; None for no such run."""
-    found = result.of_run(run)
-    if found is None:
+    for read in range(2):
+        found = result.of_run(run)
+        if found is None:
+            return unstarted(run)
+        leg = leg_of(Path(state.RUNS) / str(found["leg"]))
+        found["alive"] = alive(leg.get("pid")) if leg.get("pid") else None
+        found["apart"] = leg.get("apart")
+        state_, reason = taskstate.of_leg(found["status"], found["reason"],
+                                          found["alive"])
+        if (state_, reason) == (found["status"], found["reason"]):
+            return found
+        # the leg may have saved its end and exited between the two reads:
+        # it is dead only if its record still says running after it
+        if read == 1:
+            found.update(status=state_, reason=reason,
+                         exit=taskstate.exit_of(state_, reason))
+    return found
+
+
+def unstarted(run):
+    """-> the result object of a run a verb started whose first leg has not
+    written its folder: working while its process is up, else what the leg
+    printed as it was refused; None when no verb started a leg of that id."""
+    if not isinstance(run, str) or not run or Path(run).name != run:
         return None
-    leg = leg_of(newest(run))
-    found["alive"] = alive(leg.get("pid")) if leg.get("pid") else None
-    found["apart"] = leg.get("apart")
-    state_, reason = taskstate.of_leg(found["status"], found["reason"],
-                                      found["alive"])
-    if (state_, reason) != (found["status"], found["reason"]):
-        found.update(status=state_, reason=reason,
-                     exit=taskstate.exit_of(state_, reason))
+    data = leg_of(Path(state.RUNS) / run)
+    argv = data.get("argv") if isinstance(data, dict) else None
+    if not argv:
+        return None
+    flow = str(argv[0])
+    up = alive(data.get("pid"))
+    if up is not False:
+        found = result.refused(flow, None)
+        found.update(run=run, leg=run, status=taskstate.WORKING, reason=None,
+                     exit=None, alive=up, apart=data.get("apart"))
+        return found
+    said = None
+    try:
+        lines = Path(str(kept(run)) + ".out").read_bytes().decode(
+            "utf-8", "replace").split("\n")
+        for line in reversed(lines):
+            try:
+                obj = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(obj, dict) and obj.get("type") == "result":
+                said = obj
+                break
+    except OSError:
+        pass
+    found = said or result.refused(flow, "the leg ended before it wrote"
+                                   " anything")
+    found.update(run=run, leg=run, alive=False, apart=data.get("apart"))
     return found
 
 
@@ -365,10 +452,11 @@ def next_leg(run, found, more, env, detached):
     place = manifest.load(folder).data.get("workdir")
     run_id = new_id(found["flow"])
     if place:
-        take(place, run_id, None if detached else os.getpid())
+        take(place, run_id, None if detached else os.getpid(),
+             after=folder.name)
     more = list(more)
     if "--answer" in more:
-        # a pasted answer can pass the command line's length limit, which
+        # a pasted answer can exceed the command line's length limit, which
         # Windows reports as a missing file
         i = more.index("--answer")
         held = Path(str(kept(run_id)) + ".answer")
@@ -456,11 +544,23 @@ def cancel(run, by="operator:cli"):
     from . import stopping
 
     folder = newest(run)
+    early = folder is None and unstarted(run) is not None
+    if early:
+        pid = leg_of(Path(state.RUNS) / run).get("pid")
+        if alive(pid) is not False:
+            stopping.ask(run, by)
+            if not waited(Path(state.RUNS) / run, pid, ASKED_WAIT):
+                kill(pid)
+                waited(Path(state.RUNS) / run, pid, KILLED_WAIT)
+        folder = newest(run)
+        if folder is None:
+            return unstarted(run)
     if folder is None:
         raise ValueError("no run called " + str(run))
     record = manifest.load(folder)
     was, _ = taskstate.of_record(record)
-    if was in (taskstate.COMPLETED, taskstate.CANCELLED):
+    if was == taskstate.COMPLETED or (was == taskstate.CANCELLED and
+                                      not early):
         raise ValueError(str(run) + " already ended: " + was)
     pid = leg_of(folder).get("pid")
     if was == taskstate.WORKING and not gone(folder, pid):

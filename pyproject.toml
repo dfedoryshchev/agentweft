@@ -32,4 +32,8 @@ include = ["agentweft*"]
 [tool.setuptools.package-data]
 agentweft = ["fragments/*.md", "roles/library/*.md", "skills/*/SKILL.md",
              "guardrails/prices.yaml", "providers/tiers.yaml",
-             "conformance/fixtures/*/*.json"]
+             "conformance/fixtures/*/*.json",
+             "integrations/claude-code/.claude-plugin/plugin.json",
+             "integrations/claude-code/.mcp.json",
+             "integrations/claude-code/hooks/hooks.json",
+             "integrations/claude-code/skills/*/SKILL.md"]

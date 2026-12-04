@@ -72,7 +72,7 @@ the task is kept as `runs/<id>/task.md`, every `steps.jsonl` line names it
 command in the handoff needs no `--task`; a resume told a different one is
 refused. `python run.py show <flow>` says which files take it.
 
-the mcp `run_flow` tool takes an optional `task`, an eval case gives one as
+the mcp `run_start` tool takes an optional `task`, an eval case gives one as
 `task:` in case.yaml or a `task.md` beside it, and `cron.py` skips a flow that
 takes a task, saying so, since it has none to give.
 

@@ -3,7 +3,6 @@ contract, the mcp tool, cron and the eval harness."""
 import importlib
 import subprocess
 import sys
-import types
 from pathlib import Path
 
 sys.path.insert(0, ".")
@@ -73,118 +72,93 @@ def test_a_step_whose_own_words_ask_for_a_verdict_still_is_asked(
 
 
 class Spawn(object):
-    """subprocess.run behind the server: keeps argv and the task file's bytes
-    as they were while the run was going."""
+    """the leg a verb starts: keeps argv and the task file's bytes as they
+    were when the leg was started. no process is started."""
 
-    def __init__(self, code=0, out="done\n"):
-        self.code, self.out = code, out
+    def __init__(self):
         self.calls = []
 
-    def run(self, argv, **kw):
+    def __call__(self, argv, run_id, env, detached):
         seen = None
         if "--task-file" in argv:
-            path = Path(argv[argv.index("--task-file") + 1])
-            seen = path.read_bytes()
-        self.calls.append((list(argv), seen, kw))
-        return types.SimpleNamespace(returncode=self.code, stdout=self.out,
-                                     stderr="")
+            seen = Path(argv[argv.index("--task-file") + 1]).read_bytes()
+        self.calls.append((list(argv), seen, dict(env)))
+        return 4242
 
 
-def spawn(monkeypatch, *a):
-    fake = Spawn(*a)
-    monkeypatch.setattr(server, "subprocess", types.SimpleNamespace(
-        run=fake.run, TimeoutExpired=subprocess.TimeoutExpired))
+def spawn(tmp_path, monkeypatch):
+    from agentweft.runner import door, state
+
+    fake = Spawn()
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(door, "spawn", fake)
+    monkeypatch.setattr(door, "flow_args", lambda: [])
+    monkeypatch.setattr(server, "allowed", lambda: ["weekly-digest"])
+    monkeypatch.chdir(tmp_path)
     return fake
 
 
-def test_the_run_flow_tool_says_it_takes_a_task():
-    [tool] = server.tools()
+def start(**args):
+    return server.run_start(args, {"_meta": {
+        "io.modelcontextprotocol/clientCapabilities": {"extensions": {
+            server.TASKS: {}}}}}, False)
+
+
+def test_the_run_start_tool_says_it_takes_a_task():
+    tool = server.tools()[0]
     props = tool["inputSchema"]["properties"]
+    assert tool["name"] == "run_start"
     assert props["task"]["type"] == "string"
-    assert tool["inputSchema"]["required"] == ["flow"]
+    assert tool["inputSchema"]["required"] == ["flow", "place"]
 
 
-def test_a_task_reaches_the_run_as_a_utf8_file_that_is_gone_afterwards(
-        monkeypatch):
-    fake = spawn(monkeypatch)
-    out = server.run_flow("weekly-digest", task=FOREIGN)
-    assert out == "done\n"
-    [(argv, seen, kw)] = fake.calls
-    assert argv[1:4] == ["run.py", "weekly-digest", "--force"]
+def test_a_task_reaches_the_run_as_a_utf8_file(tmp_path, monkeypatch):
+    fake = spawn(tmp_path, monkeypatch)
+    got = start(flow="weekly-digest", task=FOREIGN, place=str(tmp_path))
+    assert got["resultType"] == "task"
+    [(argv, seen, env)] = fake.calls
+    assert argv[:2] == ["weekly-digest", "--force"]
     assert "--task" not in argv
     assert seen == FOREIGN.encode("utf-8")
-    assert not Path(argv[argv.index("--task-file") + 1]).exists()
 
 
-def test_no_task_sends_no_task_switch(monkeypatch):
-    fake = spawn(monkeypatch)
-    server.run_flow("weekly-digest")
-    [(argv, seen, kw)] = fake.calls
+def test_no_task_sends_no_task_switch(tmp_path, monkeypatch):
+    fake = spawn(tmp_path, monkeypatch)
+    start(flow="weekly-digest", place=str(tmp_path))
+    [(argv, seen, env)] = fake.calls
     assert "--task-file" not in argv and "--task" not in argv
 
 
-def test_tools_call_passes_the_task_through(monkeypatch):
-    fake = spawn(monkeypatch)
-    server.handle({"method": "tools/call", "params": {
-        "name": "run_flow",
-        "arguments": {"flow": "weekly-digest", "task": "only the rent"}}})
-    [(argv, seen, kw)] = fake.calls
+def test_tools_call_passes_the_task_through(tmp_path, monkeypatch):
+    fake = spawn(tmp_path, monkeypatch)
+    s = server.Server()
+    s.handle({"method": "tools/call", "params": {
+        "name": "run_start",
+        "arguments": {"flow": "weekly-digest", "task": "only the rent",
+                      "place": str(tmp_path)},
+        "_meta": {"io.modelcontextprotocol/protocolVersion": server.PROTOCOL,
+                  "io.modelcontextprotocol/clientCapabilities": {
+                      "extensions": {server.TASKS: {}}}}}})
+    [(argv, seen, env)] = fake.calls
     assert seen == b"only the rent"
 
 
-def test_what_the_run_printed_comes_back_as_it_was_said(monkeypatch):
-    """run.py on a cp1252 machine, piped: it writes in the encoding it was
-    told to, else cp1252, and the server reads in the one it names, else
-    cp1252. a character with no cp1252 byte crashed the print."""
-
-    def run(argv, **kw):
-        told = (kw.get("env") or {}).get("PYTHONIOENCODING", "cp1252")
-        try:
-            said, code = ("saw " + FOREIGN + "\n").encode(told), 0
-        except UnicodeEncodeError:
-            said, code = b"UnicodeEncodeError\n", 2
-        out = said.decode(kw.get("encoding") or "cp1252",
-                          kw.get("errors") or "strict")
-        return types.SimpleNamespace(returncode=code, stdout=out, stderr="")
-
-    monkeypatch.setattr(server, "subprocess", types.SimpleNamespace(
-        run=run, TimeoutExpired=subprocess.TimeoutExpired))
-    assert server.run_flow("weekly-digest") == "saw " + FOREIGN + "\n"
+def test_a_task_that_is_not_text_is_refused_without_a_run(tmp_path,
+                                                          monkeypatch):
+    fake = spawn(tmp_path, monkeypatch)
+    said = start(flow="weekly-digest", task=["not", "text"],
+                 place=str(tmp_path))
+    assert said["isError"] and "task" in said["content"][0]["text"]
+    assert fake.calls == []
 
 
-def test_a_task_that_is_not_text_is_refused_without_a_run(monkeypatch):
-    fake = spawn(monkeypatch)
-    said = server.run_flow("weekly-digest", task=["not", "text"])
-    assert "task" in said and fake.calls == []
-
-
-def a_place_with_run_py(tmp_path, monkeypatch):
-    """a throwaway flow on the fake provider, and run.py beside it, so the
-    real process starts and nothing it could reach costs anything."""
-    a_flow(tmp_path / "flows", "needs", "# worker\n\nthe bug:\n\n{TASK}\n")
-    a_flow(tmp_path / "flows", "nowhere", "# worker\n\nsay hi.\n")
-    (tmp_path / "run.py").write_text(
-        (REPO / "run.py").read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("PYTHONPATH", str(REPO))
-    monkeypatch.setattr(server, "ALLOWED", ("needs", "nowhere"))
-
-
-def test_a_flow_needing_a_task_launched_without_one_answers_in_text(
-        tmp_path, monkeypatch):
-    a_place_with_run_py(tmp_path, monkeypatch)
-    said = server.run_flow("needs")
-    assert said.startswith("the run could not start (exit 1):")
-    assert "needs takes a task ({TASK} in worker.md)" in said
-    assert "Traceback" not in said
-
-
-def test_a_task_for_a_flow_with_no_place_answers_in_text(tmp_path,
-                                                         monkeypatch):
-    a_place_with_run_py(tmp_path, monkeypatch)
-    said = server.run_flow("nowhere", task="fix it")
-    assert "nowhere has no place for a task" in said
-    assert "Traceback" not in said
+def test_a_task_file_reaches_the_run_byte_for_byte(tmp_path, monkeypatch):
+    fake = spawn(tmp_path, monkeypatch)
+    given = tmp_path / "t.md"
+    given.write_bytes(FOREIGN.encode("utf-8"))
+    start(flow="weekly-digest", task_file=str(given), place=str(tmp_path))
+    [(argv, seen, env)] = fake.calls
+    assert seen == FOREIGN.encode("utf-8")
 
 
 # cron

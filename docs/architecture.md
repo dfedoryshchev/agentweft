@@ -89,7 +89,8 @@ exit code, so a check does not have to be code in here.
 process, and it does it in both directions over the same `transport.py`.
 
 `server.py` publishes what the flows did: the journal, the weekly rollup, gate
-results, and every recent run, plus a `run_flow` tool behind a short allowlist.
+results, and every recent run, plus four tools that start, wait on, answer and
+cancel a run through `runner/door.py`, behind the operator's allowlists.
 `client.py` is the other direction - a flow asking something else what it
 knows. `context.py` turns that into planner prompt text; `preflight.py` turns
 it into a check with a threshold, which is the part that can stop a run.
