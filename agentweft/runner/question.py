@@ -186,6 +186,13 @@ def compose(q, option, text=""):
                              + "\" reads as handing the question to the"
                              " lead: to do that, pick " + YOU_DECIDE
                              + "; else say the answer another way")
+        kind = ruling.kind_of(text)
+        if kind is not None:
+            raise ValueError("an answer that opens with \"" + kind + ":\""
+                             " reads as the " + kind + " option, which "
+                             + q["id"] + (" does not offer" if kind not in
+                                          ids_of(q) else " offers on its own")
+                             + "; say the answer another way")
         return text
     if option in (OVERRIDE, REQUEST):
         return OPENS[option] + text

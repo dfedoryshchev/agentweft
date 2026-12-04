@@ -41,6 +41,20 @@ def test_each_conflict_option_reads_as_itself(option, text, kind):
     assert ruling.kind_of(said) == kind
 
 
+@pytest.mark.parametrize("ids", [
+    [question.ANSWER], [question.ANSWER, question.YOU_DECIDE]])
+@pytest.mark.parametrize("text", [
+    "override: let the changed start test stand", "request: drop the test",
+    "  Override : keep it", "REQUEST:x"])
+def test_a_free_answer_read_as_another_option_is_refused(ids, text):
+    q = needs(ids)
+    assert ruling.kind_of(text)
+    with pytest.raises(ValueError, match="reads as"):
+        question.compose(q, question.ANSWER, text)
+    with pytest.raises(ValueError):
+        question.from_form(q, {"option": question.ANSWER, "text": text})
+
+
 def test_the_hand_back_is_its_own_option():
     said = question.compose(needs([question.ANSWER, question.YOU_DECIDE]),
                             question.YOU_DECIDE)
