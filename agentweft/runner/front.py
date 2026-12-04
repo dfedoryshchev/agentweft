@@ -730,10 +730,12 @@ NOT_READ = ("could not be read, observed only (the outcome is not changed for"
             " it):")
 WOULD_HOLD = ("would hold a question from the lead, observed only (the outcome"
               " is not changed for it):")
+WOULD_LET = ("would go on past the cap on the lead's word, observed only (the"
+             " run parks as before):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
-         WOULD_HOLD)
+         WOULD_HOLD, WOULD_LET)
 
 
 class Observed(str):

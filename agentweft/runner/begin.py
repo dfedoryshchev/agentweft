@@ -262,6 +262,13 @@ def begin(unrecorded):
             ended, resume_command(flow, pick_up, found.data.get("caps")),
             leads)))
         return stops.EXIT_STOP
+    if answer is not None and question is None and found and \
+            ruling.handed_back(answer) and (found.data.get("stopped") or {}
+                                            ).get("cause") == stops.PARKED:
+        print(pick_up + " parked for the operator to carry it on, and takes"
+              " no answer: " + ruling.YOU_DECIDE + " is taken as carrying it"
+              " on")
+        answer = None
     if answer is not None and question is None:
         print(pick_up + " is not waiting for a ruling, so --answer has nothing"
               " to answer")

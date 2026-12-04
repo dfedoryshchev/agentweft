@@ -854,11 +854,14 @@ def test_writer(run, route, step):
     return None
 
 
-def lead_pass(trail, run, out, asker, decided):
+def lead_pass(trail, run, out, asker, decided, cap=False):
     """write the lead's go at a question into the trail, as its own line:
     decided when its decision is on record, overruled when it answered
     DECIDED and the runner did not hold it, else escalated. its cites past
-    a file's end are on the line too (`cited_past_end`)."""
+    a file's end are on the line too (`cited_past_end`). `cap` marks its go
+    at a redo past the cap (`cap_pass` on the line): asked for a decision
+    alone, so no handoff is owed, and an escalation or a let-through it
+    gave is a ruling the operator now holds."""
     entry = trail.open(run.lead, run.taken(),
                        run.by_step.get(run.lead, run.provider), asker,
                        output=out.output)
@@ -866,6 +869,10 @@ def lead_pass(trail, run, out, asker, decided):
     entry.police = out.meta.get("police")
     entry.decided = bool(decided)
     entry.past_end = cited_past_end(run, out, looked=False) or None
+    if cap:
+        entry.cap_pass = True
+        if not decided:
+            entry.consulted = "ruling"
     if decided:
         trail.close(entry, "decided", to=asker)
         return
@@ -2664,6 +2671,125 @@ def hand_back_pick(run, kind, step, question):
         said = said.rstrip(". ") + ". the start tests it lets change: " \
             + ", ".join(named)
     return said, ""
+
+
+CAP_THROUGH, CAP_AGAIN = "let it through", "one more go"
+
+
+def cap_brief(step, sent, output, must):
+    """-> the end of the lead's prompt when `step` still asks for a redo
+    after the work went back `sent` times: what it said, then the answers,
+    word for word, last. `must` drops the escalation: the operator handed
+    this run's calls to the lead."""
+    up = ("" if must else "\n- `ESCALATE: <why>`: the operator decides, and"
+          " the run parks for them")
+    return ("\n\nA REDO PAST THE CAP. " + step + " still asks for a redo, and"
+            " the work has gone back " + str(sent) + " times already, which"
+            " is all this flow allows. this flow's lead decides what"
+            " happens before the operator is asked; do not do " + step
+            + "'s work.\n\nwhat " + step + " said:\n\n"
+            + (output or "").strip() + "\n\nthe answers:\n- `DECIDED: "
+            + CAP_THROUGH + "`: your pick is recorded and the run parks for"
+            " the operator, with what " + step + " found still open\n-"
+            " `DECIDED: "
+            + CAP_AGAIN + "`: the work goes back once more, past the cap"
+            + up + "\n\nanswer with one of those lines and under a DECIDED a"
+            " line `why: <why, with the spec line or the finding it rests"
+            " on>`. a decision that opens any other way decides nothing, and"
+            " the run parks for the operator.\n")
+
+
+def cap_once(run, step):
+    """whether the lead has not yet had its go at `step`'s redo past the
+    cap in this leg: one go per step, so a second redo at the cap parks."""
+    led = getattr(run, "cap_led", None)
+    if led is None:
+        led = run.cap_led = set()
+    if step in led:
+        return False
+    led.add(step)
+    return True
+
+
+def cap_pass(run, step, sent, output, where):
+    """-> (the lead's Handoff or None, CAP_THROUGH, CAP_AGAIN or None, why
+    the run parks or ""): `step` still asks for a redo at the flow's cap,
+    and the flow's lead gets one go at it before the operator: let the work
+    through with the finding open, send it back once more, or send it up.
+    a flow with no lead, the lead's own redo and a lead the run cannot pay
+    for park as before (None, None, ""). the pick is read word for word
+    (`lead.fixed_pick`) with a `why:`; under the operator's standing hand-
+    back (`handed_back`) the lead is not offered the escalation, and one it
+    makes anyway parks. `one more go` goes into decisions.md as the lead's;
+    `let it through` loosens the reviewer's redo, so it is observed only:
+    the why returned is its would-line (`would_let`), the lead's own why is
+    on `meta["would_let"]`, nothing goes into decisions.md and the run parks
+    as before."""
+    head = getattr(run, "lead", None)
+    if head is None or head == step or \
+            head in (getattr(run, "cut", None) or {}):
+        return None, None, ""
+    waits = run.budget.ahead(1)
+    if waits:
+        return None, None, ("the run cannot pay for " + head + " to decide"
+                            " it, " + waits[1])
+    out, held = lead_go(run, head, {}, cap_brief(step, sent, output,
+                                                 handed_back(run)), None)
+    if held:
+        out.meta["passed"] = held
+        return out, None, held
+    decided, why, wrong = lead.judged(out.output, head, run.workdir,
+                                      getattr(run, "start", None))
+    option = None
+    if not wrong:
+        option, wrong = lead.fixed_pick(head, CAP_THROUGH, CAP_AGAIN)(decided)
+    if wrong:
+        out.meta["passed"] = wrong
+        return out, None, wrong
+    if option == CAP_THROUGH:
+        said = would_let(head, step, why)
+        out.meta["passed"] = said
+        out.meta["would_let"] = why
+        cap_seen(run, said)
+        print(said)
+        return out, option, said
+    question = ("NEEDS: " + step + " still asks for a redo past the cap"
+                " (send_backs: " + str(sent) + ")")
+    run.rule(*lead.recorded(head, step, where, question, option, why),
+             by=rulings.LEAD)
+    print(head + ", the flow's lead, decided " + step + "'s redo past the"
+          " cap: " + option)
+    return out, option, ""
+
+
+def cap_given(given, head):
+    """-> what the park's send_backs adds for the goes past the cap the
+    lead gave (`given`), "" for none."""
+    if not given:
+        return ""
+    return (", and " + ("one more go" if given == 1 else str(given)
+                        + " more goes") + " " + str(head) + " gave")
+
+
+def would_let(head, step, why):
+    """-> the line a lead's `let it through` at the cap is observed as."""
+    return (head + " would let " + step + "'s redo through, observed only"
+            " (the run parks as before): " + (why or "no why given"))
+
+
+def cap_seen(run, said):
+    """keep `said` for the head's not done, under the lead's let-through
+    label (`front.WOULD_LET`), once, as `no_test_seen` keeps its lines."""
+    from . import front
+
+    line = front.Observed(said, front.WOULD_LET)
+    for name in ("held_seen", "sibling_seen"):
+        kept = getattr(run, name, None)
+        if kept is None:
+            kept = []
+            setattr(run, name, kept)
+        if line not in kept:
+            kept.append(line)
 
 
 def departs_key(stood, words):

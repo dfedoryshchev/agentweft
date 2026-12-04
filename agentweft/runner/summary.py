@@ -731,6 +731,8 @@ def facts_of(line, root=None):
         out["served"] = line["served"]
     out["checked"] = line.get("checked")
     out["checked_said"] = line.get("checked_said")
+    if line.get("cap_pass"):
+        out["cap_pass"] = True
     out["prevented"] = [g.get("gate") or "a gate" for g in line.get("gates")
                         or [] if isinstance(g, dict) and g.get("prevented")]
     if line.get("prevented"):
@@ -2333,8 +2335,10 @@ def would_stop(passes):
     return seen
 
 
-APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.APART)
-                        + r"\)")
+APART_SAID = re.compile(r"^\d+ calls? \((\d+) on " + re.escape(budget.FOUND)
+                        + r"[ ,]")
+CAP_SAID = re.compile(r"^\d+ calls? \([^)]*?(\d+) on "
+                      + re.escape(budget.CAP) + r",")
 
 
 def build(run_id, flow_name, task, passes, changes, decided, spend,
@@ -2448,6 +2452,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     if creep:
         out.append("scope creep: " + budget.plural(int(creep.group(1)), "call")
                    + " on " + budget.APART + ".")
+    capped = CAP_SAID.search(spend or "")
+    if capped:
+        out.append("redo cap: " + budget.plural(int(capped.group(1)), "call")
+                   + " on " + budget.CAP + ", counted apart from the call"
+                   " cap.")
 
     still = still_open(every, stopped)
     owed = rulings(changes, decided, spec_files, gates)
@@ -2762,7 +2771,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         step_of(r) for r in ROLES)
     for p in every:
         state = p["block"].get("state")
-        if state == handoff.MISSING and p["step"] not in unblocked:
+        if state == handoff.MISSING and p["step"] not in unblocked and \
+                not (p.get("facts") or {}).get("cap_pass"):
             said.append("- handoff missing: " + at(p))
         elif state in (handoff.UNREADABLE, handoff.PARTIAL):
             said.append("- handoff " + state + ": " + at(p) + " ("

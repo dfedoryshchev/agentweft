@@ -254,6 +254,16 @@ and a failed gate's per step, so a gate failing on one step never spends
 another step's goes. leave it out and a verdict sends the work back twice and
 a gate once, which is how every shipped flow runs. the stop says which cap it
 hit and its value: `the work has gone back 3 times already (send_backs: 3)`.
+in a flow with a lead, a verdict that still asks for a redo at the cap goes to
+the lead once before the run parks: `one more go` sends the work back once
+past the cap (its calls counted apart from `max_calls`, the decision in
+decisions.md, and a park after it says the cap and the extra go apart:
+`send_backs: 2, and one more go planner.md gave`); `let it through` is
+observed only for now: the step line keeps it as `would_let` with the lead's
+why, the handoff lists it under not done, and the run parks as before; an
+escalation, or an answer that is neither, parks as before. under the operator's `you decide`
+the lead is not offered the escalation. a park like this takes no `--answer`;
+`--answer "you decide"` on it is taken as carrying it on.
 
 the verdicts a step may give are the `VERDICT:` lines its file lists, and an
 answer outside them fails the step. a judge that should be able to say the

@@ -87,6 +87,8 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
         out.append("read it before carrying on. that file is what the next step gets handed,")
         out.append("so editing it is how the operator changes what the rest of"
                    " the run works from.")
+    out.append("this park takes no --answer: the command below alone carries"
+               " it on.")
     out.append("")
     out.append("to carry on")
     out.append("  " + command)

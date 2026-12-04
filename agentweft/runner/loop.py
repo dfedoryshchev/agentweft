@@ -6,7 +6,7 @@ import traceback
 from agentweft.flow.spec import REVIEWER, parks_on_fallback
 from agentweft.guardrails import (baseline, police, redorder, signoff, skips,
                                   snapshot)
-from agentweft.guardrails.budget import REACHING
+from agentweft.guardrails.budget import CAP, REACHING
 from agentweft.guardrails import blocks, sacrifice
 from agentweft.guardrails.gates.base import machines
 from agentweft.orchestrate import decisions, park
@@ -24,7 +24,9 @@ from . import trace
 from . import worktrees
 from . import (acceptance, front, mutation, selection, undone, wouldpass,
                wrongtest)
-from .asking import (RUNNER, asked_file, assumed_answer, finding_pass,
+from .asking import (CAP_AGAIN, CAP_THROUGH, RUNNER, asked_file,
+                     assumed_answer, cap_given, cap_once, cap_pass,
+                     finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
                      lead_pass, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
@@ -458,6 +460,8 @@ def go(leg):
     switched = False
     case_for = None
     apart_for = None
+    past_cap = []
+    cap_extra = 0
     seen_head = (run.signoff or {}).get("head")
     stands = getattr(leg, "stands", None)
     if stands:
@@ -565,6 +569,9 @@ def go(leg):
             if step == apart_for:
                 run.budget.apart(run.budget.calls - spent)
             apart_for = None
+            if past_cap and step == past_cap[0]:
+                run.budget.apart(run.budget.calls - spent, CAP)
+                past_cap.pop(0)
             lap.to("trail")
             run.gate_said.pop(step, None)
             step_dir = state.RUNS / run_id
@@ -1033,6 +1040,24 @@ def go(leg):
                 step = writer
                 continue
             stuck = route.out_of_redos(out)
+            capped = ""
+            if stuck and honest and cap_once(run, step):
+                spent = run.budget.calls
+                led, how, capped = cap_pass(run, step, route.cap, out.output,
+                                            run_id)
+                run.budget.apart(run.budget.calls - spent, CAP)
+                if led is not None:
+                    lead_pass(trail, run, led, step, how == CAP_AGAIN,
+                              cap=True)
+                if how == CAP_AGAIN:
+                    route.cap += 1
+                    cap_extra += 1
+                    stuck = False
+                    target = route.on_redo.get(step) or route._back_to(step)
+                    past_cap[:] = [target, step] if target else []
+                elif how == CAP_THROUGH:
+                    entry.would_let = {"by": run.lead,
+                                       "why": led.meta.get("would_let") or ""}
             nxt = route.next(step, out)
             fell = trace.fallback(entry.attempts) \
                 if parks_on_fallback(fm) else None
@@ -1053,7 +1078,9 @@ def go(leg):
                 if stuck:
                     why = (step + " still asks for a redo, and the work has gone"
                            " back " + times(route.cap) + " already (send_backs: "
-                           + str(route.cap) + "),")
+                           + str(route.cap - cap_extra)
+                           + cap_given(cap_extra, run.lead) + ")"
+                           + ("; " + capped if capped else "") + ",")
                 elif fell:
                     why = (trace.switched_said(step, fell)
                            + "; the flow parks on it (on_fallback: park),")

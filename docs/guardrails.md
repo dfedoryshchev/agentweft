@@ -63,6 +63,12 @@ after them says so in its why:
     15 calls (2 on what was found after the build, counted apart from the call cap), ...
     call cap: 12 of 13 calls spent, and the next step takes 1; 1 is kept for the retro; 2 more calls were spent on what was found after the build, counted apart from the cap
 
+the lead's call at a redo past the cap, and the goes its `one more go` gives,
+are counted apart the same way under their own label, on a `redo cap:` line
+of the head, never as scope creep:
+
+    9 calls (1 on the lead's call at the redo cap and the goes it gave, counted apart from the call cap), ...
+
 a finding raised before the run has written product code is the plan's own
 work, and its calls count toward the cap. a resumed run carries the count
 on, and counts more apart once a step of its own leg has written product

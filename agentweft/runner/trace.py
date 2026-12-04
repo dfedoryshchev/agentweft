@@ -291,15 +291,18 @@ def last_seq(folder):
 class Entry(object):
     """a line that has a number and a file but not yet an outcome."""
 
-    __slots__ = ("seq", "step", "attempts", "provider", "came_from", "file",
-                 "fanned", "gates", "ungated", "handoff", "written", "took",
+    __slots__ = ("cap_pass", "seq", "step", "attempts", "provider",
+                 "came_from", "file", "fanned", "gates", "ungated", "handoff",
+                 "written", "took",
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts")
+                 "spec_doubts", "would_let")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
+        # the lead's go at a redo past the cap (`asking.lead_pass`)
+        self.cap_pass = None
         self.seq = seq
         self.step = step
         self.attempts = sorted(attempts, key=lambda a: a.task or 0)
@@ -346,6 +349,9 @@ class Entry(object):
         self.takeover = None
         # the DOUBTS items of the pass citing a spec line (`asking.spec_doubts`)
         self.spec_doubts = None
+        # on a redo parked at the cap: the lead's let-through, observed only
+        # ({by, why}, `asking.cap_pass`)
+        self.would_let = None
 
 
 class Trail(object):
@@ -422,10 +428,14 @@ class Trail(object):
             entry.written["past_end"] = entry.past_end
         if entry.went_on:
             entry.written["went_on"] = entry.went_on
+        if entry.cap_pass:
+            entry.written["cap_pass"] = True
         if entry.takeover:
             entry.written["takeover"] = entry.takeover
         if entry.spec_doubts:
             entry.written["spec_doubts"] = entry.spec_doubts
+        if entry.would_let:
+            entry.written["would_let"] = entry.would_let
         if entry.written.get("fallback"):
             print(switched_said(entry.step, entry.written["fallback"]))
         for e in entry.written.get("served") or ():
