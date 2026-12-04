@@ -137,6 +137,24 @@ class Reply(object):
         return self.usage is not None
 
 
+def unsent(detail):
+    """-> the reply of a go refused before any request was made: it cost
+    nothing, and the budget charges it no tokens (`budget.UNSENT`)."""
+    from agentweft.guardrails.budget import UNSENT
+
+    return Reply("", detail=detail, retryable=False, metered=UNSENT)
+
+
+def no_work(reply):
+    """-> `reply`, marked as a go no model worked on: its own record says so
+    (an error status, no connection, no transcript), so the budget charges it
+    no tokens (`budget.NO_WORK`)."""
+    from agentweft.guardrails.budget import NO_WORK
+
+    reply.metered = NO_WORK
+    return reply
+
+
 def model_for(opts):
     """the id its route named (`route.route` decides it, the environment's
     included), "" for none."""

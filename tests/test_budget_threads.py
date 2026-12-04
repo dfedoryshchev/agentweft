@@ -65,7 +65,8 @@ def test_three_failed_goes_from_three_threads_are_three_failed_goes():
     b.unreported = Held(3)
     charge_together(b, 3, provider="fake", error="transient")
     assert b.unreported == {"transient": 3}
-    assert "3 failed calls charged 0 (transient x3)" in b.summary()
+    assert "3 failed calls estimated from the prompt (transient x3)" in \
+        b.summary()
 
 
 class HeldCalls(Budget):

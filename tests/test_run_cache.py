@@ -217,8 +217,22 @@ def test_a_command_that_is_not_there_is_asked_once(tmp_path, monkeypatch,
 
 def test_a_go_that_failed_for_good_is_still_charged(tmp_path, monkeypatch,
                                                     fake_cli):
+    """a go that may have reached a model (its transcript was written) is
+    charged an estimate; one that left no transcript and printed nothing is
+    a call at 0 tokens. both are calls."""
+    from agentweft.providers import cli_provider
+
     a_flow(tmp_path, monkeypatch, "refused", ["worker"], tail=CLAUDE)
     slept_through(monkeypatch)
+    fake_cli((1, b"", b"overloaded"), (1, b"", b"invalid api key"))
+    run = run_for("refused")
+    with pytest.raises(errors.Fatal):
+        run.step("worker.md")
+    assert run.budget.calls == 2
+    assert run.budget.unworked == {"transient": 1, "fatal": 1}
+    assert run.budget.unreported == {}
+
+    monkeypatch.setattr(cli_provider, "no_transcript", lambda *a, **k: False)
     fake_cli((1, b"", b"overloaded"), (1, b"", b"invalid api key"))
     run = run_for("refused")
     with pytest.raises(errors.Fatal):

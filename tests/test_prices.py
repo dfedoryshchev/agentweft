@@ -402,12 +402,15 @@ def test_a_provider_figure_on_some_calls_only_says_on_how_many(table):
     assert ", reported $0.0010 on 1 of 2 calls (cli x2)" in b.summary()
 
 
-def test_failed_goes_alone_have_no_money_part(table):
+def test_goes_never_sent_alone_have_no_money_part(table):
+    from agentweft.guardrails.budget import UNSENT
+
     b = Budget(prices=table)
-    b.charge("p", Reply("", detail="timed out"), error="transient")
+    b.charge("p", Reply("", detail="no API_KEY set", metered=UNSENT),
+             error="fatal")
     assert b.money()["usd"] == 0
-    assert b.summary() == ("1 call, 0 tokens, 1 failed call charged 0"
-                           " (transient x1) (cli x1)")
+    assert b.summary() == ("1 call, 0 tokens, 1 call never sent, charged 0"
+                           " (fatal x1) (cli x1)")
 
 
 def test_nothing_charged_costs_nothing(table):

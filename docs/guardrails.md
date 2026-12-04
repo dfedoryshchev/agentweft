@@ -113,9 +113,20 @@ already includes `cache_read` and `cache_creation`, and `output` already include
 `reasoning`, so the run's total is input plus output and nothing is counted
 twice. a provider that reports nothing - fake, a command other than `claude` -
 is charged characters over four, a guess meant only to say when a run is ten
-times bigger than usual. a failed go with no usage is charged as a call and 0
-tokens, tagged with the kind of failure; one the provider counted at 0 tokens
-is a refusal, not a call (below). a cached answer is not charged, and
+times bigger than usual. a failed go with no usage is charged as a call and
+an estimate of its prompt the same way, tagged with the kind of failure:
+usage nobody reported is not zero, and the token cap reads it. only a go that
+was never sent (no key, the command not on PATH, the egress rule, refused
+before any request) is charged 0 tokens, tagged apart, and so is a go whose
+own record says no model worked on it: the API answered a 4xx other than
+408 (a 400 prompt too long, a 401, a 429) or was never connected to, or the
+cli exited with no transcript for the go and printed nothing. a go that may
+have reached a model (a timeout after it was sent, a stream cut off, a 408
+or a 5xx, any status through a `gateway` endpoint, a cli exit that printed
+something or left a transcript) keeps the estimate. one the provider
+counted at 0 tokens is a refusal, not a call (below). both caps read a model
+the price table does not list as any other: its tokens and its calls count,
+and only the money says it could not be priced. a cached answer is not charged, and
 the cache is the run's own: a redo inside a run gets the answer it already
 paid for, a second run or a second eval case asks again.
 
@@ -127,7 +138,9 @@ the tokens (see the next section):
     1 call, 12850 tokens counted (input 12810 incl. cache_read 12000 and cache_creation 800, output 40 incl. reasoning 25) (cli x1)
     3 calls, ~1591 tokens estimated (fake x3)
     3 calls, mixed: 2 estimated calls, 120 tokens counted (input 100, output 20) + ~30 estimated (cli x1, fake x2)
-    3 calls, 55 tokens counted (input 50, output 5), 2 failed calls charged 0 (transient x2) (cli x3)
+    3 calls, mixed: 2 estimated calls, 55 tokens counted (input 50, output 5) + ~800 estimated, 2 failed calls estimated from the prompt (transient x2) (cli x3)
+    2 calls, 0 tokens, 2 calls never sent, charged 0 (fatal x2) (cli x2)
+    3 calls, 0 tokens, 3 calls no model worked on, charged 0 (transient x3) (api x3)
 
 `max_tokens` reads that total without the cache reads: input, cache writes and
 output, plus any estimate. a cache read is a prompt the provider already had,

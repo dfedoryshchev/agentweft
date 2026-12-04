@@ -37,6 +37,15 @@ APART = FOUND + ", counted apart from the call cap"
 # rough, and deliberately so. i want an order of magnitude, not an invoice.
 CHARS_PER_TOKEN = 4
 
+# a reply's `metered` for a go that was never sent: the provider refused it
+# before any request (no key, not on PATH, the egress rule), so it cost nothing
+UNSENT = "unsent"
+
+# a reply's `metered` for a go whose own record says no model worked on it:
+# the API answered an error status or was never connected to, or the cli
+# exited with no transcript and printed nothing. a call at 0 tokens
+NO_WORK = "no work"
+
 # named after the OpenTelemetry GenAI usage attributes. `input` is the whole
 # input, cache_read and cache_creation INCLUDED, and `output` includes reasoning:
 # those three are parts of the two totals and are never added to them again.
@@ -69,11 +78,17 @@ class Budget(object):
         self.counted_calls = 0
         self.estimated = 0
         self.estimated_calls = 0
-        # failed goes the provider gave no usage for, by error kind. they are
-        # charged as calls and as 0 tokens, which is not the same as free. a
-        # go the provider knows ran, such as one that timed out, is estimated
-        # from its prompt instead
+        # failed goes the provider gave no usage for, by error kind. each is
+        # charged as a call and an estimate of its prompt: unknown usage is
+        # not zero. a go the provider knows ran, such as one that timed out,
+        # is estimated as an answer is, and is not counted here
         self.unreported = {}
+        # failed goes that were never sent (UNSENT), by error kind: calls
+        # charged 0 tokens, as nothing reached a model
+        self.unsent = {}
+        # failed goes no model worked on (NO_WORK), by error kind: calls
+        # charged 0 tokens
+        self.unworked = {}
         # goes the provider turned away and counted at 0 tokens, such as the
         # account's limit: nothing was worked on, so they are not calls
         self.refused_calls = 0
@@ -108,8 +123,17 @@ class Budget(object):
             self.counted["reasoning"] += usage.reasoning_output_tokens or 0
             self.counted_calls += 1
             self.price(prices.of_reply(self.prices, answer, asked=model))
+        elif error and getattr(answer, "metered", None) == UNSENT:
+            self.unsent[error] = self.unsent.get(error, 0) + 1
+        elif error and getattr(answer, "metered", None) == NO_WORK:
+            self.unworked[error] = self.unworked.get(error, 0) + 1
         elif error and getattr(answer, "metered", None) != "estimate":
             self.unreported[error] = self.unreported.get(error, 0) + 1
+            self.estimated += len(prompt) // CHARS_PER_TOKEN
+            self.estimated_calls += 1
+            self.price(self.prices.estimate(
+                getattr(answer, "model", None) or model,
+                len(prompt) // CHARS_PER_TOKEN, 0), estimated=True)
         else:
             text = getattr(answer, "text", answer) or ""
             self.estimated += (len(prompt) + len(text)) // CHARS_PER_TOKEN
@@ -127,8 +151,9 @@ class Budget(object):
         return self
 
     KEPT = ("calls", "by_provider", "counted", "counted_calls", "estimated",
-            "estimated_calls", "unreported", "priced_calls", "unpriced",
-            "reported_calls", "refused_calls", "apart_calls")
+            "estimated_calls", "unreported", "unsent", "unworked",
+            "priced_calls",
+            "unpriced", "reported_calls", "refused_calls", "apart_calls")
     MONEY = ("usd", "usd_estimated", "reported")
 
     def saved(self):
@@ -381,10 +406,23 @@ class Budget(object):
             out = out + "0 tokens"
         failed = sum(self.unreported.values())
         if failed:
-            out = (out + ", " + plural(failed, "failed call") + " charged 0 ("
+            out = (out + ", " + plural(failed, "failed call")
+                   + " estimated from the prompt ("
                    + ", ".join(k + " x" + str(v)
                                for k, v in sorted(self.unreported.items()))
                    + ")")
+        never = sum(self.unsent.values())
+        if never:
+            out = (out + ", " + plural(never, "call") + " never sent, charged"
+                   " 0 (" + ", ".join(k + " x" + str(v)
+                                      for k, v in sorted(self.unsent.items()))
+                   + ")")
+        idle = sum(self.unworked.values())
+        if idle:
+            out = (out + ", " + plural(idle, "call") + " no model worked on,"
+                   " charged 0 (" + ", ".join(
+                       k + " x" + str(v)
+                       for k, v in sorted(self.unworked.items())) + ")")
         money = self.spent()
         if money:
             out = out + ", " + money

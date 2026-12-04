@@ -10,8 +10,8 @@ import uuid
 from pathlib import Path
 
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, less, model_for, model_said, number,
-                   register)
+                   effort_said, less, model_for, model_said, no_work, number,
+                   register, unsent)
 
 PIPE = subprocess.PIPE
 NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
@@ -541,6 +541,20 @@ def started_for(prompt, since):
         if (first_prompt(rows) or "").strip() == prompt.strip():
             return path, rows
     return None
+
+
+def no_transcript(prompt, since, session=None):
+    """whether a go surely wrote no transcript, usage in it or not: no file
+    of its session id when it had one, else none started since `since` with
+    the prompt as its first message. a folder it cannot read is not sure."""
+    from agentweft.runner import handoff
+
+    try:
+        if session:
+            return not handoff.found("*/" + session + ".jsonl")
+        return started_for(prompt, since) is None
+    except OSError:
+        return False
 
 
 def read_back(prompt, since):
@@ -1683,11 +1697,11 @@ class CliProvider(Provider):
 
         refused = self.refuses()
         if refused:
-            return Reply("", detail=refused, retryable=False)
+            return unsent(refused)
         try:
             env = self.child_env()
         except NoKey as e:
-            return Reply("", detail=str(e), retryable=False)
+            return unsent(str(e))
         flags = session_flags(carry, chosen) if carry is not None else ()
         warming = carry is not None and not chosen
         if is_claude(self.command) and timeout and env is not None:
@@ -1697,7 +1711,7 @@ class CliProvider(Provider):
         try:
             argv, written = self.launched(argv)
         except Unlaunchable as e:
-            return Reply("", detail=str(e), retryable=False)
+            return unsent(str(e))
         since = time.time()
         earlier = (carry or {}).get("from")
         watch = Settles(chosen, prompt, since, earlier) \
@@ -1714,10 +1728,9 @@ class CliProvider(Provider):
                          env=env,
                          **({"stop": stop} if stop is not None else {}))
         except FileNotFoundError:
-            return Reply("", detail=argv[0] + " is not on PATH", retryable=False)
+            return unsent(argv[0] + " is not on PATH")
         except OSError as e:
-            return Reply("", detail=(argv[0] + ": " + str(e))[:200],
-                         retryable=False)
+            return unsent((argv[0] + ": " + str(e))[:200])
         finally:
             gone(written)
         data = answered(r.stdout) if stdin is not None else None
@@ -1741,9 +1754,14 @@ class CliProvider(Provider):
             reply = Reply("", detail=detail or ("exit " + str(r.returncode)),
                           killed=r.killed)
             if stdin is not None:
-                # an exit with no transcript most likely never reached a model
                 self.unanswered(reply, prompt, since, ran=False,
                                 session=chosen, earlier=(carry or {}).get("from"))
+                # the cli writes the prompt to the transcript before its
+                # request, so no transcript and nothing printed is no request;
+                # a transcript with no usage in it may be a request cut short
+                if reply.metered is None and not (r.stdout or "").strip() \
+                        and no_transcript(prompt, since, chosen):
+                    no_work(reply)
             return reply
         if stdin is not None:
             first = next((l.strip() for l in (r.stdout or "").splitlines()

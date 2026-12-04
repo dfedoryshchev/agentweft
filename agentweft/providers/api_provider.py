@@ -6,7 +6,7 @@ import httpx
 
 from . import connectors
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, model_said, register)
+                   effort_said, model_said, no_work, register, unsent)
 
 VERSION = "2023-06-01"
 FIRST_PARTY_URL = "https://api.anthropic.com/v1/messages"
@@ -151,6 +151,13 @@ class ApiProvider(Provider):
             return FIRST_PARTY_URL
         return endpoint["base_url"].rstrip("/") + MESSAGES_PATH
 
+    def may_have_worked(self, status):
+        """whether a model may have run on a go answered with an error
+        `status`: a 408 or a 5xx can come after the upstream took the request,
+        and a gateway's status says nothing of what its upstream did."""
+        return status == 408 or status >= 500 or \
+            (self.endpoint or {}).get("kind") == "gateway"
+
     def post(self, messages, timeout, effort=None, cap=None):
         from . import egress
 
@@ -159,15 +166,14 @@ class ApiProvider(Provider):
             connectors.INHERIT, self.adapter, None, None)
         host = egress.host_of(url)
         if not egress.allowed(credential, host):
-            return Reply("", detail=egress.refusal(
-                credential, host, self.connector or self.name),
-                retryable=False)
+            return unsent(egress.refusal(
+                credential, host, self.connector or self.name))
         try:
             key = self.key()
         except connectors.NoKey as e:
-            return Reply("", detail=str(e), retryable=False)
+            return unsent(str(e))
         if not key and self.auth != connectors.NONE:
-            return Reply("", detail="no API_KEY set", retryable=False)
+            return unsent("no API_KEY set")
         if effort is None:
             effort = self.asks_effort()
         cap = cap or self.output_limit() or self._cap(effort)
@@ -198,15 +204,23 @@ class ApiProvider(Provider):
         except httpx.HTTPError as e:
             lost = isinstance(e, (httpx.TimeoutException, httpx.NetworkError,
                                   httpx.RemoteProtocolError))
-            return Reply("", detail=str(e)[:200], retryable=lost)
+            reply = Reply("", detail=str(e)[:200], retryable=lost)
+            if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout,
+                              httpx.PoolTimeout)):
+                return no_work(reply)
+            return reply
         if r.status_code >= 400:
             from agentweft.runner import errors
 
             detail = str(r.status_code) + " " + r.text[:160]
             if errors.classify(r.text) is errors.Outage:
-                return Reply("", detail=detail, retryable=False,
-                             outage=errors.resets(r.text))
-            return Reply("", detail=detail, retryable=again(r.status_code))
+                reply = Reply("", detail=detail, retryable=False,
+                              outage=errors.resets(r.text))
+            else:
+                reply = Reply("", detail=detail,
+                              retryable=again(r.status_code))
+            return reply if self.may_have_worked(r.status_code) \
+                else no_work(reply)
         if not 200 <= r.status_code < 300:
             first = (r.text or "").strip()[:120]
             return Reply("", detail=str(r.status_code) + " is no answer, and"

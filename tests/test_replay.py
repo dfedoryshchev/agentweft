@@ -1,5 +1,6 @@
 import datetime
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -36,6 +37,11 @@ def evals_root(tmp_path, monkeypatch):
     flows = tmp_path / "flows"
     shutil.copytree(REPO / "flows" / FLOW, flows / FLOW)
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(flows)])
+    # a flow with no workdir works in the cwd: left at the repo, the fan's
+    # overlap check reads any file a parallel test writes there as a task's
+    place = tmp_path / "place"
+    place.mkdir()
+    monkeypatch.chdir(place)
     root = tmp_path / "evals"
     case = root / FLOW / "cases" / "two-files"
     shutil.copytree(REPO / "evals" / FLOW / "cases" / "busy-week" / "inbox",
@@ -181,6 +187,28 @@ def test_a_failed_go_is_recorded_and_replayed_as_one(evals_root, monkeypatch):
     assert out == live_out
     assert budget.calls == live_budget.calls == 7
     assert budget.spent() == live_budget.spent()
+
+
+def test_a_file_another_test_writes_in_the_repo_is_not_the_run_s_place(
+        evals_root, monkeypatch):
+    real = engine.retry
+    monkeypatch.setattr(engine, "retry",
+                        lambda f, cap=3: real(f, cap, sleep=lambda s: None))
+    stray = REPO / ("tmp-replay-stray-" + str(os.getpid()) + ".txt")
+
+    class Beside(Flaky):
+        def ask(self, prompt, timeout=None):
+            if self.step == "worker.md":
+                stray.write_text(str(self.goes), encoding="utf-8")
+            return Flaky.ask(self, prompt, timeout)
+
+    try:
+        out, budget, stopped = engine.run_once(FLOW, provider=Beside())
+    finally:
+        if stray.exists():
+            stray.unlink()
+    assert stopped == ""
+    assert budget.calls == 7
 
 
 def test_record_with_no_case_named_writes_no_recording_a_case_never_had(

@@ -152,13 +152,14 @@ def test_one_estimated_call_is_singular():
     assert b.metered() == "mixed: 1 estimated call"
 
 
-def test_a_failed_go_with_nothing_reported_is_charged_zero_with_its_kind():
+def test_a_failed_go_with_nothing_reported_is_charged_its_prompt_and_kind():
     b = Budget()
     b.charge("x" * 4000, Reply("", detail="timed out"), error="transient")
-    assert (b.calls, b.tokens, b.estimated_calls) == (1, 0, 0)
+    assert (b.calls, b.tokens, b.estimated_calls) == (1, 1000, 1)
     assert b.unreported == {"transient": 1}
-    assert b.summary() == ("1 call, 0 tokens, 1 failed call charged 0"
-                           " (transient x1) (cli x1)")
+    assert b.summary().startswith(
+        "1 call, ~1000 tokens estimated, 1 failed call estimated from the"
+        " prompt (transient x1)")
 
 
 def test_a_failed_go_the_provider_counted_is_charged_what_it_counted():
@@ -298,8 +299,9 @@ def test_a_step_that_fails_twice_then_answers_is_charged_three_goes(
     out, budget, stopped = engine.run_once("flaky")
     assert out == "done\n"
     assert budget.calls == 3
-    assert budget.unreported == {"transient": 2}
-    assert budget.tokens == 55 and budget.metered() == "counted"
+    assert budget.unworked == {"transient": 2} and budget.unreported == {}
+    assert budget.estimated_calls == 0
+    assert budget.tokens == 55
 
 
 def test_every_counted_go_of_a_retried_step_is_in_the_total(
@@ -320,8 +322,9 @@ def test_a_step_that_never_answers_is_charged_every_go(
     fake_cli((1, b"", b"overloaded"))
     out, budget, stopped = engine.run_once("down")
     assert stopped == "nothing came out of worker.md"
-    assert (budget.calls, budget.tokens) == (3, 0)
-    assert budget.unreported == {"transient": 3}
+    assert budget.calls == 3 and budget.estimated_calls == 0
+    assert budget.tokens == 0
+    assert budget.unworked == {"transient": 3}
 
 
 def test_a_run_over_two_kinds_of_provider_says_mixed_in_the_journal(
