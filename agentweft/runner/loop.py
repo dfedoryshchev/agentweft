@@ -21,7 +21,8 @@ from . import stops
 from . import summary
 from . import trace
 from . import worktrees
-from . import front, mutation, selection, undone, wouldpass, wrongtest
+from . import (acceptance, front, mutation, selection, undone, wouldpass,
+               wrongtest)
 from .asking import (RUNNER, asked_file, assumed_answer, finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
                      lead_pass, red_first_held,
@@ -188,6 +189,9 @@ def go(leg):
                             began=began)
         record.ended(summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part))
+        if not stopped and acceptance.on(fm):
+            seen_lost = list(seen_lost) + acceptance.observed(
+                acceptance.after(run, trail, fm))
         record.data[chain.FIELD] = trail.head()
         record.save(run.budget)
         began = time.monotonic()

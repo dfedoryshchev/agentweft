@@ -1,0 +1,290 @@
+"""acceptance checks per requested item, a call the runner makes itself after
+the last step of a run that got through, never a step of the route: the
+runner counts the items (an ITEM whose quote is in the request, and each
+listed request line no ITEM quotes, not claimed), runs each check on the start
+commit (red) and on the place as it is now (green), and says n of m on its
+own line. observed: an item not met changes no outcome and no exit code; a
+count that could not be made, an empty answer and a failed call are said on
+that line as not run, never as met, and never stop the run.
+"""
+import json
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+from agentweft.flow import reader, spec
+from agentweft.guardrails import snapshot
+from agentweft.runner import acceptance, front, selection, stops
+from agentweft.runner.run import Run as RealRun
+
+import test_lead as tl
+
+NL = chr(10)
+FENCE = "`" * 3
+REQUEST = ("calc gets mul(a, b):" + NL + "- mul(2, 3) returns 6" + NL
+           + "- a string argument is refused with TypeError" + NL)
+CHECK = ("from calc import mul" + NL + NL + "def test_mul():" + NL
+         + "    assert mul(2, 3) == 6" + NL)
+
+
+def item(quote, body=CHECK):
+    return ('ITEM: "' + quote + '"' + NL + FENCE + "python" + NL + body
+            + FENCE + NL)
+
+
+class Run(object):
+    def __init__(self, **kw):
+        self.__dict__.update(kw)
+
+
+class Flow(object):
+    def __init__(self, steps):
+        self.steps = steps
+
+
+FLOW = Flow([{"role": "tester", "gates": [
+    {"gate": "red-test", "red": True,
+     "command": [sys.executable, "-m", "pytest", "-q", "-p",
+                 "no:cacheprovider", "{test}"]}]}])
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where), "-c", "user.email=t@t", "-c",
+                    "user.name=t", "-c", "commit.gpgsign=false"] + list(args),
+                   check=True, capture_output=True)
+
+
+@pytest.fixture
+def place(tmp_path):
+    where = tmp_path / "place"
+    where.mkdir()
+    (where / "calc.py").write_text(tl.BEFORE, encoding="utf-8")
+    (where / "TASK.md").write_text(tl.SPEC, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    start = snapshot.take(where)
+    (where / "calc.py").write_text(tl.AFTER, encoding="utf-8")
+    return Run(workdir=str(where), start=start, task_text=REQUEST)
+
+
+def test_the_items_are_counted_by_the_program():
+    page = (item("mul(2, 3) returns 6") + item("mul of two floats")
+            + item("returns", CHECK) + 'ITEM: "a string argument is refused'
+            ' with TypeError"' + NL + "no check here" + NL
+            + item("mul(2, 3) returns 6"))
+    taken, left, refused = acceptance.count(page, REQUEST)
+    assert [q for q, _ in taken] == ["mul(2, 3) returns 6"]
+    assert left == ["a string argument is refused with TypeError"]
+    assert [why for _, why in refused] == [
+        "not in the request", "fewer than 3 words", "no check under it",
+        "claimed twice"]
+
+
+def test_a_check_red_at_the_start_and_green_now_meets_its_item(place):
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6"))
+    assert r.ok and not r.skipped
+    assert r.detail.startswith("1 of 2 requested items met")
+    assert "not claimed: a string argument is refused with TypeError" \
+        in r.detail
+    assert r.would == ["acceptance: " + acceptance.DONE_IN_PART
+                       + "1 of 2 requested items met"]
+
+
+def test_every_item_met_would_stop_nothing(place):
+    refused = ("import pytest" + NL + "from calc import mul" + NL + NL
+               + "def test_refused():" + NL + "    with pytest.raises("
+               "TypeError):" + NL + "        mul('2', object())" + NL)
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6")
+                         + item("a string argument is refused with TypeError",
+                                refused))
+    assert r.detail.startswith("2 of 2 requested items met"), r.detail
+    assert not r.would
+
+
+@pytest.mark.parametrize("body, why", [
+    ("def test_x():" + NL + "    assert True" + NL, "start green, now green"),
+    ("def test_x(:" + NL, "start " + acceptance.COLLECT + ", now could not"
+     " run (exit 2)"),
+    ("x = 1" + NL, "start could not run (exit 5), now could not run (exit 5)"),
+    ("def test_x():" + NL + "    assert False" + NL, "start red, now red"),
+], ids=["a pin", "does not collect", "no test in it", "red both ways"])
+def test_only_red_then_green_meets_an_item(place, body, why):
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6", body))
+    assert r.detail.startswith("0 of 2"), r.detail
+    assert why in r.detail
+
+
+def test_nothing_counted_is_not_run_never_met(place):
+    place.task_text = "calc gets mul(a, b)"
+    r = acceptance.check(place, FLOW, "no items here")
+    assert r.skipped and r.detail.startswith(acceptance.NOT_RUN)
+    assert r.issue
+
+
+def test_no_start_commit_is_not_run_and_costs_no_call(place):
+    place.start = None
+    assert "no start commit" in acceptance.unready(place, FLOW)
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6"))
+    assert r.skipped and "no start commit" in r.detail
+
+
+def test_no_test_command_is_not_run_and_costs_no_call(place):
+    assert "no red-test command" in acceptance.unready(place, Flow([]))
+    r = acceptance.check(place, Flow([]), item("mul(2, 3) returns 6"))
+    assert r.skipped and "no red-test command" in r.detail
+
+
+@pytest.mark.parametrize("name", ["ANTHROPIC_API_KEY",
+                                  "CLAUDE_CODE_OAUTH_TOKEN", "API_KEY"])
+def test_a_check_never_sees_a_provider_credential(tmp_path, monkeypatch,
+                                                   name):
+    monkeypatch.setenv(name, "set-in-the-runner")
+    (tmp_path / "test_env.py").write_text(
+        "import os" + NL + NL + "def test_env():" + NL + "    assert "
+        + repr(name) + " not in os.environ" + NL, encoding="utf-8")
+    cmd = FLOW.steps[0]["gates"][0]["command"]
+    assert acceptance.outcome(cmd, "test_env.py", tmp_path, 120) == "green"
+
+
+@pytest.mark.parametrize("gate, label", [
+    ({"detail": "2 of 2 requested items met"}, "held"),
+    ({"detail": "1 of 2 requested items met",
+      "would": ["acceptance: " + acceptance.DONE_IN_PART + "1 of 2"]}, "found"),
+    ({"detail": acceptance.NOT_RUN + "no start commit", "skipped": True},
+     "none"),
+], ids=["every item met", "an item not met", "not run"])
+def test_the_line_s_won_label_reads_the_count(gate, label):
+    from agentweft.runner import trace
+    line = dict({"gate": acceptance.GATE, "ok": True, "skipped": False}, **gate)
+    assert trace.won("ok", gates=[line]) == label
+
+
+def test_the_checks_never_land_in_the_place(place):
+    from pathlib import Path
+    acceptance.check(place, FLOW, item("mul(2, 3) returns 6"))
+    assert not list(Path(place.workdir).glob("test_acceptance_item_*"))
+
+
+def shipped(flow):
+    from pathlib import Path
+    return reader.read(Path("flows/" + flow + "/flow.yaml").read_text(
+        encoding="utf-8"))
+
+
+@pytest.mark.parametrize("value", ["yes", 1, "on"])
+def test_the_flow_key_is_true_or_false(value):
+    raw = dict(shipped("build-feature"), acceptance=value)
+    assert any("acceptance should be true or false" in b
+               for b in spec.check(raw)), spec.check(raw)
+
+
+@pytest.mark.parametrize("key, value", [("role", "acceptance"),
+                                        ("prompt", "acceptance.md")])
+def test_no_step_is_the_runner_s_acceptance_call(key, value):
+    raw = shipped("build-feature")
+    raw["steps"][0][key] = value
+    assert any("acceptance" in b and "runner" in b
+               for b in spec.check(raw)), spec.check(raw)
+
+
+@pytest.mark.parametrize("flow", ["build-feature", "fix-with-test"])
+def test_both_shipped_flows_ask_for_it_and_add_no_step(flow):
+    raw = shipped(flow)
+    assert raw.get("acceptance") is True
+    assert all(s["role"] != "acceptance" and "acceptance" not in s
+               for s in raw["steps"])
+    fm = spec.load(raw)
+    assert (acceptance.STEP, acceptance.ROLE) in selection.calls(fm)
+    assert acceptance.on(fm)
+
+
+def test_a_flow_that_does_not_ask_makes_no_call():
+    fm = spec.load(dict(shipped("build-feature"), acceptance=False))
+    assert not acceptance.on(fm)
+    assert acceptance.STEP not in [s for s, _ in selection.calls(fm)]
+
+
+def run_shipped(tmp_path, monkeypatch, said, raises=False):
+    answers = {"planner.md": [tl.PLAN], "tester.md": [tl.TESTER],
+               "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
+               "reviewer-runs.md": [tl.OK], acceptance.STEP: [said]}
+    writes = {"tester.md": [("tests/test_mul.py", tl.TEST)],
+              "worker.md": [("calc.py", tl.AFTER)]}
+    if raises:
+        real = RealRun.ask
+
+        def ask(self, prompt, step, used):
+            if step == acceptance.STEP:
+                raise RuntimeError("the provider went away")
+            return real(self, prompt, step, used)
+
+        monkeypatch.setattr(RealRun, "ask", ask)
+    return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, writes,
+                     task="calc gets mul(a, b), as TASK.md says:" + NL
+                     + "- mul(2, 3) returns 6" + NL
+                     + "- mul of two strings raises TypeError" + NL)
+
+
+def lines_of(folder):
+    return [json.loads(l) for l in (folder / "steps.jsonl").read_text(
+        encoding="utf-8").splitlines() if l.strip()]
+
+
+def own_line(folder):
+    [line] = [l for l in lines_of(folder) if l["step"] == acceptance.STEP]
+    return line
+
+
+def outcome_of(folder):
+    return json.loads((folder / "manifest.json").read_text(
+        encoding="utf-8"))["outcome"]
+
+
+def test_the_shipped_flow_counts_its_items_after_the_last_step(
+        tmp_path, monkeypatch):
+    asked, sent, code, folder, _ = run_shipped(
+        tmp_path, monkeypatch, item("mul(2, 3) returns 6"))
+    assert code == stops.EXIT_OK
+    assert asked[-2:] == [acceptance.STEP, tl.RETRO]
+    prompt = sent[asked.index(acceptance.STEP)]
+    assert "mul(a, b) returns a times b" in prompt
+    assert "- mul of two strings raises TypeError" in prompt
+    assert tl.WORKER.strip() not in prompt
+    assert "behaviour: mul(2, 3) is 6" not in prompt
+    line = own_line(folder)
+    assert line["outcome"] == "ok"
+    assert "1 of 2 requested items met" in json.dumps(line)
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert front.LOST_SEEN in head
+    assert "acceptance: 1 of 2 requested items met" in head
+
+
+@pytest.mark.parametrize("said, raises, why", [
+    ("", False, "nothing came out of " + acceptance.STEP),
+    ("no item here", False, "0 of 2 requested items met"),
+    (item("mul(2, 3) returns 6"), True, "the provider went away"),
+], ids=["empty answer", "no item claimed", "failed call"])
+def test_an_empty_or_failed_answer_leaves_the_outcome_and_exit(
+        tmp_path, monkeypatch, said, raises, why):
+    asked, _, code, folder, _ = run_shipped(tmp_path, monkeypatch, said,
+                                            raises)
+    assert code == stops.EXIT_OK
+    assert outcome_of(folder) == stops.DONE
+    assert asked[-1] == tl.RETRO
+    line = own_line(folder)
+    assert why in json.dumps(line), line
+
+
+def test_a_run_that_parks_makes_no_acceptance_call(tmp_path, monkeypatch):
+    answers = {"planner.md": [tl.PLAN, "ESCALATE: the operator's call" + NL],
+               "tester.md": [tl.NEEDS],
+               acceptance.STEP: [item("mul(2, 3) returns 6")]}
+    writes = {"tester.md": [("", "")]}
+    asked, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch,
+                                          "build-feature", answers, writes)
+    assert code == stops.EXIT_STOP
+    assert acceptance.STEP not in asked

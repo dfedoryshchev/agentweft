@@ -1,0 +1,351 @@
+"""`acceptance: true` on a flow: one call the runner makes itself after the
+last step of a run that got through, never a step of the route. its model is
+handed the request and the spec as the run found them (the flow's own
+`acceptance.md`), nothing a step wrote or ran, and writes, for each item the
+request asks for, the item's own words and one check under it:
+
+    ITEM: "<the request's words, word for word>"
+    ```python
+    <one test file>
+    ```
+
+the runner counts the items, never a model: every ITEM whose quote it finds
+in the request, plus every numbered or bulleted line of the request no ITEM
+quotes, said as not claimed. it then runs each check with the flow's test
+command (its red-test gate's) in two checkouts no step ever saw: the start
+commit, where the check has to fail, and the place as it is now, where it has
+to pass. exit 1 is a failure and exit 0 a pass; exit 2, a check that did not
+collect, is red only on the start commit, where a check of a name the request
+adds cannot import it; any other code is a check that could not run. an item
+is met only by a check red there and green here, and the line says n of m,
+arithmetic.
+
+it is observed, as the retro is apart: its own line in steps.jsonl carries the
+count, and a run with an item not met says on its head only what it would
+have ended as; the outcome and the exit code are never changed for it. a
+count that could not be made (no start commit, no test command, the call cap
+reached, a failed call, an empty answer, no item counted, an error) is said
+on that line alone as not run, never as met, and never stops the run.
+"""
+import re
+import subprocess
+import time
+from pathlib import Path
+
+from agentweft.guardrails.gates.base import Result, fresh_python
+
+from . import ruling
+
+KEY = "acceptance"
+ROLE = KEY
+STEP = KEY + ".md"
+# it is handed the request and the spec in its prompt and reads nothing else
+GRANT = []
+GATE = "acceptance"
+NOT_RUN = "did not run: "
+ITEM = re.compile(r"""^[\s*_`>-]*ITEM\s*:\s*"(.*)"\s*$""")
+FENCE = re.compile(r"^\s*```")
+LISTED = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(\S.*?)\s*$")
+FILE = "test_acceptance_item_{}.py"
+DONE_IN_PART = "would end the run done in part: "
+COLLECT = "red, did not collect (exit 2)"
+REQUEST_HEAD = "the request, as the run was given it:"
+
+
+def on(fm):
+    """whether the flow asks for the acceptance checks."""
+    return (fm or {}).get(KEY) is True
+
+
+def claims(page):
+    """-> [(the quote, the check's text or None)] of each ITEM line of
+    `page`, the check the fenced block right under it."""
+    lines = (page or "").split("\n")
+    out = []
+    for i, line in enumerate(lines):
+        m = ITEM.match(line)
+        if not m:
+            continue
+        rest = lines[i + 1:]
+        body = None
+        while rest and not rest[0].strip():
+            rest.pop(0)
+        if rest and FENCE.match(rest[0]):
+            end = next((k for k, l in enumerate(rest[1:], 1)
+                        if FENCE.match(l)), None)
+            if end is not None:
+                body = "\n".join(rest[1:end]) + "\n"
+        out.append((m.group(1).strip(), body if body and body.strip()
+                    else None))
+    return out
+
+
+def listed(request):
+    """-> the numbered or bulleted lines of the request, as written."""
+    return [m.group(1) for m in (LISTED.match(l) for l in
+                                 (request or "").split("\n")) if m]
+
+
+def count(page, request):
+    """-> (the items claimed: [(the quote, the check)], the request's listed
+    lines no claimed item quotes, the ITEM lines refused with why)."""
+    flat = ruling.flat(request)
+    taken, refused = [], []
+    for quote, body in claims(page):
+        said = ruling.flat(quote)
+        if ruling.quote_words(said) < ruling.QUOTE_WORDS:
+            refused.append((quote, "fewer than " + str(ruling.QUOTE_WORDS)
+                            + " words"))
+        elif said not in flat:
+            refused.append((quote, "not in the request"))
+        elif body is None:
+            refused.append((quote, "no check under it"))
+        elif said in [ruling.flat(q) for q, _ in taken]:
+            refused.append((quote, "claimed twice"))
+        else:
+            taken.append((quote, body))
+    quotes = [ruling.flat(q) for q, _ in taken]
+    left = [l for l in listed(request)
+            if not any(q in ruling.flat(l) or ruling.flat(l) in q
+                       for q in quotes)]
+    return taken, left, refused
+
+
+def command(fm):
+    """-> the flow's command for one test, its first red-test gate's, or
+    None."""
+    for step in getattr(fm, "steps", None) or ():
+        for g in step.get("gates") or ():
+            cmd = g.get("command")
+            if g.get("gate") == "red-test" and isinstance(cmd, list) \
+                    and "{test}" in cmd:
+                return [str(a) for a in cmd]
+    return None
+
+
+def unready(run, fm):
+    """-> why no check could be run in this run, so no call is made for
+    them, or ""."""
+    start = getattr(run, "start", None)
+    if start is None or not getattr(start, "start", None) \
+            or getattr(start, "why", None):
+        return "the run kept no start commit to run the checks on"
+    if command(fm) is None:
+        return "the flow has no red-test command to run a check with"
+    return ""
+
+
+def outcome(cmd, name, where, timeout):
+    """-> red, green or `could not run (exit <n>)` for the check `name` run
+    in `where`, in the environment every gate runs a model's tests in
+    (`fresh_python`): no provider credential reaches it."""
+    argv = [name if a == "{test}" else a for a in cmd]
+    try:
+        with fresh_python() as env:
+            r = subprocess.run(argv, cwd=str(where), capture_output=True,
+                               timeout=timeout, env=env,
+                               creationflags=getattr(subprocess,
+                                                     "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return "could not run (timed out)"
+    except OSError as e:
+        return "could not run (" + type(e).__name__ + ")"
+    if r.returncode == 1:
+        return "red"
+    if r.returncode == 2:
+        # on the start commit a check that imports the name the request adds
+        # cannot collect; it counts only beside a pass on the place now
+        return COLLECT
+    if r.returncode == 0:
+        return "green"
+    return "could not run (exit " + str(r.returncode) + ")"
+
+
+def names(taken, where):
+    """-> a free file name in `where` for each check, in order."""
+    out, k = [], 0
+    for _ in taken:
+        k += 1
+        while (Path(where) / FILE.format(k)).exists():
+            k += 1
+        out.append(FILE.format(k))
+    return out
+
+
+def lay_now(place, there):
+    """write into the checkout's place `there` every file of `place` as it
+    is now that git does not ignore, and remove what the run deleted."""
+    from agentweft.guardrails import worktree
+
+    listed_now = worktree._git(place, "ls-files", "-z", "-co",
+                               "--exclude-standard")
+    for rel in filter(None, listed_now.split("\0")):
+        src = Path(place) / rel
+        if src.is_file():
+            target = Path(there) / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(src.read_bytes())
+    gone = worktree._git(place, "ls-files", "-z", "-d")
+    for rel in filter(None, gone.split("\0")):
+        target = Path(there) / rel
+        if target.is_file():
+            target.unlink()
+
+
+def side(start, cmd, taken, now, timeout):
+    """-> [the outcome of each check] in a checkout of the start commit, with
+    the place's start state, or, with `now`, the place as it is now."""
+    from agentweft.guardrails import worktree
+
+    with worktree.temporary(start.root, start.start) as tree:
+        start.lay_out(tree, [])
+        there = start.place_in(tree)
+        if now:
+            lay_now(start.place, there)
+        files = names(taken, there)
+        for f, (_, body) in zip(files, taken):
+            (there / f).write_text(body, encoding="utf-8")
+        said = [outcome(cmd, f, there, timeout) for f in files]
+    return ["could not run (exit 2)" if now and s == COLLECT else s
+            for s in said]
+
+
+def check(run, fm, page, timeout=120):
+    """-> the acceptance Result of the answer `page`: n of m met, or not
+    run with why."""
+    request = getattr(run, "task_text", None) or ""
+    taken, left, refused = count(page, request)
+    total = len(taken) + len(left)
+    if not total:
+        return not_run("no requested item counted: no ITEM quoted the request"
+                       " with a check, and it has no numbered or bulleted"
+                       " line")
+    why = unready(run, fm)
+    if why:
+        return not_run(why)
+    cmd, start = command(fm), run.start
+    try:
+        before = side(start, cmd, taken, False, timeout) if taken else []
+        after_ = side(start, cmd, taken, True, timeout) if taken else []
+    except Exception as e:
+        return not_run(type(e).__name__ + ": " + str(e).split("\n")[0])
+    met, missed = [], []
+    for (quote, _), b, a in zip(taken, before, after_):
+        if b in ("red", COLLECT) and a == "green":
+            met.append(quote)
+        else:
+            missed.append('"' + quote + '" (start ' + b + ", now " + a + ")")
+    said = (str(len(met)) + " of " + str(total) + " requested items met by a"
+            " check red on the start commit and green now")
+    parts = [said]
+    if met:
+        parts.append("met: " + "; ".join('"' + q + '"' for q in met))
+    if missed:
+        parts.append("not met: " + "; ".join(missed))
+    if left:
+        parts.append("not claimed: " + "; ".join(left))
+    if refused:
+        parts.append("ITEM lines not taken: " + "; ".join(
+            '"' + q + '" (' + why + ")" for q, why in refused))
+    out = Result(GATE, True, ". ".join(parts))
+    if len(met) < total:
+        out.would = [GATE + ": " + DONE_IN_PART + str(len(met)) + " of "
+                     + str(total) + " requested items met"]
+    return out
+
+
+def not_run(why):
+    return Result(GATE, True, NOT_RUN + why, skipped=True,
+                  issue="checks not counted: " + why)
+
+
+def prompt(run):
+    """-> what the call is sent: the flow's own words with the spec as the
+    run found it, then the request. nothing a step wrote, no brief."""
+    from . import prompts
+
+    text = prompts.flow_path(run.flow, STEP).read_text(encoding="utf-8")
+    text = prompts.fill(text, prompts.spec_of(text, run.start))
+    return (text.rstrip("\n") + "\n\n" + REQUEST_HEAD + "\n\n"
+            + (getattr(run, "task_text", None) or "").rstrip("\n") + "\n")
+
+
+def ask(run, text, used):
+    return run.ask(text, STEP, used)
+
+
+def after(run, trail, fm):
+    """make the call and count, after the last step of a run that got
+    through; -> the Result, written on its own line of `trail` when there is
+    one. nothing it does or raises reaches the run's outcome."""
+    try:
+        return asked(run, trail, fm)
+    except (Exception, KeyboardInterrupt) as e:
+        print("acceptance checks failed, the run's outcome stands: "
+              + type(e).__name__ + ": " + str(e))
+        return None
+
+
+def asked(run, trail, fm):
+    from agentweft.guardrails.budget import REACHED
+    from agentweft.providers import connectors
+
+    from . import trace
+    from .engine import Answer
+    from .errors import Fatal, Outage
+
+    used = run.by_step.get(STEP, run.provider)
+    tried = trace.Attempt()
+    said, why, failed, called = "", unready(run, fm), False, False
+    if not why:
+        waits = run.budget.ahead()
+        if waits and waits[0] == REACHED:
+            why = "the call cap leaves no call for it: " + waits[1]
+    if not why:
+        text = prompt(run)
+        used.at(STEP, None)
+        if hasattr(run, "read_auth"):
+            run.read_auth(used)
+        tried.effort = run.effort_for(STEP, used)
+        used.going = tried.effort["base"] and tried.effort["asked"]
+        print("started " + STEP)
+        called = True
+        try:
+            answer = tried.answered(ask(run, text, used))
+            said = answer[0]
+            if not answer[1]:
+                run.charge(text, answer, connectors.label(used),
+                           used.asks_for())
+        except (Outage, Fatal) as e:
+            run.charge(text, tried.answered(Answer("", False, e.replies,
+                                                   e.retries)),
+                       connectors.label(used), used.asks_for())
+            why, failed = type(e).__name__ + ": " + str(e), True
+        except Exception as e:
+            why, failed = type(e).__name__ + ": " + str(e), True
+        if not said and not why:
+            why, failed = "nothing came out of " + STEP, True
+    began = time.monotonic()
+    found = not_run(why) if why else check(run, fm, said)
+    found.seconds, found.began = time.monotonic() - began, began
+    print("  " + repr(found))
+    if trail is not None:
+        entry = trail.open(STEP, [tried] if called else [], used, None,
+                           output=said or None, calls=None if called else 0)
+        entry.gates = [found]
+        trail.close(entry, "failed" if failed else "ok", why=why or None,
+                    planned=False)
+    return found
+
+
+def observed(found):
+    """-> the head's observed lines for the Result `found`: an item not met
+    as what the run would have ended as. a count not made is on the call's
+    own line only."""
+    from . import front
+
+    if found is None or found.skipped:
+        return []
+    if found.would:
+        return [front.Observed(GATE + ": " + found.detail, front.LOST_SEEN)]
+    return []

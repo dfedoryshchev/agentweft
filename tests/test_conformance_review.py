@@ -18,6 +18,7 @@ from test_wrong_test import AFTER, OK, PLAN, RIGHT, TESTER, NL, run_it
 
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 RETRO = "retro.md"
+ACCEPT = "acceptance.md"
 CLAIM = "calc raises ValueError on bad input, never prints"
 WHY = "one error line on stderr, said by the caller"
 WORKER = ("- calc.py: mul(a, b) added" + NL + NL + "HANDOFF" + NL + "DID:" + NL
@@ -78,7 +79,7 @@ def test_the_second_reviewer_is_handed_the_facts_and_the_lens(tmp_path,
     asked, sent, code, _, project = runs_with_a_fact(tmp_path, monkeypatch,
                                                      answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     second = sent[4]
     assert "# reviewer" in second
@@ -99,7 +100,7 @@ def test_a_breach_quoted_sends_the_worker_back_with_it(tmp_path, monkeypatch):
                                                     answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
                      "reviewer-runs.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     again = sent[5]
     assert "# worker" in again

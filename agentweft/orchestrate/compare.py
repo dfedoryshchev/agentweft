@@ -186,6 +186,13 @@ FLOW_ONLY = (
          "after one that had something to look back at. it never changes how "
          "the run ended; a phase has no step after its last, and no record of "
          "its own to read."),
+    Pair("flow.acceptance", "",
+         "after the last step of a run that got through, the runner asks a "
+         "model handed only the request and the spec for one check per "
+         "requested item, counts the items itself and runs each check on the "
+         "start commit and on the end state: n of m met, observed, never a "
+         "stop. a phase's exit names its acceptance lines in words the "
+         "operator reads."),
     Pair("flow.facts_per_run", "",
          "how many new facts one run's retro may have the runner write. a "
          "phase keeps no facts of its own, so it has nothing to cap."),

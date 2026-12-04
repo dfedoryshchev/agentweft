@@ -1,5 +1,6 @@
 name: build-feature
 retro: true
+acceptance: true
 lead: planner
 consults: 2
 steps:

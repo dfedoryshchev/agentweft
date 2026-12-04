@@ -92,12 +92,13 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retries", "workers
          "efforts", "commits", "worktree", "sacrifice", "retro", "brief",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
-         "connectors", "consults", "red_proof", "presets")
+         "connectors", "consults", "red_proof", "presets", "acceptance")
 # `red_proof: own-step` lets a product step that carries its own red-first
 # gate start with no red proof held (`own_steps`)
 RED_PROOF, OWN_STEP = "red_proof", "own-step"
 # the runner's own last step (`runner/retro.py`): its role, skill and file
 RETRO = "retro"
+ACCEPTANCE = "acceptance"
 # `retro: conditional` runs it only after a run that had something to look
 # back at; true runs it after every run, false never
 CONDITIONAL = "conditional"
@@ -715,6 +716,8 @@ def check(raw):
     if "retro" in raw and not isinstance(raw["retro"], bool) \
             and raw["retro"] != CONDITIONAL:
         bad.append("retro should be true, false or " + CONDITIONAL)
+    if ACCEPTANCE in raw and not isinstance(raw[ACCEPTANCE], bool):
+        bad.append("acceptance should be true or false")
     if "lane" in raw and raw["lane"] is not False and raw["lane"] not in LANES:
         bad.append("lane should be one of " + ", ".join(LANES))
     if "conformance" in raw and raw["conformance"] not in CONFORMANCE:
@@ -769,6 +772,10 @@ def check(raw):
         if step["role"] == RETRO or step_id(step) == RETRO + ".md":
             bad.append(at + "retro is the runner's look-back step (`retro:"
                        " true`), so no step is called retro or reads retro.md")
+        if step["role"] == ACCEPTANCE or step_id(step) == ACCEPTANCE + ".md":
+            bad.append(at + "acceptance is the runner's own call after the"
+                       " last step (`acceptance: true`), so no step is called"
+                       " acceptance or reads acceptance.md")
         if not isinstance(step.get("writes_tests", False), bool):
             bad.append(at + "writes_tests should be true or false")
         if not isinstance(step.get("brief", True), bool):

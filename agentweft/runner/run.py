@@ -31,7 +31,8 @@ from .errors import Fatal, Outage, kind_of
 from . import goal, prompts
 from .prompts import load_prompt
 from . import commits
-from . import (consult, fan, levels, manifest, models, retro, ruling, warm)
+from . import (acceptance, consult, fan, levels, manifest, models, retro,
+               ruling, warm)
 from . import settings
 from . import state
 from . import summary
@@ -212,6 +213,8 @@ class Run(object):
     def own_calls(self, fm):
         """-> [(step id, grant)] for every call the runner makes itself."""
         out = [(retro.STEP, retro.GRANT)] if retro.on(fm) else []
+        if acceptance.on(fm):
+            out.append((acceptance.STEP, acceptance.GRANT))
         off = off_lead(fm)
         if consult.cap_of(fm) or off:
             for role in consult.ROLES:

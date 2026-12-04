@@ -699,6 +699,30 @@ block acted on: no fact or ticket is written, the handoff's line
 says they are held, and `retro.md` keeps what it proposed. any other word is
 refused when the flow loads.
 
+    acceptance: true
+
+asks for one acceptance check per requested item (both shipped flows say
+it; a flow that says nothing makes no such call). after the last step of a
+run that got through, before the retro, the runner makes one call of its
+own, never a step of the route: its model is handed the flow's
+`acceptance.md` with the spec as the run found it, and the request, never
+the brief or what a step wrote or ran, and writes `ITEM: "<the request's
+words>"` with a fenced test file under it per item. the runner counts the
+items itself (each ITEM whose quote, three words or more, is in the request,
+plus each numbered or bulleted request line no ITEM quotes, said as not
+claimed), then runs each check with the flow's red-test command in two
+checkouts no step saw: the start commit, where it has to fail (exit 1, or
+exit 2 for a check that cannot import a name the request adds), and the
+place as it is now, where it has to pass (exit 0). an item is met only so,
+and the call's own line in `steps.jsonl` says `<n> of <m> requested items
+met`. it is observed: an item not met is said on the head as what the run
+would have ended as, and the outcome and the exit code are never changed
+for it. a count it could not make (no start commit, no red-test command,
+the call cap reached, a failed call, an empty answer, nothing counted, an
+error) says `did not run: <why>` on that line and never stops the run. a
+run that stops makes no such call. no step may be called `acceptance` or
+read `acceptance.md`.
+
 ## 10. say whether the run looks back
 
 every failed attempt already has a why on its line in `steps.jsonl`, and

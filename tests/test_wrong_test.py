@@ -25,6 +25,7 @@ FLOWS = Path(__file__).resolve().parents[1] / "flows"
 # the shipped flow looks back after every run that ends, once, last; a park
 # for a ruling holds it
 RETRO = "retro.md"
+ACCEPT = "acceptance.md"
 TASK ="calc gets mul(a, b), as TASK.md says"
 SPEC = "# calc" + NL + NL + "mul(a, b) returns a times b" + NL
 BEFORE = "def add(a, b):" + NL + "    return a + b" + NL
@@ -120,7 +121,8 @@ def test_a_wrong_test_the_tester_wrote_goes_back_to_it_and_is_red_again(
     asked, sent, code, folder, project = run_it(tmp_path, monkeypatch,
                                                 answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "tester.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     again = sent[3]
     assert "# tester" in again
@@ -203,7 +205,8 @@ def test_an_invented_spec_quote_fails_the_step_and_never_reaches_the_writer(
     asked, sent, code, folder, _ = run_it(tmp_path, monkeypatch, answers,
                                           writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "worker.md",
-                     "reviewer.md", "reviewer-runs.md", RETRO]
+                     "reviewer.md", "reviewer-runs.md",
+                     ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     gates = (folder / "gates.md").read_text(encoding="utf-8")
     first = gates.split("## worker.md")[1].split("##")[0]
@@ -236,7 +239,8 @@ def test_several_wrong_tests_go_back_to_their_writer_in_one_round(
     asked, sent, code, folder, _ = run_it(tmp_path, monkeypatch, answers,
                                           writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "tester.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     again = sent[3]
     assert "tests/test_mul.py::test_mul" + NL in again
@@ -318,7 +322,8 @@ def test_a_wrapped_spec_quote_goes_back_to_the_writer_citing_its_lines(
     asked, sent, code, folder, _ = run_it(tmp_path, monkeypatch, answers,
                                           writes, spec=WRAPPED)
     assert asked == ["planner.md", "tester.md", "worker.md", "tester.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     assert sent[3].rstrip().endswith('spec: TASK.md:3-4 "' + SENTENCE + '"')
     gates = (folder / "gates.md").read_text(encoding="utf-8")

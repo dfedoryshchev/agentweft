@@ -109,7 +109,7 @@ def test_the_second_form_holds_only_with_its_quote_on_the_code_line(
 def test_a_line_already_broken_for_a_sibling_is_fixed_test_first(
         tmp_path, monkeypatch):
     asked, _, code, folder, _ = run(tmp_path, monkeypatch)
-    assert asked == ALL + [tl.RETRO]
+    assert asked == ALL + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     first = beside_first(folder)
     assert first.startswith("- runner: TASK.md:3 already broken at calc.py:2,"
@@ -288,7 +288,7 @@ def test_a_fix_wherever_the_change_puts_it_is_shown(
         fixed=fixed, tester=tl.TESTER + "SIBLING TEST: " + test + NL,
         tests=with_sibling(body, name, imports))
     assert code == stops.EXIT_OK, question(folder)
-    assert asked == ALL + [tl.RETRO]
+    assert asked == ALL + [tl.ACCEPT, tl.RETRO]
     first = beside_first(folder)
     assert "red on the start commit (assertion), green on the code as the" \
         " run leaves it" in first
@@ -328,7 +328,7 @@ def test_each_mark_is_proved_by_the_sibling_test_named_for_it(tmp_path,
         tester=tl.TESTER + "SIBLING TEST: " + SIBLING_ID + NL
         + "SIBLING TEST: " + SUB_TEST + NL)
     assert code == stops.EXIT_OK, question(folder)
-    assert asked == ALL + [tl.RETRO]
+    assert asked == ALL + [tl.ACCEPT, tl.RETRO]
     gates = (folder / "gates.md").read_text(encoding="utf-8")
     tester = gates.split("## tester.md")[-1].split("## ")[0]
     assert SIBLING_ID + " red on the start commit (assertion): TASK.md:3" \
@@ -523,7 +523,7 @@ def test_a_resume_after_the_end_park_carries_on_with_no_proof_run_again(
         "run.py", "build-feature", "--force", "--flows", str(tl.FLOWS),
         "--resume", folder.name, "--answer", "the add line is fine as it is"])
     assert engine.main() == stops.EXIT_OK
-    assert asked[len(ALL):] == ["reviewer-runs.md", tl.RETRO]
+    assert asked[len(ALL):] == ["reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     [again] = [p for p in (tmp_path / "runs").iterdir()
                if p.is_dir() and p != folder]
     assert "already-broken" not in [n[1] for n in gate_names(again)]

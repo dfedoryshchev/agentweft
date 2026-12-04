@@ -124,7 +124,8 @@ def test_breaks_the_tests_let_through_go_to_the_tester_once(tmp_path,
     asked, sent, code, folder, project = run_it(tmp_path, monkeypatch,
                                                 answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "tester.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     "acceptance.md", RETRO]
     assert code == stops.EXIT_OK
     again = sent[3]
     assert "SURVIVES: calc.py:7 delete" in again
@@ -155,7 +156,7 @@ def test_a_mutation_run_that_cannot_run_sends_nothing_and_says_so(
     asked, sent, code, folder, project = run_it(tmp_path, monkeypatch,
                                                 answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", "acceptance.md", RETRO]
     gates = (folder / "gates.md").read_text(encoding="utf-8")
     assert ("PASS mutants - did not run: RuntimeError: no python to run the"
             " breaks") in gates

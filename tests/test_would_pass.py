@@ -26,6 +26,7 @@ except ImportError:
 
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 RETRO = "retro.md"
+ACCEPT = "acceptance.md"
 WRONG_WAY = "mul returns a + b, which the one test passes since 2 + 2 is 2 * 2"
 CASE = "mul(2, 5) is 10"
 NAMED = ("VERDICT: ok" + NL + "WOULD PASS: " + WRONG_WAY + NL + "CATCH: "
@@ -80,7 +81,7 @@ def test_a_named_wrong_implementation_goes_to_the_tester_with_its_case(
                                                 answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
                      "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     reviewer = sent[3]
     assert "WOULD PASS:" in reviewer
@@ -289,7 +290,7 @@ def test_a_case_that_already_passes_does_not_send_the_worker_round_again(
     asked, sent, code, folder, _ = run_it(tmp_path, monkeypatch, answers,
                                           writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "tester.md", "reviewer-runs.md", RETRO]
+                     "tester.md", "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     assert WRONG_WAY not in sent[5]
     gates = (folder / "gates.md").read_text(encoding="utf-8")
@@ -399,7 +400,7 @@ def test_a_tester_that_adds_no_case_goes_back_once_and_never_skips_the_worker(
     asked, sent, code, folder, _ = no_case_added(tmp_path, monkeypatch)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
                      "tester.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     assert "added no case" in sent[5]
     assert WRONG_WAY in sent[5]
@@ -416,7 +417,8 @@ def test_a_tester_that_adds_the_case_when_sent_back_for_it_counts(
         tmp_path, monkeypatch):
     asked = no_case_added(tmp_path, monkeypatch, then=MORE)[0]
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "tester.md", "tester.md", "reviewer-runs.md", RETRO]
+                     "tester.md", "tester.md", "reviewer-runs.md", ACCEPT,
+                     RETRO]
 
 
 def test_a_scored_run_whose_tester_adds_no_case_never_skips_the_worker(
@@ -425,7 +427,7 @@ def test_a_scored_run_whose_tester_adds_no_case_never_skips_the_worker(
                                              scored=True)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
                      "tester.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert "added no case" in sent[5]
     assert "added a case" not in sent[6]
     steps = (trail / "steps.jsonl").read_text(encoding="utf-8")
@@ -440,7 +442,7 @@ def test_none_goes_nowhere(tmp_path, monkeypatch):
               "worker.md": [("calc.py", AFTER)]}
     asked, _, code, _, _ = run_it(tmp_path, monkeypatch, answers, writes)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
 
 

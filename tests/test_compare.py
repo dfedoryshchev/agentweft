@@ -154,8 +154,11 @@ def test_the_sides_are_not_the_same_size():
     #
     # `step.mutants` is one more, one way: a phase has no word for a break
     # its tests let through.
+    #
+    # `acceptance` is one more, one way: a phase has no call after its last
+    # step that checks each requested item on the start and the end state.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 57
+    assert len(compare.flow_only()) == 58
     assert len(compare.phase_only()) == 7
 
 

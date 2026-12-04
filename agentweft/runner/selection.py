@@ -1,12 +1,12 @@
 """who serves each step of a run, and what it is asked, resolved once.
 
 before the first call and at $0, every step of the flow and every call the
-runner makes itself (the retro, a lead's consult) is resolved into one entry:
-the connector that serves it and the ones standing by in order, its adapter,
-host and auth kind, the tier, model id and effort it asks, the effort a send
-back raises it to, its rates in the price table and how its cost is known,
-and for the connector, the tier and the effort where each came from. the
-whole table is checked before any of it is used: one refusal lists every
+runner makes itself (the retro, the acceptance checks, a lead's consult) is
+resolved into one entry: the connector that serves it and the ones standing
+by in order, its adapter, host and auth kind, the tier, model id and effort
+it asks, the effort a send back raises it to, its rates in the price table
+and how its cost is known, and for the connector, the tier and the effort
+where each came from. the whole table is checked before any of it is used: one refusal lists every
 entry that fails.
 
 what is asked, highest first: the run's flags, the step's key, the flow's
@@ -79,11 +79,13 @@ def digest_of_file():
 def calls(fm):
     """-> [(step id, role)] for every step of the flow and every call the
     runner makes itself in a run of it."""
-    from . import consult, retro
+    from . import acceptance, consult, retro
 
     out = [(step_id(s), s["role"]) for s in fm.steps]
     if retro.on(fm):
         out.append((retro.STEP, RETRO))
+    if acceptance.on(fm):
+        out.append((acceptance.STEP, acceptance.ROLE))
     off = off_lead(fm)
     if consult.cap_of(fm) or off:
         for role in consult.ROLES:

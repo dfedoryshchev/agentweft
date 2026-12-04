@@ -1,5 +1,6 @@
 name: fix-with-test
 retro: true
+acceptance: true
 investigate: off
 lead: none
 steps:

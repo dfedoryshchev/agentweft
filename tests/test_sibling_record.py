@@ -66,7 +66,7 @@ def test_the_end_reads_the_red_first_record_and_runs_no_test(tmp_path,
     asked, _, code, folder, _ = ab.run(tmp_path, monkeypatch)
     assert code == stops.EXIT_OK, ab.question(folder) \
         if (folder / "question.md").exists() else ""
-    assert asked == ab.ALL + [tl.RETRO]
+    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
     said = runner_gates(folder)
     assert "PASS already-broken - " + ab.SIBLING_ID + " red on the start" \
         " commit (assertion), green on the code as the run leaves it:" \
@@ -83,7 +83,7 @@ def test_a_case_added_beside_the_sibling_test_runs_it_again_at_the_end(
         tmp_path, monkeypatch, ab.with_sibling("add(2, 1) == 3"))
     assert code == stops.EXIT_OK
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "tester.md", "reviewer-runs.md", tl.RETRO]
+                     "tester.md", "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     said = runner_gates(folder)
     assert "read off the red-first gate" not in said
     assert "PASS already-broken - " + ab.SIBLING_ID + " red on the start" \

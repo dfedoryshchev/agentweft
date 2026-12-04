@@ -178,7 +178,7 @@ def test_a_shipped_run_whose_plan_counts_over_two_files_fixes_test_first(
         tmp_path, monkeypatch, "build-feature", answers, writes,
         start=[("helper.py", HELPER)])
     assert code == stops.EXIT_OK, ab.question(folder)
-    assert asked == ab.ALL + [tl.RETRO]
+    assert asked == ab.ALL + [tl.ACCEPT, tl.RETRO]
     gates = (folder / "gates.md").read_text(encoding="utf-8")
     tester = gates.split("## tester.md")[-1].split("## ")[0]
     assert ab.SIBLING_ID + " red on the start commit (assertion): TASK.md:3" \

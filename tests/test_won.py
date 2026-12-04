@@ -328,7 +328,8 @@ def test_a_lead_decision_that_held_is_decided_and_the_red_proof_names_who_proved
         ("planner.md", "ok", "none"), ("tester.md", "ok", "proved"),
         ("worker.md", "asked", "none"), ("planner.md", "decided", "decided"),
         ("worker.md", "ok", "delivered"), ("reviewer.md", "ok", "none"),
-        ("reviewer-runs.md", "ok", "none"), ("retro.md", "ok", "none")]
+        ("reviewer-runs.md", "ok", "none"),
+        ("acceptance.md", "failed", "none"), ("retro.md", "ok", "none")]
 
 
 def test_a_decided_the_runner_did_not_hold_is_neither_decided_nor_escalated(
@@ -390,7 +391,7 @@ def test_the_shipped_fix_flows_patcher_delivered_and_its_worker_proved(
     assert [(l["step"], l["outcome"], l["won"])
             for l in lines_of(folder)] == [
         ("worker.md", "ok", "proved"), ("patcher.md", "ok", "delivered"),
-        ("retro.md", "ok", "none")]
+        ("acceptance.md", "ok", "none"), ("retro.md", "ok", "none")]
 
 
 def test_an_old_line_of_one_kind_is_not_called_mixed():

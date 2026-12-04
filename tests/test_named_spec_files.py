@@ -128,7 +128,7 @@ def test_an_override_on_a_request_that_names_the_files_covers_their_lines(
     assert end(tmp_path).cause != "conflict", \
         "the run stopped again on a line of a file the request names"
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", "acceptance.md", RETRO]
     assert code == stops.EXIT_OK
     told = " ".join(sent[0].split())
     assert "every line of docs/api.md and rules/api-shape.md" in told

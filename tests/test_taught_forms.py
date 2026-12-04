@@ -466,7 +466,7 @@ def test_the_shipped_flow_decides_a_taught_form_and_builds(
     assert code == stops.EXIT_OK, (folder / "question.md").read_text(
         encoding="utf-8")
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", tl.RETRO]
+                     "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
 
 
 def test_the_shipped_flow_parks_on_a_split_outside_the_block(tmp_path,

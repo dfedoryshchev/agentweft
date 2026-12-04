@@ -128,7 +128,7 @@ def test_a_line_restating_the_ruled_rename_changes_by_it_under_the_ruling(
     asked, _, code = two_legs(tmp_path, monkeypatch)
     assert end(tmp_path).cause != stops.PARKED
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", "acceptance.md", RETRO]
     assert code == stops.EXIT_OK
     handoff = (folders(tmp_path)[-1] / "handoff.md").read_text(
         encoding="utf-8")

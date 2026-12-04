@@ -97,7 +97,8 @@ def test_a_two_question_answer_gets_two_rulings_and_the_step_both(
     asked, sent, code, folder, project = tl.build(
         tmp_path, monkeypatch, [BOTH], worker_says=(TWO, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md", tl.ACCEPT,
+                     tl.RETRO]
     assert code == stops.EXIT_OK
     to_lead = sent[3]
     assert "NEEDS: 1. " + FIRST in to_lead
@@ -126,7 +127,7 @@ def test_a_lead_that_leaves_one_undecided_is_asked_once_more(tmp_path,
         worker_says=(TWO, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
                      "planner.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", tl.RETRO]
+                     "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     assert "not decided: 2" in sent[4]
     assert len(decisions.read(project)) == 2

@@ -71,7 +71,7 @@ def test_one_stop_cites_both_lines_and_one_override_covers_each(
     assert end(tmp_path).cause != "conflict", \
         "the run stopped again on the second line the request contradicts"
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", RETRO]
+                     "reviewer-runs.md", "acceptance.md", RETRO]
     assert code == stops.EXIT_OK
     [ruled] = decisions.read(tmp_path / "project")
     assert "this authorises changing docs/api.md:3, docs/api.md:4, and" \

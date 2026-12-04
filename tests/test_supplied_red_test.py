@@ -97,7 +97,7 @@ def test_a_supplied_test_and_a_patch_that_adds_no_test_finish(
         tmp_path, monkeypatch):
     sent = {}
     code, asked, red_first = run_it(tmp_path, monkeypatch, sent=sent)
-    assert asked == ["worker.md", "patcher.md", RETRO]
+    assert asked == ["worker.md", "patcher.md", "acceptance.md", RETRO]
     assert code == stops.EXIT_OK
     assert red_first[-1]["ok"]
     assert "is the proof of this fix" in sent["patcher.md"]
@@ -109,7 +109,8 @@ def test_a_supplied_test_carries_a_patch_whose_new_tests_all_pass_before_it(
         tmp_path, monkeypatch):
     code, asked, red_first = run_it(tmp_path, monkeypatch,
                                     {"tests/test_more.py": PIN})
-    assert asked == ["worker.md", "patcher.md", RETRO], red_first
+    assert asked == ["worker.md", "patcher.md", "acceptance.md", RETRO], \
+        red_first
     assert code == stops.EXIT_OK
     gate = red_first[-1]
     assert gate["ok"]

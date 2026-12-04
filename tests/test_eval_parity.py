@@ -84,7 +84,8 @@ def test_an_eval_sends_a_named_wrong_implementation_where_a_run_does(
               "worker.md": [("calc.py", wp.AFTER)]}
     live, scored = shipped_both(tmp_path, monkeypatch, answers, writes)
     assert live == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                    "tester.md", "reviewer-runs.md", "retro.md"]
+                    "tester.md", "reviewer-runs.md", "acceptance.md",
+                    "retro.md"]
     assert scored == live
 
 

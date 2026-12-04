@@ -39,7 +39,8 @@ def test_a_finding_the_lead_calls_a_stale_spec_line_is_a_question_on_the_head(
     asked, sent, code, folder, _ = fr.found_by_the_worker(
         tmp_path, monkeypatch, [STALE])
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
-                     "reviewer.md", "reviewer-runs.md", fr.tl.RETRO]
+                     "reviewer.md", "reviewer-runs.md", fr.tl.ACCEPT,
+                     fr.tl.RETRO]
     assert code == stops.EXIT_OK
     assert "STALE <n>:" in sent[3]
     head = head_of(folder)

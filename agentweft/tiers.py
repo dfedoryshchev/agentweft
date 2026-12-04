@@ -177,6 +177,8 @@ def roles_of(flows):
             roles.append(lead)
         if fm.get("retro", True) is not False:
             roles.append(spec.RETRO)
+        if fm.get(spec.ACCEPTANCE) is True:
+            roles.append(spec.ACCEPTANCE)
         out[d.name] = roles
     return out
 

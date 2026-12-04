@@ -10,8 +10,8 @@ from .config import config, steps
 from .handoff import EMPTY
 from .errors import Outage
 from .prompts import flow_path
-from . import (investigate, mutation, retro, router, ruling, selection,
-               stops, summary, trace, upkeep, wouldpass, wrongtest)
+from . import (acceptance, investigate, mutation, retro, router, ruling,
+               selection, stops, summary, trace, upkeep, wouldpass, wrongtest)
 from .asking import lead_pass, rides, to_lead, worked_then_asked
 from .fanout import run_fanout
 from .gating import (LEFT_OUT, SIZED, and_forged, boundary_note, check_step,
@@ -95,6 +95,8 @@ def scored(flow, fm, provider, task, trail, workdir):
         return entry
 
     said = steps_of(flow, fm, run, route, trail, kept, state, note)
+    if not ended.get("cause") and acceptance.on(fm):
+        acceptance.after(run, kept, fm)
     if kept is not None and retro.on(fm):
         stopped = dict(ended) if ended.get("cause") else None
         stopped_why(Path(trail), stopped)

@@ -220,7 +220,7 @@ def test_a_workers_finding_on_a_spec_line_is_marked_by_the_lead_and_fixed(
                                                        [LEAD_MARKS])
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
                      "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", tl.RETRO]
+                     "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     brief = sent[3]
     assert "TASK.md:3" in brief and "mul(a, b) returns a times b" in brief
@@ -280,7 +280,7 @@ def test_a_finding_citing_no_spec_line_costs_no_lead_call(tmp_path,
     asked, _, code, _, _ = found_by_the_worker(tmp_path, monkeypatch, [],
                                                item=item)
     assert asked == ["planner.md", "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", tl.RETRO]
+                     "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
 
 
@@ -290,7 +290,8 @@ def test_a_finding_the_lead_decides_is_recorded_and_the_run_goes_on(
     asked, _, code, folder, project = found_by_the_worker(
         tmp_path, monkeypatch, [decided])
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
-                     "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "reviewer.md", "reviewer-runs.md",
+                     tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     assert "planner.md decided for worker.md: leave add as it is" in (
         project / "decisions.md").read_text(encoding="utf-8")
@@ -326,7 +327,7 @@ def test_a_finding_the_lead_escalates_parks(tmp_path, monkeypatch):
 
 
 AFTER_FINDING = ["planner.md", "tester.md", "worker.md", "planner.md",
-                 "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                 "reviewer.md", "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
 
 
 def not_done(folder):
@@ -367,7 +368,7 @@ def test_a_lead_mark_quoting_the_line_as_the_run_leaves_it_holds(
     assert code == stops.EXIT_OK, ab.question(folder)
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
                      "tester.md", "worker.md", "reviewer.md",
-                     "reviewer-runs.md", tl.RETRO]
+                     "reviewer-runs.md", tl.ACCEPT, tl.RETRO]
     names = ab.gate_names(folder)
     assert ("tester.md", "sibling-red") in names
     assert ("runner", "already-broken") in names

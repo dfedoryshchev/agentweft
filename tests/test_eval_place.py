@@ -25,7 +25,7 @@ REPLIES = {
                     "writes": {"calc.py": FIXED}}]}
 PATH = ["worker.md ok -> patcher.md  PASS red-test",
         "patcher.md ok  PASS red-test  PASS red-first  PASS command",
-        "retro.md ok"]
+        "acceptance.md ok", "retro.md ok"]
 
 
 @pytest.fixture
@@ -92,7 +92,8 @@ def test_a_recording_keeps_the_writes_and_replays_them(case_dir, monkeypatch):
     blob = json.loads((case_dir / recording.FILE).read_text(encoding="utf-8"))
     wrote = {c["step"]: c.get("writes") for c in blob["calls"]}
     assert wrote == {"worker.md": {"test_calc.py": TEST},
-                     "patcher.md": {"calc.py": FIXED}, "retro.md": None}
+                     "patcher.md": {"calc.py": FIXED}, "acceptance.md": None,
+                     "retro.md": None}
     assert (case_dir / "place" / "calc.py").read_text(
         encoding="utf-8") == BUGGY
 
@@ -103,8 +104,9 @@ def test_a_recording_keeps_the_writes_and_replays_them(case_dir, monkeypatch):
     assert case["recording"] is not None
     assert out[2] == ""
     assert [took["step"] for took in out.steps] == ["worker.md", "patcher.md",
+                                                    "acceptance.md",
                                                     "retro.md"]
-    assert [g["ok"] for took in out.steps for g in took["gates"]] == [True] * 4
+    assert [g["ok"] for took in out.steps for g in took["gates"]] == [True] * 5
 
 
 def test_the_fake_answers_each_step_from_its_own_list(tmp_path):

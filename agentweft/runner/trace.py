@@ -715,8 +715,11 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
     at least one was an executing gate that passed, and it found nothing;
     said-checked, its only checks were the `said` VERIFIED lines of its own
     handoff its transcript backed, so nothing but its own word checked it.
-    none is a pass the record shows no effect of.
+    none is a pass the record shows no effect of. the runner's acceptance
+    call reads its count: every requested item met is held, one not met is
+    found; a count not made is none, its why on the line.
     """
+    from . import acceptance
     from .investigate import STEP
     from .stops import (CONFLICT, DECLINED, NO_CHANGE, NONE_AGAIN, OFF_TASK,
                         PARKED, REFUSED)
@@ -738,6 +741,10 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
         return "none"
     if cause in (CONFLICT, REFUSED, DECLINED, PARKED, NO_CHANGE, NONE_AGAIN):
         return "delivered" if changed else "stopped"
+    counted = [g for g in gates or () if g.get("gate") == acceptance.GATE
+               and not g.get("skipped")]
+    if outcome == "ok" and counted:
+        return "found" if counted[-1].get("would") else "held"
     if decided:
         return "decided"
     if outcome == "asked" and changed:

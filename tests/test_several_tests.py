@@ -188,7 +188,8 @@ def test_the_shipped_fix_flow_takes_two_red_tests_in_two_files(tmp_path,
         "FAILS: assert -1 == 3; assert 2 == -2" + NL + "TEST: " + TWO + NL,
         "TEST: " + TWO + NL + "both fixed")
     written = (folder / "gates.md").read_text(encoding="utf-8")
-    assert asked == ["worker.md", "patcher.md", RETRO], written
+    assert asked == ["worker.md", "patcher.md", "acceptance.md", RETRO], \
+        written
     worker = written.split("## patcher.md")[0]
     assert "PASS red-test - red, exit 1, each of the 2 tests named run" \
         " alone" in worker

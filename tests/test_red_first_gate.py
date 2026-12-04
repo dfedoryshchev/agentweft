@@ -717,7 +717,8 @@ def test_a_resumed_run_replays_from_the_snapshot_it_started_with(
     monkeypatch.setattr(sys, "argv", ["run.py", "fix-with-test", "--force",
                                       "--resume", first.name])
     engine.main()
-    assert goes == ["worker.md", "patcher.md", RETRO, "patcher.md", RETRO]
+    assert goes == ["worker.md", "patcher.md", RETRO, "patcher.md",
+                    "acceptance.md", RETRO]
     second = [p for p in state.RUNS.iterdir() if p.is_dir() and p != first][0]
     handoff = (second / "handoff.md").read_text(encoding="utf-8")
     assert "red first: shown on patcher.md" in handoff

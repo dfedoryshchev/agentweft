@@ -36,6 +36,7 @@ PART = "done in part"
 EXIT_PART = 3
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 RETRO = "retro.md"
+ACCEPT = "acceptance.md"
 START_TEST = "def test_start():" + NL + "    assert True" + NL
 ADD_BROKEN = "def add(a, b):" + NL + "    return a - b" + NL
 ADD_FIXED = "def add(a, b):" + NL + "    return sum((a, b))" + NL
@@ -308,7 +309,7 @@ def test_a_red_test_dropped_after_a_refusal_is_observed_and_the_run_ends_done(
         tmp_path, monkeypatch):
     asked, code, head, journal = run_shipped(tmp_path, monkeypatch, PROSE,
                                              ONE, PATCHED)
-    assert asked == ["worker.md", "worker.md", "patcher.md", RETRO]
+    assert asked == ["worker.md", "worker.md", "patcher.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
     assert LEFT not in head
@@ -390,7 +391,7 @@ def test_a_first_go_replaced_under_another_name_leaves_a_delivering_run_done(
     folder = next(p for p in (tmp_path / "runs").iterdir()
                   if (p / "steps.jsonl").exists())
     head = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)
-    assert asked == ["worker.md", "worker.md", "patcher.md", RETRO]
+    assert asked == ["worker.md", "worker.md", "patcher.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK, head[:12]
     assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
     assert LEFT not in head
@@ -425,7 +426,7 @@ def test_a_step_that_says_it_left_requested_work_ends_the_run_done_in_part(
 def test_a_run_that_left_nothing_undone_ends_done(tmp_path, monkeypatch):
     asked, code, head, journal = run_shipped(tmp_path, monkeypatch, ONE, ONE,
                                              PATCHED)
-    assert asked == ["worker.md", "patcher.md", RETRO]
+    assert asked == ["worker.md", "patcher.md", ACCEPT, RETRO]
     assert code == stops.EXIT_OK
     assert LEFT not in head
     assert "  ok  " in journal

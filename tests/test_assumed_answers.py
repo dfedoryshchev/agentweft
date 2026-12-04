@@ -51,7 +51,8 @@ def test_a_needs_on_a_line_an_assumed_item_cites_is_told_the_item(
     asked, sent, code, folder, project = build(
         tmp_path, monkeypatch, [], (tl.NEEDS, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "worker.md",
-                     "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "reviewer.md", "reviewer-runs.md",
+                     tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     again = sent[3]
     assert CHOICE in again
@@ -70,7 +71,8 @@ def test_a_needs_on_a_line_no_assumed_item_cites_still_asks_the_lead(
     asked, _, code, _, project = build(
         tmp_path, monkeypatch, [tl.DECIDED], (ELSEWHERE, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     [said] = decisions.read(project)
     assert said.decided.startswith("planner.md decided for worker.md")
@@ -83,7 +85,8 @@ def test_of_two_needs_the_one_an_item_answers_is_told_and_the_other_asked(
                                 + "why: TASK.md:3 names a and b" + NL],
         (TWO, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "planner.md",
-                     "worker.md", "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "worker.md", "reviewer.md", "reviewer-runs.md",
+                     tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     to_lead = sent[3]
     assert "NEEDS: should mul accept strings?" in to_lead
@@ -179,7 +182,8 @@ def test_a_needs_citing_the_spec_line_and_a_code_line_is_answered(
     asked, _, code, folder, _ = build(
         tmp_path, monkeypatch, [], (beside, tl.WORKER))
     assert asked == ["planner.md", "tester.md", "worker.md", "worker.md",
-                     "reviewer.md", "reviewer-runs.md", tl.RETRO]
+                     "reviewer.md", "reviewer-runs.md",
+                     tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
     assert [w["by"] for w in written(folder)] == ["assumed"]
 
