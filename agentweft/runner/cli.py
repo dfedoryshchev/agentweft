@@ -143,6 +143,7 @@ def cmd_help():
                        [--max-calls <n>] [--max-tokens <n>]
                        [--on-stop keep|revert-tests] [--keep-warm]
                        [--target <branch>]
+                       [--output-format text|json|stream-json]
   python run.py list              what flows there are
   python run.py show <flow> [--resolved [flags]]   what one promises; with
                                   --resolved, who serves each call and what
@@ -546,10 +547,17 @@ def command(name):
 
 def entrypoint():
     """what `agentweft` on the path calls."""
+    from . import output
     from .engine import main as _main
 
+    fmt, wrong = output.format_of(sys.argv)
+    if wrong:
+        print(wrong)
+        return 1
     if len(sys.argv) > 1 and sys.argv[1] in COMMANDS:
         return command(sys.argv[1])
+    if fmt != "text":
+        return output.run(fmt, _main)
     return _main()
 
 

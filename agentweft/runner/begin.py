@@ -1,5 +1,6 @@
 """a run's setup from its command line: a fresh run, or one carried on."""
 import datetime
+import os
 import sys
 import time
 from pathlib import Path
@@ -129,10 +130,18 @@ def caps_given(argv):
     return out
 
 
+RUN_ID = "AGENTWEFT_RUN_ID"
+
+
 def new_run_id(flow, started):
     """-> <flow>-<day>-<time>, with -2, -3 on it when a run of the same flow
     started in the same second: a resume is quick, and the two would have
-    shared a folder."""
+    shared a folder. a face that starts a leg picks the id first and names
+    it in RUN_ID, taken while no manifest is under it."""
+    given = os.environ.get(RUN_ID) or ""
+    if given.startswith(flow + "-") and Path(given).name == given \
+            and not (state.RUNS / given / manifest.FILE).exists():
+        return given
     base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
     run_id, n = base, 1
     while (state.RUNS / run_id).exists():

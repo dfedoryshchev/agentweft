@@ -760,10 +760,17 @@ def test_load_env_is_the_one_writer_of_the_run_s_environment():
             found[path.relative_to(REPO).as_posix()] = hits
     # the eval harness sets and puts back its own inbox for the case it
     # replays, not a run; the conformance check sets and puts back a name of
-    # its own that no child may see, not a run
+    # its own that no child may see, not a run; the JSON face sets and puts
+    # back the id and the events switch of the one leg it runs in its own
+    # process, agentweft's own two names, never a value read from a file
     assert found == {"agentweft/runner/engine.py": 1,
                      "agentweft/evals/harness.py": 3,
-                     "agentweft/conformance/checks.py": 3}
+                     "agentweft/conformance/checks.py": 3,
+                     "agentweft/runner/output.py": 4}
+    said = (REPO / "agentweft" / "runner" / "output.py").read_text(
+        encoding="utf-8")
+    assert set(re.findall(r"os\.environ\[([^\]]+)\]\s*=(?!=)", said)) == {
+        "events.ON", "RUN_ID", "k"}
     engine_text = (REPO / "agentweft" / "runner" / "engine.py").read_text(
         encoding="utf-8")
     body = engine_text.split("def load_env(", 1)[1].split("\ndef ", 1)[0]

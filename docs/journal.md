@@ -138,7 +138,10 @@ work the request named left undone (`done in part`, below), and 130 on an
 interrupt. each is read from the run's state, one of the five MCP task
 states (`runner/taskstate.py`): `working`, `input_required` (a park, a
 conflict, a cap, an off-task stop), `completed`, `failed` (with a reason) and
-`cancelled`.
+`cancelled`. with `--output-format json` or `stream-json` the run prints one
+result object on stdout as it ends (`runner/output.py`), and a run whose
+provider's route failed (`provider outage`, `provider blocked`: try later or
+change the setting) exits 4, not 2.
 
 what it prints is UTF-8 when piped to a file or a program, whatever the
 locale, unless `PYTHONIOENCODING` says otherwise. on a terminal a character
