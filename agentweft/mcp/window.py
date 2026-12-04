@@ -98,26 +98,25 @@ def floor_refused(version):
     return ""
 
 
-def user_settings(environ=None):
-    environ = os.environ if environ is None else environ
-    base = environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
-    return Path(base) / "settings.json"
+def dialog_hooked(data=None):
+    """-> whether an Elicitation hook could answer a run's dialog with no
+    person: one in the operator's user settings (the user source stays on
+    in the window, so it would run there), or any plugin those settings
+    enable, whose hooks the window does not read, so each counts as one
+    (agentweft's own plugin excepted: it has none). a matcher that is not a
+    pattern counts as one. a file that cannot be read holds no hook Claude
+    Code would run either. hooks of managed settings are not seen."""
+    if data is None:
+        from agentweft.providers import cli_provider
 
-
-def dialog_hooked(path=None):
-    """-> whether an Elicitation hook in the operator's user settings could
-    answer a run's dialog with no person: the user source stays on in the
-    window, so such a hook would run there. a file that cannot be read, or a
-    matcher that is not a pattern, counts as one."""
-    path = path or user_settings()
-    if not path.is_file():
-        return False
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return True
-    groups = ((data.get("hooks") or {}) if isinstance(data, dict) else {}) \
-        .get("Elicitation") or []
+        data = cli_provider.user_settings()
+    plugins = data.get("enabledPlugins") if isinstance(data, dict) else None
+    for name, on in (plugins.items() if isinstance(plugins, dict) else ()):
+        if on is not False and not str(name).startswith("agentweft@"):
+            return True
+    hooks = data.get("hooks") if isinstance(data, dict) else None
+    groups = (hooks if isinstance(hooks, dict) else {}).get(
+        "Elicitation") or []
     for group in groups if isinstance(groups, list) else [groups]:
         matcher = group.get("matcher") if isinstance(group, dict) else None
         if not matcher or matcher == "*":
@@ -237,10 +236,10 @@ def chat(argv):
         return 1
     hooked = dialog_hooked()
     if hooked:
-        print("notice: an Elicitation hook in " + str(user_settings())
-              + " could answer this window's dialogs with no person; an"
-              " answer given through a dialog is recorded as"
-              " operator:dialog-hooked")
+        print("notice: an Elicitation hook in the user settings of Claude"
+              " Code, or a plugin they enable, could answer this window's"
+              " dialogs with no person; an answer given through a dialog is"
+              " recorded as operator:dialog-hooked")
     wid = prepare(place, version, model, hooked)
     line = launch_line(cmd, wid, place, folder(wid), model)
     write_json(folder(wid) / "launch.json", {"argv": line, "cwd": str(place)})

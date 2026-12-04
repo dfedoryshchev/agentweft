@@ -33,6 +33,10 @@ def home(tmp_path, monkeypatch):
     cfg = tmp_path / "claude-config"
     cfg.mkdir()
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(cfg))
+    from agentweft.providers import cli_provider
+
+    monkeypatch.setattr(cli_provider, "USER_SETTINGS",
+                        str(cfg / "settings.json"))
     fake = tmp_path / "fake_claude.py"
     fake.write_text(FAKE, encoding="utf-8")
     monkeypatch.setenv("FAKE_LOG", str(tmp_path / "fake.json"))
@@ -160,10 +164,25 @@ def test_a_user_elicitation_hook_on_agentweft_is_marked(home, hooks, hooked):
     assert window.dialog_hooked() is hooked
 
 
-def test_an_unreadable_user_settings_file_counts_as_hooked(home):
+@pytest.mark.parametrize("plugins,hooked", [
+    ({"tools@market": True}, True),
+    ({"tools@market": False}, False),
+    ({"agentweft@market": True}, False),
+    ({"agentweft@market": True, "x@y": True}, True)])
+def test_a_plugin_the_user_settings_enable_counts_as_a_hook(home, plugins,
+                                                             hooked):
+    tmp_path, cfg, place = home
+    (cfg / "settings.json").write_text(json.dumps(
+        {"enabledPlugins": plugins}), encoding="utf-8")
+    assert window.dialog_hooked() is hooked
+
+
+def test_an_unreadable_user_settings_file_holds_no_hook(home):
     tmp_path, cfg, place = home
     (cfg / "settings.json").write_text("{not json", encoding="utf-8")
-    assert window.dialog_hooked() is True
+    assert window.dialog_hooked() is False
+    (cfg / "settings.json").write_text('{"hooks": "x"}', encoding="utf-8")
+    assert window.dialog_hooked() is False
 
 
 def test_the_notice_is_printed_and_recorded(home, capsys):
