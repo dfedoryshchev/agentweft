@@ -130,7 +130,8 @@ def show_resolved(spec):
 def cmd_help():
     print("""usage:
   agentweft init [--yes] [--force]   the choices a first run needs, into .env
-  python run.py <flow> [--force] [--resume [run-id]] [--flows <dir>]
+  python run.py <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
+                       [--flows <dir>]
                        [--workdir <dir>] [--worktree [commit]]
                        [--task "<text>" | --task-file <path>]
                        [--connector <name>] [--connector-for <role>=<name>,...]
@@ -182,7 +183,10 @@ init      asks the connector a flow that names none runs on (written to
           at the step that died; one that waits for the operator carries on at
           the step after it. it keeps the task, the models, the place and what
           the run had spent; a flow edited since then needs --force, and
-          so does a run whose record no longer holds (see verify)
+          so does a run whose record no longer holds (see verify). a run
+          still running in another live process, or running on another
+          host or user, is refused; --force-owner "<why>" carries it on
+          anyway, written to decisions.md with who gave it
 --workdir the directory the run works in, over the flow's own `workdir`.
           a resumed run stays in the one it started in
 --worktree  the run works in a git worktree of its own, made from HEAD (or

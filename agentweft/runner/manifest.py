@@ -87,7 +87,8 @@ def changed(before, now):
     """-> the names whose digest differs between two {name: digest}."""
     before, now = before or {}, now or {}
     return sorted(k for k in set(before) | set(now)
-                  if before.get(k) != now.get(k))
+                  if k not in before or k not in now
+                  or before[k] != now[k])
 
 
 def _git(place, *args):
@@ -123,7 +124,10 @@ def tree(place, own=None):
             skip = [":(exclude,glob)" + rel.as_posix() + "/**"]
         except ValueError:
             pass
-    out = _git(place, "status", "--porcelain", "-z", "--", ".", *skip) or ""
+    # an untracked folder is one line by default, and a folder has no
+    # digest, so a file written inside one already there was never seen
+    out = _git(place, "status", "--porcelain", "-z", "--untracked-files=all",
+               "--", ".", *skip) or ""
     dirty = {}
     fields = iter(out.split("\0"))
     for entry in fields:
@@ -134,6 +138,303 @@ def tree(place, own=None):
             next(fields, None)
         dirty[rel] = of_file(top / rel)
     return {"head": head.strip() if head else None, "dirty": dirty}
+
+
+FORCE_OWNER = "--force-owner"
+LOCK = "resume.lock"
+
+
+def born(pid):
+    """-> when process `pid` started, as the OS keeps it, or None when it
+    cannot be read (no such process, no right to ask)."""
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    if os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.OpenProcess.argtypes = (wintypes.DWORD, wintypes.BOOL,
+                                       wintypes.DWORD)
+        kernel.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (
+            ctypes.POINTER(ctypes.c_ulonglong),) * 4
+        kernel.GetExitCodeProcess.argtypes = (wintypes.HANDLE,
+                                              ctypes.POINTER(wintypes.DWORD))
+        kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        handle = kernel.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return None
+        try:
+            code = wintypes.DWORD()
+            # a process that has exited keeps its handle, and its times,
+            # while anyone still holds one open
+            if not kernel.GetExitCodeProcess(handle, ctypes.byref(code)) \
+                    or code.value != 259:
+                return None
+            times = [ctypes.c_ulonglong() for _ in range(4)]
+            if not kernel.GetProcessTimes(handle, *[ctypes.byref(t)
+                                                    for t in times]):
+                return None
+            return times[0].value
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        stat = Path("/proc/%d/stat" % pid).read_text(encoding="utf-8",
+                                                     errors="replace")
+        return int(stat.rsplit(")", 1)[1].split()[19])
+    except (OSError, ValueError, IndexError):
+        pass
+    try:
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)],
+                           capture_output=True, encoding="utf-8",
+                           errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    said = r.stdout.strip()
+    return said if r.returncode == 0 and said else None
+
+
+def owner():
+    """-> who is driving the run from here: {"host", "user", "pid", "born"}."""
+    import getpass
+    import socket
+
+    try:
+        user = getpass.getuser()
+    except (OSError, KeyError, ImportError):
+        user = None
+    return {"host": socket.gethostname(), "user": user, "pid": os.getpid(),
+            "born": born(os.getpid())}
+
+
+def driving(kept, here=None):
+    """-> True when the process `kept` names ({"pid", "born"}) is alive and
+    is not this one.
+
+    a pid alone is not that process: an ended one's pid is given to the next
+    process started. so the start time kept with it must still be the one
+    the OS has for that pid. a pid with no start time kept, or one whose
+    start time cannot be read now, is taken as alive.
+    """
+    from agentweft.guardrails.worktree import alive
+
+    here = here or owner()
+    pid = kept.get("pid")
+    if not isinstance(pid, int) or isinstance(pid, bool) or \
+            pid == here["pid"] or not alive(pid):
+        return False
+    was, now = kept.get("born"), born(pid)
+    if was is None or now is None:
+        return True
+    return was == now
+
+
+def override(run):
+    return (". if no process of this run is alive, carry it on with --resume "
+            + run + " " + FORCE_OWNER + " \"<why>\", written to decisions.md"
+            " with who gave it")
+
+
+def _drives(leg, kept, here, target):
+    for key in ("host", "user"):
+        if kept.get(key) != here[key]:
+            return (leg + " is running, started by " + str(kept.get("user"))
+                    + " on " + str(kept.get("host")) + ", and this is "
+                    + str(here["user"]) + " on " + str(here["host"])
+                    + ": its process cannot be asked about from here, so"
+                    " --resume carries on only a running run of this host and"
+                    " user" + override(target))
+    if driving(kept, here):
+        return (leg + " is still running, in process " + str(kept["pid"])
+                + " on this machine: carried on from here as well, one place"
+                " would be driven by two processes. let it end, or end that"
+                " process, then --resume it" + override(target))
+    return ""
+
+
+def driven_elsewhere(found):
+    """-> why `found` may not be carried on from this process, else "".
+
+    only a leg still `running` is checked, as only it can have a driver to
+    collide with: `found` itself, and every leg carried on from the same
+    task (a parked run's carried leg stays the one running). a running leg
+    of another host or user is refused, as its process cannot be asked
+    about; one of this host in another live process too. a manifest that
+    records no owner was written before it did, and is not checked.
+    """
+    here = owner()
+    for leg in [found] + _legs_of(found):
+        kept = leg.data.get("owner")
+        if leg.state != RUNNING or not isinstance(kept, dict):
+            continue
+        said = _drives(leg.run, kept, here, found.run)
+        if said:
+            return said
+    return ""
+
+
+def _legs_of(found):
+    """-> every other leg in `found`'s runs folder of the same task."""
+    out = []
+    try:
+        folders = sorted(p for p in found.folder.parent.iterdir()
+                         if p.is_dir() and p != found.folder)
+    except OSError:
+        return out
+    for p in folders:
+        if not (p / FILE).is_file():
+            continue
+        m = load(p)
+        if m is not None and m.origin == found.origin:
+            out.append(m)
+    return out
+
+
+def owner_moved(found):
+    """-> one observed line when a run that is not running was recorded on
+    another host or by another user, else "". a container's host name
+    changes on every start over the same place, so it stops nothing."""
+    kept = found.data.get("owner")
+    if found.state == RUNNING or not isinstance(kept, dict):
+        return ""
+    here = owner()
+    if all(kept.get(k) == here[k] for k in ("host", "user")):
+        return ""
+    return (found.run + " was started by " + str(kept.get("user")) + " on "
+            + str(kept.get("host")) + ", and this is " + str(here["user"])
+            + " on " + str(here["host"]) + "; it is not running, so it is"
+            " carried on (observed only)")
+
+
+def _read_lock(path):
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return None, None
+    try:
+        kept = json.loads(data.decode("utf-8"))
+    except ValueError:
+        return data, {}
+    return data, kept if isinstance(kept, dict) else {}
+
+
+def lock_of(found):
+    """-> the task's run lock: a file beside the run folders, never in one, so
+    no leg's record folder is written by a later leg."""
+    first = Path(legs(found.folder)[0][0])
+    return first.parent / (first.name + "." + LOCK)
+
+
+def hold(found, force=False):
+    """-> why this process may not carry `found` on, else "", once it holds
+    the task's run lock.
+
+    the lock is `<first leg's run id>.resume.lock` beside the run folders
+    (`lock_of`), made by an exclusive create, so of two resumes started
+    together one makes it and the other reads it held. it keeps the holder's
+    pid and start time, so a holder that ended (or whose pid now names
+    another process) is read as gone and the lock taken over; it is never
+    removed by a leg that may still be running.
+    """
+    path = lock_of(found)
+    here = owner()
+    mine = (json.dumps(here) + "\n").encode("utf-8")
+    for _ in range(3):
+        made = _make(path, mine)
+        if made is None:
+            return ""
+        if made:
+            _release_at_exit(path, mine)
+            return ""
+        data, kept = _read_lock(path)
+        if data is None:
+            continue
+        if kept.get("pid") == here["pid"] and \
+                kept.get("born") == here["born"]:
+            return ""
+        if driving(kept, here) and not force:
+            return (found.run + " is being carried on by process "
+                    + str(kept.get("pid")) + " on this machine (" + str(path)
+                    + "): one place would be driven by two processes. let it"
+                    " end, then --resume it" + override(found.run))
+        # only one of two takers can move the stale lock aside; one that
+        # moved a lock someone else had just made puts it back and yields
+        aside = path.with_name(path.name + "." + str(here["pid"]))
+        try:
+            os.replace(str(path), str(aside))
+        except OSError:
+            continue
+        moved = aside.read_bytes() if aside.is_file() else None
+        if moved != data:
+            try:
+                os.rename(str(aside), str(path))
+            except OSError:
+                pass
+            continue
+        try:
+            aside.unlink()
+        except OSError:
+            pass
+    return (found.run + "'s run lock " + str(path) + " could not be taken: "
+            "another resume is taking it now" + override(found.run))
+
+
+def _make(path, mine):
+    """-> True once `path` is made holding `mine`, False when it is there
+    already, None when the folder takes no file."""
+    tmp = path.with_name(path.name + "." + str(os.getpid()) + ".new")
+    try:
+        try:
+            tmp.write_bytes(mine)
+        except OSError:
+            return None
+        # a hard link makes the lock whole in one step, so a second taker
+        # never reads one half written
+        try:
+            os.link(str(tmp), str(path))
+            return True
+        except FileExistsError:
+            return False
+        except OSError:
+            pass
+        try:
+            fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            return False
+        except OSError:
+            return None
+        with os.fdopen(fd, "wb") as f:
+            f.write(mine)
+        return True
+    finally:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+
+
+_HELD = []
+
+
+def _release_at_exit(path, mine):
+    import atexit
+
+    if not _HELD:
+        atexit.register(release)
+    _HELD.append((path, mine))
+
+
+def release():
+    """let go of every run lock this process holds (`hold`), as its leg
+    ends: one another process has taken over since is left as it is."""
+    while _HELD:
+        path, mine = _HELD.pop()
+        try:
+            if path.read_bytes() == mine:
+                path.unlink()
+        except OSError:
+            pass
 
 
 def moved(before, now):
@@ -165,7 +466,8 @@ class Manifest(object):
             "flow_digest": whole, "flow_files": files, "tree": None,
             "steps": [{"step": s, "state": NOT_RUN, "in": None,
                        "digest": None} for s in order],
-            "stopped": None, "outcome": None, "spend": {}})
+            "stopped": None, "outcome": None, "spend": {},
+            "owner": owner()})
 
     def carried(self, folder, run, order, flow_files, workdir=""):
         """-> the manifest of the run that picks this one up.
@@ -221,12 +523,33 @@ class Manifest(object):
                 return s
         return None
 
-    def mark(self, name, state, run=None, output=None):
+    def mark(self, name, state, run=None, output=None, place=None, own=None):
+        """a passed step given its `place` keeps the place's `tree` as it
+        left it, so a run killed in a later step can name what that step
+        left behind."""
         s = self.step(name)
         if s is None:
             s = {"step": name}
             self.data["steps"].append(s)
         s.update({"state": state, "in": run, "digest": of_text(output)})
+        if place is not None and state == PASSED:
+            self.data["passed"] = {"step": name, "tree": tree(place, own)}
+
+    def started_in(self, place, own=None):
+        """the place's `tree` as the leg starts, which a run killed before
+        its first passed step is compared with."""
+        self.data["passed"] = {"step": None, "tree": tree(place, own)}
+
+    def last_tree(self):
+        """-> (the `tree` a carried-on run compares the place with, what it
+        was taken at): the stop's or the finish's, else, for a run that never
+        reached either, the one its last passed step kept."""
+        if self.data.get("tree"):
+            return self.data["tree"], None
+        kept = self.data.get("passed") or {}
+        if self.state == RUNNING and kept.get("tree"):
+            return kept["tree"], kept.get("step")
+        return None, None
 
     def start_at(self, order):
         """-> the first step in `order` with nothing passed for it, or None."""

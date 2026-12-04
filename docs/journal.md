@@ -410,6 +410,9 @@ and `continued`
   it is observed only: nothing is asked and nothing stops on it.
   `ended` is only on the line of a step whose answer was taken from its
   session's transcript while the cli was still open (`docs/providers.md`).
+  `outcome_unknown` is only on the line of a step one of whose goes failed
+  after the place had moved: one `{"changed", "would"}` per such go, the
+  files that moved and what a park would have done. the go is still retried.
 - a go that never answered, one that timed out say, stated no cost and was
   paid for all the same. it is in `cost` at the price table's figure: from
   its session's transcript when the cli wrote one, else estimated from the
@@ -1259,6 +1262,12 @@ says:
 - the task, the models chosen, the place, `origin` (the run the task started
   as) and `resumes` (the run this one picked up)
 - `outcome`, how the run ended (above), null while it runs
+- `passed`, the place's HEAD and changed files as the leg started and then
+  as its last passed step left it (`step` null for the start), which a resume
+  of a run that was cut off and never stopped compares the place with
+- `owner`, the host, user, process and the process's start time (`born`)
+  driving the run, which `--resume` reads to refuse a leg still running on
+  another host or user, or in a live process on this one
 
 the resume starts at the first step nothing passed for, and hands it whatever
 the step before it produced. that is why the step outputs are on disk -

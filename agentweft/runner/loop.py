@@ -1113,7 +1113,7 @@ def go(leg):
             trail.close(entry, "redo" if sent_back else "ok", why=kept,
                         to=nxt)
             record.mark(step, manifest.REDO if sent_back else manifest.PASSED,
-                        run_id, out.output)
+                        run_id, out.output, place=run.workdir, own=state.RUNS)
             record.save(run.budget)
             run.committer.step(step, flow)
             if nxt and not sent_back and run.lens_for(nxt) \

@@ -178,8 +178,13 @@ def begin(unrecorded):
               " carries a run on. one or the other")
         return 1
     found = None
+    overridden = None
     if resuming:
         ids = resume.runs_for(flow)
+        if pick_up is None and ids:
+            print("--resume names no run, so it takes the newest run of "
+                  + flow + ": " + ids[-1] + " (--resume <run id> names"
+                  " another)")
         pick_up = pick_up or (ids[-1] if ids else None)
         if pick_up is None:
             print("no run of " + flow + " to pick up")
@@ -191,6 +196,36 @@ def begin(unrecorded):
         if resume.finished(pick_up, found):
             print(pick_up + " finished. there is nothing to pick up")
             return 1
+        forced = valued(manifest.FORCE_OWNER)
+        if forced == "":
+            print(manifest.FORCE_OWNER + " needs why the run is carried on"
+                  " past its owner check, which is written to decisions.md")
+            return 1
+        elsewhere = ""
+        if found:
+            # never forced here: a live holder's refusal is what the
+            # takeover below prints and records
+            elsewhere = manifest.driven_elsewhere(found) or \
+                manifest.hold(found)
+            moved = manifest.owner_moved(found)
+            if moved:
+                print(moved)
+        if elsewhere and forced is None:
+            print(elsewhere)
+            return 1
+        if forced is not None and not elsewhere:
+            print(manifest.FORCE_OWNER + " changes nothing: nothing refused"
+                  " carrying " + pick_up + " on")
+        if elsewhere:
+            manifest.hold(found, force=True)
+            print(elsewhere)
+            print("carried on: " + manifest.FORCE_OWNER + " was given")
+            overridden = ("carried " + pick_up + " on past its owner check",
+                          elsewhere + ". " + manifest.FORCE_OWNER
+                          + " given by " + ruling.who() + ": " + forced)
+    elif valued(manifest.FORCE_OWNER) is not None:
+        print(manifest.FORCE_OWNER + " changes nothing: it goes with --resume"
+              " <run id>")
     answer, wrong = ruling.answer_of(sys.argv)
     if wrong:
         print(wrong)
@@ -365,7 +400,7 @@ def begin(unrecorded):
             or resume.workdir(pick_up)
     order = steps(flow)
     shape = manifest.flow_digest(flow_path(flow))
-    notes = []
+    notes = [overridden] if overridden else []
     start = investigate.held(fm, order)[0]
     if pick_up:
         start = resume.start_at(pick_up, investigate.held(fm, order, found),
@@ -609,11 +644,19 @@ def begin(unrecorded):
                               "runs/" + source + "/" + given_by + " is not "
                               "what " + given_by + " produced, and what "
                               "comes after it works from the edited file."))
-        if found and found.data.get("tree"):
-            moved = manifest.moved(found.data["tree"],
-                                   manifest.tree(run.workdir, state.RUNS))
-            if moved:
+        last, kept_at = found.last_tree() if found else (None, None)
+        if last:
+            moved = manifest.moved(last, manifest.tree(run.workdir,
+                                                       state.RUNS))
+            if moved and found.data.get("tree"):
                 print("the place has changed since " + pick_up + " stopped: "
+                      + ", ".join(moved))
+            elif moved:
+                print(pick_up + " never stopped (it was cut off), and the"
+                      " place has changed since "
+                      + ("its last passed step, " + kept_at if kept_at
+                         else "it started")
+                      + ", which the cut step may have left: "
                       + ", ".join(moved))
         if found and start == run.fan and not (found.step(start) or {}).get(
                 "digest"):
@@ -694,6 +737,7 @@ def begin(unrecorded):
         record.data["caps"] = held
     if made:
         record.data["worktree"] = made
+    record.started_in(run.workdir, state.RUNS)
     run.record = record
     run.sessions = dict(record.data.get("sessions") or {})
     if warm.wanted(sys.argv):

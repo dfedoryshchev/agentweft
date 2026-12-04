@@ -120,6 +120,27 @@ manifest, starts at the first step nothing passed for, and hands it whatever
 the step before it produced. without the outputs on disk resume could tell
 you where it died and nothing else.
 
+the manifest also keeps the place's state as the leg starts and as each
+passed step left it, and who drives the run (host, user, process and its start
+time). a run that was cut off and never stopped is compared with that on
+`--resume`, which names the files the cut step may have left before anything
+runs. `--resume` refuses only while a leg of the run is still `running`: one
+recorded on another host or by another user, or one whose process is alive on
+this host (its pid with the same start time, so a pid the OS gave to another
+process since never reads as the run's). a parked or stopped run of a renamed
+host or user is carried on with one observed line. two resumes started
+together meet at `<first leg's run id>.resume.lock` beside the run folders,
+made by an exclusive create and let go as the leg ends, so only one carries the
+run on. `--force-owner "<why>"` carries a
+refused run on anyway, a live process's run lock taken over included, and
+writes the refusal, who gave it and why to decisions.md; given where nothing
+refuses, it says it changes nothing. with no
+run named it says which run it takes. a go that failed after it changed the place keeps what moved on its step
+line as `outcome_unknown` and is still retried: that is recorded, not stopped,
+until a regression reads how often it fires. the retro is the one step that
+is not gone again after such a go: a second go would build on its own doc
+and test edits half made.
+
 `runs/<run-id>/steps.jsonl` is one json line per step run, written by
 `runner/trace.py` whatever the step's fate: who answered, what it was counted
 at and cost, the gate verdicts, what happened next and why. each pass's output

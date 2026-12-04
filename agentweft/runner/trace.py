@@ -1009,6 +1009,10 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
              if getattr(r, "ended", None)]
     if ended:
         out["ended"] = ended[-1]
+    from . import unknown
+
+    if unknown.of(attempts):
+        out["outcome_unknown"] = unknown.of(attempts)
     from .stops import OFF_TASK
 
     if cause == OFF_TASK and why:

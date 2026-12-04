@@ -9,11 +9,11 @@ from agentweft.mcp import context, preflight  # noqa: F401
 
 from .config import config, steps  # noqa: F401
 from .handoff import EMPTY  # noqa: F401
-from . import errors
+from . import errors, unknown
 from .errors import Fatal, Outage, kind_of
 from .settings import get as setting  # noqa: F401
 from . import begin, loop
-from . import warm
+from . import manifest, warm
 from . import worktrees
 from .asking import lead_pass, rides, to_lead, worked_then_asked  # noqa: F401
 from .begin import (Leg, caps_given, carried, first_reader,  # noqa: F401
@@ -128,6 +128,7 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
     failed = {}
 
     def once():
+        before = unknown.before(p)
         reply = p.ask(prompt, timeout=timeout)
         for field in ("text", "detail"):
             said = getattr(reply, field, None)
@@ -143,6 +144,7 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
               + reply.detail)
         cause = kind.__name__.lower()
         failed[cause] = failed.get(cause, 0) + 1
+        moved = unknown.after(p, reply, before, step)
         if kind is Fatal:
             # going again will not help and it still costs
             raise (errors.Blocked if getattr(reply, "blocked", False)
@@ -151,9 +153,15 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
             raise Outage(reply.detail,
                          reply.outage or errors.resets(reply.detail),
                          replies=heard, retries=failed)
+        if moved and unknown.not_again(step):
+            raise unknown.Cut()
         return False, reply.text
 
-    answer = retry(once, cap)
+    try:
+        answer = retry(once, cap)
+    except unknown.Cut:
+        print("step " + step + ": " + unknown.CUT)
+        answer = ""
     return Answer(answer, False, heard, failed)
 
 
@@ -169,6 +177,7 @@ def main():
         raise
     finally:
         warm.stop_all()
+        manifest.release()
 
 
 def run_flow(unrecorded):

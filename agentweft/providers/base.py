@@ -95,11 +95,14 @@ class Reply(object):
     `ended` says, for an answer taken from the session's transcript while
     the provider's process was still open, that it was ended after its
     reply and what was still running; None for every other answer.
+
+    `unknown` is set by the runner on a failed go after which the place had
+    moved (`runner/unknown.py`); None otherwise.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
-                 "writes", "kept", "turns", "blocked", "ended")
+                 "writes", "kept", "turns", "blocked", "ended", "unknown")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
@@ -107,6 +110,7 @@ class Reply(object):
                  writes=None, kept=None, turns=None, blocked=False,
                  ended=None):
         self.ended = ended
+        self.unknown = None
         self.blocked = blocked
         self.turns = turns
         self.kept = kept
