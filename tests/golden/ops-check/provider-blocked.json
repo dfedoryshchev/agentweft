@@ -38,7 +38,7 @@
     "  planner.md",
     "  worker.md",
     "  reviewer.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py ops-check --resume ops-check-<run> --force",
     "## assumed - tell me if wrong",
@@ -85,6 +85,7 @@
     "ops-check-<run>/handoff.md",
     "ops-check-<run>/manifest.json",
     "ops-check-<run>/rulings.json",
+    "ops-check-<run>/selection.json",
     "ops-check-<run>/steps.jsonl",
     "ops-check-<run>/why.md",
     "ops-check-<run>/workdir"
@@ -97,10 +98,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -149,6 +150,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "turns": 0,
       "chain": {
         "prev": null,
@@ -160,6 +163,11 @@
     }
   ],
   "printed": [
+    "selection (runs/ops-check-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "step planner.md failed (fatal): the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
     "stopped at planner.md: the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
@@ -188,7 +196,7 @@
     "  planner.md",
     "  worker.md",
     "  reviewer.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py ops-check --resume ops-check-<run> --force",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"

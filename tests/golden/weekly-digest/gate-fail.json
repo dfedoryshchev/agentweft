@@ -11,7 +11,7 @@
   ],
   "journal": [
     "<time>  weekly digest  running  <secs>s  weekly-digest-<run>",
-    "<time>  weekly digest  failed at reviewer.md  <secs>s  weekly-digest-<run>  gate failed  7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (cli x7)  regex: matched here is|as an ai|i hope this and should not have; reviewer.md was sent back 1 time already (send_backs: 1)  weekly-digest-<run>/handoff.md"
+    "<time>  weekly digest  failed at reviewer.md  <secs>s  weekly-digest-<run>  gate failed  7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (claude-sub:login x7)  regex: matched here is|as an ai|i hope this and should not have; reviewer.md was sent back 1 time already (send_backs: 1)  weekly-digest-<run>/handoff.md"
   ],
   "index": [
     "GATE  weekly-digest  regex at reviewer.md"
@@ -45,7 +45,7 @@
     "  reviewer.md     <secs>s",
     "left",
     "  nothing",
-    "reviewer.md runs again when you carry on; the steps before it do not.",
+    "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
@@ -98,7 +98,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (cli x7), the retro's call included",
+    "- spend: 7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (claude-sub:login x7), the retro's call included",
     "- cause: gate failed at reviewer.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 5 lines, head <hash> (python run.py verify weekly-digest-<run>)",
@@ -127,6 +127,7 @@
     "weekly-digest-<run>/retro.md",
     "weekly-digest-<run>/reviewer.md",
     "weekly-digest-<run>/rulings.json",
+    "weekly-digest-<run>/selection.json",
     "weekly-digest-<run>/steps.jsonl",
     "weekly-digest-<run>/steps/001-planner.md",
     "weekly-digest-<run>/steps/002-worker.md",
@@ -147,10 +148,10 @@
       "from": null,
       "to": "worker.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -211,6 +212,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -226,10 +229,10 @@
       "from": "planner.md",
       "to": "merge.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -331,6 +334,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -346,10 +351,10 @@
       "from": "worker.md",
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -410,6 +415,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -425,10 +432,10 @@
       "from": "merge.md",
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -450,7 +457,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/weekly-digest-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/weekly-digest-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -464,9 +471,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -539,6 +544,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -554,10 +561,10 @@
       "from": "merge.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -579,7 +586,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/weekly-digest-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/weekly-digest-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -593,9 +600,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -668,6 +673,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -683,10 +690,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -706,7 +713,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob",
           "--allowedTools",
@@ -719,9 +726,7 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -757,6 +762,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "facts": {
         "written": [],
         "counted": [],
@@ -775,6 +782,12 @@
     }
   ],
   "printed": [
+    "selection (runs/weekly-digest-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "started worker.md",
     "started merge.md",
@@ -816,7 +829,7 @@
     "  reviewer.md     <secs>s",
     "left",
     "  nothing",
-    "reviewer.md runs again when you carry on; the steps before it do not.",
+    "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"

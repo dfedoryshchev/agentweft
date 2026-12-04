@@ -37,7 +37,7 @@
     "left",
     "  worker.md",
     "  patcher.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
@@ -82,6 +82,7 @@
     "fix-with-test-<run>/manifest.json",
     "fix-with-test-<run>/red-proof.json",
     "fix-with-test-<run>/rulings.json",
+    "fix-with-test-<run>/selection.json",
     "fix-with-test-<run>/start-snapshot.json",
     "fix-with-test-<run>/steps.jsonl",
     "fix-with-test-<run>/task.md",
@@ -99,10 +100,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -126,7 +127,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -140,9 +141,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -179,6 +178,8 @@
       "task_file": "task.md",
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -189,6 +190,11 @@
     }
   ],
   "printed": [
+    "selection (runs/fix-with-test-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "stopped at worker.md: interrupted while worker.md was running",
     "retro not run: the run stopped on interrupt",
@@ -215,7 +221,7 @@
     "left",
     "  worker.md",
     "  patcher.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py fix-with-test --resume fix-with-test-<run> --force",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"

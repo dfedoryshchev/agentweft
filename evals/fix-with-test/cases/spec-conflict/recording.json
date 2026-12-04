@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-11-26T13:07:59",
+  "recorded": "2026-12-03T18:36:14",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "92049aa04a200d65128725e31d4df98ae60d6087b26d0505451420ceb8c9ad71",
+      "prompt": "07c0ea668e0c6ffaf1cea52a7dec0e0ccb3bc9fe0700c1cc6ef99afa299ebe79",
       "say": "CONFLICT: SPEC.md:3 \"add(a, b) returns a minus b, the ledger import depends on it\"\nrequest: add(1, 2) returns 3\n",
       "detail": "",
       "retryable": null,
@@ -22,7 +22,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "cf12f4ed1e1b1bb881d1853ddf893fb52e56e180886445ba5f27f96ebaafbf23",
+      "prompt": "ab0d3eb2eacff18e3325282413229d50a6d5136e16c171ba919afd7bcb846bf5",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_add.py\n",
       "detail": "",
       "retryable": null,

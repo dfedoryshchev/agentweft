@@ -11,7 +11,7 @@
   ],
   "journal": [
     "<time>  retro  running  <secs>s  retro-<run>",
-    "<time>  retro  ok  <secs>s  retro-<run>  retro-<day>-1.md  6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (cli x6)  retro-<run>/handoff.md"
+    "<time>  retro  ok  <secs>s  retro-<run>  retro-<day>-1.md  6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6)  retro-<run>/handoff.md"
   ],
   "index": [
     "retro-<day>-1.md  retro  2 steps"
@@ -78,7 +78,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (cli x6), the retro's call included",
+    "- spend: 6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/retro-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 5 lines, head <hash> (python run.py verify retro-<run>)"
@@ -104,6 +104,7 @@
     "retro-<run>/retro.md",
     "retro-<run>/reviewer.md",
     "retro-<run>/rulings.json",
+    "retro-<run>/selection.json",
     "retro-<run>/steps.jsonl",
     "retro-<run>/steps/001-worker.md",
     "retro-<run>/steps/002-worker.md",
@@ -122,10 +123,10 @@
       "from": null,
       "to": "worker.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -193,6 +194,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -208,10 +211,10 @@
       "from": null,
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -278,6 +281,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -293,10 +298,10 @@
       "from": "worker.md",
       "to": "worker.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -357,6 +362,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -372,10 +379,10 @@
       "from": "reviewer.md",
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -442,6 +449,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -457,10 +466,10 @@
       "from": "worker.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -521,6 +530,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -536,10 +547,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -559,7 +570,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob",
           "--allowedTools",
@@ -572,9 +583,7 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -610,6 +619,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -620,6 +631,10 @@
     }
   ],
   "printed": [
+    "selection (runs/retro-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "  FAIL length - 2 lines, cap is 1",
     "gate length failed at worker.md, sent back to worker.md",

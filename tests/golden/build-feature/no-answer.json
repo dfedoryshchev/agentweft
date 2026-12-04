@@ -7,7 +7,7 @@
   ],
   "journal": [
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
-    "<time>  build-feature  failed at planner.md  <secs>s  build-feature-<run>  no answer  3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (cli x3)  nothing came out of planner.md in 2 goes; the provider said: an empty answer  build-feature-<run>/handoff.md"
+    "<time>  build-feature  failed at planner.md  <secs>s  build-feature-<run>  no answer  3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)  nothing came out of planner.md in 2 goes; the provider said: an empty answer  build-feature-<run>/handoff.md"
   ],
   "index": [
     "FAILED  build-feature  at planner.md"
@@ -40,7 +40,7 @@
     "  worker.md",
     "  reviewer.md",
     "  reviewer-runs.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py build-feature --resume build-feature-<run> --force",
     "## assumed - tell me if wrong",
@@ -74,7 +74,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s",
-    "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (cli x3), the retro's call included",
+    "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- cause: no answer at planner.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify build-feature-<run>)",
@@ -91,6 +91,7 @@
     "build-feature-<run>/retro-view/steps/001-planner.md",
     "build-feature-<run>/retro.md",
     "build-feature-<run>/rulings.json",
+    "build-feature-<run>/selection.json",
     "build-feature-<run>/start-snapshot.json",
     "build-feature-<run>/steps.jsonl",
     "build-feature-<run>/steps/001-planner.md",
@@ -110,10 +111,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -135,7 +136,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -149,9 +150,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -208,6 +207,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -223,10 +224,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -246,7 +247,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob",
           "--allowedTools",
@@ -259,9 +260,7 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -297,6 +296,8 @@
       "task_file": "task.md",
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "facts": {
         "written": [],
         "counted": [],
@@ -315,6 +316,16 @@
     }
   ],
   "printed": [
+    "selection (runs/build-feature-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  tester.md  tester  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "step planner.md failed (transient): an empty answer",
     "cli failed, waiting 2s",
@@ -348,7 +359,7 @@
     "  worker.md",
     "  reviewer.md",
     "  reviewer-runs.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py build-feature --resume build-feature-<run> --force",
     "handoff: <tmp>/runs/build-feature-<run>/handoff.md"

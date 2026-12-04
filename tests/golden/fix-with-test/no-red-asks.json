@@ -6,7 +6,7 @@
   ],
   "journal": [
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>",
-    "<time>  fix-with-test  parked at worker.md  <secs>s  fix-with-test-<run>  parked  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  needs a ruling: worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?  fix-with-test-<run>/handoff.md"
+    "<time>  fix-with-test  parked at worker.md  <secs>s  fix-with-test-<run>  parked  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  needs a ruling: worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?  fix-with-test-<run>/handoff.md"
   ],
   "index": [
     "PARKED  fix-with-test  at worker.md"
@@ -41,8 +41,10 @@
     "  CITES:",
     "  - calc.py:2",
     "  OPTIONS:",
+    "  - close: the request already holds",
     "  - close the report as not seen on this code",
-    "  - anything else is told to worker.md, which runs again with it",
+    "  - anything else the flow's lead decides is told to worker.md, which runs again with it",
+    "  the run ends with no change only by `close: the request already holds`, word for word, the flow's lead's or the operator's, once worker.md says none again; anything else that is no `override:` is told to worker.md, and if it says none again the run stops for the operator",
     "  RECOMMEND: close the report as not seen on this code",
     "so the rest of it has not run.",
     "ran",
@@ -87,7 +89,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
@@ -102,6 +104,7 @@
     "fix-with-test-<run>/question.md",
     "fix-with-test-<run>/red-proof.json",
     "fix-with-test-<run>/rulings.json",
+    "fix-with-test-<run>/selection.json",
     "fix-with-test-<run>/start-snapshot.json",
     "fix-with-test-<run>/steps.jsonl",
     "fix-with-test-<run>/steps/001-worker.md",
@@ -121,10 +124,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -148,7 +151,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -162,9 +165,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -227,6 +228,8 @@
         ],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -237,6 +240,11 @@
     }
   ],
   "printed": [
+    "selection (runs/fix-with-test-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "worker.md asks for a ruling",
     "parked at worker.md, waiting for a ruling",
@@ -268,8 +276,10 @@
     "  CITES:",
     "  - calc.py:2",
     "  OPTIONS:",
+    "  - close: the request already holds",
     "  - close the report as not seen on this code",
-    "  - anything else is told to worker.md, which runs again with it",
+    "  - anything else the flow's lead decides is told to worker.md, which runs again with it",
+    "  the run ends with no change only by `close: the request already holds`, word for word, the flow's lead's or the operator's, once worker.md says none again; anything else that is no `override:` is told to worker.md, and if it says none again the run stops for the operator",
     "  RECOMMEND: close the report as not seen on this code",
     "so the rest of it has not run.",
     "ran",

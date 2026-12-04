@@ -17,7 +17,7 @@
     "<time>  summarise-and-check  running  <secs>s  summarise-and-check-<run>",
     "<time>  summarise-and-check  parked at worker.md  <secs>s  summarise-and-check-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  summarise-and-check-<run>/handoff.md",
     "<time>  summarise-and-check  running  <secs>s  summarise-and-check-<run>  resumes summarise-and-check-<run>",
-    "<time>  summarise-and-check  ok (resumed), 2 promise(s) not checked  <secs>s  summarise-and-check-<run>  summarise-and-check-<day>-1.md  3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (cli x3)  summarise-and-check-<run>/handoff.md  resumes summarise-and-check-<run>"
+    "<time>  summarise-and-check  ok (resumed), 2 promise(s) not checked  <secs>s  summarise-and-check-<run>  summarise-and-check-<day>-1.md  3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)  summarise-and-check-<run>/handoff.md  resumes summarise-and-check-<run>"
   ],
   "index": [
     "PARKED  summarise-and-check  at worker.md",
@@ -49,7 +49,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md produced nothing, so it runs again when you carry on.",
+    "worker.md produced nothing, so it runs again when the operator carries on.",
     "to carry on",
     "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
     "## assumed - tell me if wrong",
@@ -139,7 +139,7 @@
     "## run",
     "- picked up: worker.md",
     "- steps: worker.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (cli x3), the retro's call included",
+    "- spend: 3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify summarise-and-check-<run>)"
@@ -164,6 +164,8 @@
     "summarise-and-check-<run>/reviewer.md",
     "summarise-and-check-<run>/rulings.json",
     "summarise-and-check-<run>/rulings.json",
+    "summarise-and-check-<run>/selection.json",
+    "summarise-and-check-<run>/selection.json",
     "summarise-and-check-<run>/steps.jsonl",
     "summarise-and-check-<run>/steps.jsonl",
     "summarise-and-check-<run>/steps/002-worker.md",
@@ -182,10 +184,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -234,6 +236,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -249,10 +253,10 @@
       "from": null,
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -313,6 +317,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -328,10 +334,10 @@
       "from": "worker.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -353,7 +359,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/summarise-and-check-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/summarise-and-check-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -367,9 +373,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -424,6 +428,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -439,10 +445,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -462,7 +468,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob",
           "--allowedTools",
@@ -475,9 +481,7 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -513,6 +517,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "facts": {
         "written": [],
         "counted": [],
@@ -532,6 +538,10 @@
   ],
   "printed": [
     [
+      "selection (runs/summarise-and-check-<run>/selection.json):",
+      "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started worker.md",
       "step worker.md failed (outage): You've hit your usage limit (exit 1)",
       "provider outage at worker.md: limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
@@ -560,13 +570,17 @@
       "left",
       "  worker.md",
       "  reviewer.md",
-      "worker.md produced nothing, so it runs again when you carry on.",
+      "worker.md produced nothing, so it runs again when the operator carries on.",
       "to carry on",
       "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
       "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
     ],
     [
       "picking summarise-and-check-<run> up at worker.md",
+      "selection (runs/summarise-and-check-<run>/selection.json):",
+      "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started worker.md",
       "started reviewer.md",
       "promise not checked: every claim points at a line in the source",

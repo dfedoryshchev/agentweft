@@ -31,15 +31,15 @@ from pathlib import Path
 
 import pytest
 import yaml
+from conftest import FOUND as NO_BIN
 from conftest import answering, golden_names, unknown_goldens
 
 sys.path.insert(0, ".")
 from agentweft.evals import recording
 from agentweft.evals import steps as took
 from agentweft.providers import cli_provider, fake_provider
-from agentweft.runner import (consult, engine, prompts, resume, retro, ruling,
-                              settings,
-                              stops, trace)
+from agentweft.runner import (acceptance, consult, engine, prompts, resume,
+                              retro, ruling, settings, stops, trace)
 
 HERE = Path(__file__).resolve().parent
 GOLDEN = HERE / "golden"
@@ -220,7 +220,7 @@ NO_RED_ASKS = ("add(1, 2) is 3 on this code, so no test was written.\n"
 # the lead a copy of fix-with-test may name, the architect role, which no
 # step of its route plays; the shipped flow names none
 FIX_LEAD = "architect.md"
-FIX_LEAD_CLOSES = ("DECIDED: close the report as not seen on this code\nwhy:"
+FIX_LEAD_CLOSES = ("DECIDED: close: the request already holds\nwhy:"
                    " calc.py:2 adds, so add(1, 2) is 3 as the report wants\n")
 
 NOTHING_TO_TEST = ("the code already does it, so no test was written.\n\n"
@@ -232,7 +232,7 @@ MUL_HELD = ("mul is already there, so no test can fail.\n\nFAILS: none\n"
             "QUESTION: calc.py:6 already returns a * b. should the run close"
             " as already done?\nRECOMMEND: close the run as already done\n"
             "END HANDOFF\n")
-MUL_CLOSED = ("DECIDED: close the run as already done\n"
+MUL_CLOSED = ("DECIDED: close: the request already holds\n"
               "why: calc.py:6 already multiplies, so there is nothing to"
               " build\n")
 NEG = "\n\ndef neg(a):\n    return -a\n"
@@ -373,8 +373,7 @@ CASES = {
                         "VERDICT: ok\n\n" + ONE_FINDING]}},
     ("code-review", "model-map"): {
         "args": ["--task", LOOP_DIFF, "--model-for",
-                 "worker=low,reviewer=opus"],
-        "env": {"MODEL_LOW": "low-in-replay"},
+                 "worker=worker-in-replay,reviewer=opus"],
         "answers": {
             "worker.md": [ONE_FINDING],
             "reviewer.md": ["VERDICT: ok\n\n" + ONE_FINDING]}},
@@ -676,8 +675,24 @@ CASES = {
         "place": {"calc.py": FIXED}, "args": ["--task", BUG], "task": BUG,
         "ends": ["no change", "parked"],
         "legs": [[], ["--resume", LAST, "--answer",
+                      "close: the request already holds, add already adds"
+                      " on this code"]],
+        "answers": {"worker.md": [NO_RED_ASKS, NOTHING_TO_TEST]}},
+    ("fix-with-test", "none-again"): {
+        "place": {"calc.py": FIXED}, "args": ["--task", BUG], "task": BUG,
+        "ends": [stops.NONE_AGAIN, "parked"],
+        "legs": [[], ["--resume", LAST, "--answer",
                       "close it: add already adds on this code"]],
         "answers": {"worker.md": [NO_RED_ASKS, NOTHING_TO_TEST]}},
+    ("build-feature", "none-again"): {
+        "place": {"calc.py": WITH_MUL, "TASK.md": MUL_SPEC},
+        "args": ["--task", FEATURE], "knobs": {"lead": "none"},
+        "ends": [stops.NONE_AGAIN, "parked"],
+        "legs": [[], ["--resume", LAST, "--answer",
+                      "the request does not hold yet; write a red test for"
+                      " mul(2, 3)"]],
+        "answers": {"planner.md": [MUL_PLAN],
+                    "tester.md": [MUL_HELD, NOTHING_TO_TEST]}},
     ("fix-with-test", "lead-closes"): {
         "place": {"calc.py": FIXED}, "args": ["--task", BUG], "task": BUG,
         "ends": ["no change"], "knobs": {"lead": "architect"},
@@ -719,6 +734,10 @@ FIX_RETRO = ("## seq 2 patcher.md\nfailed: wrong test, test_calc.py::test_add"
 # the shipped flows run the retro after every run; a case that scripts no
 # answer for it gets this one, an answer with nothing to change or keep
 NO_RETRO_WORK = fake_provider.NOTHING_TO_KEEP
+# the shipped flows ask for the acceptance checks after a run that got
+# through in a place with a start commit (a `git` case); one that scripts no
+# answer for them gets this one, no ITEM
+NO_ITEMS = "the request names nothing to check apart from the change.\n"
 CASES[("build-feature", "redo")]["answers"]["retro.md"] = [BUILD_RETRO]
 CASES[("fix-with-test", "wrong-test")]["answers"]["retro.md"] = [FIX_RETRO]
 
@@ -887,6 +906,8 @@ class Script(object):
             self.prompts.append((step, task, n + 1, kw.get("input") or ""))
         if step == retro.STEP and step not in self.answers:
             planned, n = [NO_RETRO_WORK], 0
+        if step == acceptance.STEP and step not in self.answers:
+            planned, n = [NO_ITEMS], 0
         if not planned or n >= len(planned):
             raise AssertionError("the script has no answer " + str(n + 1)
                                  + " for " + step
@@ -954,9 +975,9 @@ def replay(flow, case, tmp_path, monkeypatch, capsys):
         flows = knobbed(flow, case["knobs"], tmp_path / "flows")
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(flows)])
     for key in list(os.environ):
-        if key.startswith("MODEL_"):
+        if key.startswith(("MODEL_", "EFFORT_")) or key in ("MODEL",
+                                                            "EFFORT"):
             monkeypatch.delenv(key)
-    monkeypatch.setenv("MODEL", MODEL)
     for key, value in case.get("env", {}).items():
         monkeypatch.setenv(key, value)
     for key in prompts.ENV_KEYS:
@@ -984,6 +1005,13 @@ def replay(flow, case, tmp_path, monkeypatch, capsys):
         return real_ask(run, text, used)
 
     monkeypatch.setattr(retro, "ask", ask)
+    real_accept = acceptance.ask
+
+    def accept(run, text, used):
+        script.asking(acceptance.STEP, None)
+        return real_accept(run, text, used)
+
+    monkeypatch.setattr(acceptance, "ask", accept)
     real_consult = consult.ask
 
     def consulted(run, text, name, used):
@@ -1035,9 +1063,10 @@ def replay(flow, case, tmp_path, monkeypatch, capsys):
         # fix-with-test names worker.md for its task; the steps after it work
         # from what the worker handed on, a carried-on session already holds
         # it, and the retro looks back at the whole run; its lead, no step
-        # of the route, has read nothing else of the run, so it gets the task
+        # of the route, has read nothing else of the run, so it gets the task,
+        # and so do the acceptance checks, handed nothing a step wrote
         for step, _, _, prompt in script.prompts:
-            if step == retro.STEP or step == FIX_LEAD:
+            if step in (retro.STEP, FIX_LEAD, acceptance.STEP):
                 continue
             fresh = not prompt.startswith(prompts.CARRIED_ON)
             assert (case["task"] in prompt) == (
@@ -1150,7 +1179,8 @@ def scrub(text, tmp_path):
     text = text.replace("\r\n", "\n")
     # the interpreter first: it may sit inside the checkout, in a venv
     for where, name in ((Path(sys.executable), "<python>"),
-                        (tmp_path, "<tmp>"), (REPO, "<repo>")):
+                        (NO_BIN, "<no-bin>"), (tmp_path, "<tmp>"),
+                        (REPO, "<repo>")):
         for spelt in spellings(where):
             text = text.replace(spelt, name)
     text = text.replace("\\", "/")
@@ -1386,7 +1416,8 @@ def cannot(flow):
         out[stops.OFF_TASK] = "the flow does not turn the police on"
     if not any(g.get("gate") == "red-test" and g.get("red")
                for s in spec["steps"] for g in s.get("gates") or ()):
-        out[stops.NO_CHANGE] = "no step of the flow is held to a red test"
+        out[stops.NO_CHANGE] = out[stops.NONE_AGAIN] = (
+            "no step of the flow is held to a red test")
     return out
 
 
@@ -1586,7 +1617,8 @@ def test_a_build_feature_run_of_twelve_step_calls_ends_on_its_retro(
                                      " tried\n", ok],
                 "retro.md": [BUILD_RETRO]}}
     got = replay("build-feature", case, tmp_path, monkeypatch, capsys)
-    steps = [s for s in got["steps"] if s["step"] != "retro.md"]
+    steps = [s for s in got["steps"]
+             if s["step"] not in ("retro.md", acceptance.STEP)]
     assert len(steps) == 12, [(s["step"], s["outcome"]) for s in got["steps"]]
     assert got["exit"] == 0
     assert got["steps"][-1]["step"] == "retro.md"

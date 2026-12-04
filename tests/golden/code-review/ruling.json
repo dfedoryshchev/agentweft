@@ -5,7 +5,7 @@
     "1 worker.md parked"
   ],
   "journal": [
-    "<time>  code-review  parked at worker.md  <secs>s  code-review-<run>  parked  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  needs a ruling: should the output name who asked for it?  code-review-<run>/handoff.md"
+    "<time>  code-review  parked at worker.md  <secs>s  code-review-<run>  parked  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  needs a ruling: should the output name who asked for it?  code-review-<run>/handoff.md"
   ],
   "index": [
     "PARKED  code-review  at worker.md"
@@ -78,7 +78,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at worker.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify code-review-<run>)",
@@ -91,6 +91,7 @@
     "code-review-<run>/manifest.json",
     "code-review-<run>/question.md",
     "code-review-<run>/rulings.json",
+    "code-review-<run>/selection.json",
     "code-review-<run>/start-snapshot.json",
     "code-review-<run>/steps.jsonl",
     "code-review-<run>/steps/001-worker.md",
@@ -110,10 +111,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -174,6 +175,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -184,6 +187,10 @@
     }
   ],
   "printed": [
+    "selection (runs/code-review-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "worker.md asks for a ruling",
     "parked at worker.md, waiting for a ruling",

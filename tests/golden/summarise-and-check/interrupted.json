@@ -37,7 +37,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
     "## assumed - tell me if wrong",
@@ -84,6 +84,7 @@
     "summarise-and-check-<run>/handoff.md",
     "summarise-and-check-<run>/manifest.json",
     "summarise-and-check-<run>/rulings.json",
+    "summarise-and-check-<run>/selection.json",
     "summarise-and-check-<run>/steps.jsonl",
     "summarise-and-check-<run>/why.md",
     "summarise-and-check-<run>/workdir"
@@ -96,10 +97,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -142,6 +143,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -152,6 +155,10 @@
     }
   ],
   "printed": [
+    "selection (runs/summarise-and-check-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "stopped at worker.md: interrupted while worker.md was running",
     "retro not run: the run stopped on interrupt",
@@ -178,7 +185,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
     "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"

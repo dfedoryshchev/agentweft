@@ -1331,7 +1331,7 @@ section:
 
     what planner.md produced is beside this file, as planner.md.
     read it before carrying on. that file is what the next step gets handed,
-    so editing it is how you change what the rest of the run works from.
+    so editing it is how the operator changes what the rest of the run works from.
 
     to carry on
       python run.py park-demo --resume park-demo-2026-08-27-173348

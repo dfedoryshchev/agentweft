@@ -37,7 +37,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py release-notes --resume release-notes-<run> --force",
     "## assumed - tell me if wrong",
@@ -84,6 +84,7 @@
     "release-notes-<run>/handoff.md",
     "release-notes-<run>/manifest.json",
     "release-notes-<run>/rulings.json",
+    "release-notes-<run>/selection.json",
     "release-notes-<run>/steps.jsonl",
     "release-notes-<run>/why.md",
     "release-notes-<run>/workdir"
@@ -96,10 +97,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -142,6 +143,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -152,6 +155,10 @@
     }
   ],
   "printed": [
+    "selection (runs/release-notes-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "stopped at worker.md: interrupted while worker.md was running",
     "retro not run: the run stopped on interrupt",
@@ -178,7 +185,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py release-notes --resume release-notes-<run> --force",
     "handoff: <tmp>/runs/release-notes-<run>/handoff.md"

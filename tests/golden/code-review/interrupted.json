@@ -36,7 +36,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
@@ -80,6 +80,7 @@
     "code-review-<run>/handoff.md",
     "code-review-<run>/manifest.json",
     "code-review-<run>/rulings.json",
+    "code-review-<run>/selection.json",
     "code-review-<run>/start-snapshot.json",
     "code-review-<run>/steps.jsonl",
     "code-review-<run>/task.md",
@@ -97,10 +98,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -143,6 +144,8 @@
       "task_file": "task.md",
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -153,6 +156,10 @@
     }
   ],
   "printed": [
+    "selection (runs/code-review-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "stopped at worker.md: interrupted while worker.md was running",
     "retro not run: the run stopped on interrupt",
@@ -179,7 +186,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"

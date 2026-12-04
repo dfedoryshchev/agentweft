@@ -7,7 +7,7 @@
   ],
   "journal": [
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>",
-    "<time>  fix-with-test  parked at patcher.md  <secs>s  fix-with-test-<run>  parked  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)  needs a ruling: patcher.md says test_old.py::test_old is wrong (it wants add(2, 2) to be 0), and it was in the place when the run started, so the run will not rewrite it: which holds, the test or the spec line?  fix-with-test-<run>/handoff.md"
+    "<time>  fix-with-test  parked at patcher.md  <secs>s  fix-with-test-<run>  parked  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)  needs a ruling: patcher.md says test_old.py::test_old is wrong (it wants add(2, 2) to be 0), and it was in the place when the run started, so the run will not rewrite it: which holds, the test or the spec line?  fix-with-test-<run>/handoff.md"
   ],
   "index": [
     "PARKED  fix-with-test  at patcher.md"
@@ -92,7 +92,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s -> patcher.md <secs>s",
-    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)",
+    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at patcher.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
@@ -109,7 +109,9 @@
     "fix-with-test-<run>/patcher.md",
     "fix-with-test-<run>/question.md",
     "fix-with-test-<run>/red-proof.json",
+    "fix-with-test-<run>/results/001-red-test-place.txt",
     "fix-with-test-<run>/rulings.json",
+    "fix-with-test-<run>/selection.json",
     "fix-with-test-<run>/start-snapshot.json",
     "fix-with-test-<run>/steps.jsonl",
     "fix-with-test-<run>/steps/001-worker.md",
@@ -130,10 +132,10 @@
       "from": null,
       "to": "patcher.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -157,7 +159,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -171,9 +173,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -252,6 +252,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -267,10 +269,10 @@
       "from": "worker.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -294,7 +296,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/fix-with-test-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -308,9 +310,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -365,6 +365,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -375,6 +377,11 @@
     }
   ],
   "printed": [
+    "selection (runs/fix-with-test-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "  PASS red-test - red, exit 1",
     "started patcher.md",

@@ -10,16 +10,16 @@
   ],
   "journal": [
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
-    "<time>  build-feature  stopped at tester.md  <secs>s  build-feature-<run>  no change  5 calls, 600 tokens counted (input 500, output 100), unpriced: model-in-replay x5, reported $0.0500 (cli x5)  tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done  build-feature-<run>/handoff.md"
+    "<time>  build-feature  stopped at tester.md  <secs>s  build-feature-<run>  no change  5 calls, 600 tokens counted (input 500, output 100), unpriced: model-in-replay x5, reported $0.0500 (claude-sub:login x5)  tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds  build-feature-<run>/handoff.md"
   ],
   "index": [],
   "handoff": [
-    "# build-feature build-feature-<run>: done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+    "# build-feature build-feature-<run>: done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "build-feature ran planner.md -> tester.md -> planner.md -> tester.md in <secs>s on: calc gets mul(a, b), which multiplies.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
-    "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+    "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",
     "  - calc.py:6 already returns a * b. should the run close as already done? (tester; recommendation: close the run as already done (size not given))",
@@ -37,7 +37,7 @@
     "every line the run left, section by section; each step's own answer is in runs/build-feature-<run>/steps/ and its record in runs/build-feature-<run>/steps.jsonl.",
     "## needs the operator",
     "no change at   tester.md",
-    "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done.",
+    "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds.",
     "nothing failed and nothing was changed. the run ends here, and",
     "that is its answer. to have the work done anyway, start a new run",
     "whose task says what to change.",
@@ -61,7 +61,7 @@
     "- red first: not proven by a gate",
     "## rulings",
     "- no pre-existing test or spec file changed",
-    "- on record: <time> planner.md decided for tester.md: close the run as already done",
+    "- on record: <time> planner.md decided for tester.md: close: the request already holds",
     "## not verified",
     "- handoff missing: planner.md",
     "- handoff missing: planner.md",
@@ -86,7 +86,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> tester.md <secs>s -> planner.md <secs>s -> tester.md <secs>s",
-    "- spend: 5 calls, 600 tokens counted (input 500, output 100), unpriced: model-in-replay x5, reported $0.0500 (cli x5), the retro's call included",
+    "- spend: 5 calls, 600 tokens counted (input 500, output 100), unpriced: model-in-replay x5, reported $0.0500 (claude-sub:login x5), the retro's call included",
     "- cause: no change at tester.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 4 lines, head <hash> (python run.py verify build-feature-<run>)",
@@ -108,6 +108,7 @@
     "build-feature-<run>/retro-view/steps/004-tester.md",
     "build-feature-<run>/retro.md",
     "build-feature-<run>/rulings.json",
+    "build-feature-<run>/selection.json",
     "build-feature-<run>/start-snapshot.json",
     "build-feature-<run>/steps.jsonl",
     "build-feature-<run>/steps/001-planner.md",
@@ -130,10 +131,10 @@
       "from": null,
       "to": "tester.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -155,7 +156,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -169,9 +170,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -226,6 +225,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -241,10 +242,10 @@
       "from": "planner.md",
       "to": "planner.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -268,7 +269,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -282,9 +283,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -347,6 +346,8 @@
         ],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -362,10 +363,10 @@
       "from": "tester.md",
       "to": "tester.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -387,7 +388,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Bash,PowerShell",
           "--allowedTools",
@@ -401,9 +402,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -458,6 +457,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -473,10 +474,10 @@
       "from": "planner.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -500,7 +501,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"hooks\":{\"PreToolUse\":[{\"matcher\":\"Bash|PowerShell|Write|Edit|MultiEdit|NotebookEdit\",\"hooks\":[{\"type\":\"command\",\"command\":\"<python>\",\"args\":[\"-I\",\"<repo>/agentweft/guardrails/shellwrite.py\",\"<tmp>/runs/build-feature-<run>/tool-denials.jsonl\",\"--keep\",\"<tmp>/place/decisions.md\",\"--keep\",\"<tmp>/place/facts/\",\"--place\",\"<tmp>/place\",\"--keep-all\",\"<tmp>/place/.git\"]}]}]},\"disableAllHooks\":false,\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob,Grep,Write,Edit,NotebookEdit,Bash,PowerShell",
           "--allowedTools",
@@ -514,9 +515,7 @@
           "--setting-sources",
           "user",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": "refused"
@@ -552,7 +551,7 @@
       "checked": 0,
       "checked_said": 0,
       "cause": "no change",
-      "why": "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+      "why": "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
       "file": "steps/004-tester.md",
       "task_file": "task.md",
       "tasks": null,
@@ -573,6 +572,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -588,10 +589,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -611,7 +612,7 @@
           "--output-format",
           "json",
           "--settings",
-          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false}}",
+          "{\"switchModelsOnFlag\":false,\"attribution\":{\"commit\":\"\",\"pr\":\"\",\"sessionUrl\":false},\"env\":{\"ANTHROPIC_BASE_URL\":\"https://api.anthropic.com\",\"CLAUDE_CODE_USE_BEDROCK\":\"\",\"CLAUDE_CODE_USE_MANTLE\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_AWS\":\"\",\"CLAUDE_CODE_USE_VERTEX\":\"\",\"CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD\":\"\",\"CLAUDE_CODE_USE_FOUNDRY\":\"\",\"CLAUDE_CODE_USE_GATEWAY\":\"\"}}",
           "--tools",
           "Read,Glob",
           "--allowedTools",
@@ -624,9 +625,7 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50",
-          "--model",
-          "model-in-replay"
+          "50"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -662,6 +661,8 @@
       "task_file": "task.md",
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "facts": {
         "written": [],
         "counted": [],
@@ -680,19 +681,29 @@
     }
   ],
   "printed": [
+    "selection (runs/build-feature-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  tester.md  tester  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "started tester.md",
     "planner.md decided what tester.md asked, and tester.md runs again with it",
     "started tester.md",
-    "no change at tester.md: tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+    "no change at tester.md: tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "started retro.md",
     "retro: <tmp>/runs/build-feature-<run>/retro.md",
-    "# build-feature build-feature-<run>: done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+    "# build-feature build-feature-<run>: done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "build-feature ran planner.md -> tester.md -> planner.md -> tester.md in <secs>s on: calc gets mul(a, b), which multiplies.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
-    "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done",
+    "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",
     "  - calc.py:6 already returns a * b. should the run close as already done? (tester; recommendation: close the run as already done (size not given))",
@@ -708,7 +719,7 @@
     "- none",
     "## needs the operator",
     "no change at   tester.md",
-    "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close the run as already done.",
+    "tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds.",
     "nothing failed and nothing was changed. the run ends here, and",
     "that is its answer. to have the work done anyway, start a new run",
     "whose task says what to change.",

@@ -80,11 +80,13 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
         out.append("carrying on runs it on that: the go-ahead for the files named above.")
         out.append("edit what " + handed + " produced first to change what it works from.")
     elif again:
-        out.append(step + " produced nothing, so it runs again when you carry on.")
+        out.append(step + " produced nothing, so it runs again when the"
+                   " operator carries on.")
     else:
         out.append("what " + step + " produced is beside this file, as " + step + ".")
         out.append("read it before carrying on. that file is what the next step gets handed,")
-        out.append("so editing it is how you change what the rest of the run works from.")
+        out.append("so editing it is how the operator changes what the rest of"
+                   " the run works from.")
     out.append("")
     out.append("to carry on")
     out.append("  " + command)
@@ -219,16 +221,17 @@ def contradicted(step, done, left, command, question, replayed=False,
         out.append("say which one holds. override lets the change stand when it")
         out.append("names each test or quotes the spec line that decides it; "
                    + step)
-        out.append("runs again with your answer. request keeps the tests: your")
-        out.append("words are added to the request and the run starts again")
-        out.append("from its first step that reads it. either answer goes into")
-        out.append("decisions.md.")
+        out.append("runs again with the operator's answer. request keeps the")
+        out.append("tests: the operator's words are added to the request and the")
+        out.append("run starts again from its first step that reads it. either")
+        out.append("answer goes into decisions.md.")
     else:
         out.append("say which one holds. override lets the request win and lets")
         out.append("that spec line change, nothing else; " + step + " runs again")
-        out.append("with your answer. request keeps the spec: your words are added")
-        out.append("to the request and the run starts again from its first step")
-        out.append("that reads it. either answer goes into decisions.md.")
+        out.append("with the operator's answer. request keeps the spec: the")
+        out.append("operator's words are added to the request and the run starts")
+        out.append("again from its first step that reads it. either answer goes")
+        out.append("into decisions.md.")
     if led:
         out.append("an answer that opens with you decide hands the pick between the")
         out.append("two to the flow's lead.")
@@ -311,7 +314,8 @@ def stopped(step, cause, done, left, command, why, handed=None):
         out.append(step + " has not run. carrying on starts at it, on what "
                    + handed + " produced.")
     else:
-        out.append(step + " runs again when you carry on; the steps before it do not.")
+        out.append(step + " runs again when the operator carries on; the"
+                   " steps before it do not.")
     out.append("")
     out.append("to carry on")
     out.append("  " + command)

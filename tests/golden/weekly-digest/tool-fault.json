@@ -38,7 +38,7 @@
     "  worker.md",
     "  merge.md",
     "  reviewer.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
@@ -85,6 +85,7 @@
     "weekly-digest-<run>/handoff.md",
     "weekly-digest-<run>/manifest.json",
     "weekly-digest-<run>/rulings.json",
+    "weekly-digest-<run>/selection.json",
     "weekly-digest-<run>/steps.jsonl",
     "weekly-digest-<run>/why.md",
     "weekly-digest-<run>/workdir"
@@ -97,10 +98,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -149,6 +150,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -159,6 +162,12 @@
     }
   ],
   "printed": [
+    "selection (runs/weekly-digest-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "step planner.md failed (fatal): permission denied: this account may not run here (exit 1)",
     "stopped at planner.md: Fatal: permission denied: this account may not run here (exit 1)",
@@ -187,7 +196,7 @@
     "  worker.md",
     "  merge.md",
     "  reviewer.md",
-    "planner.md runs again when you carry on; the steps before it do not.",
+    "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"

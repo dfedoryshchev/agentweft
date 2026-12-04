@@ -6,7 +6,7 @@
   ],
   "journal": [
     "<time>  weekly digest  running  <secs>s  weekly-digest-<run>",
-    "<time>  weekly digest  stopped at planner.md  <secs>s  weekly-digest-<run>  conflict  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  spec conflict: the request contradicts RULES.md:3. which one holds?  weekly-digest-<run>/handoff.md"
+    "<time>  weekly digest  stopped at planner.md  <secs>s  weekly-digest-<run>  conflict  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  spec conflict: the request contradicts RULES.md:3. which one holds?  weekly-digest-<run>/handoff.md"
   ],
   "index": [
     "CONFLICT  weekly-digest  at planner.md"
@@ -49,9 +49,10 @@
     "  reviewer.md",
     "say which one holds. override lets the request win and lets",
     "that spec line change, nothing else; planner.md runs again",
-    "with your answer. request keeps the spec: your words are added",
-    "to the request and the run starts again from its first step",
-    "that reads it. either answer goes into decisions.md.",
+    "with the operator's answer. request keeps the spec: the",
+    "operator's words are added to the request and the run starts",
+    "again from its first step that reads it. either answer goes",
+    "into decisions.md.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"override: <the new rule>\"",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"request: <what to do instead>\"",
@@ -86,7 +87,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: conflict at planner.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify weekly-digest-<run>)",
@@ -104,6 +105,7 @@
     "weekly-digest-<run>/planner.md",
     "weekly-digest-<run>/question.md",
     "weekly-digest-<run>/rulings.json",
+    "weekly-digest-<run>/selection.json",
     "weekly-digest-<run>/steps.jsonl",
     "weekly-digest-<run>/steps/001-planner.md",
     "weekly-digest-<run>/why.md",
@@ -117,10 +119,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -181,6 +183,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -191,6 +195,12 @@
     }
   ],
   "printed": [
+    "selection (runs/weekly-digest-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "planner.md found the request contradicts the spec",
     "stopped at planner.md on a spec conflict",
@@ -230,9 +240,10 @@
     "  reviewer.md",
     "say which one holds. override lets the request win and lets",
     "that spec line change, nothing else; planner.md runs again",
-    "with your answer. request keeps the spec: your words are added",
-    "to the request and the run starts again from its first step",
-    "that reads it. either answer goes into decisions.md.",
+    "with the operator's answer. request keeps the spec: the",
+    "operator's words are added to the request and the run starts",
+    "again from its first step that reads it. either answer goes",
+    "into decisions.md.",
     "to carry on",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"override: <the new rule>\"",
     "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"request: <what to do instead>\"",

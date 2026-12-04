@@ -16,9 +16,9 @@
   ],
   "journal": [
     "<time>  capped  running  <secs>s  capped-<run>",
-    "<time>  capped  parked at reviewer.md  <secs>s  capped-<run>  budget  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1  capped-<run>/handoff.md",
+    "<time>  capped  parked at reviewer.md  <secs>s  capped-<run>  budget  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1  capped-<run>/handoff.md",
     "<time>  capped  running  <secs>s  capped-<run>  resumes capped-<run>",
-    "<time>  capped  ok (resumed)  <secs>s  capped-<run>  capped-<day>-1.md  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)  capped-<run>/handoff.md  resumes capped-<run>"
+    "<time>  capped  ok (resumed)  <secs>s  capped-<run>  capped-<day>-1.md  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)  capped-<run>/handoff.md  resumes capped-<run>"
   ],
   "index": [
     "PARKED  capped  at reviewer.md",
@@ -86,7 +86,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at reviewer.md",
     "- record: runs/capped-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify capped-<run>)",
@@ -142,7 +142,7 @@
     "## run",
     "- picked up: worker.md -> reviewer.md",
     "- steps: reviewer.md <secs>s",
-    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)",
+    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- done",
     "- record: runs/capped-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify capped-<run>)"
@@ -160,6 +160,8 @@
     "capped-<run>/reviewer.md",
     "capped-<run>/rulings.json",
     "capped-<run>/rulings.json",
+    "capped-<run>/selection.json",
+    "capped-<run>/selection.json",
     "capped-<run>/steps.jsonl",
     "capped-<run>/steps.jsonl",
     "capped-<run>/steps/001-worker.md",
@@ -180,10 +182,10 @@
       "from": null,
       "to": "reviewer.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -244,6 +246,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -259,10 +263,10 @@
       "from": "worker.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": null,
@@ -300,6 +304,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -315,10 +321,10 @@
       "from": "worker.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -379,6 +385,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -390,6 +398,9 @@
   ],
   "printed": [
     [
+      "selection (runs/capped-<run>/selection.json):",
+      "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "RISKY: the steps take ~2 calls, the call cap leaves 1 (budget-plan.md)",
       "started worker.md",
       "paused before reviewer.md: reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
@@ -427,6 +438,9 @@
     ],
     [
       "picking capped-<run> up at reviewer.md",
+      "selection (runs/capped-<run>/selection.json):",
+      "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started reviewer.md",
       "saved <tmp>/runs/capped-<day>-1.md",
       "VERDICT: ok",

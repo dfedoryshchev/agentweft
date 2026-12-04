@@ -7,7 +7,7 @@
   ],
   "journal": [
     "<time>  risky-edit  running  <secs>s  risky-edit-<run>",
-    "<time>  risky-edit  parked at worker.md  <secs>s  risky-edit-<run>  parked  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)  worker.md touches src/hooks.ts (0.94), at or above the 0.7 the risk map counts as hot  risky-edit-<run>/handoff.md"
+    "<time>  risky-edit  parked at worker.md  <secs>s  risky-edit-<run>  parked  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)  worker.md touches src/hooks.ts (0.94), at or above the 0.7 the risk map counts as hot  risky-edit-<run>/handoff.md"
   ],
   "index": [
     "PARKED  risky-edit  at worker.md"
@@ -40,7 +40,7 @@
     "  reviewer.md",
     "what worker.md produced is beside this file, as worker.md.",
     "read it before carrying on. that file is what the next step gets handed,",
-    "so editing it is how you change what the rest of the run works from.",
+    "so editing it is how the operator changes what the rest of the run works from.",
     "to carry on",
     "  python run.py risky-edit --resume risky-edit-<run> --force",
     "## assumed - tell me if wrong",
@@ -77,7 +77,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> worker.md <secs>s",
-    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (cli x2)",
+    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at worker.md",
     "- record: runs/risky-edit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify risky-edit-<run>)",
@@ -94,6 +94,7 @@
     "risky-edit-<run>/manifest.json",
     "risky-edit-<run>/planner.md",
     "risky-edit-<run>/rulings.json",
+    "risky-edit-<run>/selection.json",
     "risky-edit-<run>/steps.jsonl",
     "risky-edit-<run>/steps/001-planner.md",
     "risky-edit-<run>/steps/002-worker.md",
@@ -109,10 +110,10 @@
       "from": null,
       "to": "worker.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -173,6 +174,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -188,10 +191,10 @@
       "from": "planner.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -252,6 +255,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -262,6 +267,10 @@
     }
   ],
   "printed": [
+    "selection (runs/risky-edit-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "started worker.md",
     "preflight: 1 hot file(s) in that step",
@@ -292,7 +301,7 @@
     "  reviewer.md",
     "what worker.md produced is beside this file, as worker.md.",
     "read it before carrying on. that file is what the next step gets handed,",
-    "so editing it is how you change what the rest of the run works from.",
+    "so editing it is how the operator changes what the rest of the run works from.",
     "to carry on",
     "  python run.py risky-edit --resume risky-edit-<run> --force",
     "handoff: <tmp>/runs/risky-edit-<run>/handoff.md"

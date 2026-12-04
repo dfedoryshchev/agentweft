@@ -55,5 +55,6 @@ expect:
       - worker.md ok -> reviewer.md  PASS command  PASS red-first
       - reviewer.md ok -> reviewer-runs.md
       - reviewer-runs.md ok
+      - acceptance.md ok
       - retro.md ok
-  calls: 6
+  calls: 7

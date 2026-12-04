@@ -5,7 +5,7 @@
     "1 worker.md conflict"
   ],
   "journal": [
-    "<time>  code-review  stopped at worker.md  <secs>s  code-review-<run>  conflict  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  spec conflict: the request contradicts RULES.md:3. which one holds?  code-review-<run>/handoff.md"
+    "<time>  code-review  stopped at worker.md  <secs>s  code-review-<run>  conflict  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  spec conflict: the request contradicts RULES.md:3. which one holds?  code-review-<run>/handoff.md"
   ],
   "index": [
     "CONFLICT  code-review  at worker.md"
@@ -46,9 +46,10 @@
     "  reviewer.md",
     "say which one holds. override lets the request win and lets",
     "that spec line change, nothing else; worker.md runs again",
-    "with your answer. request keeps the spec: your words are added",
-    "to the request and the run starts again from its first step",
-    "that reads it. either answer goes into decisions.md.",
+    "with the operator's answer. request keeps the spec: the",
+    "operator's words are added to the request and the run starts",
+    "again from its first step that reads it. either answer goes",
+    "into decisions.md.",
     "to carry on",
     "  python run.py code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
     "  python run.py code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
@@ -83,7 +84,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: conflict at worker.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify code-review-<run>)",
@@ -97,6 +98,7 @@
     "code-review-<run>/manifest.json",
     "code-review-<run>/question.md",
     "code-review-<run>/rulings.json",
+    "code-review-<run>/selection.json",
     "code-review-<run>/start-snapshot.json",
     "code-review-<run>/steps.jsonl",
     "code-review-<run>/steps/001-worker.md",
@@ -116,10 +118,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -180,6 +182,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -190,6 +194,10 @@
     }
   ],
   "printed": [
+    "selection (runs/code-review-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "worker.md found the request contradicts the spec",
     "stopped at worker.md on a spec conflict",
@@ -227,9 +235,10 @@
     "  reviewer.md",
     "say which one holds. override lets the request win and lets",
     "that spec line change, nothing else; worker.md runs again",
-    "with your answer. request keeps the spec: your words are added",
-    "to the request and the run starts again from its first step",
-    "that reads it. either answer goes into decisions.md.",
+    "with the operator's answer. request keeps the spec: the",
+    "operator's words are added to the request and the run starts",
+    "again from its first step that reads it. either answer goes",
+    "into decisions.md.",
     "to carry on",
     "  python run.py code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
     "  python run.py code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",

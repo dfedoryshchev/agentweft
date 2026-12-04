@@ -37,7 +37,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
     "## assumed - tell me if wrong",
@@ -84,6 +84,7 @@
     "summarise-and-check-<run>/handoff.md",
     "summarise-and-check-<run>/manifest.json",
     "summarise-and-check-<run>/rulings.json",
+    "summarise-and-check-<run>/selection.json",
     "summarise-and-check-<run>/steps.jsonl",
     "summarise-and-check-<run>/why.md",
     "summarise-and-check-<run>/workdir"
@@ -96,10 +97,10 @@
       "from": null,
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": {
@@ -148,6 +149,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "turns": 0,
       "chain": {
         "prev": null,
@@ -159,6 +162,10 @@
     }
   ],
   "printed": [
+    "selection (runs/summarise-and-check-<run>/selection.json):",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "step worker.md failed (fatal): the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
     "stopped at worker.md: the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
@@ -186,7 +193,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
     "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"

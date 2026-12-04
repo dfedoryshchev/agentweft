@@ -7,7 +7,7 @@
   ],
   "journal": [
     "<time>  ops-check  running  <secs>s  ops-check-<run>",
-    "<time>  ops-check  failed at worker.md  <secs>s  ops-check-<run>  refused  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)  CLAUDE.md changed in <tmp>/place since the run started, and worker.md would start its model there and read it  ops-check-<run>/handoff.md"
+    "<time>  ops-check  failed at worker.md  <secs>s  ops-check-<run>  refused  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  CLAUDE.md changed in <tmp>/place since the run started, and worker.md would start its model there and read it  ops-check-<run>/handoff.md"
   ],
   "index": [
     "REFUSED  ops-check  worker.md"
@@ -38,7 +38,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py ops-check --resume ops-check-<run> --force",
     "## assumed - tell me if wrong",
@@ -74,7 +74,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> worker.md <secs>s",
-    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (cli x1)",
+    "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: refused at worker.md",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify ops-check-<run>)",
@@ -91,6 +91,7 @@
     "ops-check-<run>/manifest.json",
     "ops-check-<run>/planner.md",
     "ops-check-<run>/rulings.json",
+    "ops-check-<run>/selection.json",
     "ops-check-<run>/steps.jsonl",
     "ops-check-<run>/steps/001-planner.md",
     "ops-check-<run>/why.md",
@@ -104,10 +105,10 @@
       "from": null,
       "to": "worker.md",
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -168,6 +169,8 @@
         "questions": [],
         "other": {}
       },
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": null,
         "files": {
@@ -183,10 +186,10 @@
       "from": "planner.md",
       "to": null,
       "provider": "cli",
-      "connector": null,
-      "auth": "inherit",
+      "connector": "claude-sub",
+      "auth": "login",
       "command": "claude",
-      "model": "model-in-replay",
+      "model": null,
       "model_reported": null,
       "model_choice": null,
       "effort": null,
@@ -224,6 +227,8 @@
       "task_file": null,
       "tasks": null,
       "handoff": null,
+      "auth_method": "claude.ai",
+      "command_path": "<no-bin>/claude",
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -234,6 +239,11 @@
     }
   ],
   "printed": [
+    "selection (runs/ops-check-<run>/selection.json):",
+    "  planner.md  planner  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started planner.md",
     "refused at worker.md: CLAUDE.md changed in <tmp>/place since the run started, and worker.md would start its model there and read it",
     "retro not run: CLAUDE.md changed in <tmp>/place since the run started, and retro.md would start its model there and read it",
@@ -260,7 +270,7 @@
     "left",
     "  worker.md",
     "  reviewer.md",
-    "worker.md runs again when you carry on; the steps before it do not.",
+    "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
     "  python run.py ops-check --resume ops-check-<run> --force",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"

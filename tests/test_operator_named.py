@@ -146,16 +146,35 @@ def test_every_page_that_says_your_is_a_page_written_to_its_reader():
     assert not set(READER_PAGES) & set(OPERATOR_PAGES)
 
 
-def test_the_park_text_speaks_of_the_operator_never_to_you():
+GO = "python run.py led --resume x"
+DONE = [("planner.md", 3)]
+
+
+def every_park():
     for led in (False, True):
         for edits in (False, True):
-            text = "\n".join(park.ruling(
-                "planner.md", "a ruling", [("planner.md", 3)], ["worker.md"],
-                "python run.py led --resume x", "NEEDS: which code?",
-                led=led, edits=edits))
-            spoken = text.replace(ruling.YOU_DECIDE, "")
-            assert not re.search(r"\byour?\b", spoken, re.I), text
-            assert "yours" not in text
+            yield park.ruling("planner.md", "a ruling", DONE, ["worker.md"], GO,
+                              "NEEDS: which code?", led=led, edits=edits)
+        for replayed in (False, True):
+            yield park.contradicted("planner.md", DONE, ["worker.md"], GO,
+                                    "CONFLICT: TASK.md:3", replayed=replayed,
+                                    led=led)
+        for conflict in (False, True):
+            yield park.lines("planner.md", "user", DONE, ["worker.md"], GO,
+                             why="a ruling", question="NEEDS: which code?",
+                             conflict=conflict, led=led)
+    yield park.refused("worker.md", "TASK.md:3 says no", DONE)
+    yield park.no_change("worker.md", "nothing to change", DONE)
+    yield park.stopped("worker.md", "gate", DONE, ["reviewer.md"], GO,
+                       "a gate failed")
+
+
+def test_the_park_text_speaks_of_the_operator_never_to_you():
+    for lines in every_park():
+        text = "\n".join(lines)
+        spoken = text.replace(ruling.YOU_DECIDE, "")
+        assert not re.search(r"\byour?\b", spoken, re.I), text
+        assert "yours" not in text
 
 
 def test_a_park_of_a_led_flow_offers_you_decide():
