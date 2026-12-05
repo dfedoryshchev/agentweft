@@ -134,8 +134,163 @@ def test_a_stale_hold_is_taken_over_by_one_start_only(frozen):
     assert door.taken_over(place, seen) is False
     held = json.loads(door.hold_path(place).read_text(encoding="utf-8"))
     assert held["run"] == "f-first"
-    assert [p.name for p in door.hold_path(place).parent.iterdir()
-            if p.name.startswith("place-")] == [door.hold_path(place).name]
+    assert only_the_hold_and_its_lock(door.hold_path(place))
+
+
+def only_the_hold_and_its_lock(path):
+    return sorted(p.name for p in path.parent.iterdir()
+                  if p.name.startswith("place-")) == sorted(
+        [path.name, path.name + ".door"])
+
+
+def a_stale_hold(tmp_path):
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-dead", a_dead_pid())
+    return place, door.hold_path(place).read_text(encoding="utf-8")
+
+
+def test_starts_arriving_mid_takeover_neither_take_nor_hold_the_place(
+        frozen, monkeypatch):
+    import pathlib
+
+    tmp_path, _ = frozen
+    monkeypatch.setattr(door, "DOOR_WAIT", 0.2, raising=False)
+    place, seen = a_stale_hold(tmp_path)
+    path = door.hold_path(place)
+    read = pathlib.Path.read_text
+    others = []
+
+    def then_two_more_starts(self, *a, **k):
+        text = read(self, *a, **k)
+        if self == path and not others:
+            others.append(door.taken_over(place, seen))
+            try:
+                door.hold(place, "f-third")
+                others.append("held")
+            except FileExistsError:
+                others.append("refused")
+        return text
+
+    monkeypatch.setattr(pathlib.Path, "read_text", then_two_more_starts)
+    assert door.taken_over(place, seen) is True
+    monkeypatch.setattr(pathlib.Path, "read_text", read)
+    assert others == [False, "refused"]
+    assert not path.exists()
+    door.hold(place, "f-first")
+    assert door.taken_over(place, seen) is False
+    held = json.loads(path.read_text(encoding="utf-8"))
+    assert held["run"] == "f-first"
+    assert only_the_hold_and_its_lock(path)
+
+
+def a_child_holding_the_door(place):
+    import subprocess
+
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    gate = door.hold_path(place).with_name(door.hold_path(place).name
+                                           + ".door")
+    code = ("import sys; from pathlib import Path; sys.path.insert(0, '.');"
+            " from agentweft.guardrails import factsguard;"
+            " fh = factsguard.take(Path(sys.argv[1]));"
+            " print('held' if fh else 'none', flush=True); sys.stdin.read()")
+    child = subprocess.Popen([sys.executable, "-c", code, str(gate)],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             text=True, creationflags=flags)
+    assert child.stdout.readline().strip() == "held"
+    return child
+
+
+def test_a_killed_start_holding_the_door_locks_nothing_out(
+        frozen, monkeypatch):
+    tmp_path, _ = frozen
+    monkeypatch.setattr(door, "DOOR_WAIT", 0.2, raising=False)
+    place, seen = a_stale_hold(tmp_path)
+    child = a_child_holding_the_door(place)
+    try:
+        assert door.taken_over(place, seen) is False
+        assert door.hold_path(place).read_text(encoding="utf-8") == seen
+    finally:
+        child.kill()
+        child.wait()
+        child.stdin.close()
+        child.stdout.close()
+    assert door.taken_over(place, seen) is True
+    assert not door.hold_path(place).exists()
+
+
+def test_a_hold_named_while_it_is_taken_over_is_never_lost(
+        frozen, monkeypatch):
+    import pathlib
+    import threading
+
+    tmp_path, _ = frozen
+    place, seen = a_stale_hold(tmp_path)
+    path = door.hold_path(place)
+    read, write = pathlib.Path.read_text, pathlib.Path.write_text
+    written, naming = [], []
+
+    def noted(self, text, *a, **k):
+        if self == path:
+            written.append(text)
+        return write(self, text, *a, **k)
+
+    def named_between_the_read_and_the_unlink(self, *a, **k):
+        text = read(self, *a, **k)
+        if self == path and not naming and \
+                threading.current_thread() is threading.main_thread():
+            # the started leg names its pid on the hold while a start that
+            # judged it stale is between its re-read and its unlink
+            naming.append(threading.Thread(
+                target=door.held_by, args=(place, "f-dead", os.getpid())))
+            naming[0].start()
+            naming[0].join(0.5)
+        return text
+
+    monkeypatch.setattr(pathlib.Path, "write_text", noted)
+    monkeypatch.setattr(pathlib.Path, "read_text",
+                        named_between_the_read_and_the_unlink)
+    taken = door.taken_over(place, seen)
+    naming[0].join(10)
+    monkeypatch.setattr(pathlib.Path, "read_text", read)
+    if written:
+        assert path.exists() and read(path, encoding="utf-8") == written[-1]
+        assert taken is False
+    else:
+        assert taken is True and not path.exists()
+
+
+def test_a_hold_another_process_is_reading_is_still_taken_over(
+        frozen, monkeypatch):
+    import pathlib
+
+    tmp_path, _ = frozen
+    place, seen = a_stale_hold(tmp_path)
+    path = door.hold_path(place)
+    unlink = pathlib.Path.unlink
+    refused = []
+
+    def open_elsewhere_once(self, *a, **k):
+        if self == path and not refused:
+            refused.append(True)
+            raise PermissionError("the file is being used by another process")
+        return unlink(self, *a, **k)
+
+    monkeypatch.setattr(pathlib.Path, "unlink", open_elsewhere_once)
+    assert door.taken_over(place, seen) is True
+    monkeypatch.setattr(pathlib.Path, "unlink", unlink)
+    assert not path.exists()
+
+
+def test_two_starts_on_one_stale_hold_take_it_over_once(frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-dead", a_dead_pid())
+    seen = door.hold_path(place).read_text(encoding="utf-8")
+    assert door.taken_over(place, seen) is True
+    door.hold(place, "f-first")
+    assert door.taken_over(place, seen) is False
+    held = json.loads(door.hold_path(place).read_text(encoding="utf-8"))
+    assert held["run"] == "f-first"
 
 
 def test_a_stale_hold_read_as_it_is_is_taken_over(frozen):

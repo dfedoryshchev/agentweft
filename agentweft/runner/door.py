@@ -20,6 +20,7 @@ leg of it is shown stopped.
 
 a run is named by its first leg's id; every verb takes that or any leg's.
 """
+import contextlib
 import datetime
 import json
 import os
@@ -317,72 +318,97 @@ def swept(leg):
     return tree.kill(leg, said=said)
 
 
-def taken_over(place, seen):
-    """move the stale hold `seen` (its text as read) out of the way; ->
-    whether it was that hold, or no hold is there any more. two starts that both read one stale hold both
-    get here: a rename moves a file once, and the one that moved a hold
-    other than the one it read (the winner's fresh one) puts it back, never
-    over a hold a third start made meanwhile."""
-    import uuid
+# how long a start waits for another's change of a hold: each holds the
+# door only around a read and an unlink or a write
+DOOR_WAIT = 5.0
+
+
+@contextlib.contextmanager
+def door_held(place):
+    """-> whether this process holds the door of `place`, the one lock
+    every change of its hold is made under: a stale hold taken over, a hold
+    let go, a pid named on it. the lock is the operating system's, on a file
+    never deleted, so a start killed holding it holds nothing."""
+    from agentweft.guardrails import factsguard
 
     path = hold_path(place)
-    aside = path.with_name(path.name + "." + uuid.uuid4().hex + ".stale")
+    fh = factsguard.take(path.with_name(path.name + ".door"), wait=DOOR_WAIT)
     try:
-        os.rename(str(path), str(aside))
-    except FileNotFoundError:
-        # its leg let it go after it was read: nothing is in the way, and
-        # the exclusive create after this still lets one start take it
-        return True
-    except OSError:
-        return False
-    try:
-        moved = aside.read_text(encoding="utf-8")
-    except OSError:
-        moved = None
-    if moved == seen:
+        yield fh is not None
+    finally:
+        if fh is not None:
+            factsguard.give(fh)
+
+
+def taken_over(place, seen):
+    """remove the stale hold `seen` (its text as read) under the door; ->
+    whether it was that hold, or no hold is there any more. no other change
+    of the hold lands between its re-read and its unlink."""
+    path = hold_path(place)
+    with door_held(place) as held:
+        if not held:
+            return False
         try:
-            aside.unlink()
+            now = path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            # its leg let it go after it was read: nothing is in the way, and
+            # the exclusive create after this still lets one start take it
+            return True
         except OSError:
-            pass
-        return True
-    try:
-        with open(path, "x", encoding="utf-8") as f:
-            f.write(moved or "")
-    except OSError:
-        pass
-    try:
-        aside.unlink()
-    except OSError:
-        pass
+            return False
+        return now == seen and removed(path)
+
+
+def removed(path, tries=5):
+    """unlink the hold at `path`; -> whether it is gone."""
+    for i in range(tries):
+        try:
+            path.unlink()
+            return True
+        except FileNotFoundError:
+            return True
+        except PermissionError:
+            # on Windows a hold another start has open for its read cannot
+            # be unlinked until that read closes it, a moment later
+            if i + 1 < tries:
+                time.sleep(0.05)
+        except OSError:
+            return False
     return False
+
+
+def held_for(path, run_id):
+    """whether the hold at `path` reads as taken for `run_id`."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and data.get("run") == run_id
 
 
 def release(place, run_id):
     path = hold_path(place)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    # read once before the door, so a run that held no place makes no lock
+    # file for it
+    if not held_for(path, run_id):
         return
-    if isinstance(data, dict) and data.get("run") == run_id:
-        try:
-            path.unlink()
-        except OSError:
-            pass
+    with door_held(place) as held:
+        if held and held_for(path, run_id):
+            removed(path)
 
 
 def held_by(place, run_id, pid):
     """name the started leg's pid on the hold `run_id` took, unless that leg
     has already ended and let it go."""
     path = hold_path(place)
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    if not held_for(path, run_id):
         return
-    if not isinstance(data, dict) or data.get("run") != run_id:
-        return
-    path.write_text(json.dumps({"run": run_id, "pid": pid,
-                                "born": tree.born(pid),
-                                "place": str(place)}), encoding="utf-8")
+    born = tree.born(pid)
+    with door_held(place) as held:
+        if held and held_for(path, run_id):
+            path.write_text(json.dumps({"run": run_id, "pid": pid,
+                                        "born": born, "place": str(place)}),
+                            encoding="utf-8")
 
 
 def let_go(leg):

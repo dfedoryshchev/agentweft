@@ -587,15 +587,16 @@ class Ledger(object):
         os.replace(str(part), str(self.path))
 
 
-def take(gate):
+def take(gate, wait=None):
     """-> the open file `gate` once this process holds its lock, None when
-    it could not within WAIT."""
+    it could not within `wait` seconds (WAIT when not given). the lock is the
+    operating system's, so it goes with its process."""
     gate.parent.mkdir(parents=True, exist_ok=True)
     try:
         fh = open(str(gate), "a+b")
     except OSError:
         return None
-    until = time.time() + WAIT
+    until = time.time() + (WAIT if wait is None else wait)
     while True:
         try:
             fh.seek(0)
