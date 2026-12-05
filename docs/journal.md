@@ -623,7 +623,13 @@ and `continued`
   a critical ticket the retro wrote is `facts.escalated` (its id and what
   the lead decided, null when it did not), and the lead's go at it is one
   more line after the retro's, `outcome` `decided`, `escalated` or
-  `overruled`, as for a step's question. a ticket on a spec file whose
+  `overruled`, as for a step's question. on a run that stopped, each ticket
+  the lead decided is also put at the top of handoff.md, right under its
+  heading (`the lead ruled after the stop: <the option>, on <id> (<scope>):
+  <claim> - <why> (on record in decisions.md).`): the retro and the lead run
+  after the head is written. a decision with no `why:` line decides
+  nothing, as for a step's question: the ticket stays critical and the
+  operator's, said in its section, and nothing goes at the top. a ticket on a spec file whose
   evidence quotes one of its lines is `facts.stale` (`at`, `line`,
   `proposed`, `quoted`, `by`): put on the head as a question, never kept.
 - a run with `--keep-warm` charges each warm call to the step it kept warm:

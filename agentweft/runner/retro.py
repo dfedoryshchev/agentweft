@@ -767,8 +767,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         done.present = True
         done.lines.insert(0, pin_line)
         done.pins = pinned.id if pinned is not None else ""
-    led, passes = escalated(run, folder, store, done, run_id) \
-        if not why and not held_back else ([], [])
+    led, passes, settled = escalated(run, folder, store, done, run_id) \
+        if not why and not held_back else ([], [], [])
     run.ticketed = [s for id in done.tickets
                     for s in getattr(store.held(id), "scopes", None) or []]
     files = upkeep.files_changed(done, store.touched[touched:], store.root)
@@ -830,6 +830,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                         + "\n")
             if led:
                 f.write("\n" + CRITICAL_HEAD + "\n\n" + "\n".join(led) + "\n")
+    if stopped:
+        first_on_head(folder, settled)
     if not why:
         print("retro: " + str(folder / FILE))
 
@@ -1091,13 +1093,14 @@ def policed(run, used, tried, text, folder):
 
 def escalated(run, folder, store, done, run_id):
     """-> (the handoff's lines for each critical nice-to-do the retro wrote,
-    the lead's (Handoff, decided) for each go it took). each goes to the
+    the lead's (Handoff, decided) for each go it took, each decision as
+    `first_on_head` puts it). each goes to the
     flow's lead, who re-iterates now or accepts it as later; its decision
     is recorded in decisions.md as the lead's, and the ticket is then
     `important` (first for the next planner on its file) or unlabelled. a
     flow with no lead, or a lead that does not decide, leaves it critical
     and the person's. nothing in the tree changes for it either way."""
-    lines, passes = [], []
+    lines, passes, ruled = [], [], []
     head = getattr(run, "lead", None)
     for id in done.tickets:
         fact = store.held(id)
@@ -1130,7 +1133,29 @@ def escalated(run, folder, store, done, run_id):
         lines.append("  the lead, " + head + ", decided: " + decided + " - "
                      + lead.read(out.output)[1] + " (on record in "
                      + decisions.FILE + ")")
-    return lines, passes
+        ruled.append(decided + ", on " + id + " (" + ", ".join(fact.scopes)
+                     + "): " + fact.claim + " - " + lead.read(out.output)[1]
+                     + " (on record in " + decisions.FILE + ")")
+    return lines, passes, ruled
+
+
+AFTER_STOP = "the lead ruled after the stop: "
+
+
+def first_on_head(folder, ruled):
+    """put each ruling the lead made after the run stopped (`escalated`) at
+    the top of the handoff, right under its heading: the retro and the lead
+    run after the head is written, and a ruling the operator reads only at
+    the foot would leave the head telling them what the lead already
+    settled."""
+    path = folder / summary.FILE
+    if not ruled or not path.is_file():
+        return
+    lines = path.read_text(encoding="utf-8").split("\n")
+    at = 2 if len(lines) > 2 and lines[1] == "" else 1
+    path.write_text("\n".join(lines[:at] + [
+        AFTER_STOP + r.rstrip(".") + "." for r in ruled] + lines[at:]),
+        encoding="utf-8")
 
 
 def scoped(run, trail, earlier, store, done):

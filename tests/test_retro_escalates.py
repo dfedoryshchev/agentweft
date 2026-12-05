@@ -77,6 +77,68 @@ def test_re_iterate_now_keeps_the_ticket_first_for_the_next_planner(
     assert "the lead, planner.md, decided: re-iterate now" in handoff()
 
 
+GATED = "worker\ngates:\n  - gate: length\n    max_lines: 1"
+
+
+def a_stopped_led_run(tmp_path, monkeypatch, fake_cli, said, ruled):
+    """planner leads; the worker's length gate fails twice and the run
+    stops, then the retro and the lead's go on its ticket."""
+    a_flow(tmp_path, monkeypatch, "keeps", ["planner", GATED],
+           tail="retro: true\nlead: planner\n" + CLAUDE)
+    put(tmp_path, "pkg/a.py", CODE)
+    return fake_cli(answer("done\n"), answer("one\ntwo\n"),
+                    answer("one\ntwo\nthree\n"), answer(said), answer(ruled))
+
+
+def test_a_lead_s_ruling_after_a_stop_is_the_heads_first_line(
+        tmp_path, monkeypatch, fake_cli):
+    a_stopped_led_run(tmp_path, monkeypatch, fake_cli, block(CRITICAL), NOW)
+    assert engine.main() == 2
+    fact = ticket(tmp_path)
+    lines = handoff().split(NL)
+    assert lines[0].startswith("# keeps ") and "stopped" in lines[0], lines[0]
+    assert lines[2] == ("the lead ruled after the stop: re-iterate now, on "
+                        + fact.id + " (pkg/a.py): raise a ValueError naming"
+                        " the line in parse, not a bare one - TASK.md asks"
+                        " for the line number (on record in decisions.md)."), \
+        lines[:4]
+    assert lines[3].startswith("keeps ran "), lines[:5]
+    assert "the lead, planner.md, decided: re-iterate now" in handoff()
+
+
+@pytest.mark.parametrize("ruled", [
+    "ESCALATE: not mine to judge",
+    "DECIDED: rewrite parse" + NL + "why: it is ugly",
+], ids=["the lead escalates", "the lead picks neither option"])
+def test_a_ticket_the_lead_did_not_decide_after_a_stop_is_not_first(
+        tmp_path, monkeypatch, fake_cli, ruled):
+    a_stopped_led_run(tmp_path, monkeypatch, fake_cli, block(CRITICAL), ruled)
+    assert engine.main() == 2
+    assert "the lead ruled after the stop" not in handoff()
+
+
+def test_a_ruling_with_no_why_after_a_stop_is_the_operators_not_lost(
+        tmp_path, monkeypatch, fake_cli):
+    a_stopped_led_run(tmp_path, monkeypatch, fake_cli, block(CRITICAL),
+                      "DECIDED: re-iterate now")
+    assert engine.main() == 2
+    assert decisions.read(tmp_path) == []
+    assert ticket(tmp_path).label == "critical"
+    note = handoff()
+    assert "the lead ruled after the stop" not in note
+    assert ("not decided by the lead (planner.md decided re-iterate now with"
+            " no why: line under it), so it is the operator's: re-iterate now"
+            " or accept it as later") in note
+    assert " -  (" not in note
+
+
+def test_a_lead_s_ruling_on_a_run_that_got_through_stays_in_its_section(
+        tmp_path, monkeypatch, fake_cli):
+    a_led_run(tmp_path, monkeypatch, fake_cli, block(CRITICAL), NOW)
+    assert engine.main() == 0
+    assert "the lead ruled after the stop" not in handoff()
+
+
 def test_with_no_lead_a_critical_ticket_is_yours_and_nothing_is_ruled(
         tmp_path, monkeypatch, fake_cli):
     fake = a_led_run(tmp_path, monkeypatch, fake_cli, block(CRITICAL))
