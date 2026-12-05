@@ -31,7 +31,7 @@ def task_and_retro(tmp_path, monkeypatch, mode="", answer=None, writes=None):
                 "README.md": TASKS_README.replace("--file", "--output")},
                 answer or said(("README.md", WHY, GAP, CITE)))}
     code = run_build(tmp_path, monkeypatch, place,
-                     WORKER + "retro: true" + NL
+                     WORKER + "retro: true" + NL + "retro_edits: on" + NL
                      + ("commits: " + mode + NL if mode else ""), does,
                      None, "--skip-tests", "a flag renamed, no test asked")
     return code, place

@@ -181,6 +181,20 @@ def test_a_plan_keeps_the_retros_call_out_of_the_steps_room():
             " it") in fits.text().split(NL)
 
 
+def test_a_plan_names_both_calls_kept_when_the_lead_pages_the_edits():
+    from agentweft.guardrails import blocks as plans
+    from agentweft.guardrails.budget import Budget
+
+    b = Budget(max_calls=4)
+    b.retro, b.lead_page = True, True
+    tight = plans.Plan(b, ["a.md", "b.md", "c.md"], {})
+    assert tight.risky == ["the steps take ~3 calls, the call cap leaves 2"
+                           " beside the 2 kept for the retro"]
+    assert ("retro     2 calls of the call cap kept for retro.md and the"
+            " lead's page on its edits; no step spends them") \
+        in tight.text().split(NL)
+
+
 def test_a_plan_says_the_buffer_holds_the_retros_call_only_when_it_does():
     tight = a_plan(3, True)
     assert tight.buffer == 0

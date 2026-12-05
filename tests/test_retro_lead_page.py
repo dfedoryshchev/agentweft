@@ -33,13 +33,15 @@ class Goes(dict):
         return default if got is None else got
 
 
-def led(tmp_path, monkeypatch, decided, mode="", with_lead=True):
+def led(tmp_path, monkeypatch, decided, mode="", with_lead=True,
+        edits="on"):
     """planner (the lead when `with_lead`), then the worker change cli.py
     and the README; the retro changes the README's flag line, and the lead's
     page is answered with `decided`."""
     place = renamed_place(tmp_path)
     a_flow(tmp_path, "build", (PLANNER if with_lead else "") + WORKER
-           + "retro: true" + NL + ("lead: planner" + NL if with_lead else "")
+           + "retro: true" + NL + "retro_edits: " + edits + NL
+           + ("lead: planner" + NL if with_lead else "")
            + ("commits: " + mode + NL if mode else ""))
     (tmp_path / "flows" / "build" / "planner.md").write_text(
         "# planner" + NL + NL + "plan it." + NL, encoding="utf-8")
@@ -111,6 +113,17 @@ def test_reject_later_puts_the_edit_back_as_a_ticket(tmp_path, monkeypatch):
     [entry] = edit_entries()
     assert entry["lead"] == lead.LATER_EDIT
     assert len(readme_tickets(place)) == 1
+
+
+def test_under_observe_a_confirmed_edit_is_recorded_as_observed(
+        tmp_path, monkeypatch):
+    code, place = led(tmp_path, monkeypatch, "EDIT 1: confirm" + NL,
+                      edits="observe")
+    assert code == stops.EXIT_OK
+    assert (place / "README.md").read_text(encoding="utf-8") == TASKS_README
+    [ruled] = decisions.read(place)
+    assert "EDIT 1 README.md: " + lead.CONFIRMED + ", " + retro.OBSERVED_NOTE \
+        in ruled.decided
 
 
 def test_a_push_back_puts_the_edit_back_with_the_leads_words_as_a_ticket(

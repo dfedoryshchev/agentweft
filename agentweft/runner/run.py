@@ -189,6 +189,14 @@ class Run(object):
         off = off_lead(fm)
         self.lead = lead_of(fm) or off
         self.lead_off = self.lead is not None and self.lead == off
+        self.retro_edits = retro.edits_mode(fm or {})
+        # a cap the flow set before the page existed has no call for it: the
+        # page is asked there only when the cap has room, never kept for
+        unset = (fm or {}).get("max_calls") is None
+        self.budget.lead_page = retro.pages(fm, self.lead) and (
+            unset or (fm or {}).get(retro.EDITS) is not None)
+        if self.budget.lead_page and self.budget.max_calls and unset:
+            self.budget.max_calls += 1
         self.led = {}
         self.kept = rulings.Kept(self.workdir)
         self.kept.also.append(self.facts)

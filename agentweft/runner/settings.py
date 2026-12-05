@@ -61,7 +61,8 @@ PERSONS = {"AGENTWEFT_PERMISSION_MODE": LOOSENS,
            "AGENTWEFT_CONNECTORS": CREDENTIAL, "AGENTWEFT_HOME": CREDENTIAL,
            "AGENTWEFT_PROVIDER_ENV": CREDENTIAL,
            "API_KEY": CREDENTIAL, "API_URL": CREDENTIAL,
-           "AGENTWEFT_COMMITS": DECIDES, "AGENTWEFT_CO_AUTHOR": DECIDES}
+           "AGENTWEFT_COMMITS": DECIDES, "AGENTWEFT_CO_AUTHOR": DECIDES,
+           "AGENTWEFT_RETRO_EDITS": DECIDES}
 # where `claude` reads its login, endpoint, config folder and switches
 PERSONS_UNDER = {"ANTHROPIC_": CREDENTIAL, "CLAUDE_": CREDENTIAL}
 # the names a model's process keeps (`cli_provider.BASE`) that choose which

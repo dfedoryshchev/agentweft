@@ -161,8 +161,11 @@ def test_the_sides_are_not_the_same_size():
     # `retro_timeout` is one more, one way: a phase has no retro to time.
     #
     # `test_stops` is one more, one way: a phase asks no test question.
+    #
+    # `retro_edits` is one more, one way: a phase writes no file after its
+    # last step.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 60
+    assert len(compare.flow_only()) == 61
     assert len(compare.phase_only()) == 7
 
 

@@ -37,7 +37,7 @@ from agentweft.providers import connectors
 from agentweft.roles import resolver
 
 from . import (asking, duplicates, handoff, investigate, lead, manifest,
-               state, stops, summary, trace, upkeep)
+               settings, state, stops, summary, trace, upkeep)
 from .errors import Fatal, Outage
 from .upkeep import Maintained, execute  # noqa: F401
 
@@ -47,6 +47,25 @@ FILE = "retro.md"
 # it reads the record it is handed and nothing else, so it gets the narrowest
 # grant a step can have, whatever the flow's own steps were granted
 GRANT = ["read"]
+# on a run it may edit: no shell, since a shell writes where no grant can say,
+# and the runner runs the tests the retro leaves itself
+EDIT_GRANT = ["read", "grep", "write", "edit"]
+EDITS = "retro_edits"
+ON, OFF, OBSERVE = "on", "off", "observe"
+EDITS_MODES = (ON, OFF, OBSERVE)
+WRITERS = ("tests", "product")
+NOT_GRANTED = "the retro was not granted edits on this run: "
+EDITS_OFF = "the flow says retro_edits: off"
+NOT_DONE = "the run did not finish"
+NO_START_COMMIT = "the place has no start commit"
+NO_WRITER = "no step of the flow writes tests or product"
+NO_HOOK = ("its call does not go through the edit tools' hook, so no write"
+           " could be refused at the call")
+PLACE_UNREAD = "the fence could not read the place before the call"
+PLACE_TOO_BIG = "the place is too big for the fence to hold a copy of it"
+OBSERVED_NOTE = "observed: put back and kept as proposed"
+OBSERVING = ("retro_edits: observe, so the edit is put back and kept as"
+             " proposed in " + retrofence.PATCH)
 # outcomes of a pass that did what it was asked
 FINE = ("ok", "asked", "decided", "escalated", trace.WARM)
 # the run waits on the provider, the cap, a person who pressed ctrl-c or a
@@ -591,18 +610,21 @@ def view(folder, into=None):
 
 
 def prompt(run_id, flow, outcome, folder, lines, issued=(), worked=(),
-           more=(), record=None):
+           more=(), record=None, edits=""):
     """-> the role, the skill, then this run's record. `more` is
     (heading, lines) for each further part of it. the handoff is handed
     without the steps' own reasons (`summary.without_reasons`): what each
     led to is in the record as the runner found it (`evidence`). `record`
     is the copy of steps.jsonl the retro is pointed at for every pass in
     full (`view`), `<folder>/retro-view/steps.jsonl` when None; the
-    handoff's pointers to the answers and the record name that copy."""
+    handoff's pointers to the answers and the record name that copy.
+    `edits` is whether the retro may edit (`edits_said`), "" to leave it
+    unsaid."""
     text = (resolver.role_prompt(STEP).rstrip("\n") + "\n\n"
             + resolver.skill(ROLE).strip("\n") + "\n\n"
             + "this run:\n- run: " + run_id + "\n- flow: " + flow
-            + "\n- outcome: " + outcome + "\n\n"
+            + "\n- outcome: " + outcome + "\n"
+            + ("- you may edit: " + edits + "\n" if edits else "") + "\n"
             + "why each failed attempt failed, from steps.jsonl:\n"
             + "\n".join(lines or ["- none failed"]) + "\n")
     if issued:
@@ -657,11 +679,17 @@ def after(run, trail, run_id, flow, outcome, folder, stopped=None,
     calls no retro has looked at yet, this leg's and the legs' before it
     (`earlier`, the run this one picked up), when there are any. nothing it
     does or raises reaches the run's outcome."""
+    used = getattr(run, "by_step", {}).get(STEP, getattr(run, "provider",
+                                                         None))
+    was = getattr(used, "grant", None)
     try:
         look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier)
     except (Exception, KeyboardInterrupt) as e:
         print("retro failed, the run's outcome stands: " + type(e).__name__
               + ": " + str(e))
+    finally:
+        if used is not None:
+            used.grant = was
 
 
 def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
@@ -687,6 +715,11 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                                    run_id)
     stale, live = kept_facts(store, changed)
     store.alike = [] if store.off else alike_found(run)
+    used = run.by_step.get(STEP, run.provider)
+    mode = getattr(run, "retro_edits", None) or edits_mode(
+        getattr(run, "fm", None) or {})
+    had = getattr(used, "grant", None)
+    not_granted, before = armed(run, used, outcome)
     text = prompt(run_id, flow, outcome, folder, lines, issued, worked,
                   parts(looked, ruled(run), changed, stale, live,
                         0 if store.off else store.cap,
@@ -694,10 +727,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                         0 if store.off else store.tickets,
                         evidence(run, trail, earlier, looked),
                         duplicates.lines(store.alike)),
-                  record=view(folder))
-    used = run.by_step.get(STEP, run.provider)
+                  record=view(folder), edits=edits_said(not_granted, mode))
     writes = could_write(used)
-    before = fence_before(run, used)
     used.retro_keep, used.retro_whole = retrofence.unheld(before)
     opened = retrofence.open_journal(
         folder, run.workdir, head=manifest.tree(run.workdir).get("head")) \
@@ -726,6 +757,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         why = type(e).__name__ + ": " + str(e)
     except (Exception, KeyboardInterrupt) as e:
         why = type(e).__name__ + ": " + str(e)
+    # a pinned provider serves the lead's pages after this call too
+    used.grant = had
     if not answered:
         seen = unpoliced(run)
     if not said and not why:
@@ -749,7 +782,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         fenced = retrofence.hold(before, refuse=broke or (
             "the retro's go failed" if why else
             "on_fallback: park holds the retro's changes" if held_back else
-            retrofence.UNDONE if outcome != stops.DONE else ""),
+            retrofence.UNDONE if outcome != stops.DONE else
+            NOT_GRANTED + not_granted if not_granted else ""),
             tests=gate, explained=explained, record=record, folder=folder,
             journal=journal, called=called, denied=denied)
         if journal is not None and called is None:
@@ -767,6 +801,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
                 item["lead"] = lead.UNDECIDED
             retrofence.said_too(fenced, PAGE_UNREAD + type(e).__name__
                                 + ": " + str(e))
+    if mode == OBSERVE:
+        observed(fenced, before)
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
@@ -946,6 +982,90 @@ def fence_before(run, used):
                            start=getattr(run, "start", None))
 
 
+def edits_mode(fm):
+    """-> on, off or observe: what the flow's `retro_edits:` lets the
+    retro's edits do, AGENTWEFT_RETRO_EDITS for a flow that names none,
+    observe when neither says. yaml reads a bare on or off as true or
+    false, which is the same answer."""
+    how = settings.get(EDITS, flow=fm if hasattr(fm, "get") else None)
+    how = ON if how is True else OFF if how is False else how or OBSERVE
+    if how not in EDITS_MODES:
+        raise ValueError(EDITS + " should be one of " + ", ".join(EDITS_MODES)
+                         + ", not " + repr(how))
+    return how
+
+
+def steps_of(fm):
+    steps = getattr(fm, "steps", None)
+    if steps is None and hasattr(fm, "get"):
+        steps = fm.get("steps")
+    return [s for s in steps or () if isinstance(s, dict)]
+
+
+def writes_work(fm):
+    """whether a step of the flow says it writes tests or product: a step
+    that says `writes: none` or `spec` declares what it writes too, and
+    leaves no work of the run's for a doc or test to fall behind."""
+    return any(s.get("writes") in WRITERS for s in steps_of(fm))
+
+
+def pages(fm, head):
+    """whether the flow's lead `head` reads the retro's edits on a page of
+    its own after it: a retro that may edit, in a flow with a lead."""
+    return bool(on(fm or {}) and head and writes_work(fm)
+                and edits_mode(fm or {}) != OFF)
+
+
+def edit_refusal(run, outcome):
+    """-> why the retro's call is not granted edits on this run, "" when
+    it is: the flow does not say retro_edits: off, the run's outcome is
+    done, the place has a start commit, and a step of the flow writes tests
+    or product."""
+    fm = getattr(run, "fm", None) or {}
+    if (getattr(run, "retro_edits", None) or edits_mode(fm)) == OFF:
+        return EDITS_OFF
+    if outcome != stops.DONE:
+        return NOT_DONE
+    if not getattr(getattr(run, "start", None), "start", None):
+        return NO_START_COMMIT
+    if not writes_work(fm):
+        return NO_WRITER
+    return ""
+
+
+def holds_hook(used):
+    """whether the retro's call on `used` goes through the edit tools'
+    hook, which refuses at the call a write the fence could not put back."""
+    hooked = getattr(used, "hooked", None)
+    try:
+        return callable(hooked) and "Write" in hooked()
+    except Exception:
+        return False
+
+
+def armed(run, used, outcome):
+    """-> (why the retro is not granted edits or "", the fence's Before or
+    None). when it is, its call on `used` is granted EDIT_GRANT for this
+    call; a call that does not go through the edit tools' hook, or a place
+    the fence cannot read, keeps the grant it had. a call that could write
+    anyway still has its Before, so what it wrote is put back."""
+    why = edit_refusal(run, outcome)
+    was = getattr(used, "grant", None)
+    if not why:
+        used.grant = list(EDIT_GRANT)
+    if not why and not holds_hook(used):
+        why = NO_HOOK
+    before = fence_before(run, used) if not why else None
+    if not why and before is None:
+        why = PLACE_UNREAD
+    if not why and before.over:
+        why = PLACE_TOO_BIG
+    if why:
+        used.grant = was
+        before = fence_before(run, used)
+    return why, before
+
+
 def test_gate(run, said):
     """-> what the fence's test gate reads for this run: its start
     snapshot, the flow's test command, the ids its red proof stands on, and
@@ -1023,6 +1143,26 @@ def message(done, fenced=None):
     return "retro: kept " + said + " current"
 
 
+def edits_said(not_granted, mode):
+    """-> the prompt's line on whether the retro may edit."""
+    if not_granted:
+        return "no, " + not_granted
+    if mode == OBSERVE:
+        return ("yes, observed: each edit the runner keeps is then put back"
+                " and kept as proposed in " + retrofence.PATCH)
+    return "yes"
+
+
+def observed(fenced, before):
+    """under `retro_edits: observe`, put back every edit still kept after
+    the gates and the lead's page, what the retro wrote kept as proposed in
+    retro.patch."""
+    for e in fenced.kept():
+        if fenced.has.get(e["path"]) is not None:
+            fenced.proposed[e["path"]] = fenced.has[e["path"]]
+        retrofence.restore(fenced, before, e, OBSERVING)
+
+
 NOT_REVIEWED = "not reviewed by a lead: the flow has none"
 PAGE_UNREAD = "the lead did not read the edits: "
 
@@ -1063,6 +1203,7 @@ def reviewed(run, folder, fenced, before, run_id):
         retrofence.said_too(fenced, PAGE_UNREAD + unread)
         return (out, None) if out is not None else None
     verdicts = lead.edits_read(out.output, len(kept))
+    observing = getattr(run, "retro_edits", None) == OBSERVE
     said = []
     for n, e in enumerate(kept, 1):
         verdict, words = verdicts.get(n, (lead.UNDECIDED, ""))
@@ -1070,6 +1211,8 @@ def reviewed(run, folder, fenced, before, run_id):
         if verdict == lead.UNDECIDED:
             continue
         said.append("EDIT " + str(n) + " " + e["path"] + ": " + verdict
+                    + (", " + OBSERVED_NOTE if observing
+                       and verdict == lead.CONFIRMED else "")
                     + (" - " + words if words else ""))
         if verdict == lead.REJECTED:
             retrofence.restore(fenced, before, e, lead.REJECTED_BY + words)
@@ -1150,8 +1293,8 @@ def fall_back(store, record, fenced, done, run_id):
                 out[path] = "proposed in " + retrofence.PATCH
             continue
         if e["class"] in NO_TICKET or e["why"].startswith(
-                retrofence.SECRET) or e["why"] in (retrofence.UNDONE,
-                                                   retrofence.NOT_JOURNALED):
+                (retrofence.SECRET, NOT_GRANTED)) or e["why"] in (
+                    retrofence.UNDONE, retrofence.NOT_JOURNALED):
             continue
         if e.get("lead") == lead.REJECTED:
             out[path] = "rejected by the lead, no ticket"
@@ -1238,7 +1381,8 @@ def policed(run, used, tried, text, folder):
     mode = getattr(run, "policing", police.OFF)
     if mode == police.OFF:
         return None, None
-    seen = police.report(STEP, used, GRANT, trace.sessions([tried]),
+    seen = police.report(STEP, used, getattr(used, "grant", None) or GRANT,
+                         trace.sessions([tried]),
                          getattr(run, "network", None), text)
     police.add(folder, seen, mode == police.SHADOW)
     run.retro_seen = seen

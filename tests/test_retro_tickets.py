@@ -1,7 +1,7 @@
-"""the retro writes no file into the tree. a doc edit or a test it would make
-is a `nice-to-do` fact in the store: one file, a change of a few lines, its
-evidence and why, for the planner of a later run to fold in."""
-import json
+"""a retro that may not edit writes no file into the tree. a doc edit or a
+test it would make is a `nice-to-do` fact in the store: one file, a change
+of a few lines, its evidence and why, for the planner of a later run to fold
+in."""
 import subprocess
 import sys
 
@@ -360,4 +360,7 @@ def test_the_retro_is_told_the_tickets_it_may_write(tmp_path, monkeypatch,
     prompt = fake.calls[-1]["stdin"].decode("utf-8")
     assert "nice-to-do tickets this run may write:" in prompt
     assert "doc edits and guards this run may make" not in prompt
-    assert json.dumps(prompt).count("edit:") == 0
+    items = [l.strip() for l in prompt.splitlines()
+             if l.strip().startswith("edit:")]
+    assert items == ["edit: <the file, from the place>"]
+    assert "because:" not in prompt

@@ -74,7 +74,11 @@ def retro_page():
     return (folders()[-1] / retro.FILE).read_text(encoding="utf-8")
 
 
-def the_run(tmp_path, monkeypatch, place, writes, said=NOTHING, mode=""):
+EDITS_ON = "retro_edits: on" + NL
+
+
+def the_run(tmp_path, monkeypatch, place, writes, said=NOTHING,
+            mode=EDITS_ON):
     does = {"worker.md": ({"logcount/cli.py": recorded("logcount/cli.py")},
                           WORKER_SAID),
             "retro.md": (writes, said)}
@@ -398,8 +402,8 @@ def test_a_look_only_retro_leaves_what_another_writer_changed_as_found(
     calls = look_only(monkeypatch)
     theirs = recorded("logcount/cli.py") + "# the operator's" + NL
     assert the_run(tmp_path, monkeypatch, place, {
-        "logcount/cli.py": theirs, "README.md": fixed_readme()}) \
-        == stops.EXIT_OK
+        "logcount/cli.py": theirs, "README.md": fixed_readme()},
+        mode="retro_edits: off" + NL) == stops.EXIT_OK
     assert (place / "logcount" / "cli.py").read_text(encoding="utf-8") \
         == theirs
     assert (place / "README.md").read_text(encoding="utf-8") \

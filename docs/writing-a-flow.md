@@ -824,16 +824,17 @@ handed `- none failed` and the rest, so the retro keeps the facts and the
 docs even when nothing went wrong. it writes `runs/<run-id>/retro.md`: per
 failed attempt what failed, why, and which gate, prompt or `flow.yaml` key
 to change for the file the fix touched, the one change to make first, a `## docs` line per named doc,
-`current` or `ticket`, and one FACTS block. it is granted `read` and nothing
-else, whatever the flow's steps are granted.
+`current`, `edited` or `ticket`, an EDITS block when it changed a file, and
+one FACTS block. it is granted `read` and nothing else, whatever the flow's
+steps are granted, but on a run it may edit (below).
 
 the FACTS block is the one part the runner acts on (`runner/upkeep.py`):
 a `fact`, a `supersede`, a `re-anchor` and a `retire` are done once each
 holds against the record (`docs/guardrails.md`, "the facts only the runner
-writes"), a new fact written as `by runner from retro`. neither the retro
-nor the runner changes any other file of the tree for it: a doc, rules or
-instruction file the run showed wrong, and a test that would have caught
-what went wrong, is a `nice-to-do` fact, a ticket on its one file for the
+writes"), a new fact written as `by runner from retro`. the runner changes
+no other file of the tree for it, and a retro that may not edit changes
+none: a doc, rules or instruction file the run showed wrong, and a test
+that would have caught what went wrong, is a `nice-to-do` fact, a ticket on its one file for the
 planner of a later run that touches that file, whose own gates then hold
 the change (`docs/guardrails.md`, "a nice-to-do"). an `edit` (file, `now`,
 `after`, `because`; an older `doc` item reads the same) an answer still
@@ -854,6 +855,25 @@ holding the defect, so it goes to `facts/PROPOSED.md` with that reason. a
 gate or `flow.yaml` key guard is a line for the operator. `facts/PROPOSED.md`
 keeps nothing else but the guards a recurring fact is owed. the runner
 renders `facts/INDEX.md`, a line per live fact and the stale ones apart.
+
+    retro_edits: on
+
+lets the retro edit on a run that may: its outcome is `done`, the place has
+a start commit, a step of the flow says `writes: tests` or `writes:
+product` (`none` and `spec` do not count), its call goes through the edit
+tools' hook (`claude` at the floor, or the scripted provider), and the
+fence could read the place before the call. there its call is granted
+`read`, `grep`, `write` and `edit`, no shell, and the record it is handed
+says `you may edit: yes`; anywhere else it keeps `read`, is told why, and
+what it writes anyway is put back. the fence, the EDITS block, the test
+gate and the lead's page that hold each edit are in `docs/guardrails.md`,
+"what the retro changes in the tree". `retro_edits: observe`, what a flow
+that names none gets and so what the shipped flows run, puts back every
+edit still kept after the gates and the lead's page, keeps what the retro
+wrote in `retro.patch` as proposed, and turns it into the nice-to-do it
+would have been. `retro_edits: off` keeps `read` on every run.
+`AGENTWEFT_RETRO_EDITS` sets it for a flow that names none; yaml reads a
+bare `on` or `off` as true or false, which is the same answer.
 
 a nice-to-do labelled `critical` (one without which the run's work should
 not be taken as done) goes to the flow's lead (section 8) once the block is
@@ -940,13 +960,19 @@ budget or an interrupt), or one at its call cap, holds its retro and prints
 `retro not run:` and why. under `retro: true` or `conditional` the steps
 leave the retro one
 call of a cap of 2 or more, so a run gets to its cap only by a wait or a cap
-of 1 (`docs/guardrails.md`, the call cap). the shipped flows that set a call
-cap carry that call in it, one over what their steps take: build-feature 13,
-fix-with-test 10, ops-check 9, code-review 7, weekly-digest 21, repo-audit
-27. a flow of your own with a retro does the same: give `max_calls` one more
-than the steps need. a flow that sets no `max_calls` (release-notes,
-summarise-and-check, the template) leaves the setting's cap to its steps and
-gets the retro's call on top of it. its failed attempts are not lost:
+of 1 (`docs/guardrails.md`, the call cap); a flow whose lead reads the
+retro's edits on a page (a lead, a step that writes tests or product, and
+`retro_edits` not off) and that names `retro_edits` itself leaves two of a
+cap of 3 or more, the second for that page; one that sets `max_calls` and
+names no `retro_edits` keeps the one call, and its lead reads the page only
+when the cap still has room for it. the shipped flows that set a call cap
+carry those calls in it, over what their steps take: build-feature 14 (it
+names `retro_edits: observe`, its lead's page among them), fix-with-test
+10, ops-check 9, code-review 7, weekly-digest 21, repo-audit 27. a flow of
+your own with a retro does the same: give `max_calls` one more than the
+steps need, two with such a page and `retro_edits` named. a flow that sets no `max_calls`
+(release-notes, summarise-and-check, the template) leaves the setting's cap
+to its steps and gets the retro's call, and the page's, on top of it. its failed attempts are not lost:
 the leg that
 carries the run on hands them to its own retro, with its own. an attempt one
 retro was handed is not handed to the next, and a stop that waited is not a

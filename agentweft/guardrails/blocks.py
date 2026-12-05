@@ -153,7 +153,8 @@ class Plan(object):
         if room is not None and need > room - kept:
             out.append("the steps take ~" + str(need) + " calls, the "
                        "call cap leaves " + str(room - kept)
-                       + (" beside the 1 kept for the retro" if kept else ""))
+                       + (" beside the " + str(kept) + " kept for the retro"
+                          if kept else ""))
         total = sum(self.blocks[s] for s in ahead)
         room = self.left(TOKENS)
         if self.unit == TOKENS and room is not None and total > room:
@@ -249,8 +250,11 @@ class Plan(object):
             rows.append("buffer".ljust(width) + str(self.buffer))
         held = "buffer" if self.unit == CALLS and self.buffer is not None \
             and self.buffer >= b.kept() else "call cap"
-        kept = ["retro     1 call of the " + held + " kept for retro.md; no"
-                " step spends it"] if b.kept() else []
+        kept = (["retro     1 call of the " + held + " kept for retro.md; no"
+                 " step spends it"] if b.kept() == 1 else
+                ["retro     " + str(b.kept()) + " calls of the " + held
+                 + " kept for retro.md and the lead's page on its edits; no"
+                 " step spends them"] if b.kept() else [])
         out = ["# budget plan", "",
                "cap       " + (", ".join(caps) if caps else "none")] + kept + [
                "unit      " + self.unit,

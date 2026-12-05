@@ -242,12 +242,12 @@ def test_a_finding_route_that_keeps_finding_still_ends_at_twice_the_cap(
         tmp_path, monkeypatch, "build-feature", answers, writes,
         start=[("TASK.md", RULED)])
     spent = manifest.load(folder).spend
-    assert spent["calls"] <= 26, (spent, asked)
-    assert spent["apart_calls"] == 13, spent
+    assert spent["calls"] <= 28, (spent, asked)
+    assert spent["apart_calls"] == 14, spent
     assert code == stops.EXIT_STOP
     why = (folder / "why.md").read_text(encoding="utf-8")
     assert "cause      budget" in why
-    assert ("13 more calls were spent on what was found after the build,"
+    assert ("14 more calls were spent on what was found after the build,"
             " counted apart from the cap") in why
 
 

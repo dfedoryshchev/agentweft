@@ -780,10 +780,18 @@ is written; a refused one is not written and its reason is kept:
 
 the fence stands only when the retro's call could write: its provider
 edits files and is not the cli holding it to a grant that names no tool
-that writes. the retro's own grant is `read`, so on the cli the fence
-does not stand: nothing is read before or after the go, nothing is put back
-and no line is written, and a file someone else changes while the retro
-runs stays as they left it. the scripted provider the tests use, and a
+that writes. the retro's own grant is `read`. on a run it may edit
+(`docs/writing-a-flow.md`, `retro_edits`) its call alone is granted
+`read`, `grep`, `write` and `edit` behind the edit tools' hook, and the
+grant goes back to `read` as soon as the call returns; a place too big for
+the fence to hold is not granted edits. on a `read` call on the
+cli the fence does not stand: nothing is read before or after the go,
+nothing is put back and no line is written, and a file someone else
+changes while the retro runs stays as they left it. a call that could
+write on a run that may not edit has every change put back, said as `the
+retro was not granted edits on this run:` and why; under `retro_edits:
+observe` every edit still kept after the lead's page is put back, said as
+observed, and what the retro wrote heads `retro.patch` as proposed. the scripted provider the tests use, and a
 command that is not `claude`, hold no grant, so the fence stands for them.
 
 the cli can take a tool away but cannot hold an edit to a path, so the
@@ -887,7 +895,9 @@ back as the nice-to-do it would have been; `EDIT <n>: push back - <what is
 wrong>` puts it back, the lead's words its ticket. a line that opens any
 other way, a reject or push back with no words, and a number answered twice
 decide nothing: the edit stays, `lead: not decided by the lead`. what the
-lead decided is one entry in decisions.md as the lead's. the page is one
+lead decided is one entry in decisions.md as the lead's; under `retro_edits:
+observe` a confirm there reads `confirmed, observed: put back and kept as
+proposed`. `later` is read in any case. the page is one
 call of the call cap the run keeps for it, beside the retro's; a lead that
 cannot be paid for or whose go fails leaves every edit undecided and says
 why on the head of the edits. in a flow with no lead the edits are said as

@@ -39,7 +39,8 @@ def the_run(tmp_path, monkeypatch, writes, said=NOTHING):
         "tests/test_letter.py": LETTER}), worker_said)
     does["retro.md"] = (writes, explain(sorted(writes), REPORT_CITE) + said)
     code = run_build(tmp_path, monkeypatch, place,
-                     TESTER + WORKER + "retro: true" + NL, does)
+                     TESTER + WORKER + "retro: true" + NL + "retro_edits: on"
+                     + NL, does)
     return code, place
 
 

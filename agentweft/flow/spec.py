@@ -95,7 +95,11 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retro_timeout",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
          "connectors", "consults", "red_proof", "presets", "acceptance",
-         "test_stops")
+         "test_stops", "retro_edits")
+# what the retro's edits do on a run it may edit (`runner/retro.py`): kept,
+# never made, or put back and kept as proposed; yaml reads a bare on or off
+# as true or false
+RETRO_EDITS = ("on", "off", "observe", True, False)
 # `test_stops: mid-build` stops a build on each start test a step changes
 # after the operator answered the run's test question; the default, `end`,
 # holds them to one park after the last gate (`Run.claims_tests`)
@@ -725,6 +729,10 @@ def check(raw):
     if "retro" in raw and not isinstance(raw["retro"], bool) \
             and raw["retro"] != CONDITIONAL:
         bad.append("retro should be true, false or " + CONDITIONAL)
+    if "retro_edits" in raw and not any(
+            raw["retro_edits"] is w if isinstance(w, bool)
+            else raw["retro_edits"] == w for w in RETRO_EDITS):
+        bad.append("retro_edits should be on, off or observe")
     if ACCEPTANCE in raw and not isinstance(raw[ACCEPTANCE], bool):
         bad.append("acceptance should be true or false")
     if "lane" in raw and raw["lane"] is not False and raw["lane"] not in LANES:

@@ -190,6 +190,11 @@ FLOW_ONLY = (
          "after one that had something to look back at. it never changes how "
          "the run ended; a phase has no step after its last, and no record of "
          "its own to read."),
+    Pair("flow.retro_edits", "",
+         "whether the retro edits the docs, tests and process notes a "
+         "finished run left stale, behind a fence that puts back what may not "
+         "stay: on, off, or observe, which puts every edit back and keeps it "
+         "as proposed. a phase writes no file after its last step."),
     Pair("flow.acceptance", "",
          "after the last step of a run that got through, the runner asks a "
          "model handed only the request and the spec for one check per "

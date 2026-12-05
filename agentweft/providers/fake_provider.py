@@ -141,6 +141,13 @@ class FakeProvider(Provider):
             return Reply(Path(path).read_text(encoding="utf-8"))
         return Reply(self.opts.get("default", "VERDICT: ok\n\nnothing to report\n"))
 
+    def hooked(self):
+        """-> the edit tools, which the retro's writes are put to first, as
+        the cli's hook stands on them."""
+        from agentweft.guardrails import shellwrite
+
+        return list(shellwrite.EDITORS)
+
     def edit_calls(self, sessions):
         """-> the retro's Write calls, as `CliProvider.edit_calls` reads them
         off a transcript; None before a retro asked."""
