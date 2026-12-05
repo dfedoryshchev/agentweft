@@ -856,3 +856,256 @@ def test_the_test_writer_is_told_a_green_sibling_test_goes_on():
     told = lead.sibling_wanted("planner.md", ["spec: breaks TASK.md:3"])
     assert "the run says so and goes on" in told
     assert "the run asks" not in told
+
+
+WIDTH_TEST = "tests/test_width.py::test_width_with_lf_is_one_line"
+
+
+def width_test(where):
+    (where / "tests" / "test_width.py").write_text(NL.join([
+        "import sys", "from argparse import Namespace", "from pathlib import"
+        " Path", "", "sys.path.insert(0, str(Path(__file__).resolve().parent"
+        ".parent))", "", "from a import check", "", "",
+        "def test_width_with_lf_is_one_line():", "    try:",
+        "        check(Namespace(sep=None, limit=None, width='1' + " + LF
+        + " + 'x'))", "    except ValueError as e:",
+        "        assert " + LF + " not in str(e)"]) + NL, encoding="utf-8")
+
+
+def cite(lines, text):
+    return "a.py:" + str(at(lines, text))
+
+
+@pytest.mark.parametrize("cited, reached, missed", [
+    ([WIDTH], [WIDTH], []), ([WIDTH, LIMIT], [WIDTH], [LIMIT])],
+    ids=["its every line reached", "one line not reached"])
+def test_the_mark_s_test_is_read_for_the_finding_s_placed_lines(
+        place, monkeypatch, cited, reached, missed):
+    """the sibling probe runs the test that proves a mark held after a
+    finding over the finding's placed start lines too, observing only: the
+    lines it reaches and the ones it does not ride the mark."""
+    where, _ = place
+    width_test(where)
+    run = run_of(place)
+    run.fm = types.SimpleNamespace(steps=[{"gates": [
+        {"gate": "red-test",
+         "command": [sys.executable, "-m", "pytest", "-q", "{test}"]}]}])
+    run.placed = {"5.1": {"id": "5.1", "spec": ["TASK.md:3"], "cites": [
+        {"as": cite(NOW, q), "start": cite(START, q), "why": ""}
+        for q in cited] + [{"as": "a.py:99", "start": None,
+                            "why": asking.ADDED_HERE}]}}
+    page = ("FIX 1: TASK.md:3 for `--width`" + NL
+            + mark(cite(NOW, WIDTH), WIDTH) + NL)
+    lead_answers(run, monkeypatch, page, found=[(
+        "a finding", [("TASK.md:3", cite(NOW, q)) for q in cited], "5.1")])
+    out = Out("tested" + NL + "SIBLING TEST: " + WIDTH_TEST + NL)
+    out.meta["gates"] = [types.SimpleNamespace(gate="red-test", ok=True)]
+    got = asking.sibling_proved(run, "tester.md", out)
+    assert got and got[0].ok, got
+    [h] = run.adjacent.values()
+    assert h["test"] == WIDTH_TEST
+    assert h["reached"] == [cite(START, q) for q in reached]
+    assert h["missed"] == [cite(START, q) for q in missed]
+    assert asking.REACHES.format(
+        reached=", ".join(h["reached"]), missed=", ".join(h["missed"])
+        or asking.NO_CODE_LINE) in asking.noted(h)
+
+
+def reached_mark(reached, missed, ids=("5.1",)):
+    h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+         "led": ["a.py:33"], "ids": list(ids), "reached": list(reached),
+         "missed": list(missed)}
+    return summary_of().already_broken([{"gates": [{
+        "gate": "already-broken", "ok": True, "detail": runner_line(h)}]}])
+
+
+def summary_of():
+    from agentweft.runner import summary
+    return summary
+
+
+REACHED = [
+    ("every placed line reached", ["a.py:30", "a.py:31"], [], (),
+     ("5.1",), True, ""),
+    ("one placed line not reached", ["a.py:30"], ["a.py:31"], (), ("5.1",),
+     False, "a.py:34 (a.py:31 as the run found it) not reached"),
+    ("a cite not placed", ["a.py:30", "a.py:31"], [],
+     [("a.py:40", asking.ADDED_HERE)], ("5.1",), False,
+     "a.py:40 not placed: " + asking.ADDED_HERE),
+    ("the mark held for another finding", ["a.py:30", "a.py:31"], [], (),
+     ("6.1",), False, ""),
+]
+
+
+@pytest.mark.parametrize("reached, missed, unplaced, ids, absorbed, fate",
+                         [r[1:] for r in REACHED], ids=[r[0] for r in REACHED])
+def test_a_finding_is_shown_fixed_by_what_its_mark_s_test_reaches(
+        reached, missed, unplaced, ids, absorbed, fate):
+    summary = summary_of()
+    fixed = reached_mark(reached, missed, ids)
+    assert fixed[0][0]["reached"] == reached
+    found = placed_finding("a.py:33 and a.py:34", [("a.py:33", "a.py:30"),
+                                                 ("a.py:34", "a.py:31")],
+                           unplaced, fid="5.1")
+    got = summary.reconciled(fixed + [(found, ["reviewer"])])
+    assert [r for _, r in got][0] == (["runner", "reviewer"] if absorbed
+                                      else ["runner"])
+    assert len(got) == (1 if absorbed else 2)
+    if fate:
+        assert fate in summary.marked(got[1][0]), summary.marked(got[1][0])
+
+
+def test_each_mark_s_fate_is_printed_under_the_lead_s_fix():
+    """held and fixed, held and not shown broken, not placed: each read off
+    the runner's own lines for the finding's id, under the lead's fix, first
+    under the one decision."""
+    from agentweft.runner import front
+    summary = summary_of()
+    fixed = reached_mark(["a.py:30"], ["a.py:31"])
+    found = [(placed_finding("a.py:33 and a.py:34", [
+        ("a.py:33", "a.py:30"), ("a.py:34", "a.py:31")], fid="5.1"),
+        ["reviewer"])]
+    off = mark("a.py:12", LIMIT)
+    seen = [asking.NOT_SHOWN.format(mark=off, why="no test of the run showed"
+                                    " it broken there") + " "
+            + asking.IDS_SAID.format("5.1"),
+            asking.UNTAKEN.format(lead="planner.md", step="reviewer.md",
+                                  why="1 is marked " + mark("a.py:99", WIDTH)
+                                  + ": past the file's end") + " "
+            + asking.IDS_SAID.format("5.1"),
+            asking.UNTAKEN.format(lead="planner.md", step="reviewer.md",
+                                  why="1 is marked on b.py") + " "
+            + asking.IDS_SAID.format("7.1")]
+    fates = summary.mark_fates(fixed + found, seen)
+    assert fates == [(
+        "raw LF, against TASK.md:3, at a.py:33 and a.py:34 (reviewer)", [
+            front.HELD_FIXED + "TASK.md:3 already broken at a.py:30 (shown by"
+            " tests/test_a.py::test_x)",
+            front.HELD_UNSHOWN + off + ": no test of the run showed it"
+            " broken there",
+            front.UNPLACED + mark("a.py:99", WIDTH) + ": past the file's"
+            " end"])]
+    lines = front._decision([], 3, 200, fates=fates)
+    assert lines[1] == front.LEAD_FIXED + fates[0][0]
+    assert lines[2:5] == fates[0][1]
+    assert front.NOTHING_WAITS not in lines
+
+
+RED_AT_END = {"red": [["tests/test_a.py::test_x", "assert x"]]}
+
+
+def test_an_absorbed_finding_whose_mark_test_is_red_at_the_end_is_not_fixed():
+    summary = summary_of()
+    fixed = reached_mark(["a.py:30", "a.py:31"], [])
+    found = placed_finding("a.py:33 and a.py:34", [("a.py:33", "a.py:30"),
+                                                 ("a.py:34", "a.py:31")],
+                           fid="5.1")
+    got = summary.reconciled(fixed + [(dict(found), ["reviewer"])],
+                             summary.End([], RED_AT_END))
+    assert not [r for f, r in got if f["fixed"] and "reviewer" in r], got
+    assert [f for f, r in got if r == ["reviewer"]], got
+    fates = summary.mark_fates(fixed + [(dict(found), ["reviewer"])], [],
+                               summary.End([], RED_AT_END))
+    assert fates[0][1] == [
+        "  held, shown by tests/test_a.py::test_x, which is red at the end of"
+        " the run: TASK.md:3 already broken at a.py:30"]
+
+
+def head_of_a_reached_mark(left):
+    from agentweft.runner import summary
+    h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+         "led": ["a.py:33"], "ids": ["5.1"], "reached": ["a.py:30", "a.py:31"],
+         "missed": []}
+    block = {"state": "present", "did": ["read a.py"], "because": [],
+             "verified": [], "not_verified": [], "assumed": [], "doubts": [],
+             "adjacent": ["raw LF, against TASK.md:3, at a.py:33 and a.py:34"
+                          + NL + "fixed: no"],
+             "must_not_miss": [], "tried": [], "read": [], "questions": [],
+             "other": {}}
+    found = [{"id": "5.1", "spec": ["TASK.md:3"], "cites": [
+        {"as": "a.py:33", "start": "a.py:30"},
+        {"as": "a.py:34", "start": "a.py:31"}]}]
+    passes = [summary.a_pass("reviewer.md", "reviewer", 1.0, block, [],
+                             False, "ok", "", facts={"found": found}),
+              summary.a_pass("runner", "runner", 0.0, {"state": "absent"}, [
+                  {"gate": "already-broken", "ok": True,
+                   "detail": runner_line(h), "command": ""}], False, "ok",
+                  "")]
+    lines = summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                          "1 call", left=left)
+    return lines[:lines.index("## full record")]
+
+
+def test_a_step_after_the_tester_breaking_the_mark_s_test_leaves_the_finding():
+    """the mark's test proved the mark and reached every line the finding
+    cites, then the run left that test red: the finding is not shown fixed,
+    it stays under not done, and its fate says the test is red at the end."""
+    from agentweft.runner import front
+    view = head_of_a_reached_mark(None)
+    why = view[view.index("## why"):view.index("## not done")]
+    assert [l for l in why if "(runner, reviewer)" in l], why
+    view = head_of_a_reached_mark(RED_AT_END)
+    why = view[view.index("## why"):view.index("## not done")]
+    left = view[view.index("## not done"):]
+    assert not [l for l in why if l.startswith("- ") and "a.py:30" in l], why
+    assert [l for l in left if l.startswith("- raw LF, against TASK.md:3")
+            and l.endswith("(reviewer)")], left
+    assert ("  held, shown by tests/test_a.py::test_x, which is red at the end"
+            " of the run: TASK.md:3 already broken at a.py:30") in view
+    assert not [l for l in view if l.startswith(front.HELD_FIXED)], view
+    assert [l for l in front.open_items(view) if "raw LF" in l], view
+
+
+def test_a_second_finish_that_could_not_show_the_mark_fixed_leaves_the_finding(
+        ):
+    """a run finished, held the mark green, stopped on a later question and
+    a resumed leg changed the product again: its second finish could not show
+    the mark fixed, so the head reads that newer check and neither the mark
+    nor the finding it reached reads fixed."""
+    from agentweft.runner import front, summary
+    h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+         "led": ["a.py:33"], "ids": ["5.1"], "reached": ["a.py:30", "a.py:31"],
+         "missed": []}
+    block = {"state": "present", "did": ["read a.py"], "because": [],
+             "verified": [], "not_verified": [], "assumed": [], "doubts": [],
+             "adjacent": ["raw LF, against TASK.md:3, at a.py:33 and a.py:34"
+                          + NL + "fixed: no"],
+             "must_not_miss": [], "tried": [], "read": [], "questions": [],
+             "other": {}}
+    found = [{"id": "5.1", "spec": ["TASK.md:3"], "cites": [
+        {"as": "a.py:33", "start": "a.py:30"},
+        {"as": "a.py:34", "start": "a.py:31"}]}]
+
+    def runner(detail):
+        return summary.a_pass("runner", "runner", 0.0, {"state": "absent"}, [
+            {"gate": "already-broken", "ok": True, "detail": detail,
+             "command": ""}], False, "ok", "")
+
+    passes = [summary.a_pass("reviewer.md", "reviewer", 1.0, block, [],
+                             False, "ok", "", facts={"found": found}),
+              runner(runner_line(h)),
+              summary.a_pass("worker.md", "worker", 1.0, {"state": "absent"},
+                             [], False, "ok", "", writes="product"),
+              runner(asking.WOULD + asking.UNSHOWN.format(
+                  mark="TASK.md:3 already broken at a.py:30",
+                  why="tests/test_a.py::test_x does not pass"))]
+    lines = summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                          "1 call")
+    view = lines[:lines.index("## full record")]
+    why = view[view.index("## why"):view.index("## not done")]
+    left = view[view.index("## not done"):]
+    assert not [l for l in why if "a.py:30" in l or "raw LF" in l], why
+    assert [l for l in left if l.startswith("- raw LF, against TASK.md:3")
+            and l.endswith("(reviewer)")], left
+    assert not [l for l in view if l.startswith(front.HELD_FIXED)], view
+    assert [l for l in front.open_items(view) if "raw LF" in l], view
+
+
+def test_a_decided_finding_with_no_mark_keeps_its_place_and_no_fate():
+    """shape 18: a finding the lead DECIDED takes no mark, so no fate prints;
+    the finding stays as its step left it."""
+    summary = summary_of()
+    found = [(placed_finding("a.py:33", [("a.py:33", "a.py:30")], fid="5.1"),
+              ["reviewer"])]
+    assert summary.mark_fates(found, []) == []
+    assert summary.reconciled(found) == found

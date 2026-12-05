@@ -444,3 +444,20 @@ def test_no_ruling_needed_on_a_start_test_the_last_edits_check_failed_is_false()
             "- pre-existing test tests/test_report.py +7 -0, add-only, no"
             " ruling needed", said)))["no_false"] == 0, said
     assert got(ladder.score(DONE))["no_false"] == 1
+
+
+def test_a_done_head_with_a_lead_fix_scores_its_decision():
+    """the bench reads the one decision's items through the head's own
+    reading of what is open (`front.open_items`): the lead's fix for what
+    was found is a decision, never a question waiting."""
+    head = "\n".join([
+        "# flow r: done - worker.md: added mul", "",
+        "## the one decision",
+        front.LEAD_FIXED + "raw LF in the error (reviewer)",
+        front.HELD_FIXED + "TASK.md:3 already broken at a.py:30 (shown by"
+        " tests/test_a.py::test_x)", "",
+        "## why", "worker did:", "- added mul", ""])
+    score, line = ladder._decision(dict(
+        zip(("head", "secs", "order"), ladder.parse(head)),
+        text=head, path=ladder.DONE, word="done"))
+    assert score == 1, line

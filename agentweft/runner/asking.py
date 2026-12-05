@@ -625,6 +625,14 @@ def placed_findings(run, step, out, seq):
                 c["seen"] = line_seen(run.workdir, rel, int(m.group(2)))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
+    placed = getattr(run, "placed", None)
+    if not isinstance(placed, dict):
+        placed = {}
+    placed.update((f["id"], f) for f in found)
+    try:
+        run.placed = placed
+    except AttributeError:
+        pass
     return found
 
 
@@ -985,17 +993,19 @@ def finding_pass(run, step, found, given, where, folder):
                 untaken.append(str(n) + " is answered FIX with no mark under"
                                " it")
             taken = {}
+            fid = found[n - 1][2] if len(found[n - 1]) > 2 else None
             for mark in fixes[n][1]:
                 held, why = placed_at(mark, run.workdir, start)
                 if held is None:
-                    untaken.append(str(n) + " is marked " + mark + ": " + why)
+                    untaken.append(str(n) + " is marked " + mark + ": " + why
+                                   + (" " + IDS_SAID.format(fid) if fid
+                                      else ""))
                 elif ruling.path_of(named) != held[0]:
                     untaken.append(str(n) + " is marked on " + held[0]
                                    + ", and its FIX line names "
                                    + (named or "no spec line"))
                 else:
                     taken[mark] = held
-            fid = found[n - 1][2] if len(found[n - 1]) > 2 else None
             for mark, held in taken.items():
                 led, ids = marks.get(mark, held + ([], []))[2:]
                 marks[mark] = held + (led + [
@@ -1050,6 +1060,15 @@ def finding_pass(run, step, found, given, where, folder):
             had = [i for i in h.get("ids") or () if isinstance(i, str)]
             if had or ids:
                 h["ids"] = had + [i for i in ids if i not in had]
+            starts = [s for s in h.get("starts") or () if isinstance(s, str)]
+            for i in ids:
+                entry = (getattr(run, "placed", None) or {}).get(i) or {}
+                starts += [c["start"] for c in entry.get("cites") or ()
+                           if isinstance(c, dict) and isinstance(
+                               c.get("start"), str) and c["start"] not in
+                           starts]
+            if starts:
+                h["starts"] = starts
         print(head + ", the flow's lead, marks what " + step + " found as a"
               " spec line already broken: " + mark)
     keep_state(run)
@@ -1562,11 +1581,16 @@ def sibling_proved(run, step, out):
     for _, h in waiting:
         if h["at"] not in ats:
             ats.append(h["at"])
+    reach = []
+    for _, h in waiting:
+        if h.get("route") == FINDING:
+            reach += [s for s in h.get("starts") or ()
+                      if isinstance(s, str) and s not in ats + reach]
     tried, proof = [], {}
     for test in named:
         if all(a in proof for a in ats):
             break
-        how, why, left = red_reached(run, test, ats)
+        how, why, left = red_reached(run, test, ats + reach)
         tried.append((test, how, why, left))
         for a in ats:
             if how and a not in left and a not in proof:
@@ -1574,6 +1598,11 @@ def sibling_proved(run, step, out):
     for _, h in waiting:
         if h["at"] in proof:
             h["test"], h["how"] = proof[h["at"]]
+            starts = [s for s in h.get("starts") or () if isinstance(s, str)]
+            if h.get("route") == FINDING and starts:
+                left = next(t[3] for t in tried if t[0] == h["test"])
+                h["reached"] = [s for s in starts if s not in left]
+                h["missed"] = [s for s in starts if s in left]
     keep_state(run)
     unproved = [(m, h) for m, h in waiting if h["at"] not in proof]
     if unproved:
@@ -1604,8 +1633,11 @@ def unshown(run, waiting, why):
     planned = [m for m, h in waiting if h.get("route") != FINDING]
     if after:
         not_shown(run, after, why)
+        held = dict(waiting)
         for m in after:
-            seen_only(run, NOT_SHOWN.format(mark=m, why=why))
+            ids = [i for i in held[m].get("ids") or () if isinstance(i, str)]
+            seen_only(run, NOT_SHOWN.format(mark=m, why=why) + (
+                " " + IDS_SAID.format(", ".join(ids)) if ids else ""))
     return not_shown(run, planned, why) if planned else ""
 
 
@@ -2045,11 +2077,18 @@ def noted(h):
         return ""
     led = [c for c in h.get("led") or () if isinstance(c, str)]
     ids = [i for i in h.get("ids") or () if isinstance(i, str)]
-    return ("\n  " + LED + (", ".join(led) or NO_CODE_LINE)
-            + (" " + IDS_SAID.format(", ".join(ids)) if ids else ""))
+    out = ("\n  " + LED + (", ".join(led) or NO_CODE_LINE)
+           + (" " + IDS_SAID.format(", ".join(ids)) if ids else ""))
+    if isinstance(h.get("reached"), list) and isinstance(h.get("missed"), list):
+        out += "\n  " + REACHES.format(
+            reached=", ".join(h["reached"]) or NO_CODE_LINE,
+            missed=", ".join(h["missed"]) or NO_CODE_LINE)
+    return out
 
 
 IDS_SAID = "(finding {})"
+REACHES = ("its test on the start commit reaches: {reached}; does not reach:"
+           " {missed}")
 
 
 UNSHOWN = "the runner could not show {mark} fixed: {why}"

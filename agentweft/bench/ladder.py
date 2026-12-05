@@ -197,26 +197,32 @@ def _outcome(c):
     return 1, c["word"] + " at " + cause.group(2) + ", as the record names it"
 
 
+def _decided(c):
+    """-> (every top-level item of the one decision with the lines under
+    it, the ones the head's own reading holds open, `front.open_items`)."""
+    lines = c["secs"].get("the one decision", [])
+    shown = front.open_items(["## the one decision"] + lines)
+    every = items(lines)
+    return every, [f for f in every if f[0] in shown]
+
+
 def _decision(c):
     if not c["order"] or c["order"][0] != "the one decision":
         return 0, "the one decision is not the first section"
-    found = [f for f in items(c["secs"]["the one decision"])
-             if not f[0].startswith(front.ANSWERED)]
-    led = [f for f in found if f[0].startswith(front.LED)]
-    found = [f for f in found if f not in led]
+    every, found = _decided(c)
+    led = [f for f in every if f not in found
+           and not f[0].startswith("- none")]
     if not found and led:
         if c["path"] == DONE:
             return 1, led[0][0][2:]
         return 0, "only the lead's own decisions, on a run that stopped"
-    if len(found) != 1:
-        return 0, str(len(found)) + " items under the one decision, not one"
-    item, under = found[0]
-    if item.startswith("- none"):
+    if not found and every:
         if c["path"] == DONE:
             return 1, "none, on a done run"
         return 0, "none, on a run that stopped"
-    if item.lower().startswith("- decided"):
-        return 1, item[2:]
+    if len(found) != 1:
+        return 0, str(len(found)) + " items under the one decision, not one"
+    item, under = found[0]
     ruled = _settled(c, item, under)
     if ruled:
         return 0, ("a question shown open on a done run that a ruling on"
@@ -434,9 +440,7 @@ def _no_false(c):
             re.match(r"^- \S+: PASS red-(?:test|first) - red", l)
             for l in secs.get("tests and checks", [])):
         return 0, "gate-proven, with no red gate that went red"
-    if any(_settled(c, i, u) for i, u in items(secs.get(
-            "the one decision", [])) if not i.startswith("- none")
-            and not i.lower().startswith("- decided")):
+    if any(_settled(c, i, u) for i, u in _decided(c)[1]):
         return 0, "a decided question shown open"
     stale = _stale(c)
     if stale:

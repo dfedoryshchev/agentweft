@@ -847,6 +847,14 @@ and in number) are never cut to fit: a line cut short is one that can say the
 opposite of its end. only a heading line past 600 characters (a tool's whole
 output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
+the head's open items are one reading, `front.open_items`: the top-level
+items under the default view's `## the one decision` that are not a
+decision, an answer or `nothing waits on you`, and the top-level items
+under `## not done` other than the `- none` line itself (an item whose
+words start with `None` is open), never a line under `## why`, a
+`(+N more ...)` pointer or the full record. a count of an item a later step
+answered that the head still shows open is taken over these lines only, and
+the bench's scorer reads the one decision through the same reading.
 no item on it is a line of a prompt's own answer template: one holding a
 placeholder of two words or more the shipped fragments, roles or the flow's
 own prompts teach (`<what you did not check>`), or made only of placeholders
@@ -1129,10 +1137,23 @@ it answers, in order:
   `; fixed at <file>:<line> (<file>:<line> as the run found it) (shown by
   <test>) by the runner's check; not shown fixed at <file>:<line>`, a line not
   placed saying why. a mark the lead held for a finding raised after the
-  build shows no finding fixed: the finding whose id it carries stays here
-  with `; the runner's check shows <spec line> fixed at <file>:<line> as the run found
-  the file (<test>); it does not place the lines cited here on that file, so
-  it does not say this is fixed` (`docs/writing-a-flow.md`); and each fact
+  build shows the finding whose id it carries fixed only by effect: when
+  every cite of the finding was placed and the mark's test, red on the start
+  commit and green as the run leaves it (the reading above: a test the stop
+  leaves red is no proof), reaches each of their start lines there
+  (`its test on the start commit reaches: ...` under the runner's line). any
+  other such finding stays here with `; the runner's check shows <spec line>
+  fixed at <file>:<line> as the run found the file (<test>)` and each cite's
+  fate (`reached`, `not reached`, `not placed: <why>`), or, where the mark
+  carries no such reading, `it does not place the lines cited here on that
+  file, so it does not say this is fixed` (`docs/writing-a-flow.md`). this
+  reading feeds the head only. under the one decision, after the lead's
+  decisions, each finding the lead answered with a fix is listed with each
+  of its marks' fates (`held and fixed`, or `held, shown by <test>, which
+  is red at the end of the run` when the reading above does not hold the
+  mark's test green, `held and not shown broken`, `not placed`); a finding
+  it decided takes no mark and is listed as decided,
+  the finding left as its step wrote it; and each fact
   whose check the run's last look at it
   found broken or could not run (`a fact's check broken at the end of the
   run:`, `docs/guardrails.md`, "a fact's check").

@@ -69,6 +69,15 @@ def test_no_positive_claim_is_written_outside_the_wording_table(path):
     assert outside_the_table(path) == []
 
 
+def test_the_settled_lines_are_the_proved_column_of_the_table():
+    proved = [v for (kind, state), v in front.CLAIMS.items()
+              if state == front.PROVED and v.startswith("- ")]
+    assert proved and all(p in front.SETTLED for p in proved)
+    assert all(s in proved or s in (front.NOTHING_WAITS,
+                                    front.SPREAD.split("{")[0])
+               for s in front.SETTLED)
+
+
 def red_first(*tests):
     return {"gate": "red-first", "ok": True, "skipped": False,
             "detail": "1 of 1", "command": "",
@@ -142,13 +151,6 @@ def view_of(lines):
     return lines[:lines.index("## full record")]
 
 
-def not_done(view):
-    at = view.index("## not done")
-    end = next((n for n in range(at + 1, len(view))
-                if view[n].startswith("## ")), len(view))
-    return [l for l in view[at + 1:end] if l.startswith("- ")]
-
-
 def why_of(lines):
     view = view_of(lines)
     return view[view.index("## why"):view.index("## not done")]
@@ -173,7 +175,8 @@ def test_a_claim_whose_proof_test_is_red_at_the_end_is_not_made(kind):
     lines, item = kind(True)
     assert not [l for l in lines if item in l and "answered by" in l]
     assert not [l for l in why_of(lines) if item in l], why_of(lines)
-    assert [l for l in not_done(view_of(lines)) if item in l], view_of(lines)
+    assert [l for l in front.open_items(view_of(lines)) if item in l], \
+        view_of(lines)
 
 
 def test_the_runners_mark_red_at_the_end_reads_held_never_fixed():
@@ -193,9 +196,8 @@ def test_a_decision_stays_decided_whatever_test_its_words_name(tmp_path,
     view = hr.head(folder).split(NL)
     assert ("- decided by the lead: should mul keep a float product as it is?"
             " This turns on calc.py:2") in hr.decision_of(folder)
-    assert not [l for l in hr.decision_of(folder) + not_done(view)
-                if l.startswith("- ") and not l.startswith(front.LED)
-                and "keep a float product" in l], view
+    assert not [l for l in front.open_items(view)
+                if "keep a float product" in l], front.open_items(view)
 
 
 T = "tests/test_a.py::test_x"

@@ -1366,6 +1366,13 @@ BROKEN_AT = re.compile(r"^(\S+) red on the start commit \(([^)]*)\), green"
                        r" broken at (\S+)$")
 LEAD_FIX = "  the lead's fix for what was found at"
 LED_IDS = re.compile(r" \(finding ([^()]*)\)$")
+REACH_SAID = re.compile(r"^  its test on the start commit reaches: (.*);"
+                        r" does not reach: (.*)$")
+NOT_SHOWN_SAID = re.compile(r"^(.*) is taken off as not shown broken: (.*)"
+                            r" \(finding ([^()]*)\)$")
+UNPLACED_SAID = re.compile(r"^the runner could not take \S+'s answer to what"
+                           r" \S+ found: \d+ is marked (.*) \(finding"
+                           r" ([^()]*)\)$")
 
 
 def runner_checks(passes):
@@ -1434,6 +1441,10 @@ def already_broken(passes):
                                         ids.group(1).split(",") if i.strip()]
                         said = said[:ids.start()]
                     found["led"] = code_lines(said)
+                elif found is not None and REACH_SAID.match(part):
+                    m = REACH_SAID.match(part)
+                    found["reached"] = code_lines(m.group(1))
+                    found["missed"] = code_lines(m.group(2))
                 elif found is not None and part.startswith("    "):
                     found["defect"] += ("; the test asserts: "
                                         if not found["asserts"] else "; ") \
@@ -1531,7 +1542,7 @@ def code_lines(text):
     return out
 
 
-def reconciled(beside):
+def reconciled(beside, end=None):
     """-> `beside` (`already_broken` then `found_beside`), each defect a
     step found and left unfixed held to the runner's own check: one whose
     every cited code line the runner showed fixed (its sibling test red on
@@ -1551,9 +1562,16 @@ def reconciled(beside):
     `found_beside`), never from the numbers in its sentence, and a defect
     with no placement on record is joined to nothing. a mark held after a
     finding is beside the findings whose ids it carries (`ids`), never one
-    whose cite reads the same."""
+    whose cite reads the same. with `end` (`End`), a mark joins or is
+    beside a finding only while `settle` proves it fixed on the tree the
+    run leaves; one not proved is a mark the head says nothing fixed by.
+    None: every mark as the runner's check left it."""
+    def proved(e):
+        return end is None or settle(FIX_MARK, e["test"], end)[1] \
+            == front.PROVED
+
     fixed = dict((f["at"], (f, roles)) for f, roles in beside
-                 if f.get("at") and "led" not in f)
+                 if f.get("at") and "led" not in f and proved(f))
     out = []
     for f, roles in beside:
         if f.get("at") or f["fixed"]:
@@ -1561,10 +1579,25 @@ def reconciled(beside):
             continue
         spec = front.refs(f["defect"])
         ids = set(f.get("ids") or ())
-        led = [(e["spec"], e["at"], e["test"]) for e, _ in beside
-               if e.get("at") and ids & set(e.get("ids") or ())]
+        held = [(e, r) for e, r in beside
+                if e.get("at") and ids & set(e.get("ids") or ())
+                and proved(e)]
+        led = [(e["spec"], e["at"], e["test"]) for e, _ in held]
         if led:
             f = dict(f, marked=led)
+        reach = [(e, r) for e, r in held if isinstance(e.get("reached"), list)]
+        if reach and f.get("placed"):
+            got = set(s for e, _ in reach for s in e["reached"])
+            if not f.get("unplaced") and all(s in got for _, s in f["placed"]):
+                home = reach[0][1]
+                home.extend(r for r in roles if r not in home)
+                continue
+            f = dict(f, fates=[
+                a + (" (" + s + " as the run found it)" if s != a else "")
+                + (" reached" if s in got else " not reached")
+                for a, s in f["placed"]] + [
+                a + " not placed: " + why for a, why in f.get("unplaced")
+                or ()])
         if "placed" not in f:
             out.append((f, roles))
             continue
@@ -1649,12 +1682,60 @@ def marked(found):
     facts it holds, never that the finding is fixed."""
     if not found.get("marked"):
         return ""
-    return ("the runner's check shows " + ", and ".join(
+    shows = ("the runner's check shows " + ", and ".join(
         spec + front.claim("fix, a mark") + at + " as the run found the"
         " file (" + test + ")"
-        for spec, at, test in found["marked"])
-            + "; it does not place the lines cited here on that file, so it"
-            " does not say this is fixed")
+        for spec, at, test in found["marked"]))
+    if found.get("fates"):
+        return (shows + "; the lines cited here, by its test on the start"
+                " commit: " + ", ".join(found["fates"]) + ", so it does not"
+                " say this is fixed")
+    return (shows + "; it does not place the lines cited here on that file,"
+            " so it does not say this is fixed")
+
+
+def mark_fates(beside, seen, end=None):
+    """-> [(the finding and its roles, [each mark's fate])] for each finding
+    of `beside` (`already_broken` then `found_beside`, before `reconciled`)
+    that a mark held after it carries the id of: held and fixed (the
+    runner's `already-broken` line, while `settle` proves it on `end`;
+    else held with the table's under-claim), held and not shown broken, not
+    placed (the runner's observed lines of `seen`, each ending with the
+    finding's ids). a finding the lead decided takes no mark and gets
+    none."""
+    named = {}
+    for f, roles in beside:
+        if not f.get("at"):
+            for i in f.get("ids") or ():
+                named.setdefault(i, f["defect"] + " (" + ", ".join(roles)
+                                 + ")")
+    fates = {}
+    for f, _ in beside:
+        if f.get("at") and "led" in f:
+            state = settle(FIX_MARK, f["test"], end)[1] if end is not None \
+                else front.PROVED
+            mark = f["spec"] + " already broken at " + f["at"]
+            for i in f.get("ids") or ():
+                fates.setdefault(i, []).append(
+                    front.HELD_FIXED + mark + front.claim("fix, its test")
+                    + f["test"] + ")" if state == front.PROVED else
+                    "  " + front.claim(FIX_MARK, state).format(test=f["test"])
+                    + ": " + mark)
+    for line in seen:
+        m = NOT_SHOWN_SAID.match(line)
+        said = front.HELD_UNSHOWN + m.group(1) + ": " + m.group(2) if m \
+            else None
+        if not m:
+            m = UNPLACED_SAID.match(line)
+            said = front.UNPLACED + m.group(1) if m else None
+        if m:
+            for i in m.groups()[-1].split(","):
+                fates.setdefault(i.strip(), []).append(said)
+    order = {front.HELD_FIXED: 0, "  held, ": 0, front.HELD_UNSHOWN: 1,
+             front.UNPLACED: 2}
+    return [(named[i], sorted(fates[i], key=lambda l: order[
+        next(k for k in order if l.startswith(k))]))
+            for i in named if i in fates]
 
 
 WRITING = ("tests", "product", "spec")
@@ -2880,7 +2961,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  for f, r in changed_after(reconciled(
                      already_broken(every) + found_beside(blocks, [
                          (p.get("facts") or {}).get("found")
-                         for p in every])), every, end)]
+                         for p in every]), end), every, end)]
     why.append((front.ALSO_FIXED,
                 [f["defect"] + (front.claim("fix, beside, its test")
                                 + f["test"] if f["test"]
@@ -2981,6 +3062,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                       front.gaps(found, changes.get("spec_changed", []),
                                  lead=not stop), stop=stop,
                       led=led,
+                      fates=mark_fates(already_broken(every) + found_beside(
+                          blocks, [(p.get("facts") or {}).get("found")
+                                   for p in every]), [str(s) for s in lost],
+                          end),
                       spread=spread_lines(gates), stale=stale,
                       broken=conventions_broken(every), part=part,
                       answers=[(past_marked(q, counts), past_marked(a, counts),

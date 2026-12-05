@@ -550,11 +550,25 @@ code line` when it cited none, as for a doubt that disputes a decision) and
 the ids of the findings it answered (the step line's seq and the item's
 number). the mark is held at its line as the run found the file and the
 finding cites the file as the step saw it, so the head joins them by id,
-never by a cite's text: no mark held after a finding takes a finding off the
-head's `found beside the change, not fixed:`, and a finding a fixed mark was
-the lead's fix for is listed there with `; the runner's check shows <spec line>
-fixed at <file>:<line> as the run found the file (<test>); it does not place
-the lines cited here on that file, so it does not say this is fixed`. each
+never by a cite's text. the sibling probe that proves such a mark also
+runs its test over the start lines the finding's cites were placed on, and
+the `already-broken` line carries `its test on the start commit reaches:
+<lines>; does not reach: <lines>`. a finding whose every cite was placed
+and is reached by the test of a fixed mark held for it is shown fixed by
+that effect, under `also fixed beside the change:`; any other stays under
+`found beside the change, not fixed:` with `; the runner's check shows
+<spec line> fixed at <file>:<line> as the run found the file (<test>)` and
+each cite's fate (`reached`, `not reached`, `not placed: <why>`), or, with
+no reading of the lines, `it does not place the lines cited here on that
+file, so it does not say this is fixed`. this reading feeds the head only
+and never stops a run. under the one decision, each finding the lead
+answered with a FIX is listed as `- the lead's fix for what was found:
+<the finding> (<roles>)` with each of its marks' fates under it: `held and
+fixed: <spec line> already broken at <file>:<line> (shown by <test>)` (or,
+when that test is red at the end of the run, `held, shown by <test>, which
+is red at the end of the run: <spec line> already broken at <file>:<line>`,
+and the finding stays under not fixed), `held and not shown broken: <mark>:
+<why>` and `not placed: <mark>: <why>`. each
 held mark sends the run back to
 the step held to a red test for the sibling test, told the line as the run
 found it, and is then shown and fixed as a planned one is; a decision goes

@@ -230,15 +230,18 @@ def test_a_workers_finding_on_a_spec_line_is_marked_by_the_lead_and_fixed(
     assert ("tester.md", "sibling-red") in names
     assert ("runner", "already-broken") in names
     assert ab.beside_first(folder).startswith(
-        "- runner: TASK.md:3 already broken at calc.py:2")
-    assert ("- add returns a minus b, against TASK.md:3, at calc.py:2; " + FATE
-            + " (worker)") in not_done(folder)
+        "- runner, worker: TASK.md:3 already broken at calc.py:2")
+    assert "add returns a minus b" not in not_done(folder)
 
 
 FATE = ("the runner's check shows TASK.md:3 fixed at calc.py:2 as the run"
         " found the file (tests/test_mul.py::test_add_sibling); it does not"
         " place the lines cited here on that file, so it does not say this is"
         " fixed")
+UNREACHED = ("the runner's check shows TASK.md:3 fixed at calc.py:2 as the run"
+             " found the file (tests/test_mul.py::test_add_sibling); the lines"
+             " cited here, by its test on the start commit: calc.py:6 not"
+             " reached, so it does not say this is fixed")
 
 
 ACCENTED = "    return a - b  # " + chr(0xE9) + "cart"
@@ -445,7 +448,7 @@ def test_a_lone_mark_off_the_findings_line_leaves_the_finding_not_done(
                                          ).read_text(encoding="utf-8")
     left = not_done(folder)
     assert ("- neg returns a, not minus a, against TASK.md:3, at calc.py:6; "
-            + FATE + " (worker)") in left
+            + UNREACHED + " (worker)") in left
 
 
 PLUS = NL + NL + "def plus(a, b):" + NL + "    return a - b" + NL
@@ -467,7 +470,7 @@ def test_a_mark_on_another_line_that_reads_as_the_cited_one_leaves_it_not_done(
         encoding="utf-8").count("return a - b") == 1
     left = not_done(folder)
     assert ("- plus returns a minus b, against TASK.md:3, at calc.py:6; "
-            + FATE + " (worker)") in left
+            + UNREACHED + " (worker)") in left
 
 
 def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():

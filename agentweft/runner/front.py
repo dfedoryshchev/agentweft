@@ -520,9 +520,11 @@ CLAIMS = {
                                        " hand-back: ",
     ("decision, departs", PROVED): "- departs from the recommendation it"
                                    " stopped on: ",
+    ("decision, a fix", PROVED): "- the lead's fix for what was found: ",
     ("the operator's answer", PROVED): "- the operator answered: ",
     ("answer", PROVED): " - answered by ",
     ("answer, section", PROVED): "## answered in the run",
+    ("fix, the runner's", PROVED): "  held and fixed: ",
     ("fix, the runner's", DENIED): ("held, shown by {test}, which is red at"
                                     " the end of the run"),
     ("fix, the runner's", UNREAD): ("held, shown by {test}, not held green"
@@ -621,12 +623,16 @@ SPREAD = ("- a spec line restating the ruled rename changed: {cites} changed"
           " of {stamp}; each is listed under that ruling in the record")
 
 
+LEAD_FIXED = claim("decision, a fix")
+HELD_FIXED = claim("fix, the runner's")
+HELD_UNSHOWN = "  held and not shown broken: "
+UNPLACED = "  not placed: "
 ANSWERED = claim("the operator's answer")
 THE_ANSWER = "  the answer: {answer} (on record in decisions.md, {stamp})"
 
 
 def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
-              broken=(), answers=()):
+              broken=(), answers=(), fates=()):
     """the questions, the lead's own decisions and every recommendation are
     printed whole whatever the width: a cut one is a choice the person
     cannot make from the head. a stop's own reason may be a tool's whole
@@ -637,7 +643,8 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
     check read broken (`broken`) are questions the run did not wait on,
     listed after the lead's decisions. an answer the operator gave in the
     run (`answers`) comes first of all: every decision after it was taken
-    with it in hand."""
+    with it in hand. each finding the lead answered with a fix (`fates`,
+    [(the finding, [each mark's fate])]) follows the lead's decisions."""
     out = ["## the one decision"]
     for question, answer, when in answers:
         out.append(ANSWERED + question)
@@ -662,9 +669,12 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
             rung = HANDED_RUNG + ", then " + rung
         if rung:
             out.append(RUNG + rung)
+    for finding, lines in fates:
+        out.append(LEAD_FIXED + finding)
+        out.extend(lines)
     out.extend(stale_lines(stale))
     out.extend(broken_lines(broken))
-    if (led or stale or broken) and not stop and not found:
+    if (led or stale or broken or fates) and not stop and not found:
         return out
     if stop:
         out.append(_cut("- " + stop[0], width))
@@ -868,7 +878,8 @@ def untemplated(found, why, not_done, product_gaps, spans):
 
 
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
-         spread=(), stale=(), broken=(), part=(), answers=(), spans=None):
+         spread=(), stale=(), broken=(), part=(), answers=(), spans=None,
+         fates=()):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, cut until it fits BUDGET. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
@@ -902,7 +913,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
             out.extend("- " + item for item in part)
             out.append("")
         out.extend(_decision(found, most, width, stop, led, spread, stale,
-                             broken, answers))
+                             broken, answers, fates))
         out.append("")
         out.extend(_section("why", why, most, width, entire=(ALSO_FIXED,)))
         out.append("")
@@ -912,6 +923,32 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
                             width))
         if tokens(out) <= BUDGET:
             break
+    return out
+
+
+SETTLED = tuple(words for (_, state), words in CLAIMS.items()
+                if state == PROVED and words.startswith("- ")) + (
+    NOTHING_WAITS, SPREAD.split("{")[0])
+OPEN = ("## the one decision", "## not done")
+
+
+def open_items(lines):
+    """-> the head's open items, the one reading every count of "an item a
+    later step answered, shown open" takes: the top-level items of the
+    default view's `## the one decision` that are not a decision, an answer
+    or nothing waiting (`SETTLED`), and the top-level items under `## not
+    done` that are not the `- none` line; never a line under `## why`, a
+    pointer to the rest or the full record."""
+    out, at = [], None
+    for line in lines:
+        if line == "## full record":
+            break
+        if line.startswith("## "):
+            at = line
+        elif at in OPEN and line.startswith("- ") \
+                and not line.startswith(SETTLED + ("- (+",)) \
+                and line.rstrip() != "- none":
+            out.append(line)
     return out
 
 
