@@ -7,7 +7,7 @@
   ],
   "journal": [
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>",
-    "<time>  repo-audit  failed at planner.md  <secs>s  repo-audit-<run>  no answer  4 calls, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4)  nothing came out of planner.md in 3 goes; the provider said: an empty answer  repo-audit-<run>/handoff.md"
+    "<time>  repo-audit  failed at planner.md  <secs>s  repo-audit-<run>  no answer  4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4)  nothing came out of planner.md in 3 goes; the provider said: an empty answer  repo-audit-<run>/handoff.md"
   ],
   "index": [
     "FAILED  repo-audit  at planner.md"
@@ -72,9 +72,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: planner.md <secs>s",
-    "- spend: 4 calls, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4), the retro's call included",
+    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: no answer at planner.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify repo-audit-<run>)",
@@ -203,7 +202,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -250,7 +249,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -282,13 +281,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -323,7 +315,6 @@
     "giving up",
     "run stopped at planner.md",
     "started retro.md",
-    "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "retro: <tmp>/runs/repo-audit-<run>/retro.md",
     "# repo-audit repo-audit-<run>: stopped: tool fault at planner.md - nothing came out of planner.md in 3 goes; the provider said: an empty answer",
     "repo-audit ran planner.md in <secs>s.",

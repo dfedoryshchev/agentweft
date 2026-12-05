@@ -9,7 +9,7 @@
   ],
   "journal": [
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
-    "<time>  build-feature  failed at tester.md  <secs>s  build-feature-<run>  gate failed  4 calls, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4)  red-test: no FAILS: line, so the test never failed; tester.md was sent back 1 time already (send_backs: 1)  build-feature-<run>/handoff.md"
+    "<time>  build-feature  failed at tester.md  <secs>s  build-feature-<run>  gate failed  4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4)  red-test: no FAILS: line, so the test never failed; tester.md was sent back 1 time already (send_backs: 1)  build-feature-<run>/handoff.md"
   ],
   "index": [
     "GATE  build-feature  red-test at tester.md"
@@ -88,9 +88,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: planner.md <secs>s -> tester.md <secs>s -> tester.md <secs>s",
-    "- spend: 4 calls, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4), the retro's call included",
+    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: gate failed at tester.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (python run.py verify build-feature-<run>)",
@@ -514,7 +513,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -561,7 +560,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -593,13 +592,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -636,7 +628,6 @@
     "  FAIL red-test - no FAILS: line, so the test never failed",
     "gate failed at tester.md, stopping",
     "started retro.md",
-    "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "retro: <tmp>/runs/build-feature-<run>/retro.md",
     "# build-feature build-feature-<run>: stopped: gate failed at tester.md - red-test: no FAILS: line, so the test never failed; tester.md was sent back 1 time already (send_backs: 1)",
     "build-feature ran planner.md -> tester.md -> tester.md in <secs>s on: calc gets mul(a, b), which multiplies.",

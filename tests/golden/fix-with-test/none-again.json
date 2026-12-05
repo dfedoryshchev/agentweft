@@ -16,7 +16,7 @@
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>",
     "<time>  fix-with-test  parked at worker.md  <secs>s  fix-with-test-<run>  parked  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  needs a ruling: worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?  fix-with-test-<run>/handoff.md",
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>  resumes fix-with-test-<run>",
-    "<time>  fix-with-test  stopped at worker.md  <secs>s  fix-with-test-<run>  none after the answer  3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)  the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step  fix-with-test-<run>/handoff.md  resumes fix-with-test-<run>"
+    "<time>  fix-with-test  stopped at worker.md  <secs>s  fix-with-test-<run>  none after the answer  3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step  fix-with-test-<run>/handoff.md  resumes fix-with-test-<run>"
   ],
   "index": [
     "PARKED  fix-with-test  at worker.md"
@@ -184,10 +184,9 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: worker.md",
     "- steps: worker.md <secs>s",
-    "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
+    "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- cause: none after the answer at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
@@ -501,7 +500,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -548,7 +547,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -580,13 +579,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -671,7 +663,6 @@
       "started worker.md",
       "stopped at worker.md: the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
       "started retro.md",
-      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
       "# fix-with-test fix-with-test-<run>: stopped: nothing to change after the answer at worker.md - the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
       "fix-with-test picked up 1 earlier pass and ran worker.md in <secs>s on: add(1, 2) returns -1.",

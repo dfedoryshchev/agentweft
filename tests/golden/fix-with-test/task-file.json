@@ -9,7 +9,7 @@
   ],
   "journal": [
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>",
-    "<time>  fix-with-test  ok  <secs>s  fix-with-test-<run>  fix-with-test-<day>-1.md  3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)  fix-with-test-<run>/handoff.md"
+    "<time>  fix-with-test  ok  <secs>s  fix-with-test-<run>  fix-with-test-<day>-1.md  3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  fix-with-test-<run>/handoff.md"
   ],
   "index": [
     "fix-with-test-<day>-1.md  fix-with-test  2 steps"
@@ -85,9 +85,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: worker.md <secs>s -> patcher.md <secs>s",
-    "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
+    "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (python run.py verify fix-with-test-<run>)"
@@ -529,7 +528,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -576,7 +575,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -608,13 +607,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -651,7 +643,6 @@
     "+    return total",
     "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
     "started retro.md",
-    "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
     "# fix-with-test fix-with-test-<run>: done - patcher.md: add returns a + b; it subtracted",
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) \u2192 -1.",

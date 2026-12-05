@@ -14,7 +14,7 @@
   ],
   "journal": [
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
-    "<time>  build-feature  ok, 1 promise(s) not checked  <secs>s  build-feature-<run>  build-feature-<day>-1.md  8 calls, 960 tokens counted (input 800, output 160), unpriced: model-in-replay x8, reported $0.0600 (claude-sub:login x8)  build-feature-<run>/handoff.md"
+    "<time>  build-feature  ok, 1 promise(s) not checked  <secs>s  build-feature-<run>  build-feature-<day>-1.md  8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0600 (claude-sub:login x8)  build-feature-<run>/handoff.md"
   ],
   "index": [
     "build-feature-<day>-1.md  build-feature  5 steps"
@@ -94,9 +94,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: planner.md <secs>s -> tester.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> reviewer.md <secs>s -> reviewer-runs.md <secs>s",
-    "- spend: 8 calls, 960 tokens counted (input 800, output 160), unpriced: model-in-replay x8, reported $0.0600 (claude-sub:login x8), the retro's call included",
+    "- spend: 8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0600 (claude-sub:login x8), the retro's call included",
     "- done",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 8 lines, head <hash> (python run.py verify build-feature-<run>)"
@@ -1121,7 +1120,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -1168,7 +1167,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -1200,13 +1199,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -1249,7 +1241,6 @@
     "- test_mul.py: mul(-2, 3) is -6",
     "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
     "started retro.md",
-    "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "retro: <tmp>/runs/build-feature-<run>/retro.md",
     "# build-feature build-feature-<run>: done",
     "build-feature ran planner.md -> tester.md -> worker.md -> reviewer.md (sent back) -> worker.md -> reviewer.md -> reviewer-runs.md in <secs>s on: calc gets mul(a, b), which multiplies.",

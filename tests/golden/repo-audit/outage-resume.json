@@ -19,7 +19,7 @@
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>",
     "<time>  repo-audit  parked at planner.md  <secs>s  repo-audit-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  repo-audit-<run>/handoff.md",
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>  resumes repo-audit-<run>",
-    "<time>  repo-audit  ok (resumed), 2 promise(s) not checked  <secs>s  repo-audit-<run>  repo-audit-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6)  repo-audit-<run>/handoff.md  resumes repo-audit-<run>"
+    "<time>  repo-audit  ok (resumed), 2 promise(s) not checked  <secs>s  repo-audit-<run>  repo-audit-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  repo-audit-<run>/handoff.md  resumes repo-audit-<run>"
   ],
   "index": [
     "PARKED  repo-audit  at planner.md",
@@ -148,10 +148,9 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: planner.md",
     "- steps: planner.md <secs>s -> worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
+    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 4 lines, head <hash> (python run.py verify repo-audit-<run>)"
@@ -711,7 +710,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -758,7 +757,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -790,13 +789,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -880,7 +872,6 @@
       "app.py parses argv and calls run().",
       "config.py loads settings.yml and has no defaults, which is the risk.",
       "started retro.md",
-      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/repo-audit-<run>/retro.md",
       "# repo-audit repo-audit-<run>: done",
       "repo-audit picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",

@@ -17,7 +17,7 @@
     "<time>  release-notes  running  <secs>s  release-notes-<run>",
     "<time>  release-notes  parked at reviewer.md  <secs>s  release-notes-<run>  provider outage  1 call, 1 refused, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  release-notes-<run>/handoff.md",
     "<time>  release-notes  running  <secs>s  release-notes-<run>  resumes release-notes-<run>",
-    "<time>  release-notes  ok (resumed), 3 promise(s) not checked  <secs>s  release-notes-<run>  release-notes-<day>-1.md  3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)  release-notes-<run>/handoff.md  resumes release-notes-<run>"
+    "<time>  release-notes  ok (resumed), 3 promise(s) not checked  <secs>s  release-notes-<run>  release-notes-<day>-1.md  3 calls, 1 refused, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  release-notes-<run>/handoff.md  resumes release-notes-<run>"
   ],
   "index": [
     "PARKED  release-notes  at reviewer.md",
@@ -141,10 +141,9 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: worker.md -> reviewer.md",
     "- steps: reviewer.md <secs>s",
-    "- spend: 3 calls, 1 refused, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
+    "- spend: 3 calls, 1 refused, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify release-notes-<run>)"
@@ -508,7 +507,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -555,7 +554,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -587,13 +586,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -669,7 +661,6 @@
       "## fixed",
       "- the export no longer drops the last row",
       "started retro.md",
-      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/release-notes-<run>/retro.md",
       "# release-notes release-notes-<run>: done",
       "release-notes picked up 2 earlier passes and ran reviewer.md in <secs>s.",

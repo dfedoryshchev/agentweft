@@ -13,7 +13,7 @@
   ],
   "journal": [
     "<time>  summarise-and-check  running  <secs>s  summarise-and-check-<run>",
-    "<time>  summarise-and-check  refused at worker.md  <secs>s  summarise-and-check-<run>  declined  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)  REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes  summarise-and-check-<run>/handoff.md"
+    "<time>  summarise-and-check  refused at worker.md  <secs>s  summarise-and-check-<run>  declined  2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2)  REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes  summarise-and-check-<run>/handoff.md"
   ],
   "index": [],
   "handoff": [
@@ -73,9 +73,8 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: worker.md <secs>s",
-    "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2), the retro's call included",
+    "- spend: 2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2), the retro's call included",
     "- cause: declined at worker.md",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify summarise-and-check-<run>)",
@@ -200,7 +199,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -247,7 +246,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -279,13 +278,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -312,7 +304,6 @@
       "started worker.md",
       "refused at worker.md: REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
       "started retro.md",
-      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/summarise-and-check-<run>/retro.md",
       "# summarise-and-check summarise-and-check-<run>: refused (spec cited) at worker.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
       "summarise-and-check ran worker.md in <secs>s.",

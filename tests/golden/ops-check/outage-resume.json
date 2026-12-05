@@ -18,7 +18,7 @@
     "<time>  ops-check  running  <secs>s  ops-check-<run>",
     "<time>  ops-check  parked at planner.md  <secs>s  ops-check-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  ops-check-<run>/handoff.md",
     "<time>  ops-check  running  <secs>s  ops-check-<run>  resumes ops-check-<run>",
-    "<time>  ops-check  ok (resumed), 3 promise(s) not checked  <secs>s  ops-check-<run>  ops-check-<day>-1.md  4 calls, 1 refused, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4)  ops-check-<run>/handoff.md  resumes ops-check-<run>"
+    "<time>  ops-check  ok (resumed), 3 promise(s) not checked  <secs>s  ops-check-<run>  ops-check-<day>-1.md  4 calls, 1 refused, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4)  ops-check-<run>/handoff.md  resumes ops-check-<run>"
   ],
   "index": [
     "PARKED  ops-check  at planner.md",
@@ -143,10 +143,9 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
-    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: planner.md",
     "- steps: planner.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 4 calls, 1 refused, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4), the retro's call included",
+    "- spend: 4 calls, 1 refused, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- done",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (python run.py verify ops-check-<run>)"
@@ -572,7 +571,7 @@
       "auth": "login",
       "command": "claude",
       "model": "claude-fable-5-1",
-      "model_reported": "model-in-replay",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -619,7 +618,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -651,13 +650,6 @@
         "model": "shipped map",
         "effort": null
       },
-      "served": [
-        {
-          "asked": "claude-fable-5-1",
-          "answered_by": "model-in-replay",
-          "kind": "route"
-        }
-      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -733,7 +725,6 @@
       "saved <tmp>/runs/ops-check-<day>-1.md",
       "- [high] app.log: ERROR nightly-export failed: disk full",
       "started retro.md",
-      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/ops-check-<run>/retro.md",
       "# ops-check ops-check-<run>: done",
       "ops-check picked up 1 earlier pass and ran planner.md -> worker.md -> reviewer.md in <secs>s.",

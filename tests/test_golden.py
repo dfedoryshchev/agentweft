@@ -934,11 +934,15 @@ class Script(object):
             out = json.dumps(dict(answer["error"], session_id=session))
             return types.SimpleNamespace(returncode=answer.get("exit", 1),
                                          stdout=out, stderr="")
+        # the cli reports the model it was asked by --model; a replay that
+        # answered every call as one name would read as the route swapping it
+        asked = argv[argv.index("--model") + 1] if "--model" in argv[:-1] \
+            else MODEL
         out = json.dumps({"type": "result", "is_error": False,
                           "result": answer["say"], "session_id": session,
                           "total_cost_usd": 0.01,
                           "usage": {"input_tokens": 100, "output_tokens": 20},
-                          "modelUsage": {MODEL: {}}})
+                          "modelUsage": {asked: {}}})
         return types.SimpleNamespace(returncode=0, stdout=out, stderr="")
 
     def unused(self):
@@ -1473,6 +1477,14 @@ def test_an_end_said_to_be_out_of_reach_is_reached_by_no_golden():
 def test_every_golden_file_has_a_replay_behind_it():
     on_disk = sorted((p.parent.name, p.stem) for p in GOLDEN.glob("*/*.json"))
     assert on_disk == sorted(CASES)
+
+
+def test_no_golden_reads_a_model_the_replay_was_asked_for_as_swapped():
+    swapped = sorted(p.parent.name + "/" + p.stem
+                     for p in GOLDEN.glob("*/*.json")
+                     if "the route swapped the model" in p.read_text(
+                         encoding="utf-8"))
+    assert swapped == []
 
 
 @pytest.mark.parametrize("edit", [False, True], ids=["as-shipped", "edited"])
