@@ -876,8 +876,12 @@ def outside(path, place, base=None):
     """whether a path a tool writes is outside the place. a relative one is
     read from `base`, the place when none is given; either separator splits
     it. on a place with a drive letter, Git Bash's `/d/...` is read as that
-    drive, and ASCII case does not tell two paths apart (`below`)."""
+    drive, and ASCII case does not tell two paths apart (`below`). a path
+    that opens on `~` is outside: a shell, and maybe a tool, reads it from
+    a home folder."""
     said = path.replace("\\", "/")
+    if said.startswith("~"):
+        return True
     if not said.startswith("/") and not DRIVE.match(said):
         said = str(base if base is not None else place).replace(
             "\\", "/").rstrip("/") + "/" + said

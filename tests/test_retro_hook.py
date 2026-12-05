@@ -476,6 +476,17 @@ def test_an_edit_call_that_came_back_an_error_is_not_a_write(monkeypatch):
         ("Write", "/p/a.md"), ("Write", "/p/b.md")]
 
 
+def test_a_path_that_opens_on_a_tilde_reads_outside_the_place(tmp_path):
+    where = tmp_path / "p"
+    where.mkdir()
+    for path in ("~/x.md", "~", "~\\x.md", "~other/x.md"):
+        assert shellwrite.outside(path, str(where)), path
+        assert shellwrite.fenced({"tool_input": {"file_path": path},
+                                  "cwd": str(where)}, [str(where)], None)
+    for path in ("a~/x.md", "docs/~x.md", str(where / "~x.md")):
+        assert not shellwrite.outside(path, str(where)), path
+
+
 def test_an_unseen_first_write_then_a_seen_one_puts_back_the_first_read(
         tmp_path):
     from agentweft.guardrails import retrofence

@@ -1200,7 +1200,8 @@ step in a place that has Write, Edit, MultiEdit or NotebookEdit (granted
 `write` or `edit`, or granted nothing) is handed the shell-write hook on them
 with the place as `--place` (as given and as it resolves), and the hook
 refuses a call whose
-path is outside the place: `../../x.py` read from where the step runs, or a
+path is outside the place: `../../x.py` read from where the step runs, a
+path that opens on `~` (a shell reads it from a home folder), or a
 whole path not under it (either separator; a drive letter in any case; Git
 Bash's `/d/...` is drive d). the one folder outside it a step may write is
 the run's own `runs/<id>/tmp/`, for a scratch file; the refusal names it:
