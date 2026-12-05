@@ -682,15 +682,19 @@ def is_check(role):
     return (role or "").startswith("the ")
 
 
-def _section(title, groups, most, width, whole=()):
+def _section(title, groups, most, width, whole=(), entire=()):
     """`whole` holds the labels of the groups whose items are never cut to
-    the width."""
+    the width, `entire` those whose items are never cut at all, in width or
+    in number."""
     out = ["## " + title]
     for label, items in groups:
         if not items:
             continue
         if label:
             out.append(_cut(label, width))
+        if label in entire:
+            out.extend("- " + i for i in items)
+            continue
         out.extend(_list(items, most, None if label in whole else width))
     if len(out) == 1:
         out.append("- none")
@@ -720,6 +724,7 @@ LEFT = "## left undone"
 
 
 BESIDE_LEFT = "found beside the change, not fixed:"
+ALSO_FIXED = "also fixed beside the change:"
 LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")
 WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"
@@ -862,7 +867,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         out.extend(_decision(found, most, width, stop, led, spread, stale,
                              broken, answers))
         out.append("")
-        out.extend(_section("why", why, most, width))
+        out.extend(_section("why", why, most, width, entire=(ALSO_FIXED,)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE))
         out.append("")

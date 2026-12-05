@@ -297,7 +297,7 @@ class Entry(object):
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts", "would_let", "struck")
+                 "spec_doubts", "would_let", "struck", "found")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -326,6 +326,7 @@ class Entry(object):
         # what each fact's check said after this pass changed its scope
         self.conformance = None
         self.past_end = None
+        self.found = None
         # on the test writer's pass only: the case a reviewer named, as held
         # to the code (`wouldpass.held`)
         self.case = None
@@ -429,6 +430,8 @@ class Trail(object):
             entry.written["conformance"] = entry.conformance
         if entry.past_end:
             entry.written["past_end"] = entry.past_end
+        if entry.found:
+            entry.written["found"] = entry.found
         if entry.went_on:
             entry.written["went_on"] = entry.went_on
         if entry.cap_pass:

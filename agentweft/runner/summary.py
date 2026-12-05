@@ -748,6 +748,8 @@ def facts_of(line, root=None):
     out["searched"] = searched_of(sessions, root, line.get("continued"))
     out["conformance"] = line.get("conformance") or []
     out["past_end"] = line.get("past_end") or []
+    if isinstance(line.get("found"), list):
+        out["found"] = line["found"]
     if line.get("served"):
         out["served"] = line["served"]
     out["checked"] = line.get("checked")
@@ -1228,6 +1230,7 @@ BROKEN_AT = re.compile(r"^(\S+) red on the start commit \(([^)]*)\), green"
                        r" with `[^`]+` put back as found): (\S+) already"
                        r" broken at (\S+)$")
 LEAD_FIX = "  the lead's fix for what was found at"
+LED_IDS = re.compile(r" \(finding ([^()]*)\)$")
 
 
 def already_broken(passes):
@@ -1254,7 +1257,13 @@ def already_broken(passes):
                              "spec": m.group(4)}
                     out.append((found, ["runner"]))
                 elif found is not None and part.startswith(LEAD_FIX):
-                    found["led"] = code_lines(part[len(LEAD_FIX):])
+                    said = part[len(LEAD_FIX):]
+                    ids = LED_IDS.search(said)
+                    if ids:
+                        found["ids"] = [i.strip() for i in
+                                        ids.group(1).split(",") if i.strip()]
+                        said = said[:ids.start()]
+                    found["led"] = code_lines(said)
                 elif found is not None and part.startswith("    "):
                     found["defect"] += ("; the test asserts: "
                                         if not found["asserts"] else "; ") \
@@ -1265,25 +1274,68 @@ def already_broken(passes):
     return out
 
 
-def found_beside(blocks):
+def placement(entry, k):
+    """-> the placement the step line keeps for the `k`th (from 1) ADJACENT
+    item of its pass (`asking.placed_findings`), None when it keeps none or
+    one not in that shape: {"id", "placed": [(as cited, the start line)],
+    "unplaced": [(as cited, why)]}."""
+    if not isinstance(entry, list) or not 0 < k <= len(entry):
+        return None
+    e = entry[k - 1]
+    if not isinstance(e, dict) or not isinstance(e.get("id"), str) \
+            or not e["id"].endswith("." + str(k)) \
+            or not isinstance(e.get("cites"), list):
+        return None
+    placed, unplaced = [], []
+    for c in e["cites"]:
+        if not isinstance(c, dict) or not isinstance(c.get("as"), str):
+            return None
+        if isinstance(c.get("start"), str) and c["start"]:
+            placed.append((c["as"], c["start"]))
+        else:
+            unplaced.append((c["as"], str(c.get("why") or "not placed")))
+    return {"id": e["id"], "placed": placed, "unplaced": unplaced}
+
+
+def found_beside(blocks, found=None):
     """-> each defect the steps found beside the change, once: [(found, the
-    roles that named it)], as the last step that named it left it."""
+    roles that named it)], as the last step that named it left it. `found`
+    is each block's placement list off its step line, in order: a defect
+    then carries the ids of the items that named it (`ids`) and, from the
+    last that named it, where its code lines were on the start commit
+    (`placed`, `unplaced`). two items are one defect only when their words
+    and the start lines their cites were placed on are the same (both with
+    no placement: by the words alone): a sentence two steps wrote of lines
+    in two tree states is two defects."""
     out = []
-    for role, b in blocks:
+    for n, (role, b) in enumerate(blocks):
         if not _present(b):
             continue
-        for item in b.get("adjacent") or []:
-            found = beside(item)
-            key = front.norm(found["defect"])
-            home = next((h for h in out if front.norm(h[0]["defect"]) == key),
-                        None)
+        entry = found[n] if found and n < len(found) else None
+        for k, item in enumerate(b.get("adjacent") or [], 1):
+            found_now = beside(item)
+            at = placement(entry, k)
+            key = front.norm(found_now["defect"])
+            starts = sorted(set(s for _, s in at["placed"])) \
+                if at is not None else None
+            home = next((h for h in out if front.norm(h[0]["defect"]) == key
+                         and h[2] == starts), None)
             if home is None:
-                out.append((found, [role]))
-                continue
-            home[0].update(fixed=found["fixed"], test=found["test"])
-            if role not in home[1]:
-                home[1].append(role)
-    return out
+                home = (found_now, [role], starts)
+                out.append(home)
+            else:
+                home[0].update(fixed=found_now["fixed"], test=found_now["test"])
+                if role not in home[1]:
+                    home[1].append(role)
+            if at is not None:
+                ids = home[0].setdefault("ids", [])
+                if at["id"] not in ids:
+                    ids.append(at["id"])
+                home[0].update(placed=at["placed"], unplaced=at["unplaced"])
+            else:
+                home[0].pop("placed", None)
+                home[0].pop("unplaced", None)
+    return [(found_now, roles) for found_now, roles, _ in out]
 
 
 CODE_AT = re.compile(r"(?<![\w./\\-])([\w./\\-]+\.(\w+)):(\d+)(?![\w.:-])")
@@ -1322,7 +1374,14 @@ def reconciled(beside):
     runner places neither on the other. a finding such a fixed mark was the
     lead's fix for keeps its place, carrying the mark (`marked`, [(spec line,
     line, test)]). a defect that cites no code line, or a spec line the
-    runner's check is not for, stays as the step left it."""
+    runner's check is not for, stays as the step left it.
+
+    the two meet only in one numbering, the start commit's: a defect's code
+    lines are read where its step line placed them (`placed`, from
+    `found_beside`), never from the numbers in its sentence, and a defect
+    with no placement on record is joined to nothing. a mark held after a
+    finding is beside the findings whose ids it carries (`ids`), never one
+    whose cite reads the same."""
     fixed = dict((f["at"], (f, roles)) for f, roles in beside
                  if f.get("at") and "led" not in f)
     out = []
@@ -1331,34 +1390,42 @@ def reconciled(beside):
             out.append((f, roles))
             continue
         spec = front.refs(f["defect"])
-        ats = code_lines(f["defect"])
+        ids = set(f.get("ids") or ())
         led = [(e["spec"], e["at"], e["test"]) for e, _ in beside
-               if any(a in (e.get("led") or ()) for a in ats) and (
-                   not spec or front.shares(spec, [e["spec"]]))]
+               if e.get("at") and ids & set(e.get("ids") or ())]
         if led:
             f = dict(f, marked=led)
-        shown = [a for a in ats if a in fixed and (
-            not spec or front.shares(spec, [fixed[a][0]["spec"]]))]
+        if "placed" not in f:
+            out.append((f, roles))
+            continue
+        placed, unplaced = f["placed"], f.get("unplaced") or []
+        shown = [(a, s) for a, s in placed if s in fixed and (
+            not spec or front.shares(spec, [fixed[s][0]["spec"]]))]
         if not shown:
             out.append((f, roles))
             continue
-        if len(shown) == len(ats):
-            for a in shown:
-                home = fixed[a][1]
+        if len(shown) == len(placed) and not unplaced:
+            for _, s in shown:
+                home = fixed[s][1]
                 home.extend(r for r in roles if r not in home)
             continue
-        out.append((dict(f, shown=[(a, fixed[a][0]["test"]) for a in shown],
-                         unshown=[a for a in ats if a not in shown]), roles))
+        out.append((dict(f, shown=[(a, s, fixed[s][0]["test"])
+                                   for a, s in shown],
+                         unshown=[a for a, s in placed if (a, s) not in shown]
+                         + [a + " (not placed: " + why + ")"
+                            for a, why in unplaced]), roles))
     return out
 
 
 def in_part(found):
     """-> what the runner's check showed of a defect fixed at some of its
-    lines (`reconciled`), "" for any other."""
+    lines (`reconciled`), "" for any other: each line as its step cited
+    it, with the line it was on the start commit where that differs."""
     if not found.get("shown"):
         return ""
-    return ("fixed at " + ", ".join(a + " (shown by " + t + ")"
-                                    for a, t in found["shown"])
+    return ("fixed at " + ", ".join(
+        a + (" (" + s + " as the run found it)" if s != a else "")
+        + " (shown by " + t + ")" for a, s, t in found["shown"])
             + " by the runner's check; not shown fixed at "
             + ", ".join(found["unshown"]))
 
@@ -1940,6 +2007,49 @@ def _past_said(found):
                      for f in found if isinstance(f, dict))
 
 
+def past_counts(passes, changes=None):
+    """-> {file: its line count} for each file the run's own past-end check
+    found a cite past the end of (`past_end`), the newest pass's count. with
+    `changes`, a file the run changed is left out, since the count may not be
+    the file as the run leaves it, and in a place git cannot speak for no
+    file has a count."""
+    if changes is not None and not changes.get("git"):
+        return {}
+    touched = set(f[0].replace("\\", "/") for f in
+                  (changes or {}).get("files") or ())
+    out = {}
+    for p in passes:
+        for f in (p.get("facts") or {}).get("past_end") or []:
+            if isinstance(f, dict) and isinstance(f.get("lines"), int):
+                out[f.get("cite", "").rpartition(":")[0]] = f["lines"]
+    return dict((k, n) for k, n in out.items()
+                if k.replace("\\", "/") not in touched)
+
+
+A_CITE = re.compile(r"(?<![\w./\\-])((?:\.[/\\])?[\w./\\-]+):(\d+)(?:-(\d+))?"
+                    r"(?![\w-])")
+PAST_SAID = " (past the file's end: it has {n} lines)"
+
+
+def past_marked(text, counts):
+    """-> `text` with each `<file>:<line>` or `<file>:<a>-<b>` whose last
+    line is past the line count the run's past-end check read for that file
+    (`past_counts`) marked so beside it; a file that check never read is
+    left as it is."""
+    if not counts or not text:
+        return text
+
+    def mark(m):
+        path = m.group(1).replace("\\", "/")
+        path = path[2:] if path.startswith("./") else path
+        n = counts.get(path)
+        last = int(m.group(3) or m.group(2))
+        if n is None or last <= n:
+            return m.group(0)
+        return m.group(0) + PAST_SAID.format(n=n)
+    return A_CITE.sub(mark, text)
+
+
 def read_lines(passes):
     """the files and ranges each pass read, from its transcript, and the
     READ lines the step wrote beside them; a READ line naming a file no call
@@ -2494,7 +2604,14 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                     asking=went if waits else still,
                                     settled=settled(decided, every, run_id))
     on_record = record_of(every, changes, decided, proof)
-    later = [(p, answered_by(p["text"], p.get("at"), every, on_record))
+    asks_decided = decided_asks(decided, every, run_id, gates)
+    by_lead, earlier = ruled_points(asks_decided, every)
+    superseded = [p for p in points if p.get("at") in earlier
+                  and not repeated(p, points, earlier[p["at"]])]
+    points = [p for p in points if p.get("at") not in earlier]
+    later = [(p, by_lead.get((p.get("at"), p.get("kind"),
+                              front.norm(p["text"])))
+              or answered_by(p["text"], p.get("at"), every, on_record))
              for p in points]
     found = front.clusters(([waits] if waits else [])
                            + front.stopped_also(stopped, waits, asking)
@@ -2527,8 +2644,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = reconciled(already_broken(every) + found_beside(blocks))
-    why.append(("also fixed beside the change:",
+    beside_it = reconciled(already_broken(every) + found_beside(
+        blocks, [(p.get("facts") or {}).get("found") for p in every]))
+    why.append((front.ALSO_FIXED,
                 [f["defect"] + (", shown by " + f["test"] if f["test"]
                                 else ", no test names it")
                  + " (" + ", ".join(roles) + ")"
@@ -2600,13 +2718,19 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 else front.CARRY,
                 front.advice(stopped, carry[1].strip()
                              if carry[0] == CARRY_ON else ""))
+    counts = past_counts(every, changes)
+    led = [(past_marked(e[0], counts), past_marked(e[1], counts)) + tuple(e[2:])
+           for e in lead_own_decisions(decided, every, run_id, gates)
+           + [entry[:6] for entry in asks_decided]]
     view = front.view(out, found, why, not_done,
                       front.gaps(found, changes.get("spec_changed", []),
                                  lead=not stop), stop=stop,
-                      led=lead_own_decisions(decided, every, run_id, gates),
+                      led=led,
                       spread=spread_lines(gates), stale=stale,
                       broken=conventions_broken(every), part=part,
-                      answers=answers_given(decided, every, run_id),
+                      answers=[(past_marked(q, counts), past_marked(a, counts),
+                                when) for q, a, when in answers_given(
+                                    decided, every, run_id)],
                       spans=front.taught([prompts.flow_path(flow_name)]))
     out[:] = view
     out.append("")
@@ -2660,6 +2784,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append(ANSWERED)
         out.extend("- " + p["role"] + ": " + p["text"] + " - answered by "
                    + by for p, by in later)
+
+    if superseded:
+        out.append("")
+        out.append(SUPERSEDED)
+        out.extend("- " + p["role"] + ": " + p["text"] for p in superseded)
 
     out.append("")
     out.append("## doubts")
@@ -2764,7 +2893,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.append("## rulings")
     owed = rulings(changes, decided, spec_files, gates)
     out.extend(owed or ["- no pre-existing test or spec file changed"])
-    out.extend("- on record: " + stamp(d) for d in decided)
+    here = set([run_id] + [p["run"] for p in every if p.get("run")])
+    out.extend("- on record: " + (past_marked(stamp(d), counts)
+                                  if (ruling.settled(d) or ("",))[0] in here
+                                  else stamp(d)) for d in decided)
     if not decided:
         out.append("- none on record in decisions.md")
     in_run = [d for d in decided if started and d.at >= started]
@@ -3330,6 +3462,110 @@ def lead_own_decisions(decided, passes, run_id, gates=()):
         ruled.extend(path for path, by in tied.items() if d in by
                      and path not in ruled)
         out.append(tuple(found[1:]) + (ruled,))
+    return out
+
+
+DECIDED_FOR = re.compile(r"^(\S+) decided for (\S+): ")
+NUMBERED = re.compile(r"^\d+\.\s+")
+SUPERSEDED = ("## said by an earlier pass of its step and not repeated by its"
+              " last pass")
+
+
+def _needs_of(text):
+    return front.norm(NUMBERED.sub("", verbs.parse(text or "").needs or ""))
+
+
+def ruled_points(asks_decided, passes):
+    """-> ({(the asking pass's place, "needs", the point's words): what
+    answered it}, {the place of each earlier pass of the asking step: the
+    asking pass's place}). a lead's decision answers only the NEEDS whose
+    words its entry records, on the pass that asked it; any other question
+    of that pass stays open, and the same step's passes straight before it
+    are said earlier, never answered by it."""
+    by_lead, earlier = {}, {}
+    for entry in asks_decided:
+        if not entry[6]:
+            continue
+        asking = entry[6][-1]
+        p = passes[asking]
+        said = ("the lead's decision for " + DECIDED_FOR.match(
+            entry[7].decided).group(2) + " of " + stamp(entry[7]))
+        for a in [p["verbs"]] + list(p.get("asks") or []):
+            if a.needs and front.norm(NUMBERED.sub("", a.needs)) == entry[8]:
+                text = front.parts(a.needs)[0]
+                by_lead.setdefault((asking, "needs", front.norm(text)), said)
+        for n in entry[6][:-1]:
+            earlier.setdefault(n, asking)
+    return by_lead, earlier
+
+
+def repeated(point, points, asking):
+    """-> whether the asking pass at `asking` says `point` again."""
+    key = front.norm(NUMBERED.sub("", point["text"]))
+    return any(q.get("at") == asking
+               and front.norm(NUMBERED.sub("", q["text"])) == key
+               for q in points)
+
+
+def decided_asks(decided, passes, run_id, gates=()):
+    """-> [(the question, the decision, "", False, its rung, the tests and
+    spec files the run started with that changed under it, the places in
+    `passes` of the asking pass and of the same step's passes straight
+    before it, the entry, the NEEDS's words)] for each question of another
+    step the flow's lead decided in this run or a leg before it. the asking
+    pass is the one whose NEEDS the entry records, found by its step, its
+    run and its NEEDS, the last place; only that NEEDS is answered
+    (`ruled_points`). an entry whose asking pass is not on record answers
+    no pass, and is printed all the same; one no pass of its step asked at
+    all is a finding the runner put to the lead, and its rung says the step
+    found it. the runner's numbering of an ask is not printed."""
+    runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
+    decided = list(decided or [])
+    held, tied = held_by(gates, decided), spec_held_by(gates, decided)
+    out = []
+    for d in decided:
+        m = DECIDED_FOR.match(d.decided or "")
+        found = ruling.settled(d)
+        if not m or m.group(1) == m.group(2) or not found \
+                or found[0] not in runs or lead.decided_of(d.why) is None \
+                or not d.why.endswith(lead.LEAD_BY + m.group(1)
+                                      + lead.LEAD_BY_END):
+            continue
+        lead_step, asker = m.group(1), m.group(2)
+        question = found[1].split("\n")[0]
+        option, why, _ = lead.read(lead.decided_of(d.why))
+        want = _needs_of(question)
+        at = []
+        for n, p in enumerate(passes):
+            asks = [p["verbs"]] + list(p.get("asks") or [])
+            if p["step"] != asker or (p.get("run") or run_id) != found[0] \
+                    or not want or want not in [
+                        front.norm(NUMBERED.sub("", a.needs or ""))
+                        for a in asks]:
+                continue
+            at = [n]
+            k = n - 1
+            while k >= 0 and passes[k]["step"] == asker \
+                    and (passes[k].get("run") or run_id) == found[0]:
+                at.insert(0, k)
+                k -= 1
+        consulted = lead.CONSULTED.search(why or "")
+        # a finding the runner put to the lead: no pass of the step asked it
+        found_it = not at and not any(
+            p["step"] == asker and (p.get("run") or run_id) == found[0]
+            and any(a.needs for a in [p["verbs"]] + list(p.get("asks") or []))
+            for p in passes)
+        rung = (asker + (" found it" if found_it else " asked")
+                + ", then the lead, " + lead_step
+                + (", after asking the " + consulted.group(1)
+                   if consulted else "") + ", decided it")
+        ruled = [test for kept in held.values() for test, by, _ in kept
+                 if by is d]
+        ruled.extend(path for path, by in tied.items() if d in by
+                     and path not in ruled)
+        shown = NUMBERED.sub("", verbs.parse(question).needs or question)
+        out.append((shown, option or "", "", False, rung,
+                    list(dict.fromkeys(ruled)), at, d, want))
     return out
 
 

@@ -791,8 +791,9 @@ record below`, and its preview lines are cut to width; when that is not
 enough the view runs over. the heading, the run line, the `suite:`, `changed:`
 and `tests:` lines, the line on what a stop left, each defect found beside the
 change and left, the question under the one decision, each question under
-`also open:`, the operator's answers, the lead's own decisions and every
-recommendation are never cut to fit: a line cut short is one that can say the
+`also open:`, the operator's answers, the lead's own decisions, every
+recommendation and every line under `also fixed beside the change:` (in width
+and in number) are never cut to fit: a line cut short is one that can say the
 opposite of its end. only a heading line past 600 characters (a tool's whole
 output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
@@ -861,8 +862,23 @@ it answers, in order:
   architect`, with what the architect would answer otherwise when it said;
   `rung: the operator's you decide, then the lead, planner.md, took` or
   `departed from the recommendation the run stopped on`), and, when its SETTLED BY line was read, `settled by
-  <file>:<line> "<the quote>"` under that, the reason it was decided on. any other question the lead decided, and one
-  an `--answer` settled, is under
+  <file>:<line> "<the quote>"` under that, the reason it was decided on. a
+  question of another step the lead decided is printed the same way, `-
+  decided by the lead: <the step's NEEDS>`, with `rung: <step> asked, then
+  the lead, <lead>, decided it` (`after asking the <role>` when it consulted
+  one; `<step> found it` for a finding the runner put to the lead, and the
+  runner's own numbering of an ask is not printed). only the NEEDS the
+  decision's entry records is under `answered in the run`, as `answered by
+  the lead's decision for <step> of <when>`; any other question of that pass
+  stays open, and what the same step's passes straight before it said and
+  its asking pass does not say again is under `## said by an earlier pass of
+  its step and not repeated by its last pass`, never answered. a decided
+  line, an operator's answer and a ruling of this run or a leg before it
+  mark each `<file>:<line>` past the line count the run's own past-end check
+  read for that file, when the run left that file as it was (a file the run
+  changed, or a place git cannot speak for, is not marked): `(past the
+  file's end: it has <n> lines)`. one an
+  `--answer` settled is under
   the rulings, not here, so a finished run needs nothing: the same question
   in any step's block or doubts, on the leg it was asked in or a later one,
   is settled with it. a ruling given to another run settles nothing here, and
@@ -979,11 +995,19 @@ it answers, in order:
   form are listed under `answers the runner did not take:` and the item
   stays open. then each
   defect a step found beside the change and left (`found beside the change,
-  not fixed:`); one whose every cited code line the runner's own check
-  showed fixed (`already-broken`, its sibling test red on the start commit
-  and green at the end, the spec line the same when the defect cites one) is
-  that fix, and the step joins the roles on its line under `also fixed beside
-  the change:`. that check reads the newest red-first record of the test (red
+  not fixed:`); the runner places each code line a step's ADJACENT item cites
+  on the start commit when the step hands over, through the file's own line
+  map, and keeps it on the step line (`found`: the item's id, its spec lines,
+  each cite with its start line or why it is not placed: added by the run, past
+  the file's end, not in the place as the run found it, a test, spec or
+  runner's file). a defect whose every cited code line is placed on a line the
+  runner's own check showed fixed (`already-broken`, its sibling test red on
+  the start commit and green at the end, the spec line the same when the
+  defect cites one) is that fix, and the step joins the roles on its line under
+  `also fixed beside the change:`; the two meet only in the start commit's
+  numbering, never by the number a sentence holds, and a defect with no
+  placement on record joins nothing. two steps' items are one defect only
+  when their words and their placed start lines are the same. that check reads the newest red-first record of the test (red
   without the change and green with it, the test and the product files still
   as that gate ran them: every file of the test tree as bytes, the test's own
   file and every other test module included, and the conftest.py and
@@ -994,10 +1018,11 @@ it answers, in order:
   <spec line> already broken at <file>:<line> fixed: <why>`, the outcome,
   the journal word and the exit unchanged; one shown fixed at some of its
   lines only stays here, with
-  `; fixed at <file>:<line> (shown by <test>) by the runner's check; not shown
-  fixed at <file>:<line>`. a mark the lead held for a finding raised after
-  the build shows no finding fixed: the finding stays here with `; the
-  runner's check shows <spec line> fixed at <file>:<line> as the run found
+  `; fixed at <file>:<line> (<file>:<line> as the run found it) (shown by
+  <test>) by the runner's check; not shown fixed at <file>:<line>`, a line not
+  placed saying why. a mark the lead held for a finding raised after the
+  build shows no finding fixed: the finding whose id it carries stays here
+  with `; the runner's check shows <spec line> fixed at <file>:<line> as the run found
   the file (<test>); it does not place the lines cited here on that file, so
   it does not say this is fixed` (`docs/writing-a-flow.md`); and each fact
   whose check the run's last look at it

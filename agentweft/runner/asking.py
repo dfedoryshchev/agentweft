@@ -496,7 +496,84 @@ def as_placed(mark, h):
     return mark
 
 
-def findings(run, step, out):
+NOT_AT_START = "not in the place as the run found it"
+PAST_NOW = "past the file's end as it is now, or the file is gone"
+ADDED_HERE = ("added by the run, or a line no line of the file as the run found"
+              " it maps to")
+NOT_CODE = "a test, spec or runner's file, not code"
+
+
+def place_cite(run, rel, n):
+    """-> (the line `n` of `rel` as the file is now is on the start commit,
+    `<file>:<line>`, ""), or (None, why it is not placed): through the
+    file's own line map (`changed_from`), so an unchanged line maps
+    exactly and a line changed in place maps to the line it was; a line
+    the run added, a tie, a line past the end and a file the run did not
+    start with are not placed."""
+    from agentweft.guardrails.snapshot import is_runners, is_test
+
+    start = getattr(run, "start", None)
+    if is_test(rel) or in_specs(rel, start) or is_runners(rel):
+        return None, NOT_CODE
+    was = ruling.as_found(run.workdir, rel, start)
+    if was is None:
+        return None, NOT_AT_START
+    now, _ = ruling.lines_of(run.workdir, rel, n, n, None)
+    if now is None:
+        return None, PAST_NOW
+    was = was.split("\n")
+    if len(was) > 1 and was[-1] == "":
+        was.pop()
+    at = changed_from(was, run.workdir, rel, n)
+    if not at:
+        return None, ADDED_HERE
+    return rel + ":" + at[0], ""
+
+
+def finding_id(seq, k):
+    """-> the id of the `k`th (from 1) ADJACENT item of the step line `seq`."""
+    return str(seq) + "." + str(k)
+
+
+def placed_findings(run, step, out, seq):
+    """-> [{"id", "spec", "cites"}] for each ADJACENT item of `step`'s
+    handoff, read at the one moment the tree the step saw is on disk: its
+    id (`finding_id`), the spec lines it cites, and per code line it cites
+    as written {"as", "start", "why"}, the line on the start commit
+    (`place_cite`) or None with why not. the head joins findings and marks
+    by these, never by a cite's text. [] for a handoff with no block."""
+    block = getattr(out, "block", None)
+    if seq is None or not isinstance(block, dict) \
+            or block.get("state") not in (PRESENT, PARTIAL):
+        return []
+    start = getattr(run, "start", None)
+    found = []
+    for k, item in enumerate(block.get("adjacent") or [], 1):
+        if not isinstance(item, str):
+            continue
+        said, _, _ = split_found(item)
+        specs, cites = [], []
+        for m in ruling.MARKED.finditer(said):
+            rel = ruling.path_of(m.group(1))
+            if m.group(3) and m.group(3) != m.group(2):
+                continue
+            cite = rel + ":" + m.group(2)
+            if in_specs(rel, start) or rel.lower().endswith(".md"):
+                if cite not in specs:
+                    specs.append(cite)
+                continue
+            if any(c["as"] == cite for c in cites):
+                continue
+            try:
+                at, why = place_cite(run, rel, int(m.group(2)))
+            except (OSError, ValueError) as e:
+                at, why = None, "could not be read: " + type(e).__name__
+            cites.append({"as": cite, "start": at, "why": why})
+        found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
+    return found
+
+
+def findings(run, step, out, seq=None):
     """-> [(what a non-lead step found, the (spec line, code line) pairs it
     puts to the lead)]: each ADJACENT item of its handoff not shown fixed by
     a test that cites a single line of a spec file and a single line of a
@@ -515,7 +592,7 @@ def findings(run, step, out):
     start = getattr(run, "start", None)
     known = held_pairs(run)
     found = []
-    for item in out.block.get("adjacent") or []:
+    for k, item in enumerate(out.block.get("adjacent") or [], 1):
         said, fixed, test = split_found(item)
         if fixed and test:
             continue
@@ -530,9 +607,10 @@ def findings(run, step, out):
         new = [p for p in pairs if found_key(run, p) not in known
                and found_key(run, p, now=False) not in known]
         if new:
-            found.append((said, new))
+            found.append((said, new) if seq is None
+                         else (said, new, finding_id(seq, k)))
             known |= set(found_key(run, p) for p in new)
-    for doubt in out.block.get("doubts") or []:
+    for k, doubt in enumerate(out.block.get("doubts") or [], 1):
         flat = " ".join(doubt.lower().split())
         for key in getattr(run, "led", None) or {}:
             words = ASKED_LINE.sub("", key.replace("needs:", "NEEDS:", 1)
@@ -540,8 +618,10 @@ def findings(run, step, out):
             pair = ("dispute", key)
             if len(words) > CARRIED and " ".join(words) in flat \
                     and pair not in known:
-                found.append((doubt + "\n(disputes the lead's decision: "
-                              + run.led[key] + ")", [pair]))
+                said = (doubt + "\n(disputes the lead's decision: "
+                        + run.led[key] + ")")
+                found.append((said, [pair]) if seq is None
+                             else (said, [pair], str(seq) + ".d" + str(k)))
                 known.add(pair)
     return found
 
@@ -591,7 +671,8 @@ def finding_question(run, found):
     the two lines it cites printed from the tree `findings` read them in
     (`cite_line`), each saying which."""
     parts = []
-    for n, (said, pairs) in enumerate(found, 1):
+    for n, f in enumerate(found, 1):
+        said, pairs = f[0], f[1]
         lines = ["NEEDS: " + str(n) + ". " + ruling.flat(said)]
         cites = []
         for pair in pairs:
@@ -701,7 +782,7 @@ def finding_pass(run, step, found, given, where, folder):
     head = run.lead
     question = finding_question(run, found)
     run.found = set(getattr(run, "found", None) or ()) | set(
-        found_key(run, p) for _, ps in found for p in ps)
+        found_key(run, p) for f in found for p in f[1])
     keep_state(run)
     waits = run.budget.ahead(1)
     if head in (getattr(run, "cut", None) or {}) or waits:
@@ -749,10 +830,12 @@ def finding_pass(run, step, found, given, where, folder):
                                    + (named or "no spec line"))
                 else:
                     taken[mark] = held
+            fid = found[n - 1][2] if len(found[n - 1]) > 2 else None
             for mark, held in taken.items():
-                led = marks.get(mark, held + ([],))[2]
+                led, ids = marks.get(mark, held + ([], []))[2:]
                 marks[mark] = held + (led + [
-                    c for c in answered(found[n - 1][1]) if c not in led],)
+                    c for c in answered(found[n - 1][1]) if c not in led],
+                    ids + ([fid] if fid and fid not in ids else []))
         elif n not in decided:
             untaken.append(str(n) + " was answered in no form the lead is"
                            " taught")
@@ -792,12 +875,15 @@ def finding_pass(run, step, found, given, where, folder):
     adjacent = getattr(run, "adjacent", None)
     if adjacent is None:
         adjacent = run.adjacent = {}
-    for mark, (spec, at, led) in marks.items():
+    for mark, (spec, at, led, ids) in marks.items():
         h = adjacent.setdefault(mark, {"spec": spec, "at": at, "test": None,
                                        "route": FINDING})
         if h.get("route") == FINDING:
             was = [c for c in h.get("led") or () if isinstance(c, str)]
             h["led"] = was + [c for c in led if c not in was]
+            had = [i for i in h.get("ids") or () if isinstance(i, str)]
+            if had or ids:
+                h["ids"] = had + [i for i in ids if i not in had]
         print(head + ", the flow's lead, marks what " + step + " found as a"
               " spec line already broken: " + mark)
     keep_state(run)
@@ -821,7 +907,7 @@ def answered(pairs):
     the mark's line."""
     code = []
     for p in pairs:
-        if p[1] not in code:
+        if p[0] != "dispute" and p[1] not in code:
             code.append(p[1])
     return code
 
@@ -1784,7 +1870,12 @@ def noted(h):
     if h.get("route") != FINDING:
         return ""
     led = [c for c in h.get("led") or () if isinstance(c, str)]
-    return "\n  " + LED + (", ".join(led) or NO_CODE_LINE)
+    ids = [i for i in h.get("ids") or () if isinstance(i, str)]
+    return ("\n  " + LED + (", ".join(led) or NO_CODE_LINE)
+            + (" " + IDS_SAID.format(", ".join(ids)) if ids else ""))
+
+
+IDS_SAID = "(finding {})"
 
 
 UNSHOWN = "the runner could not show {mark} fixed: {why}"

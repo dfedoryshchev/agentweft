@@ -438,7 +438,8 @@ def test_no_mark_held_after_a_finding_moves_a_finding_off_not_done(
     run = run_of(place)
     page = ("FIX 1: TASK.md:3 for `--limit` and `--width`" + NL + NL.join(
         mark("a.py:" + str(at(NOW, q)), q) for q in quotes) + NL)
-    _, said, _ = lead_answers(run, monkeypatch, page, found=BOTH)
+    _, said, _ = lead_answers(run, monkeypatch, page,
+                              found=[BOTH[0] + ("5.1",)])
     assert said == "fix"
     passes = [{"gates": [{"gate": "already-broken", "ok": True,
                           "detail": runner_line(h)}]}
@@ -448,9 +449,12 @@ def test_no_mark_held_after_a_finding_moves_a_finding_off_not_done(
                                            run.adjacent.values()]
     assert all(f["defect"].endswith("; the test asserts: assert x")
                for f, _ in fixed)
-    found = [(finding("raw LF in --limit", NOW_LIMIT), ["reviewer"]),
-             (finding("LF in the limit error", NOW_LIMIT), ["reviewer-runs"]),
-             (finding("raw LF", NOW_LIMIT + " and " + NOW_WIDTH), ["worker"])]
+    found = [(dict(finding("raw LF in --limit", NOW_LIMIT), ids=["5.1"]),
+              ["reviewer"]),
+             (dict(finding("LF in the limit error", NOW_LIMIT), ids=["5.1"]),
+              ["reviewer-runs"]),
+             (dict(finding("raw LF", NOW_LIMIT + " and " + NOW_WIDTH),
+                   ids=["5.1"]), ["worker"])]
     got = summary.reconciled(fixed + [(dict(f), list(r)) for f, r in found])
     assert [roles for f, roles in got if f["fixed"]] == [["runner"]] * len(
         fixed)
@@ -483,16 +487,18 @@ def test_the_head_gives_a_finding_its_marks_fate_never_its_fix():
 
     def head(led, *found):
         h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
-             "led": led}
+             "led": led, "ids": ["5.1"]}
         passes = [{"gates": [{"gate": "already-broken", "ok": True,
                               "detail": runner_line(h)}]}]
         return summary.reconciled(summary.already_broken(passes) + [
             (dict(f), ["reviewer-runs"]) for f in found])
 
-    got = head(["a.py:33"], finding("raw LF in --sep", "a.py:30"))
+    got = head(["a.py:33"], dict(finding("raw LF in --sep", "a.py:30"),
+                                 ids=["6.1"]))
     assert [roles for _, roles in got] == [["runner"], ["reviewer-runs"]]
     assert not summary.marked(got[1][0]) and not got[1][0].get("shown")
-    got = head(["a.py:7", "a.py:11"], finding("raw LF", "a.py:7 and a.py:11"))
+    got = head(["a.py:7", "a.py:11"], dict(
+        finding("raw LF", "a.py:7 and a.py:11"), ids=["5.1"]))
     assert got[1][1] == ["reviewer-runs"] and not summary.in_part(got[1][0])
     assert summary.marked(got[1][0]) == (
         "the runner's check shows TASK.md:3 fixed at a.py:30 as the run found"
@@ -657,6 +663,190 @@ def test_an_untested_mark_after_a_finding_is_observed_at_the_end(place):
     assert asking.sibling_unfixed(run) == (None, "")
     assert run.sibling_seen[0] == "seen before"
     assert run.sibling_seen[1].startswith(m + " is taken off")
+
+
+PLACES = [
+    ("a line the change moved", "a.py:" + str(at(NOW, LIMIT)),
+     "a.py:" + str(at(START, LIMIT)), ""),
+    ("a line above the change", "a.py:1", "a.py:1", ""),
+    ("a line the run added", "a.py:" + str(at(NOW, ADDED)), None,
+     asking.ADDED_HERE),
+    ("past the end", "a.py:999", None, asking.PAST_NOW),
+    ("a file the run did not start with", "new.py:1", None,
+     asking.NOT_AT_START),
+    ("a test file", "tests/test_a.py:1", None, asking.NOT_CODE),
+    ("a non-ASCII path", "pkg/" + ACCENT + ":4", "pkg/" + ACCENT + ":2", ""),
+    ("a Windows separator", "pkg\\" + ACCENT + ":4", "pkg/" + ACCENT + ":2",
+     ""),
+    ("a leading ./", "./a.py:1", "a.py:1", ""),
+]
+
+
+@pytest.mark.parametrize("cite, start, why", [p[1:] for p in PLACES],
+                         ids=[p[0] for p in PLACES])
+def test_each_code_line_a_step_found_is_placed_on_the_start_commit(
+        place, cite, start, why):
+    where, _ = place
+    (where / "new.py").write_text("x = 1" + NL, encoding="utf-8")
+    run = run_of(place)
+    [entry] = asking.placed_findings(run, "reviewer.md", Out(found_by(
+        "- a breach, against TASK.md:3, at " + cite + NL + "  fixed: no" + NL
+        + "  test: none" + NL)), 7)
+    assert entry["id"] == "7.1" and entry["spec"] == ["TASK.md:3"]
+    [c] = entry["cites"]
+    assert (c["start"], c["why"]) == (start, why)
+    assert c["as"] == cite.replace("\\", "/").replace("./", "", 1)
+
+
+def test_every_item_is_placed_by_its_number_and_absent_input_places_nothing(
+        place):
+    run = run_of(place)
+    two = found_by(item("a.py:" + str(at(NOW, LIMIT))),
+                   "- no line cited at all" + NL + "  fixed: no" + NL)
+    got = asking.placed_findings(run, "reviewer.md", Out(two), 3)
+    assert [(e["id"], len(e["cites"])) for e in got] == [("3.1", 1),
+                                                         ("3.2", 0)]
+    assert asking.placed_findings(run, "reviewer.md", Out("no block"), 3) == []
+    assert asking.placed_findings(run, "reviewer.md", Out(two), None) == []
+
+
+def test_a_finding_s_id_rides_the_mark_the_lead_held_for_it(place,
+                                                            monkeypatch):
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit`" + NL
+            + mark("a.py:" + str(at(NOW, LIMIT)), LIMIT) + NL)
+    found = [("a finding", [("TASK.md:3", "a.py:" + str(at(NOW, LIMIT)))],
+              "5.2")]
+    _, said, _ = lead_answers(run, monkeypatch, page, found=found)
+    assert said == "fix"
+    [h] = run.adjacent.values()
+    assert h["ids"] == ["5.2"]
+    assert asking.noted(h).endswith(" (finding 5.2)")
+
+
+def test_a_disputed_decision_s_mark_names_no_question_as_a_code_line():
+    assert asking.answered([("dispute", "needs: may mul round?")]) == []
+    assert asking.answered([("TASK.md:3", "a.py:5"), ("TASK.md:3",
+                                                      "a.py:5")]) == ["a.py:5"]
+
+
+def plan_fixed(at_start, test="tests/test_a.py::test_x"):
+    h = {"spec": "TASK.md:3", "at": at_start}
+    return {"gates": [{"gate": "already-broken", "ok": True,
+                       "detail": runner_line(h, test)}]}
+
+
+def placed_finding(cites, placed, unplaced=(), fid="9.1"):
+    return dict(finding("raw LF", cites), ids=[fid], placed=list(placed),
+                unplaced=list(unplaced))
+
+
+JOINS = [
+    ("the planner's mark at start :30, a later cite of present :30 placed at"
+     " :27", placed_finding("a.py:30", [("a.py:30", "a.py:27")]), False, ""),
+    ("the cite placed on the mark's start line", placed_finding(
+        "a.py:33", [("a.py:33", "a.py:30")]), True, ""),
+    ("one cite placed on it, one not placed", placed_finding(
+        "a.py:33 and a.py:40", [("a.py:33", "a.py:30")],
+        [("a.py:40", asking.ADDED_HERE)]), False,
+     "fixed at a.py:33 (a.py:30 as the run found it) (shown by"
+     " tests/test_a.py::test_x) by the runner's check; not shown fixed at"
+     " a.py:40 (not placed: " + asking.ADDED_HERE + ")"),
+    ("no placement on record", finding("raw LF", "a.py:30"), False, ""),
+]
+
+
+@pytest.mark.parametrize("found, absorbed, part", [j[1:] for j in JOINS],
+                         ids=[j[0] for j in JOINS])
+def test_a_finding_meets_a_mark_only_on_the_start_commit_s_numbering(
+        found, absorbed, part):
+    from agentweft.runner import summary
+    got = summary.reconciled(summary.already_broken([plan_fixed("a.py:30")])
+                             + [(dict(found), ["reviewer"])])
+    assert got[0][1] == (["runner", "reviewer"] if absorbed else ["runner"])
+    assert len(got) == (1 if absorbed else 2)
+    if not absorbed:
+        assert summary.in_part(got[1][0]) == part
+
+
+def test_two_findings_one_cite_string_two_tree_states_only_the_placed_leaves():
+    from agentweft.runner import summary
+    one = placed_finding("a.py:30", [("a.py:30", "a.py:30")], fid="4.1")
+    two = dict(placed_finding("a.py:30", [("a.py:30", "a.py:26")], fid="8.1"),
+               defect="LF in the error, against TASK.md:3, at a.py:30")
+    got = summary.reconciled(summary.already_broken([plan_fixed("a.py:30")])
+                             + [(one, ["reviewer"]), (two, ["tester"])])
+    assert [r for _, r in got] == [["runner", "reviewer"], ["tester"]]
+
+
+def test_one_sentence_two_steps_wrote_of_two_tree_states_is_two_defects():
+    from agentweft.runner import handoff, summary
+    said = "raw LF in the error, against TASK.md:3, at a.py:30"
+    blocks = [(role, {"state": handoff.PRESENT, "adjacent": [said]})
+              for role in ("reviewer", "reviewer-runs")]
+
+    def entry(fid, start):
+        return [{"id": fid, "spec": ["TASK.md:3"],
+                 "cites": [{"as": "a.py:30", "start": start, "why": ""}]}]
+
+    found = summary.found_beside(blocks, [entry("4.1", "a.py:26"),
+                                          entry("8.1", "a.py:30")])
+    assert [r for _, r in found] == [["reviewer"], ["reviewer-runs"]]
+    got = summary.reconciled(summary.already_broken([plan_fixed("a.py:30")])
+                             + found)
+    assert [r for _, r in got] == [["runner", "reviewer-runs"], ["reviewer"]]
+    assert got[1][0]["placed"] == [("a.py:30", "a.py:26")]
+    again = summary.found_beside(blocks, [entry("4.1", "a.py:26"),
+                                          entry("8.1", "a.py:26")])
+    assert [r for _, r in again] == [["reviewer", "reviewer-runs"]]
+
+
+def test_a_cite_that_cannot_be_read_keeps_no_path_on_the_step_line(
+        place, monkeypatch):
+    def unreadable(run, rel, n):
+        raise OSError("denied: " + str(place[0] / rel))
+
+    monkeypatch.setattr(asking, "place_cite", unreadable)
+    [found] = asking.placed_findings(run_of(place), "reviewer.md",
+                                     Out(found_by(item("a.py:9"))), 4)
+    assert [c["why"] for c in found["cites"]] == ["could not be read: OSError"]
+
+
+def test_a_decided_finding_prints_as_found_never_numbered_or_asked(
+        place, monkeypatch):
+    import datetime
+
+    from agentweft.orchestrate.decisions import Decision
+    from agentweft.runner import summary, verbs
+    run = run_of(place)
+    lead_answers(run, monkeypatch, "DECIDED 1: leave it" + NL + "why: not this"
+                 " task" + NL)
+    [(decided, why)] = [a[:2] for a in run.ruled]
+    d = Decision(decided, why, datetime.datetime(2026, 12, 4, 12, 0))
+    found_it = {"step": "reviewer-runs.md", "run": "r", "asks": [],
+                "verbs": verbs.parse(found_by(item("a.py:9")))}
+    [(shown, option, _, _, rung, _, at, _, _)] = summary.decided_asks(
+        [d], [found_it], "r")
+    assert at == [] and option == "leave it"
+    assert not shown.startswith("1. ")
+    assert rung == ("reviewer-runs.md found it, then the lead, planner.md,"
+                    " decided it")
+
+
+def test_a_finding_route_mark_is_beside_the_finding_whose_id_it_carries():
+    from agentweft.runner import summary
+    h = {"spec": "TASK.md:3", "at": "a.py:30", "route": asking.FINDING,
+         "led": ["a.py:33"], "ids": ["5.1"]}
+    fixed = summary.already_broken([{"gates": [{
+        "gate": "already-broken", "ok": True, "detail": runner_line(h)}]}])
+    assert fixed[0][0]["ids"] == ["5.1"] and fixed[0][0]["led"] == ["a.py:33"]
+    mine = placed_finding("a.py:33", [("a.py:33", "a.py:30")], fid="5.1")
+    other = dict(placed_finding("a.py:33", [("a.py:33", "a.py:30")],
+                                fid="6.1"), defect="another, at a.py:33")
+    got = summary.reconciled(fixed + [(mine, ["reviewer"]),
+                                      (other, ["tester"])])
+    assert [r for _, r in got] == [["runner"], ["reviewer"], ["tester"]]
+    assert summary.marked(got[1][0]) and not summary.marked(got[2][0])
 
 
 def test_the_test_writer_is_told_a_green_sibling_test_goes_on():

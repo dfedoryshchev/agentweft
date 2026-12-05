@@ -28,7 +28,7 @@ from .asking import (CAP_AGAIN, CAP_THROUGH, RUNNER, asked_file,
                      assumed_answer, cap_given, cap_once, cap_pass,
                      finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
-                     lead_pass, red_first_held,
+                     lead_pass, placed_findings, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
                      test_writer,
                      to_lead, worked_then_asked)
@@ -587,6 +587,7 @@ def go(leg):
             entry.handoff = out.block
             entry.past_end = cited_past_end(run, out) or None
             entry.spec_doubts = spec_doubts(run, step, out) or None
+            entry.found = placed_findings(run, step, out, entry.seq) or None
             entry.struck = struck_of(run, step, out.output) or None
             for s in entry.struck or ():
                 print(names_said(step, s["fact"], s["at"], s["to"]))
@@ -953,7 +954,7 @@ def go(leg):
                             waiting="user", question=proof[1],
                             kind=trace.ASKED, by=SIBLING_CHECK + step)
 
-            found = findings(run, step, out) if honest else []
+            found = findings(run, step, out, entry.seq) if honest else []
             if found:
                 run.lead_held = None
                 built, spent = bool(run.code_by), run.budget.calls

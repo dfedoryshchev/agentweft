@@ -541,12 +541,14 @@ run on the start commit where the breach was. the mark is held whichever line of
 file it names: a fix at the line the breach starts from (one print site for
 several raises) is the lead's to choose. under the runner's `already-broken`
 line, every such mark carries `the lead's fix for what was found at
-<file>:<line>, ...`, the lines the finding cited (`no code line` when it
-cited none). the mark is held at its line as the run found the file and the
-finding cites the file as the step saw it, so the runner pairs neither with
-the other: no mark held after a finding takes a finding off the head's
-`found beside the change, not fixed:`, and a finding a fixed mark was the
-lead's fix for is listed there with `; the runner's check shows <spec line>
+<file>:<line>, ... (finding <id>, ...)`, the lines the finding cited (`no
+code line` when it cited none, as for a doubt that disputes a decision) and
+the ids of the findings it answered (the step line's seq and the item's
+number). the mark is held at its line as the run found the file and the
+finding cites the file as the step saw it, so the head joins them by id,
+never by a cite's text: no mark held after a finding takes a finding off the
+head's `found beside the change, not fixed:`, and a finding a fixed mark was
+the lead's fix for is listed there with `; the runner's check shows <spec line>
 fixed at <file>:<line> as the run found the file (<test>); it does not place
 the lines cited here on that file, so it does not say this is fixed`. each
 held mark sends the run back to

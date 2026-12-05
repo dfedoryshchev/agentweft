@@ -506,8 +506,12 @@ def test_a_question_the_lead_decided_is_not_open_on_a_done_run():
         "planner.md", "worker.md", "f-1", ASKED_ROUND, "keep",
         "TASK.md:3 says so"), at=datetime.datetime(2026, 1, 1))]
     lines = summary.build("f-1", "f", "mul", asked, NO_GIT, ruled, "1 call")
-    assert decision_of(lines).strip() == "- none: nothing waits on you.", \
-        decision_of(lines)
+    said = decision_of(lines).strip().split("\n")
+    assert said[0].startswith("- decided by the lead: "), said
+    assert said[-1] == ("  rung: worker.md asked, then the lead, planner.md,"
+                        " decided it"), said
+    assert not any(l.startswith("  raised by") or l == "  also open:"
+                   for l in said), said
 
 
 def test_a_new_question_on_another_line_stays_open_after_an_answer():

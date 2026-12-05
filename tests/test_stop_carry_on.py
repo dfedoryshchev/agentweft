@@ -180,7 +180,12 @@ def test_a_question_the_lead_decided_is_not_left_open(tmp_path, monkeypatch,
     note = handoff(folder)
     assert "## needs the operator" not in note
     assert any("planner.md decided for worker.md: old" in l for l in note)
-    assert "keep the old name" not in capsys.readouterr().out
+    out = capsys.readouterr().out.split(NL)
+    said = [l.strip() for l in out if "keep the old name" in l]
+    assert said == ["- decided by the lead: keep the old name or the new"
+                    " one?"], said
+    at = [l.strip() for l in out].index(said[0])
+    assert out[at + 1].strip().startswith("its decision: old"), out[at:at + 3]
 
 
 def test_the_asking_pass_is_written_before_the_leads(tmp_path, monkeypatch):

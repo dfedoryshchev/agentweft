@@ -16,7 +16,7 @@ import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
-from agentweft.runner import front, stops, summary
+from agentweft.runner import asking, front, stops, summary
 
 import test_already_broken as ab
 import test_lead as tl
@@ -256,12 +256,14 @@ def test_a_defect_shown_fixed_at_some_of_its_lines_says_which(tmp_path,
     top = head(folder)
     left = top.split("found beside the change, not fixed:" + NL)[1].split(
         NL)[0]
+    unplaced = " (not placed: " + asking.PAST_NOW + ")"
     assert left == ("- " + defect + "; fixed at calc.py:2 (shown by "
                     + ab.SIBLING_ID + ") by the runner's check; not shown"
-                    " fixed at calc.py:9 (planner)")
+                    " fixed at calc.py:9" + unplaced + " (planner)")
     assert ("- planner: " + defect + " - fixed at calc.py:2 (shown by "
             + ab.SIBLING_ID + ") by the runner's check; not shown fixed at"
-            " calc.py:9") in record_section(folder, "found beside the change")
+            " calc.py:9" + unplaced) in record_section(
+                folder, "found beside the change")
 
 
 @pytest.mark.parametrize("defect", [
@@ -304,6 +306,212 @@ def test_a_question_the_runners_end_check_raised_is_the_runners(
     assert ("  raised by the runner's check at the end of the run, after"
             " reviewer-runs.md; cites TASK.md:3") in decision.split(NL)
     assert "raised by reviewer" not in decision
+
+
+def decision_of(folder):
+    return head(folder).split("## the one decision" + NL)[1].split(
+        NL + "## ")[0].split(NL)
+
+
+ASKS_ON_CODE = ("NEEDS: should mul keep a float product as it is? This turns"
+                " on calc.py:2" + NL + "OPTIONS:" + NL
+                + "- keep: return the product as it is" + NL
+                + "- round: round it to an int" + NL)
+QUESTION_TOO = ("HANDOFF" + NL + "QUESTION: Does a float product stay a float"
+                " when mul returns it?" + NL + "RECOMMEND: keep it" + NL
+                + "END HANDOFF" + NL)
+SENT_BACK_ASKS = ("HANDOFF" + NL + "QUESTION: Should mul round 2.5 times 2 to"
+                  " an int?" + NL + "RECOMMEND: no" + NL + "END HANDOFF" + NL)
+
+
+BROKEN = tl.BEFORE + NL + NL + "def mul(a, b):" + NL + "    return a + b" + NL
+
+
+def lead_decides(tmp_path, monkeypatch, worker_says,
+                 worker_writes=(("", ""), ("calc.py", tl.AFTER))):
+    answers = {"planner.md": [tl.PLAN, tl.DECIDED],
+               "tester.md": [tl.TESTER], "worker.md": list(worker_says),
+               "reviewer.md": [tl.OK], "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_mul.py", tl.TEST)],
+              "worker.md": list(worker_writes)}
+    return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, writes)
+
+
+def test_a_question_the_runs_lead_decided_is_printed_decided_with_its_rung(
+        tmp_path, monkeypatch):
+    asked, _, code, folder, _ = lead_decides(
+        tmp_path, monkeypatch, [ASKS_ON_CODE + QUESTION_TOO, tl.WORKER])
+    assert code == stops.EXIT_OK
+    assert asked.count("planner.md") == 2
+    decision = decision_of(folder)
+    assert ("- decided by the lead: should mul keep a float product as it is?"
+            " This turns on calc.py:2") in decision
+    assert ("  rung: worker.md asked, then the lead, planner.md, decided it"
+            in decision)
+    assert any("Does a float product stay a float" in l for l in decision)
+    said = handoff(folder)
+    assert "Does a float product stay a float when mul returns it? - answered" \
+        not in said
+
+
+OTHER_Q = ("HANDOFF" + NL + "QUESTION: Should the error for a bad flag go to"
+           " stderr as one line? It turns on calc.py:1" + NL
+           + "RECOMMEND: yes" + NL + "END HANDOFF" + NL)
+
+
+def test_an_unrelated_question_of_the_asking_pass_stays_open(tmp_path,
+                                                            monkeypatch):
+    asked, _, code, folder, _ = lead_decides(
+        tmp_path, monkeypatch, [ASKS_ON_CODE + OTHER_Q, tl.WORKER])
+    assert code == stops.EXIT_OK
+    decision = decision_of(folder)
+    assert any("bad flag go to stderr" in l for l in decision), decision
+    assert "bad flag go to stderr as one line? It turns on calc.py:1 -" \
+        " answered" not in handoff(folder)
+
+
+@pytest.mark.parametrize("earlier, words", [
+    (SENT_BACK_ASKS, "Should mul round 2.5 times 2 to an int?"),
+    (OTHER_Q, "Should the error for a bad flag go to stderr as one line? It"
+     " turns on calc.py:1")], ids=["a re-ask", "another question"])
+def test_a_sent_back_pass_s_question_is_said_earlier_never_answered(
+        tmp_path, monkeypatch, earlier, words):
+    asked, _, code, folder, _ = lead_decides(
+        tmp_path, monkeypatch, [tl.WORKER + earlier, ASKS_ON_CODE, tl.WORKER],
+        [("calc.py", BROKEN), ("", ""), ("calc.py", tl.AFTER)])
+    assert code == stops.EXIT_OK
+    assert asked.count("worker.md") == 3
+    said = handoff(folder).split(NL)
+    assert words + " - answered" not in NL.join(said)
+    at = said.index(summary.SUPERSEDED)
+    assert "- worker: " + words in said[at + 1:]
+    assert not any(words in l for l in decision_of(folder))
+
+
+def test_a_question_of_a_pass_the_lead_did_not_decide_stays_open(
+        tmp_path, monkeypatch):
+    asked, _, code, folder, _ = lead_decides(
+        tmp_path, monkeypatch,
+        [ASKS_ON_CODE, tl.WORKER + SENT_BACK_ASKS],
+        [("", ""), ("calc.py", tl.AFTER)])
+    assert code == stops.EXIT_OK
+    assert "- Should mul round 2.5 times 2 to an int?" in decision_of(folder)
+
+
+def past_pass(*found):
+    p = a_pass("planner.md")
+    p["facts"] = {"past_end": list(found)}
+    return p
+
+
+CLI_PAST = {"cite": "gradebook/cli.py:143", "lines": 112, "changed": False}
+
+
+@pytest.mark.parametrize("text, marked", [
+    ("in `_stderr` (gradebook/cli.py:163) so", "in `_stderr` (gradebook/cli.py"
+     ":163 (past the file's end: it has 112 lines)) so"),
+    ("already at gradebook/cli.py:143?", "already at gradebook/cli.py:143"
+     " (past the file's end: it has 112 lines)?"),
+    ("lines gradebook/cli.py:100-120 here", "lines gradebook/cli.py:100-120"
+     " (past the file's end: it has 112 lines) here"),
+    ("at gradebook\\cli.py:150", "at gradebook\\cli.py:150 (past the file's"
+     " end: it has 112 lines)"),
+    ("at ./gradebook/cli.py:150", "at ./gradebook/cli.py:150 (past the"
+     " file's end: it has 112 lines)"),
+    ("at gradebook/cli.py:112 and gradebook/cli.py:1-112", None),
+    ("at gradebook/inputs.py:500", None),
+    ("at other/gradebook/cli.py:150", None),
+    ("at gradebook/cli.py:150x", None),
+    ("", None),
+], ids=["in brackets", "before a question mark", "a range", "a Windows"
+        " separator", "a leading ./", "within the file", "a file the check"
+        " never read", "a longer path ending in it", "more of a name",
+        "nothing"])
+def test_a_cite_the_runs_past_end_check_read_past_the_file_is_marked(
+        text, marked):
+    counts = summary.past_counts([past_pass(CLI_PAST)])
+    assert summary.past_marked(text, counts) == (text if marked is None
+                                                 else marked)
+
+
+def test_the_newest_count_of_a_file_is_the_one_read():
+    newer = dict(CLI_PAST, cite="gradebook/cli.py:1-200", lines=150)
+    counts = summary.past_counts([past_pass(CLI_PAST), past_pass(newer),
+                                  past_pass("not a finding")])
+    assert counts == {"gradebook/cli.py": 150}
+    assert summary.past_counts([a_pass("planner.md")]) == {}
+
+
+def test_a_decided_item_s_past_end_cite_is_marked_on_the_head(tmp_path,
+                                                              monkeypatch):
+    from agentweft.orchestrate.decisions import Decision
+    import datetime
+
+    when = datetime.datetime(2026, 11, 30, 12, 13)
+    body = ("asked by planner.md in f-1:" + NL + NL + "NEEDS: may mul stay as"
+            " it is at calc.py:40?" + NL + "\n\ndecided:\n\nDECIDED: keep it"
+            " at calc.py:40" + NL + "why: the spec says so" + NL
+            + "\n\ndecided by planner.md, the flow's lead, before the operator"
+            " was asked")
+    d = Decision("planner.md decided for planner.md: keep it at calc.py:40",
+                 body, when)
+    past = past_pass({"cite": "calc.py:40", "lines": 9, "changed": False})
+    lines = summary.build("f-1", "build-feature", "", [past],
+                          LEFT_AS_FOUND, [d], "")
+    decision = "\n".join(lines).split("## the one decision\n")[1].split(
+        "\n## ")[0]
+    assert ("keep it at calc.py:40 (past the file's end: it has 9 lines)"
+            in decision)
+    assert ("- on record: 2026-11-30 12:13 planner.md decided for planner.md:"
+            " keep it at calc.py:40 (past the file's end: it has 9 lines)"
+            in lines)
+
+
+LEFT_AS_FOUND = {"git": True, "files": [["other.py", 1, 0, ""]], "commits": []}
+
+
+def a_decision(body_run, when_day=30):
+    from agentweft.orchestrate.decisions import Decision
+    import datetime
+
+    body = ("asked by planner.md in " + body_run + ":" + NL + NL + "NEEDS: may"
+            " mul stay as it is at calc.py:40?" + NL + "\n\ndecided:\n\n"
+            "DECIDED: keep it at calc.py:40" + NL + "why: the spec says so" + NL
+            + "\n\ndecided by planner.md, the flow's lead, before the operator"
+            " was asked")
+    return Decision("planner.md decided for planner.md: keep it at calc.py:40",
+                    body, datetime.datetime(2026, 11, when_day, 12, 13))
+
+
+def test_a_count_the_run_s_own_change_made_stale_marks_nothing():
+    past = past_pass({"cite": "calc.py:40", "lines": 9, "changed": False})
+    grown = {"git": True, "files": [["calc.py", 40, 0, ""]], "commits": []}
+    assert summary.past_counts([past], grown) == {}
+    assert summary.past_counts([past], {"git": False}) == {}
+    lines = summary.build("f-1", "build-feature", "", [past], grown,
+                          [a_decision("f-1")], "")
+    assert not any("past the file's end" in l for l in lines)
+
+
+def test_a_ruling_of_another_run_is_never_marked_by_this_run_s_count():
+    past = past_pass({"cite": "calc.py:40", "lines": 9, "changed": False})
+    lines = summary.build("f-1", "build-feature", "", [past], LEFT_AS_FOUND,
+                          [a_decision("f-0", 29)], "")
+    [kept] = [l for l in lines if l.startswith("- on record: ")]
+    assert "past the file's end" not in kept
+
+
+def test_the_also_fixed_lines_are_never_cut_to_fit_the_head():
+    long = ("TASK.md:11 already broken at gradebook/cli.py:73, red on the"
+            " start commit (assertion), green on the code as the run leaves"
+            " it, shown by tests/test_delimiter.py::test_curve_error_is_one"
+            "_line (runner)")
+    fixed = [long + " " + str(n) for n in range(8)]
+    why = [("worker did:", ["word " * 80] * 12), (front.ALSO_FIXED, fixed)]
+    view = front.view(["# f f-1: done", ""], [], why, [], [], spans=set())
+    at = view.index(front.ALSO_FIXED)
+    assert view[at + 1:at + 9] == ["- " + f for f in fixed]
+    assert any(l.endswith("...") for l in view[:at])
 
 
 def test_a_step_raised_question_with_no_recommendation_says_so_as_before():
