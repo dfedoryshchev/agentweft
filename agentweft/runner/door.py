@@ -399,11 +399,25 @@ def held_for(path, run_id):
     return isinstance(data, dict) and data.get("run") == run_id
 
 
+def not_for(path, run_id):
+    """whether the hold at `path` is gone or names a run other than
+    `run_id`; text that cannot be read as a hold is neither."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    run = data.get("run") if isinstance(data, dict) else None
+    return isinstance(run, str) and run != run_id
+
+
 def release(place, run_id):
     path = hold_path(place)
     # read once before the door, so a run that held no place makes no lock
-    # file for it
-    if not held_for(path, run_id):
+    # file for it; a hold read while its pid is written in place reads
+    # half-written and is judged again under the door
+    if not_for(path, run_id):
         return
     with door_held(place) as held:
         if held and held_for(path, run_id):

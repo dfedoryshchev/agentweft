@@ -358,6 +358,43 @@ def test_a_pidless_hold_whose_registered_leg_is_gone_is_taken_over(frozen):
     assert door.hold_of(door.read_hold(place)) == "f-next"
 
 
+@pytest.mark.parametrize("first", ["", "{\"run\": \"f-mi"])
+def test_a_hold_read_mid_write_is_still_let_go(frozen, monkeypatch, first):
+    import pathlib
+
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-mine", os.getpid())
+    path = door.hold_path(place)
+    read = pathlib.Path.read_text
+    reads = []
+
+    def mid_write_once(self, *a, **k):
+        if self == path and not reads:
+            # the pid is being written on the hold in place, under the door
+            reads.append(first)
+            return first
+        return read(self, *a, **k)
+
+    monkeypatch.setattr(pathlib.Path, "read_text", mid_write_once)
+    door.release(place, "f-mine")
+    monkeypatch.setattr(pathlib.Path, "read_text", read)
+    assert reads == [first]
+    assert not path.exists()
+
+
+def test_a_hold_of_another_run_is_not_let_go_and_makes_no_door(frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    door.hold(place, "f-other", os.getpid())
+    path = door.hold_path(place)
+    door.release(place, "f-mine")
+    door.release(a_place(tmp_path, "b"), "f-mine")
+    assert door.hold_of(door.read_hold(place)) == "f-other"
+    assert sorted(p.name for p in path.parent.iterdir()
+                  if p.name.startswith("place-")) == [path.name]
+
+
 def test_a_vanished_stale_hold_is_out_of_the_way(frozen):
     tmp_path, _ = frozen
     place = a_place(tmp_path, "a")
