@@ -50,6 +50,23 @@ def test_the_retro_of_a_shipped_flow_resolves_to_the_frontier_model(
                if sid != "retro.md")
 
 
+def test_a_run_on_the_connector_init_names_asks_the_retro_s_frontier(
+        tmp_path, monkeypatch):
+    operator_file(tmp_path, monkeypatch,
+                  {"select": {"default": "claude-sub"}})
+    table = table_of(shipped("fix-with-test"))
+    assert sorted(table) == ["acceptance.md", "patcher.md", "retro.md",
+                             "worker.md"]
+    assert {r["connector_from"] for r in table.values()} == \
+        {"operator rule (default)"}
+    retro = table["retro.md"]
+    assert (retro["tier"], retro["tier_from"], retro["model"]) == \
+        ("frontier", "shipped default",
+         tiers.load()["connectors"]["claude-sub"]["models"]["frontier"][
+             "model"])
+    assert retro["price"] != "unpriced"
+
+
 def test_a_run_s_tier_for_the_retro_moves_it_and_nothing_else(
         tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"s1": STUB}})
