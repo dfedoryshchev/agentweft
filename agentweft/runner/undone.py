@@ -67,7 +67,13 @@ def written(run, step):
 
 def typed(produced, request):
     """-> [(what, step, why, found)] for each LEFT UNDONE line of the newest
-    answer of every step: `found` is whether its quote is in the request."""
+    answer of every step: `found` is whether its quote is in the request. a
+    line that echoes the taught template, its quote a placeholder
+    (`front.templated`) and its why empty or a placeholder too, says nothing
+    was left; a placeholder quote with a why in words is listed."""
+    from . import front
+
+    taught = front.taught()
     out = []
     for step, said in (produced or {}).items():
         for m in LINE.finditer(said or ""):
@@ -75,6 +81,10 @@ def typed(produced, request):
             if not rest or rest.lower().rstrip(".") in NOTHING:
                 continue
             q = QUOTE.match(rest)
+            if q and front.templated(q.group(1), taught) and (
+                    not q.group(2).strip()
+                    or front.templated(q.group(2), taught)):
+                continue
             what, why = (q.group(1), q.group(2).strip()) if q else (rest, "")
             found = bool(q) and _flat(what) in _flat(request)
             out.append((what, step, why, found))

@@ -194,8 +194,18 @@ def test_with_no_start_snapshot_nothing_is_kept_and_nothing_lost():
     ("LEFT UNDONE: none", []),
     ("LEFT UNDONE:", []),
     ("nothing left", []),
+    ('LEFT UNDONE: "<the report\'s words>" - <why>', []),
+    ('- LEFT UNDONE: "<the words of the request>" - <why it waits>', []),
+    ('LEFT UNDONE: "<caf' + chr(0xE9) + '> and neg(2)" - why',
+     [("<caf" + chr(0xE9) + "> and neg(2)", "patcher.md", "why", False)]),
+    ('LEFT UNDONE: "<the request\'s words>" - the --until flag is not added',
+     [("<the request's words>", "patcher.md", "the --until flag is not added",
+       False)]),
+    ('LEFT UNDONE: "<the report\'s words>"', []),
 ], ids=["quoted, with why", "bulleted", "a quote not in the request",
-        "no quote", "none", "empty", "no line"])
+        "no quote", "none", "empty", "no line", "the template echoed",
+        "a template of placeholders only", "a placeholder beside words",
+        "a placeholder quote with a why in words", "a placeholder quote alone"])
 def test_a_left_undone_line_is_read(said, want):
     assert undone.typed({"patcher.md": said}, REQUEST) == want
 

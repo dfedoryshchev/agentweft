@@ -179,7 +179,10 @@ it), its journal line `ok, done in part`, and its head lists each item first,
 under `## left undone`, before the one decision. a step's own line puts an
 item there: `LEFT UNDONE: "<the request's words>" - <why>`, on the newest
 answer of any step; its quote is looked for in the request, and one not found
-is listed with `(its quote is not in the request)`, never dropped.
+is listed with `(its quote is not in the request)`, never dropped. a line
+that echoes the template, its quote only a placeholder and its why empty or
+a placeholder too, says nothing was left; a placeholder quote with a why in
+words is listed.
 
 a second signal is observed only, so far: with no step saying anything, a
 test a step that writes tests added that the tree no longer holds at the end
