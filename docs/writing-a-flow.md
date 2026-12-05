@@ -971,8 +971,12 @@ names `retro_edits: observe`, its lead's page among them), fix-with-test
 10, ops-check 9, code-review 7, weekly-digest 21, repo-audit 27. a flow of
 your own with a retro does the same: give `max_calls` one more than the
 steps need, two with such a page and `retro_edits` named. a flow that sets no `max_calls`
-(release-notes, summarise-and-check, the template) leaves the setting's cap
-to its steps and gets the retro's call, and the page's, on top of it. its failed attempts are not lost:
+(release-notes, summarise-and-check, the template) leaves the built-in cap
+to its steps and gets the retro's call, and the page's, on top of it; a cap
+the operator sets for it (the `max_calls` setting, or `--max-calls N` for the
+run) keeps no call for the page, which is asked only when that cap still has
+room: under the setting the run gets N + 1 calls, the retro's on top, and
+under the flag N, the retro's among them. its failed attempts are not lost:
 the leg that
 carries the run on hands them to its own retro, with its own. an attempt one
 retro was handed is not handed to the next, and a stop that waited is not a

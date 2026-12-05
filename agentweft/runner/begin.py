@@ -620,6 +620,8 @@ def begin(unrecorded):
     held.update(given)
     for key, value in held.items():
         setattr(run.budget, key, value)
+    if "max_calls" in held and fm.get("max_calls") is None:
+        run.budget.lead_page = False
     run.caps = held
     raised = None
     if found:

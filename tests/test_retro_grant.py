@@ -284,6 +284,40 @@ def test_a_flow_with_its_own_cap_loses_no_step_call_to_the_page(
     assert capped(tmp_path, monkeypatch, 3, tail) == stops.EXIT_OK
 
 
+def test_an_operator_s_cap_flag_on_an_unset_flow_loses_no_step_call(
+        tmp_path, monkeypatch):
+    from test_retro_changes import run_build
+
+    place = a_place(tmp_path / "repo")
+    steps = ("  - role: helper" + NL + "    prompt: tester.md" + NL
+             + "    writes: none" + NL
+             + "  - role: worker" + NL + "    prompt: worker.md" + NL
+             + "    writes: product" + NL
+             + "lead: worker" + NL + "retro: true" + NL)
+    does = {"worker.md": ({"app.py": "x = 2" + NL}, "- app.py: done" + NL)}
+    assert run_build(tmp_path, monkeypatch, place, steps, does, None,
+                     "--skip-tests", "a change", "--max-calls", "3") \
+        == stops.EXIT_OK
+
+
+def test_an_operator_s_cap_setting_on_an_unset_flow_gets_the_retro_s_call_only(
+        tmp_path, monkeypatch):
+    from agentweft.runner import prompts, settings
+    from test_red_order import a_flow
+
+    place = a_place(tmp_path / "repo")
+    a_flow(tmp_path, "build", "  - role: planner" + NL + "    writes: none"
+           + NL + "  - role: worker" + NL + "    writes: product" + NL
+           + "lead: planner" + NL + "retro: true" + NL)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+    monkeypatch.setenv(settings.env_name("max_calls"), "5")
+    built = Run("build", runner.config("build"), {},
+                provider={"provider": "fake"}, workdir=str(place))
+    assert (built.budget.lead_page, built.budget.max_calls,
+            built.budget.kept()) == (False, 6, 1)
+
+
 @pytest.mark.parametrize("tail, page, kept", [
     ("", False, 1), ("retro_edits: observe" + NL, True, 2),
     ("retro_edits: on" + NL, True, 2), ("retro_edits: off" + NL, False, 1)])
