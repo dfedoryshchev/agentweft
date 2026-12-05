@@ -257,6 +257,7 @@ def go(leg):
                               headline=worktrees.headline(made),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
+                              off=getattr(fm, "off", ()),
                               clock={"wall": whole,
                                      "gates": trail.gate_seconds,
                                      "runner": phases},

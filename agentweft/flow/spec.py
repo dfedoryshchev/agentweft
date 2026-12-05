@@ -27,12 +27,13 @@ class Promises(object):
 
 
 class FlowSpec(object):
-    __slots__ = ("name", "steps", "promises", "raw")
+    __slots__ = ("name", "steps", "promises", "raw", "off")
 
-    def __init__(self, raw):
+    def __init__(self, raw, off=()):
         self.raw = raw
         self.name = raw.get("name", "")
         self.steps = raw.get("steps", [])
+        self.off = tuple(off)
         p = raw.get("promises") or {}
         self.promises = Promises(p.get("inputs", ""), p.get("outputs", ""),
                                  p.get("invariants"))
@@ -992,4 +993,14 @@ def load(raw):
     bad = check(raw)
     if bad:
         raise ValueError("flow.yaml: " + "; ".join(bad))
-    return FlowSpec(with_verify(with_investigator(with_reviewers(raw))))
+    whole = with_investigator(with_reviewers(raw))
+    kept = with_verify(whole)
+    return FlowSpec(kept, off=verify_off(whole, kept))
+
+
+def verify_off(whole, kept):
+    """-> the ids of the steps `verify: off` took out of `whole`, in flow
+    order, () when it took none."""
+    left = kept.get("steps") or []
+    return tuple(step_id(s) for s in whole.get("steps") or []
+                 if isinstance(s, dict) and not any(s is k for k in left))

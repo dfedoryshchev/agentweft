@@ -109,6 +109,12 @@ def go(tmp_path, monkeypatch, patcher_writes, patcher_says, verify=None,
     return asked, written, seen
 
 
+def head(tmp_path):
+    return "".join((p / "handoff.md").read_text(encoding="utf-8")
+                   for p in state.RUNS.iterdir()
+                   if (p / "handoff.md").exists()).split(NL)
+
+
 def test_the_default_flow_makes_no_verify_call_and_runs_the_suite(
         tmp_path, monkeypatch):
     asked, written, _ = go(tmp_path, monkeypatch, {"calc.py": FIXED},
@@ -159,6 +165,35 @@ def test_with_the_judge_on_it_asks_only_for_the_smallest_patch(tmp_path,
     assert "before the patch" not in words.lower()
     assert "order" not in words.lower()
     assert "before the patch" not in seen["verify.md"].lower()
+
+
+OFF_LINE = "off by the flow: verify.md (verify: off), so it did not run."
+
+
+def test_the_head_names_the_step_the_flow_turned_off(tmp_path, monkeypatch):
+    go(tmp_path, monkeypatch, {"calc.py": FIXED},
+       "TEST: tests/test_calc.py::test_add" + NL + "fixed")
+    lines = head(tmp_path)
+    assert OFF_LINE in lines, lines[:12]
+    assert lines.index(OFF_LINE) < lines.index("## run"), lines
+
+
+def test_with_the_judge_on_the_head_names_no_step_off(tmp_path, monkeypatch):
+    go(tmp_path, monkeypatch, {"calc.py": FIXED},
+       "TEST: tests/test_calc.py::test_add" + NL + "fixed", verify="judge",
+       verify_says="PASS the patch is the smallest thing that turns it green")
+    assert not [l for l in head(tmp_path) if l.startswith("off by the flow")]
+
+
+def test_the_loaded_flow_carries_the_steps_verify_off_took_out():
+    assert spec.load(flow(verify="off")).off == ("verify.md",)
+    assert spec.load(flow(verify=False)).off == ("verify.md",)
+    assert spec.load(flow(verify="judge")).off == ()
+    assert spec.load(flow()).off == ()
+    two = flow(verify="off")
+    two["steps"] = two["steps"] + [{"role": "verify", "prompt": "verify-2.md"}]
+    assert spec.load(two).off == ("verify.md", "verify-2.md")
+    assert runner.config("fix-with-test").off == ("verify.md",)
 
 
 def test_the_shipped_flow_says_verify_off():

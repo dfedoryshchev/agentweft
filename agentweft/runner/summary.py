@@ -398,6 +398,16 @@ def tooling_line(changes):
             + ": what the gates ran may differ from the tests as written.")
 
 
+def off_line(off):
+    """-> the handoff's line on the steps the flow declares and its
+    `verify: off` took out, so a reader of the passes does not take a
+    missing verify step for one that was skipped or cut; "" for none."""
+    if not off:
+        return ""
+    return ("off by the flow: " + ", ".join(off) + " (verify: off), so "
+            + ("it" if len(off) == 1 else "they") + " did not run.")
+
+
 def tree(place):
     return Tree(place)
 
@@ -2535,7 +2545,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
-          part=(), lost=()):
+          part=(), lost=(), off=()):
     """-> the lines of handoff.md.
 
     `passes` is this run's passes in order and `before` the ones of the run
@@ -2574,6 +2584,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     the head the run did not wait on. `part` is the requested work a run
     that got through left undone (`undone.items`), listed first. `lost` is
     each test the run wrote and lost (`undone.observed`), under not done.
+    `off` is the steps the flow declares and `verify: off` took out
+    (`FlowSpec.off`), a line on the head when there is one.
     """
     every = list(before) + list(passes)
     blocks = [(p["role"], p["block"]) for p in every]
@@ -2633,6 +2645,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append(tests_line(changes))
     if tooling_line(changes):
         out.append(tooling_line(changes))
+    if off_line(off):
+        out.append(off_line(off))
     if headline:
         out.append(headline)
     creep = APART_SAID.search(spend or "")

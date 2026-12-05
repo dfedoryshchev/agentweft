@@ -861,7 +861,10 @@ it answers, in order:
   in `guardrails/snapshot.py` `RUNNER_CONFIG`): such a file
   can change what every gate ran with no test or product line changing, so
   it is said on the head whatever the gates said; a place that is not a git
-  checkout records no changed file, so it gets no such line. the red-first proof counts the
+  checkout records no changed file, so it gets no such line. a step the flow
+  declares and its `verify: off` takes out is named on its own line (`off by
+  the flow: verify.md (verify: off), so it did not run.`), so a missing
+  verify step does not read as one skipped or cut. the red-first proof counts the
   tests the replay ran apart, read from the run's red proof: `shown on
   worker.md: 27 written first and red; 10 added after green (coverage); 1
   added after green that passes without the fix (a pin); 1 added on review,
