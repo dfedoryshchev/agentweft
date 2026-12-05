@@ -448,7 +448,11 @@ runner runs each named test alone in a checkout of the start commit, with
 the run's test changes laid in. each mark is proved by the first named test
 that does all of the below for its code line; a mark none of them proves
 parks alone, with why each test does not, and the marks proved beside it
-keep their test. a test must be one this run added, and
+keep their test. the marks are read at the first step whose red-test gate
+passes, whichever step that is: in a flow with a lead, keep the step that
+names `SIBLING TEST:` its only red-test step, or a red-test step before it
+that names none takes the waiting marks off as not shown broken. a test
+must be one this run added, and
 red there on an assertion or on an error raised in a product file the run
 started with, and that run must execute the named code line (any line of
 the statement holding it), seen by a line probe python loads at its start
