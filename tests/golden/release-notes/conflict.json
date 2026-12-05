@@ -204,7 +204,7 @@
     "selection (runs/release-notes-<run>/selection.json):",
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "started worker.md",
     "worker.md found the request contradicts the spec",
     "stopped at worker.md on a spec conflict",

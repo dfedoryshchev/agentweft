@@ -286,7 +286,7 @@
     "selection (runs/summarise-and-check-<run>/selection.json):",
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "started worker.md",
     "refused at reviewer.md: CLAUDE.md changed in <tmp>/place since the run started, and reviewer.md would start its model there and read it",
     "retro not run: CLAUDE.md changed in <tmp>/place since the run started, and retro.md would start its model there and read it",

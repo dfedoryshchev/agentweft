@@ -151,6 +151,7 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
+    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: planner.md -> worker.md",
     "- steps: worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s",
     "- spend: 6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
@@ -700,7 +701,7 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": null,
+      "model": "claude-fable-5-1",
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -733,7 +734,9 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50"
+          "50",
+          "--model",
+          "claude-fable-5-1"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -771,13 +774,20 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
-      "tier": null,
+      "tier": "frontier",
       "where_from": {
         "connector": "built-in default",
-        "tier": null,
-        "model": null,
+        "tier": "shipped default",
+        "model": "shipped map",
         "effort": null
       },
+      "served": [
+        {
+          "asked": "claude-fable-5-1",
+          "answered_by": "model-in-replay",
+          "kind": "route"
+        }
+      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -802,7 +812,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "RISKY: the steps take ~4 calls, the call cap leaves 1 (budget-plan.md)",
       "started planner.md",
       "no risk map: no server in a replay",
@@ -846,7 +856,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "preflight: no ranking to check against, worker.md not checked",
       "started worker.md",
       "started merge.md",
@@ -858,6 +868,7 @@
       "app.py parses argv and calls run().",
       "config.py loads settings.yml and has no defaults, which is the risk.",
       "started retro.md",
+      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/repo-audit-<run>/retro.md",
       "# repo-audit repo-audit-<run>: done",
       "repo-audit picked up 2 earlier passes and ran worker.md -> merge.md -> reviewer.md in <secs>s.",

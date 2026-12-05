@@ -173,7 +173,7 @@
     "selection (runs/release-notes-<run>/selection.json):",
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "started worker.md",
     "step worker.md failed (fatal): the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
     "stopped at worker.md: the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",

@@ -85,6 +85,7 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
+    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- steps: worker.md <secs>s -> patcher.md <secs>s",
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
@@ -528,7 +529,7 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": null,
+      "model": "claude-fable-5-1",
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -561,7 +562,9 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50"
+          "50",
+          "--model",
+          "claude-fable-5-1"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -599,13 +602,20 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
-      "tier": null,
+      "tier": "frontier",
       "where_from": {
         "connector": "built-in default",
-        "tier": null,
-        "model": null,
+        "tier": "shipped default",
+        "model": "shipped map",
         "effort": null
       },
+      "served": [
+        {
+          "asked": "claude-fable-5-1",
+          "answered_by": "model-in-replay",
+          "kind": "route"
+        }
+      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -627,7 +637,7 @@
     "selection (runs/fix-with-test-<run>/selection.json):",
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "  PASS red-test - red, exit 1",
@@ -643,6 +653,7 @@
     "+    return total",
     "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
     "started retro.md",
+    "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "retro: <tmp>/runs/fix-with-test-<run>/retro.md",
     "# fix-with-test fix-with-test-<run>: done - patcher.md: add returns a + b; it subtracted",
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",

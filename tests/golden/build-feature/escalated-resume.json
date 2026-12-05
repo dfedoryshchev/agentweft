@@ -200,6 +200,7 @@
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
+    "- retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
     "- picked up: planner.md -> tester.md -> worker.md -> planner.md",
     "- steps: worker.md <secs>s -> reviewer.md <secs>s -> reviewer-runs.md <secs>s",
     "- spend: 8 calls, 960 tokens counted (input 800, output 160), unpriced: model-in-replay x8, reported $0.0800 (claude-sub:login x8), the retro's call included",
@@ -329,7 +330,7 @@
       "budget": {
         "spent": 1,
         "planned": 1,
-        "buffer": 8,
+        "buffer": 9,
         "risk": "ok"
       },
       "session": "planner-1",
@@ -450,7 +451,7 @@
       "budget": {
         "spent": 1,
         "planned": 1,
-        "buffer": 8,
+        "buffer": 9,
         "risk": "ok"
       },
       "session": "tester-1",
@@ -577,7 +578,7 @@
       "budget": {
         "spent": 1,
         "planned": 1,
-        "buffer": 7,
+        "buffer": 8,
         "risk": "ok"
       },
       "session": "worker-1",
@@ -699,7 +700,7 @@
       "budget": {
         "spent": 2,
         "planned": 1,
-        "buffer": 7,
+        "buffer": 8,
         "risk": "over by 1, drawn from the buffer"
       },
       "session": "planner-2",
@@ -1235,7 +1236,7 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": null,
+      "model": "claude-fable-5-1",
       "model_reported": "model-in-replay",
       "model_choice": null,
       "effort": {
@@ -1268,7 +1269,9 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50"
+          "50",
+          "--model",
+          "claude-fable-5-1"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -1306,13 +1309,20 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
-      "tier": null,
+      "tier": "frontier",
       "where_from": {
         "connector": "built-in default",
-        "tier": null,
-        "model": null,
+        "tier": "shipped default",
+        "model": "shipped map",
         "effort": null
       },
+      "served": [
+        {
+          "asked": "claude-fable-5-1",
+          "answered_by": "model-in-replay",
+          "kind": "route"
+        }
+      ],
       "facts": {
         "written": [],
         "counted": [],
@@ -1338,7 +1348,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
@@ -1409,7 +1419,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
@@ -1426,6 +1436,7 @@
       "- calc.py: mul(a, b) added",
       "  PASS acceptance - did not run: the run kept no start commit to run the checks on",
       "started retro.md",
+      "retro.md was answered by model-in-replay, not claude-fable-5-1: nothing records the provider switching, so the route swapped the model; its output is that model's",
       "retro: <tmp>/runs/build-feature-<run>/retro.md",
       "# build-feature build-feature-<run>: done",
       "build-feature picked up 4 earlier passes and ran worker.md -> reviewer.md -> reviewer-runs.md in <secs>s on: calc gets mul(a, b), which multiplies.",

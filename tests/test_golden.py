@@ -813,9 +813,14 @@ def stops_of(flow):
     first = CASES[(flow, "pass")]["answers"]
     opening = next(iter(first.values()))
     resumes = spec.get("journal", True)
-    # the steps leave the retro its call, so a cap that is just enough for
-    # them carries on to the end with one more
-    calls = str(calls_in(first) + (1 if spec.get("retro") is True else 0))
+    # the steps leave the retro its call, and the lead's page on its edits
+    # one more where the flow keeps it, so a cap that is just enough for
+    # them carries on to the end with those
+    head = spec.get("lead") if spec.get("lead") not in (None, "none") \
+        else None
+    paged = retro.pages(spec, head) and spec.get(retro.EDITS) is not None
+    calls = str(calls_in(first) + (1 if spec.get("retro") is True else 0)
+                + (1 if paged else 0))
     goes = settings.get("retries", flow=spec)
     out = {
         "no-answer": ending(flow, [stops.NO_ANSWER], [say("")] * goes),

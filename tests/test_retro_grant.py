@@ -350,6 +350,15 @@ def test_a_cap_of_two_keeps_the_retro_its_call_when_the_page_does_not_fit():
     assert b.kept() == 0
 
 
+def test_the_fence_s_shape_list_holds_every_line_the_grant_stands_on():
+    import re
+
+    from test_retro_fence_shapes import HOOK_LINES, NAMES
+
+    numbers = set(int(re.match(r"^[a-g](\d+) ", n).group(1)) for n in NAMES)
+    assert numbers | set(HOOK_LINES) == set(range(1, 55))
+
+
 def test_the_docs_name_the_shipped_caps_with_the_page_call():
     text = " ".join(open("docs/writing-a-flow.md", encoding="utf-8").read()
                     .split())
