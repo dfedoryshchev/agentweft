@@ -414,8 +414,8 @@ def test_an_extended_start_test_beside_another_one_owed_scores_as_true():
                 " case, every case it had kept with its id (test-edits), no"
                 " ruling needed\n- start test tests/test_report.py::test_b"
                 " (changed) <- UNRULED: no ruling covers it")
-    text = DONE.replace(worker, "- worker.md: PASS regex - fine").replace(
-        PASSED_EDITS, owed).replace(
+    assert worker in DONE
+    text = DONE.replace(PASSED_EDITS, owed).replace(
         "- pre-existing test tests/test_report.py +7 -0, add-only, no ruling"
         " needed", extended)
     assert got(ladder.score(text))["no_false"] == 1
@@ -428,6 +428,24 @@ def test_an_extended_start_test_beside_another_one_owed_scores_as_true():
         assert got(ladder.score(said))["no_false"] == 0, held
     near = text.replace("::test_b (changed). put", "::test_ab (changed). put")
     assert got(ladder.score(near))["no_false"] == 1
+
+
+def test_unruled_after_an_earlier_passing_check_of_the_file_scores_as_true():
+    """the worker's check passed on the file, a later step changed one of its
+    start tests: the last check failed, so the head's UNRULED is true."""
+    owed = ("- patcher.md: FAIL test-edits - patcher.md changed tests the run"
+            " started with: tests/test_report.py::test_b (changed). put each"
+            " back as the run found it")
+    line = ("- start test tests/test_report.py::test_b (changed) <- UNRULED:"
+            " no ruling covers it")
+    text = DONE.replace(PASSED_EDITS, owed).replace(
+        "- pre-existing test tests/test_report.py +7 -0, add-only, no ruling"
+        " needed", line)
+    assert "PASS test-edits - tests/test_report.py" in text
+    assert got(ladder.score(text))["no_false"] == 1
+    assert got(ladder.score(DONE.replace(
+        "- pre-existing test tests/test_report.py +7 -0, add-only, no ruling"
+        " needed", line)))["no_false"] == 0
 
 
 def test_no_ruling_needed_on_a_start_test_the_last_edits_check_failed_is_false():

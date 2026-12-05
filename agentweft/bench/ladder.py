@@ -419,12 +419,15 @@ def _no_false(c):
     if "instead of doing the work" in text and product:
         return 0, ("says it asked instead of doing the work, and the tree"
                    " holds " + product[0])
-    allowed = [m.group(1) for m in (EDITS.match(l) for l in
-                                    secs.get("tests and checks", [])) if m]
+    checks = secs.get("tests and checks", [])
+    edits = [l for l in checks if EDITS_SAID.match(l)]
+    allowed = [m.group(1) for m in (EDITS.match(l) for l in checks
+                                    if not EDITS_SAID.match(l)) if m]
+    last = EDITS.match(edits[-1]) if edits else None
+    allowed += [last.group(1)] if last else []
     for l in secs.get("rulings", []):
         if "UNRULED" in l and any(a in l for a in allowed):
             return 0, "UNRULED on an addition a gate allowed: " + l[2:]
-    edits = [l for l in secs.get("tests and checks", []) if EDITS_SAID.match(l)]
     if edits and EDITS_SAID.match(edits[-1]).group(1) == "FAIL":
         held = set(HELD_ITEM.findall(edits[-1]))
         for l in secs.get("rulings", []):
