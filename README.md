@@ -128,8 +128,8 @@ flow uses it. a flow with nothing to add to a role does not need a file for it.
   with checked evidence. on a finished run of a flow that writes tests or
   code it may also edit the docs, tests and process notes the run left stale:
   each edit names its why and its evidence, is held to a fence by its bytes,
-  goes to the lead for a confirm or reject, and is one commit or one patch to
-  undo. `retro_edits: observe`, the default, puts every edit back and keeps
+  goes to the lead for a confirm or reject where the flow has one (else it
+  is said as not reviewed by one), and is one commit or one patch to undo. `retro_edits: observe`, the default, puts every edit back and keeps
   it as a proposal; `on` keeps what passed (`docs/guardrails.md`).
 
 ## a repo you did not write

@@ -735,8 +735,11 @@ value is refused before anything is asked, and the refusal lists the roles
 there are. a role run at two steps gets the model at both, and a fanned-out
 role at every task. `retro` is a role of every flow that runs the retro
 (`--tier-for retro=strong`; `--effort-for retro=high` is the effort its call
-is asked, as the table prints it); with no flag it asks the shipped table's default,
-`frontier` (`flows.md`, "tier").
+is asked, as the table prints it). with no flag, a flow the shipped table
+names (the shipped flows that run a retro, read by the flow's name) asks its
+default, `frontier`, where the retro runs on a connector; any other flow, or
+a retro on no connector, asks nothing and takes the provider's own model
+(`flows.md`, "tier").
 
 which one wins, highest first: the run's flags, the step's own `tier:`, the
 flow's `tiers:`, then whatever the provider would have used anyway. a tier from
