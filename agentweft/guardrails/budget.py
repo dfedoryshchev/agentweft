@@ -99,6 +99,8 @@ class Budget(object):
         # the run may end on a retro (`retro: true` or `conditional`), which
         # the steps leave a call for
         self.retro = False
+        # the flow's lead reads the retro's edits on one page after it
+        self.lead_page = False
         self.lock = threading.Lock()
 
     def charge(self, prompt, answer, provider="cli", error=None, model=None):
@@ -345,9 +347,10 @@ class Budget(object):
 
     def kept(self):
         """-> the calls the steps leave for the retro: one when the run may
-        end on a retro and its call cap has room for a step beside it, else
-        0."""
-        return 1 if self.retro and self.max_calls > 1 else 0
+        end on a retro and its call cap has room for a step beside it, two
+        when the lead also reads the retro's edits on its page, else 0."""
+        keep = 2 if self.lead_page else 1
+        return keep if self.retro and self.max_calls > keep else 0
 
     def ahead(self, charge=1, near=NEAR, retro=False):
         """-> (REACHED or REACHING, why) when the next step should wait for

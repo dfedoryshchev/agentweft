@@ -878,6 +878,21 @@ the path is read as a scope is (`\` as `/`, no leading `./`). a kept edit's
 line in retro.md carries its why and gap, and its entry in `edits` its why
 (`because`) and gap.
 
+in a flow with a lead, the lead reads every edit the gates kept on one
+page, each by its number with its why, gap, evidence and diff hunk (cut past
+40 lines, and said), and answers each with one line: `EDIT <n>: confirm`
+keeps it; `EDIT <n>: reject - <why>` puts it back from the bytes the fence
+kept, before any commit, with no ticket; `EDIT <n>: reject - later` puts it
+back as the nice-to-do it would have been; `EDIT <n>: push back - <what is
+wrong>` puts it back, the lead's words its ticket. a line that opens any
+other way, a reject or push back with no words, and a number answered twice
+decide nothing: the edit stays, `lead: not decided by the lead`. what the
+lead decided is one entry in decisions.md as the lead's. the page is one
+call of the call cap the run keeps for it, beside the retro's; a lead that
+cannot be paid for or whose go fails leaves every edit undecided and says
+why on the head of the edits. in a flow with no lead the edits are said as
+`not reviewed by a lead: the flow has none`. the lead never edits.
+
 only a run whose outcome is `done` keeps an edit: on any other, every
 change is put back, since a later leg rewrites what a doc or test would
 describe. what is kept is presented by the run's commit mode. under

@@ -503,6 +503,82 @@ def fixed_pick(head, first, second):
     return pick
 
 
+CONFIRMED, REJECTED, LATER_EDIT, PUSHED = (
+    "confirmed", "rejected", "rejected, later", "pushed back")
+UNDECIDED, NO_LEAD = "not decided by the lead", "none"
+REJECTED_BY = "rejected by the lead: "
+LATER_BY = "rejected by the lead for later: "
+PUSHED_BY = "pushed back by the lead: "
+EDIT_LINE = re.compile(r"^[\s*_`-]*EDIT\s+(\d+)[\s*_`]*:\s*"
+                       r"(confirm|reject|push\s+back)(.*?)[\s*_`.]*$", re.I)
+REASON = re.compile(r"^\s+-\s+(\S.*)$")
+LATER_WORD = re.compile(r"^later(?:$|[\s:;,.-]+(.*)$)", re.I)
+HUNK_LINES = 40
+
+
+def edits_page(entries, hunks):
+    """-> the end of the lead's prompt for the retro's kept edits: each by
+    its number with its why, gap, evidence and diff hunk (cut past
+    HUNK_LINES, and said), then the four answers."""
+    out = ["", "", "RETRO EDITS FOR THE LEAD. the retro of this run edited"
+           " the files below, and the runner's gates kept each. read each,"
+           " then answer each by its number, one line each:",
+           "- `EDIT <n>: confirm` keeps it",
+           "- `EDIT <n>: reject - <why>` puts it back",
+           "- `EDIT <n>: reject - later` puts it back, a ticket for a later"
+           " run on the file",
+           "- `EDIT <n>: push back - <what is wrong>` puts it back, your words"
+           " a ticket on the file",
+           "a line that opens any other way decides nothing, and the edit"
+           " stays for the operator. do not change any file yourself.", ""]
+    for n, e in enumerate(entries, 1):
+        lines = hunks.get(e["path"]) or "(not text)\n"
+        cut = lines.splitlines(True)
+        if len(cut) > HUNK_LINES:
+            lines = "".join(cut[:HUNK_LINES]) + "(cut: " + str(
+                len(cut) - HUNK_LINES) + " more lines)\n"
+        out += ["EDIT " + str(n) + ": " + e["path"] + " (a " + e["class"]
+                + ")", "why: " + (e.get("because") or "not said"),
+                "gap: " + (e.get("gap") or "not said"),
+                "evidence: " + (e.get("evidence") or "not said"),
+                "```diff", lines.rstrip("\n"), "```", ""]
+    return "\n".join(out)
+
+
+def edits_read(output, count):
+    """-> {number: (verdict, the lead's words)} of each `EDIT <n>:` line of
+    a lead's answer outside fences and quotes, numbers 1 to `count` only; a
+    reject or push back with no words, and every answer to a number
+    answered twice, decide nothing."""
+    out, twice = {}, set()
+    for _, line in verbs.visible(output or ""):
+        m = EDIT_LINE.match(line.rstrip())
+        if not m:
+            continue
+        n, verb, rest = int(m.group(1)), " ".join(
+            m.group(2).lower().split()), m.group(3)
+        if not 1 <= n <= count or n in twice:
+            continue
+        if n in out:
+            twice.add(n)
+            del out[n]
+            continue
+        said = REASON.match(rest)
+        if verb == "confirm":
+            if rest.strip() and not said:
+                continue
+            out[n] = (CONFIRMED, "")
+        elif said is None:
+            continue
+        elif verb == "push back":
+            out[n] = (PUSHED, said.group(1).strip())
+        else:
+            later = LATER_WORD.match(said.group(1).strip())
+            out[n] = (LATER_EDIT, (later.group(1) or "").strip()) if later \
+                else (REJECTED, said.group(1).strip())
+    return out
+
+
 def passed(question, why):
     """-> the question as the operator gets it once the lead did not decide
     it."""

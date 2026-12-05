@@ -29,7 +29,8 @@ import types
 from pathlib import Path
 
 from agentweft.flow.spec import CONDITIONAL, parks_on_fallback, step_id
-from agentweft.guardrails import factsguard, police, retroedits, retrofence
+from agentweft.guardrails import (factsguard, police, retroedits, retrofence,
+                                  rulings)
 from agentweft.guardrails.budget import REACHED
 from agentweft.orchestrate import decisions, facts
 from agentweft.providers import connectors
@@ -757,6 +758,15 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             retrofence.close_journal(opened)
         if gate is not None and hasattr(trail, "gate_seconds"):
             trail.gate_seconds += gate.seconds
+    paged = None
+    if fenced.kept() and not why and not held_back:
+        try:
+            paged = reviewed(run, folder, fenced, before, run_id)
+        except Exception as e:
+            for item in fenced.kept():
+                item["lead"] = lead.UNDECIDED
+            retrofence.said_too(fenced, PAGE_UNREAD + type(e).__name__
+                                + ": " + str(e))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
@@ -771,6 +781,8 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         done.pins = pinned.id if pinned is not None else ""
     led, passes, settled = escalated(run, folder, store, done, run_id) \
         if not why and not held_back else ([], [], [])
+    if paged is not None:
+        passes.insert(0, paged)
     run.ticketed = [s for id in done.tickets
                     for s in getattr(store.held(id), "scopes", None) or []]
     files = upkeep.files_changed(done, store.touched[touched:], store.root)
@@ -1011,18 +1023,88 @@ def message(done, fenced=None):
     return "retro: kept " + said + " current"
 
 
+NOT_REVIEWED = "not reviewed by a lead: the flow has none"
+PAGE_UNREAD = "the lead did not read the edits: "
+
+
+def reviewed(run, folder, fenced, before, run_id):
+    """the flow's lead reads every edit the fence kept on one page and
+    answers each: confirmed stays; rejected, rejected for later and pushed
+    back are put back from the bytes the fence kept, before any commit; an
+    edit it did not answer stays, not decided by it. a flow with no lead
+    leaves each not reviewed. the decisions go in decisions.md as the
+    lead's. -> (the lead's Handoff, the decisions) for its step line, or
+    None when no lead went."""
+    kept = fenced.kept()
+    head = getattr(run, "lead", None)
+    if head is None:
+        for e in kept:
+            e["lead"] = lead.NO_LEAD
+        return None
+    unread = "" if before is not None else \
+        "the fence holds no first read to put an edit back to"
+    waits = run.budget.ahead(1, retro=True) if not unread else None
+    if waits:
+        unread = waits[1]
+    out = None
+    if not unread:
+        hunks = dict((e["path"], "".join(retrofence.hunks(
+            e["path"], fenced.was.get(e["path"]), fenced.has.get(e["path"]))
+            or [])) for e in kept)
+        page = lead.edits_page(kept, hunks)
+        try:
+            out, held = asking.lead_go(run, head, {}, page, folder)
+        except (Exception, KeyboardInterrupt) as e:
+            out, held = None, type(e).__name__ + ": " + str(e)
+        unread = held
+    if unread:
+        for e in kept:
+            e["lead"] = lead.UNDECIDED
+        retrofence.said_too(fenced, PAGE_UNREAD + unread)
+        return (out, None) if out is not None else None
+    verdicts = lead.edits_read(out.output, len(kept))
+    said = []
+    for n, e in enumerate(kept, 1):
+        verdict, words = verdicts.get(n, (lead.UNDECIDED, ""))
+        e["lead"] = verdict
+        if verdict == lead.UNDECIDED:
+            continue
+        said.append("EDIT " + str(n) + " " + e["path"] + ": " + verdict
+                    + (" - " + words if words else ""))
+        if verdict == lead.REJECTED:
+            retrofence.restore(fenced, before, e, lead.REJECTED_BY + words)
+        elif verdict == lead.LATER_EDIT:
+            retrofence.restore(fenced, before, e, lead.LATER_BY + (
+                words or "no reason given"))
+        elif verdict == lead.PUSHED:
+            e["pushed"] = words
+            retrofence.restore(fenced, before, e, lead.PUSHED_BY + words)
+    if said:
+        run.rule(*lead.recorded(
+            head, STEP, "the retro of run " + run_id, "the retro's kept"
+            " edits, " + ", ".join(e["path"] for e in kept),
+            "; ".join(said), "read on one page after the run"),
+            by=rulings.LEAD)
+    return out, "; ".join(said) or None
+
+
 def handed_edits(fenced, went, sha, patch, run_id):
     """-> the handoff's lines for the retro's edits: each kept one with its
-    why and gap, process notes first, the line that undoes them, then each
-    put back or left with its reason and where it went."""
+    why, gap and the lead's verdict, process notes first, the line that
+    undoes them, then each put back or left with its reason and where it
+    went."""
     out = []
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != retrofence.NOTE,
                                                 e["path"]))
+    if any(e.get("lead") == lead.NO_LEAD for e in kept):
+        out.append("- " + NOT_REVIEWED)
     for e in kept:
         out.append("- " + e["path"] + " (+" + str(e["added"]) + " -"
                    + str(e["removed"]) + "): "
                    + (e.get("because") or "no why given") + "; gap: "
-                   + (e.get("gap") or retrofence.NO_GAP))
+                   + (e.get("gap") or retrofence.NO_GAP)
+                   + ("; lead: " + e["lead"] if e.get("lead")
+                      and e["lead"] != lead.NO_LEAD else ""))
     if kept and sha:
         out.append("- undo: git revert " + sha[:12])
     elif kept and patch is not None:
@@ -1071,11 +1153,14 @@ def fall_back(store, record, fenced, done, run_id):
                 retrofence.SECRET) or e["why"] in (retrofence.UNDONE,
                                                    retrofence.NOT_JOURNALED):
             continue
+        if e.get("lead") == lead.REJECTED:
+            out[path] = "rejected by the lead, no ticket"
+            continue
         if path in filed:
             out[path] = "the FACTS block's ticket carries it"
             continue
-        fields = retrofence.ticket_fields(fenced, path, e.get("because")
-                                          or e["why"])
+        fields = retrofence.ticket_fields(fenced, path, e.get("pushed")
+                                          or e.get("because") or e["why"])
         before = list(done.tickets)
         done.present = True
         upkeep.edit(store, record, path, fields, done,

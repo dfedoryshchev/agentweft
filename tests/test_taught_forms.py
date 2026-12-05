@@ -327,6 +327,31 @@ def test_a_lead_answer_to_a_question_is_read(said, want):
     assert lead.read(said) == want
 
 
+def test_every_answer_the_retro_edits_page_teaches_is_read_as_taught():
+    """each form read as the page prints it, list marker and backticks
+    on, and with the decoration a lead adds when it mirrors the page."""
+    page = lead.edits_page([{"path": "README.md", "class": "doc"}], {})
+    taught = [line.split("`")[1] for line in page.split(NL)
+              if line.startswith("- `EDIT <n>:")]
+    filled = dict((form, form.replace("<n>", "1").replace(
+        "<why>", "it names the old flag on purpose").replace(
+        "<what is wrong>", "name both spellings")) for form in taught)
+    want = {"EDIT <n>: confirm": (lead.CONFIRMED, ""),
+            "EDIT <n>: reject - <why>": (
+                lead.REJECTED, "it names the old flag on purpose"),
+            "EDIT <n>: reject - later": (lead.LATER_EDIT, ""),
+            "EDIT <n>: push back - <what is wrong>": (
+                lead.PUSHED, "name both spellings")}
+    assert sorted(taught) == sorted(want)
+    for form, line in filled.items():
+        assert lead.edits_read(line + NL, 1) == {1: want[form]}, form
+        for shape in ("- `" + line + "`", "`" + line + "`",
+                      "**" + line + "**", "  " + line, line + ".",
+                      line.replace("EDIT", "Edit").replace(
+                          "confirm", "Confirm")):
+            assert lead.edits_read(shape + NL, 1) == {1: want[form]}, shape
+
+
 def test_numbered_lead_answers_are_read():
     decided, escalated, whole = lead.each(
         "DECIDED 1: keep" + NL + "why: TASK.md:4" + NL + "DECIDED 2: drop"

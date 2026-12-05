@@ -539,7 +539,7 @@ class Fenced(object):
                                             "removed", "gate"))
             if e["why"]:
                 line["why"] = e["why"]
-            for key in ("would", "because", "gap", "saved"):
+            for key in ("would", "because", "gap", "saved", "lead"):
                 if e.get(key):
                     line[key] = e[key]
             out.append(line)
@@ -651,7 +651,7 @@ def entries_of(fenced):
                 "removed": e["removed"], "gate": e["gate"]}
         for key, field in (("because", "why"), ("gap", "gap"),
                            ("evidence", "evidence"), ("would", "would"),
-                           ("saved", "saved")):
+                           ("saved", "saved"), ("lead", "lead")):
             if e.get(key):
                 item[field] = e[key]
         if e["gate"] != KEPT:
