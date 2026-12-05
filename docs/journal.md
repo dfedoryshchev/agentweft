@@ -620,6 +620,13 @@ and `continued`
   is `runs/<run-id>/retro.md`; the facts the runner wrote for it are its
   `facts.written`, the nice-to-do tickets among them `facts.tickets`, with
   `facts.commit` the sha when the store files went into a `retro:` commit.
+  each path the retro changed in the tree is an entry of `facts.edits`
+  (`path`, `class`, `added`, `removed`, `gate` kept or put back, `why` when
+  put back; `because`, `gap`, `would`, `saved` and `lead` when they apply),
+  read with `retro.patch` and `retro-edits.json` in the run folder
+  (`guardrails.md`, "what the retro changes in the tree"); the lead's page
+  on those edits is one more line after the retro's, as its go at a ticket
+  is, and its verdicts are one entry in decisions.md.
   a critical ticket the retro wrote is `facts.escalated` (its id and what
   the lead decided, null when it did not), and the lead's go at it is one
   more line after the retro's, `outcome` `decided`, `escalated` or

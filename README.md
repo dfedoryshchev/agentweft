@@ -123,6 +123,14 @@ flow uses it. a flow with nothing to add to a role does not need a file for it.
   with an estimate in it says so. a dated price table you can edit turns the
   tokens into money, printed beside what the provider said it cost; a model
   the table does not list says it has no price instead of costing nothing.
+- **the run looks back at itself, and its docs may follow.** a retro reads
+  the record after the handoff and keeps why each change was made as facts
+  with checked evidence. on a finished run of a flow that writes tests or
+  code it may also edit the docs, tests and process notes the run left stale:
+  each edit names its why and its evidence, is held to a fence by its bytes,
+  goes to the lead for a confirm or reject, and is one commit or one patch to
+  undo. `retro_edits: observe`, the default, puts every edit back and keeps
+  it as a proposal; `on` keeps what passed (`docs/guardrails.md`).
 
 ## a repo you did not write
 
