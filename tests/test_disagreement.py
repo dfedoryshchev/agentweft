@@ -11,23 +11,17 @@ kept apart under the names that tell them apart, a judge that names the ROLE is
 handed both of them, and the judgement takes the side of the one that did NOT
 run last, on a rule it names from the table.
 """
-import pathlib
 import sys
 
 sys.path.insert(0, ".")
 from agentweft.flow.spec import step_id
-from agentweft.orchestrate import synthesise, workflow
+from agentweft.orchestrate import synthesise
 from agentweft.roles import resolver
 from agentweft.runner import engine, prompts
 from agentweft.runner.config import config
 from agentweft.runner.handoff import EMPTY
 
 NL = chr(10)
-
-# resolved before any test changes directory. `workflow.ROOT` is relative, and
-# a run judged from a tmp dir would read an empty conflict table from it and
-# pass every citation for want of anything to hold it against.
-ORCHESTRATE = str(pathlib.Path("orchestrate").resolve())
 
 WORKER = ("a.py - reads the flow file" + NL
           + "b.py - walks the steps" + NL
@@ -94,7 +88,6 @@ def a_run(tmp_path, monkeypatch, reports):
     """
     root = a_flow(tmp_path, reports)
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(root)])
-    monkeypatch.setattr(workflow, "ROOT", [ORCHESTRATE])
     monkeypatch.chdir(tmp_path)
     fm = config("split")
     by_role = resolver.resolve(fm.raw, prompts.flow_path("split"),
@@ -167,7 +160,6 @@ def test_the_last_word_of_a_finished_run_is_the_judgement(tmp_path, monkeypatch)
     """
     root = a_flow(tmp_path, ["worker", "reviewer"])
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(root)])
-    monkeypatch.setattr(workflow, "ROOT", [ORCHESTRATE])
     monkeypatch.setattr(sys, "argv",
                         ["run.py", "split", "--force", "--flows", str(root)])
     monkeypatch.chdir(tmp_path)
