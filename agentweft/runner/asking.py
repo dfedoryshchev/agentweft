@@ -521,10 +521,24 @@ def as_placed(mark, h):
 
 
 NOT_AT_START = "not in the place as the run found it"
-PAST_NOW = "past the file's end as it is now, or the file is gone"
-ADDED_HERE = ("added by the run, or a line no line of the file as the run found"
-              " it maps to")
+PAST_NOW = "past the file's end as it is now"
+GONE = "the file is gone"
+ADDED_HERE = "added by the run"
+NOT_SURE = ("changed in a block of lines no line of which, as the run found"
+            " the file, is surely it")
 NOT_CODE = "a test, spec or runner's file, not code"
+
+
+def unread_why(path, read="read_text"):
+    """-> why a file that could not be read was not: GONE when nothing is at
+    the path, else `could not be read: <the error's class>`."""
+    if not path.exists():
+        return GONE
+    try:
+        getattr(path, read)()
+    except OSError as e:
+        return "could not be read: " + type(e).__name__
+    return "could not be read"
 
 
 def place_cite(run, rel, n):
@@ -544,14 +558,28 @@ def place_cite(run, rel, n):
         return None, NOT_AT_START
     now, _ = ruling.lines_of(run.workdir, rel, n, n, None)
     if now is None:
-        return None, PAST_NOW
+        if ruling.as_found(run.workdir, rel, None) is not None:
+            return None, PAST_NOW
+        return None, unread_why(Path(run.workdir) / rel)
     was = was.split("\n")
     if len(was) > 1 and was[-1] == "":
         was.pop()
     at = changed_from(was, run.workdir, rel, n)
     if not at:
-        return None, ADDED_HERE
+        return None, (ADDED_HERE if added_line(was, now, n) else NOT_SURE)
     return rel + ":" + at[0], ""
+
+
+def added_line(was, now, n):
+    """whether line `n` of `now` sits where the file's line map has only
+    lines the run added, no line of `was` beside it in the same block."""
+    import difflib
+
+    was = [line.rstrip("\r") for line in was]
+    now = [line.rstrip("\r") for line in now]
+    return any(tag == "insert" and c <= n - 1 < d
+               for tag, a, b, c, d in difflib.SequenceMatcher(
+                   None, was, now, autojunk=False).get_opcodes())
 
 
 def finding_id(seq, k):
@@ -692,6 +720,8 @@ def touched_cites(run, earlier, flagged=()):
                 if was is None or not s.isdigit():
                     continue
                 if now is None:
+                    if (Path(run.workdir) / rel).exists():
+                        continue
                     hit = True
                 else:
                     was_l, now_l = was.split("\n"), now.split("\n")
@@ -1803,9 +1833,17 @@ def restore_kept(folder, workdir):
         return []
     copy = Path(folder) / KEPT / rel
     try:
-        data, now = copy.read_bytes(), target.read_bytes()
+        data = copy.read_bytes()
     except OSError:
-        return left(rel, copy, "the copy or the file is not there")
+        why = unread_why(copy, "read_bytes")
+        return left(rel, copy, "the copy the check kept " + (
+            "is not there" if why == GONE else why))
+    try:
+        now = target.read_bytes()
+    except OSError:
+        why = unread_why(target, "read_bytes")
+        return left(rel, copy, rel + (" is not in the place" if why == GONE
+                                      else " " + why))
     if digest(data) != said.get("kept"):
         return left(rel, copy, "the copy is not the one the check kept")
     if digest(now) == digest(data):
@@ -3150,9 +3188,25 @@ def cap_seen(run, said):
 def departs_key(stood, words):
     """-> the one key of `stood` a DEPARTS line's first words open, or
     None for none or more than one."""
-    start = "needs: " + " ".join(words.lower().split())
-    named = [k for k in stood if k.startswith(start)]
+    named = departs_named(stood, words)
     return named[0] if len(named) == 1 else None
+
+
+def departs_named(stood, words):
+    """-> every key of `stood` a DEPARTS line's first words open."""
+    start = "needs: " + " ".join(words.lower().split())
+    return [k for k in stood if k.startswith(start)]
+
+
+def departs_refused(stood, words):
+    """-> why a DEPARTS line is recorded as nothing for the question it
+    names, the one cause that held; "" when it names exactly one."""
+    named = departs_named(stood, words)
+    if len(named) == 1:
+        return ""
+    return ("a DEPARTS line names " + ("no question" if not named else
+                                       "more than one question")
+            + " of the page the run stopped on, recorded as nothing")
 
 
 def departing(run, out):
@@ -3189,9 +3243,7 @@ def departures(run, step, out, where):
         words, now, why = said
         key = departs_key(stood, words)
         if key is None:
-            print("a DEPARTS line names no question of the page the run"
-                  " stopped on, or more than one, recorded as nothing:"
-                  " DEPARTS: " + words)
+            print(departs_refused(stood, words) + ": DEPARTS: " + words)
             continue
         asked, was = stood.pop(key)
         run.led[key] = now
