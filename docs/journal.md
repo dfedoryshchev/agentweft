@@ -312,6 +312,16 @@ and `continued`
   to (null for none) and where each choice came from, `{"connector",
   "tier", "model", "effort"}`, as the table's `*_from` keys say. a run with
   no table, or one that cannot be read, writes neither.
+- `changed`: whether the place differs after the step from before it, by
+  the runner's own fingerprint of the place (the commit it is on and every
+  file that differs from it or is untracked), true or false; bytecode,
+  coverage data and the test runner's caches a test run writes on its own
+  are left out of it, by exact names (a `__pycache__` folder, a `.pyc` or
+  `.pyo` file, `.coverage` or `.coverage.<suffix>`, `.pytest_cache/`,
+  `.hypothesis/`) and only when untracked: a tracked file that changed is
+  always a change, and `.coveragerc` is the runner's config, never left
+  out. absent on a line written before the key, on some
+  stop paths and on the scored replays' lines, which read as not known.
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,
@@ -828,13 +838,19 @@ stopped run waits on that is such a line is said to be one, never dropped.
 it answers, in order:
 
 - **what came of it**: the heading, the run's outcome, then on a stop where
-  and why; only a run that got through adds what git shows it changed
-  (`changed calc.py, test_calc.py`, three files by name and how many more,
-  or `no file changed`), never a step's own words: the last step to speak
-  may be one that only re-checked the change. a place that is not a git
-  checkout gets the outcome alone. then what ran, the `suite:`
-  line (gates passed, the checks the runner made outside the gates and the
-  red-first proof) and the `changed:` line. the red-first proof counts the
+  and why; only a run that got through adds what was done: the first DID
+  line of the last step the flow lets write product code, as that step
+  wrote it and named as its (`patcher.md: add returns a + b`), left off
+  when that step wrote none or only a line of its template. a pass of
+  that step whose line says `changed: false` is passed over for the one
+  before it (a go that only re-ran the tests). then what ran,
+  the `suite:` line (gates passed, the checks the runner made outside the
+  gates and the red-first proof) and the `changed:` line, what git shows
+  the run changed: how many files, three by name and how many more
+  (`changed: 2 files (calc.py, test_calc.py), 0 commits`), the runner's own
+  records (`decisions.md`, the facts) left out and a file dirty or untracked
+  before the run counted apart (`(and 2 changed before the run)`); a place
+  that is not a git checkout says so there. the red-first proof counts the
   tests the replay ran apart, read from the run's red proof: `shown on
   worker.md: 27 written first and red; 10 added after green (coverage); 1
   added after green that passes without the fix (a pin); 1 added on review,

@@ -750,6 +750,8 @@ def facts_of(line, root=None):
     out["past_end"] = line.get("past_end") or []
     if isinstance(line.get("found"), list):
         out["found"] = line["found"]
+    if isinstance(line.get("changed"), bool):
+        out["changed"] = line["changed"]
     if line.get("served"):
         out["served"] = line["served"]
     out["checked"] = line.get("checked")
@@ -924,19 +926,57 @@ def _present(block):
 TITLE_MOST = 3
 
 
-def title(changes):
-    """-> what the run changed, from git, for the head's first line: the
-    files by name, the first TITLE_MOST of them and how many more; "" when
-    the place is not a git checkout. a step's own words never go here: the
-    last one to speak may be the one that only re-checked the change."""
-    if not changes.get("git"):
+BEFORE_RUN = "already modified before the run"
+
+
+def run_files(changes):
+    """-> (the files git shows the run changed, by name, first seen first,
+    how many of git's files were changed before the run). the runner's own
+    records in the place (`decisions.md`, the facts) and a file dirty or
+    untracked before the run are not the run's change."""
+    ours, before = [], set()
+    for f in changes.get("files") or []:
+        path = f[0].replace("\\", "/")
+        if is_runners(path):
+            continue
+        if len(f) > 3 and BEFORE_RUN in (f[3] or ""):
+            before.add(path)
+        elif path not in ours:
+            ours.append(path)
+    return ours, len(before - set(ours))
+
+
+def title(changes, passes=()):
+    """-> what the run did, for the head's first line after the outcome: the
+    first DID line of the last pass that changed the tree of a step the flow
+    lets write product code, as that step wrote it and named as its, when it
+    is there and not a line of a prompt's template; "" else. a pass its line
+    says changed nothing (a re-check) is passed over; a line written before
+    the field says nothing either way and is taken. what git shows changed
+    is on the line under it (`files_said`)."""
+    for p in reversed(list(passes)):
+        if p.get("writes") != "product" or not _present(p["block"]) \
+                or (p.get("facts") or {}).get("changed") is False:
+            continue
+        for item in p["block"].get("did") or []:
+            if item.strip() and not front.templated(item, front.taught()):
+                return p["step"] + ": " + stops.flat(item)
         return ""
-    files = [f[0].replace("\\", "/") for f in changes.get("files") or []]
-    if not files:
-        return "no file changed"
+    return ""
+
+
+def files_said(changes):
+    """-> the files the run changed as the head's second line counts them:
+    how many, the first TITLE_MOST by name and how many more, and those
+    changed before the run counted apart."""
+    files, before = run_files(changes)
     more = len(files) - TITLE_MOST
-    return "changed " + ", ".join(files[:TITLE_MOST]) + (
-        " and " + str(more) + " more" if more > 0 else "")
+    out = (str(len(files)) + " file" + ("" if len(files) == 1 else "s")
+           + " (" + ", ".join(files[:TITLE_MOST])
+           + (" and " + str(more) + " more" if more > 0 else "") + ")"
+           if files else "nothing in the tree")
+    return out + (" (and " + str(before) + " changed before the run)"
+                  if before else "")
 
 
 def working(passes):
@@ -2528,8 +2568,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     unsure = unproven(every)
     out = ["# " + flow_name + " " + run_id + ": "
            + ended(stopped, unsure, part)]
-    if not stopped and title(changes):
-        out[0] = out[0] + " - " + title(changes)
+    if not stopped and title(changes, every):
+        out[0] = out[0] + " - " + title(changes, every)
     out.append("")
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
@@ -2565,10 +2605,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                + ("; " + order if order.startswith("tests skipped") else "")
                + "".join("; " + s for s in skipped) + ".")
     if changes.get("git"):
-        files = changes["files"]
-        out.append("changed: " + (str(len(files)) + " file"
-                                  + ("" if len(files) == 1 else "s")
-                                  if files else "nothing in the tree")
+        out.append("changed: " + files_said(changes)
                    + ", " + str(len(changes["commits"])) + " commit"
                    + ("" if len(changes["commits"]) == 1 else "s")
                    + " (from git, below)"

@@ -39,8 +39,27 @@ TEST_MODULE = re.compile(r"^test_.*\.py$|_test\.py$")
 WHOLE_FILE = re.compile(r"\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.cs$|_test\.go$")
 
 
+def is_bytecode(path):
+    return "__pycache__" in path or path.endswith(".pyc")
+
+
+def is_litter(path):
+    """whether a file is one a test run writes on its own, with no step
+    asking for it, by a closed list of exact names: bytecode by a
+    `__pycache__` path part or a `.pyc` / `.pyo` name, coverage's data file
+    (`.coverage`, or `.coverage.<suffix>` in parallel mode; never its config
+    `.coveragerc`), the runner's caches (TOOLING_DIRS). a tracked file is
+    never litter: `fingerprint` reads this on untracked paths only."""
+    parts = path.replace("\\", "/").split("/")
+    name = parts[-1]
+    return ("__pycache__" in parts[:-1] or name.endswith((".pyc", ".pyo"))
+            or name == ".coverage"
+            or (name.startswith(".coverage.") and len(name) > 10)
+            or any(p in TOOLING_DIRS for p in parts[:-1]))
+
+
 def is_test(path):
-    if "__pycache__" in path or path.endswith(".pyc"):
+    if is_bytecode(path):
         return False
     return TEST_PATH.search(path) is not None
 
@@ -241,8 +260,7 @@ class Snapshot(object):
         seen = set()
         out = []
         for rel in found:
-            if not rel or rel in seen or self._mine(rel) \
-                    or "__pycache__" in rel or rel.endswith(".pyc"):
+            if not rel or rel in seen or self._mine(rel) or is_bytecode(rel):
                 continue
             seen.add(rel)
             out.append(rel)
@@ -445,15 +463,18 @@ def changed(before, now):
 def fingerprint(place, own=None):
     """-> one sha256 of what the place holds now, by content: in git, the
     commit it is on and every file that differs from it or is untracked;
-    outside git, every file a snapshot would read. `own` is the runner's
+    outside git, every file a snapshot would read; what a test run writes on
+    its own (`is_litter`) left out, in git of the untracked files only (a
+    tracked file that changed is always a change). `own` is the runner's
     folder, left out. the same before and after a step that left the place
-    as it found it."""
+    as it found it, or only ran its tests."""
     place = Path(place).resolve()
     skip = Path(own).resolve() if own is not None else None
     top = _git(place, "rev-parse", "--show-toplevel")
     if top is None:
         root, head = place, ""
-        names = Snapshot(place, why="read only for its files").files()
+        names = [n for n in Snapshot(place, why="read only for its files")
+                 .files() if not is_litter(n)]
     else:
         root = Path(top.strip()).resolve()
         head = (_git(place, "rev-parse", "--verify", "--quiet", "HEAD")
@@ -463,8 +484,9 @@ def fingerprint(place, own=None):
                               "--cached", "--", ".")
         untracked = _git(place, "ls-files", "-z", "--full-name", "--others",
                          "--exclude-standard", "--", ".")
-        names = sorted(set(n for n in ((listed or "") + "\0"
-                                       + (untracked or "")).split("\0") if n))
+        names = sorted(set(n for n in (listed or "").split("\0") if n)
+                       | set(n for n in (untracked or "").split("\0")
+                             if n and not is_litter(n)))
     parts = ["at " + head]
     for rel in names:
         path = root / rel

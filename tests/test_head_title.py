@@ -1,10 +1,14 @@
 """the head's first line says what the run changed, from git, and never a
 step's own words; no line of a prompt's answer template reaches the head;
 a shell variable a step read through is no file it read."""
+import subprocess
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
+from agentweft.guardrails import snapshot
 from agentweft.runner import front, handoff, stops, summary
 
 import test_golden
@@ -33,32 +37,190 @@ def a_case(patcher_did="add returns a + b; it subtracted", worker_doubt="none",
     return case
 
 
-def test_the_title_says_what_git_shows_changed_never_the_last_step_s_words(
+def test_the_title_says_what_the_last_product_step_did_and_files_go_second(
         tmp_path, monkeypatch, capsys):
-    test_golden.replay("fix-with-test", a_case(RECHECKED), tmp_path,
-                       monkeypatch, capsys)
+    test_golden.replay("fix-with-test", a_case(), tmp_path, monkeypatch,
+                       capsys)
     top = head(tmp_path)
-    assert top[0].endswith(": done - changed calc.py, test_calc.py"), top[0]
-    assert RECHECKED not in top[0]
+    assert top[0].endswith(": done - patcher.md: add returns a + b; it"
+                           " subtracted"), top[0]
+    assert any(l.startswith("changed: 2 files (calc.py, test_calc.py),")
+               for l in top[:6]), top
 
 
-def test_a_place_that_is_no_git_checkout_heads_with_the_outcome_alone(
+def test_a_template_did_line_leaves_the_title_to_the_outcome(
+        tmp_path, monkeypatch, capsys):
+    test_golden.replay("fix-with-test", a_case("<what you changed and why>"),
+                       tmp_path, monkeypatch, capsys)
+    assert head(tmp_path)[0].endswith(": done"), head(tmp_path)[0]
+
+
+def test_a_place_that_is_no_git_checkout_still_says_what_was_done(
         tmp_path, monkeypatch, capsys):
     test_golden.replay("fix-with-test", a_case(RECHECKED, git=False),
                        tmp_path, monkeypatch, capsys)
-    assert head(tmp_path)[0].endswith(": done")
+    top = head(tmp_path)
+    assert top[0].endswith(": done - patcher.md: " + RECHECKED), top[0]
+    assert ("changed: not a git checkout, so what changed is not recorded"
+            " here.") in top[:6]
 
 
-def test_the_title_names_three_files_and_counts_the_rest():
-    files = [("src\\a.py", 1, 0), ("b.py", 1, 0), ("c.py", 1, 0),
-             ("d.py", 1, 0), ("e.py", 1, 0)]
-    assert summary.title({"git": True, "files": files}) == \
-        "changed src/a.py, b.py, c.py and 2 more"
-    assert summary.title({"git": True, "files": []}) == "no file changed"
-    assert summary.title({"git": False}) == ""
+def product_pass(did, changed):
+    p = {"step": "worker.md", "writes": "product", "outcome": "ok",
+         "block": {"did": [did], "state": handoff.PRESENT}, "facts": {}}
+    if changed is not None:
+        p["facts"]["changed"] = changed
+    return p
+
+
+def test_the_title_is_the_last_product_pass_that_changed_the_tree():
+    first = product_pass("add returns a + b", True)
+    again = "re-ran the suite, nothing to change"
+    files = {"git": True, "files": []}
+    assert summary.title(files, [first, product_pass(again, False)]) == \
+        "worker.md: add returns a + b"
+    for changed in (None, True):
+        assert summary.title(files, [first, product_pass(again, changed)]) \
+            == "worker.md: " + again
+
+
+def a_repo(where):
+    (where / "calc.py").write_text("def add(a, b):" + NL + "    return a + b"
+                                   + NL, encoding="utf-8")
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "s"]):
+        subprocess.run(["git", "-c", "user.email=a@b", "-c", "user.name=a",
+                        "-C", str(where)] + args, check=True,
+                       capture_output=True)
+
+
+@pytest.mark.parametrize("ingit", [True, False])
+@pytest.mark.parametrize("rel", [
+    "__pycache__/calc.cpython-311.pyc", "sub/__pycache__/m.cpython-311.pyc",
+    "calc.pyc", ".coverage", ".coverage.host.1234",
+    ".pytest_cache/v/cache/lastfailed", ".hypothesis/examples/x"])
+def test_what_a_test_run_writes_on_its_own_leaves_the_fingerprint(
+        tmp_path, rel, ingit):
+    if ingit:
+        a_repo(tmp_path)
+    else:
+        (tmp_path / "calc.py").write_text("x = 1" + NL, encoding="utf-8")
+    before = snapshot.fingerprint(tmp_path)
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_bytes(b"\0data")
+    assert snapshot.fingerprint(tmp_path) == before
+    (tmp_path / "calc.py").write_text("x = 2" + NL, encoding="utf-8")
+    assert snapshot.fingerprint(tmp_path) != before
+
+
+@pytest.mark.parametrize("rel, ingit", [
+    (".coveragerc", True), (".coveragerc", False),
+    ("src/not__pycache__helper.py", True), ("__pycache__x.py", True),
+    ("src/calc.pyc.txt", True), ("src/calc.pyc.txt", False),
+    (".coverage-notes.md", True), (".coverage-notes.md", False)])
+def test_a_runner_config_or_a_name_holding_a_litter_word_moves_the_fingerprint(
+        tmp_path, rel, ingit):
+    if ingit:
+        a_repo(tmp_path)
+    else:
+        (tmp_path / "calc.py").write_text("x = 1" + NL, encoding="utf-8")
+    assert not snapshot.is_litter(rel)
+    before = snapshot.fingerprint(tmp_path)
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_text("[report]" + NL + "fail_under = 100" + NL,
+                                encoding="utf-8")
+    assert snapshot.fingerprint(tmp_path) != before
+
+
+def test_a_tracked_bytecode_file_a_step_changes_moves_the_fingerprint(
+        tmp_path):
+    (tmp_path / "__pycache__").mkdir()
+    (tmp_path / "__pycache__" / "x.pyc").write_bytes(b"\0one")
+    a_repo(tmp_path)
+    before = snapshot.fingerprint(tmp_path)
+    (tmp_path / "__pycache__" / "x.pyc").write_bytes(b"\0two")
+    assert snapshot.fingerprint(tmp_path) != before
+
+
+@pytest.mark.parametrize("rel, tooling", [
+    ("src/x.pyo", False), ("src/x.pyc", False),
+    ("src/__pycache__/x.cpython-312.pyc", False),
+    (".pytest_cache/v/x.pyc", True), (".hypothesis/x.pyc", True),
+    (".coverage", True), (".coveragerc", True), ("conftest.py", True),
+    ("src/not__pycache__helper.py", False)])
+def test_what_a_tests_only_step_may_write_is_not_the_litter_list(
+        rel, tooling):
+    """`is_tooling` (a tests-only step's writes, the red-first gate's and the
+    commit order's product files) keeps its own list: bytecode a step
+    committed outside the runner's caches is product, and bytecode inside
+    them is the runner's, whatever the fingerprint leaves out."""
+    assert snapshot.is_tooling(rel) is tooling
+
+
+@pytest.mark.parametrize("rel, product", [
+    (".pytest_cache/v/x.pyc", False), (".hypothesis/x.pyc", False),
+    ("src/__pycache__/x.cpython-312.pyc", True), ("src/x.pyo", True)])
+def test_the_commit_order_reads_committed_bytecode_by_the_tooling_list(
+        monkeypatch, rel, product):
+    import types
+
+    from agentweft.runner import commits
+
+    def git(where, *args, given=None):
+        if args[0] == "rev-list":
+            return 0, "a" * 40 + "\n", ""
+        return 0, rel + "\0", ""
+
+    monkeypatch.setattr(commits, "_git", git)
+    c = commits.Committer.__new__(commits.Committer)
+    c.branch, c.base = "agentweft/x", "b" * 40
+    c.start = types.SimpleNamespace(root=".", from_place=lambda r: r)
+    said = c.evidence()
+    assert said.startswith("product code first") is product, said
+
+
+def test_a_product_pass_whose_only_write_is_coverage_data_is_not_the_title(
+        tmp_path, monkeypatch, capsys):
+    g = test_golden
+    built = g.MUL_BUILT + g.block("added mul to calc.py", "test_mul.py passes")
+    again = g.MUL_BUILT + g.block("re-ran the suite, nothing to change",
+                                  "test_mul.py passes")
+    case = dict(g.CASES[("build-feature", "redo")])
+    case["answers"] = dict(case["answers"], **{"worker.md": [
+        g.say(built, {"calc.py": g.WITH_MUL}),
+        g.say(again, {".coverage": "data"})]})
+    g.replay("build-feature", case, tmp_path, monkeypatch, capsys)
+    top = head(tmp_path)
+    assert top[0].endswith("worker.md: added mul to calc.py"), top[0]
+
+
+def test_the_second_line_names_three_files_and_counts_the_rest():
+    files = [("src\\a.py", 1, 0, "committed"), ("b.py", 1, 0, "uncommitted"),
+             ("c.py", 1, 0, "untracked"), ("d.py", 1, 0, "committed"),
+             ("e.py", 1, 0, "committed")]
+    assert summary.files_said({"git": True, "files": files}) == \
+        "5 files (src/a.py, b.py, c.py and 2 more)"
+    assert summary.files_said({"git": True, "files": []}) == \
+        "nothing in the tree"
     accented = "caf" + chr(0xE9) + ".py"
-    assert summary.title({"git": True, "files": [(accented, 1, 0)]}) == \
-        "changed " + accented
+    assert summary.files_said({"git": True, "files": [
+        (accented, 1, 0, "committed")]}) == "1 file (" + accented + ")"
+
+
+def test_files_dirty_before_the_run_and_the_runner_s_records_are_left_out():
+    before = summary.BEFORE_RUN
+    files = [("README.md", 1, 0, "uncommitted, " + before),
+             ("notes.txt", 3, 0, "untracked, " + before),
+             ("calc.py", 2, 1, "uncommitted"),
+             ("decisions.md", 9, 0, "untracked")]
+    changes = {"git": True, "files": files, "commits": []}
+    assert summary.run_files(changes) == (["calc.py"], 2)
+    assert summary.files_said(changes) == \
+        "1 file (calc.py) (and 2 changed before the run)"
+    lines = summary.build("f-1", "f", "t", [], changes, [], "1 call")
+    assert lines[0] == "# f f-1: done"
+    assert any(l.startswith("changed: 1 file (calc.py) (and 2 changed before"
+                            " the run), 0 commits") for l in lines)
+    assert not any("decisions.md" in l for l in lines[:6])
 
 
 def test_a_stopped_run_heads_with_where_it_stopped_as_before():

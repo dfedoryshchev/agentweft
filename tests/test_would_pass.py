@@ -320,7 +320,7 @@ def test_a_routed_run_leads_with_the_work_not_the_one_case_added_after(
     folder = run_it(tmp_path, monkeypatch, answers, writes)[3]
     assert lines(folder)[4]["case"]["step"] == "reviewer.md"
     top = (folder / "handoff.md").read_text(encoding="utf-8").split(NL)[0]
-    assert top.endswith(": done - changed calc.py, tests/test_mul.py"), top
+    assert top.endswith(": done - worker.md: calc.py: mul(a, b) added"), top
     passes = summary.passes_of(folder, {}, types.SimpleNamespace(steps=[]))
     assert [bool(p["case"]) for p in passes][:6] == [False, False, False,
                                                      False, True, False]

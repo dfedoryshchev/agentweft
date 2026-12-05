@@ -437,6 +437,8 @@ class Trail(object):
             entry.written["facts"] = entry.facts
         if entry.conformance:
             entry.written["conformance"] = entry.conformance
+        if entry.changed is not None:
+            entry.written["changed"] = bool(entry.changed)
         if entry.past_end:
             entry.written["past_end"] = entry.past_end
         if entry.found:
