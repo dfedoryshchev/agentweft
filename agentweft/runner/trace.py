@@ -297,7 +297,7 @@ class Entry(object):
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts", "would_let", "struck", "found", "park")
+                 "spec_doubts", "would_let", "struck", "found", "park", "route")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -330,6 +330,9 @@ class Entry(object):
         # on the line of a step a park stopped at: what held it
         # (`stops.park_by`)
         self.park = None
+        # the step's entry of the run's table (`selection.keyed`): its tier
+        # and where each choice came from
+        self.route = None
         # on the test writer's pass only: the case a reviewer named, as held
         # to the code (`wouldpass.held`)
         self.case = None
@@ -381,6 +384,8 @@ class Trail(object):
         # whether the flow parks on another model answering: what a served
         # pair of a kind the park does not take yet would have done
         self.parks = False
+        # each step's entry of the run's table, for its line (`keyed`)
+        self.routes = {}
         self.lines = chain.raw(folder)
         chain.kept(folder)
 
@@ -404,6 +409,7 @@ class Trail(object):
                       fanned)
         entry.calls = calls
         entry.parks = self.parks
+        entry.route = self.routes.get(step)
         if self.plan is not None:
             entry.took = self.plan.opened()
         self.unclosed.append(entry)
@@ -1022,6 +1028,9 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
         out["auth_method"] = p.auth_method
     if getattr(p, "command_path", None):
         out["command_path"] = p.command_path
+    if isinstance(entry.route, dict):
+        out["tier"] = entry.route.get("tier")
+        out["where_from"] = entry.route.get("where_from")
     if entry.calls == 0:
         out["calls"] = 0
         out["tokens"] = dict(NO_TOKENS)

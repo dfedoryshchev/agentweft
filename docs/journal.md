@@ -307,6 +307,11 @@ and `continued`
 - `from` is the step whose output this one was handed, `to` the one the run
   went to next: null when nothing came before, and when the run ended or
   stopped here.
+- `tier` and `where_from`, after the keys above, on the line of a step the
+  run's table (`selection.json`) has an entry for: the tier it was resolved
+  to (null for none) and where each choice came from, `{"connector",
+  "tier", "model", "effort"}`, as the table's `*_from` keys say. a run with
+  no table, or one that cannot be read, writes neither.
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,

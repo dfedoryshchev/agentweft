@@ -434,7 +434,7 @@ def test_a_two_step_run_writes_one_line_per_step(tmp_path, monkeypatch,
     engine.main()
     [folder] = folders(tmp_path)
     first, second = lines(folder)
-    served = KEYS[:-1] + ["served", "chain"]
+    served = KEYS[:-1] + ["tier", "where_from", "served", "chain"]
     assert list(first) == served and list(second) == served
     assert first["served"] == [{"asked": "m-small", "answered_by":
                                 "m-small-1", "kind": "route"}]

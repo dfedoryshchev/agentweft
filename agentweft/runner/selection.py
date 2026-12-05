@@ -192,6 +192,30 @@ def load(folder):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+WHERE_FROM = ("connector", "tier", "model", "effort")
+
+
+def keyed(folder):
+    """-> {step: {"tier", "where_from": {"connector", "tier", "model",
+    "effort"}}} off the table the run was started with, for each step's
+    line: the tier the step was resolved to and where each choice came
+    from. a run with no table, or one that cannot be read, gives {}, and an
+    entry not in the table's shape is left out: the lines then say
+    nothing of it."""
+    try:
+        doc = load(folder)
+    except (OSError, ValueError):
+        return {}
+    rows = doc.get("table") if isinstance(doc, dict) else None
+    out = {}
+    for r in rows if isinstance(rows, list) else ():
+        if not isinstance(r, dict) or not isinstance(r.get("step"), str):
+            continue
+        out[r["step"]] = {"tier": r.get("tier"), "where_from": dict(
+            (k, r.get(k + "_from")) for k in WHERE_FROM)}
+    return out
+
+
 def moved(was):
     """-> why a resume of a run started with table `was` may not carry on
     without --force: the connectors file changed under it; "" when it did

@@ -125,6 +125,7 @@ def go(leg):
                         after=trace.last_seq(state.RUNS / pick_up)
                         if pick_up else 0, plan=plan)
     trail.parks = parks_on_fallback(fm)
+    trail.routes = selection.keyed(folder)
     if fm.get("journal", True):
         ending.journal(fm["name"], stops.RUNNING, started, run=run_id,
                        origin=origin, ticks=ticks)
