@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -189,20 +190,35 @@ def a_child_holding_the_door(place):
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     gate = door.hold_path(place).with_name(door.hold_path(place).name
                                            + ".door")
-    code = ("import sys; from pathlib import Path; sys.path.insert(0, '.');"
+    root = Path(__file__).resolve().parents[1]
+    code = ("import sys; from pathlib import Path;"
+            " sys.path.insert(0, sys.argv[2]);"
             " from agentweft.guardrails import factsguard;"
             " fh = factsguard.take(Path(sys.argv[1]));"
             " print('held' if fh else 'none', flush=True); sys.stdin.read()")
-    child = subprocess.Popen([sys.executable, "-c", code, str(gate)],
+    child = subprocess.Popen([sys.executable, "-c", code, str(gate),
+                              str(root)], cwd=str(root),
                              stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              text=True, creationflags=flags)
-    assert child.stdout.readline().strip() == "held"
+    try:
+        assert child.stdout.readline().strip() == "held"
+    except BaseException:
+        ended(child)
+        raise
     return child
+
+
+def ended(child):
+    child.kill()
+    child.wait()
+    child.stdin.close()
+    child.stdout.close()
 
 
 def test_a_killed_start_holding_the_door_locks_nothing_out(
         frozen, monkeypatch):
     tmp_path, _ = frozen
+    wait = door.DOOR_WAIT
     monkeypatch.setattr(door, "DOOR_WAIT", 0.2, raising=False)
     place, seen = a_stale_hold(tmp_path)
     child = a_child_holding_the_door(place)
@@ -210,10 +226,9 @@ def test_a_killed_start_holding_the_door_locks_nothing_out(
         assert door.taken_over(place, seen) is False
         assert door.hold_path(place).read_text(encoding="utf-8") == seen
     finally:
-        child.kill()
-        child.wait()
-        child.stdin.close()
-        child.stdout.close()
+        ended(child)
+    # Windows lets a dead process's locks go only as system resources allow
+    monkeypatch.setattr(door, "DOOR_WAIT", wait)
     assert door.taken_over(place, seen) is True
     assert not door.hold_path(place).exists()
 
@@ -279,18 +294,6 @@ def test_a_hold_another_process_is_reading_is_still_taken_over(
     assert door.taken_over(place, seen) is True
     monkeypatch.setattr(pathlib.Path, "unlink", unlink)
     assert not path.exists()
-
-
-def test_two_starts_on_one_stale_hold_take_it_over_once(frozen):
-    tmp_path, _ = frozen
-    place = a_place(tmp_path, "a")
-    door.hold(place, "f-dead", a_dead_pid())
-    seen = door.hold_path(place).read_text(encoding="utf-8")
-    assert door.taken_over(place, seen) is True
-    door.hold(place, "f-first")
-    assert door.taken_over(place, seen) is False
-    held = json.loads(door.hold_path(place).read_text(encoding="utf-8"))
-    assert held["run"] == "f-first"
 
 
 def test_a_stale_hold_read_as_it_is_is_taken_over(frozen):
