@@ -365,16 +365,18 @@ class Before(object):
 class Seen(object):
     """what one path is, read by lstat: its kind (None when absent), exec
     bits, size, time, a link's target, its bytes when held, its state, and
-    why it is not held."""
+    why it is not held; for a journal's copy, how many calls its hook let
+    through for the path."""
 
     __slots__ = ("kind", "mode", "size", "mtime", "target", "data", "state",
-                 "why")
+                 "why", "calls")
 
     def __init__(self, kind=None, mode=0, size=0, mtime=0, target=None,
                  data=None, state=ABSENT, why=""):
         self.kind, self.mode, self.size, self.mtime = kind, mode, size, mtime
         self.target, self.data, self.state, self.why = target, data, state, \
             why
+        self.calls = 1
 
 
 def look(path, hold=True):
@@ -1241,6 +1243,7 @@ def journal_of(where):
         if not isinstance(rel, str) or not rel:
             raise JournalUnread("a line names no path")
         if rel in pre:
+            pre[rel].calls += 1
             continue
         if item.get("kind") == "absent":
             pre[rel] = Seen()
@@ -1314,6 +1317,35 @@ def unmatched(called, denied, pre, spelt):
     return out
 
 
+def written_first(before, pre, called, denied, spelt):
+    """-> {path: what the fence first read of it} for each journaled path
+    the retro's own calls wrote more times (refusals taken away) than its
+    hook let a call through, whose journaled copy is not that first read:
+    the journal keeps a path's copy at the first call its hook saw, so a
+    write before it whose hook did not run left the retro's own bytes
+    there. a path the first read did not list, under no folder it listed
+    as one path, was absent."""
+    def key(rel):
+        return spelt.get(os.path.normcase(rel), rel)
+    count = {}
+    for rel in called or ():
+        count[key(rel)] = count.get(key(rel), 0) + 1
+    for rel in denied or ():
+        count[key(rel)] = count.get(key(rel), 0) - 1
+    out = {}
+    for rel, kept in pre.items():
+        if count.get(rel, 0) <= getattr(kept, "calls", 1):
+            continue
+        first = before.seen.get(rel)
+        if first is None and not any(rel.startswith(p + "/")
+                                     for p in before.seen):
+            first = Seen()
+        if first is not None and first.state in (HELD, ABSENT) \
+                and not same(first, kept):
+            out[rel] = first
+    return out
+
+
 def said_too(fenced, line):
     fenced.note = "; ".join(n for n in (fenced.note, line) if n)
 
@@ -1356,6 +1388,8 @@ def journaled(fenced, before, where, cap, refuse, tests, explained, record,
         tests = None
     spelt = dict((os.path.normcase(r), r) for r in before.seen)
     pre = dict((spelt.get(os.path.normcase(r), r), s) for r, s in pre.items())
+    if whole:
+        pre.update(written_first(before, pre, called, denied, spelt))
     before.seen.update(pre)
     before.journaled = set(pre)
     others = []

@@ -952,7 +952,8 @@ put back, with what it held saved.
 the write journal. when the retro's call goes through the edit tools' hook
 (`providers.md`), the runner opens `runs/<run-id>/retro-journal/` before the
 call and the hook keeps there, before each write it lets through, what the
-path held: its bytes and exec bits, or that it was absent. the fence then
+path held: its bytes and exec bits, or that it was absent, and for each
+later call it lets through to a path it kept, one `seen` line. the fence then
 holds the journaled paths only, each against its journaled copy, whatever
 git or the tree says of the path later: a new file the go then hides with
 an ignore line is still removed. any other path that moved is another
@@ -961,12 +962,18 @@ writer did: it stays as found`), never touched and never a ticket, unless
 the retro's own Write, Edit, MultiEdit or NotebookEdit call named it. the
 cli lets a tool run when its hook does not start or times out, so such a
 write has no journal line; the runner reads the retro's tool calls off its
-transcript (the stub says the writes it was scripted), leaves out a call
-whose result came back an error (it wrote nothing), takes away each one
-the journal or a refusal in `tool-denials.jsonl` accounts for, and a moved
+transcript (the stub says the writes it was scripted), pairs each refusal
+in `tool-denials.jsonl` first with a call of its path whose result came
+back an error (a refused call's does) and leaves both out, leaves out any
+other call whose result came back an error (it wrote nothing), takes away
+each one the journal or a refusal left over accounts for, and a moved
 path left over is put back as the fence first read it, its line saying the
 hook kept no copy, and the head of the edits says how many and which. a
-call left over at a path the fence lists no change at is said on the head
+journaled path the retro's calls wrote more times than its hook let a call
+through, whose journaled copy is not what the fence first read, is held
+against that first read (absent when the first read did not list it): the
+journal keeps a path at the first call its hook saw, so a write before it
+left the retro's own bytes there. a call left over at a path the fence lists no change at is said on the head
 too. when the tool calls cannot be read (no transcript, or a denials file
 that cannot be read), the head says a write the hook never saw would read
 as another writer's, and the fence holds the rest as it would. a

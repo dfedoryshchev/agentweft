@@ -337,11 +337,12 @@ def test_each_path_s_first_copy_is_kept_before_the_write(tmp_path):
                                  edit(str(path), tool, cwd=place)) == (0, "")
         if path.name == "README.md":
             path.write_text("# changed" + NL, encoding="utf-8")
-    first, new = journal_lines(opened)
+    first, new, seen = journal_lines(opened)
     assert (first["path"], first["kind"]) == ("README.md", "file")
     held = (opened / shellwrite.PRE / first["sha256"]).read_bytes()
     assert held == was
     assert new == {"path": "docs/" + CAFE + ".md", "kind": "absent"}
+    assert seen == {"path": "README.md", "seen": True}
 
 
 def test_a_write_with_no_journal_to_keep_its_copy_is_refused(tmp_path):
@@ -473,6 +474,30 @@ def test_an_edit_call_that_came_back_an_error_is_not_a_write(monkeypatch):
                         found if s == "s-1" else None)
     assert claude(grant=WRITES).edit_calls({"s-1"}) == [
         ("Write", "/p/a.md"), ("Write", "/p/b.md")]
+
+
+def test_an_unseen_first_write_then_a_seen_one_puts_back_the_first_read(
+        tmp_path):
+    from agentweft.guardrails import retrofence
+    from test_retro_fence_shapes import (START, by_tools, gates, place,
+                                         put_all, snapshot)
+
+    where = place(tmp_path)
+    before = retrofence.keep(where, own=where / "runs",
+                             start=snapshot.take(where))
+    put_all(where, {"app.py": "x = 2" + NL})
+    run, opened = by_tools(where, {"app.py": "x = 3" + NL})
+    out = retrofence.hold(before, folder=run, journal=opened,
+                          called=["app.py", "app.py"], denied=[])
+    assert gates(out)["app.py"] == ("product", "restored")
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+    one = place(tmp_path / "one")
+    before = retrofence.keep(one, own=one / "runs", start=snapshot.take(one))
+    put_all(one, {"app.py": "x = 54" + NL})
+    run, opened = by_tools(one, {"app.py": "x = 3" + NL})
+    retrofence.hold(before, folder=run, journal=opened, called=["app.py"],
+                    denied=[])
+    assert (one / "app.py").read_text(encoding="utf-8") == "x = 54" + NL
 
 
 def test_a_denials_file_that_cannot_be_read_reads_no_calls(tmp_path,

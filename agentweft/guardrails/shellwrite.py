@@ -1095,8 +1095,9 @@ def folded(path):
 def journal(folder, data, places):
     """keep, in the journal `folder` the runner opened, what the path an
     edit tool call writes holds before the write: its bytes and exec bits,
-    or that it is absent. a path kept already keeps its first copy, and a
-    path outside every place is not kept. raises Spelt for a path the
+    or that it is absent. a path kept already keeps its first copy and
+    gets a `seen` line for the call, and a path outside every place is not
+    kept. raises Spelt for a path the
     journal holds under another spelling (one file system folds the two
     names onto one file, another keeps two), OSError or ValueError when the
     journal is not there or cannot take the copy."""
@@ -1112,6 +1113,9 @@ def journal(folder, data, places):
     for line in lines:
         kept = str(line.get("path")) if isinstance(line, dict) else ""
         if kept == rel:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(json.dumps({"path": rel, "seen": True},
+                                   ensure_ascii=False) + "\n")
             return
         if folded(kept) == folded(rel):
             raise Spelt(kept)
