@@ -31,7 +31,7 @@ from agentweft.guardrails.snapshot import TEST_PATH, is_test  # noqa: F401
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
-from agentweft.guardrails import budget, skips, specfiles, testedits
+from agentweft.guardrails import budget, skips, snapshot, specfiles, testedits
 from agentweft.guardrails.gates import base
 
 from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
@@ -381,6 +381,21 @@ def tests_line(changes):
                                        if p in new))
             + " in new files / changed " + str(ruled) + " the run started"
             " with / in files " + ", ".join(sorted(ids)) + ".")
+
+
+def tooling_line(changes):
+    """-> the handoff's line on the test runner's own files the run changed
+    (`snapshot.is_runner_config`: a conftest, a pytest ini or toml file,
+    pyproject.toml, setup.cfg, tox.ini or a site hook), which can change
+    what every gate ran without a test or the product changing; "" when it
+    changed none, or the place is no git checkout (the changed line says
+    nothing is recorded there)."""
+    files = [f for f in run_files(changes)[0] if snapshot.is_runner_config(f)]
+    if not files:
+        return ""
+    return ("tooling: the run changed " + ", ".join(files) + ", the test"
+            " runner's own file" + ("" if len(files) == 1 else "s")
+            + ": what the gates ran may differ from the tests as written.")
 
 
 def tree(place):
@@ -2616,6 +2631,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                    " recorded here.")
     if tests_line(changes):
         out.append(tests_line(changes))
+    if tooling_line(changes):
+        out.append(tooling_line(changes))
     if headline:
         out.append(headline)
     creep = APART_SAID.search(spend or "")

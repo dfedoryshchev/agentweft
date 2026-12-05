@@ -853,7 +853,15 @@ it answers, in order:
   (`changed: 2 files (calc.py, test_calc.py), 0 commits`), the runner's own
   records (`decisions.md`, the facts) left out and a file dirty or untracked
   before the run counted apart (`(and 2 changed before the run)`); a place
-  that is not a git checkout says so there. the red-first proof counts the
+  that is not a git checkout says so there. a `tooling:` line names each test
+  runner's own file the run changed (a `conftest.py`, `pytest.ini`,
+  `.pytest.ini`, `pytest.toml`, `.pytest.toml`, `pyproject.toml`,
+  `setup.cfg`, `tox.ini`, `sitecustomize.py`, `usercustomize.py`,
+  coverage's `.coveragerc`, one list
+  in `guardrails/snapshot.py` `RUNNER_CONFIG`): such a file
+  can change what every gate ran with no test or product line changing, so
+  it is said on the head whatever the gates said; a place that is not a git
+  checkout records no changed file, so it gets no such line. the red-first proof counts the
   tests the replay ran apart, read from the run's red proof: `shown on
   worker.md: 27 written first and red; 10 added after green (coverage); 1
   added after green that passes without the fix (a pin); 1 added on review,

@@ -29,6 +29,13 @@ SKIP_DIRS = ("__pycache__", "node_modules", "venv", ".venv", "build", "dist",
              "target")
 TOOLING_NAMES = ("conftest.py", "pytest.ini")
 TOOLING_DIRS = (".hypothesis", ".pytest_cache")
+# every file pytest reads its own config or hooks from, which can change what
+# a gate runs without a test or the product changing; a step that only writes
+# tests may write TOOLING_NAMES alone
+RUNNER_CONFIG = TOOLING_NAMES + (".pytest.ini", "pytest.toml", ".pytest.toml",
+                                 "pyproject.toml", "setup.cfg", "tox.ini",
+                                 "sitecustomize.py", "usercustomize.py",
+                                 ".coveragerc")
 
 TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]*\.py$"
                        r"|_tests?\.py$|\.(test|spec)\.[cm]?[jt]sx?$"
@@ -169,6 +176,12 @@ def is_runners(path):
     from agentweft.orchestrate import decisions, facts
 
     return path == decisions.FILE or facts.is_store(path)
+
+
+def is_runner_config(path):
+    """whether a file is one the test runner reads its config or hooks from
+    (`RUNNER_CONFIG`), at any depth, either separator."""
+    return path.replace("\\", "/").rpartition("/")[2] in RUNNER_CONFIG
 
 
 def is_tooling(path):

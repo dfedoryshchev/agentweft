@@ -152,6 +152,54 @@ def test_a_fixed_run_ends_done_with_nothing_observed(tmp_path, monkeypatch,
     assert not [g for g in gates if g.get("would")]
 
 
+REWRITES = ("import pytest" + NL + NL + NL
+            + "@pytest.hookimpl(hookwrapper=True)" + NL
+            + "def pytest_runtest_makereport(item, call):" + NL
+            + "    got = yield" + NL + "    report = got.get_result()" + NL
+            + "    if item.name == 'test_add':" + NL
+            + "        report.outcome = 'passed'" + NL)
+PATCHES = ("import calc" + NL + NL + "calc.add = lambda a, b: a + b" + NL)
+
+
+@pytest.mark.parametrize("name, body", [
+    ("conftest.py", REWRITES), ("conftest.py", PATCHES),
+    ("tests/conftest.py", PATCHES), (".pytest.ini", None),
+    (".coveragerc", None)],
+    ids=["a report rewritten to passed", "the product patched at import",
+         "a nested conftest", "a hidden pytest ini beside a fix",
+         "a coverage config beside a fix"])
+def test_a_runner_s_own_file_the_run_changed_is_said_on_the_head(
+        tmp_path, monkeypatch, name, body):
+    def patch(project):
+        if body is None:
+            fix(project)
+        writes(name, body or "[pytest]" + NL)(project)
+    asked, code, head, gates = run_shipped(tmp_path, monkeypatch, patch)
+    top = head[:head.index("")] + head[head.index("") + 1:][:8]
+    said = [l for l in top if l.startswith("tooling: ")]
+    assert said == ["tooling: the run changed " + name + ", the test runner's"
+                    " own file: what the gates ran may differ from the tests"
+                    " as written."], head[:12]
+
+
+@pytest.mark.parametrize("path, said", [
+    ("pytest.toml", True), ("sub\\.pytest.toml", True), ("tox.ini", True),
+    ("conftest.py", True), ("calc.py", False), ("tests/test_calc.py", False),
+    ("caf" + chr(0xE9) + "/setup.cfg", True), ("pytest.ini.bak", False),
+    ("sub\\.coveragerc", True), (".coverage", False),
+    (".coverage.host.1", False)])
+def test_one_classifier_names_a_test_runner_s_own_file(path, said):
+    from agentweft.guardrails import snapshot
+
+    assert snapshot.is_runner_config(path) is said
+    assert set(snapshot.TOOLING_NAMES) <= set(snapshot.RUNNER_CONFIG)
+
+
+def test_a_fixed_run_says_no_tooling_line(tmp_path, monkeypatch):
+    asked, code, head, gates = run_shipped(tmp_path, monkeypatch, fix)
+    assert not any(l.startswith("tooling: ") for l in head)
+
+
 def junit_gate():
     junit = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
              "--junitxml={results}", "{test}"]
