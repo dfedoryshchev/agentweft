@@ -243,6 +243,22 @@ def test_a_two_line_conflict_with_either_quote_off_is_refused(place, said):
     assert "which is not at" in wrong
 
 
+def test_a_conflict_cite_of_one_line_whose_quote_runs_on_is_refused(place):
+    """the floor, held as it is: a CONFLICT that cites one line and says in
+    words after its quote that the sentence runs across two lines is not one
+    of the taught forms, so it is refused and the step is told the form that
+    is read."""
+    where, start = place
+    said = ('CONFLICT: TASK.md:2 "amounts are separated by commas. an amount'
+            ' is never 0." (the sentence runs across lines 2-3)' + NL
+            + "request: allow 0" + NL)
+    question, wrong = ruling.conflict_of(said, str(where), start)
+    assert question == ""
+    assert wrong.startswith('the CONFLICT line is not <file>:<line> "<the'
+                            ' line>", with request: ')
+    assert wrong.endswith("(the sentence runs across lines 2-3)")
+
+
 def test_a_contradicts_mark_with_no_conflict_line_is_refused(place):
     where, start = place
     question, wrong = ruling.conflict_of(plan("spec: contradicts TASK.md:3"),

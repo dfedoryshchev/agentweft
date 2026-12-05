@@ -53,7 +53,10 @@ a `CONFLICT: <file>:<line> "<quote>"` line, with `request: <the request's
 words>` on the line after it, is read first. a spec sentence that wraps may
 be cited line by line, `<file>:<line> "<quote>" (continues at
 <file>:<line> "<quote>")` or `<file>:<line> "<quote>" / <file>:<line>
-"<quote>"`: two cites, each quote checked at its own line. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
+"<quote>"`: two cites, each quote checked at its own line. a one-line cite
+with words after its quote (`<file>:<line> "<quote>" (the sentence runs
+across lines <a>-<b>)`) is not read and is refused with the taught form:
+write the run-on as the cite alone. when the quote is at that line as the run found it, or starts there and runs on into the lines of its paragraph (the question then cites them all), the run stops on
 cause `conflict` before any gate runs, so a red test the step marked as
 contradicting the spec is never something the step is sent back to turn
 green. when it is not, a `conflict` result goes in front of the step's gates
