@@ -30,7 +30,7 @@ back is held as changed, since nothing can show the change was an addition.
 import ast
 import difflib
 import textwrap
-from collections import Counter
+from collections import Counter, namedtuple
 from pathlib import PurePosixPath
 
 from agentweft.guardrails import specfiles
@@ -64,7 +64,7 @@ class Edit(object):
     or not read)."""
 
     __slots__ = ("path", "items", "added", "unread", "shared_by", "was",
-                 "now", "extended")
+                 "now", "extended", "rel")
 
     def __init__(self, path, items=(), added=0, unread=False, shared_by=(),
                  extended=()):
@@ -76,6 +76,7 @@ class Edit(object):
         self.was = None
         self.now = None
         self.extended = list(extended)
+        self.rel = path
 
 
 def _text(data):
@@ -444,13 +445,15 @@ def changes(start):
         name = start.from_place(rel)
         was = start.before(rel)
         if was is None:
-            out.append(Edit(name, [(name, UNREAD)], unread=True))
+            found = Edit(name, [(name, UNREAD)], unread=True)
+            found.rel = rel
+            out.append(found)
             continue
         data = _read(start.root / rel) if rel in now else None
         was, data = _text(was), None if data is None else _text(data)
         found = (_python(name, was, data) if python else None) \
             or _lines(name, was, data)
-        found.was, found.now = was, data
+        found.was, found.now, found.rel = was, data, rel
         out.append(found)
     return out
 
@@ -649,6 +652,41 @@ def passed(found, ruled):
         line += ("; " if line else "") + "not compared, the run has no start" \
             " commit to read them from: " + ", ".join(unread)
     return Result(NAME, True, line)
+
+
+GAINED = "gained"
+EXTENDED = "extended"
+RULED = "ruled"
+OWED = "owed"
+Row = namedtuple("Row", "path item how verdict by cite n rel",
+                 defaults=("",))
+
+
+def verdicts(found, ruled):
+    """-> [Row] the head prints for the start test edits `found`, read from
+    `ruled`, the `(edit, test or file, how, the ruling or None, its cite)`
+    tuples `Run.edits_ruled` gives the gate: RULED or OWED for each change
+    by whether a ruling covers it, EXTENDED for a start test that only
+    gained parametrize cases (`n` of them), GAINED for a file whose every
+    start test and shared code read as they were (`n` tests or lines added).
+    `rel` is the file's path from the top of the repo, as git names it.
+    the head holds no reading of its own: these are the gate's."""
+    by = {}
+    for edit, test, how, d, cite in ruled:
+        by.setdefault(id(edit), []).append((test, how, d, cite))
+    out = []
+    for e in found:
+        rel = getattr(e, "rel", None) or e.path
+        items = by.get(id(e)) or [(t, how, None, "") for t, how in e.items]
+        named = set(t for t, _, _, _ in items)
+        out.extend(Row(e.path, t, how, OWED if d is None else RULED, d,
+                       cite, 0, rel) for t, how, d, cite in items)
+        out.extend(Row(e.path, t, "", EXTENDED, None, "", n, rel)
+                   for t, n in e.extended if t not in named)
+        if not items and not e.extended and not e.unread:
+            out.append(Row(e.path, e.path, "", GAINED, None, "", e.added,
+                           rel))
+    return out
 
 
 def held(step, left, overridden=False):

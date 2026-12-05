@@ -116,10 +116,16 @@ def test_the_runners_own_store_is_never_read_as_a_test_file(tmp_path):
     changes = tree.changes()
     assert [p for p, _, _ in changes["tests_changed"]] == [
         "tests/notes.md", "tests/test_report.py"], changes["tests_changed"]
-    lines = summary.rulings(changes, [])
+    from agentweft.guardrails import testedits
+
+    found = testedits.changes(start)
+    rows = testedits.verdicts(found, [])
+    lines = summary.rulings(changes, [], edits=rows)
     assert not any("facts/" in line for line in lines), lines
     assert any("tests/test_report.py" in line and "UNRULED" in line
                for line in lines), lines
+    assert any(line.startswith("- tests/notes.md ") and "not read by the"
+               " test-edits check" in line for line in lines), lines
 
 
 def test_a_projects_own_files_in_a_facts_folder_stay_the_projects(tmp_path):

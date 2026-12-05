@@ -231,19 +231,16 @@ class Tree(object):
         names the change touches in each file (`_touched`; every name in an
         untracked one); `status` and `log` are what `git status --short` and
         `git log --oneline <start>..HEAD` print, line for line.
-        `tests_added` holds the changed test files with lines removed that
-        the test-edits check reads as gaining only (`added_only`), and
-        `test_ids` the ids of the tests the run added or changed, by file
-        (`written`), `tests_new` the test files of those the start
-        commit did not hold and `tests_edited` the ids among them the start
-        commit held with other code (`edited`). `tests_changed` holds only
-        test files the start commit held: one the run wrote and committed is
-        none the run started with."""
+        `test_ids` holds the ids of the tests the run added or changed, by
+        file (`written`), and `tests_new` the test files of those the start
+        commit did not hold; whether a start test changed is the test-edits
+        check's to say (`testedits.verdicts`), never read here.
+        `tests_changed` holds only test files the start commit held: one the
+        run wrote and committed is none the run started with."""
         out = {"git": self.git, "start": self.start, "commits": [],
                "files": [], "tests_changed": [], "spec_changed": [],
-               "tests_added": [], "test_ids": {}, "tests_new": [],
-               "tests_edited": {}, "ranges": {}, "names": {}, "status": [],
-               "log": []}
+               "test_ids": {}, "tests_new": [], "ranges": {}, "names": {},
+               "status": [], "log": []}
         names = {}
         if not self.git:
             return out
@@ -300,7 +297,7 @@ class Tree(object):
             for path, a, d in found:
                 how = kind
                 if kind != "committed" and path in self.dirty:
-                    how = kind + ", already modified before the run"
+                    how = kind + ", " + BEFORE_RUN
                 out["files"].append((path, a, d, how))
                 if kind == "untracked":
                     continue
@@ -309,23 +306,16 @@ class Tree(object):
                     out["tests_changed"].append((path, a, d))
                 if is_spec(path, self.root, self.place):
                     out["spec_changed"].append((path, a, d))
-        removed = set(path for path, a, d in out["tests_changed"] if d)
         for path in sorted(set(f[0] for f in out["files"])):
             read = self.test_read(path)
             if read is None:
                 continue
             was, now = read
-            if path in removed and was is not None and \
-                    testedits.added_only(path, was, now):
-                out["tests_added"].append(path)
             ids = written(path, was, now)
             if ids:
                 out["test_ids"][path] = ids
                 if was is None:
                     out["tests_new"].append(path)
-                changed = edited(path, was, now)
-                if changed:
-                    out["tests_edited"][path] = changed
         out["names"] = dict((p, sorted(n)) for p, n in names.items())
         return out
 
@@ -357,30 +347,30 @@ def written(path, was, now):
     return [i for i, code in new.items() if old.get(i) != code]
 
 
-def edited(path, was, now):
-    """-> the ids of `written` tests that `was` held too, with other code:
-    tests the run started with and changed, never ones it added."""
-    old = {} if was is None else test_ids(was, path)
-    return [i for i in written(path, was, now) if old and i in old]
-
-
-def tests_line(changes):
+def tests_line(changes, edits=None):
     """-> the handoff's line on the python tests the run wrote: how many it
     added to test files the start commit held, how many went into files the
-    run made, how many tests the run started with it changed (each listed
-    under the rulings), and the files; "" when it wrote none."""
+    run made, how many tests the run started with it changed (the test ids
+    the test-edits check's verdicts name, each listed under the rulings),
+    and the files; "" when it wrote none. with `edits` None the check's
+    verdicts were not read, so the count of changed ones is not said."""
     ids = changes.get("test_ids") or {}
     if not ids:
         return ""
     new = set(changes.get("tests_new") or [])
-    changed = changes.get("tests_edited") or {}
-    old = sum(len(v) for p, v in ids.items() if p not in new)
-    ruled = sum(len(changed.get(p) or []) for p in ids if p not in new)
-    return ("tests: added " + str(old - ruled) + " to files the run started"
-            " with / added " + str(sum(len(v) for p, v in ids.items()
-                                       if p in new))
-            + " in new files / changed " + str(ruled) + " the run started"
-            " with / in files " + ", ".join(sorted(ids)) + ".")
+    old = [i for p, v in ids.items() if p not in new for i in v]
+    made = str(sum(len(v) for p, v in ids.items() if p in new))
+    files = " / in files " + ", ".join(sorted(ids)) + "."
+    if edits is None:
+        return ("tests: wrote " + str(len(old)) + " in files the run started"
+                " with, whether any it started with changed not read / added "
+                + made + " in new files" + files)
+    named = set(((r.rel or r.path) + "::" + r.item.partition("::")[2])
+                .replace("\\", "/") for r in edits if "::" in r.item)
+    ruled = sum(1 for i in old if i in named)
+    return ("tests: added " + str(len(old) - ruled) + " to files the run"
+            " started with / added " + made + " in new files / changed "
+            + str(ruled) + " the run started with" + files)
 
 
 def tooling_line(changes):
@@ -467,69 +457,100 @@ def stamp(d):
     return d.at.strftime(stops.STAMP) + " " + d.decided
 
 
-def held_by(gates, decided):
-    """-> {test file: [(test id or the file, the decision, the cite of the
-    WRONG TEST claim it rests on or "")]} for every test the run started
-    with that a passing test-edits check let change under a decision of
-    `decided`, read from its line; the last check's say counts."""
-    out = {}
-    for g in gates or ():
-        if not isinstance(g, dict) or g.get("gate") != testedits.NAME \
-                or not g.get("ok"):
-            continue
-        detail = g.get("detail") or ""
-        found = {}
-        for d in decided:
-            at = re.escape(" (ruling " + stamp(d) + ")") + r"(?: " \
-                + re.escape(testedits.CLAIMED_ON) + r" ([^\s,;]+)| (" \
-                + re.escape(testedits.NAMED_IN) + "))?"
-            for m in re.finditer(r"(?:^|[\s,:])(\S+?)" + at, detail):
-                path = m.group(1).partition("::")[0]
-                found.setdefault(path, []).append(
-                    (m.group(1), d, m.group(2) or m.group(3) or ""))
-        if found:
-            out = found
-    return out
+def ruled_by(edits, decided):
+    """-> [(test id or file, the entry of `decided`)] for each start test
+    change the test-edits check's verdicts say a ruling covers, the entry
+    found by its stamp."""
+    by = dict((stamp(d), d) for d in decided or ())
+    return [(r.item, by[stamp(r.by)]) for r in edits or ()
+            if r.verdict == testedits.RULED and r.by is not None
+            and stamp(r.by) in by]
 
 
-def rulings(changes, decided, spec_files=None, gates=()):
+def _joined(row, counted):
+    """-> the `(a, d)` git counted for the file of `row` (a row of
+    `testedits.verdicts`), or None: joined on the row's path from the top
+    of the repo, as git names it, whole."""
+    path = (row.rel or row.path).replace("\\", "/")
+    for p, a, d in counted:
+        if p.replace("\\", "/") == path:
+            return a, d
+    return None
+
+
+def edits_owed(edits):
+    """-> the rows of `testedits.verdicts` no ruling covers."""
+    return [r for r in edits or () if r.verdict == testedits.OWED]
+
+
+def edit_line(row, counted=(), loose=()):
+    """-> the head's rulings line for one row of `testedits.verdicts`.
+    `loose` holds the files already modified before the run, by git's path:
+    git's count for one is not the run's alone, so it is not printed."""
+    row = row._replace(path=row.path.replace("\\", "/"),
+                       item=row.item.replace("\\", "/"))
+    n = _joined(row, counted)
+    plus = " +" + str(n[0]) + " -" + str(n[1]) if n else ""
+    if _joined(row, [(p, 0, 0) for p in loose]):
+        plus = " (" + BEFORE_RUN + ")"
+    if row.verdict == testedits.GAINED:
+        python = row.path.endswith(".py")
+        word = "test" if python else "line"
+        added = (str(row.n) + " " + word + ("" if row.n == 1 else "s")
+                 if row.n else "no " + word) + " added"
+        return ("- start test " + row.path + plus + ": " + added + "; every "
+                + word + " it started with "
+                + ("and the code they share read as they were" if python
+                   else "read as it was")
+                + " (" + testedits.NAME + "), no ruling needed")
+    if row.verdict == testedits.EXTENDED:
+        return ("- start test " + row.item + ": extended by " + str(row.n)
+                + " case" + ("" if row.n == 1 else "s") + ", every case it"
+                " had kept with its id (" + testedits.NAME + "), no ruling"
+                " needed")
+    if row.verdict == testedits.RULED:
+        return ("- start test " + row.item + " <- ruling " + stamp(row.by)
+                + (" (" + testedits.said_on(row.cite) + ")" if row.cite
+                   else ""))
+    return ("- start test " + row.item + " (" + row.how + ") <- UNRULED: no"
+            " ruling covers it")
+
+
+def rulings(changes, decided, spec_files=None, gates=(), edits=None):
     """the lines a person owes a ruling on, or that one already covers.
 
-    a pre-existing test whose lines were removed or changed, and a spec file
-    (`TASK.md`, `SPEC*.md` or under `docs/spec*`, from the top of the
-    place) changed at all, each name
-    the decisions.md entry behind them or say UNRULED: for a spec file, the
+    the start tests print the test-edits check's own verdicts, `edits`
+    (`testedits.verdicts`, read on the tree the run leaves): a change a
+    ruling covers names it, one none covers says UNRULED, a file that only
+    gained tests and a start test that only gained parametrize cases need
+    none and say so. with `edits` None (no start snapshot, the read raised,
+    a rebuild from the record) a changed start test file is said not read,
+    never as needing no ruling; a file git counts under a test folder that
+    no verdict names (data, a file the snapshot did not hold) is said not
+    read by the check. a spec file (`TASK.md`, `SPEC*.md` or under
+    `docs/spec*`, from the top of the place) changed at all names the
     ruling a passing spec-files check tied its lines to (`spec_held_by`),
-    else the entry that names it, never a `request:` one. an add-only test
-    change needs none and says so, and so does a test file whose lines
-    removed leave every test it started with and the code they share as they
-    were (`tests_added`, as the test-edits check reads it), and a spec file
-    with lines added and none removed when `spec_files` is `additions`, the
-    flow's rule that allows exactly that.
+    else the entry that names it, never a `request:` one, or says UNRULED,
+    and needs none with lines added and none removed when `spec_files` is
+    `additions`, the flow's rule that allows exactly that.
     """
     out = []
-    added = changes.get("tests_added") or ()
-    held = held_by(gates, decided)
     tied = spec_held_by(gates, decided)
-    for path, a, d in changes.get("tests_changed", []):
-        line = "- pre-existing test " + path + " +" + str(a) + " -" + str(d)
-        if d == 0:
-            out.append(line + ", add-only, no ruling needed")
-            continue
-        if path in added:
-            out.append(line + ", no test it started with or the code its"
-                       " tests share changed, no ruling needed")
-            continue
-        if held.get(path):
-            out.extend(line + ": " + test + " <- ruling " + stamp(by)
-                       + (" (" + testedits.said_on(cite) + ")"
-                          if cite else "")
-                       for test, by, cite in held[path])
-            continue
-        found = _ruling_for(path, decided)
-        out.append(line + (" <- ruling " + stamp(found) if found else
-                           " <- UNRULED: lines removed or changed, and no"
-                           " entry in decisions.md names it"))
+    counted = list(changes.get("tests_changed") or [])
+    if edits is None:
+        if counted:
+            out.append("- test files the run started with changed ("
+                       + ", ".join(p for p, _, _ in counted) + "): the "
+                       + testedits.NAME + " check did not read them at the"
+                       " end, so whether a ruling is owed is not said")
+    else:
+        loose = [f[0] for f in changes.get("files") or ()
+                 if len(f) > 3 and BEFORE_RUN in (f[3] or "")]
+        out.extend(edit_line(r, counted, loose) for r in edits)
+        out.extend("- " + p + " +" + str(a) + " -" + str(d) + ": under a"
+                   " test folder, not read by the " + testedits.NAME
+                   + " check" for p, a, d in counted
+                   if not any(_joined(r, [(p, 0, 0)]) for r in edits))
     for path, a, d in changes.get("spec_changed", []):
         line = "- spec " + path + " +" + str(a) + " -" + str(d)
         if d == 0 and spec_files == specfiles.ADDITIONS:
@@ -2601,7 +2622,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
-          part=(), lost=(), off=(), changed_at_end=None):
+          part=(), lost=(), off=(), changed_at_end=None, edits=None):
     """-> the lines of handoff.md.
 
     `passes` is this run's passes in order and `before` the ones of the run
@@ -2644,6 +2665,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     (`FlowSpec.off`), a line on the head when there is one.
     `changed_at_end` is each found cite whose line still reads changed on the tree the run
     leaves (`changed_after`), None when that was not read.
+    `edits` is the test-edits check's verdicts on the start tests, read on
+    the tree the run leaves (`testedits.verdicts`), None when not read.
     """
     every = list(before) + list(passes)
     blocks = [(p["role"], p["block"]) for p in every]
@@ -2699,8 +2722,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     else:
         out.append("changed: not a git checkout, so what changed is not"
                    " recorded here.")
-    if tests_line(changes):
-        out.append(tests_line(changes))
+    if tests_line(changes, edits):
+        out.append(tests_line(changes, edits))
     if tooling_line(changes):
         out.append(tooling_line(changes))
     if off_line(off):
@@ -2718,11 +2741,15 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                    " cap.")
 
     still = still_open(every, stopped)
-    owed = rulings(changes, decided, spec_files, gates)
+    owed = rulings(changes, decided, spec_files, gates, edits)
     extra = [front.point(investigate.STEP, l[2:]) for l in
              investigate.listed(dug, "DECISIONS")]
+    waits_on = ruling.asked_edits(stopped)
+    extra.extend(front.point("runner", "rule on start test "
+                             + r.item.replace("\\", "/") + " (" + r.how + ")")
+                 for r in edits_owed(edits) if r.item not in waits_on)
     extra.extend(front.point("runner", "rule on " + l[2:]) for l in owed
-                 if "UNRULED" in l)
+                 if l.startswith("- spec ") and "UNRULED" in l)
     went = [p for p in still if p.get("went_on")]
     asking = stopped_at(every, stopped)
     waits = front.stopped_on(stopped, asking, every)
@@ -2730,7 +2757,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                     asking=went if waits else still,
                                     settled=settled(decided, every, run_id))
     on_record = record_of(every, changes, decided, proof)
-    asks_decided = decided_asks(decided, every, run_id, gates)
+    asks_decided = decided_asks(decided, every, run_id, gates, edits)
     by_lead, earlier = ruled_points(asks_decided, every)
     superseded = [p for p in points if p.get("at") in earlier
                   and not repeated(p, points, earlier[p["at"]])]
@@ -2871,7 +2898,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                              if carry[0] == CARRY_ON else ""))
     counts = past_counts(every, changes)
     led = [(past_marked(e[0], counts), past_marked(e[1], counts)) + tuple(e[2:])
-           for e in lead_own_decisions(decided, every, run_id, gates)
+           for e in lead_own_decisions(decided, every, run_id, gates, edits)
            + [entry[:6] for entry in asks_decided]]
     view = front.view(out, found, why, not_done,
                       front.gaps(found, changes.get("spec_changed", []),
@@ -3043,7 +3070,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
 
     out.append("")
     out.append("## rulings")
-    owed = rulings(changes, decided, spec_files, gates)
+    owed = rulings(changes, decided, spec_files, gates, edits)
     out.extend(owed or ["- no pre-existing test or spec file changed"])
     here = set([run_id] + [p["run"] for p in every if p.get("run")])
     out.extend("- on record: " + (past_marked(stamp(d), counts)
@@ -3585,19 +3612,20 @@ def lead_let_lines(decided, passes, run_id):
     return out
 
 
-def lead_own_decisions(decided, passes, run_id, gates=()):
+def lead_own_decisions(decided, passes, run_id, gates=(), edits=None):
     """-> [(the question, the decision, the line that settled it or "",
     whether it departs from the recommendation it stopped on, its rung, the
     tests and spec files the run started with that changed under it)] the
     lead decided of its own handoff in this run or a leg before it
-    (`lead.own`). what changed under it is read off the passing test-edits
-    and spec-files checks (`held_by`, `spec_held_by`): a test or spec file
-    tied to the decision's own entry, and, for a decision taken under the
-    operator's hand-back, a test tied to the hand-back's entry that the
-    decision's question or answer names by its function name."""
+    (`lead.own`). what changed under it is read off the test-edits check's
+    verdicts (`ruled_by`) and the passing spec-files check
+    (`spec_held_by`): a test or spec file tied to the decision's own entry,
+    and, for a decision taken under the operator's hand-back, a test tied
+    to the hand-back's entry that the decision's question or answer names
+    by its function name."""
     runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
     decided = list(decided or [])
-    held, tied = held_by(gates, decided), spec_held_by(gates, decided)
+    held, tied = ruled_by(edits, decided), spec_held_by(gates, decided)
     handed = [d for d in decided if ruling.handed_back(ruling.answered(d))
               and (ruling.settled(d) or ("",))[0] in runs]
     out = []
@@ -3607,12 +3635,11 @@ def lead_own_decisions(decided, passes, run_id, gates=()):
             continue
         named = named_tests(found[1] + " " + found[2])
         ruled = []
-        for path, kept in held.items():
-            for test, by, _ in kept:
-                if (by is d or found[3] and front.handed(found[3])
-                        and by in handed and named & named_tests(test)) \
-                        and test not in ruled:
-                    ruled.append(test)
+        for test, by in held:
+            if (by is d or found[3] and front.handed(found[3])
+                    and by in handed and named & named_tests(test)) \
+                    and test not in ruled:
+                ruled.append(test)
         ruled.extend(path for path, by in tied.items() if d in by
                      and path not in ruled)
         out.append(tuple(found[1:]) + (ruled,))
@@ -3718,7 +3745,7 @@ def repeated(point, points, asking):
                for q in points)
 
 
-def decided_asks(decided, passes, run_id, gates=()):
+def decided_asks(decided, passes, run_id, gates=(), edits=None):
     """-> [(the question, the decision, "", False, its rung, the tests and
     spec files the run started with that changed under it, the places in
     `passes` of the asking pass and of the same step's passes straight
@@ -3732,7 +3759,7 @@ def decided_asks(decided, passes, run_id, gates=()):
     found it. the runner's numbering of an ask is not printed."""
     runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
     decided = list(decided or [])
-    held, tied = held_by(gates, decided), spec_held_by(gates, decided)
+    held, tied = ruled_by(edits, decided), spec_held_by(gates, decided)
     out = []
     for d in decided:
         m = DECIDED_FOR.match(d.decided or "")
@@ -3770,8 +3797,7 @@ def decided_asks(decided, passes, run_id, gates=()):
                 + ", then the lead, " + lead_step
                 + (", after asking the " + consulted.group(1)
                    if consulted else "") + ", decided it")
-        ruled = [test for kept in held.values() for test, by, _ in kept
-                 if by is d]
+        ruled = [test for test, by in held if by is d]
         ruled.extend(path for path, by in tied.items() if d in by
                      and path not in ruled)
         shown = NUMBERED.sub("", verbs.parse(question).needs or question)

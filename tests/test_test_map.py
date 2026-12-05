@@ -199,11 +199,16 @@ def test_the_tests_line_counts_new_files_apart():
     from agentweft.runner import summary
 
     assert summary.tests_line({}) == ""
-    assert summary.tests_line({"test_ids": {
+    changes = {"test_ids": {
         "tests/test_a.py": ["tests/test_a.py::test_x"],
         "tests/test_b.py": ["tests/test_b.py::test_y",
                             "tests/test_b.py::test_z"]},
-        "tests_new": ["tests/test_b.py"]}) == (
+        "tests_new": ["tests/test_b.py"]}
+    assert summary.tests_line(changes, []) == (
         "tests: added 1 to files the run started with / added 2 in new"
         " files / changed 0 the run started with / in files tests/test_a.py,"
         " tests/test_b.py.")
+    assert summary.tests_line(changes) == (
+        "tests: wrote 1 in files the run started with, whether any it started"
+        " with changed not read / added 2 in new files / in files"
+        " tests/test_a.py, tests/test_b.py.")

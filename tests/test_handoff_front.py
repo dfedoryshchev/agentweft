@@ -242,6 +242,39 @@ def test_on_a_stop_the_one_decision_is_the_question_the_run_waits_on():
     assert "TASK.md:7 - the one decision turns on it" in gaps
 
 
+def owed_row(test="tests/test_calc.py::test_two"):
+    from agentweft.guardrails import testedits
+
+    return testedits.Row("tests/test_calc.py", test, testedits.CHANGED,
+                         testedits.OWED, None, "", 0)
+
+
+def test_a_start_test_the_test_edits_question_waits_on_is_asked_once():
+    asking = ("NEEDS: patcher.md changed tests/test_calc.py::test_two, a test"
+              " the run started with. may it change?\n")
+    waiting = summary.build(
+        "f-1", "f", "round the amounts", [a_pass("patcher", asking, "asked")],
+        NO_GIT, [], "1 call", edits=[owed_row()],
+        stopped={"cause": stops.PARKED, "at": "patcher.md",
+                 "why": "patcher.md changed a test the run started with",
+                 "runner": ruling.edits_asked(
+                     ["tests/test_calc.py::test_two"], held=True)})
+    decision = decision_of(waiting)
+    assert "rule on start test" not in decision, decision
+    lines = summary.build(
+        "f-1", "f", "round the amounts", [a_pass("worker", block(
+            did=["money.py: rounds half up"]))], NO_GIT, [], "1 call",
+        edits=[owed_row()],
+        stopped={"cause": stops.CONFLICT, "at": "worker.md",
+                 "why": "TASK.md:3 says amounts round down"})
+    decision = decision_of(lines)
+    said = [l for l in decision.split("\n") if "rule on start test" in l]
+    assert len(said) == 1, decision
+    assert said[0].startswith("  - rule on start test tests/test_calc.py::"
+                              "test_two (changed) (runner"), said
+    assert "UNRULED" not in said[0], said
+
+
 def test_a_finished_run_keeps_its_questions_in_the_order_they_were_asked():
     lines = build([
         a_pass("worker", block(doubts=["should the log line be shorter?"])),

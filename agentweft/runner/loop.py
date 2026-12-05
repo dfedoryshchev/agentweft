@@ -261,6 +261,7 @@ def go(leg):
                                   run, [e.found for e in trail.opened()]
                                   + [(p.get("facts") or {}).get("found")
                                      for p in earlier])),
+                              edits=run.edit_verdicts(),
                               clock={"wall": whole,
                                      "gates": trail.gate_seconds,
                                      "runner": phases},
@@ -434,6 +435,8 @@ def go(leg):
                                 if replayed else "")}
         if hold:
             stopped[stops.PARK] = hold
+        if asked is not None:
+            stopped["runner"] = asked
         note = leave(stopped, needs)
         if index:
             write_index(index)

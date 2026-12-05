@@ -57,6 +57,10 @@ PLAIN = re.compile(r"^- (not done|not fixed|left undone)\b", re.I)
 EDITS = re.compile(r"^- \S+: PASS (?:spec-files|test-edits) - (\S+?): .*"
                    r"(?:none the run started with changed|no line the run"
                    r" started with removed or changed)")
+EDITS_SAID = re.compile(r"^- \S+: (PASS|FAIL) test-edits - ")
+RULED_FREE = re.compile(r"^- (?:start|pre-existing) test (\S+?):? .*no ruling"
+                        r" needed")
+HELD_ITEM = re.compile(r"(?:started with: |, )(\S+) \(")
 REPEATED_IN = ("open questions", "assumed - tell me if wrong", "doubts")
 PROVEN = ("shown on ", "gate-proven on ")
 
@@ -414,6 +418,16 @@ def _no_false(c):
     for l in secs.get("rulings", []):
         if "UNRULED" in l and any(a in l for a in allowed):
             return 0, "UNRULED on an addition a gate allowed: " + l[2:]
+    edits = [l for l in secs.get("tests and checks", []) if EDITS_SAID.match(l)]
+    if edits and EDITS_SAID.match(edits[-1]).group(1) == "FAIL":
+        held = set(HELD_ITEM.findall(edits[-1]))
+        for l in secs.get("rulings", []):
+            m = RULED_FREE.match(l)
+            test = m.group(1) if m else ""
+            if m and (test in held or test.partition("::")[0] in held
+                      if "::" in test else test in edits[-1]):
+                return 0, ("no ruling needed on a start test the last"
+                           " test-edits check failed: " + l[2:])
     red = " ".join(l for l in c["head"] + secs.get("tests and checks", [])
                    if "red first" in l)
     if "gate-proven" in red and not any(

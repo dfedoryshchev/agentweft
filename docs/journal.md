@@ -1180,18 +1180,45 @@ the suite line repeats), each gate skipped by name with its reason (`- regex
 skipped: <reason> (--skip)`, also on the suite line), the rulings on record
 (the entries of `decisions.md` in the place that the runner wrote or found
 there when the run started),
-the spend. a pre-existing test (a test file the start commit held; one the
-run wrote, committed or not, never is) whose lines were removed or changed, and a
-spec file (`TASK.md` or `SPEC*.md` at the top of the place, or a file under
-`docs/spec*` there, or what the project's `spec:` list names; a `*` never
-crosses a `/`) changed at all, each name the
-`decisions.md` entry behind them or print `UNRULED`: for a spec file, the
-ruling the spec-files check tied its removed or changed lines to, and
-otherwise the entry that names it; a `request:` answer rules nothing, so it
-is never the entry named, whichever run wrote it; an add-only test change
-says so, and so does a python test file whose removed lines leave every test it started with and the code they share as they were (the test-edits check's reading: a name added to an import line, formatting), and a spec file with lines added and none
-removed in a flow with `spec_files: additions`, which allows exactly that:
-it is not owed a ruling and is not in the one decision. a step that claims the operator agreed, approved or
+the spend. a start test (in a test file the start commit held; one the run
+wrote, committed or not, never is) prints the test-edits check's own
+verdict, read once on the tree the run leaves with the call the check makes
+(`Run.edits_ruled` over `testedits.changes`, then `testedits.verdicts`), so
+the head never reads a change its own way: `- start test <test> <- ruling
+<stamp>` for a change a ruling covers, with the WRONG TEST cite or
+the override after it; `- start test <test> (<how>) <- UNRULED: no ruling
+covers it` for one none covers (the check's own word: changed, removed,
+deleted with its file, the code its tests share changed, no longer parses,
+`<n> lines removed or rewritten` for a file read by line), each also a
+`rule on start test <test> (<how>)` point in the one decision, unless the
+run waits on the test-edits question that names it (one question per
+risk); `- start test <test>: extended by <n> cases, every case it had kept
+with its id (test-edits), no ruling needed` for a test that only gained
+parametrize cases; `- start test <file> +a -d: <n> tests added; every test
+it started with and the code they share read as they were (test-edits), no
+ruling needed` for a file that only gained tests (`<n> lines added; every
+line it started with read as it was` for a file read by line, `no test
+added` when it gained none). the `+a -d` is git's count joined on the
+file's whole path from the top of the repo, left out when the join misses,
+and left out for a file already modified before the run, whose count is
+not the run's alone: that line says `(already modified before the run)`
+instead. when the check's verdicts
+were not read (no start snapshot, the read failed) a changed start test
+file prints `the test-edits check did not read them at the end, so whether
+a ruling is owed is not said`, and a file git counts under a test folder
+that no verdict names (data, a file the snapshot did not hold) prints `under
+a test folder, not read by the test-edits check`: neither is ever `no ruling
+needed`. a decision that only names the file rules nothing, as the check
+reads it. the `tests:` line counts as changed the test ids the verdicts
+name. a spec file (`TASK.md` or `SPEC*.md` at the top of the place, or a
+file under `docs/spec*` there, or what the project's `spec:` list names; a
+`*` never crosses a `/`) changed at all names the `decisions.md` entry
+behind it or prints `UNRULED`: the ruling the spec-files check tied its
+removed or changed lines to, and otherwise the entry that names it; a
+`request:` answer rules nothing, so it is never the entry named, whichever
+run wrote it; a spec file with lines added and none removed in a flow with
+`spec_files: additions`, which allows exactly that, is not owed a ruling
+and is not in the one decision. a step that claims the operator agreed, approved or
 ruled ("the user approved", "as agreed") with none on record is printed under "rulings" as "authority
 claimed, no ruling on record"; an open question ("nobody has ruled", "not
 approved yet") is not a claim. a VERIFIED claim the transcript does not show

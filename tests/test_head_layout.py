@@ -180,9 +180,9 @@ def test_a_lead_decision_names_the_test_that_changed_under_it():
 
 
 def held_run(by_handback):
-    """-> (the decided entries, the gates) of a run whose test-edits check
-    let a start test change under the operator's hand-back or under the
-    lead's own decision."""
+    """-> (the decided entries, the test-edits check's verdicts) of a run
+    whose check let a start test change under the operator's hand-back or
+    under the lead's own decision."""
     from agentweft.guardrails import testedits
 
     handed = answered("planner.md", "f-1", "may the old test go?", "you decide")
@@ -191,11 +191,10 @@ def held_run(by_handback):
         "replace it", "the request asks for it"),
         at=datetime.datetime(2026, 1, 1, 9, 31))
     by = handed if by_handback else own
-    gate = {"gate": testedits.NAME, "ok": True,
-            "detail": "tests/test_import.py: 1 test changed: "
-                      "tests/test_import.py::test_two_files (ruling "
-                      + summary.stamp(by) + ")"}
-    return [handed, own], [gate]
+    row = testedits.Row("tests/test_import.py",
+                        "tests/test_import.py::test_two_files",
+                        testedits.CHANGED, testedits.RULED, by, "", 0)
+    return [handed, own], [row]
 
 
 REPLAY = {"gate": "red-first", "ok": True, "detail": "1 written first and red",
@@ -215,7 +214,8 @@ def test_a_red_line_naming_only_a_product_file_is_answered_by_no_replay():
 
 
 def test_the_decisions_entry_and_its_check_tie_the_test_to_it():
-    decided, gates = held_run(False)
-    found = [d for d in summary.lead_own_decisions(decided, [], "f-1", gates)]
+    decided, rows = held_run(False)
+    found = [d for d in summary.lead_own_decisions(decided, [], "f-1",
+                                                   edits=rows)]
     assert [d[-1] for d in found] == [["tests/test_import.py::test_two_files"]]
     assert summary.lead_own_decisions(decided, [], "f-1", ())[0][-1] == []

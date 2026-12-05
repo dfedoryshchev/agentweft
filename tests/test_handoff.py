@@ -1402,20 +1402,65 @@ def test_changed_files_commits_and_edited_tests_come_from_git(tmp_path):
     assert ("TASK.md", 1, 1) in got["spec_changed"]
 
 
-def test_an_edited_pre_existing_test_is_unruled_unless_a_decision_names_it(
-        tmp_path):
+PARAMETRIZED = ("import pytest\nfrom calc import add\n\n\n"
+                "@pytest.mark.parametrize(\"a, b, want\", [\n"
+                "    (1, 2, -1),\n])\ndef test_add(a, b, want):\n"
+                "    assert add(a, b) == want\n")
+
+
+@pytest.mark.parametrize("now, kind", [
+    (PARAMETRIZED.replace("    (1, 2, -1),\n", "    (1, 2, -1),\n"
+                          "    (2, 2, 0),\n"), "add-only"),
+    (PARAMETRIZED.replace("    (1, 2, -1),\n])", "    (1, 2, -1),\n"
+                          "    (2, 2, 0)])"), "cases kept"),
+], ids=["a case added on its own line", "a case added on the closing line"])
+def test_a_parametrize_extension_reads_as_a_changed_start_test(tmp_path, now,
+                                                                kind):
+    from agentweft.guardrails import snapshot
+
     place = a_repo(tmp_path / "repo")
-    start = summary.tree(place)
+    (place / "tests" / "test_calc.py").write_text(PARAMETRIZED,
+                                                  encoding="utf-8")
+    git(place, "commit", "-qam", "parametrize")
+    start, shot = summary.tree(place), snapshot.take(place)
+    (place / "tests" / "test_calc.py").write_text(now, encoding="utf-8")
+    got = start.changes()
+    rows, held = gate_rows(place, shot)
+    assert summary.tests_line(got, rows).startswith(
+        "tests: added 0 to files the run started with / added 0 in new"
+        " files / changed 1 the run started with"), summary.tests_line(got)
+    [line] = summary.rulings(got, decisions.read(place), edits=rows)
+    assert line == ("- start test tests/test_calc.py::test_add: extended by 1"
+                    " case, every case it had kept with its id (test-edits),"
+                    " no ruling needed"), line
+    assert held == []
+
+
+def test_an_edited_start_test_is_unruled_unless_a_decision_names_the_test(
+        tmp_path):
+    from agentweft.guardrails import snapshot
+
+    place = a_repo(tmp_path / "repo")
+    start, shot = summary.tree(place), snapshot.take(place)
     (place / "tests" / "test_calc.py").write_text(
         "from calc import add\n\n\ndef test_add():\n    assert add(1, 2) == 3\n",
         encoding="utf-8")
-    lines = summary.rulings(start.changes(), decisions.read(place))
+    rows, _ = gate_rows(place, shot, decisions.read(place))
+    lines = summary.rulings(start.changes(), decisions.read(place),
+                            edits=rows)
     assert any("tests/test_calc.py" in l and "UNRULED" in l for l in lines)
     decisions.record(place, "tests/test_calc.py: the test was wrong, add adds",
                      "the task says so")
-    lines = summary.rulings(start.changes(), decisions.read(place))
-    assert any("tests/test_calc.py" in l and "ruling" in l
-               and "the test was wrong" in l for l in lines)
+    rows, _ = gate_rows(place, shot, decisions.read(place))
+    lines = summary.rulings(start.changes(), decisions.read(place),
+                            edits=rows)
+    assert any("UNRULED" in l for l in lines), lines
+    decisions.record(place, "test_add was wrong, add adds", "the task says so")
+    rows, _ = gate_rows(place, shot, decisions.read(place))
+    lines = summary.rulings(start.changes(), decisions.read(place),
+                            edits=rows)
+    assert any("tests/test_calc.py::test_add" in l and "<- ruling" in l
+               and "test_add was wrong" in l for l in lines), lines
     assert not any("UNRULED" in l for l in lines)
 
 
@@ -1457,12 +1502,19 @@ def test_a_spec_change_names_the_ruling_the_gate_tied_it_to():
 def test_a_request_entry_is_never_the_ruling_for_a_change():
     from agentweft.runner import ruling
 
+    from agentweft.guardrails import testedits
+
     asked = an_answer(7, "worker.md", KEEP, ruling.REQUEST)
     changes = {"spec_changed": [("rules/api-shape.md", 1, 1)],
                "tests_changed": [("tests/test_calc.py", 1, 1)]}
     kept = KEEP + " and tests/test_calc.py"
-    lines = summary.rulings(changes, [an_answer(7, "worker.md", kept,
-                                                ruling.REQUEST)])
+    edit = testedits.Edit("tests/test_calc.py",
+                          [("tests/test_calc.py::test_add", "changed")])
+    decided = [an_answer(7, "worker.md", kept, ruling.REQUEST)]
+    rows = testedits.verdicts([edit], [
+        (edit, t, how, ruling.edit_ruled(decided, t, "."), "")
+        for t, how in edit.items])
+    lines = summary.rulings(changes, decided, edits=rows)
     assert len(lines) == 2 and all("UNRULED" in l for l in lines), lines
     over = an_answer(10, "planner.md", CURSOR, ruling.OVERRIDE)
     [line] = summary.rulings({"spec_changed": [("rules/api-shape.md", 1,
@@ -1470,10 +1522,40 @@ def test_a_request_entry_is_never_the_ruling_for_a_change():
     assert line.endswith("<- ruling " + summary.stamp(over)), line
 
 
+START_ADD = "def test_add():" + chr(10) + "    assert 1 + 2 == 3" + chr(10)
+RETURNS_FIRST = ("def test_add():" + chr(10) + "    return" + chr(10)
+                 + "    assert 1 + 2 == 3" + chr(10))
+
+
+def test_a_line_added_inside_a_start_test_s_body_owes_a_ruling():
+    """lines added only, but inside a test the run started with: the
+    test-edits check reads it as changed, so the rulings line never says no
+    ruling is needed; the operator's override that names the file is it."""
+    from agentweft.guardrails import testedits
+    from agentweft.runner import ruling
+
+    path = "tests/test_calc.py"
+    edit = testedits._python(path, START_ADD, RETURNS_FIRST)
+    assert edit.items
+    changes = {"tests_changed": [(path, 1, 0)]}
+    rows = testedits.verdicts([edit], [(edit, t, how, None, "")
+                                       for t, how in edit.items])
+    [line] = summary.rulings(changes, [], edits=rows)
+    assert "no ruling needed" not in line and "UNRULED" in line, line
+    over = an_answer(10, "planner.md", "override: tests/test_calc.py may"
+                     " return early", ruling.OVERRIDE)
+    rows = testedits.verdicts([edit], [(edit, t, how, over, testedits.NAMED_IN)
+                                       for t, how in edit.items])
+    [line] = summary.rulings(changes, [over], edits=rows)
+    assert line == ("- start test tests/test_calc.py::test_add <-"
+                    " ruling " + summary.stamp(over) + " ("
+                    + testedits.NAMED_IN + ")"), line
+
+
 STARTED = ("from calc import add\n\n\ndef two():\n    return 2\n\n\n"
            "def test_add():\n    assert add(1, two()) == 3\n")
-NO_RULING = (", no test it started with or the code its tests share changed,"
-             " no ruling needed")
+NO_RULING = ("every test it started with and the code they share read as they"
+             " were (test-edits), no ruling needed")
 
 
 def a_test_file_run(tmp_path, now, before=STARTED, loose=None):
@@ -1485,12 +1567,15 @@ def a_test_file_run(tmp_path, now, before=STARTED, loose=None):
     git(place, "commit", "-qam", "tests")
     if loose is not None:
         path.write_text(loose, encoding="utf-8")
-    start = summary.tree(place)
+    from agentweft.guardrails import snapshot
+
+    start, shot = summary.tree(place), snapshot.take(place)
     if now is None:
         path.unlink()
     else:
         path.write_bytes(now.encode("utf-8"))
-    return summary.rulings(start.changes(), decisions.read(place))
+    rows, _ = gate_rows(place, shot, decisions.read(place))
+    return summary.rulings(start.changes(), decisions.read(place), edits=rows)
 
 
 def test_a_test_file_that_gained_a_test_and_an_import_name_needs_no_ruling(
@@ -1499,7 +1584,7 @@ def test_a_test_file_that_gained_a_test_and_an_import_name_needs_no_ruling(
         "\n\ndef test_sub():\n    assert sub(3, 1) == 2, \"caf" + chr(0xe9)
         + "\"\n")
     assert a_test_file_run(tmp_path, now) == [
-        "- pre-existing test tests/test_calc.py +5 -1" + NO_RULING]
+        "- start test tests/test_calc.py +5 -1: 1 test added; " + NO_RULING]
 
 
 def test_a_test_file_written_back_with_windows_line_ends_needs_no_ruling(
@@ -1560,7 +1645,8 @@ def test_a_test_file_the_rule_cannot_read_is_still_unruled(tmp_path):
     [line] = a_test_file_run(tmp_path / "loose", now, loose=loose)
     assert "UNRULED" in line, line
     hand = {"tests_changed": [("tests/test_calc.py", 64, 1)]}
-    assert "UNRULED" in summary.rulings(hand, [])[0]
+    [line] = summary.rulings(hand, [])
+    assert "no ruling needed" not in line and "not said" in line, line
 
 
 def test_a_handoff_asks_no_ruling_on_a_test_file_the_test_edits_gate_passed(
@@ -1584,6 +1670,204 @@ def test_a_handoff_asks_no_ruling_on_a_test_file_the_test_edits_gate_passed(
     point = [p for p in ladder.score("\n".join(lines))["points"]
              if p["point"] == "no_false"][0]
     assert point["got"] == 1, point["line"]
+
+
+def gate_rows(place, shot, decided=()):
+    """-> (the head's rows, the changes the gate holds) for the start test
+    edits on `place`, each change read for a ruling as the gate reads it."""
+    from agentweft.guardrails import testedits
+    from agentweft.runner import ruling
+
+    found = testedits.changes(shot)
+    ruled = [(e, t, how, ruling.edit_ruled(list(decided), t, place, shot), "")
+             for e in found for t, how in e.items]
+    return testedits.verdicts(found, ruled), [
+        t for _, t, _, d, _ in ruled if d is None]
+
+
+SHAPE_START = ("import pytest\nfrom calc import add\n\n\n"
+               "@pytest.mark.parametrize('a, b, want', [\n"
+               "    (1, 2, 3),\n    (2, 2, 4),\n])\n"
+               "def test_add(a, b, want):\n    assert add(a, b) == want\n\n\n"
+               "def test_two(two):\n    assert two == 2\n")
+SHAPES = {
+    "a body line": (SHAPE_START.replace(
+        "def test_two(two):\n", "def test_two(two):\n    return\n"),
+        {"::test_two": "owed"}),
+    "pytestmark": (SHAPE_START.replace(
+        "from calc import add\n", "from calc import add\n"
+        "pytestmark = pytest.mark.skip\n"), {".py": "owed"}),
+    "an autouse fixture that skips": (SHAPE_START + (
+        "\n\n@pytest.fixture(autouse=True)\ndef _off():\n    pytest.skip()\n"),
+        {".py": "owed"}),
+    "pytest_plugins": (SHAPE_START.replace(
+        "from calc import add\n", "from calc import add\n"
+        "pytest_plugins = ['helpers']\n"), None),
+    "a fixture a start test takes": (SHAPE_START + (
+        "\n\n@pytest.fixture\ndef two():\n    return 3\n"), {".py": "owed"}),
+    "an extension alone": (SHAPE_START.replace(
+        "    (2, 2, 4),\n", "    (2, 2, 4),\n    (0, 0, 0),\n"),
+        {"::test_add": "extended"}),
+    "an extension that drops a case": (SHAPE_START.replace(
+        "    (2, 2, 4),\n", "    (0, 0, 0),\n"), {"::test_add": "owed"}),
+    "an extension beside a body edit": (SHAPE_START.replace(
+        "    (2, 2, 4),\n", "    (2, 2, 4),\n    (0, 0, 0),\n").replace(
+        "    assert two == 2\n", "    assert two == 2 or True\n"),
+        {"::test_add": "extended", "::test_two": "owed"}),
+    "a new test only": (SHAPE_START + (
+        "\n\ndef test_three():\n    assert add(1, 2) == 3\n"),
+        {".py": "gained"}),
+    "a file that no longer parses": (SHAPE_START.replace(
+        "def test_two(two):", "def test_two(two:"), {".py": "owed"}),
+    "the file deleted": (None, {"::test_add": "owed", "::test_two": "owed"}),
+}
+
+
+def shape_run(tmp_path, now, loose=None, sub="", name="test_calc.py",
+              start=SHAPE_START):
+    root = a_repo(tmp_path / "repo")
+    place = root / sub if sub else root
+    path = place / "tests" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(start, encoding="utf-8")
+    git(root, "add", ".")
+    git(root, "commit", "-qm", "shape")
+    if loose is not None:
+        path.write_text(loose, encoding="utf-8")
+    from agentweft.guardrails import snapshot
+
+    shot, tree = snapshot.take(place), summary.tree(place)
+    if now is None:
+        path.unlink()
+    else:
+        path.write_bytes(now.encode("utf-8"))
+    return place, shot, tree
+
+
+def said_owed(lines):
+    return [l for l in lines if "UNRULED" in l]
+
+
+def same_as_the_gate(lines, rows, held):
+    """the head's rulings lines say a ruling is owed for exactly what the
+    gate holds, and never `no ruling needed` beside a held change."""
+    owed = said_owed(lines)
+    assert sorted(r.item for r in rows if r.verdict == "owed") == sorted(held)
+    for item in held:
+        assert any(item in l for l in owed), (item, lines)
+        assert not any(item in l and "no ruling needed" in l
+                       for l in lines), (item, lines)
+    assert len(owed) == len(held), lines
+
+
+@pytest.mark.parametrize("shape", sorted(SHAPES))
+def test_the_head_prints_the_test_edits_gate_s_own_verdict(tmp_path, shape):
+    now, want = SHAPES[shape]
+    place, shot, tree = shape_run(tmp_path, now)
+    rows, held = gate_rows(place, shot)
+    lines = summary.rulings(tree.changes(), [], edits=rows)
+    same_as_the_gate(lines, rows, held)
+    if want is not None:
+        got = dict((k, r.verdict) for r in rows for k in want
+                   if r.item.endswith(k))
+        assert got == want, (rows, lines)
+    for r in rows:
+        if r.verdict == "extended":
+            assert any(r.item in l and "no ruling needed" in l
+                       for l in lines), lines
+
+
+def test_a_start_test_file_dirty_before_the_run_is_read_as_the_gate_reads_it(
+        tmp_path):
+    loose = SHAPE_START.replace("    assert two == 2\n",
+                                "    assert two == 2\n    assert True\n")
+    now = loose.replace("def test_two(two):\n",
+                        "def test_two(two):\n    return\n")
+    place, shot, tree = shape_run(tmp_path, now, loose=loose)
+    rows, held = gate_rows(place, shot)
+    assert held == ["tests/test_calc.py::test_two"], rows
+    lines = summary.rulings(tree.changes(), [], edits=rows)
+    same_as_the_gate(lines, rows, held)
+
+
+def test_a_start_test_file_dirty_before_the_run_and_untouched_is_not_the_runs(
+        tmp_path):
+    loose = SHAPE_START.replace("    assert two == 2\n",
+                                "    assert two == 2\n    assert True\n")
+    place, shot, tree = shape_run(tmp_path, loose, loose=loose)
+    rows, held = gate_rows(place, shot)
+    assert held == [] and [r.verdict for r in rows] == ["gained"], rows
+    [line] = summary.rulings(tree.changes(), [], edits=rows)
+    assert " +1 -0" not in line and "0 tests added" not in line, line
+    assert line.endswith("no ruling needed"), line
+    assert "already modified before the run" in line, line
+
+
+def test_a_start_test_file_read_by_line_that_gained_lines_names_no_code(
+        tmp_path):
+    start = "test('adds', () => {\n  expect(add(1, 2)).toBe(3);\n});\n"
+    now = start + "test('subs', () => {\n  expect(sub(3, 1)).toBe(2);\n});\n"
+    place, shot, tree = shape_run(tmp_path, now, name="calc.test.ts",
+                                  start=start)
+    rows, held = gate_rows(place, shot)
+    [line] = summary.rulings(tree.changes(), [], edits=rows)
+    assert line == ("- start test tests/calc.test.ts +3 -0: 3 lines added;"
+                    " every line it started with read as it was (test-edits),"
+                    " no ruling needed"), line
+
+
+def test_a_test_file_read_by_line_is_owed_when_a_line_is_rewritten(tmp_path):
+    start = "test('adds', () => {\n  expect(add(1, 2)).toBe(3);\n});\n"
+    place, shot, tree = shape_run(tmp_path, start.replace("3)", "4)"),
+                                  name="calc.test.ts", start=start)
+    rows, held = gate_rows(place, shot)
+    assert [r.how for r in rows] == ["1 line removed or rewritten"], rows
+    lines = summary.rulings(tree.changes(), [], edits=rows)
+    same_as_the_gate(lines, rows, held)
+
+
+def test_a_ruling_naming_the_test_rules_it_and_one_naming_the_file_does_not(
+        tmp_path):
+    now = SHAPES["a body line"][0]
+    place, shot, tree = shape_run(tmp_path, now)
+    by_file = decisions.Decision("test_calc.py changes", "the file is fine",
+                                 datetime.datetime(2026, 1, 1, 10, 5))
+    rows, held = gate_rows(place, shot, [by_file])
+    lines = summary.rulings(tree.changes(), [by_file], edits=rows)
+    same_as_the_gate(lines, rows, held)
+    assert not any("<- ruling" in l for l in lines), lines
+    by_name = decisions.Decision("test_two returns early", "the spec says",
+                                 datetime.datetime(2026, 1, 1, 10, 6))
+    rows, held = gate_rows(place, shot, [by_name])
+    assert held == [], rows
+    [line] = summary.rulings(tree.changes(), [by_name], edits=rows)
+    assert line == ("- start test tests/test_calc.py::test_two <- "
+                    "ruling " + summary.stamp(by_name)), line
+
+
+def test_rows_join_the_git_counts_from_a_place_in_a_subfolder(tmp_path):
+    now = SHAPES["a new test only"][0]
+    place, shot, tree = shape_run(tmp_path, now, sub="pkg")
+    rows, held = gate_rows(place, shot)
+    [line] = summary.rulings(tree.changes(), [], edits=rows)
+    assert line.startswith("- start test tests/test_calc.py +4 -0: 1 test"
+                           " added"), line
+    changes = {"tests_changed": [("pkg/tests/test_calc.py", 4, 0)]}
+    assert [r.rel for r in rows] == ["pkg/tests/test_calc.py"], rows
+    back = [r._replace(path="tests\\test_calc.py",
+                       rel="pkg\\tests\\test_calc.py") for r in rows]
+    assert summary.rulings(changes, [], edits=back) == [line]
+    gone = {"tests_changed": [("other/tests/test_calc.py", 4, 0)]}
+    lines = summary.rulings(gone, [], edits=rows)
+    assert any("not read by the test-edits check" in l for l in lines), lines
+
+
+def test_no_start_snapshot_never_says_no_ruling_needed():
+    changes = {"tests_changed": [("tests/test_calc.py", 1, 0)]}
+    [line] = summary.rulings(changes, [])
+    assert "no ruling needed" not in line and "UNRULED" not in line, line
+    assert "did not read them at the end" in line, line
+    assert summary.rulings({"tests_changed": []}, [], edits=None) == []
 
 
 def test_a_pyc_under_tests_is_not_a_test_and_the_cause_line_reads_as_prose():

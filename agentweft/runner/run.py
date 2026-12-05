@@ -1154,6 +1154,20 @@ class Run(object):
                 out.append((edit, test, how, d, cite))
         return out
 
+    def edit_verdicts(self):
+        """-> the test-edits check's verdicts on the start tests as the tree
+        is now (`testedits.verdicts` over `edits_ruled`, the gate's own
+        reading), for the head; None when there is no hashed start snapshot
+        or the read fails, which the head says as not read."""
+        start = getattr(self, "start", None)
+        if start is None or not start.hashed:
+            return None
+        try:
+            found = testedits.changes(start)
+            return testedits.verdicts(found, self.edits_ruled(found))
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            return None
+
     def lead_let(self):
         """-> {test id or file: (the entry, its diff)} the flow's lead let
         stand under the operator's `you decide` (`ruling.lead_let`), read

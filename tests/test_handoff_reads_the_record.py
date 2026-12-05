@@ -226,14 +226,17 @@ def test_the_console_prints_the_classes_the_head_prints():
 
 
 def test_the_tests_line_counts_changed_tests_apart_from_new_ones():
+    from agentweft.guardrails import testedits
+
+    old = testedits.Row("tests/test_import.py",
+                        "tests/test_import.py::test_old", "changed",
+                        testedits.OWED, None, "", 0)
     assert summary.tests_line({"test_ids": {
         "tests/test_import.py": ["tests/test_import.py::test_a",
                                  "tests/test_import.py::test_b",
                                  "tests/test_import.py::test_old"],
         "tests/test_new.py": ["tests/test_new.py::test_c"]},
-        "tests_new": ["tests/test_new.py"],
-        "tests_edited": {"tests/test_import.py":
-                         ["tests/test_import.py::test_old"]}}) == (
+        "tests_new": ["tests/test_new.py"]}, [old]) == (
         "tests: added 2 to files the run started with / added 1 in new"
         " files / changed 1 the run started with / in files"
         " tests/test_import.py, tests/test_new.py.")
@@ -254,7 +257,9 @@ def test_a_test_file_the_run_wrote_and_committed_is_not_pre_existing(
     git(place, "init", "-q")
     git(place, "add", "-A")
     git(place, "commit", "-qm", "start")
-    tree = summary.Tree(place)
+    from agentweft.guardrails import snapshot, testedits
+
+    tree, shot = summary.Tree(place), snapshot.take(place)
     (place / "tests" / "test_top.py").write_text(
         "def test_top():" + NL + "    assert 1" + NL, encoding="utf-8")
     with open(place / "tests" / "test_old.py", "a", encoding="utf-8") as f:
@@ -262,11 +267,13 @@ def test_a_test_file_the_run_wrote_and_committed_is_not_pre_existing(
     git(place, "add", "-A")
     git(place, "commit", "-qm", "tests first")
     changes = tree.changes()
-    said = summary.rulings(changes, [])
-    assert "- pre-existing test tests/test_old.py +2 -0, add-only, no ruling" \
-        " needed" in said, said
-    assert not any("test_top.py" in s for s in said), said
-    assert summary.tests_line(changes) == (
+    found = testedits.changes(shot)
+    rows = testedits.verdicts(found, [])
+    said = summary.rulings(changes, [], edits=rows)
+    assert said == ["- start test tests/test_old.py +2 -0: 1 test added; every"
+                    " test it started with and the code they share read as"
+                    " they were (test-edits), no ruling needed"], said
+    assert summary.tests_line(changes, rows) == (
         "tests: added 1 to files the run started with / added 1 in new"
         " files / changed 0 the run started with / in files"
         " tests/test_old.py, tests/test_top.py.")

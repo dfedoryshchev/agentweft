@@ -391,3 +391,56 @@ def test_the_bench_scores_run_folders_on_the_ladder(tmp_path, capsys):
 def test_the_bench_refuses_a_ladder_with_no_handoff_to_score(tmp_path, capsys):
     assert bench.main(["--ladder", str(tmp_path)]) == 1
     assert "no handoff.md" in capsys.readouterr().out
+
+
+PASSED_EDITS = ("- patcher.md: PASS test-edits - tests/test_report.py: 1 test"
+                " added, none the run started with changed")
+FAILED_EDITS = ("- patcher.md: FAIL test-edits - patcher.md changed tests the"
+                " run started with: tests/test_report.py (the code its tests"
+                " share changed)")
+
+
+def test_an_extended_start_test_beside_another_one_owed_scores_as_true():
+    """one test extended and another in the same file changed: the failed
+    check names the changed test only, so the extended one's `no ruling
+    needed` is true. the extension is matched by its test id whole, or the
+    file when the check holds the file itself."""
+    worker = ("- worker.md: PASS test-edits - tests/test_report.py: 1 test"
+              " added, none the run started with changed")
+    owed = ("- patcher.md: FAIL test-edits - patcher.md changed tests the run"
+            " started with: tests/test_report.py::test_b (changed). put each"
+            " back as the run found it")
+    extended = ("- start test tests/test_report.py::test_a: extended by 1"
+                " case, every case it had kept with its id (test-edits), no"
+                " ruling needed\n- start test tests/test_report.py::test_b"
+                " (changed) <- UNRULED: no ruling covers it")
+    text = DONE.replace(worker, "- worker.md: PASS regex - fine").replace(
+        PASSED_EDITS, owed).replace(
+        "- pre-existing test tests/test_report.py +7 -0, add-only, no ruling"
+        " needed", extended)
+    assert got(ladder.score(text))["no_false"] == 1
+    for held in ("tests/test_report.py::test_a (changed)",
+                 "tests/test_report.py (the code its tests share changed)",
+                 "tests/test_report.py::test_b (changed), "
+                 "tests/test_report.py::test_a (removed)"):
+        said = text.replace("tests/test_report.py::test_b (changed). put",
+                            held + ". put")
+        assert got(ladder.score(said))["no_false"] == 0, held
+    near = text.replace("::test_b (changed). put", "::test_ab (changed). put")
+    assert got(ladder.score(near))["no_false"] == 1
+
+
+def test_no_ruling_needed_on_a_start_test_the_last_edits_check_failed_is_false():
+    assert PASSED_EDITS in DONE
+    text = DONE.replace(PASSED_EDITS, FAILED_EDITS)
+    assert got(ladder.score(text))["no_false"] == 0
+    for said in ("- start test tests/test_report.py +7 -0: 1 test added;"
+                 " every test it started with and the code they share read"
+                 " as they were (test-edits), no ruling needed",
+                 "- start test tests/test_report.py::test_a: extended by 1"
+                 " case, every case it had kept with its id (test-edits), no"
+                 " ruling needed"):
+        assert got(ladder.score(text.replace(
+            "- pre-existing test tests/test_report.py +7 -0, add-only, no"
+            " ruling needed", said)))["no_false"] == 0, said
+    assert got(ladder.score(DONE))["no_false"] == 1
