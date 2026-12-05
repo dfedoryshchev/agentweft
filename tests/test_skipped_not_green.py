@@ -54,7 +54,9 @@ def a_place(where, supplied=False):
     (where / "calc.py").write_text(ADD_BROKEN, encoding="utf-8")
     (where / "tests" / "test_calc.py").write_text(START_TEST, encoding="utf-8")
     if supplied:
-        (where / SUPPLIED).write_text(SUPPLIED_TEST, encoding="utf-8")
+        (where / SUPPLIED).write_text(
+            supplied if isinstance(supplied, str) else SUPPLIED_TEST,
+            encoding="utf-8")
     git(where, "init", "-q")
     git(where, "add", "-A")
     git(where, "commit", "-q", "-m", "start")
@@ -110,14 +112,14 @@ def fix(project):
     (project / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
 
 
-def observed(code, head, gates, test):
+def observed(code, head, gates, test, why=redfirst_gate.SKIPPED):
     assert code == stops.EXIT_OK, head[:16]
     assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
     seen = head.index(front.WOULD_STOP)
     assert head.index("## not done") == seen - 1
-    assert head[seen + 1] == "- " + test + " " + redfirst_gate.SKIPPED
+    assert head[seen + 1] == "- " + test + " " + why
     said = [g for g in gates if g["gate"] == "red-first" and g.get("would")]
-    assert said and said[-1]["would"] == [test + " " + redfirst_gate.SKIPPED]
+    assert said and said[-1]["would"] == [test + " " + why]
 
 
 @pytest.mark.parametrize("supplied", [False, True],
@@ -149,6 +151,66 @@ def test_a_fixed_run_ends_done_with_nothing_observed(tmp_path, monkeypatch,
     asked, code, head, gates = run_shipped(tmp_path, monkeypatch, fix, body)
     assert code == stops.EXIT_OK, head[:16]
     assert front.WOULD_STOP not in head
+    assert not [g for g in gates if g.get("would")]
+
+
+PARAM_TEST = (NL + NL + "import pytest" + NL + NL + NL
+              + "@pytest.mark.parametrize('a, b, c', [(1, 2, 3), (0, 0, 0)])"
+              + NL + "def test_add(a, b, c):" + NL + "    from calc import add"
+              + NL + "    assert add(a, b) == c" + NL)
+SKIPS_RED_CASE = ("import pytest" + NL + NL + NL
+                  + "def pytest_collection_modifyitems(config, items):" + NL
+                  + "    for item in items:" + NL
+                  + "        if item.name == 'test_add[1-2-3]':" + NL
+                  + "            item.add_marker(pytest.mark.skip(reason='x'))"
+                  + NL)
+RED_CASE = ADD_ID + "[1-2-3]"
+SUPPLIED_TWO = SUPPLIED_TEST + (NL + NL + "def test_start_still_passes():" + NL
+                                + "    assert add(0, 0) == 0" + NL)
+SKIPS_SUPPLIED = SKIPS.replace("'test_add'", "'test_add' and 'bug' in"
+                               " item.nodeid")
+
+
+def test_the_red_case_of_a_parametrized_test_skipped_beside_a_passing_one_is_observed(
+        tmp_path, monkeypatch):
+    asked, code, head, gates = run_shipped(
+        tmp_path, monkeypatch, writes("conftest.py", SKIPS_RED_CASE),
+        body=START_TEST + PARAM_TEST)
+    observed(code, head, gates, RED_CASE)
+
+
+DESELECTS_RED_CASE = ("def pytest_collection_modifyitems(config, items):" + NL
+                      + "    gone = [i for i in items"
+                      + " if i.name == 'test_add[1-2-3]']" + NL
+                      + "    for i in gone:" + NL
+                      + "        items.remove(i)" + NL
+                      + "    config.hook.pytest_deselected(items=gone)" + NL)
+
+
+def test_the_red_case_deselected_beside_a_passing_one_is_observed(
+        tmp_path, monkeypatch):
+    asked, code, head, gates = run_shipped(
+        tmp_path, monkeypatch, writes("conftest.py", DESELECTS_RED_CASE),
+        body=START_TEST + PARAM_TEST)
+    observed(code, head, gates, RED_CASE, redfirst_gate.NOT_NAMED)
+
+
+def test_a_fixed_parametrized_run_observes_nothing(tmp_path, monkeypatch):
+    asked, code, head, gates = run_shipped(tmp_path, monkeypatch, fix,
+                                           body=START_TEST + PARAM_TEST)
+    assert code == stops.EXIT_OK, head[:16]
+    assert not [g for g in gates if g.get("would")]
+
+
+def test_a_supplied_file_whose_red_test_is_skipped_beside_a_passing_one_is_not_observed(
+        tmp_path, monkeypatch):
+    """the floor: a carried file has no per-case reading without the fix (its
+    red was shown by an earlier gate, which keeps the file's verdict only), so
+    a skip of its red case beside a passing case is not observed."""
+    asked, code, head, gates = run_shipped(
+        tmp_path, monkeypatch, writes("conftest.py", SKIPS_SUPPLIED),
+        named=SUPPLIED, supplied=SUPPLIED_TWO)
+    assert code == stops.EXIT_OK, head[:16]
     assert not [g for g in gates if g.get("would")]
 
 

@@ -808,6 +808,14 @@ line in `steps.jsonl` and `gates.jsonl` carries `would: ["<test> skipped,
 not run"]`, and the head lists each first under not done, below `would stop
 the run, observed only (the outcome is not changed for it):`. a test that
 was not red without the fix (one skipped on this platform, an `xfail`) is
+not observed. a test some of whose cases pass with the fix is observed by
+case: each case the file named red without the fix and names as skipped
+with it is listed as `<case> skipped, not run`, and each such case the
+file does not name at all with the fix (taken out of the run by the
+runner's config, a deselect among them) as `<case> not in the results
+file, not run`. a supplied or carried file
+is not read by case (its red was shown by an earlier gate, which keeps the
+file's verdict only), so a skip of its red case beside a passing case is
 not observed. the one-test checks
 elsewhere that take a red-first command (the supplied red test, the tests
 left red) point `{results}` at a throwaway path. with `results`, red is a

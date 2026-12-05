@@ -39,6 +39,7 @@ PIN_ROLES = ("planner", "architect", "ba")
 RESULTS = "{results}"
 FORMATS = ("junit",)
 SKIPPED = "skipped, not run"
+NOT_NAMED = "not in the results file, not run"
 FIXTURE_ADDED = "fixture not found"
 FIXTURE_HOME = ("a fixture the run adds goes in a test file or a conftest.py"
                 " under the tests")
@@ -436,12 +437,16 @@ class RedFirstGate(Gate):
     fixture_added = None
     # each "<test> skipped, not run" seen on this run of the gate (`batch`)
     would = None
+    # {id: its case ids the results file named red without the fix}
+    red_cases = None
 
     def run(self, text):
         """the gate's result, with `would` set to each test red without the
-        fix that the results file names as skipped with it: observed only,
+        fix that the results file names as skipped with it, and to each case
+        that ran red without the fix and is skipped with it: observed only,
         the result is what it would be without it."""
         self.would = []
+        self.red_cases = {}
         r = self.proves(text)
         if self.would:
             r.would = list(dict.fromkeys(self.would))
@@ -581,7 +586,10 @@ class RedFirstGate(Gate):
         in setup or teardown is read as a failure is, a fixture not found as
         `unran` reads it. an id the file does not name, or names as skipped,
         is left out; one of `skips` (the ids red without the fix) every case
-        of which it names as skipped is also added to `would`."""
+        of which it names as skipped is also added to `would`, and so is
+        each of its cases that ran red without the fix (`adds` is given only
+        on that side, where the red cases are kept) and is skipped here or
+        not named here at all (`not_named`)."""
         if not ids:
             return {}, False
         timeout = int(self.opts.get("timeout", 120)) * len(ids)
@@ -592,8 +600,13 @@ class RedFirstGate(Gate):
         if not found:
             return {}, False
         said, stopped = {}, False
+        skipped = (testread.XFAIL, testread.SKIPPED)
         for i in ids:
             ran, broken = testread.of(found, i)
+            named = testread.cases(found, i)
+            if adds is not None and self.red_cases is not None:
+                self.red_cases[i] = set(t for t, c in named
+                                        if c.state in testread.RED)
             if broken is not None and not ran:
                 said[i] = self.could_not_run(broken.text, adds, True, where) \
                     or ("error", "a collection error")
@@ -603,6 +616,7 @@ class RedFirstGate(Gate):
                 failed = [c for c in ran if c.state in testread.RED]
                 if not failed:
                     said[i] = ("green", "")
+                    self.not_named(i, named, skips)
                 else:
                     text = output_of(failed[0])
                     said[i] = self.unran(i, testread.fixture_missing(
@@ -611,13 +625,28 @@ class RedFirstGate(Gate):
                                                           kind_of(text))
                     self.keep(i, text)
             elif ran and i in skips and self.would is not None \
-                    and all(c.state in (testread.XFAIL, testread.SKIPPED)
-                            for c in ran):
+                    and all(c.state in skipped for c in ran):
                 # run alone, its exit 0 reads as the fix passing it, and a
                 # step can put the skip in the runner's own config (a
                 # top-level conftest, which no writes kind holds)
                 self.would.append(i + " " + SKIPPED)
+            elif ran and i in skips and self.would is not None \
+                    and not any(c.state in testread.RED for c in ran):
+                was_red = (self.red_cases or {}).get(i, set())
+                self.would.extend(t + " " + SKIPPED for t, c in named
+                                  if c.state in skipped and t in was_red)
+                self.not_named(i, named, skips)
         return said, stopped
+
+    def not_named(self, test, named, skips):
+        """add to `would` each case of `test` (one of `skips`) that ran red
+        without the fix and that the results file with it does not name at
+        all: the runner's config took it out of the run."""
+        if test not in skips or self.would is None:
+            return
+        here = set(t for t, _ in named)
+        self.would.extend(t + " " + NOT_NAMED for t in sorted(
+            (self.red_cases or {}).get(test, set()) - here))
 
     def unran(self, test, fixture, output, adds):
         """-> (red | error, kind) for a test without the fix whose fixture

@@ -169,18 +169,28 @@ def of(found, test):
     """-> ([the Case of each id of `found` that ran `test`: the id, a
     parameter of it, or every test of a file], the collection error of its
     file or None)."""
-    test = posixpath.normpath(test.partition("::")[0].replace("\\", "/")) \
-        + test[len(test.partition("::")[0]):]
-    rel = test.partition("::")[0]
-    bare = "::" in test and "[" not in test.rpartition("::")[2]
-    ran = [c for t, c in found.items() if t != rel and (
-        t == test or bare and t.startswith(test + "[")
-        or "::" not in test and t.startswith(test + "::"))]
-    broken = found.get(rel)
+    ran = cases(found, test)
+    broken = found.get(_norm(test).partition("::")[0])
     if broken is not None and (broken.state, broken.phase) != (ERROR,
                                                                COLLECTION):
         broken = None
-    return ran, broken
+    return [c for _, c in ran], broken
+
+
+def _norm(test):
+    return posixpath.normpath(test.partition("::")[0].replace("\\", "/")) \
+        + test[len(test.partition("::")[0]):]
+
+
+def cases(found, test):
+    """-> [(id, Case)] of each id of `found` that ran `test`, as `of` reads
+    them."""
+    test = _norm(test)
+    rel = test.partition("::")[0]
+    bare = "::" in test and "[" not in test.rpartition("::")[2]
+    return [(t, c) for t, c in found.items() if t != rel and (
+        t == test or bare and t.startswith(test + "[")
+        or "::" not in test and t.startswith(test + "::"))]
 
 
 def named(line, test):
