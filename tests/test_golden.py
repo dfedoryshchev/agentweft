@@ -18,6 +18,7 @@ files; `--update-golden flow/path` rewrites the existing one it names.
 import contextlib
 import datetime
 import difflib
+import functools
 import json
 import os
 import re
@@ -1169,11 +1170,17 @@ def hashes_out(value):
 
 
 def spellings(path):
+    return spelt_as(str(path))
+
+
+@functools.lru_cache(maxsize=None)
+def spelt_as(text):
+    path = Path(text)
     out = set()
     for p in (path, path.resolve()):
         out.add(str(p))
         out.add(p.as_posix())
-    return sorted(out, key=len, reverse=True)
+    return tuple(sorted(out, key=len, reverse=True))
 
 
 def scrub(text, tmp_path):
