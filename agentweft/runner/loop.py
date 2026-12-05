@@ -752,7 +752,7 @@ def go(leg):
                 else ("", None))
             if met is not None and not own:
                 own, own_asked = lead_parks(run, step, out)
-                if not own:
+                if not own and not run.held_park:
                     run.held_park = stops.park_by(stops.BY_LEAD_OWN)
                 own = own or (step + "'s consult came back with no question"
                               " to put, so it is the operator's")

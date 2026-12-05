@@ -231,6 +231,22 @@ def test_a_park_the_lead_s_consult_raised_is_held_by_the_consult(tmp_path,
     assert held[0] == stops.BY_CONSULT, held
 
 
+def test_a_consult_that_goes_up_with_no_question_keeps_the_consult_cause(
+        tmp_path, monkeypatch):
+    import test_consult as tc
+    from agentweft.runner import consult, loop
+
+    monkeypatch.setattr(consult, "goes_up", lambda *a, **kw: ("", None))
+    monkeypatch.setattr(loop, "lead_parks", lambda *a, **kw: ("", None))
+    _, _, code, folder, _ = tc.build(
+        tmp_path, monkeypatch, [tc.ASKS, tc.DECIDES],
+        ["FOUND: x" + NL + "RISK: person the date" + NL])
+    assert code == stops.EXIT_STOP
+    lines = tc.lines_of(folder)
+    held = [stops.park_of(l) for l in lines if stops.park_of(l)][-1]
+    assert held[0] == stops.BY_CONSULT, held
+
+
 def test_every_consult_park_names_what_held_it():
     tree = ast.parse((RUNNER / "consult.py").read_text(encoding="utf-8"))
     rung = next(n for n in ast.walk(tree)
