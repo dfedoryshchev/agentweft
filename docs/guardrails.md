@@ -893,7 +893,8 @@ keeps it; `EDIT <n>: reject - <why>` puts it back from the bytes the fence
 kept, before any commit, with no ticket; `EDIT <n>: reject - later` puts it
 back as the nice-to-do it would have been; `EDIT <n>: push back - <what is
 wrong>` puts it back, the lead's words its ticket. a line that opens any
-other way, a reject or push back with no words, and a number answered twice
+other way, a confirm with any words after it (`confirm - only if ...` is not
+a confirm), a reject or push back with no words, and a number answered twice
 decide nothing: the edit stays, `lead: not decided by the lead`. what the
 lead decided is one entry in decisions.md as the lead's; under `retro_edits:
 observe` a confirm there reads `confirmed, observed: put back and kept as

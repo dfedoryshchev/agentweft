@@ -181,6 +181,14 @@ def test_each_page_line_is_read_by_its_number_and_a_second_answer_decides_none()
     assert lead.edits_read("", 2) == {}
 
 
+def test_a_confirm_with_words_after_it_decides_nothing():
+    for words in (" - only if the operator agrees", " - ok", ": yes", " it",
+                  " -"):
+        assert lead.edits_read("EDIT 1: confirm" + words + NL
+                               + "EDIT 2: confirm." + NL, 2) == {
+            2: (lead.CONFIRMED, "")}, words
+
+
 def test_reject_later_is_read_whatever_its_case():
     for word in ("later", "Later", "LATER"):
         assert lead.edits_read("EDIT 1: reject - " + word + ": after the"

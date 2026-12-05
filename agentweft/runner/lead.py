@@ -548,8 +548,9 @@ def edits_page(entries, hunks):
 def edits_read(output, count):
     """-> {number: (verdict, the lead's words)} of each `EDIT <n>:` line of
     a lead's answer outside fences and quotes, numbers 1 to `count` only; a
-    reject or push back with no words, and every answer to a number
-    answered twice, decide nothing."""
+    confirm with any words after it (a conditional confirm), a reject or
+    push back with no words, and every answer to a number answered twice,
+    decide nothing."""
     out, twice = {}, set()
     for _, line in verbs.visible(output or ""):
         m = EDIT_LINE.match(line.rstrip())
@@ -565,7 +566,7 @@ def edits_read(output, count):
             continue
         said = REASON.match(rest)
         if verb == "confirm":
-            if rest.strip() and not said:
+            if rest.strip():
                 continue
             out[n] = (CONFIRMED, "")
         elif said is None:
