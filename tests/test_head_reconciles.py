@@ -67,18 +67,79 @@ def build(tmp_path, monkeypatch, planner_nv=(UNPROBED,), because=NAMED_IT):
     return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, writes)
 
 
-def test_an_item_a_later_steps_reason_answers_with_a_test_is_answered(
+def test_a_later_steps_reason_that_names_the_item_is_a_pointer_and_the_item_stays_open(
         tmp_path, monkeypatch):
     _, _, code, folder, _ = build(tmp_path, monkeypatch)
     assert code == stops.EXIT_OK
     item = UNPROBED[2:]
-    assert item not in head(folder)
-    said = [l for l in record_section(folder, "not verified").split(NL)
-            if item in l]
-    assert said == ["- planner: " + item + " - answered by tester.md, pass 2"
-                    " of the run: its reason names planner's item and led to "
-                    + NEG + ", and the command gate on worker.md, pass 3 of"
-                    " the run: exit 0 (python -m pytest -q)"]
+    assert ("- planner: " + item + summary.POINTER + "tester.md, pass 2 of the"
+            " run, led to " + NEG) in head(folder).split(NL)
+    assert "answered by tester.md" not in handoff(folder)
+
+
+def a_block(**parts):
+    out = {"state": "present", "did": [], "because": [], "verified": [],
+           "not_verified": [], "assumed": [], "doubts": [], "adjacent": [],
+           "must_not_miss": [], "tried": [], "read": [], "questions": [],
+           "other": {}}
+    out.update(parts)
+    return out
+
+
+def built(passes):
+    return summary.build("f-1", "f", "t", passes, {"git": False}, [], "1 call")
+
+
+def step_pass(step, gates=(), **parts):
+    return summary.a_pass(step, step.split(".")[0], 1.0, a_block(**parts),
+                          list(gates), False, "ok", "")
+
+
+def test_an_earlier_pass_s_line_its_step_does_not_say_again_is_said_earlier():
+    first = step_pass("worker.md", not_verified=["the None branch - not probed"],
+                      doubts=["the cache may be stale"])
+    lines = built([first, step_pass("worker.md")])
+    top = lines[lines.index(summary.SUPERSEDED) + 1:]
+    assert top[:2] == ["- worker: the None branch - not probed",
+                       "- worker: the cache may be stale"]
+    assert "- worker: the None branch - not probed" not in \
+        lines[:lines.index(summary.SUPERSEDED)]
+
+
+@pytest.mark.parametrize("passes", [
+    [step_pass("worker.md", not_verified=["the None branch - not probed"]),
+     step_pass("tester.md")],
+    [step_pass("worker.md", not_verified=["the None branch - not probed"]),
+     step_pass("worker.md", not_verified=["the None branch - not probed"])],
+    [step_pass("worker.md", not_verified=["the None branch - not probed"]),
+     summary.a_pass("worker.md", "worker", 1.0, {"state": "absent"}, [],
+                    False, "ok", "")]],
+    ids=["another step's pass", "the last pass says it again",
+         "the last pass handed over no block"])
+def test_a_line_stays_open_unless_a_later_pass_of_its_step_drops_it(passes):
+    lines = built(passes)
+    assert summary.SUPERSEDED not in lines
+    assert any(l.startswith("- worker: the None branch - not probed")
+               for l in lines)
+
+
+def red_first(after):
+    return {"gate": "red-first", "ok": after == "green", "detail": "red",
+            "command": "python -m pytest -q", "tests": [{"test": NEG, "before": "red", "after": after}]}
+
+
+@pytest.mark.parametrize("after, answered", [("red", False),
+                                              ("green", True)])
+def test_no_line_reads_answered_by_a_test_red_at_the_end(after, answered):
+    item = "`" + NEG + "` - not run here"
+    claim = {"claim": NEG + " passes", "cmd": "python -m pytest -q " + NEG,
+             "saw": "1 passed", "excerpts": ["1 passed"], "backed": "backed",
+             "why": "", "by": None}
+    passes = [step_pass("planner.md", not_verified=[item]),
+              step_pass("tester.md", [red_first(after)], verified=[claim])]
+    lines = built(passes)
+    said = [l for l in lines if item in l]
+    assert any("answered by tester.md" in l for l in said) is answered, said
 
 
 @pytest.mark.parametrize("planner_nv, because", [
@@ -131,8 +192,9 @@ def test_a_shared_backquoted_name_picks_the_item_among_several(tmp_path,
                "  from: own read", "  led to: " + NEG]
     _, _, code, folder, _ = build(tmp_path, monkeypatch, nv, because)
     assert code == stops.EXIT_OK
-    top = head(folder)
-    assert "`mul(-2, 3)` - not probed" not in top
+    top = head(folder).split(NL)
+    assert any(l.startswith("- planner: `mul(-2, 3)` - not probed")
+               and summary.POINTER in l for l in top), top
     assert "- planner: the layout of calc.py - not read" in top
 
 

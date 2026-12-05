@@ -2663,10 +2663,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     superseded = [p for p in points if p.get("at") in earlier
                   and not repeated(p, points, earlier[p["at"]])]
     points = [p for p in points if p.get("at") not in earlier]
+    red_end = red_at_end(every, left)
     later = [(p, by_lead.get((p.get("at"), p.get("kind"),
                               front.norm(p["text"])))
               or answered_by(p["text"], p.get("at"), every, on_record))
              for p in points]
+    later = [(p, "" if red_in(by, red_end) else by) for p, by in later]
     found = front.clusters(([waits] if waits else [])
                            + front.stopped_also(stopped, waits, asking)
                            + [p for p, by in later if not by])
@@ -2705,32 +2707,48 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                 else ", no test names it")
                  + " (" + ", ".join(roles) + ")"
                  for f, roles in beside_it if f["fixed"]]))
-    settled_later, opened = {}, []
+    settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every)
     for n, (role, b) in enumerate(blocks):
         if _present(b):
             for k, i in enumerate(b["not_verified"]):
                 by = typed.get((n, "n", k)) or gate_answered(
                     i, n, every) or answered_by(i, n, every, on_record)
-                if by:
+                if by and not red_in(by, red_end):
                     settled_later[(n, i)] = by
+                elif not by and said_again(every, n, "not_verified", i,
+                                           run_id) is False:
+                    overtaken.append(role + ": " + i)
                 else:
                     opened.append((n, i))
-    doubted = [(n, k, d) for n, (role, b) in enumerate(blocks)
-               if _present(b) for k, d in enumerate(
-                   front.parts(item) for item in b["doubts"])
-               if (id(b), k) not in taken]
+    doubted = []
+    for n, (role, b) in enumerate(blocks):
+        if not _present(b):
+            continue
+        for k, d in enumerate(front.parts(item) for item in b["doubts"]):
+            if (id(b), k) in taken:
+                continue
+            if not typed.get((n, "d", k)) and said_again(
+                    every, n, "doubts", d[0], run_id) is False:
+                taken.add((id(b), k))
+                overtaken.append(role + ": " + d[0])
+                continue
+            doubted.append((n, k, d))
     pool = opened + [(n, d[0]) for n, _, d in doubted]
+    pointers = {}
     for n, i in opened:
         by = reason_answered(i, n, every, on_record, pool)
         if by:
-            settled_later[(n, i)] = by
+            pointers[front.norm(i)] = by
     for n, k, d in doubted:
-        by = typed.get((n, "d", k)) or reason_answered(d[0], n, every,
-                                                       on_record, pool)
-        if by:
+        by = typed.get((n, "d", k))
+        if by and not red_in(by, red_end):
             taken.add((id(blocks[n][1]), k))
             later.append(({"role": blocks[n][0], "text": d[0]}, by))
+            continue
+        by = reason_answered(d[0], n, every, on_record, pool)
+        if by:
+            pointers[front.norm(d[0])] = by
     left_out = []
     for n, i in opened:
         if (n, i) in settled_later:
@@ -2739,6 +2757,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if all(front.norm(i) != front.norm(l.split(": ", 1)[1])
                for l in left_out):
             left_out.append(line)
+    left_out = [l + pointed(pointers, l.split(": ", 1)[1]) for l in left_out]
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
                 (front.WOULD_STOP, would_stop(every)),
@@ -2747,8 +2766,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 ("not verified:", left_out + [step + " unproven: " + line
                                               for step, line in unsure]),
                 ("doubts, left as they are:",
-                 [text + " (" + who + ")" for text, who in
-                  front.doubts(every, taken)]
+                 [text + " (" + who + ")" + pointed(pointers, text)
+                  for text, who in front.doubts(every, taken)]
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
                     for l in investigate.listed(dug, "RELATED")]),
                 (front.BESIDE_LEFT,
@@ -2839,10 +2858,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.extend("- " + p["role"] + ": " + p["text"] + " - answered by "
                    + by for p, by in later)
 
-    if superseded:
+    if superseded or overtaken:
         out.append("")
         out.append(SUPERSEDED)
         out.extend("- " + p["role"] + ": " + p["text"] for p in superseded)
+        out.extend("- " + line for line in overtaken)
 
     out.append("")
     out.append("## doubts")
@@ -3319,8 +3339,10 @@ def topic_words(text):
 
 
 def reason_answered(text, asked, passes, record, still):
-    """-> what answered an item the `asked`th of `passes` left open (a NOT
-    VERIFIED line or a doubt), "" when nothing did: a later pass of another
+    """-> the pass and test a later reason may speak to an item the
+    `asked`th of `passes` left open with (a NOT VERIFIED line or a doubt), ""
+    for none. a word match, so it is only a pointer printed under the open
+    item, never an answer (`POINTER`): a later pass of another
     role whose reason names the asking role and whose `led to:` is a test
     the record holds, with the suite green after that pass (`suite_after`).
     the reason must point at this item: it shares a backquoted name with it
@@ -3355,11 +3377,8 @@ def reason_answered(text, asked, passes, record, still):
                 continue
             if held_at(r["led_to"], b, record, p) in ("", LED_NOWHERE):
                 continue
-            green = suite_after(passes, n)
-            if green:
-                return (pass_label(passes, n) + ": its reason names "
-                        + role + "'s item and led to " + r["led_to"]
-                        + ", and " + green)
+            if suite_after(passes, n):
+                return pass_label(passes, n) + ", led to " + r["led_to"]
     return ""
 
 
@@ -3554,6 +3573,63 @@ def ruled_points(asks_decided, passes):
         for n in entry[6][:-1]:
             earlier.setdefault(n, asking)
     return by_lead, earlier
+
+
+def said_again(passes, at, key, text, run_id):
+    """-> None when the `at`th of `passes` is its step's last pass in its
+    run, or that last pass handed over no block; else whether its block says
+    `text` again under `key` (`not_verified` or `doubts`). a line a later
+    pass of the same step does not say again is said earlier, never
+    answered (`SUPERSEDED`)."""
+    p = passes[at]
+    run = p.get("run") or run_id
+    last = max(n for n, q in enumerate(passes)
+               if q["step"] == p["step"] and (q.get("run") or run_id) == run)
+    b = passes[last]["block"]
+    if last == at or not _present(b):
+        return None
+    want = front.norm(text)
+    return any(front.norm(front.parts(i)[0] if key == "doubts" else i) == want
+               for i in b.get(key) or [])
+
+
+POINTER = " - a later step's reason may speak to this, not checked: "
+
+
+def pointed(pointers, text):
+    """-> the pointer said under an open item a later reason may speak to
+    (`reason_answered`), "" for none."""
+    by = pointers.get(front.norm(text))
+    return POINTER + by if by else ""
+
+
+def red_at_end(passes, left):
+    """-> the test ids red at the end of the run: those the stop leaves red
+    (`leftred.check`) and those the newest red-first replay did not see
+    green with the change."""
+    out = set()
+    if isinstance(left, dict):
+        for key in ("red", "named"):
+            out.update(i[0] for i in left.get(key) or ()
+                       if isinstance(i, (list, tuple)) and i)
+    for p in reversed(passes):
+        g = next((g for g in reversed(p["gates"])
+                  if g["gate"] == "red-first" and not g.get("skipped")
+                  and not (g.get("detail") or "").startswith("not replayed")),
+                 None)
+        if g is not None:
+            out.update(t["test"] for t in g.get("tests") or []
+                       if isinstance(t, dict) and t.get("test")
+                       and t.get("after") not in (None, "green"))
+            break
+    return out
+
+
+def red_in(by, red):
+    """whether what answered an item names a test red at the end: such a
+    line never reads as answered."""
+    return bool(by) and bool(red) and bool(
+        named_tests(by) & named_tests(" ".join(sorted(red))))
 
 
 def repeated(point, points, asking):

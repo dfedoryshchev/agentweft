@@ -1023,17 +1023,19 @@ it answers, in order:
   and the doubts left as they are, each once: by its words, or by the spec
   line it cites, with the roles that raised it, and how many times when one
   role raised it again after a send-back, so a doubt that was not fixed says
-  so. a not-verified line or a doubt is answered too by a later step of
-  another role whose reason names the asking role (`the worker`, `worker's`)
-  and leads to a test the record holds, the suite passing at or after that
-  step, when the reason points at that item: this one is the only item of
-  the asking role open that shares a backquoted name with the reason, or the
-  role has no other item open and the reason or its test's own name (not
-  its file, which is named after the module it tests) shares a word of
-  four letters or more of the item's matter with it, so a reason that names
-  the role about something else answers nothing (` - answered by patcher.md, pass 2 of the run: its reason
-  names worker's item and led to <test>, and the command gate on ...`); a
-  doubt answered so is listed under `## answered in the run`. first of all,
+  so. a later step's reason is never an answer: when one of another role
+  names the asking role (`the worker`, `worker's`), leads to a test the
+  record holds with the suite passing at or after that step, and points at
+  the item by a shared backquoted name or, the role's only item open, a word
+  of four letters or more of the item's matter, the item stays open with a
+  pointer after it (` - a later step's reason may speak to this, not
+  checked: patcher.md, pass 2 of the run, led to <test>`). a not-verified
+  line or a doubt of a pass that its step's last pass of the run does not
+  say again is listed under `## said by an earlier pass of its step and not
+  repeated by its last pass`, neither open nor answered (a last pass that
+  handed over no block keeps it open). no line reads as answered by a test
+  red at the end: one the stop leaves red, or one the newest red-first
+  replay did not see green with the change; such an item stays open. first of all,
   each doubt and not-verified line a step hands on carries an id in the next
   step's brief (`[worker.n1]`, `[worker.d1]`), and a later step's typed
   `ANSWERS: <id> by <test id>` answers it while the newest red-first record
