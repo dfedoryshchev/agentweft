@@ -2001,6 +2001,7 @@ class Run(object):
             self.budget.charge(prompt, answer[0], provider=provider,
                                model=model)
             return
+        model = trace.or_answered(replies, model)
         for reply in replies:
             error = None if reply else kind_of(reply).__name__.lower()
             self.budget.charge(prompt, reply, provider=provider, error=error,

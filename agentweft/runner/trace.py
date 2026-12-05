@@ -125,6 +125,17 @@ def one_go(table, r, model):
     return table.estimate(r.model or model, r.guess or 0, 0)
 
 
+def or_answered(replies, model):
+    """-> `model`, or when the call asked none by name, the model the last
+    go of the same call (one attempt's replies, never a fanned step's other
+    tasks) that said one says answered: the price a go that never answered
+    is estimated at."""
+    if model:
+        return model
+    said = [r.model for r in replies if getattr(r, "model", None)]
+    return said[-1] if said else None
+
+
 def cost(attempts, model=None):
     """USD as the providers stated it, None when any of them did not say.
 
@@ -146,8 +157,13 @@ def cost(attempts, model=None):
     if rest:
         table = prices.load()
         filled = prices.Priced(Decimal(0))
-        for r in rest:
-            filled = filled + one_go(table, r, model)
+        for a in attempts:
+            if a.cached:
+                continue
+            asked = or_answered(a.replies, model)
+            for r in a.replies:
+                if not stated(r):
+                    filled = filled + one_go(table, r, asked)
         if filled.usd is None:
             return None
         total = total + float(filled.usd)
@@ -185,12 +201,13 @@ def cost_parts(attempts, model=None):
     for a in attempts:
         if a.cached:
             continue
+        asked = or_answered(a.replies, model)
         for r in a.replies:
             if stated(r):
                 kind, usd = "provider", Decimal(str(r.cost))
             else:
                 table = table or prices.load()
-                kind, usd = r.metered, one_go(table, r, model).usd
+                kind, usd = r.metered, one_go(table, r, asked).usd
             out[kind] = out.get(kind, Decimal(0)) + usd
     return dict((k, round(float(v), 6)) for k, v in out.items())
 

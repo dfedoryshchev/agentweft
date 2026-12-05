@@ -467,8 +467,10 @@ and `continued`
 - a go that never answered, one that timed out say, stated no cost and was
   paid for all the same. it is in `cost` at the price table's figure: from
   its session's transcript when the cli wrote one, else estimated from the
-  prompt (`providers.md`, `metered`). `cost_from` then says how many goes
-  each figure came from, `{"provider": 1, "estimate": 1}` for a step whose
+  prompt (`providers.md`, `metered`), at the rates of the model it asked, or,
+  when it asked none by name (a call on the cli's own model), of the model
+  another go of the same call says answered. `cost_from` then says how many
+  goes each figure came from, `{"provider": 1, "estimate": 1}` for a step whose
   first go timed out and whose retry answered; it is null when every go
   stated its own cost or nothing was asked. `"unreported"` in it is a go
   with no figure at all, and the cost is null then, as it is when the table
