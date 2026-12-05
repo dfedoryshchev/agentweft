@@ -124,7 +124,7 @@ def report(runs):
     spent = [(text, line) for text, line in spent
              if line is not None and line.spend][-LAST:]
     out = [text for text, _ in spent]
-    flows, providers, named, seen = {}, {}, {}, set()
+    flows, providers, named, seen, answered = {}, {}, {}, set(), {}
     named_any = False
     for _, line in spent:
         if not line.run or line.run in seen:
@@ -138,15 +138,40 @@ def report(runs):
             named.setdefault(connector_of(step), Group()).add(line.run, step)
             named_any = named_any or bool(step.get("connector")) or \
                 (step.get("auth") or "inherit") != "inherit"
+            tasks = step.get("tasks")
+            for one in tasks if isinstance(tasks, list) else [step]:
+                model = one.get("model_reported") \
+                    if isinstance(one, dict) else None
+                if isinstance(model, str) and model:
+                    answered[model] = answered.get(model, 0) + 1
     if not flows:
-        return out
+        return out + newer(answered)
     out = out + ["", "per flow"] + [flows[k].line(k) for k in sorted(flows)]
     out = out + ["", "per provider"] + [providers[k].line(k)
                                        for k in sorted(providers)]
     if named_any:
         out = out + ["", "per connector"] + [named[k].line(k)
                                             for k in sorted(named)]
-    return out
+    return out + newer(answered)
+
+
+def newer(answered):
+    """-> one notice per model that answered a step or a fanned step's task
+    and is newer than the one its tier maps and unpriced
+    (`tiers.newer_said`), with how many answers it gave."""
+    from agentweft import tiers
+
+    try:
+        data, table = tiers.load(), prices.load()
+    except (OSError, ValueError):
+        return []
+    out = []
+    for model in sorted(answered):
+        said = tiers.newer_said(model, data, table)
+        if said:
+            out.append("notice: " + said + " ("
+                       + plural(answered[model], "answer") + ")")
+    return [""] + out if out else []
 
 
 def connector_of(step):

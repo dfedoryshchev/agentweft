@@ -212,9 +212,16 @@ def model_said(model, default=CLI_DEFAULT):
             + str(e)
     if table.rates(model) is not None:
         return "model " + model + ", in the price table (" + table.named + ")"
+    from agentweft import tiers
+
+    try:
+        newer = tiers.newer_said(model, tiers.load(), table)
+    except ValueError:
+        newer = ""
     return ("model " + model + ", not in the price table by that name ("
             + table.named + "): an alias is priced by the id that answers,"
-            " an id the table lacks runs unpriced")
+            " an id the table lacks runs unpriced"
+            + ("; " + newer if newer else ""))
 
 
 def effort_said(p, default="provider default"):

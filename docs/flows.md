@@ -306,8 +306,14 @@ what it would ask, at $0 (`providers.md`, "connectors").
 `agentweft/providers/tiers.yaml` is the tier table: each tier mapped to a full
 model id per built-in connector, and the ask each shipped flow's roles start
 from, with the record that ask stands on or `unmeasured`. `python -m
-agentweft.tiers check` holds it (every id priced, every tier mapped, the ladder
-cheapest first, every shipped flow and role named) and the suite runs it. a
+agentweft.tiers check` holds it (every id priced, each the newest of its
+family the price table prices, every tier mapped, the ladder cheapest first,
+every shipped flow and role named) and the suite runs it. a model of a mapped
+family newer than its tier's id that the price table does not price runs
+unpriced and moves no tier until its price is in the table: `provider` says so
+for a step that asks for it, and `spend` once per such model that answered a
+step or a fanned step's task, with how many answers it gave (`notice: <model>
+is newer than <id>, the model the <tier> tier maps, ...`). a
 run reads its map: a tier asked of `claude-sub` or `claude-api` takes the id
 the table names, unless the operator's file maps that tier on the built-in's
 name. a run reads one default ask, the retro's: `frontier` in every shipped

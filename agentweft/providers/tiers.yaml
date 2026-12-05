@@ -20,11 +20,14 @@
 # model, and the run's table says so; a tier the run asks for is never moved.
 #
 # `python -m agentweft.tiers check` holds this file: every id priced in the
-# shipped price table, no tier of a built-in unmapped, the ladder cheapest
+# shipped price table and the newest of its family there, no tier of a
+# built-in unmapped, the ladder cheapest
 # first, every default with its evidence, every shipped flow and role named.
 #
-# the frontier tier maps the newest model the shipped price table lists; a
-# newer one enters with its price.
+# each tier maps the newest model of its family the shipped price table
+# prices (the check holds it); a newer one enters with its price. a newer
+# model a provider answers with before then is said by `provider` and
+# `spend`, and its calls run unpriced.
 
 version: 1
 

@@ -11,6 +11,7 @@ the runner asks the retro's default (`default_of`); the others record what
 the provider picked.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -111,6 +112,57 @@ def default_of(flow, role, path=None):
     return {"tier": entry["tier"]}
 
 
+FULL_ID = re.compile(
+    r"^(claude-[a-z]+)-(\d{1,2})(?:-(\d{1,2}))?(?:-\d{8})?$")
+
+
+def version_of(model):
+    """-> (family, (major, minor)) of a full model id, None for any other
+    name (an alias, a gateway's own name)."""
+    found = FULL_ID.match(model or "")
+    if not found:
+        return None
+    return found.group(1), (int(found.group(2)), int(found.group(3) or 0))
+
+
+def newest_priced(model, table):
+    """-> the newest id of `model`'s family the price table prices, by its
+    shortest name, None when `model` has no family or the table prices none
+    of it."""
+    mine = version_of(model)
+    if mine is None:
+        return None
+    best = None
+    for name in table.models:
+        theirs = version_of(name)
+        if theirs is None or theirs[0] != mine[0]:
+            continue
+        key = (theirs[1], -len(name))
+        if best is None or key > best[0]:
+            best = (key, name)
+    return best[1] if best else None
+
+
+def newer_said(model, data, table):
+    """-> the notice for a model a provider says answered that is newer than
+    the model a built-in tier maps in its family and that the price table
+    does not price, "" for any other model."""
+    mine = version_of(model)
+    if mine is None or table.rates(model) is not None:
+        return ""
+    for entry in mapping(data.get("connectors")).values():
+        for mark, rung in mapping(mapping(entry).get("models")).items():
+            mapped = mapping(rung).get("model")
+            theirs = version_of(mapped)
+            if theirs and theirs[0] == mine[0] and theirs[1] < mine[1]:
+                return (model + " is newer than " + mapped + ", the model the "
+                        + mark + " tier maps, and the price table does not"
+                        " price it: its calls run unpriced, and " + mark
+                        + " stays on " + mapped + " until its price is in the"
+                        " table")
+    return ""
+
+
 def cost(rates):
     return (rates.input, rates.output)
 
@@ -163,6 +215,12 @@ def check_ladders(data, table):
                 bad.append(name + " " + mark + ": " + rung["model"]
                            + " has no price in " + PRICED[entry["endpoint"]])
                 continue
+            top = newest_priced(rung["model"], table)
+            if top and version_of(top) > version_of(rung["model"]):
+                bad.append(name + " " + mark + ": " + rung["model"]
+                           + " is older than " + top + ", the newest of its"
+                           " family the price table prices; a tier maps the"
+                           " newest priced model")
             priced.append((mark, rung["model"], cost(rates)))
         for (low, a, x), (high, b, y) in zip(priced, priced[1:]):
             if x > y:

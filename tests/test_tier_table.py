@@ -195,6 +195,45 @@ def test_the_check_lists_every_complaint_and_exits_1(tmp_path, capsys, table):
     assert "claude-sub maps no light" in out and "evidence" in out
 
 
+def priced_with(**more):
+    data = yaml.safe_load(prices.SHIPPED.read_text(encoding="utf-8"))
+    for name, like in more.items():
+        data["models"][name.replace("_", "-")] = dict(data["models"][like])
+    return prices.Table(data, "prices.yaml")
+
+
+def test_a_tier_on_an_older_model_than_its_family_s_newest_priced_is_refused(
+        table):
+    got = tiers.check(table, priced_with(claude_opus_5_9="claude-opus-5-5"),
+                      REPO / "flows")
+    assert ("claude-sub strong: claude-opus-5-5 is older than claude-opus-5-9,"
+            " the newest of its family the price table prices; a tier maps"
+            " the newest priced model") in got
+    assert sum("claude-opus-5-9" in c for c in got) == 2
+
+
+@pytest.mark.parametrize("model, want", [
+    ("claude-opus-5-5", ("claude-opus", (5, 5))),
+    ("claude-opus-5", ("claude-opus", (5, 0))),
+    ("claude-opus-4-5-20251101", ("claude-opus", (4, 5))),
+    ("claude-haiku-4-5-20251001", ("claude-haiku", (4, 5))),
+    ("opus", None), ("m-strong", None), ("", None), (None, None),
+    ("claude-opus-latest", None), ("claude-opus-5-5[1m]", None),
+    ("claude-opus-4-20250514", ("claude-opus", (4, 0))),
+    ("claude-opus-20270101", None), ("claude-opus-123", None)])
+def test_a_model_s_family_and_version_are_read_off_its_full_id(model, want):
+    assert tiers.version_of(model) == want
+
+
+def test_the_newest_priced_of_a_family_is_its_own_name_not_a_dated_id():
+    shipped = prices.load(prices.SHIPPED)
+    assert tiers.newest_priced("claude-opus-4-5", shipped) == "claude-opus-5-5"
+    assert tiers.newest_priced("claude-haiku-4-5-20251001", shipped) == \
+        "claude-haiku-5-5"
+    assert tiers.newest_priced("m-strong", shipped) is None
+    assert tiers.newest_priced("claude-newfamily-1", shipped) is None
+
+
 def test_the_table_ships_with_the_package():
     text = (REPO / "pyproject.toml").read_text(encoding="utf-8")
     assert '"providers/tiers.yaml"' in text
