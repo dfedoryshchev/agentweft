@@ -29,7 +29,7 @@ from decimal import Decimal
 from agentweft.guardrails import redact
 from agentweft.providers import served as served_kinds
 
-from . import chain, events
+from . import chain, events, stops
 from .task import FILE as TASK
 
 FILE = "steps.jsonl"
@@ -297,7 +297,7 @@ class Entry(object):
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts", "would_let", "struck", "found")
+                 "spec_doubts", "would_let", "struck", "found", "park")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -327,6 +327,9 @@ class Entry(object):
         self.conformance = None
         self.past_end = None
         self.found = None
+        # on the line of a step a park stopped at: what held it
+        # (`stops.park_by`)
+        self.park = None
         # on the test writer's pass only: the case a reviewer named, as held
         # to the code (`wouldpass.held`)
         self.case = None
@@ -432,6 +435,8 @@ class Trail(object):
             entry.written["past_end"] = entry.past_end
         if entry.found:
             entry.written["found"] = entry.found
+        if entry.park:
+            entry.written[stops.PARK] = entry.park
         if entry.went_on:
             entry.written["went_on"] = entry.went_on
         if entry.cap_pass:

@@ -121,6 +121,41 @@ EXIT_PART = 3
 EXIT_ROUTE = 4
 EXIT_INTERRUPT = 130
 
+# what held a park (a stop that waits on the operator): the one predicate
+# the runner found, written on the stopped step's line under PARK and in
+# why.md by `park_by`, and read back by `park_of`. the list does not grow by
+# accident: a reader counts by it, as the rollup counts by CAUSES
+PARK = "held_by"
+BY_MARK = "a mark"
+BY_UNREAD = "an unread line"
+BY_SPLIT = "a split"
+BY_START_TEST = "a start test"
+BY_NO_RECOMMENDATION = "no recommendation"
+BY_ESCALATED = "the lead's escalation"
+BY_REFUSED = "a refusal of the lead's answer"
+BY_UNASKED = "the lead not asked"
+BY_NO_LEAD = "no lead"
+BY_LEAD_OWN = "the lead's own question"
+BY_FENCE = "a fence"
+BY_OFF_TASK = "off task"
+BY_WRONG_TEST = "a test called wrong"
+BY_SPEC_EDIT = "a spec line changed"
+BY_TEST_EDIT = "a start test changed"
+BY_NOT_SHOWN = "a mark not shown broken"
+BY_UNFIXED = "a mark not fixed"
+BY_UNPROVEN = "the cause not proven"
+BY_REDO_CAP = "the redo cap"
+BY_FALLBACK = "a fallback"
+BY_PAUSE = "a pause the flow asks for"
+BY_PREFLIGHT = "the preflight"
+BY_CONSULT = "the consult's evidence"
+BY_CONSULT_UNPAID = "the consult not paid for"
+PARK_BY = (BY_MARK, BY_UNREAD, BY_SPLIT, BY_START_TEST, BY_NO_RECOMMENDATION,
+           BY_ESCALATED, BY_REFUSED, BY_UNASKED, BY_NO_LEAD, BY_LEAD_OWN,
+           BY_FENCE, BY_OFF_TASK, BY_WRONG_TEST, BY_SPEC_EDIT, BY_TEST_EDIT,
+           BY_NOT_SHOWN, BY_UNFIXED, BY_UNPROVEN, BY_REDO_CAP, BY_FALLBACK,
+           BY_PAUSE, BY_PREFLIGHT, BY_CONSULT, BY_CONSULT_UNPAID)
+
 RUNNING = "running"
 STAMP = "%Y-%m-%d %H:%M"
 
@@ -134,6 +169,40 @@ def checked(cause):
         raise ValueError("not a cause a run stops for: " + repr(cause)
                          + ". there is: " + ", ".join(CAUSES))
     return cause
+
+
+def park_by(by, what=None):
+    """-> what a park's line keeps of what held it: {"by": one of PARK_BY,
+    "what": the line, test or mark it names, when it names one}. a predicate
+    off the list fails where it is written, as `checked` does."""
+    if by not in PARK_BY:
+        raise ValueError("not a predicate a run parks on: " + repr(by)
+                         + ". there is: " + ", ".join(PARK_BY))
+    out = {"by": by}
+    what = flat(what)
+    if what:
+        out["what"] = what
+    return out
+
+
+def park_of(record):
+    """-> (by, what or "") a step line or a stop's record says held its park,
+    or None: a line written before the field, or one whose predicate is off
+    the list, claims nothing."""
+    said = record.get(PARK) if isinstance(record, dict) else None
+    if not isinstance(said, dict) or said.get("by") not in PARK_BY:
+        return None
+    what = said.get("what")
+    return said["by"], what if isinstance(what, str) else ""
+
+
+def park_said(record):
+    """-> the plain words for what held a park, or "" when nothing typed is
+    on record (`park_of`)."""
+    said = park_of(record)
+    if said is None:
+        return ""
+    return said[0] + (": " + said[1] if said[1] else "")
 
 
 def status(cause, step):

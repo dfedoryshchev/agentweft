@@ -30,7 +30,7 @@ import re
 
 from agentweft.flow.spec import OFF_ROUTE
 
-from . import goal, lead, ruling, trace
+from . import goal, lead, ruling, stops, trace
 
 ROLES = OFF_ROUTE
 GRANT = ["read", "grep"]
@@ -383,7 +383,7 @@ def rung(run, step, out, given, trail):
     open_ = before(run, step, out)
     if not open_:
         return out, None
-    from .asking import keep_state, lead_questions
+    from .asking import held_for, keep_state, lead_questions
 
     asked, rec, cites, size, value = open_[0]
     key = lead.key(asked)
@@ -391,6 +391,7 @@ def rung(run, step, out, given, trail):
     keep_state(run)
     how = asked_of(value)
     if how is None:
+        held_for(run, stops.BY_UNREAD, "CONSULT: " + value)
         return out, (goes_up(run, step, "lead", asked, rec, cites, size, (
             UNREAD, "the CONSULT line is not in the form taught for it: "
             "CONSULT: " + value)))
@@ -398,6 +399,7 @@ def rung(run, step, out, given, trail):
     waits = run.budget.ahead(1)
     if waits:
         print("the run cannot pay for the " + role + " consult: " + waits[1])
+        held_for(run, stops.BY_CONSULT_UNPAID, "the " + role + " consult")
         return out, goes_up(run, step, role, asked, rec, cites, size, (
             UNREAD, "the run cannot pay for the consult, " + waits[1]))
     said, why = call(run, role, brief(run, role, what, asked, rec, cites))
@@ -405,6 +407,7 @@ def rung(run, step, out, given, trail):
     risk = (UNREAD, why) if why else found["risk"]
     if risk[0] != "none":
         note(run, trail, role, step, "evidence" if not why else "none", why)
+        held_for(run, stops.BY_CONSULT, str(risk[1] or role))
         return out, goes_up(run, step, role, asked, rec, cites, size, risk)
     run.consult_said = dict(getattr(run, "consult_said", None) or {})
     run.consult_said[key] = {"role": role, "froms": found["froms"],
@@ -412,6 +415,8 @@ def rung(run, step, out, given, trail):
     waits = run.budget.ahead(1)
     if waits:
         note(run, trail, role, step, "none", None)
+        held_for(run, stops.BY_CONSULT_UNPAID, step + " going again on the"
+                 " consult")
         return out, goes_up(run, step, role, asked, rec, cites, size, (
             UNREAD, "the run cannot pay for " + step + " to go again on"
             " the consult, " + waits[1]))
@@ -427,6 +432,8 @@ def rung(run, step, out, given, trail):
     trail.close(entry, "ok" if again else "failed", planned=False,
                 why=None if again else "nothing came out of " + step)
     if not final:
+        held_for(run, stops.BY_CONSULT, step + " went again on the consult"
+                 " and did not decide")
         return out, (asked_line(asked, cites, rec, size, step), None)
     return again, None
 

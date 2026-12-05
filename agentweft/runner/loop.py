@@ -305,7 +305,7 @@ def go(leg):
     def stop(cause, why, outcome, entry=None, index=None, waiting=None,
              told=None, at=None, handed=None, question=None, replayed=False,
              checked=(), worked=None, stopped_for=None, asked=None,
-             rerun=False, kind=None, by="", takeover=None):
+             rerun=False, kind=None, by="", takeover=None, hold=None):
         """every way a run ends short goes out through here: the step's line
         and why.md say why, handoff.md says all of it with a "needs the
         operator" section when someone is waited for, and the journal line carries the
@@ -329,6 +329,8 @@ def go(leg):
         `by` names the runner's own check that raised the question, "" for
         a question a step raised. `takeover` is what a move to a connector
         standing by would do (`selection.at_step`), kept on the line.
+        `hold` is what held a park, the one predicate the runner found
+        (`stops.park_by`): on the step's line, in why.md and on the head.
 
         -> the exit code.
         """
@@ -343,11 +345,14 @@ def go(leg):
         if entry is not None:
             entry.kind = kind
             entry.takeover = takeover
+            entry.park = hold
             trail.close(entry, outcome, why=why, cause=cause)
         folder.mkdir(parents=True, exist_ok=True)
+        held_by = stops.park_said({stops.PARK: hold})
         (folder / "why.md").write_text(
             "stopped at " + at + NEWLINE + "cause      " + cause + NEWLINE
             + ("kind       " + ruling.ASKED + NEWLINE if question else "")
+            + ("held by    " + held_by + NEWLINE if held_by else "")
             + NEWLINE + why + NEWLINE, encoding="utf-8")
         if question:
             (folder / "question.md").write_text(question + NEWLINE,
@@ -418,10 +423,13 @@ def go(leg):
                         " spent.")
             needs = park.lines(at, None, done, resume.remaining(steps(flow), at),
                                carry, why=told, cause=cause, handed=handed)
-        note = leave({"cause": cause, "why": why, "at": at,
-                      "question": question, "checked": list(checked),
-                      "by": by or ("the start-tests check, after " + at
-                                   if replayed else "")}, needs)
+        stopped = {"cause": cause, "why": why, "at": at,
+                   "question": question, "checked": list(checked),
+                   "by": by or ("the start-tests check, after " + at
+                                if replayed else "")}
+        if hold:
+            stopped[stops.PARK] = hold
+        note = leave(stopped, needs)
         if index:
             write_index(index)
         ending.journal(fm["name"], stops.status(cause, at), started,
@@ -475,7 +483,9 @@ def go(leg):
                     asked=stands.get("runner"),
                     replayed=conflict and bool(ruling.start_tests_asked(
                         stands.get("question"))),
-                    kind=None if conflict else trace.HELD)
+                    kind=None if conflict else trace.HELD,
+                    hold=None if conflict else stops.park_by(
+                        stops.BY_REFUSED, "the lead's hand-back pick"))
     try:
         while step:
             lap.to("sizing")
@@ -545,7 +555,8 @@ def go(leg):
                 return stop(held[0], held[1], "parked",
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", handed=came_from or "the task",
-                            kind=trace.HELD)
+                            kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_PREFLIGHT))
             cleared = None
             run.order.watch(step, writes)
             print("started " + step)
@@ -602,7 +613,8 @@ def go(leg):
                 print("fenced at " + step + ": " + fenced)
                 return stop(stops.PARKED, fenced, "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
-                            waiting="user", kind=trace.HELD)
+                            waiting="user", kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_FENCE))
             lap.to("police")
             off = off_task(run, step, state.RUNS / run_id)
             entry.police = police_line(run, step)
@@ -612,7 +624,8 @@ def go(leg):
                 print("off task at " + step + ": " + off)
                 return stop(stops.OFF_TASK, off, "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
-                            waiting="user")
+                            waiting="user",
+                            hold=stops.park_by(stops.BY_OFF_TASK))
             overlap = out.meta.get("overlap")
             if overlap:
                 print("tasks overlap at " + step + ": " + overlap)
@@ -683,7 +696,8 @@ def go(leg):
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", question=wrong[1],
                             asked=wrong[2] if len(wrong) > 2 else None,
-                            kind=trace.HELD)
+                            kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_WRONG_TEST))
 
             raw = out.output
             if honest and rides(step, out):
@@ -695,6 +709,7 @@ def go(leg):
                     (trail.folder / entry.file).write_text(out.output,
                                                            encoding="utf-8")
             said = run.asked(step, out) if honest else None
+            run.held_park = None
             met = None
             if honest and not said and step == getattr(run, "lead", None):
                 again, met = consult.rung(run, step, out, given, trail)
@@ -710,6 +725,8 @@ def go(leg):
                 else ("", None))
             if met is not None and not own:
                 own, own_asked = lead_parks(run, step, out)
+                if not own:
+                    run.held_park = stops.park_by(stops.BY_LEAD_OWN)
                 own = own or (step + "'s consult came back with no question"
                               " to put, so it is the operator's")
             if own:
@@ -759,7 +776,9 @@ def go(leg):
                     print("off task at " + step + ": " + off)
                     return stop(stops.OFF_TASK, off, "parked", entry,
                                 index="PARKED  " + flow + "  at " + step,
-                                waiting="user", rerun=True)
+                                waiting="user", rerun=True,
+                                hold=stops.park_by(stops.BY_OFF_TASK,
+                                                     run.lead))
                 if decided:
                     print(run.lead + " decided what " + step + " asked, and "
                           + step + " runs again with it")
@@ -791,7 +810,9 @@ def go(leg):
                             "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", question=question, worked=worked,
-                            asked=own_asked, kind=trace.ASKED)
+                            asked=own_asked, kind=trace.ASKED,
+                            hold=run.held_park or stops.park_by(
+                                stops.BY_NO_LEAD))
 
             lap.to("checks")
             failed, blocked = checked if went_on else check_step(
@@ -818,7 +839,8 @@ def go(leg):
                             waiting="user", question=spec_asks[1],
                             stopped_for="removed or rewrote spec lines the"
                             " run started with", asked=spec_asks[2],
-                            kind=trace.HELD)
+                            kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_SPEC_EDIT))
             test_asks = out.meta.pop("test_ruling", None)
             if test_asks:
                 print(step + " changed a test the run started with")
@@ -826,7 +848,8 @@ def go(leg):
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", question=test_asks[1],
                             stopped_for="changed tests the run started with",
-                            asked=test_asks[2], kind=trace.HELD)
+                            asked=test_asks[2], kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_TEST_EDIT))
             held = out.meta.pop("conflict", None)
             if held:
                 print(step + " turned a test the run started with red")
@@ -902,7 +925,8 @@ def go(leg):
             if hot:
                 return stop(hot[0], hot[1], "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
-                            waiting="user", kind=trace.HELD)
+                            waiting="user", kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_PREFLIGHT))
             boundary_note(run, step, out.output, state.RUNS / run_id)
 
             if blocked:
@@ -952,11 +976,13 @@ def go(leg):
                             "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
                             waiting="user", question=proof[1],
-                            kind=trace.ASKED, by=SIBLING_CHECK + step)
+                            kind=trace.ASKED, by=SIBLING_CHECK + step,
+                            hold=stops.park_by(stops.BY_NOT_SHOWN))
 
             found = findings(run, step, out, entry.seq) if honest else []
             if found:
                 run.lead_held = None
+                run.held_park = None
                 built, spent = bool(run.code_by), run.budget.calls
                 head, how, question = finding_pass(run, step, found, given,
                                                    run_id, step_dir)
@@ -973,7 +999,9 @@ def go(leg):
                                 "parked", entry,
                                 index="PARKED  " + flow + "  at " + step,
                                 waiting="user", question=question,
-                                asked=run.lead_held, kind=trace.ASKED)
+                                asked=run.lead_held, kind=trace.ASKED,
+                                hold=run.held_park or stops.park_by(
+                                    stops.BY_ESCALATED))
                 writer = test_writer(run, route, step) if how == "fix" \
                     else None
                 if writer:
@@ -1003,7 +1031,8 @@ def go(leg):
                 print(unproven)
                 return stop(stops.PARKED, unproven, "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
-                            waiting="user", kind=trace.HELD)
+                            waiting="user", kind=trace.HELD,
+                            hold=stops.park_by(stops.BY_UNPROVEN))
 
             why = "" if switched else investigate.wanted(fm, step,
                                                          block=out.block)
@@ -1093,7 +1122,11 @@ def go(leg):
                             + park.named(waiting),
                             "parked", entry,
                             index="PARKED  " + flow + "  at " + step,
-                            waiting=waiting, told=why, kind=trace.HELD)
+                            waiting=waiting, told=why, kind=trace.HELD,
+                            hold=stops.park_by(
+                                stops.BY_REDO_CAP if stuck
+                                else stops.BY_FALLBACK if fell
+                                else stops.BY_PAUSE))
             sent_back = out.verdict == "redo" and nxt
             already = kept = None
             if case_for and step == case_for["writer"]:
@@ -1174,7 +1207,8 @@ def go(leg):
                         entry=trail.open(came_from, [], used, came_from),
                         index="PARKED  " + flow + "  at " + came_from,
                         waiting="user", question=unfixed, kind=trace.ASKED,
-                        by=SIBLING_END + came_from)
+                        by=SIBLING_END + came_from,
+                        hold=stops.park_by(stops.BY_UNFIXED))
         closing = run.closing_claim()
         if closing:
             print("start tests changed after the operator's answer are asked"
@@ -1185,7 +1219,8 @@ def go(leg):
                         index="PARKED  " + flow + "  at " + came_from,
                         waiting="user", question=closing[1],
                         stopped_for="changed tests the run started with",
-                        asked=closing[2], kind=trace.HELD)
+                        asked=closing[2], kind=trace.HELD,
+                        hold=stops.park_by(stops.BY_TEST_EDIT))
         signed = signoff.check(run.workdir, run.signoff)
         if signed.state in (signoff.CONFLICT, signoff.UNCHECKED):
             cause = stops.MOVED if signed.state == signoff.CONFLICT \

@@ -2989,6 +2989,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.append("- spend: " + (spend or "0 calls, 0 tokens"))
     out.append("- " + ("cause: " + stopped["cause"] + " at " + stopped["at"]
                        if stopped else outcome(None, unsure)))
+    held_by = stops.park_said(stopped) if stopped else ""
+    if held_by:
+        out.append("- held by: " + held_by)
     out.append("- record: runs/" + run_id + "/steps.jsonl, gates.jsonl,"
                " gates.md, steps/")
     if chained and chained.get("head"):

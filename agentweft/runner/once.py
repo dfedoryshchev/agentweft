@@ -73,8 +73,11 @@ def scored(flow, fm, provider, task, trail, workdir):
     def note(outcome, why=None, cause=None, to=None, output=None, case=None,
              kind=None):
         taken = run.taken()
+        hold = state.pop(stops.PARK, None)
         if cause:
             ended.update(cause=cause, why=why or "", at=state["step"])
+            if hold:
+                ended[stops.PARK] = hold
         if kept is None:
             return None
         step, out = state["step"], state["out"]
@@ -92,6 +95,7 @@ def scored(flow, fm, provider, task, trail, workdir):
             if output is not None else None
         entry.case = case
         entry.kind = kind
+        entry.park = hold
         kept.close(entry, outcome, why=why, to=to, cause=cause)
         return entry
 
@@ -117,9 +121,11 @@ def stopped_why(folder, stopped):
     written is said, and the retro reads what there is."""
     if not stopped:
         return
+    held_by = stops.park_said(stopped)
     try:
         (folder / "why.md").write_text(
             "stopped at " + stopped["at"] + "\ncause      " + stopped["cause"]
+            + ("\nheld by    " + held_by if held_by else "")
             + "\n\n" + stopped["why"] + "\n", encoding="utf-8")
     except OSError as e:
         print("why.md not written for the retro: " + type(e).__name__ + ": "
@@ -161,7 +167,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         held, unchecked, allowed = preflight_before(run, fm, step, out.output,
                                                     risk_text)
         if held:
-            return held_by(note, run, out, step, held)
+            return held_by(note, run, out, step, held, state=state)
         run.order.watch(step, writes)
         run.look()
         try:
@@ -187,12 +193,14 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         fenced = run.fenced(step)
         if fenced:
             fenced = and_forged(fenced, forged)
+            state[stops.PARK] = stops.park_by(stops.BY_FENCE)
             note("parked", fenced, stops.PARKED, output=out.output,
                  kind=trace.HELD)
             return out.output, run.budget, "fenced at " + step + ": " + fenced
         off = off_task(run, step, Path(trail) if trail is not None else None)
         if off:
             off = and_forged(off, forged)
+            state[stops.PARK] = stops.park_by(stops.BY_OFF_TASK)
             note("parked", off, stops.OFF_TASK, output=out.output)
             return out.output, run.budget, "off task at " + step + ": " + off
         overlap = out.meta.get("overlap")
@@ -226,6 +234,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             state["step"] = writer
             continue
         if wrong:
+            state[stops.PARK] = stops.park_by(stops.BY_WRONG_TEST)
             note("parked", wrong[1], stops.PARKED, output=out.output,
                  kind=trace.HELD)
             return (out.output, run.budget, "parked at " + step
@@ -245,6 +254,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
                     + said[1])
         if said:
             mine = run.taken()
+            run.held_park = None
             head, decided, question = to_lead(
                 run, step, said[1], given, "a run of " + flow,
                 folder=Path(trail) if trail is not None else None,
@@ -257,9 +267,12 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
                 note("asked", said[1].split("\n")[0], to=run.lead,
                      output=out.output)
             elif off:
+                state[stops.PARK] = stops.park_by(stops.BY_OFF_TASK, run.lead)
                 note("parked", off, stops.OFF_TASK, output=out.output)
             else:
                 worked_then_asked(run, route, step, out)
+                state[stops.PARK] = getattr(run, "held_park", None) \
+                    or stops.park_by(stops.BY_NO_LEAD)
                 note("parked", question, stops.PARKED, output=out.output,
                      kind=trace.ASKED)
             if head is not None and kept is not None:
@@ -275,9 +288,12 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             return (out.output, run.budget, "parked at " + step
                     + " for a ruling: " + question.split("\n")[0])
         failed, blocked = check_step(run, route, step, out)
+        by = stops.BY_SPEC_EDIT if out.meta.get("spec_ruling") \
+            else stops.BY_TEST_EDIT
         spec_asks = out.meta.pop("spec_ruling", None) or \
             out.meta.pop("test_ruling", None)
         if spec_asks:
+            state[stops.PARK] = stops.park_by(by)
             note("parked", spec_asks[1], stops.PARKED, output=out.output,
                  kind=trace.HELD)
             return (out.output, run.budget, "parked at " + step
@@ -323,7 +339,8 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         hot = preflight_after(run, step, out.output, risk_text, unchecked,
                               allowed)
         if hot:
-            return held_by(note, run, out, step, hot, output=out.output)
+            return held_by(note, run, out, step, hot, output=out.output,
+                           state=state)
         boundary_note(run, step, out.output,
                       Path(trail) if trail is not None else None)
         if blocked:
@@ -346,6 +363,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             continue
         unproven = investigate.unrooted(step, out.output)
         if unproven:
+            state[stops.PARK] = stops.park_by(stops.BY_UNPROVEN)
             note("parked", unproven, stops.PARKED, output=out.output,
                  kind=trace.HELD)
             return out.output, run.budget, "parked at " + step + ": " + unproven
@@ -411,6 +429,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
     closing = run.closing_claim() if hasattr(run, "closing_claim") else None
     if closing:
         state["step"] = state["came_from"]
+        state[stops.PARK] = stops.park_by(stops.BY_TEST_EDIT)
         note("parked", closing[1], stops.PARKED, kind=trace.HELD)
         return (state["out"].output, run.budget, "parked at "
                 + state["came_from"] + " for a ruling: "
@@ -418,11 +437,13 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
     return state["out"].output, run.budget, ""
 
 
-def held_by(note, run, out, step, held, output=None):
+def held_by(note, run, out, step, held, output=None, state=None):
     """-> what `run_once` hands back for a step the preflight held."""
     cause, why, _ = held
     if cause == stops.REFUSED:
         note("refused", why, cause, output=output)
         return out.output, run.budget, "refused at " + step + ": " + why
+    if state is not None:
+        state[stops.PARK] = stops.park_by(stops.BY_PREFLIGHT)
     note("parked", why, cause, output=output, kind=trace.HELD)
     return out.output, run.budget, "parked at " + step + ": " + why

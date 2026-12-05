@@ -132,6 +132,24 @@ the same cause and why go on the step's line in `steps.jsonl` and into
 `runs/<run-id>/why.md`. a cause off the list is refused where the line is
 written, and `rollup.py` refuses one it finds.
 
+a park (a stop that waits on the operator, `off task` too) also names the one
+thing that held it, from a list of its own (`runner/stops.py` `PARK_BY`): a
+mark, an unread line, a
+split, a start test, no recommendation, the lead's escalation, a refusal of
+the lead's answer, the lead not asked (decided once already, cut, or not paid
+for), no lead, the lead's own question, a fence, off task, a test called
+wrong, a spec line changed, a start test changed, a mark not shown broken, a
+mark not fixed, the cause not proven, the redo cap, a fallback, a pause the
+flow asks for, the preflight, the consult's evidence (a risk the lead's
+consult found, or the consult call failing), the consult not paid for (the
+consult itself or the lead's go after it). a numbered ask the lead left
+undecided is a refusal of the lead's answer; the lead's escalation is only a
+bare ESCALATE or a number it escalated. it goes on the stopped step's line as
+`held_by` (`{"by": ..., "what": ...}`, `what` the line, test or mark it names when it
+names one), into why.md as `held by` and on the head under `## run` as
+`- held by:`. a line written before the field, or one whose `by` is off the
+list, claims nothing.
+
 `run.py` exits 0 when the run finished, was not due or a step declined with a
 cite, 1 when it could not start, 2 when it stopped, 3 when it finished with
 work the request named left undone (`done in part`, below), and 130 on an

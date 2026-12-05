@@ -9,7 +9,7 @@ from pathlib import Path
 from agentweft.guardrails import rulings
 from agentweft.guardrails.snapshot import TEST_MODULE as snapshot_module
 
-from . import consult, lead, ruling, trace
+from . import consult, lead, ruling, stops, trace
 from .gating import (and_forged, check_step, cited_past_end, gate_why,
                      off_task, police_line)
 from .handoff import EMPTY, PARTIAL, PRESENT
@@ -41,6 +41,11 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     is written."""
     head = getattr(run, "lead", None)
     if head is None or head == step:
+        # the lead's own question was read for its risk before it came here
+        # (`lead_parks`), and what held it is kept
+        if not getattr(run, "held_park", None):
+            held_for(run, stops.BY_NO_LEAD if head is None
+                     else stops.BY_LEAD_OWN)
         return None, "", question
     if risk is None:
         risk = pick is None
@@ -53,25 +58,32 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
             return None, "", held
     asked = lead.key(question)
     if asked in run.led:
+        held_for(run, stops.BY_UNASKED, head + " decided it once already")
         return None, "", lead.again(question, head, run.led[asked])
     if head in (getattr(run, "cut", None) or {}):
+        held_for(run, stops.BY_UNASKED, head + " was cut for the budget")
         return None, "", lead.passed(question, head + " was cut for the"
                                      " budget, so it does not decide")
     waits = run.budget.ahead(1)
     if waits:
+        held_for(run, stops.BY_UNASKED, "the run cannot pay for " + head)
         return None, "", lead.passed(question, "the run cannot pay for "
                                      + head + " to decide it, " + waits[1])
     run.led[asked] = ""
     out, held = lead_go(run, head, given, lead.brief(step, question), folder)
     if held:
+        held_for(run, stops.BY_REFUSED, held)
         return out, "", lead.passed(question, held)
     if lead.numbers(question):
         return each_to_lead(run, step, question, given, where, folder, out)
     decided, why, wrong = lead.judged(out.output, head, run.workdir,
                                       run.start)
+    escalated = bool(wrong) and lead.read(out.output)[2] is not None
     if not wrong and pick is not None:
         decided, wrong = pick(decided)
     if wrong:
+        held_for(run, stops.BY_ESCALATED if escalated else stops.BY_REFUSED,
+                 None if escalated else wrong)
         out.meta["passed"] = wrong
         return out, "", lead.passed(question, wrong)
     if risk:
@@ -86,6 +98,12 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     run.rule(*lead.recorded(head, step, where, question, decided, why),
              by=rulings.LEAD)
     return out, lead.told(head, question, decided, why), ""
+
+
+def held_for(run, by, what=None):
+    """leave on `run.held_park` what holds the question the run is about to
+    park on (`stops.park_by`), for the park's line."""
+    run.held_park = stops.park_by(by, what)
 
 
 IF_WRONG = re.compile(r"\bif\s+wrong\s*:", re.I)
@@ -288,6 +306,7 @@ def each_to_lead(run, step, question, given, where, folder, out):
         out, held = lead_go(run, head, given, lead.brief(step, question)
                             + lead.missing(left), folder)
         if held:
+            held_for(run, stops.BY_REFUSED, held)
             return out, "", lead.passed(question, held)
         more, also, whole = lead.each(out.output, left)
         decided.update(more)
@@ -298,6 +317,10 @@ def each_to_lead(run, step, question, given, where, folder, out):
         short = [n for n in wanted if n not in decided]
         wrong = lead.not_decided(head, short, escalated) if short else ""
     if wrong:
+        if whole is not None or any(n in escalated for n in short):
+            held_for(run, stops.BY_ESCALATED)
+        else:
+            held_for(run, stops.BY_REFUSED, wrong)
         out.meta["passed"] = wrong
         return out, "", lead.passed(question, wrong)
     asked = lead.parts(question)
@@ -309,6 +332,7 @@ def each_to_lead(run, step, question, given, where, folder, out):
                          + str(n), dropped)
         if files:
             run.lead_held = ruling.edits_asked(ids + files)
+            held_for(run, stops.BY_START_TEST, ", ".join(ids or files))
             wrong = (head + " decided " + str(n) + " on " + ", ".join(
                 ids or files) + ", a test the run started with, which only"
                 " the operator lets change")
@@ -792,6 +816,7 @@ def finding_pass(run, step, found, given, where, folder):
     out, held = lead_go(run, head, given, lead.finding_brief(step, question),
                         folder)
     if held:
+        held_for(run, stops.BY_REFUSED, held)
         return out, "park", lead.passed(question, held)
     wanted = list(range(1, len(found) + 1))
     decided, escalated, whole = lead.each(out.output, wanted)
@@ -844,6 +869,7 @@ def finding_pass(run, step, found, given, where, folder):
     if wrong:
         why = head + " did not settle what " + step + " found: " + \
             "; ".join(wrong)
+        held_for(run, stops.BY_ESCALATED)
         out.meta["passed"] = why
         return out, "park", lead.passed(question, why)
     asked = lead.parts(question) if len(found) > 1 else {1: question}
@@ -2126,6 +2152,12 @@ UNASKED = "NEEDS: the plan marks a line of the spec broken and asks nothing" \
 UNREAD = "NEEDS: the plan holds a line the runner cannot read in any form it" \
     " was taught"
 UNREAD_SAID = " (not read: not in the form taught for it)"
+
+
+def unread_said(line):
+    """-> an unread line as the page holds it, without the runner's note."""
+    return line[:-len(UNREAD_SAID)] if line.endswith(UNREAD_SAID) else line
+
 BESIDE = "NEEDS: the plan splits a line of the request or the spec outside" \
     " its HANDOFF block"
 ASK_KEY = re.compile(r"^\s*(?:[-*+]\s*)?[*_`]*\s*(QUESTION|SETTLED\s+BY|SPLIT|"
@@ -2449,9 +2481,13 @@ def lead_parks(run, step, out, consulting=()):
             for m in marks) else None
     if (marks or unread) and questions:
         asked, rec, cites, size, _, _ = questions[0]
+        held_for(run, stops.BY_UNREAD if unread else stops.BY_MARK,
+                 unread_said(unread[0]) if unread else marks[0])
         return asked_as(asked, marks + unread + cites, rec, size), kept
     alone = [m for m in marks if not ruling.CONTRADICTS.match(m)] + unread
     if alone:
+        held_for(run, stops.BY_UNREAD if unread else stops.BY_MARK,
+                 unread_said(unread[0]) if unread else alone[0])
         head = UNASKED if all(ruling.BREAKS.match(m) for m in alone) \
             else UNREAD
         return "\n".join([head, "CITES:"] + ["- " + m for m in alone]), \
@@ -2467,6 +2503,7 @@ def lead_parks(run, step, out, consulting=()):
             BESIDE, "", [], "")
         said = asked_as(asked, cites, rec, size).split("\n")
         said[1:1] = [split_line(run, s) for s in beside]
+        held_for(run, stops.BY_SPLIT, beside[0])
         return "\n".join(said), None
     for asked, rec, cites, size, settled, split in questions:
         said = risk_of(run, step, asked, cites, rec, size,
@@ -2474,6 +2511,7 @@ def lead_parks(run, step, out, consulting=()):
         if said[0]:
             return said
         if no_recommendation(rec) and lead.key(asked) not in consulting:
+            held_for(run, stops.BY_NO_RECOMMENDATION)
             return asked_as(asked, cites, rec, size), None
     for _, asked, _, now, why in departing(run, out):
         said = risk_of(run, step, asked, [], now, "", [now, why], "",
@@ -2515,6 +2553,7 @@ def risk_of(run, step, asked, cites, rec, size, texts, split, who="",
     if files:
         named = ids or files
         effect_seen(run, step, ids, files)
+        held_for(run, stops.BY_START_TEST, ", ".join(named))
         return "\n".join(
             [asked, "CITES:"]
             + ["- " + t + " - a test the run started with" for t in named]
@@ -2530,6 +2569,7 @@ def risk_of(run, step, asked, cites, rec, size, texts, split, who="",
     if split and not ruling.says_none(split):
         said = asked_as(asked, cites, rec, size).split("\n")
         said.insert(1, split_line(run, split))
+        held_for(run, stops.BY_SPLIT, split)
         return "\n".join(said), None
     return "", None
 
@@ -2656,6 +2696,7 @@ def needs_risk(run, step, question, output):
     asked, cites = parts_of(question)
     typed, unread = splits_beside(output)
     if unread:
+        held_for(run, stops.BY_UNREAD, unread[0])
         return "\n".join([question.rstrip("\n")] + [
             "UNREAD: " + u + UNREAD_SAID for u in unread]), None
     return risk_of(run, step, asked, cites, "", "", [question],
