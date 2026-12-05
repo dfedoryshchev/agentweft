@@ -11,8 +11,8 @@ entry that fails.
 
 what is asked, highest first: the run's flags, the step's key, the flow's
 `tiers:` / `efforts:`, for the retro the shipped table's default
-(`providers/tiers.yaml`: frontier, or the strongest mark a ladder without one
-has, said on the table), the connector's rung. who serves it, and with what,
+(`providers/tiers.yaml`: frontier, or a ladder's strongest mark when that is
+strong, said on the table), the connector's rung. who serves it, and with what,
 is the one route function's (`providers/route.py`), the same one each
 provider of the run is made from, so the table and the calls cannot
 disagree. a step nothing names a connector for runs on the built-in

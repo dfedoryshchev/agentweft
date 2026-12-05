@@ -1,6 +1,6 @@
 """the retro asks the frontier tier by default, a run moves it by
 `--tier-for retro=<tier>`, and a ladder with no frontier mark serves it the
-strongest mark it has, said on the run's table."""
+strongest mark it has when that is strong, said on the run's table."""
 import sys
 from pathlib import Path
 
@@ -80,6 +80,23 @@ def test_a_ladder_with_no_frontier_mark_serves_the_strongest_it_has(
     assert retro["tier_from"] == ("shipped default, fell from frontier: s1"
                                   " maps no frontier, so the strongest it"
                                   " maps")
+    shown = [line for line in selection.lines(list(table.values()))
+             if " retro.md " in line]
+    assert len(shown) == 1 and "fell from frontier" in shown[0]
+
+
+def test_a_ladder_topped_below_strong_leaves_the_retro_on_its_default(
+        tmp_path, monkeypatch):
+    light = dict(STUB, models={"light": {"model": "m-light"}})
+    operator_file(tmp_path, monkeypatch, {
+        "connectors": {"s1": light}, "select": {"default": "s1"}})
+    table = table_of(shipped("build-feature"))
+    retro = table["retro.md"]
+    assert (retro["connector"], retro["tier"], retro["model"]) == \
+        ("s1", None, None)
+    assert retro["tier_from"] == ("shipped default, fell from frontier: s1"
+                                  " maps no frontier or strong")
+    assert retro["model"] == table["worker.md"]["model"]
     shown = [line for line in selection.lines(list(table.values()))
              if " retro.md " in line]
     assert len(shown) == 1 and "fell from frontier" in shown[0]

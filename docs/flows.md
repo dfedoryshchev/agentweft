@@ -314,8 +314,9 @@ name. a run reads one default ask, the retro's: `frontier` in every shipped
 flow, a stated default its evidence says nothing has measured yet. it is the
 retro's ask when the run's `--tier-for retro=<tier>` or `--model-for` names
 none; on a connector whose ladder marks no `frontier` it takes the strongest
-mark the ladder has, and the run's table says so (`fell from frontier: <name>
-maps no frontier`); on a ladder with no mark it takes the provider's own model;
+mark the ladder has when that is `strong`, and the run's table says so (`fell
+from frontier: <name> maps no frontier`); on a ladder with no `strong` or
+`frontier` mark it takes the provider's own model, said the same way;
 on no connector, or in a flow the table does not name, it asks nothing. a
 `frontier` the run asks for is never moved: an unmapped one is refused. the
 other default asks record what the provider picked and are not read.

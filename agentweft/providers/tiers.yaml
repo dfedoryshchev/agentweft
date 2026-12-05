@@ -16,8 +16,8 @@
 # the runner asks only the retro's default (a role whose default is not the
 # provider's own pick); every other default records what the provider picked.
 # a connector whose ladder has no mark for the retro's tier serves the
-# strongest mark it has, and the run's table says so; a tier the run asks for
-# is never moved.
+# strongest mark it has when that is strong or above, else the provider's own
+# model, and the run's table says so; a tier the run asks for is never moved.
 #
 # `python -m agentweft.tiers check` holds this file: every id priced in the
 # shipped price table, no tier of a built-in unmapped, the ladder cheapest
