@@ -125,6 +125,7 @@
     "- steps: planner.md <secs>s -> tester.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> reviewer.md <secs>s -> planner.md <secs>s",
     "- spend: 6 calls (1 on the lead's call at the redo cap and the goes it gave, counted apart from the call cap), 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6)",
     "- cause: parked at reviewer.md",
+    "- held by: the redo cap",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 9 lines, head <hash> (python run.py verify build-feature-<run>)",
     "to carry on",
@@ -266,6 +267,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -385,6 +394,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -510,6 +527,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -621,6 +646,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -746,6 +779,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -853,6 +894,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -974,6 +1023,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -1081,6 +1138,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "the redo cap"
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -1192,6 +1260,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "cap_pass": true,
       "chain": {
         "prev": "<hash>",

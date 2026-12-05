@@ -17,6 +17,7 @@
     "fix-with-test ran worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- stopped: tool fault at worker.md - nothing came out of worker.md in 2 goes; the provider said: an empty answer",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
@@ -208,6 +209,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -297,6 +306,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -332,6 +348,7 @@
     "fix-with-test ran worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- stopped: tool fault at worker.md - nothing came out of worker.md in 2 goes; the provider said: an empty answer",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",

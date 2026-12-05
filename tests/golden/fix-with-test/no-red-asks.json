@@ -16,6 +16,7 @@
     "fix-with-test ran worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?",
     "  raised by worker",
@@ -91,6 +92,7 @@
     "- steps: worker.md <secs>s",
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at worker.md",
+    "- held by: no lead",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
     "to carry on",
@@ -230,6 +232,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "no lead"
+      },
       "chain": {
         "prev": null,
         "files": {
@@ -253,6 +266,7 @@
     "fix-with-test ran worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?",
     "  raised by worker",

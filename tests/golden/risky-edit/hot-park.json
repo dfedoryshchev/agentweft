@@ -80,6 +80,7 @@
     "- steps: planner.md <secs>s -> worker.md <secs>s",
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at worker.md",
+    "- held by: the preflight",
     "- record: runs/risky-edit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify risky-edit-<run>)",
     "to carry on",
@@ -177,6 +178,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -258,6 +267,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "the preflight"
+      },
       "chain": {
         "prev": "<hash>",
         "files": {

@@ -16,7 +16,7 @@
     "# code-review code-review-<run>: stopped: target moved at reviewer.md - main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on",
     "code-review ran worker.md -> reviewer.md in <secs>s on: --- a/app.py.",
     "suite: no gates ran; red first: not proven by a gate.",
-    "changed: 1 file, 0 commits (from git, below).",
+    "changed: 1 file (app.py), 0 commits (from git, below).",
     "## the one decision",
     "- stopped: target moved at reviewer.md - main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
@@ -181,6 +181,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": null,
         "files": {
@@ -269,6 +277,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -358,6 +373,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -387,7 +409,7 @@
     "# code-review code-review-<run>: stopped: target moved at reviewer.md - main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on",
     "code-review ran worker.md -> reviewer.md in <secs>s on: --- a/app.py.",
     "suite: no gates ran; red first: not proven by a gate.",
-    "changed: 1 file, 0 commits (from git, below).",
+    "changed: 1 file (app.py), 0 commits (from git, below).",
     "## the one decision",
     "- stopped: target moved at reviewer.md - main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",

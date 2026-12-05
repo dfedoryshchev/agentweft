@@ -19,6 +19,7 @@
     "fix-with-test ran worker.md -> patcher.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 5 of 7 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- stopped: gate failed at patcher.md - command: exit 1: =========================== short test summary info ============================ FAILED test_neg.py::test_neg - assert 2 == -2 1 failed, 1 passed in <secs>s; patcher.md was sent back 1 time already (send_backs: 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
@@ -272,6 +273,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": null,
         "files": {
@@ -403,6 +412,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -534,6 +550,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -623,6 +647,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -668,6 +699,7 @@
     "fix-with-test ran worker.md -> patcher.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 5 of 7 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- stopped: gate failed at patcher.md - command: exit 1: =========================== short test summary info ============================ FAILED test_neg.py::test_neg - assert 2 == -2 1 failed, 1 passed in <secs>s; patcher.md was sent back 1 time already (send_backs: 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",

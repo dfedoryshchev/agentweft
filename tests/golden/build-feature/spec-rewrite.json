@@ -101,6 +101,7 @@
     "- steps: planner.md <secs>s -> tester.md <secs>s -> worker.md <secs>s",
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x3)",
     "- cause: parked at worker.md",
+    "- held by: a spec line changed",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (python run.py verify build-feature-<run>)",
     "to carry on",
@@ -237,6 +238,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -356,6 +365,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -487,6 +504,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
+      "held_by": {
+        "by": "a spec line changed"
+      },
       "chain": {
         "prev": "<hash>",
         "files": {

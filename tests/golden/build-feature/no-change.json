@@ -19,6 +19,9 @@
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
+    "- decided by the lead: tester.md could not make a test fail, and asks: calc.py:6 already returns a * b. should the run close as already done?",
+    "  its decision: close: the request already holds (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: tester.md found it, then the lead, planner.md, decided it",
     "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",
@@ -227,6 +230,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -348,6 +359,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -459,6 +478,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -574,6 +600,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -663,6 +697,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -703,6 +744,9 @@
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
+    "- decided by the lead: tester.md could not make a test fail, and asks: calc.py:6 already returns a * b. should the run close as already done?",
+    "  its decision: close: the request already holds (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: tester.md found it, then the lead, planner.md, decided it",
     "- done: no change at tester.md - tester.md wrote no failing test and changed nothing, under the lead's decision of <time> planner.md decided for tester.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",

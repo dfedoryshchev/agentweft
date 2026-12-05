@@ -17,6 +17,7 @@
     "fix-with-test ran worker.md -> worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 2 of 4 gates passed; red first: not held: the red-test gate on worker.md went red (red, exit 1, python -m pytest -q test_calc.py), but the run holds no red proof.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- worker.md changed a test the run started with. may it change?",
     "  raised by worker",
@@ -72,7 +73,7 @@
     "- worker.md: FAIL test-edits - worker.md changed tests the run started with: test_calc.py (changed, with no start commit to compare it against). put each back as the run found it; a new test goes in as a test of its own. a ruling in decisions.md that names the test, or quotes the spec line that decides it, lets the change stand",
     "- red first: not held: the red-test gate on worker.md went red (red, exit 1, python -m pytest -q test_calc.py), but the run holds no red proof",
     "## rulings",
-    "- no pre-existing test or spec file changed",
+    "- start test test_calc.py (changed, with no start commit to compare it against) <- UNRULED: no ruling covers it",
     "- none on record in decisions.md",
     "## not verified",
     "- handoff missing: worker.md",
@@ -96,6 +97,7 @@
     "- steps: worker.md <secs>s -> worker.md <secs>s",
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at worker.md",
+    "- held by: a start test changed",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
     "to carry on",
@@ -244,6 +246,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": null,
         "files": {
@@ -369,6 +378,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "a start test changed"
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -398,6 +418,7 @@
     "fix-with-test ran worker.md -> worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 2 of 4 gates passed; red first: not held: the red-test gate on worker.md went red (red, exit 1, python -m pytest -q test_calc.py), but the run holds no red proof.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- worker.md changed a test the run started with. may it change?",
     "  raised by worker",

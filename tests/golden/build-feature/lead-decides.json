@@ -25,7 +25,9 @@
     "suite: 3 of 3 gates passed; red first: gate-proven on tester.md (red, exit 1, python -m pytest -q test_mul.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
-    "- none: nothing waits on you.",
+    "- decided by the lead: should mul round a float product to an int?",
+    "  its decision: keep: return the product as it is (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: worker.md asked, then the lead, planner.md, decided it",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -243,6 +245,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -362,6 +372,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -475,6 +493,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -586,6 +612,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -711,6 +744,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -822,6 +863,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -933,6 +982,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -1019,6 +1076,13 @@
       "task_file": "task.md",
       "tasks": null,
       "handoff": null,
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "calls": 0,
       "chain": {
         "prev": "<hash>",
@@ -1109,6 +1173,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -1160,7 +1231,9 @@
     "suite: 3 of 3 gates passed; red first: gate-proven on tester.md (red, exit 1, python -m pytest -q test_mul.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
-    "- none: nothing waits on you.",
+    "- decided by the lead: should mul round a float product to an int?",
+    "  its decision: keep: return the product as it is (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: worker.md asked, then the lead, planner.md, decided it",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",

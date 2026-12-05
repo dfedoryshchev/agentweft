@@ -92,6 +92,7 @@
     "- steps: planner.md <secs>s",
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at planner.md",
+    "- held by: a start test: test_add.py::test_add",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (python run.py verify build-feature-<run>)",
     "to carry on",
@@ -232,6 +233,18 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "a start test",
+        "what": "test_add.py::test_add"
+      },
       "chain": {
         "prev": null,
         "files": {

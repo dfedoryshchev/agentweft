@@ -153,7 +153,15 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "turns": 0,
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {

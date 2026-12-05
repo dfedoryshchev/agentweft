@@ -17,7 +17,11 @@
     "fix-with-test ran worker.md -> architect.md -> worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
+    "- decided by the lead: worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?",
+    "  its decision: close: the request already holds (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: worker.md found it, then the lead, architect.md, decided it",
     "- done: no change at worker.md - worker.md wrote no failing test and changed nothing, under the lead's decision of <time> architect.md decided for worker.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",
@@ -227,6 +231,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": null,
         "files": {
@@ -336,6 +348,13 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -451,6 +470,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -540,6 +567,13 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
       "facts": {
         "written": [],
         "counted": [],
@@ -575,7 +609,11 @@
     "fix-with-test ran worker.md -> architect.md -> worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
+    "- decided by the lead: worker.md could not make a test fail, and asks: calc.py:2 already adds, so add(1, 2) is 3. was the report about another input?",
+    "  its decision: close: the request already holds (on record in decisions.md; it rules no spec line or test, and is the operator's to overrule)",
+    "  rung: worker.md found it, then the lead, architect.md, decided it",
     "- done: no change at worker.md - worker.md wrote no failing test and changed nothing, under the lead's decision of <time> architect.md decided for worker.md: close: the request already holds",
     "  nothing carries it on; the step's reason is under needs the operator, below.",
     "  also open:",

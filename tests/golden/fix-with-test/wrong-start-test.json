@@ -17,6 +17,7 @@
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 1 of 1 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- patcher.md says test_old.py::test_old is wrong (it wants add(2, 2) to be 0), and it was in the place when the run started, so the run will not rewrite it: which holds, the test or the spec line?",
     "  raised by patcher; cites TASK.md:3",
@@ -95,6 +96,7 @@
     "- steps: worker.md <secs>s -> patcher.md <secs>s",
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at patcher.md",
+    "- held by: a test called wrong",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
     "to carry on",
@@ -255,6 +257,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": null,
         "files": {
@@ -368,6 +378,17 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
+      "held_by": {
+        "by": "a test called wrong"
+      },
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -393,6 +414,7 @@
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 1 of 1 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- patcher.md says test_old.py::test_old is wrong (it wants add(2, 2) to be 0), and it was in the place when the run started, so the run will not rewrite it: which holds, the test or the spec line?",
     "  raised by patcher; cites TASK.md:3",

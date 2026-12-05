@@ -17,6 +17,7 @@
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 1 of 1 gates passed; 1 check passed (the quote at TASK.md:3 is there as the run found it); red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- the request contradicts TASK.md:3. which one holds?",
     "  raised by patcher; cites TASK.md:3",
@@ -271,6 +272,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": true,
       "chain": {
         "prev": null,
         "files": {
@@ -392,6 +401,14 @@
       },
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
+      "tier": null,
+      "where_from": {
+        "connector": "built-in default",
+        "tier": null,
+        "model": null,
+        "effort": null
+      },
+      "changed": false,
       "chain": {
         "prev": "<hash>",
         "files": {
@@ -417,6 +434,7 @@
     "fix-with-test ran worker.md -> patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 1 of 1 gates passed; 1 check passed (the quote at TASK.md:3 is there as the run found it); red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
     "changed: not a git checkout, so what changed is not recorded here.",
+    "off by the flow: verify.md (verify: off), so it did not run.",
     "## the one decision",
     "- the request contradicts TASK.md:3. which one holds?",
     "  raised by patcher; cites TASK.md:3",
