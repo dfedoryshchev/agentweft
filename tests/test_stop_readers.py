@@ -117,3 +117,20 @@ def test_a_stop_whose_held_read_raises_keeps_its_handoff(tmp_path,
     head = (folder / "handoff.md").read_text(encoding="utf-8")
     assert "could not compute the tests the stop left red: OSError: disk" \
         in head
+
+
+def test_a_raising_read_of_the_lines_changed_after_a_finding_keeps_the_handoff(
+        tmp_path, monkeypatch):
+    def boom(*args, **kw):
+        raise PermissionError("denied")
+
+    monkeypatch.setattr(loop, "touched_cites", boom)
+    code, folder = a_stopped_run(tmp_path, monkeypatch)
+    assert code != stops.EXIT_OK
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert "could not compute " + loop.CHANGED_AFTER + ": PermissionError:" \
+        " denied" in head
+    assert "could not compute " + loop.CHANGED_AFTER + " at worker.md:" \
+        " PermissionError: denied" in head
+    journal = (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
+    assert folder.name in journal

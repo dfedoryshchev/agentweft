@@ -47,6 +47,7 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
 SIBLING_CHECK = "the runner's check of the sibling test, after "
 SIBLING_END = "the runner's check at the end of the run, after "
 LEFT_RED = "the tests the stop left red"
+CHANGED_AFTER = "the cited lines changed after a finding"
 BLOCKED_WHY = ("the provider's own settings blocked the prompt before the"
                " model ran, so the step was not sent back: ")
 
@@ -89,6 +90,7 @@ def go(leg):
     uncut, ticks = leg.uncut, leg.ticks
     lap = Laps(clock)
     timings = []
+    touched_unread = []
     risk_text = ""
     plan = blocks.Plan(run.budget, todo, roles_of(run, todo),
                        blocks.history(state.RUNS, flow, run.workdir,
@@ -160,7 +162,9 @@ def go(leg):
         routed cases its writer removed (`wouldpass.removed`), observed
         only; a reader that raises is a line that it could not be read. a
         stopped run's read of the tests it leaves red, and of the ones held
-        after the stop, is guarded the same way."""
+        after the stop, is guarded the same way, and so is the read of the
+        cited lines changed after a finding (not read when it raises, at
+        the end or at a step's handover)."""
         lap.to("handoff")
         # a warm call still in flight is ended, and charged, before anything
         # is written down
@@ -240,6 +244,14 @@ def go(leg):
             "steps": round(sum(p["seconds"] or 0 for p in ran), 1),
             "gates": round(trail.gate_seconds, 1), "phases": phases}
         record.save(run.budget)
+        touched, why = observed_or_why(lambda: touched_cites(
+            run, [e.found for e in trail.opened()]
+            + [(p.get("facts") or {}).get("found") for p in earlier]))
+        unread.extend(touched_unread)
+        if why:
+            unread.append(front.Observed(
+                "could not compute " + CHANGED_AFTER + ": " + why,
+                front.NOT_READ))
         lines = summary.build(run_id, fm["name"], asked, ran,
                               run.tree.changes(), run.decided(),
                               run.budget.summary(), stopped=stopped,
@@ -257,10 +269,8 @@ def go(leg):
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),
-                              changed_at_end=set((t["id"], t["as"]) for t in touched_cites(
-                                  run, [e.found for e in trail.opened()]
-                                  + [(p.get("facts") or {}).get("found")
-                                     for p in earlier])),
+                              changed_at_end=None if why else set(
+                                  (t["id"], t["as"]) for t in touched),
                               edits=run.edit_verdicts(),
                               clock={"wall": whole,
                                      "gates": trail.gate_seconds,
@@ -607,9 +617,14 @@ def go(leg):
             entry.past_end = cited_past_end(run, out) or None
             entry.spec_doubts = spec_doubts(run, step, out) or None
             before_it = [e for e in trail.opened() if e is not entry]
-            entry.touched = touched_cites(
+            touched, why = observed_or_why(lambda: touched_cites(
                 run, [e.found for e in before_it],
-                [t for e in before_it for t in e.touched or ()]) or None
+                [t for e in before_it for t in e.touched or ()]))
+            entry.touched = touched or None
+            if why:
+                touched_unread.append(front.Observed(
+                    "could not compute " + CHANGED_AFTER + " at " + step
+                    + ": " + why, front.NOT_READ))
             entry.found = placed_findings(run, step, out, entry.seq) or None
             entry.struck = struck_of(run, step, out.output) or None
             for s in entry.struck or ():
