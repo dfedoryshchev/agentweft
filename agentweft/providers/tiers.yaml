@@ -10,7 +10,14 @@
 # a default names the tier, the effort when one was asked (none = the
 # provider's own), and the evidence it stands on: the record, the count, the
 # day, or `unmeasured`. a measured cell replaces a default; a new model enters
-# as a mapping first and becomes a default only when a cell shows it.
+# as a mapping first and becomes a default only when a cell shows it. a
+# default nothing measured yet says so in its evidence.
+#
+# the runner asks only the retro's default (a role whose default is not the
+# provider's own pick); every other default records what the provider picked.
+# a connector whose ladder has no mark for the retro's tier serves the
+# strongest mark it has, and the run's table says so; a tier the run asks for
+# is never moved.
 #
 # `python -m agentweft.tiers check` holds this file: every id priced in the
 # shipped price table, no tier of a built-in unmapped, the ladder cheapest
@@ -46,8 +53,8 @@ defaults:
       tier: strong
       evidence: "regression on 94504c4, 2026-11-29: 4 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
     retro:
-      tier: strong
-      evidence: "regression on 94504c4, 2026-11-29: 4 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+      tier: frontier
+      evidence: &stated "stated, not measured: the retro keeps the docs, tests and process notes its run left stale, the work the top tier is for; a measured cell replaces it"
     acceptance: {tier: strong, evidence: unmeasured}
   build-feature:
     planner:
@@ -62,39 +69,37 @@ defaults:
     reviewer:
       tier: strong
       evidence: "regression on 94504c4, 2026-11-29: 10 steps (reviewer.md 5, reviewer-runs.md 5) asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
-    retro:
-      tier: strong
-      evidence: "regression on 94504c4, 2026-11-29: 3 steps asked no tier and no effort, each answered by claude-opus-5-5 at the cli's default effort"
+    retro: {tier: frontier, evidence: *stated}
     acceptance: {tier: strong, evidence: unmeasured}
   code-review:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
   ops-check:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
   release-notes:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
   repo-audit:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}
     merge: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
   summarise-and-check:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
   weekly-digest:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}
     merge: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
-    retro: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
 
 profiles:
   tuned: {}

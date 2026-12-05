@@ -6,7 +6,9 @@ suite. `python -m agentweft.tiers schema` prints the file's JSON Schema.
 
 a new model is a data change: a mapping enters here with its price in the
 shipped price table, and a default moves only when a measured cell shows
-it.
+it, or as a stated default whose evidence says nothing measured it yet.
+the runner asks the retro's default (`default_of`); the others record what
+the provider picked.
 """
 import json
 import sys
@@ -93,6 +95,20 @@ def load(path=None):
     if not isinstance(data, dict):
         raise ValueError(str(path) + " should be a mapping")
     return data
+
+
+def default_of(flow, role, path=None):
+    """-> the table's default ask for `role` in the shipped flow `flow`,
+    {"tier"}, or {} when the table cannot be read or names no tier for it.
+    a default's effort is not asked: the call takes the provider's own."""
+    try:
+        data = load(path)
+    except ValueError:
+        return {}
+    entry = mapping(mapping(mapping(data.get("defaults")).get(flow)).get(role))
+    if entry.get("tier") not in MARKS:
+        return {}
+    return {"tier": entry["tier"]}
 
 
 def cost(rates):

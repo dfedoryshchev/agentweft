@@ -35,13 +35,17 @@ ENV_NAMES_MODEL = "env-names-model"
 
 FIELDS = ("flow", "step", "role", "own_call", "step_provider",
           "flow_provider", "said", "said_from", "effort", "effort_from",
-          "run_connector", "role_connector")
+          "run_connector", "role_connector", "default")
+DEFAULT_FROM = "shipped default"
+FELL = "fell from "
 
 
 class Ask(object):
     """what one call asks, as written: the flow's and the step's
     `provider:`, the tier or id chosen and where (`models.choose`), the
-    effort and where (`models.effort_of`), and the run's connector flags."""
+    effort and where (`models.effort_of`), the run's connector flags, and
+    the shipped table's default ask (`tiers.default_of`) taken when nothing
+    else asks."""
 
     __slots__ = FIELDS
 
@@ -236,6 +240,8 @@ def route(ask, world, forced=None):
     else:
         names, r.connector_from, inline = who(ask, world, tier)
     r.connector = names[0]
+    if not tier and not pinned and r.connector is not None and ask.default:
+        tier = by_default(r, ask, world)
     if r.connector is None:
         inherit(r, ask, world, inline or {}, tier, pinned)
     else:
@@ -252,6 +258,32 @@ def route(ask, world, forced=None):
                               "model": other.model})
         r.refused.extend(other.refused)
     return r
+
+
+def by_default(r, ask, world):
+    """-> the tier a call takes from its shipped default on connector
+    `r.connector`: the default's own tier where the connector's ladder marks
+    it, else the strongest mark the ladder has, said on `tier_from`; None
+    for a ladder with no mark. an unknown connector or an unreadable table
+    keeps the default's tier, which `served` then refuses as it does an
+    asked one."""
+    want = ask.default.get("tier")
+    block = world.known.get(r.connector)
+    shipped = world.shipped(r.connector)
+    if block is None or isinstance(shipped, ValueError):
+        marks = [want]
+    else:
+        marks = list(connectors.by_tier(block.get("models")) or {}) \
+            + list(shipped)
+    if want in marks:
+        r.tier, r.tier_from = want, DEFAULT_FROM
+        return want
+    top = [m for m in schema.TIERS if m in marks]
+    r.tier = top[-1] if top else None
+    r.tier_from = (DEFAULT_FROM + ", " + FELL + want + ": " + r.connector
+                   + " maps no " + (want + ", so the strongest it maps"
+                                    if top else "tier"))
+    return r.tier
 
 
 def served(r, ask, world, inline, tier, pinned):

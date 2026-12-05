@@ -310,7 +310,15 @@ agentweft.tiers check` holds it (every id priced, every tier mapped, the ladder
 cheapest first, every shipped flow and role named) and the suite runs it. a
 run reads its map: a tier asked of `claude-sub` or `claude-api` takes the id
 the table names, unless the operator's file maps that tier on the built-in's
-name. a run does not read its default asks yet.
+name. a run reads one default ask, the retro's: `frontier` in every shipped
+flow, a stated default its evidence says nothing has measured yet. it is the
+retro's ask when the run's `--tier-for retro=<tier>` or `--model-for` names
+none; on a connector whose ladder marks no `frontier` it takes the strongest
+mark the ladder has, and the run's table says so (`fell from frontier: <name>
+maps no frontier`); on a ladder with no mark it takes the provider's own model;
+on no connector, or in a flow the table does not name, it asks nothing. a
+`frontier` the run asks for is never moved: an unmapped one is refused. the
+other default asks record what the provider picked and are not read.
 
 `provider` on a step is a provider block, or the name of a connector beside
 its `tier`: `claude-sub`, `claude-api`, `stub`, or one the operator's

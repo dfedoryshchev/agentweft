@@ -10,7 +10,9 @@ where each came from. the whole table is checked before any of it is used: one r
 entry that fails.
 
 what is asked, highest first: the run's flags, the step's key, the flow's
-`tiers:` / `efforts:`, the connector's rung. who serves it, and with what,
+`tiers:` / `efforts:`, for the retro the shipped table's default
+(`providers/tiers.yaml`: frontier, or the strongest mark a ladder without one
+has, said on the table), the connector's rung. who serves it, and with what,
 is the one route function's (`providers/route.py`), the same one each
 provider of the run is made from, so the table and the calls cannot
 disagree. a step nothing names a connector for runs on the built-in
@@ -39,6 +41,7 @@ import json
 
 from agentweft.flow.spec import RETRO, off_lead, step_id
 from agentweft.providers import connectors
+from agentweft.providers.route import FELL
 
 V = 1
 FILE = "selection.json"
@@ -109,7 +112,9 @@ def step_of(fm, sid):
 def asks(fm, chosen=None, efforts=None, run_default=None, per=None):
     """-> [(step id, the route.Ask of that call)] for every call of a run
     of `fm` with the run's flags: what it asks, highest first, the run's
-    flags, the step's key, the flow's `tiers:` / `efforts:`."""
+    flags, the step's key, the flow's `tiers:` / `efforts:`; the retro asks
+    the shipped table's default for its flow when nothing else does."""
+    from agentweft import tiers
     from agentweft.providers.route import Ask
 
     from . import models
@@ -131,7 +136,9 @@ def asks(fm, chosen=None, efforts=None, run_default=None, per=None):
             step_provider=step.get("provider"),
             flow_provider=fm.get("provider"), said=said, said_from=said_from,
             effort=effort, effort_from=effort_from, run_connector=run_default,
-            role_connector=(per or {}).get(role))))
+            role_connector=(per or {}).get(role),
+            default=tiers.default_of(fm.name, role) if role == RETRO
+            else None)))
     return out
 
 
@@ -241,6 +248,8 @@ def lines(table):
         what = []
         if r.get("tier"):
             what.append("tier " + r["tier"])
+        if FELL in (r.get("tier_from") or ""):
+            what.append(r["tier_from"])
         what.append("model " + (r.get("model") or "the provider's default"))
         what.append("effort " + (r.get("effort") or "the provider's default"))
         price = r.get("price")

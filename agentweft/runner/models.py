@@ -10,13 +10,14 @@ planner=<model id>` pins an id, handed over as typed; an old tier word
 
 order, highest first: the run, the step, the flow's `tiers:`, then whatever
 the provider would have used anyway (on a connector its map; on no connector
-its block, then MODEL).
+its block, then MODEL). the retro is no step: the run's `--tier-for retro=`
+moves it, else it asks its shipped default (`runner/selection.py`).
 
 the same map for how hard each role's model thinks is `--effort-for
 reviewer=high`, a step's `effort:` and the flow's `efforts:`, in the same
 order, before the provider's own.
 """
-from agentweft.flow.spec import LEVELS, OLD_TIERS, TIERS
+from agentweft.flow.spec import LEVELS, OLD_TIERS, RETRO, TIERS
 from agentweft.providers import schema
 
 FLAG = "--model-for"
@@ -125,9 +126,14 @@ def roles(fm):
 
 
 def unknown(chosen, fm):
-    """-> why the map names a role this flow does not have, or ""."""
+    """-> why the map names a role this flow does not have, or "". the
+    retro is a role of every flow that runs one."""
+    from . import retro
+
     known = roles(fm)
     for role in chosen:
+        if role == RETRO and retro.on(fm):
+            continue
         if role not in known:
             return ("no role called " + role + " in " + str(fm.name)
                     + ". there is: " + ", ".join(known))
