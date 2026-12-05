@@ -30,8 +30,7 @@ from .asking import (CAP_AGAIN, CAP_THROUGH, RUNNER, asked_file,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
                      lead_pass, placed_findings, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
-                     test_writer,
-                     to_lead, worked_then_asked)
+                     test_writer, to_lead, touched_cites, worked_then_asked)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
                      resume_command, show, write_index)
 from .fanout import run_fanout
@@ -258,6 +257,10 @@ def go(leg):
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),
+                              changed_at_end=set((t["id"], t["as"]) for t in touched_cites(
+                                  run, [e.found for e in trail.opened()]
+                                  + [(p.get("facts") or {}).get("found")
+                                     for p in earlier])),
                               clock={"wall": whole,
                                      "gates": trail.gate_seconds,
                                      "runner": phases},
@@ -600,6 +603,10 @@ def go(leg):
             entry.handoff = out.block
             entry.past_end = cited_past_end(run, out) or None
             entry.spec_doubts = spec_doubts(run, step, out) or None
+            before_it = [e for e in trail.opened() if e is not entry]
+            entry.touched = touched_cites(
+                run, [e.found for e in before_it],
+                [t for e in before_it for t in e.touched or ()]) or None
             entry.found = placed_findings(run, step, out, entry.seq) or None
             entry.struck = struck_of(run, step, out.output) or None
             for s in entry.struck or ():

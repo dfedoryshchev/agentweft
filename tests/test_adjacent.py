@@ -91,6 +91,25 @@ def test_a_fix_that_names_no_test_or_a_test_the_run_never_touched_says_so():
             " in this run") in lines
 
 
+def test_a_fix_shown_by_a_test_red_at_the_end_is_not_said_fixed():
+    lines = summary.build("r1", "flow", "t", [summary.a_pass(
+        "worker.md", "worker", 1.0, handoff.parse(BLOCK), [], False, "ok",
+        "")], GIT, [], "", left={"red": [[
+            "tests/test_reader.py::test_empty_file", "assert 1 == 0"]]})
+    view = lines[:lines.index("## full record")]
+    why = view[view.index("## why"):view.index("## not done")]
+    left = view[view.index("## not done"):view.index("## product gaps")]
+    assert not [l for l in why if "reader.py:14" in l], why
+    assert ("- reader.py:14 crashes on an empty file with IndexError, said"
+            " fixed, shown by tests/test_reader.py::test_empty_file, which is"
+            " red at the end of the run (worker)") in left, left
+    at = lines.index("## found beside the change")
+    assert lines[at + 1] == (
+        "- worker: reader.py:14 crashes on an empty file with IndexError -"
+        " said fixed, shown by tests/test_reader.py::test_empty_file, which"
+        " is red at the end of the run")
+
+
 def test_a_defect_two_steps_found_is_listed_once_as_the_last_one_left_it():
     worker = handoff.parse(BLOCK)
     patcher = handoff.parse(

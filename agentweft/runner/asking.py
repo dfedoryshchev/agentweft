@@ -592,9 +592,119 @@ def placed_findings(run, step, out, seq):
                 at, why = place_cite(run, rel, int(m.group(2)))
             except (OSError, ValueError) as e:
                 at, why = None, "could not be read: " + type(e).__name__
-            cites.append({"as": cite, "start": at, "why": why})
+            c = {"as": cite, "start": at, "why": why}
+            if at:
+                c["seen"] = line_seen(run.workdir, rel, int(m.group(2)))
+            cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
     return found
+
+
+def line_seen(workdir, rel, n):
+    """-> a short hash of line `n` of `rel` as it is now, its line end left
+    out, "" when it cannot be read: what a finding's cite saw, held without
+    the line's words."""
+    try:
+        lines, _ = ruling.lines_of(workdir, rel, n, n, None)
+    except (OSError, ValueError):
+        return ""
+    if lines is None:
+        return ""
+    return seen_of(lines[n - 1])
+
+
+def seen_of(line):
+    import hashlib
+
+    return hashlib.sha1(line.rstrip("\r").encode(
+        "utf-8", "surrogatepass")).hexdigest()[:12]
+
+
+def changed_to(was, now, s):
+    """-> the line of `now` that line `s` of `was` is, by the same line map
+    `changed_from` reads the other way (an unchanged line exactly, a line
+    changed in place by the mutual best), None when the change took it out
+    or no line of `now` is surely it."""
+    import difflib
+
+    was = [line.rstrip("\r") for line in was]
+    now = [line.rstrip("\r") for line in now]
+
+    def best(line, among, pool):
+        alike = sorted((difflib.SequenceMatcher(
+            None, pool[i].strip(), line.strip()).ratio(), i) for i in among)
+        if alike[-1][0] >= 0.5 and (len(alike) < 2
+                                    or alike[-2][0] < alike[-1][0]):
+            return alike[-1][1]
+        return None
+
+    for tag, a, b, c, d in difflib.SequenceMatcher(
+            None, was, now, autojunk=False).get_opcodes():
+        if not a <= s - 1 < b:
+            continue
+        if tag == "equal":
+            return c + s - a
+        if tag == "replace":
+            j = best(was[s - 1], range(c, d), now)
+            if j is not None and best(now[j], range(a, b), was) == s - 1:
+                return j + 1
+        return None
+    return None
+
+
+def moved_whole(was, now, seen):
+    """whether the line a finding saw (`seen`) is, unchanged, the one line of
+    `now` that reads so, and at most one line of `was` did: a line map
+    writes a block moved past another as taken out and added again, and
+    that line was moved, never changed."""
+    return sum(seen_of(line) == seen for line in now) == 1 \
+        and sum(seen_of(line) == seen for line in was) <= 1
+
+
+def touched_cites(run, earlier, flagged=()):
+    """-> [{"id", "as"}] for each placed cite of an earlier step's finding
+    (`earlier`, their `placed_findings` lists) whose line, followed from the
+    start commit to the tree as it is now, no longer reads as the finding
+    saw it (`seen`): the step that hands over now, or the runner after the
+    step before it, changed the cited line after the finding was written.
+    a cite already in `flagged` ({"id", "as"}), one with no `seen` (an older
+    record) or one whose file cannot be read now is left out: the first
+    step that changed a line is the one named."""
+    start = getattr(run, "start", None)
+    done = set((f.get("id"), f.get("as")) for f in flagged
+               if isinstance(f, dict))
+    out = []
+    for entries in earlier:
+        for e in entries or ():
+            if not isinstance(e, dict) or not isinstance(e.get("cites"), list):
+                continue
+            for c in e["cites"]:
+                if not isinstance(c, dict) or not c.get("seen") \
+                        or not isinstance(c.get("start"), str) \
+                        or (e.get("id"), c.get("as")) in done:
+                    continue
+                rel, _, s = c["start"].rpartition(":")
+                try:
+                    was = ruling.as_found(run.workdir, rel, start)
+                    now = ruling.as_found(run.workdir, rel, None)
+                except (OSError, ValueError):
+                    continue
+                if was is None or not s.isdigit():
+                    continue
+                if now is None:
+                    hit = True
+                else:
+                    was_l, now_l = was.split("\n"), now.split("\n")
+                    for side in (was_l, now_l):
+                        if len(side) > 1 and side[-1] == "":
+                            side.pop()
+                    n = changed_to(was_l, now_l, int(s))
+                    hit = (n is None or seen_of(now_l[n - 1]) != c["seen"]) \
+                        and not moved_whole(was_l, now_l, c["seen"])
+                if hit:
+                    done.add((e.get("id"), c["as"]))
+                    out.append({"id": e.get("id"), "as": c["as"]})
+    return out
 
 
 def findings(run, step, out, seq=None):

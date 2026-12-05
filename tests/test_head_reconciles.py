@@ -330,15 +330,198 @@ def test_a_defect_shown_fixed_at_some_of_its_lines_says_which(tmp_path,
 
 @pytest.mark.parametrize("defect", [
     "mul rounds its product, against TASK.md:3, at calc.py:9",
-    "add(2, 1) gives 1 at calc.py:2, against TASK.md:1",
+    "add(2, 1) has no docstring at calc.py:1, against TASK.md:1",
     "add gives a minus b, nothing cited",
-], ids=["another code line", "another spec line", "no code line"])
+], ids=["another code line", "a line no later step changed", "no code line"])
 def test_a_defect_the_runner_did_not_show_fixed_stays_as_it_was(
         tmp_path, monkeypatch, defect):
     _, _, code, folder, _ = marked(tmp_path, monkeypatch, defect)
     assert code == stops.EXIT_OK
     assert "- " + defect + " (planner)" in head(folder).split(
         "found beside the change, not fixed:" + NL)[1].split(NL)
+
+
+def test_a_defect_whose_line_a_later_step_changed_says_so_and_not_fixed(
+        tmp_path, monkeypatch):
+    defect = "add(2, 1) gives 1 at calc.py:2, against TASK.md:1"
+    _, _, code, folder, _ = marked(tmp_path, monkeypatch, defect)
+    assert code == stops.EXIT_OK
+    later = ("calc.py:2 changed by worker.md after this was written, not"
+             " shown fixed")
+    assert "- " + defect + "; " + later + " (planner)" in head(folder).split(
+        "found beside the change, not fixed:" + NL)[1].split(NL)
+    fixed = head(folder).split("also fixed beside the change:" + NL)[1]
+    assert defect not in fixed.split(NL + NL)[0]
+    assert ("- planner: " + defect + " - not fixed; " + later) in \
+        record_section(folder, "found beside the change").split(NL)
+    lines = ab.steps_of(folder)
+    assert [l.get("touched") for l in lines if l["step"] == "worker.md"] == [
+        [{"id": "1.1", "as": "calc.py:2"}]]
+    assert not [l for l in lines if l["step"] != "worker.md"
+                and l.get("touched")]
+
+
+def place_of(tmp_path, monkeypatch, start, now, rel="calc.py"):
+    import types
+
+    from agentweft.runner import ruling
+
+    (tmp_path / rel).write_text(now, encoding="utf-8")
+    real = ruling.as_found
+
+    def found(workdir, path, begun=None):
+        return start.get(path) if begun else real(workdir, path, None)
+
+    monkeypatch.setattr(ruling, "as_found", found)
+    return types.SimpleNamespace(workdir=tmp_path, start="the start commit")
+
+
+def entry_at(cite, start_line, seen, fid="1.1"):
+    return [{"id": fid, "spec": [], "cites": [
+        {"as": cite, "start": start_line, "why": "", "seen": seen}]}]
+
+
+START = "def add(a, b):" + NL + "    return a - b" + NL
+
+
+@pytest.mark.parametrize("now, hit", [
+    (START, False),
+    ("def add(a, b):" + NL + "    return a + b" + NL, True),
+    ("# a note" + NL + START, False),
+    ("# a note" + NL + "def add(a, b):" + NL + "    return a + b" + NL, True),
+    ("def add(a, b):" + NL, True),
+    ("def add(a, b):" + "\r\n" + "    return a - b" + "\r\n", False),
+], ids=["unchanged", "changed in place", "moved down unchanged",
+        "moved down and changed", "taken out", "only its line end"])
+def test_a_cited_line_is_followed_from_the_start_commit(tmp_path, monkeypatch,
+                                                        now, hit):
+    run = place_of(tmp_path, monkeypatch, {"calc.py": START}, now)
+    seen = asking.seen_of("    return a - b")
+    got = asking.touched_cites(run, [entry_at("calc.py:2", "calc.py:2", seen)])
+    assert got == ([{"id": "1.1", "as": "calc.py:2"}] if hit else [])
+
+
+F = "def f():" + NL + "    return 1" + NL
+G = "def g():" + NL + "    return 2" + NL
+
+
+@pytest.mark.parametrize("now, hit", [
+    (G + NL + F, False),
+    (G.replace("2", "3") + NL + F, True),
+], ids=["moved past another block unchanged", "moved and changed"])
+def test_a_cited_line_moved_unchanged_is_found_by_what_it_read(
+        tmp_path, monkeypatch, now, hit):
+    run = place_of(tmp_path, monkeypatch, {"calc.py": F + NL + G}, now)
+    got = []
+    for n, text in ((2, "    return 1"), (5, "    return 2")):
+        got += asking.touched_cites(run, [entry_at(
+            "calc.py:%d" % n, "calc.py:%d" % n, asking.seen_of(text),
+            "1.%d" % n)])
+    assert got == ([{"id": "1.5", "as": "calc.py:5"}] if hit else [])
+
+
+def test_a_cited_line_a_step_changed_and_the_runner_put_back_is_not_said(
+        tmp_path, monkeypatch):
+    def changes_it(project):
+        (project / "calc.py").write_text(
+            "def add(a, b):  # sum" + NL + "    return a - b" + NL,
+            encoding="utf-8")
+        return ab.with_sibling("add(2, 1) == 3")
+
+    def puts_it_back(project):
+        (project / "calc.py").write_text(ab.BROKEN, encoding="utf-8")
+        return ab.with_sibling("add(2, 1) == 3")
+
+    defect = "add(2, 1) has no docstring at calc.py:1, against TASK.md:1"
+    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    answers = {"planner.md": [ab.PLAN + adjacent(defect)],
+               "tester.md": [tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID
+                             + NL],
+               "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
+               "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_mul.py", changes_it),
+                            ("tests/test_mul.py", puts_it_back)],
+              "worker.md": [("calc.py", ab.FIXED)]}
+    asked, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch,
+                                          "build-feature", answers, writes)
+    assert asked.count("tester.md") == 2
+    assert [l.get("touched") for l in ab.steps_of(folder)
+            if l["step"] == "tester.md"][0] == [{"id": "1.1",
+                                                 "as": "calc.py:1"}]
+    assert code == stops.EXIT_OK
+    assert "changed by" not in head(folder)
+    assert "- " + defect + " (planner)" in head(folder).split(
+        "found beside the change, not fixed:" + NL)[1].split(NL)
+
+
+def test_a_line_changed_and_written_back_by_the_end_is_not_said():
+    defect = {"defect": "add is wrong at calc.py:2", "fixed": False,
+              "test": "", "ids": ["1.1"], "placed": [("calc.py:2",
+                                                      "calc.py:2")]}
+    passes = [step_pass("worker.md")]
+    passes[0]["facts"] = {"touched": [{"id": "1.1", "as": "calc.py:2"}]}
+    assert "later" not in summary.changed_after(
+        [(defect, ["planner"])], passes, set())[0][0]
+    assert summary.changed_after([(defect, ["planner"])], passes, {(
+        "1.1", "calc.py:2")})[0][0]["later"] == [("calc.py:2", "worker.md")]
+
+
+def test_a_cite_already_named_or_with_nothing_seen_is_left_out(tmp_path,
+                                                               monkeypatch):
+    now = "def add(a, b):" + NL + "    return a + b" + NL
+    run = place_of(tmp_path, monkeypatch, {"calc.py": START}, now)
+    seen = asking.seen_of("    return a - b")
+    one = entry_at("calc.py:2", "calc.py:2", seen)
+    assert asking.touched_cites(run, [one], [{"id": "1.1",
+                                              "as": "calc.py:2"}]) == []
+    assert asking.touched_cites(run, [entry_at("calc.py:2", "calc.py:2",
+                                               "")]) == []
+    assert asking.touched_cites(run, [entry_at("calc.py:2", None, seen)]) == []
+    assert asking.touched_cites(run, [None, [], ["not a dict"],
+                                      [{"id": "1.1", "cites": "x"}]]) == []
+
+
+def test_a_cited_file_the_run_removed_is_a_change(tmp_path, monkeypatch):
+    run = place_of(tmp_path, monkeypatch, {"calc.py": START}, START)
+    (tmp_path / "calc.py").unlink()
+    seen = asking.seen_of("    return a - b")
+    assert asking.touched_cites(run, [entry_at("calc.py:2", "calc.py:2",
+                                               seen)]) == [
+        {"id": "1.1", "as": "calc.py:2"}]
+
+
+def test_a_windows_cite_and_a_non_ascii_file_are_followed(tmp_path,
+                                                          monkeypatch):
+    rel = "caf" + chr(233) + ".py"
+    (tmp_path / "pkg").mkdir()
+    run = place_of(tmp_path, monkeypatch, {"pkg/" + rel: START},
+                   "def add(a, b):" + NL + "    return a + b" + NL,
+                   "pkg/" + rel)
+    seen = asking.seen_of("    return a - b")
+    assert asking.touched_cites(run, [entry_at(
+        "pkg\\" + rel + ":2", "pkg/" + rel + ":2", seen)]) == [
+        {"id": "1.1", "as": "pkg\\" + rel + ":2"}]
+
+
+def test_a_line_changed_after_a_finding_is_said_once_by_its_first_step():
+    defect = {"defect": "add is wrong at calc.py:2", "fixed": False,
+              "test": "", "ids": ["1.1"], "placed": [("calc.py:2",
+                                                      "calc.py:2")]}
+    fixed = dict(defect, fixed=True, ids=["1.2"])
+    passes = [step_pass("worker.md"), step_pass("reviewer.md")]
+    passes[0]["facts"] = {"touched": [{"id": "1.1", "as": "calc.py:2"},
+                                      {"id": "1.2", "as": "calc.py:2"}]}
+    passes[1]["facts"] = {"touched": [{"id": "1.1", "as": "calc.py:2"},
+                                      "not a dict"]}
+    got = summary.changed_after([(defect, ["planner"]), (fixed, ["tester"])],
+                                passes)
+    assert got[0][0]["later"] == [("calc.py:2", "worker.md")]
+    assert "later" not in got[1][0]
+    assert summary.beside_said(got[0][0]) == (
+        "not fixed; calc.py:2 changed by worker.md after this was written,"
+        " not shown fixed")
+    assert summary.changed_after([(defect, ["planner"])], []) == [
+        (defect, ["planner"])]
 
 
 def test_a_question_the_runners_sibling_check_raised_is_the_runners(

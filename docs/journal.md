@@ -325,6 +325,14 @@ and `continued`
   always a change, and `.coveragerc` is the runner's config, never left
   out. absent on a line written before the key, on some
   stop paths and on the scored replays' lines, which read as not known.
+- `found`: each ADJACENT item of the step's handoff, placed on the start
+  commit, `[{"id", "spec", "cites": [{"as", "start", "why", "seen"}]}]`;
+  `seen`, on a placed cite only, is 12 hex characters of the sha1 of the
+  cited line as the step saw it, its `\r` left out (the found-beside
+  section, below).
+- `touched`: each earlier finding's cite whose line this step changed after
+  the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
+  section, below).
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,
@@ -1061,8 +1069,26 @@ it answers, in order:
   defect cites one) is that fix, and the step joins the roles on its line under
   `also fixed beside the change:`; the two meet only in the start commit's
   numbering, never by the number a sentence holds, and a defect with no
-  placement on record joins nothing. two steps' items are one defect only
-  when their words and their placed start lines are the same. that check reads the newest red-first record of the test (red
+  placement on record joins nothing. a defect a step says it fixed (`fixed:
+  yes`) whose named test is red at the end of the run (the same end-state
+  reading the answers above take) stays here as `said fixed, shown by
+  <test>, which is red at the end of the run`, never under also fixed. two
+  steps' items are one defect only
+  when their words and their placed start lines are the same. each placed
+  cite also keeps a short hash of the line as the step saw it (`seen`); at
+  each later step's handover the runner follows that start line to the tree
+  as it is then, and a line that no longer reads as the finding saw it, or is
+  gone, goes on that step's line (`touched`: the finding's id and the cite),
+  once, for the first step it changed under. a line moved unchanged is not
+  a change: when the one line of the file that reads as the finding saw it
+  is still there (and the file as the run found it held at most one), it is
+  that line. a defect left not fixed then
+  says `<file>:<line> changed by <step> after this was written, not shown
+  fixed`, and only while the line, read again on the tree the run leaves,
+  still does not read as the finding saw it (a line put back or written
+  back says nothing): the line changed, never that the defect is fixed,
+  which only the runner's check below says. a file renamed reads as gone. a leg picked up from an earlier run follows
+  only its own steps' findings. that check reads the newest red-first record of the test (red
   without the change and green with it, the test and the product files still
   as that gate ran them: every file of the test tree as bytes, the test's own
   file and every other test module included, and the conftest.py and

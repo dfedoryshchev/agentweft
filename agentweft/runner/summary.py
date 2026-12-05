@@ -775,6 +775,8 @@ def facts_of(line, root=None):
     out["past_end"] = line.get("past_end") or []
     if isinstance(line.get("found"), list):
         out["found"] = line["found"]
+    if isinstance(line.get("touched"), list):
+        out["touched"] = line["touched"]
     if isinstance(line.get("changed"), bool):
         out["changed"] = line["changed"]
     if line.get("served"):
@@ -1267,10 +1269,25 @@ def beside(item):
     return out
 
 
+def red_said(found):
+    """-> what a step's own `fixed: yes` comes to when the test it names is
+    red at the end of the run (`red_end`, set where the head is built), ""
+    for any other."""
+    if not found.get("red_end"):
+        return ""
+    return ("said fixed, shown by " + found["red_end"] + ", which is red at"
+            " the end of the run")
+
+
 def beside_said(found, files=None):
     """-> how a found defect stands: fixed and by which test, or not. a
     test named for a fix whose file is not among `files`, the paths the run
     changed (None outside git), says so."""
+    if red_said(found):
+        return red_said(found)
+    if later_said(found):
+        return beside_said(dict(found, later=()), files) + "; " + later_said(
+            found)
     if marked(found):
         return beside_said(dict(found, marked=()), files) + "; " + marked(
             found)
@@ -1480,6 +1497,45 @@ def reconciled(beside):
                          + [a + " (not placed: " + why + ")"
                             for a, why in unplaced]), roles))
     return out
+
+
+def changed_after(beside, passes, still=None):
+    """-> `beside` (`reconciled`), each defect left not fixed carrying the
+    cited lines a later step changed after it was written (`later`, [(as
+    cited, the step)]), read off each step line's `touched` (the runner
+    followed the cited line from the start commit to the tree that step
+    left and it no longer read as the finding saw it), joined by the
+    finding's id. it says the line changed, never that the defect is
+    fixed: only the runner's own check (`reconciled`) says that. `still`
+    is the (id, as cited) the runner found changed on the tree the run
+    leaves (`asking.touched_cites` at the end); a line put back or
+    written back since reads as the finding saw it and is not said. None:
+    not read at the end, each step line's reading stands."""
+    by = {}
+    for p in passes:
+        for t in (p.get("facts") or {}).get("touched") or ():
+            if isinstance(t, dict) and isinstance(t.get("id"), str) \
+                    and isinstance(t.get("as"), str) \
+                    and (still is None or (t["id"], t["as"]) in still):
+                by.setdefault((t["id"], t["as"]), p["step"])
+    if not by:
+        return beside
+    out = []
+    for f, roles in beside:
+        shown = set(a for a, _, _ in f.get("shown") or ())
+        later = []
+        for i in f.get("ids") or () if not f["fixed"] else ():
+            for (j, a), step in sorted(by.items()):
+                if j == i and a not in shown and a not in [x for x, _ in later]:
+                    later.append((a, step))
+        out.append((dict(f, later=later) if later else f, roles))
+    return out
+
+
+def later_said(found):
+    """-> what `changed_after` holds of a defect, "" for none."""
+    return "; ".join(a + " changed by " + step + " after this was written,"
+                     " not shown fixed" for a, step in found.get("later") or ())
 
 
 def in_part(found):
@@ -2545,7 +2601,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
-          part=(), lost=(), off=()):
+          part=(), lost=(), off=(), changed_at_end=None):
     """-> the lines of handoff.md.
 
     `passes` is this run's passes in order and `before` the ones of the run
@@ -2586,6 +2642,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     each test the run wrote and lost (`undone.observed`), under not done.
     `off` is the steps the flow declares and `verify: off` took out
     (`FlowSpec.off`), a line on the head when there is one.
+    `changed_at_end` is each found cite whose line still reads changed on the tree the run
+    leaves (`changed_after`), None when that was not read.
     """
     every = list(before) + list(passes)
     blocks = [(p["role"], p["block"]) for p in every]
@@ -2714,8 +2772,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = reconciled(already_broken(every) + found_beside(
-        blocks, [(p.get("facts") or {}).get("found") for p in every]))
+    beside_it = [(dict(f, fixed=None, red_end=f["test"]) if f["fixed"]
+                  and not f.get("at") and red_in(f["test"], red_end) else f, r)
+                 for f, r in changed_after(reconciled(
+                     already_broken(every) + found_beside(blocks, [
+                         (p.get("facts") or {}).get("found")
+                         for p in every])), every, changed_at_end)]
     why.append((front.ALSO_FIXED,
                 [f["defect"] + (", shown by " + f["test"] if f["test"]
                                 else ", no test names it")
@@ -2786,9 +2848,11 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                     for l in investigate.listed(dug, "RELATED")]),
                 (front.BESIDE_LEFT,
                  [f["defect"] + ("" if f["fixed"] is False
+                                 else ", " + red_said(f) if red_said(f)
                                  else ", fixed or not, not said")
                   + ("; " + in_part(f) if in_part(f) else "")
                   + ("; " + marked(f) if marked(f) else "")
+                  + ("; " + later_said(f) if later_said(f) else "")
                   + " (" + ", ".join(roles) + ")"
                   for f, roles in beside_it if not f["fixed"]]),
                 ("a fact's check broken at the end of the run:",

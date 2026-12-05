@@ -297,7 +297,8 @@ class Entry(object):
                  "proved", "changed", "decided", "police", "facts",
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
-                 "spec_doubts", "would_let", "struck", "found", "park", "route")
+                 "spec_doubts", "would_let", "struck", "found", "park", "route",
+                 "touched")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -327,6 +328,7 @@ class Entry(object):
         self.conformance = None
         self.past_end = None
         self.found = None
+        self.touched = None
         # on the line of a step a park stopped at: what held it
         # (`stops.park_by`)
         self.park = None
@@ -443,6 +445,8 @@ class Trail(object):
             entry.written["past_end"] = entry.past_end
         if entry.found:
             entry.written["found"] = entry.found
+        if entry.touched:
+            entry.written["touched"] = entry.touched
         if entry.park:
             entry.written[stops.PARK] = entry.park
         if entry.went_on:
@@ -545,6 +549,14 @@ class Trail(object):
             out.extend((a.started, a.started + a.took())
                        for a in entry.attempts)
         return out
+
+    def opened(self):
+        """-> every entry this trail opened, closed, held or still open, in
+        seq order."""
+        every = [e for e, _ in self.closed] + [e for e, _ in self.held] \
+            + list(self.unclosed)
+        return sorted(dict((id(e), e) for e in every).values(),
+                      key=lambda e: e.seq)
 
     def still_open(self):
         """-> the entry opened and not yet given an outcome, or None."""
