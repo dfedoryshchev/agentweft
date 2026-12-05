@@ -698,7 +698,9 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
     writes = could_write(used)
     before = fence_before(run, used)
     used.retro_keep, used.retro_whole = retrofence.unheld(before)
-    opened = retrofence.open_journal(folder, run.workdir) if writes else None
+    opened = retrofence.open_journal(
+        folder, run.workdir, head=manifest.tree(run.workdir).get("head")) \
+        if writes else None
     used.retro_journal, used.journaled = opened, None
     tried = trace.Attempt()
     used.at(STEP, None)
@@ -834,6 +836,78 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         first_on_head(folder, settled)
     if not why:
         print("retro: " + str(folder / FILE))
+
+
+def cut_off(place):
+    """-> a line for each path put back or left, under `place`, from the
+    journal of a retro whose fence never ran (`retrofence.interrupted`) in
+    a run known not to be running now, what was there saved first in that
+    run's folder; each such journal is closed after, so it is put back
+    once. a path changed since the retro's last write is left, and every
+    path when HEAD moved since that run ended. a journal that cannot be
+    read, a run whose liveness cannot be told, and a fault on one journal
+    each get a line and are left as they are."""
+    try:
+        here = Path(place).resolve()
+        found = sorted(Path(state.RUNS).glob(
+            "*/" + retrofence.JOURNAL + "/" + retrofence.JOURNAL_FILE))
+    except OSError:
+        return []
+    out = []
+    for path in found:
+        where, folder = path.parent, path.parent.parent
+        try:
+            out.extend(folder.name + ": " + line
+                       for line in cut_off_one(where, folder, here))
+        except Exception as e:
+            out.append(folder.name + ": " + CUT_OFF_FAULT + type(e).__name__
+                       + ": " + str(e))
+    return out
+
+
+CUT_OFF_UNREAD = "its journal could not be read, so nothing was put back: "
+CUT_OFF_LIVE = ("whether its run is still going cannot be told, so nothing"
+                " was put back")
+CUT_OFF_FAULT = "putting back its cut-off retro failed, so it is left: "
+
+
+def cut_off_one(where, folder, here):
+    """-> the lines for one journal folder `where` of the run `folder`, []
+    when it is not this place's or not cut off."""
+    from . import door
+
+    try:
+        opened, _, _ = retrofence.journal_of(where)
+    except retrofence.JournalUnread as e:
+        try:
+            raw = (Path(where) / retrofence.JOURNAL_FILE).read_text(
+                encoding="utf-8").splitlines()
+            first = json.loads(raw[0]) if raw else {}
+            mine = Path(first.get("opened")).resolve() == here
+        except (OSError, ValueError, TypeError, AttributeError):
+            return []
+        return [CUT_OFF_UNREAD + str(e)] if mine else []
+    if opened.resolve() != here or not retrofence.interrupted(where):
+        return []
+    live = door.up(folder.name)
+    if live is not False:
+        return [CUT_OFF_LIVE] if live is None else []
+    # a squash moves HEAD after the manifest's last tree and before the
+    # retro, so the journal's own head is read first
+    was = retrofence.journal_head(where)
+    if was is None:
+        ended = manifest.load(folder)
+        was = ((ended.last_tree()[0] if ended is not None else None)
+               or {}).get("head")
+    now = manifest.tree(here).get("head") if was else None
+    fenced = retrofence.undo(where, folder=folder,
+                             head_moved=bool(was and now and was != now))
+    out = [("left " if e["gate"] == retrofence.LEFT else "put back ")
+           + e["path"] + ": " + e["why"] for e in fenced.entries]
+    if fenced.note:
+        out.append(fenced.note)
+    retrofence.close_journal(where)
+    return out
 
 
 def could_write(used):

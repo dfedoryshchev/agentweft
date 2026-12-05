@@ -195,6 +195,14 @@ NOT_SAID = ("the tree could not be listed after the retro's go, so what"
             " else moved is not said: ")
 CUT_OFF = ("the retro was cut off before its fence ran, so each file it"
            " wrote is put back")
+LATER_WORK = ("it changed after the cut-off retro's last write, so the"
+              " change may be the operator's: it stays as found")
+HEAD_MOVED = ("HEAD moved since the cut-off retro's run ended, so the change"
+              " may be the operator's: it stays as found")
+LEFT_LATER = "left as found, since the operator may have changed them: {}"
+# the hook writes its journal line just before the tool writes the file, so
+# the retro's own last write lands a moment after the journal's own time
+LAST_WRITE_SLACK = 5.0
 
 
 class Unlisted(Exception):
@@ -1197,18 +1205,34 @@ class JournalUnread(Exception):
     read."""
 
 
-def open_journal(folder, place):
+def open_journal(folder, place, head=None):
     """-> the journal folder under the run folder `folder` for the retro's
-    call in `place`, opened with a line naming the place; None when it
-    cannot be made."""
+    call in `place`, opened with a line naming the place and `head`, the
+    commit the place was on when the retro started; None when it cannot be
+    made."""
     where = Path(folder) / JOURNAL
+    opening = {"opened": str(Path(place).resolve())}
+    if head:
+        opening["head"] = head
     try:
         where.mkdir(parents=True, exist_ok=True)
-        (where / JOURNAL_FILE).write_text(json.dumps(
-            {"opened": str(Path(place).resolve())}) + "\n", encoding="utf-8")
+        (where / JOURNAL_FILE).write_text(json.dumps(opening) + "\n",
+                                          encoding="utf-8")
     except OSError:
         return None
     return where
+
+
+def journal_head(where):
+    """-> the commit the journal `where` says the retro started on, None
+    when its opening line names none or cannot be read."""
+    try:
+        with open(str(Path(where) / JOURNAL_FILE), encoding="utf-8") as f:
+            first = json.loads(f.readline())
+    except (OSError, ValueError):
+        return None
+    head = first.get("head") if isinstance(first, dict) else None
+    return head if isinstance(head, str) and head else None
 
 
 def close_journal(where):
@@ -1281,21 +1305,40 @@ def moves_of(before, pre):
     return out
 
 
-def undo(where, folder=None, start=None, why=CUT_OFF):
+def undo(where, folder=None, start=None, why=CUT_OFF, head_moved=False):
     """-> Fenced for the journal folder `where` of a retro whose fence never
     ran: each path its tools wrote put back as the journal kept it, what
-    is there saved first under `folder`, said with `why`."""
+    is there saved first under `folder`, said with `why`. a path changed
+    after the journal's last line, past the slack of the last write, is
+    left as found, and so is every path when `head_moved`, each named in
+    one line: the change may be the operator's."""
     fenced = Fenced()
     fenced.folder = folder
     try:
         place, pre, _ = journal_of(where)
         before = Before(place, start=start, listed=False)
+        last = os.stat(str(Path(where) / JOURNAL_FILE)).st_mtime_ns \
+            + int(LAST_WRITE_SLACK * 1e9)
     except (JournalUnread, OSError, ValueError) as e:
         fenced.note = JOURNAL_UNREAD + str(e)
         return fenced
     before.seen.update(pre)
     before.journaled = set(pre)
-    failed(fenced, before, moves_of(before, pre), why)
+    moved, later = [], []
+    for rel, was, now in moves_of(before, pre):
+        if head_moved or (now.mtime or 0) > last:
+            later.append(rel)
+            try:
+                kind = class_of(before, rel)[0]
+            except Exception:
+                kind = PRODUCT
+            leave(entry_of(fenced, before, rel, was, now, kind),
+                  HEAD_MOVED if head_moved else LATER_WORK)
+        else:
+            moved.append((rel, was, now))
+    if later:
+        fenced.note = LEFT_LATER.format(", ".join(later))
+    failed(fenced, before, moved, why)
     return fenced
 
 

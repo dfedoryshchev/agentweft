@@ -519,6 +519,14 @@ def begin(unrecorded):
             for rel in restore_kept(state.RUNS / pick_up, started_in or named):
                 print(rel + " is put back as the run left it: " + pick_up
                       + " stopped while a sibling check had it rewritten")
+        from . import retro
+
+        try:
+            cut = retro.cut_off(where(fm, started_in or named))
+        except Exception as e:
+            cut = ["not looked for: " + type(e).__name__ + ": " + str(e)]
+        for line in cut:
+            print("retro cut off: " + line)
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
                   chosen=chosen, efforts=efforts, routes=routes,
                   connector=run_default,

@@ -511,6 +511,40 @@ def test_an_unseen_first_write_then_a_seen_one_puts_back_the_first_read(
     assert (one / "app.py").read_text(encoding="utf-8") == "x = 54" + NL
 
 
+def test_a_retro_cut_off_before_its_fence_is_put_back_at_the_next_start(
+        tmp_path, monkeypatch):
+    from agentweft.guardrails import retrofence
+    from agentweft.runner import door, retro, state
+    from test_retro_fence_shapes import START, by_tools, place
+
+    where = place(tmp_path)
+    run, opened = by_tools(where, {"app.py": "x = 2" + NL,
+                                   "docs/new.md": "n" + NL})
+    monkeypatch.setattr(state, "RUNS", run.parent)
+    assert retro.cut_off(place(tmp_path / "b")) == []
+    monkeypatch.setattr(door, "up", lambda leg: True)
+    assert retro.cut_off(where) == []
+    assert retrofence.interrupted(opened)
+    monkeypatch.setattr(door, "up", lambda leg: False)
+    said = retro.cut_off(where)
+    assert (where / "app.py").read_text(encoding="utf-8") == START["app.py"]
+    assert not (where / "docs" / "new.md").exists()
+    assert said and all("run-1" in line for line in said)
+    assert any("app.py" in line and retrofence.CUT_OFF in line
+               for line in said)
+    assert not retrofence.interrupted(opened)
+    assert retro.cut_off(where) == []
+
+
+def test_the_run_start_puts_back_a_cut_off_retro_before_it_snapshots():
+    import inspect
+
+    from agentweft.runner import begin
+
+    source = inspect.getsource(begin)
+    assert source.index("retro.cut_off(") < source.index("run = Run(")
+
+
 def test_a_denials_file_that_cannot_be_read_reads_no_calls(tmp_path,
                                                            monkeypatch):
     from types import SimpleNamespace

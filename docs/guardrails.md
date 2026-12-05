@@ -985,8 +985,15 @@ still held from the journal, its test edits put back since there is no
 read of the tree to run them against. the runner closes the journal once
 the fence ran; a journal with copies and no closing line is a retro cut off
 before its fence (`retrofence.interrupted`), and `retrofence.undo` puts back
-every path it wrote, saving what is there first. the runner does not call
-it on its own start. a test the retro left still runs as the
+every path it wrote, saving what is there first. a run starting in that
+place does so before it reads the place, for each such journal of a run
+known not to be running now, prints one `retro cut off:` line per path and
+closes the journal, so it is put back once. a path changed after the
+journal's last line (a few seconds left for the retro's last write), and
+every path when HEAD moved since that run ended, may be the operator's
+later work: it stays as found, named in one line. a journal that cannot be
+read, a run whose liveness cannot be told, and a fault on one journal are
+each one line, and the journal is left as it is. a test the retro left still runs as the
 operator, so the second read above holds what that run changes.
 
 ### a nice-to-do
