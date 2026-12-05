@@ -707,9 +707,10 @@ def begin(unrecorded):
             moved = manifest.moved(last, now)
             unread = not (readable(last) and readable(now))
             unmoved = not moved and not unread
-            if moved and not readable(now):
-                print("the place could not be read through git, so whether it"
-                      " changed since " + pick_up + " stopped is not known")
+            if moved and unread:
+                print("the place could not be read through git, then or now,"
+                      " so whether it changed since " + pick_up + " stopped"
+                      " is not known")
             elif moved and found.data.get("tree"):
                 print("the place has changed since " + pick_up + " stopped: "
                       + ", ".join(moved))
