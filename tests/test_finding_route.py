@@ -442,8 +442,8 @@ def test_no_mark_held_after_a_finding_moves_a_finding_off_not_done(
                               found=[BOTH[0] + ("5.1",)])
     assert said == "fix"
     passes = [{"gates": [{"gate": "already-broken", "ok": True,
-                          "detail": runner_line(h)}]}
-              for h in run.adjacent.values()]
+                          "detail": NL.join(runner_line(h) for h in
+                                            run.adjacent.values())}]}]
     fixed = summary.already_broken(passes)
     assert [f["at"] for f, _ in fixed] == [h["at"] for h in
                                            run.adjacent.values()]

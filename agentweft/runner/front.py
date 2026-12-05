@@ -513,15 +513,52 @@ def _list(items, most, width, indent="- "):
     return out
 
 
-LED = "- decided by the lead: "
+PROVED, DENIED, UNREAD = "proved", "denied", "unread"
+CLAIMS = {
+    ("decision", PROVED): "- decided by the lead: ",
+    ("decision, handed back", PROVED): "- decided under the operator's"
+                                       " hand-back: ",
+    ("decision, departs", PROVED): "- departs from the recommendation it"
+                                   " stopped on: ",
+    ("the operator's answer", PROVED): "- the operator answered: ",
+    ("answer", PROVED): " - answered by ",
+    ("answer, section", PROVED): "## answered in the run",
+    ("fix, the runner's", DENIED): ("held, shown by {test}, which is red at"
+                                    " the end of the run"),
+    ("fix, the runner's", UNREAD): ("held, shown by {test}, not held green"
+                                    " at the end of the run"),
+    ("fix, beside", PROVED): "also fixed beside the change:",
+    ("fix, beside, its test", PROVED): ", shown by ",
+    ("fix, said by a step", PROVED): "fixed, shown by ",
+    ("fix, said by a step", UNREAD): "fixed, shown by ",
+    ("fix, said by a step", DENIED): ("said fixed, shown by {test}, which is"
+                                      " red at the end of the run"),
+    ("fix, said with no test", PROVED): "fixed, no test names it",
+    ("fix, in part", PROVED): "fixed at ",
+    ("fix, a mark", PROVED): " fixed at ",
+    ("fix, its test", PROVED): " (shown by ",
+}
+
+
+def claim(kind, state=PROVED):
+    """-> the words `CLAIMS` prints for a claim of `kind` in `state`; a
+    state the table has no words for prints the kind's under-claim, never
+    its proved words; "" for a kind whose under-claim is to print nothing
+    (a decision not on record is not printed as decided)."""
+    if (kind, state) in CLAIMS:
+        return CLAIMS[(kind, state)]
+    return CLAIMS.get((kind, UNREAD)) or CLAIMS.get((kind, DENIED)) or ""
+
+
+LED = claim("decision")
 LED_SO = ("  its decision: {rec} (on record in decisions.md; it rules no spec"
           " line or test, and is the operator's to overrule)")
 LED_RULES = ("  its decision: {rec} (on record in decisions.md; the {what} changed"
              " under it: {names}, each under rulings below; it is the"
              " operator's to overrule)")
 LED_BY = "  settled by "
-LED_HANDED = "- decided under the operator's hand-back: "
-LED_DEPARTS = "- departs from the recommendation it stopped on: "
+LED_HANDED = claim("decision, handed back")
+LED_DEPARTS = claim("decision, departs")
 RUNG = "  rung: "
 HANDED_RUNG = "the operator's you decide"
 QUOTED = re.compile(r'^\S+:\d+ "(.*)"$')
@@ -584,7 +621,7 @@ SPREAD = ("- a spec line restating the ruled rename changed: {cites} changed"
           " of {stamp}; each is listed under that ruling in the record")
 
 
-ANSWERED = "- the operator answered: "
+ANSWERED = claim("the operator's answer")
 THE_ANSWER = "  the answer: {answer} (on record in decisions.md, {stamp})"
 
 
@@ -724,7 +761,7 @@ LEFT = "## left undone"
 
 
 BESIDE_LEFT = "found beside the change, not fixed:"
-ALSO_FIXED = "also fixed beside the change:"
+ALSO_FIXED = claim("fix, beside")
 LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")
 WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"

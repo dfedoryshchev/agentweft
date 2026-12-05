@@ -1290,14 +1290,46 @@ def beside(item):
     return out
 
 
+def fixed_at_end(found, end):
+    """-> `found` as the head may print it: a fix, a step's own `fixed: yes`
+    or the runner's mark (`at`), stays fixed only while `settle` proves it
+    on `end`; else it is not fixed, carrying the test (`red_end`) and the
+    state read (`end_state`) for `red_said`."""
+    if not found["fixed"]:
+        return found
+    _, state, _ = settle(fix_kind(found), found["test"], end)
+    if state == front.PROVED:
+        return found
+    out = dict(found, fixed=None, red_end=found["test"], end_state=state)
+    if fix_kind(found) == FIX_MARK:
+        out["defect"] = GREEN_SAID.sub("", found["defect"], count=1)
+    return out
+
+
+# the runner's check words for a mark's test on the code: the head quotes
+# them only while `settle` proves the mark, never beside its under-claim
+GREEN_SAID = re.compile(r", green (?:on the code as the run leaves it|now, red"
+                        r" again with `[^`]+` put back as found)(?=;|$)")
+
+
+def fix_kind(found):
+    """-> the kind of claim a fix is: the runner's mark (`at`) or a step's
+    own `fixed: yes`."""
+    return FIX_MARK if found.get("at") else FIX_SAID
+
+
+FIX_MARK, FIX_SAID = "fix, the runner's", "fix, said by a step"
+
+
 def red_said(found):
-    """-> what a step's own `fixed: yes` comes to when the test it names is
-    red at the end of the run (`red_end`, set where the head is built), ""
-    for any other."""
+    """-> what a fix comes to when `settle` did not prove it at the end of
+    the run (`red_end` and `end_state`, set by `fixed_at_end`): the table's
+    under-claim for a step's own `fixed: yes` or the runner's mark, "" for
+    any other."""
     if not found.get("red_end"):
         return ""
-    return ("said fixed, shown by " + found["red_end"] + ", which is red at"
-            " the end of the run")
+    return front.claim(fix_kind(found), found.get("end_state")
+                       or front.DENIED).format(test=found["red_end"])
 
 
 def beside_said(found, files=None):
@@ -1319,8 +1351,8 @@ def beside_said(found, files=None):
     if not found["fixed"]:
         return "not fixed"
     if not found["test"]:
-        return "fixed, no test names it"
-    out = "fixed, shown by " + found["test"]
+        return front.claim("fix, said with no test")
+    out = front.claim(FIX_SAID) + found["test"]
     path = found["test"].split("::")[0].replace("\\", "/")
     if files is not None and path not in files:
         out = out + "; its file did not change in this run"
@@ -1336,17 +1368,52 @@ LEAD_FIX = "  the lead's fix for what was found at"
 LED_IDS = re.compile(r" \(finding ([^()]*)\)$")
 
 
+def runner_checks(passes):
+    """-> [(n, gate)] for every passing `already-broken` record of the
+    runner in `passes`, oldest first."""
+    return [(n, g) for n, p in enumerate(passes) for g in p.get("gates") or ()
+            if g.get("gate") == "already-broken" and g.get("ok")]
+
+
+UNSHOWN_SAID = re.compile(r"^would stop the run, observed only: the runner"
+                          r" could not show (\S+) already broken at (\S+)"
+                          r" fixed: ")
+
+
+def unshown_tests(checks):
+    """-> the tests of the marks the newest of `checks` (`runner_checks`)
+    could not show fixed, each read off the newest older record that held
+    that mark (its spec line and code line)."""
+    def lines(g):
+        return (g.get("detail") or "").split("\n")
+
+    out = []
+    for m in map(UNSHOWN_SAID.match, lines(checks[-1][1])):
+        if not m:
+            continue
+        for _, g in reversed(checks[:-1]):
+            held = [b.group(1) for b in map(BROKEN_AT.match, lines(g))
+                    if b and (b.group(4), b.group(5)) == m.groups()]
+            if held:
+                out.append(held[0])
+                break
+    return out
+
+
 def already_broken(passes):
     """-> each spec line the code already broke for a sibling path that the
     run fixed test-first, as `found_beside` gives a defect: read off the
     runner's own `already-broken` check at the end of the run, its test red
     on the start commit and green on the change, and the test's assert
     lines after it, for the person to hold beside the spec line. it never
-    says the test asserts what the spec line says."""
+    says the test asserts what the spec line says. only the newest such
+    check is read (`runner_checks`): a mark it could not show fixed is not
+    one the run fixed, whatever an older check said."""
     out = []
+    newest = runner_checks(passes)[-1:]
     for p in passes:
         for g in p.get("gates") or ():
-            if g.get("gate") != "already-broken" or not g.get("ok"):
+            if not any(g is c for _, c in newest):
                 continue
             found = None
             for part in (g.get("detail") or "").split("\n"):
@@ -1531,7 +1598,10 @@ def changed_after(beside, passes, still=None):
     is the (id, as cited) the runner found changed on the tree the run
     leaves (`asking.touched_cites` at the end); a line put back or
     written back since reads as the finding saw it and is not said. None:
-    not read at the end, each step line's reading stands."""
+    not read at the end, each step line's reading stands; an `End` gives
+    its own (`End.changed`)."""
+    if isinstance(still, End):
+        still = still.changed
     by = {}
     for p in passes:
         for t in (p.get("facts") or {}).get("touched") or ():
@@ -1565,9 +1635,10 @@ def in_part(found):
     it, with the line it was on the start commit where that differs."""
     if not found.get("shown"):
         return ""
-    return ("fixed at " + ", ".join(
+    return (front.claim("fix, in part") + ", ".join(
         a + (" (" + s + " as the run found it)" if s != a else "")
-        + " (shown by " + t + ")" for a, s, t in found["shown"])
+        + front.claim("fix, its test") + t + ")"
+        for a, s, t in found["shown"])
             + " by the runner's check; not shown fixed at "
             + ", ".join(found["unshown"]))
 
@@ -1579,7 +1650,8 @@ def marked(found):
     if not found.get("marked"):
         return ""
     return ("the runner's check shows " + ", and ".join(
-        spec + " fixed at " + at + " as the run found the file (" + test + ")"
+        spec + front.claim("fix, a mark") + at + " as the run found the"
+        " file (" + test + ")"
         for spec, at, test in found["marked"])
             + "; it does not place the lines cited here on that file, so it"
             " does not say this is fixed")
@@ -2762,12 +2834,17 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     superseded = [p for p in points if p.get("at") in earlier
                   and not repeated(p, points, earlier[p["at"]])]
     points = [p for p in points if p.get("at") not in earlier]
-    red_end = red_at_end(every, left)
-    later = [(p, by_lead.get((p.get("at"), p.get("kind"),
-                              front.norm(p["text"])))
-              or answered_by(p["text"], p.get("at"), every, on_record))
-             for p in points]
-    later = [(p, "" if red_in(by, red_end) else by) for p, by in later]
+    end = End(every, left, changed_at_end, decided, stopped=stopped)
+    later = []
+    for p in points:
+        led = by_lead.get((p.get("at"), p.get("kind"), front.norm(p["text"])))
+        if led:
+            _, state, _ = settle(DECISION, led[1], end)
+            later.append((p, led[0] if state == front.PROVED else ""))
+            continue
+        by = answered_by(p["text"], p.get("at"), every, on_record)
+        _, state, _ = settle(ANSWER, by, end)
+        later.append((p, by if state == front.PROVED else ""))
     found = front.clusters(([waits] if waits else [])
                            + front.stopped_also(stopped, waits, asking)
                            + [p for p, by in later if not by])
@@ -2799,25 +2876,25 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = [(dict(f, fixed=None, red_end=f["test"]) if f["fixed"]
-                  and not f.get("at") and red_in(f["test"], red_end) else f, r)
+    beside_it = [(fixed_at_end(f, end), r)
                  for f, r in changed_after(reconciled(
                      already_broken(every) + found_beside(blocks, [
                          (p.get("facts") or {}).get("found")
-                         for p in every])), every, changed_at_end)]
+                         for p in every])), every, end)]
     why.append((front.ALSO_FIXED,
-                [f["defect"] + (", shown by " + f["test"] if f["test"]
+                [f["defect"] + (front.claim("fix, beside, its test")
+                                + f["test"] if f["test"]
                                 else ", no test names it")
                  + " (" + ", ".join(roles) + ")"
                  for f, roles in beside_it if f["fixed"]]))
     settled_later, opened, overtaken = {}, [], []
-    typed, untaken = typed_answers(every)
+    typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
         if _present(b):
             for k, i in enumerate(b["not_verified"]):
                 by = typed.get((n, "n", k)) or gate_answered(
                     i, n, every) or answered_by(i, n, every, on_record)
-                if by and not red_in(by, red_end):
+                if settle(ANSWER, by, end)[1] == front.PROVED:
                     settled_later[(n, i)] = by
                 elif not by and said_again(every, n, "not_verified", i,
                                            run_id) is False:
@@ -2845,7 +2922,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             pointers[front.norm(i)] = by
     for n, k, d in doubted:
         by = typed.get((n, "d", k))
-        if by and not red_in(by, red_end):
+        if settle(ANSWER, by, end)[1] == front.PROVED:
             taken.add((id(blocks[n][1]), k))
             later.append(({"role": blocks[n][0], "text": d[0]}, by))
             continue
@@ -2960,8 +3037,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     if later:
         out.append("")
         out.append(ANSWERED)
-        out.extend("- " + p["role"] + ": " + p["text"] + " - answered by "
-                   + by for p, by in later)
+        out.extend("- " + p["role"] + ": " + p["text"]
+                   + front.claim(ANSWER) + by for p, by in later)
 
     if superseded or overtaken:
         out.append("")
@@ -3084,7 +3161,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
 
     out.append("")
     out.append("## not verified")
-    said = ["- " + role + ": " + i + (" - answered by " + settled_later[(n, i)]
+    said = ["- " + role + ": " + i + (front.claim(ANSWER)
+                                      + settled_later[(n, i)]
                                       if (n, i) in settled_later else "")
             for n, (role, b) in enumerate(blocks) if _present(b)
             for i in b["not_verified"]]
@@ -3213,7 +3291,7 @@ def settled(decided, passes, run_id):
 
 
 TEST_NAME = re.compile(r"(?<![\w./-])(test_\w+)(?!\w|\.\w)")
-ANSWERED = "## answered in the run"
+ANSWERED = front.claim("answer, section")
 
 
 def named_tests(text):
@@ -3278,26 +3356,6 @@ FILE_LINE = re.compile(r"^([^\s:`'\"(),]+):(\d+)$")
 NOT_TAKEN = "answers the runner did not take:"
 
 
-def green_at_end(test, passes):
-    """-> the newest red-first record of the run that holds `test`, when it
-    holds it green with the change; "" when that record holds it red, and
-    when no record holds it."""
-    for n in range(len(passes) - 1, -1, -1):
-        for g in reversed(passes[n]["gates"]):
-            if g["gate"] != "red-first" or g.get("skipped"):
-                continue
-            ran = [t for t in (g.get("tests") or [])
-                   if isinstance(t, dict) and t.get("test")
-                   and ran_whole(t["test"], test_id(test))]
-            if not ran:
-                continue
-            if all(t.get("after") == "green" for t in ran):
-                return ("green with the change on the red-first gate on "
-                        + pass_label(passes, n))
-            return ""
-    return ""
-
-
 def first_held(test, passes):
     """-> the index of the first pass whose red-first record holds `test`,
     None when none does."""
@@ -3331,19 +3389,20 @@ def tied(item, test, passes, n):
     return first is not None and first >= n
 
 
-def typed_answers(passes):
+def typed_answers(passes, end=None):
     """-> ({(n, kind, k): what answered it} for the open items an
     `ANSWERS:` line of a later pass answers by a typed link, [a line for
     each such line the runner did not take]). the `k`th (from 0) doubt
     (`d`) or NOT VERIFIED line (`n`) of the `n`th pass is the item the id
     names: the newest pass of that role before the answering one. a test
-    id answers only while the newest red-first record holding it holds it
-    green at the end, and only an item it is tied to (`tied`); a
+    id answers only while `end` (`End`, read off `passes` when None) holds
+    it green, and only an item it is tied to (`tied`); a
     `<file>:<line>` only by a VERIFIED item of the answering pass, its
     transcript backing it, that cites it as a whole. an id no pass
     handed on, a test not held green, and a line in no such form are
     printed, never taken."""
     got, refused = {}, []
+    end = end if end is not None else End(passes)
     for m, p in enumerate(passes):
         b = p["block"]
         if not _present(b):
@@ -3363,10 +3422,13 @@ def typed_answers(passes):
                 refused.append(said + "no open item by that id was handed on")
                 continue
             if "::" in by:
-                proof = green_at_end(by, passes)
+                _, state, where = settle(ANSWER_TYPED, by, end)
+                proof = "green with the change on the " + where \
+                    if state == front.PROVED else ""
                 if not proof:
                     refused.append(said + by + " is not held green at the end"
-                                   " by a red-first record")
+                                   " by a red-first record or the runner's"
+                                   " already-broken check")
                     continue
                 if not tied(items[k], by, passes, n):
                     refused.append(said + by + " is not tied to that item: the"
@@ -3657,8 +3719,9 @@ def _needs_of(text):
 
 
 def ruled_points(asks_decided, passes):
-    """-> ({(the asking pass's place, "needs", the point's words): what
-    answered it}, {the place of each earlier pass of the asking step: the
+    """-> ({(the asking pass's place, "needs", the point's words): (what
+    answered it, its decisions.md entry)}, {the place of each earlier pass
+    of the asking step: the
     asking pass's place}). a lead's decision answers only the NEEDS whose
     words its entry records, on the pass that asked it; any other question
     of that pass stays open, and the same step's passes straight before it
@@ -3674,7 +3737,8 @@ def ruled_points(asks_decided, passes):
         for a in [p["verbs"]] + list(p.get("asks") or []):
             if a.needs and front.norm(NUMBERED.sub("", a.needs)) == entry[8]:
                 text = front.parts(a.needs)[0]
-                by_lead.setdefault((asking, "needs", front.norm(text)), said)
+                by_lead.setdefault((asking, "needs", front.norm(text)),
+                                   (said, entry[7]))
         for n in entry[6][:-1]:
             earlier.setdefault(n, asking)
     return by_lead, earlier
@@ -3708,33 +3772,140 @@ def pointed(pointers, text):
     return POINTER + by if by else ""
 
 
-def red_at_end(passes, left):
-    """-> the test ids red at the end of the run: those the stop leaves red
-    (`leftred.check`) and those the newest red-first replay did not see
-    green with the change."""
-    out = set()
-    if isinstance(left, dict):
-        for key in ("red", "named"):
-            out.update(i[0] for i in left.get(key) or ()
-                       if isinstance(i, (list, tuple)) and i)
-    for p in reversed(passes):
-        g = next((g for g in reversed(p["gates"])
-                  if g["gate"] == "red-first" and not g.get("skipped")
-                  and not (g.get("detail") or "").startswith("not replayed")),
-                 None)
-        if g is not None:
-            out.update(t["test"] for t in g.get("tests") or []
-                       if isinstance(t, dict) and t.get("test")
-                       and t.get("after") not in (None, "green"))
-            break
-    return out
-
-
 def red_in(by, red):
-    """whether what answered an item names a test red at the end: such a
-    line never reads as answered."""
+    """whether `by`, the words of a claim's proof, names by function name a
+    test of `red`: a name is enough to deny a claim, never to prove one."""
     return bool(by) and bool(red) and bool(
         named_tests(by) & named_tests(" ".join(sorted(red))))
+
+
+class End:
+    """the one reading of the tree the run leaves, built once in `build`;
+    every positive claim on the head is settled against it (`settle`).
+
+    `state(test)` -> (GREEN, RED or UNHELD, where it was read). RED when the
+    stop leaves the test red (`left`, `leftred.check`), when the newest
+    red-first replay of the run does not see it green, or when the newest
+    record holding it (a red-first replay, or the runner's `already-broken`
+    line for a sibling test) holds it not green; GREEN when that newest
+    record holds it green and nothing reads it red; UNHELD otherwise. a
+    function-name match is enough to read RED, only a whole id
+    (`ran_whole`) reads GREEN. the runner checks every mark it carries again
+    at each finish, so only its newest `already-broken` record is read
+    (`runner_checks`), and a mark it could not show fixed there holds its
+    test, read off an older record of that mark, not green. on a stopped run
+    whose `left` was not read, that record holds nothing green when a
+    product step ran after it. `changed` is the (id, as cited) the runner
+    found changed on the tree the run leaves (`asking.touched_cites`), None
+    when that was not read. `on_record(entry)`: the decisions.md entry is in
+    `decided`."""
+
+    GREEN, RED, UNHELD = "green", "red", "not held"
+
+    def __init__(self, passes=(), left=None, changed=None, decided=(),
+                 stopped=None):
+        self.changed = changed
+        self.decided = [self._key(d) for d in decided or ()]
+        self.left = set()
+        if isinstance(left, dict):
+            for key in ("red", "named"):
+                self.left.update(i[0] for i in left.get(key) or ()
+                                 if isinstance(i, (list, tuple)) and i)
+        checks = runner_checks(passes)
+        last = checks[-1] if checks else None
+        unshown = [] if last is None else unshown_tests(checks)
+        product = max([n for n, p in enumerate(passes)
+                       if p.get("writes") == "product"] or [-1])
+        stale = bool(stopped) and left is None
+        self.records, newest = [], None
+        for n in range(len(passes) - 1, -1, -1):
+            for g in reversed(passes[n].get("gates") or ()):
+                if g.get("gate") == "red-first" and not g.get("skipped") \
+                        and not (g.get("detail") or "").startswith(
+                            "not replayed"):
+                    held = [(t["test"], t.get("after"))
+                            for t in g.get("tests") or ()
+                            if isinstance(t, dict) and t.get("test")]
+                    if newest is None:
+                        newest = held
+                elif last is not None and g is last[1]:
+                    held = [(m.group(1), "green") for m in map(
+                        BROKEN_AT.match, (g.get("detail") or "").split("\n"))
+                        if m] + [(t, None) for t in unshown]
+                    if stale and n < product:
+                        held = [(t, None) for t, _ in held]
+                else:
+                    continue
+                self.records.append((g["gate"] + " gate on " + pass_label(
+                    passes, n) if passes[n].get("step") else g["gate"],
+                    held))
+        self.red = set(self.left) | set(
+            t for t, after in newest or () if after not in (None, "green"))
+        read = set()
+        for _, held in self.records:
+            self.red.update(t for t, after in held if test_id(t) not in read
+                            and after not in (None, "green"))
+            read.update(test_id(t) for t, _ in held)
+
+    @staticmethod
+    def _key(entry):
+        return (getattr(entry, "at", None), getattr(entry, "decided", None),
+                getattr(entry, "why", None)) if not isinstance(entry, str) \
+            else entry
+
+    def state(self, test):
+        want = test_id(test)
+        name = named_tests(want)
+        if want in self.left or name & named_tests(" ".join(self.left)):
+            return self.RED, "left red by the stop"
+        for where, held in self.records:
+            whole = [after for t, after in held if ran_whole(t, want)]
+            if whole:
+                if any(after not in (None, "green") for after in whole):
+                    return self.RED, where
+                return (self.GREEN if all(after == "green" for after in whole)
+                        and not red_in(want, self.red) else self.UNHELD,
+                        where)
+            if any(after not in (None, "green") for t, after in held
+                   if name & named_tests(t)):
+                return self.RED, where
+        return (self.RED if red_in(want, self.red) else self.UNHELD), ""
+
+    def red_in(self, by):
+        """whether the words of a proof name a test red at the end."""
+        return red_in(by, self.red)
+
+    def on_record(self, entry):
+        return self._key(entry) in self.decided
+
+
+DECISION, ANSWER, ANSWER_TYPED = "decision", "answer", "answer, typed"
+
+
+def settle(kind, by, end):
+    """-> (kind, state, proof): whether the head may print the positive
+    claim of `kind` (`front.CLAIMS`) on the proof `by`, read off `end`.
+    DECISION (the lead's, on a question it settled): its decisions.md entry
+    `by` on record, and nothing else; a test its words name denies nothing.
+    ANSWER: no test the answering words `by` name is red at the end.
+    ANSWER_TYPED: the test id `by` is held green at the end. FIX_MARK: the
+    runner's mark's test `by` is held green at the end. FIX_SAID: a step's
+    own `fixed: yes`, its test `by` not red at the end; one not held keeps
+    the step's own word. PROVED prints the claim; DENIED or UNREAD prints
+    the table's under-claim and the item stays open."""
+    if kind == DECISION:
+        return kind, front.PROVED if end.on_record(by) else front.UNREAD, by
+    if kind == ANSWER:
+        if not by:
+            return kind, front.UNREAD, by
+        return kind, front.DENIED if end.red_in(by) else front.PROVED, by
+    state, where = end.state(by) if by else (End.UNHELD, "")
+    if kind == FIX_SAID:
+        red = state == End.RED or end.red_in(by)
+        return kind, front.DENIED if red else front.PROVED, by
+    if state == End.RED or end.red_in(by):
+        return kind, front.DENIED, by
+    return kind, front.PROVED if state == End.GREEN else front.UNREAD, where
 
 
 def repeated(point, points, asking):

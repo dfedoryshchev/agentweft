@@ -1050,17 +1050,34 @@ it answers, in order:
   line or a doubt of a pass that its step's last pass of the run does not
   say again is listed under `## said by an earlier pass of its step and not
   repeated by its last pass`, neither open nor answered (a last pass that
-  handed over no block keeps it open). no line reads as answered by a test
-  red at the end: one the stop leaves red, or one the newest red-first
-  replay did not see green with the change; such an item stays open. first of all,
+  handed over no block keeps it open). every positive word on the head
+  (answered, decided by, fixed, shown by, held and fixed) is printed from
+  one wording table after one reading of the tree the run leaves proved
+  it, and a claim it does not prove prints the table's under-claim. that
+  reading holds a test red when the stop leaves it red, when the newest
+  red-first replay did not see it green with the change, or when the newest
+  record that holds it (a red-first replay, or the runner's `already-broken`
+  line for a sibling test) holds it not green; green only when that newest
+  record holds it green, by its whole id, and nothing reads it red. the
+  runner checks every spec line it holds as already broken again at each
+  finish, so only its newest `already-broken` record is read: one it could
+  not show fixed there holds that line's test not green, and on a stopped
+  run whose red tests were not read, a record older than the last product
+  step holds nothing green. the runner's own words for a held line's test
+  (`green on the code as the run leaves it`) print only while that reading
+  proves it. no line
+  reads as answered by a test red at the end; such an item stays open. a
+  decision is proved by its entry on record only: a test its words name
+  denies nothing. first of all,
   each doubt and not-verified line a step hands on carries an id in the next
   step's brief (`[worker.n1]`, `[worker.d1]`), and a later step's typed
-  `ANSWERS: <id> by <test id>` answers it while the newest red-first record
-  holding that test holds it green at the end, or `ANSWERS: <id> by
+  `ANSWERS: <id> by <test id>` answers it while that reading holds the test
+  green at the end, or `ANSWERS: <id> by
   <file>:<line>` by a backed VERIFIED item of that step citing it (` -
   answered by reviewer.md, pass 4 of the run: ANSWERS worker.n1 by <test>,
   green with the change on the red-first gate on worker.md, pass 3 of the
-  run`); an id nobody handed on, a test not held green and a line in no such
+  run`, or on the runner's already-broken check); an id nobody handed on, a
+  test not held green by either record and a line in no such
   form are listed under `answers the runner did not take:` and the item
   stays open. then each
   defect a step found beside the change and left (`found beside the change,
@@ -1078,7 +1095,11 @@ it answers, in order:
   placement on record joins nothing. a defect a step says it fixed (`fixed:
   yes`) whose named test is red at the end of the run (the same end-state
   reading the answers above take) stays here as `said fixed, shown by
-  <test>, which is red at the end of the run`, never under also fixed. two
+  <test>, which is red at the end of the run`, never under also fixed; a
+  spec line the runner's own check showed fixed whose test that reading
+  does not hold green at the end stays here too, as `held, shown by <test>,
+  which is red at the end of the run` (or `not held green at the end of the
+  run` when nothing holds it either way). two
   steps' items are one defect only
   when their words and their placed start lines are the same. each placed
   cite also keeps a short hash of the line as the step saw it (`seen`); at
