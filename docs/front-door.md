@@ -98,9 +98,10 @@ a run is named by its first leg's id, or any leg's. a leg's id is reserved
 as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts
 in one second take two ids, and the place a started leg works in is held
 (`runs/.legs/place-<hash>.lock`) until that leg ends, which lets it go: a
-start, an answer or a resume there is refused meanwhile. a hold whose leg
-died without letting it go is taken over once nothing that leg started
-still runs. `answer` and `resume` start the next leg; `cancel` closes the
+start, an answer or a resume there is refused meanwhile, for as long as the
+leg it names runs by what that leg registered, its pid named on the hold or
+not. a hold whose leg died without letting it go is taken over once nothing
+that leg started still runs. `answer` and `resume` start the next leg; `cancel` closes the
 run, and nothing carries a cancelled run on.
 
 every leg owns its process tree from its first moment, before it starts

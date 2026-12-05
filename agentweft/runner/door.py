@@ -264,13 +264,11 @@ def take(place, run_id, pid=None, after=None):
         try:
             return hold(place, run_id, pid)
         except FileExistsError:
-            seen = read_hold(place)
-            by = holder(place)
+            seen, by = holding(place)
             while by is not None and after is not None and by == after and \
                     time.monotonic() < end:
                 time.sleep(0.1)
-                seen = read_hold(place)
-                by = holder(place)
+                seen, by = holding(place)
             if by is not None:
                 raise ValueError(str(place) + " has a run in progress: "
                                  + (by or "a leg starting"))
@@ -282,6 +280,21 @@ def take(place, run_id, pid=None, after=None):
                 raise ValueError(str(place) + " has a run in progress: a leg"
                                  " that took it over just now")
     raise ValueError(str(place) + " has a run in progress: a leg starting")
+
+
+def holding(place):
+    """-> (the hold's text as read, the run holding `place` or None): a
+    hold read as stale still holds while the leg it names runs by what
+    that leg registered, whether or not its pid was ever named on it."""
+    seen = read_hold(place)
+    by = holder(place)
+    if by is None:
+        named = hold_of(seen)
+        said = tree.registered(named) if named else None
+        if said is not None and tree.alive(said["pid"],
+                                           said.get("born")) is True:
+            by = named
+    return seen, by
 
 
 def read_hold(place):

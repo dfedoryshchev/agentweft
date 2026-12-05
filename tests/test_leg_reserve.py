@@ -321,6 +321,43 @@ def test_a_hold_let_go_between_its_two_reads_is_no_takeover(
     assert held["run"] == "f-next"
 
 
+def a_pidless_stale_hold_of(tmp_path, leg, pid):
+    place = a_place(tmp_path, "a")
+    door.hold(place, leg)
+    path = door.hold_path(place)
+    old = path.stat().st_mtime - door.HOLD_FRESH - 1
+    os.utime(path, (old, old))
+    door.tree.registration(leg).write_text(json.dumps(
+        {"kind": door.tree.NONE, "pid": pid, "born": door.tree.born(pid),
+         "run": leg}), encoding="utf-8")
+    return place, path.read_text(encoding="utf-8")
+
+
+def test_a_pidless_hold_whose_registered_leg_runs_is_not_taken_over(frozen):
+    tmp_path, _ = frozen
+    place, seen = a_pidless_stale_hold_of(tmp_path, "f-live", os.getpid())
+    with pytest.raises(ValueError, match="in progress: f-live"):
+        door.take(place, "f-next")
+    assert door.read_hold(place) == seen
+
+
+def test_a_pidless_hold_of_the_leg_carried_on_is_waited_for_while_it_runs(
+        frozen, monkeypatch):
+    tmp_path, _ = frozen
+    monkeypatch.setattr(door.stopping, "ASKED_WAIT", 0.3)
+    place, seen = a_pidless_stale_hold_of(tmp_path, "f-live", os.getpid())
+    with pytest.raises(ValueError, match="in progress: f-live"):
+        door.take(place, "f-next", after="f-live")
+    assert door.read_hold(place) == seen
+
+
+def test_a_pidless_hold_whose_registered_leg_is_gone_is_taken_over(frozen):
+    tmp_path, _ = frozen
+    place, _ = a_pidless_stale_hold_of(tmp_path, "f-dead", a_dead_pid())
+    door.take(place, "f-next")
+    assert door.hold_of(door.read_hold(place)) == "f-next"
+
+
 def test_a_vanished_stale_hold_is_out_of_the_way(frozen):
     tmp_path, _ = frozen
     place = a_place(tmp_path, "a")
