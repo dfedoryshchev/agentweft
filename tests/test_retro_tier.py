@@ -3,6 +3,7 @@
 strongest mark it has when that is strong, said on the run's table."""
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,6 +11,7 @@ sys.path.insert(0, ".")
 from agentweft import tiers
 from agentweft.flow import reader, spec
 from agentweft.runner import models, selection
+from agentweft.runner.run import Run
 
 from test_selection import STUB, THREE, by_step, flow, operator_file
 
@@ -142,6 +144,23 @@ def test_a_retro_on_no_connector_takes_no_default_tier(tmp_path,
     fm = spec.load(fm.raw)
     retro = table_of(fm)["retro.md"]
     assert (retro["connector"], retro["tier"]) == (None, None)
+
+
+@pytest.mark.parametrize("role, sid", [("retro", "retro.md"),
+                                       ("reviewer", "reviewer.md")])
+def test_a_run_s_effort_for_the_retro_reaches_its_call_as_the_table_says(
+        tmp_path, monkeypatch, role, sid):
+    operator_file(tmp_path, monkeypatch, {"connectors": {"s1": STUB}})
+    fm = shipped("build-feature")
+    efforts = {role: "high"}
+    assert models.unknown(efforts, fm) == ""
+    table, _ = selection.resolve(fm, None, efforts)
+    assert by_step(table)[sid]["effort"] == "high"
+    used = SimpleNamespace(own_effort=lambda: None,
+                           chooses_effort=lambda: True)
+    held = SimpleNamespace(fm=fm, efforts=efforts, ups={})
+    got = Run.effort_for(held, sid, used)
+    assert (got["asked"], got["base"]) == ("high", "high")
 
 
 @pytest.mark.parametrize("text", ["", "version: [", "version: 1\n"])

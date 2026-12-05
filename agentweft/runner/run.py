@@ -1825,10 +1825,10 @@ class Run(object):
 
     def effort_for(self, step, used):
         """-> what the step's line keeps about how hard its model is asked to
-        think: the level asked ("provider default" for none), the step's own
-        base, how many send-backs raised it, and whether the
-        provider acts on it."""
-        level = None
+        think: the level asked ("provider default" for none; the retro's
+        from the run's `--effort-for retro=`), the step's own base, how many
+        send-backs raised it, and whether the provider acts on it."""
+        level = self.efforts.get(retro.ROLE) if step == retro.STEP else None
         for s in self.fm.steps:
             if step_id(s) == step:
                 level, _ = models.effort_of(s, self.fm, self.efforts)
