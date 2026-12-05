@@ -453,6 +453,28 @@ def test_the_cli_reads_the_retro_s_edit_calls_off_its_transcript(
     assert p.edit_calls(set()) is None
 
 
+def test_an_edit_call_that_came_back_an_error_is_not_a_write(monkeypatch):
+    from agentweft.runner import handoff
+
+    found = [{"type": "tool_use", "id": "t1", "name": "Edit",
+              "input": {"file_path": "/p/app.py", "old_string": "a",
+                        "new_string": "b"}},
+             {"type": "tool_result", "tool_use_id": "t1",
+              "content": "<tool_use_error>File has not been read yet. Read"
+                         " it first before writing to it.</tool_use_error>",
+              "is_error": True},
+             {"type": "tool_use", "id": "t2", "name": "Write",
+              "input": {"file_path": "/p/a.md", "content": "x"}},
+             {"type": "tool_result", "tool_use_id": "t2",
+              "content": "File created successfully at: /p/a.md"},
+             {"type": "tool_use", "id": "t3", "name": "Write",
+              "input": {"file_path": "/p/b.md", "content": "x"}}]
+    monkeypatch.setattr(handoff, "pieces", lambda s, earlier=None:
+                        found if s == "s-1" else None)
+    assert claude(grant=WRITES).edit_calls({"s-1"}) == [
+        ("Write", "/p/a.md"), ("Write", "/p/b.md")]
+
+
 def test_a_denials_file_that_cannot_be_read_reads_no_calls(tmp_path,
                                                            monkeypatch):
     from types import SimpleNamespace

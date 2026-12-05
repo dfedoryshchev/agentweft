@@ -1339,8 +1339,18 @@ class CliProvider(Provider):
 
     def edit_calls(self, sessions):
         """-> [(tool, the path it names)] for each Write, Edit, MultiEdit
-        or NotebookEdit call in the sessions' transcripts, in order; None
+        or NotebookEdit call in the sessions' transcripts, in order, but a
+        call whose result is marked an error, which wrote nothing; None
         with no session, or one with no transcript to read."""
+        return self.calls_named(sessions, False)
+
+    def failed_edit_calls(self, sessions):
+        """-> [(tool, the path it names)] for each of those calls whose
+        result is marked an error, a hook's refusal among them; None as
+        `edit_calls`."""
+        return self.calls_named(sessions, True)
+
+    def calls_named(self, sessions, failed):
         from agentweft.guardrails import police, shellwrite
         from agentweft.runner import handoff
 
@@ -1355,7 +1365,7 @@ class CliProvider(Provider):
                 path = c.given.get("file_path") or c.given.get(
                     "notebook_path")
                 if c.name in shellwrite.EDITORS and isinstance(path, str) \
-                        and path:
+                        and path and c.error == failed:
                     out.append((c.name, path))
         return out
 

@@ -101,15 +101,17 @@ def check_keys(raw):
 
 class Call(object):
     """one tool call: its tool, what it was given, what came back (None when
-    nothing did) and where it fell in the step."""
+    nothing did), whether what came back is marked an error, and where it
+    fell in the step."""
 
-    __slots__ = ("name", "given", "output", "n")
+    __slots__ = ("name", "given", "output", "n", "error")
 
     def __init__(self, name, given, output, n):
         self.name = name
         self.given = given if isinstance(given, dict) else {}
         self.output = output
         self.n = n
+        self.error = False
 
     def said(self):
         """-> the call in a line, for the evidence."""
@@ -166,6 +168,7 @@ def calls(pieces):
             c = by_id.get(piece.get("tool_use_id"))
             if c is not None:
                 c.output = text_of(piece.get("content"))
+                c.error = piece.get("is_error") is True
     return out
 
 

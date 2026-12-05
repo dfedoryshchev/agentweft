@@ -1015,12 +1015,15 @@ def fall_back(store, record, fenced, done, run_id):
 def calls_of(used, tried, place):
     """-> (the paths below the place the retro's Write, Edit, MultiEdit and
     NotebookEdit calls named, read off its provider's own tool calls; the
-    ones of them its hook refused, from the run's denials file). (None,
-    None) when the provider read no tool calls, or they or the denials
-    file could not be read."""
+    ones of them its hook refused, from the run's denials file, each
+    refusal first paired with a call of its path whose result came back an
+    error, as a refused call's does, and dropped with it). (None, None)
+    when the provider read no tool calls, or they or the denials file could
+    not be read."""
     from agentweft.guardrails import shellwrite
 
     read = getattr(used, "edit_calls", None)
+    failed = getattr(used, "failed_edit_calls", None)
     sessions = trace.sessions([tried])
 
     def below(path):
@@ -1040,6 +1043,12 @@ def calls_of(used, tried, place):
         denied = [r for r in (below(d.get("path") or d.get("refused"))
                               for d in lines
                               if d.get("tool") in shellwrite.EDITORS) if r]
+        errored = failed(sessions) if failed is not None else []
+        if errored is None:
+            return None, None
+        for rel in (below(p) for _, p in errored):
+            if rel in denied:
+                denied.remove(rel)
     except Exception:
         return None, None
     return called, denied

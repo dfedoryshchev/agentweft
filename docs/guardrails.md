@@ -961,7 +961,8 @@ writer did: it stays as found`), never touched and never a ticket, unless
 the retro's own Write, Edit, MultiEdit or NotebookEdit call named it. the
 cli lets a tool run when its hook does not start or times out, so such a
 write has no journal line; the runner reads the retro's tool calls off its
-transcript (the stub says the writes it was scripted), takes away each one
+transcript (the stub says the writes it was scripted), leaves out a call
+whose result came back an error (it wrote nothing), takes away each one
 the journal or a refusal in `tool-denials.jsonl` accounts for, and a moved
 path left over is put back as the fence first read it, its line saying the
 hook kept no copy, and the head of the edits says how many and which. a
