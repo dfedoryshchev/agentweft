@@ -71,7 +71,7 @@ def in_prose(text):
 
 def path(place=None):
     """-> the project.yml of the codebase in `place`, the run's workdir."""
-    return Path(place or ".") / workflow.root() / "project.yml"
+    return Path(place or ".") / workflow.ROOT[0] / "project.yml"
 
 
 class Held(object):

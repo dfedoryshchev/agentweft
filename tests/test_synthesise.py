@@ -329,8 +329,21 @@ def test_a_step_that_names_its_reports_is_handed_all_of_them(tmp_path, monkeypat
     assert "--- reviewer ---" in judge
     assert "a.py is fine" in judge
     assert "a.py is not fine" in judge
-    for rule in synthesise.table():
+    rules = synthesise.table()
+    assert len(rules) == 6
+    for rule in rules:
         assert str(rule) in judge
+
+
+def test_the_table_does_not_depend_on_where_the_run_stands(tmp_path,
+                                                           monkeypatch):
+    """a run judged from another directory still reads the six rulings, and
+    the project file is still the one in the run's own workdir."""
+    from agentweft.orchestrate import project
+    monkeypatch.chdir(tmp_path)
+    assert len(synthesise.table()) == 6
+    assert synthesise.unparsed() == []
+    assert project.path(tmp_path) == tmp_path / "orchestrate" / "project.yml"
 
 
 def test_the_report_it_judges_does_not_arrive_twice(tmp_path, monkeypatch):

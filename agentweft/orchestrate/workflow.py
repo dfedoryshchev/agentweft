@@ -57,9 +57,13 @@ from agentweft.flow import reader, spec
 # same shape as FLOW_ROOT: a list so a test can point it somewhere else.
 ROOT = ["orchestrate"]
 
+BESIDE = Path(__file__).resolve().parents[2]
+
 
 def root():
-    return Path(ROOT[0])
+    # read beside the package, never off the cwd: a run judged from another
+    # directory read an empty conflict table and let every citation through.
+    return BESIDE / ROOT[0]
 
 
 # the merge as a table: each word the phase file uses, and the flow word it
