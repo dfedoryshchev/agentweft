@@ -1081,9 +1081,15 @@ it answers, in order:
   record holds it green, by its whole id, and nothing reads it red. the
   runner checks every spec line it holds as already broken again at each
   finish, so only its newest `already-broken` record is read: one it could
-  not show fixed there holds that line's test not green, and on a stopped
-  run whose red tests were not read, a record older than the last product
-  step holds nothing green. the runner's own words for a held line's test
+  not show fixed there holds that line's test not green, and is no reading
+  of it, so it hides no older one. on a stopped run whose red tests were not
+  read, no record older than the last step that wrote product or test code
+  holds anything, a red-first replay as well as the runner's, and no gate
+  record older than it answers a `suite not run` or `green with the change
+  not shown` line; a test such a record saw not green proves no answer or
+  step's fix (`said fixed, shown by <test>, not held green at the end of the
+  run`), and is not read red at the end either. the runner's own words for a
+  held line's test
   (`green on the code as the run leaves it`) print only while that reading
   proves it. no line
   reads as answered by a test red at the end; such an item stays open. a

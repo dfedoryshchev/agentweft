@@ -532,7 +532,8 @@ CLAIMS = {
     ("fix, beside", PROVED): "also fixed beside the change:",
     ("fix, beside, its test", PROVED): ", shown by ",
     ("fix, said by a step", PROVED): "fixed, shown by ",
-    ("fix, said by a step", UNREAD): "fixed, shown by ",
+    ("fix, said by a step", UNREAD): ("said fixed, shown by {test}, not held"
+                                      " green at the end of the run"),
     ("fix, said by a step", DENIED): ("said fixed, shown by {test}, which is"
                                       " red at the end of the run"),
     ("fix, said with no test", PROVED): "fixed, no test names it",

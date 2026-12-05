@@ -91,11 +91,23 @@ CLAIM = {"claim": hr.NEG + " passes", "cmd": "python -m pytest -q " + hr.NEG,
          "why": "", "by": None}
 
 
+STOP = None
+
+
+def left_read(*red):
+    return {"ids": [t for t, _ in red], "red": [list(r) for r in red],
+            "named": [], "command": True, "reverted": [], "kept": []}
+
+
 def built(passes, red, test):
+    left = {"red": [[test, "assert 1 == 0"]]} if red else None
+    if STOP:
+        return summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                             "1 call", stopped=STOP,
+                             left=left_read((test, "assert 1 == 0")) if red
+                             else left_read())
     return summary.build("f-1", "f", "t", passes, {"git": False}, [],
-                         "1 call",
-                         left={"red": [[test, "assert 1 == 0"]]} if red
-                         else None)
+                         "1 call", left=left)
 
 
 def answered_by_a_record(red):
@@ -166,7 +178,12 @@ ANSWERS = (answered_by_a_record, answered_by_a_typed_test)
                               "answered by a typed test",
                               "fixed, said by a step",
                               "fixed, the runner's mark"])
-def test_a_claim_whose_proof_test_is_red_at_the_end_is_not_made(kind):
+@pytest.mark.parametrize("stop", [None, {"cause": "gate failed",
+                                         "at": "worker.md", "why": "x"}],
+                         ids=["no stop", "a stop whose end was read"])
+def test_a_claim_whose_proof_test_is_red_at_the_end_is_not_made(
+        kind, stop, monkeypatch):
+    monkeypatch.setitem(globals(), "STOP", stop)
     lines, item = kind(False)
     if kind in ANSWERS:
         assert [l for l in lines if item in l and "answered by" in l], lines
@@ -271,6 +288,240 @@ def test_a_stopped_run_whose_end_was_not_read_holds_no_older_runner_record():
         MARK_TEST)[0] == "not held"
     assert summary.End(passes[1:] + passes[:1], stopped=stopped).state(
         MARK_TEST)[0] == "green"
+
+
+STALE_STOP = {"cause": "gate", "at": "worker.md", "why": "x"}
+LEFT_READ = left_read()
+OTHER = "tests/test_b.py::test_y"
+
+
+def replayed(test, after="green"):
+    return {"gates": [red_first((test, after))], "step": "t.md", "role": "t"}
+
+
+def wrote_tests():
+    return summary.a_pass("tester.md", "tester", 1.0, handoff.empty(), [],
+                          False, "ok", "", writes="tests")
+
+
+def test_a_red_first_record_older_than_the_last_product_pass_on_a_stale_stop():
+    passes = [replayed(TYPED_TEST), product_pass()]
+    assert summary.End(passes).state(TYPED_TEST)[0] == "green"
+    assert summary.End(passes, stopped=STALE_STOP).state(
+        TYPED_TEST)[0] == "not held"
+    assert summary.End(passes[1:] + passes[:1], stopped=STALE_STOP).state(
+        TYPED_TEST)[0] == "green"
+
+
+def test_the_runner_mark_through_a_stale_replay_newer_than_its_record():
+    passes = [runner_check(SHOWN), replayed(MARK_TEST), product_pass()]
+    assert summary.End(passes, stopped=STALE_STOP).state(
+        MARK_TEST)[0] == "not held"
+    assert summary.End(passes).state(MARK_TEST)[0] == "green"
+
+
+def stale_red_then_product():
+    return [replayed(STEP_TEST, "red"), product_pass()]
+
+
+def test_a_stale_red_replay_proves_no_step_s_fix():
+    end = summary.End(stale_red_then_product(), stopped=STALE_STOP)
+    assert end.state(STEP_TEST)[0] == "not held"
+    assert summary.settle(summary.FIX_SAID, STEP_TEST, end)[1] == front.UNREAD
+
+
+def test_a_stale_red_replay_proves_no_answer_naming_its_test():
+    end = summary.End(stale_red_then_product(), stopped=STALE_STOP)
+    assert summary.settle(summary.ANSWER, "test_empty_file passes",
+                          end)[1] == front.UNREAD
+
+
+def test_a_step_s_fix_on_a_stale_red_replay_is_said_not_held_and_stays_open():
+    block = handoff.parse(
+        "HANDOFF" + NL + "DID:" + NL + "- cli.py: count" + NL + "ADJACENT:"
+        + NL + "- reader.py:14 crashes on an empty file" + NL
+        + "  fixed: yes" + NL + "  test: " + STEP_TEST + NL + "END HANDOFF"
+        + NL)
+    passes = [summary.a_pass("worker.md", "worker", 1.0, block, [], False,
+                             "ok", ""),
+              summary.a_pass("tester.md", "tester", 1.0, handoff.empty(),
+                             [red_first((STEP_TEST, "red"))], False, "ok", ""),
+              product_pass()]
+    lines = summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                          "1 call", stopped=dict(STALE_STOP,
+                                                 cause="gate failed"),
+                          left=None)
+    view = view_of(lines)
+    hits = [l for l in view if "reader.py:14" in l]
+    assert hits and all("not held green at the end of the run" in l
+                        and "which is red" not in l for l in hits), hits
+    assert [l for l in front.open_items(view) if "reader.py:14" in l], view
+
+
+def red_under_a_newer_unshown_record():
+    return [runner_check(SHOWN), replayed(MARK_TEST, "red"), product_pass(),
+            runner_check(UNSHOWN)]
+
+
+def test_an_answer_on_a_stale_red_under_a_newer_unshown_record():
+    end = summary.End(red_under_a_newer_unshown_record(), stopped=STALE_STOP)
+    assert summary.settle(summary.ANSWER, "test_x passes", end)[1] \
+        == front.UNREAD
+
+
+def test_a_step_s_fix_on_a_stale_red_under_a_newer_unshown_record():
+    end = summary.End(red_under_a_newer_unshown_record(), stopped=STALE_STOP)
+    assert summary.settle(summary.FIX_SAID, MARK_TEST, end)[1] == front.UNREAD
+
+
+ASKER = "green with the change not shown: " + MARK_TEST + " - not run here"
+COLUMNS = {
+    "A fresh green": [product_pass(), replayed(MARK_TEST)],
+    "B fresh red": [product_pass(), replayed(MARK_TEST, "red")],
+    "C stale green": [replayed(MARK_TEST), product_pass()],
+    "D stale red": [replayed(MARK_TEST, "red"), product_pass()],
+    "E unshown over a red": red_under_a_newer_unshown_record(),
+    "F no reading": [product_pass()],
+}
+P, D, U, NO = front.PROVED, front.DENIED, front.UNREAD, "no answer"
+KINDS = ("the runner's mark", "a typed answer", "a gate record",
+         "a step's fix", "a step's answer link")
+# columns A-F, one row per kind of KINDS
+STALE_TABLE = ((P, D, U, U, U, U), (P, D, U, U, U, U), (P, NO, NO, NO, NO, NO),
+               (P, D, P, U, U, P), (P, D, P, U, U, P))
+FRESH_TABLE = ((P, D, P, D, D, U), (P, D, P, D, D, U), (P, NO, P, NO, NO, NO),
+               (P, D, P, D, D, P), (P, D, P, D, D, P))
+
+
+def settled_as(kind, passes, stopped, left, ends=True):
+    if kind == "a gate record":
+        passes = [hr.step_pass("worker.md", not_verified=[ASKER])] + passes
+        end = summary.End(passes, left, stopped=stopped)
+        by = summary.gate_answered(ASKER, 0, passes,
+                                   *([end] if ends else []))
+        return summary.settle(summary.ANSWER, by, end)[1] if by else NO
+    end = summary.End(passes, left, stopped=stopped)
+    return summary.settle(*{
+        "the runner's mark": (summary.FIX_MARK, MARK_TEST),
+        "a typed answer": (summary.ANSWER_TYPED, MARK_TEST),
+        "a step's fix": (summary.FIX_SAID, MARK_TEST),
+        "a step's answer link": (summary.ANSWER, "test_x passes"),
+    }[kind], end)[1]
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_each_kind_on_a_stopped_run_whose_end_was_not_read(kind):
+    """the registry of the staleness rule: each claim kind against each
+    newest reading of its test; a new record kind adds a column here."""
+    row = STALE_TABLE[KINDS.index(kind)]
+    got = {c: settled_as(kind, list(p), STALE_STOP, None)
+           for c, p in COLUMNS.items()}
+    assert got == dict(zip(COLUMNS, row))
+
+
+@pytest.mark.parametrize("stopped, left", [(None, None),
+                                           (STALE_STOP, LEFT_READ)],
+                         ids=["no stop", "a stop whose end was read"])
+@pytest.mark.parametrize("kind", KINDS)
+def test_each_kind_where_the_end_was_read_or_the_run_did_not_stop(
+        kind, stopped, left):
+    row = FRESH_TABLE[KINDS.index(kind)]
+    got = {c: settled_as(kind, list(p), stopped, left, ends=False)
+           for c, p in COLUMNS.items()}
+    assert got == dict(zip(COLUMNS, row))
+
+
+@pytest.mark.parametrize("stopped, left", [(None, None),
+                                           (STALE_STOP, LEFT_READ)],
+                         ids=["no stop", "a stop whose end was read"])
+def test_nothing_is_withheld_where_the_end_was_read(stopped, left):
+    for passes in COLUMNS.values():
+        assert not summary.End(list(passes), left, stopped=stopped).withheld
+    assert summary.End(COLUMNS["D stale red"], stopped=STALE_STOP).withheld \
+        == {MARK_TEST}
+
+
+GREEN_ASKED = "green with the change not shown: " + STEP_TEST + " - not run"
+SUITE_ASKED = "suite not run: this step only needs the new test to fail"
+
+
+def asked_then_stale(item, gate):
+    return [hr.step_pass("worker.md", not_verified=[item]),
+            hr.step_pass("tester.md", [gate]), product_pass()]
+
+
+@pytest.mark.parametrize("item, gate", [
+    (GREEN_ASKED, red_first((STEP_TEST, "green"))),
+    (SUITE_ASKED, {"gate": "command", "ok": True, "command": "pytest -q",
+                   "detail": "exit 0"})], ids=["green not shown",
+                                               "suite not run"])
+def test_a_gate_record_older_than_the_last_write_answers_nothing_on_a_stale_stop(
+        item, gate):
+    passes = asked_then_stale(item, gate)
+    lines = summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                          "1 call", left=None)
+    assert [l for l in lines if item in l and " - answered by" in l], lines
+    lines = summary.build("f-1", "f", "t", passes, {"git": False}, [],
+                          "1 call", stopped=dict(STALE_STOP,
+                                                 cause="gate failed"),
+                          left=None)
+    assert not [l for l in lines if item in l and " - answered by" in l]
+    assert [l for l in front.open_items(view_of(lines)) if item in l], \
+        view_of(lines)
+
+
+def test_a_test_writing_step_after_a_replay_leaves_it_unread_on_a_stale_stop():
+    passes = [replayed(STEP_TEST), wrote_tests()]
+    assert summary.End(passes).state(STEP_TEST)[0] == "green"
+    end = summary.End(passes, stopped=STALE_STOP)
+    assert end.state(STEP_TEST)[0] != "green"
+    assert summary.settle(summary.ANSWER_TYPED, STEP_TEST, end)[1] \
+        == front.UNREAD
+
+
+def test_a_could_not_show_entry_hides_no_older_red_reading():
+    """the newest runner record could not show the mark fixed: that is no
+    reading of its test, so the older red replay still decides."""
+    passes = [runner_check(SHOWN), replayed(MARK_TEST, "red"),
+              replayed(OTHER), runner_check(UNSHOWN)]
+    end = summary.End(passes)
+    assert summary.settle(summary.FIX_SAID, MARK_TEST, end)[1] == front.DENIED
+    assert summary.settle(summary.ANSWER, "test_x passes", end)[1] \
+        == front.DENIED
+
+
+@pytest.mark.parametrize("stopped, left", [(None, None),
+                                           (STALE_STOP, LEFT_READ)],
+                         ids=["no stop", "a stop whose end was read"])
+def test_where_the_end_was_read_the_records_read_as_before(stopped, left):
+    red = summary.End(stale_red_then_product(), left, stopped=stopped)
+    assert summary.settle(summary.ANSWER, "test_empty_file passes",
+                          red)[1] == front.DENIED
+    assert summary.settle(summary.FIX_SAID, STEP_TEST, red)[1] == front.DENIED
+    unshown = summary.End(red_under_a_newer_unshown_record(), left,
+                          stopped=stopped)
+    assert summary.settle(summary.ANSWER, "test_x passes", unshown)[1] \
+        == front.DENIED
+    green = summary.End(stale_red_then_product() + [replayed(STEP_TEST)],
+                        left, stopped=stopped)
+    assert summary.settle(summary.FIX_SAID, STEP_TEST, green)[1] \
+        == front.PROVED
+    assert summary.settle(summary.ANSWER, "test_empty_file passes",
+                          green)[1] == front.PROVED
+    old, newer = runner_check(SHOWN), runner_check(UNSHOWN)
+    assert summary.End([runner_check(SHOWN), replayed(MARK_TEST),
+                        product_pass(), newer], left,
+                       stopped=stopped).state(MARK_TEST)[0] == "not held"
+    assert summary.End([old, product_pass(), runner_check(SHOWN)], left,
+                       stopped=stopped).state(MARK_TEST)[0] == "green"
+
+
+def test_green_after_the_last_write_proves_on_a_stale_stop():
+    passes = stale_red_then_product() + [replayed(STEP_TEST)]
+    end = summary.End(passes, stopped=STALE_STOP)
+    assert summary.settle(summary.FIX_SAID, STEP_TEST, end)[1] == front.PROVED
+    assert summary.settle(summary.ANSWER, "test_empty_file passes",
+                          end)[1] == front.PROVED
 
 
 def test_a_kind_with_no_under_claim_words_prints_nothing_for_it():

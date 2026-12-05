@@ -2974,7 +2974,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if _present(b):
             for k, i in enumerate(b["not_verified"]):
                 by = typed.get((n, "n", k)) or gate_answered(
-                    i, n, every) or answered_by(i, n, every, on_record)
+                    i, n, every, end) or answered_by(i, n, every, on_record)
                 if settle(ANSWER, by, end)[1] == front.PROVED:
                     settled_later[(n, i)] = by
                 elif not by and said_again(every, n, "not_verified", i,
@@ -3634,13 +3634,16 @@ def reason_answered(text, asked, passes, record, still):
     return ""
 
 
-def suite_after(passes, asked):
+def suite_after(passes, asked, end=None):
     """-> the run of the suite that answers a `suite not run` said on the
     `asked`th of `passes`, "" when the newest at or after it did not pass:
     the newest command gate, or the suite of the step that wrote the code
     run again once a reviewer's case was in, which ran after the gates of
-    the pass whose case it was (`wouldpass.held`)."""
+    the pass whose case it was (`wouldpass.held`). with `end`, only a pass
+    whose records are fresh (`End.fresh`) answers."""
     for n in range(len(passes) - 1, asked - 1, -1):
+        if end is not None and not end.fresh(n):
+            return ""
         p = passes[n]
         ran = (p.get("case") or {}).get("suite") \
             if isinstance(p.get("case"), dict) else None
@@ -3684,7 +3687,7 @@ def red_on_start(passes, asked, rest):
     return ""
 
 
-def gate_answered(text, asked, passes):
+def gate_answered(text, asked, passes, end=None):
     """-> the gate of the run that answered a NOT VERIFIED item keyed on one
     of `handoff.NOT_SHOWN`, "" when none did. `asked` is the place of the
     pass that said it in `passes`; only that pass's gates and later ones
@@ -3695,19 +3698,23 @@ def gate_answered(text, asked, passes):
     item names whole, and every test it names by a bare function name (any
     test when it names no test and no file: a line naming only a product
     file, `the None branch in stats.py`, is answered by no replay); a green
-    line is also the last command gate's when it passed."""
+    line is also the last command gate's when it passed. with `end`, the
+    suite and green lines are read only off fresh passes (`End.fresh`); a
+    red line speaks of the start commit, so any pass may answer it."""
     found = handoff.not_shown(text)
     if found is None or asked is None:
         return ""
     key, rest = found
     later = list(enumerate(passes))[asked:]
-    by_suite = suite_after(passes, asked)
+    by_suite = suite_after(passes, asked, end)
     if key == handoff.SUITE_NOT_RUN:
         return by_suite
     if key == handoff.RED_NOT_SHOWN:
         on_start = red_on_start(passes, asked, rest)
         if on_start:
             return on_start
+    elif end is not None:
+        later = [(n, p) for n, p in later if end.fresh(n)]
     replayed = next(((n, g) for n, p in reversed(later)
                      for g in reversed(p["gates"])
                      if g["gate"] == "red-first" and not g.get("skipped")
@@ -3878,9 +3885,14 @@ class End:
     (`ran_whole`) reads GREEN. the runner checks every mark it carries again
     at each finish, so only its newest `already-broken` record is read
     (`runner_checks`), and a mark it could not show fixed there holds its
-    test, read off an older record of that mark, not green. on a stopped run
-    whose `left` was not read, that record holds nothing green when a
-    product step ran after it. `changed` is the (id, as cited) the runner
+    test, read off an older record of that mark, not green. a reading is an
+    entry whose `after` is not None: a could-not-show entry is none, so it
+    hides no older reading. per test the newest reading decides. on a
+    stopped run whose `left` was not read, a record older than the last pass
+    writing product or tests code is not `fresh` and holds nothing, green or
+    red; a test such a reading saw not green goes into `withheld`, which
+    proves no answer or step's fix and never reads red at the end either.
+    `changed` is the (id, as cited) the runner
     found changed on the tree the run leaves (`asking.touched_cites`), None
     when that was not read. `on_record(entry)`: the decisions.md entry is in
     `decided`."""
@@ -3899,10 +3911,11 @@ class End:
         checks = runner_checks(passes)
         last = checks[-1] if checks else None
         unshown = [] if last is None else unshown_tests(checks)
-        product = max([n for n, p in enumerate(passes)
-                       if p.get("writes") == "product"] or [-1])
-        stale = bool(stopped) and left is None
-        self.records, newest = [], None
+        self.last_write = max([n for n, p in enumerate(passes)
+                               if p.get("writes") in ("product", "tests")]
+                              or [-1])
+        self.unread_end = bool(stopped) and left is None
+        self.records, newest, self.withheld, has = [], None, set(), set()
         for n in range(len(passes) - 1, -1, -1):
             for g in reversed(passes[n].get("gates") or ()):
                 if g.get("gate") == "red-first" and not g.get("skipped") \
@@ -3911,16 +3924,24 @@ class End:
                     held = [(t["test"], t.get("after"))
                             for t in g.get("tests") or ()
                             if isinstance(t, dict) and t.get("test")]
-                    if newest is None:
-                        newest = held
+                    replay = True
                 elif last is not None and g is last[1]:
                     held = [(m.group(1), "green") for m in map(
                         BROKEN_AT.match, (g.get("detail") or "").split("\n"))
                         if m] + [(t, None) for t in unshown]
-                    if stale and n < product:
-                        held = [(t, None) for t, _ in held]
+                    replay = False
                 else:
                     continue
+                if not self.fresh(n):
+                    self.withheld.update(t for t, after in held
+                                         if after not in (None, "green")
+                                         and test_id(t) not in has)
+                has.update(test_id(t) for t, after in held
+                           if after is not None)
+                if not self.fresh(n):
+                    held = [(t, None) for t, _ in held]
+                if replay and newest is None:
+                    newest = held
                 self.records.append((g["gate"] + " gate on " + pass_label(
                     passes, n) if passes[n].get("step") else g["gate"],
                     held))
@@ -3930,7 +3951,14 @@ class End:
         for _, held in self.records:
             self.red.update(t for t, after in held if test_id(t) not in read
                             and after not in (None, "green"))
-            read.update(test_id(t) for t, _ in held)
+            read.update(test_id(t) for t, after in held if after is not None)
+
+    def fresh(self, n):
+        """whether a record of the `n`th pass may prove or deny a test: its
+        own gates ran after its own write, so it is fresh unless the run
+        stopped with its end unread and a later pass wrote product or tests
+        code."""
+        return not self.unread_end or n >= self.last_write
 
     @staticmethod
     def _key(entry):
@@ -3960,6 +3988,11 @@ class End:
         """whether the words of a proof name a test red at the end."""
         return red_in(by, self.red)
 
+    def withheld_in(self, by):
+        """whether the words of a proof name a test whose newest reading was
+        not green on a record that is not fresh (`withheld`)."""
+        return red_in(by, self.withheld)
+
     def on_record(self, entry):
         return self._key(entry) in self.decided
 
@@ -3972,22 +4005,28 @@ def settle(kind, by, end):
     claim of `kind` (`front.CLAIMS`) on the proof `by`, read off `end`.
     DECISION (the lead's, on a question it settled): its decisions.md entry
     `by` on record, and nothing else; a test its words name denies nothing.
-    ANSWER: no test the answering words `by` name is red at the end.
-    ANSWER_TYPED: the test id `by` is held green at the end. FIX_MARK: the
-    runner's mark's test `by` is held green at the end. FIX_SAID: a step's
-    own `fixed: yes`, its test `by` not red at the end; one not held keeps
-    the step's own word. PROVED prints the claim; DENIED or UNREAD prints
-    the table's under-claim and the item stays open."""
+    ANSWER: no test the answering words `by` name is red at the end, nor
+    withheld (`End.withheld`, UNREAD). ANSWER_TYPED: the test id `by` is
+    held green at the end. FIX_MARK: the runner's mark's test `by` is held
+    green at the end. FIX_SAID: a step's own `fixed: yes`, its test `by` not
+    red at the end; one not held keeps the step's own word unless the test
+    is withheld (UNREAD). only a fresh reading (`End.fresh`) proves or
+    denies; a step's own word stands until one contradicts it. PROVED
+    prints the claim; DENIED or UNREAD prints the table's under-claim and
+    the item stays open."""
     if kind == DECISION:
         return kind, front.PROVED if end.on_record(by) else front.UNREAD, by
     if kind == ANSWER:
         if not by:
             return kind, front.UNREAD, by
-        return kind, front.DENIED if end.red_in(by) else front.PROVED, by
+        return kind, (front.DENIED if end.red_in(by) else front.UNREAD
+                      if end.withheld_in(by) else front.PROVED), by
     state, where = end.state(by) if by else (End.UNHELD, "")
     if kind == FIX_SAID:
-        red = state == End.RED or end.red_in(by)
-        return kind, front.DENIED if red else front.PROVED, by
+        if state == End.RED or end.red_in(by):
+            return kind, front.DENIED, by
+        return kind, (front.UNREAD if state == End.UNHELD
+                      and end.withheld_in(by) else front.PROVED), by
     if state == End.RED or end.red_in(by):
         return kind, front.DENIED, by
     return kind, front.PROVED if state == End.GREEN else front.UNREAD, where
