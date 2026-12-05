@@ -133,22 +133,27 @@ def test_a_closing_override_on_a_place_changed_during_the_park_runs_the_step(
     out = capsys.readouterr().out
     assert "worker.md" in calls
     assert "the place has changed since " + leg.name + " stopped" in out
+    assert "is not as it was when " + leg.name + " stopped" in out
     assert "the override closes it" not in out
     assert not (code == stops.EXIT_OK and manifest.load(
         own.folder(tmp_path)).state == manifest.FINISHED and calls == [])
 
 
 def test_a_closing_override_on_a_place_it_cannot_read_runs_the_step(
-        tmp_path, monkeypatch):
+        tmp_path, monkeypatch, capsys):
     folder = first_leg(tmp_path, monkeypatch)
     second_leg(tmp_path, monkeypatch, folder,
                "override: the list is cleared on a write now")
     leg = own.folder(tmp_path)
     monkeypatch.setattr(manifest, "tree",
                         lambda place, own=None: {"head": None, "dirty": {}})
+    capsys.readouterr()
     code, calls = second_leg(tmp_path, monkeypatch, leg,
                              "override: " + OTHER_ID + " keeps the list now")
+    out = capsys.readouterr().out
     assert "worker.md" in calls
+    assert "could not be read" in out
+    assert "is not as it was" not in out
 
 
 def test_put_them_back_at_the_closing_park_runs_the_step_again(

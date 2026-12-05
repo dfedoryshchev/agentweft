@@ -171,11 +171,12 @@ def test_a_timeout_or_5xx_status_may_have_reached_a_model_and_is_estimated(
     assert b.estimated == len(PROMPT) // budget_mod.CHARS_PER_TOKEN
 
 
+@pytest.mark.parametrize("kind", ["gateway", "local"])
 @pytest.mark.parametrize("code", [400, 401, 429, 502, 504])
-def test_any_status_through_a_gateway_is_estimated(tmp_path, monkeypatch,
-                                                   code):
+def test_any_status_through_a_gateway_or_local_server_is_estimated(
+        tmp_path, monkeypatch, code, kind):
     p = an_api(tmp_path, monkeypatch, status(code, "upstream said no"))
-    p.endpoint = {"kind": "gateway", "base_url": "https://checks.example"}
+    p.endpoint = {"kind": kind, "base_url": "https://checks.example"}
     r = p.ask(PROMPT, timeout=5)
     assert not r and r.metered != budget_mod.NO_WORK
 
@@ -265,6 +266,44 @@ def test_a_cli_exit_with_no_transcript_and_no_output_is_no_work(
     r = a_cli(tmp_path, monkeypatch, 1, "", "overloaded",
               session=session).ask("go", timeout=5)
     assert not r and r.metered == budget_mod.NO_WORK
+
+
+@pytest.mark.parametrize("session", [False, True])
+def test_a_cli_exit_whose_transcript_folder_cannot_be_read_is_estimated(
+        tmp_path, monkeypatch, session):
+    import os
+
+    p = a_cli(tmp_path, monkeypatch, 1, "", "overloaded", session=session)
+    projects = str(tmp_path / "projects")
+    listing = os.scandir
+
+    def refused(path="."):
+        if os.fspath(path).startswith(projects):
+            raise PermissionError("access is denied")
+        return listing(path)
+
+    monkeypatch.setattr(os, "scandir", refused)
+    r = p.ask(PROMPT, timeout=5)
+    assert not r and r.metered != budget_mod.NO_WORK
+    b = Budget(prices=prices.load())
+    b.charge(PROMPT, r, error="transient")
+    assert b.estimated == len(PROMPT) // budget_mod.CHARS_PER_TOKEN
+
+
+@pytest.mark.parametrize("session", [False, True])
+def test_a_cli_exit_whose_transcript_file_cannot_be_read_is_estimated(
+        tmp_path, monkeypatch, session):
+    from agentweft.providers import cli_provider
+
+    p = a_cli(tmp_path, monkeypatch, 1, "", "overloaded", wrote="prompt",
+              session=session)
+
+    def unreadable(path):
+        raise PermissionError("access is denied")
+
+    monkeypatch.setattr(cli_provider, "rows_of", unreadable)
+    r = p.ask(PROMPT, timeout=5)
+    assert not r and r.metered != budget_mod.NO_WORK
 
 
 @pytest.mark.parametrize("session", [False, True])

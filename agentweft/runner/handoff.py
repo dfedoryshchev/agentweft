@@ -791,17 +791,38 @@ def projects():
     return Path(home) / "projects"
 
 
-def found(pattern):
+def found(pattern, strict=False):
     """-> every transcript matching `pattern` under the person's projects
     folder and under each config folder of the run's own (`HOMES`), the
-    person's first; [] when none can be read."""
+    person's first; [] when none can be read. `strict` raises OSError for a
+    folder that is there but cannot be listed, so "could not read" is told
+    apart from "read, none there"; a missing folder is still none there."""
     out = []
     for root in [projects()] + [Path(h) / "projects" for h in HOMES]:
         try:
+            if strict:
+                listable(root)
             out.extend(sorted(root.glob(pattern)))
+        except FileNotFoundError:
+            continue
         except OSError:
+            if strict:
+                raise
             continue
     return out
+
+
+def listable(root):
+    # Path.glob skips a folder it cannot list without a word, which reads
+    # the same as an empty one.
+    with os.scandir(root) as entries:
+        subs = [e.path for e in entries if e.is_dir()]
+    for sub in subs:
+        try:
+            with os.scandir(sub):
+                pass
+        except FileNotFoundError:
+            continue
 
 
 def _text(content):

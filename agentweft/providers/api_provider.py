@@ -154,9 +154,10 @@ class ApiProvider(Provider):
     def may_have_worked(self, status):
         """whether a model may have run on a go answered with an error
         `status`: a 408 or a 5xx can come after the upstream took the request,
-        and a gateway's status says nothing of what its upstream did."""
+        and the status of a gateway or a local server, often a proxy, says
+        nothing of what its upstream did."""
         return status == 408 or status >= 500 or \
-            (self.endpoint or {}).get("kind") == "gateway"
+            (self.endpoint or {}).get("kind") in ("gateway", "local")
 
     def post(self, messages, timeout, effort=None, cap=None):
         from . import egress

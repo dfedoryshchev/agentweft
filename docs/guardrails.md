@@ -126,10 +126,11 @@ was never sent (no key, the command not on PATH, the egress rule, refused
 before any request) is charged 0 tokens, tagged apart, and so is a go whose
 own record says no model worked on it: the API answered a 4xx other than
 408 (a 400 prompt too long, a 401, a 429) or was never connected to, or the
-cli exited with no transcript for the go and printed nothing. a go that may
-have reached a model (a timeout after it was sent, a stream cut off, a 408
-or a 5xx, any status through a `gateway` endpoint, a cli exit that printed
-something or left a transcript) keeps the estimate. one the provider
+cli exited with no transcript found for the go and printed nothing. a go that
+may have reached a model (a timeout after it was sent, a stream cut off, a
+408 or a 5xx, any status through a `gateway` or `local` endpoint, a cli exit
+that printed something, left a transcript, or left a transcript folder or
+file that could not be read) keeps the estimate. one the provider
 counted at 0 tokens is a refusal, not a call (below). both caps read a model
 the price table does not list as any other: its tokens and its calls count,
 and only the money says it could not be priced. a cached answer is not charged, and
@@ -1091,7 +1092,7 @@ a reviewer's redo that names one, by its fact id or the line its check
 matched, has it struck: whatever the redo asked of it, the step the work goes
 back to is told to keep the fix, the reviewer's step line keeps `struck`, and
 the handoff says under why that the redo names the handed fix. the
-redo itself stands; a redo whose only finding is such an undo is not read
+redo itself stands; a redo whose only finding names a handed fix is not read
 apart from one with other findings.
 
     conformance: fail

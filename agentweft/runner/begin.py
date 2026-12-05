@@ -701,11 +701,16 @@ def begin(unrecorded):
                               "comes after it works from the edited file."))
         last, kept_at = found.last_tree() if found else (None, None)
         unmoved = False
+        unread = True
         if last:
             now = manifest.tree(run.workdir, state.RUNS)
             moved = manifest.moved(last, now)
-            unmoved = not moved and readable(last) and readable(now)
-            if moved and found.data.get("tree"):
+            unread = not (readable(last) and readable(now))
+            unmoved = not moved and not unread
+            if moved and not readable(now):
+                print("the place could not be read through git, so whether it"
+                      " changed since " + pick_up + " stopped is not known")
+            elif moved and found.data.get("tree"):
                 print("the place has changed since " + pick_up + " stopped: "
                       + ", ".join(moved))
             elif moved:
@@ -732,9 +737,10 @@ def begin(unrecorded):
         closing = closing_over(found, start, answer)
         if closing and not unmoved:
             closing = False
-            print("the place is not as it was when " + pick_up + " parked"
-                  " after its last gate, so " + start + " runs again and"
-                  " its gates read it")
+            print(("the place could not be read to tell whether it is as it"
+                   " was when " if unread else "the place is not as it was"
+                   " when ") + pick_up + " stopped after its last gate, so "
+                  + start + " runs again and its gates read it")
         if closing:
             entry = found.step(start) or {}
             out = Handoff(run.role_for(start), resume.step_output(

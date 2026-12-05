@@ -522,24 +522,33 @@ def spent_in(rows):
     return usage, models, ", ".join(named) or None
 
 
-def started_for(prompt, since):
+def started_for(prompt, since, strict=False):
     """-> (path, rows) of the transcript started since `since` whose first
     message is `prompt`, or None. the folder is never guessed: every
-    project's sessions are looked at."""
+    project's sessions are looked at. `strict` raises OSError for a folder
+    or a file it cannot read instead of passing it by."""
     from agentweft.runner import handoff
 
     found = []
-    for path in handoff.found("*/*.jsonl"):
+    for path in handoff.found("*/*.jsonl", strict=strict):
         try:
             when = path.stat().st_mtime
+        except FileNotFoundError:
+            continue
         except OSError:
+            if strict:
+                raise
             continue
         if when >= since - SLACK:
             found.append((when, path))
     for _, path in sorted(found, reverse=True):
         try:
             rows = rows_of(path)
+        except FileNotFoundError:
+            continue
         except OSError:
+            if strict:
+                raise
             continue
         if (first_prompt(rows) or "").strip() == prompt.strip():
             return path, rows
@@ -549,13 +558,14 @@ def started_for(prompt, since):
 def no_transcript(prompt, since, session=None):
     """whether a go surely wrote no transcript, usage in it or not: no file
     of its session id when it had one, else none started since `since` with
-    the prompt as its first message. a folder it cannot read is not sure."""
+    the prompt as its first message. a folder or a file it cannot read is
+    not sure."""
     from agentweft.runner import handoff
 
     try:
         if session:
-            return not handoff.found("*/" + session + ".jsonl")
-        return started_for(prompt, since) is None
+            return not handoff.found("*/" + session + ".jsonl", strict=True)
+        return started_for(prompt, since, strict=True) is None
     except OSError:
         return False
 

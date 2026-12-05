@@ -247,8 +247,8 @@ def handed_brief(run, step):
                 " step that writes its file:\n" + NEWLINE.join(lines)
                 + "\n\na change that makes one of these hold is this run's"
                 " work, not a change the feature does not need. a redo that"
-                " names one tells the step it goes back to to keep that"
-                " fix.\n")
+                " names one leaves the step the work goes back to told to"
+                " keep that fix.\n")
     struck = getattr(run, "struck", None) or {}
     writes = getattr(run, "writes_for", None)
     mine = [(kept[f], by) for f, by in sorted(struck.items())
