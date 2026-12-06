@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.runner import cli, prompts
+from agentweft.runner import cli, doctor, prompts
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -80,9 +80,8 @@ def test_the_provider_check_says_each_provider_once(tmp_path, capsys,
             "    prompt: worker.md\n" + block, encoding="utf-8")
         (d / "worker.md").write_text("# worker\n", encoding="utf-8")
     flow_root[0] = str(tmp_path)
-    assert cli.cmd_provider() == 0
-    lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
-    assert len(lines) == 1 and " cli " in lines[0]
+    lines = doctor.provider_lines(doctor.flows_in(tmp_path))
+    assert [(l.level, l.what) for l in lines] == [("ok", "cli")]
 
 
 def test_vocab_prints_the_two_vocabularies(capsys):

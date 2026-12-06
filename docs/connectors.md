@@ -35,8 +35,8 @@ with `select: default` it serves every step whose flow names no connector or
 block of its own and that no more specific rule of the file picks; without
 it, `--connector gw` picks it for every step of one run. what holds:
 
-- a step that acts and a step that only looks get the same route; `python
-  run.py provider` checks it (the route preflight), with no call.
+- a step that acts and a step that only looks get the same route; `agentweft
+  doctor` checks it (the route preflight), with no call.
 - a login is never sent to a gateway: a connector with `auth: {kind:
   login}` on any `base_url` is refused at load. a `base_url` two url parsers
   could read apart (a backslash, a space, a control character) names no host
@@ -45,10 +45,10 @@ it, `--connector gw` picks it for every step of one run. what holds:
   shell or an `.env` reach no step. in the operator's cli settings file the
   base url is overruled by the connector's overlay; a token, custom headers
   or a key helper there are not, so a step that loads that file can be
-  handed them, and `python run.py provider` names each one with the fix.
+  handed them, and `agentweft doctor` names each one with the fix.
 - `answers_as` says which id the gateway answers with for a model it maps,
   so the call is judged the same model and priced under that id; an id the
-  price table lacks runs unpriced, and `python run.py provider` says so per
+  price table lacks runs unpriced, and `agentweft doctor` says so per
   tier.
 - a step that edits files on a model that is not claude still rides the
   claude cli, whose vendor does not support that use: agentweft passes it
@@ -81,14 +81,14 @@ bedrock answers with the model's own id, which `answers_as` names. what
 holds:
 
 - the credential goes only to `bedrock-runtime.<region>.amazonaws.com`.
-- for a profile that signs on through single sign-on, `python run.py
-  provider` reads when the cached login lapses, without a call, and fails a
+- for a profile that signs on through single sign-on, `agentweft doctor`
+  reads when the cached login lapses, without a call, and fails a
   lapsed one with `aws sso login --profile dev`; a run does not check it at
   its start.
 - a bedrock base url or an aws endpoint name in the operator's cli settings
   file, an aws profile there when the connector names none, and a profile's
   own `endpoint_url`, are not overruled by the connector: the signed calls go
-  where they say, which no check here can see, so `python run.py provider`
+  where they say, which no check here can see, so `agentweft doctor`
   names each one.
 
 ## a local server, text steps only

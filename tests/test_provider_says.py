@@ -1,4 +1,4 @@
-"""`agentweft provider` says which model a step asks for and whether the
+"""`agentweft doctor` says which model a step asks for and whether the
 price table lists it, and whether the python the gates call can start
 pytest, before anything is paid for."""
 import sys
@@ -8,7 +8,7 @@ sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import prices
 from agentweft.providers import base
-from agentweft.runner import cli, prompts
+from agentweft.runner import doctor
 
 from test_grant import claude
 
@@ -63,14 +63,10 @@ def a_gated_flow(root, argv0="python"):
 
 
 def run_provider(tmp_path, monkeypatch, capsys):
-    was = prompts.FLOW_ROOT[0]
-    prompts.FLOW_ROOT[0] = str(tmp_path)
-    try:
-        assert cli.cmd_provider() == 0
-    finally:
-        prompts.FLOW_ROOT[0] = was
-    return [l for l in capsys.readouterr().out.split("\n")
-            if "gates " in l]
+    lines, _ = doctor.checked(["agentweft", "doctor", "--flows",
+                               str(tmp_path)])
+    return ["  " + l.level.ljust(5) + l.what + "  " + l.detail
+            for l in lines if l.what == "gates"]
 
 
 def test_the_gates_python_that_can_start_pytest_is_said_ok(

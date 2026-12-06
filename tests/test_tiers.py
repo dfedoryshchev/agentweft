@@ -8,7 +8,7 @@ from agentweft.flow import spec
 from agentweft.orchestrate import workflow
 from agentweft.providers import base, cli_provider
 from agentweft.roles import resolver
-from agentweft.runner import cli, prompts
+from agentweft.runner import doctor, prompts
 
 TIERED = """name: tiered
 steps:
@@ -202,8 +202,20 @@ def test_a_step_tier_on_no_connector_and_no_model_is_refused(tmp_path):
                            " step runs on none")
 
 
+def doctor_lines(root):
+    """-> the provider lines `agentweft doctor` makes for the flows in
+    `root`, each as level, what and detail on one line."""
+    was = prompts.FLOW_ROOT[0]
+    prompts.FLOW_ROOT[0] = str(root)
+    try:
+        got = doctor.provider_lines(doctor.flows_in(root))
+    finally:
+        prompts.FLOW_ROOT[0] = was
+    return ["  " + l.level.ljust(5) + l.what + "  " + l.detail for l in got]
+
+
 def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monkeypatch):
-    """a tier is configuration, so `run.py provider` has to see it.
+    """a tier is configuration, so `agentweft doctor` has to see it.
 
     each tier gets its own line, read off the block the step is built from.
     """
@@ -212,13 +224,7 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
     for key in ("MODEL", "MODEL_HIGH", "MODEL_MID", "EFFORT", "EFFORT_MID",
                 "EFFORT_HIGH"):
         monkeypatch.delenv(key, raising=False)
-    was = prompts.FLOW_ROOT[0]
-    prompts.FLOW_ROOT[0] = str(tmp_path)
-    try:
-        assert cli.cmd_provider() == 0
-    finally:
-        prompts.FLOW_ROOT[0] = was
-    lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
+    lines = doctor_lines(tmp_path)
     model = base.model_said("the-only-one")
     assert lines == ["  ok   api standard  " + model
                      + ", effort provider default",
@@ -234,13 +240,7 @@ def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, ca
     monkeypatch.setenv("MODEL_MID", "a-small-one")
     for key in ("EFFORT", "EFFORT_MID"):
         monkeypatch.delenv(key, raising=False)
-    was = prompts.FLOW_ROOT[0]
-    prompts.FLOW_ROOT[0] = str(tmp_path)
-    try:
-        cli.cmd_provider()
-    finally:
-        prompts.FLOW_ROOT[0] = was
-    lines = [l for l in capsys.readouterr().out.split("\n") if l.strip()]
+    lines = doctor_lines(tmp_path)
     tiered = [l for l in lines if l.startswith("  FAIL tiered  ")]
     assert len(tiered) == 2
     for line, tier in zip(tiered, ("standard", "strong")):

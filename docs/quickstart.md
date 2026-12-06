@@ -93,11 +93,13 @@ print the flows and what one promises. every command reads `--flows`, and
 
 ## 3. a real task
 
-    agentweft provider
+    agentweft doctor
 
-says whether each configured provider is usable, without spending anything:
-the model a step asks for and whether the price table lists it, and whether
-the `python` the coding flows' gates call can start pytest.
+checks the setup without spending anything (init ends by running it): the
+flows it finds on its own, whether each configured provider is usable, the
+model a step asks for and whether the price table lists it, the Claude Code
+a session drives runs from, and whether the `python` the coding flows' gates
+call can start pytest. `--json` prints the same for a program.
 
 the coding flows' gates run `python -m pytest` in the project, with the
 `python` first on the operator's `PATH`, which is the `.venv` one while it is

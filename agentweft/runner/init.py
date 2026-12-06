@@ -212,7 +212,8 @@ operator's connectors file does not name one yet. that file is connectors.yml
 in the operator's agentweft folder (AGENTWEFT_HOME, else the user config
 folder). every other setting keeps its default; init writes each, commented
 out, into settings.env in the same folder and prints it with where to change
-it. nothing is written into this folder. then it prints the quick start.
+it. nothing is written into this folder. then it checks the setup as
+`agentweft doctor` does and prints the quick start.
 
 --yes     take the first answer and ask nothing
 --force   write settings.env again, keeping every line set in it"""
@@ -262,6 +263,14 @@ def cmd_init():
     print(said)
     path, wrote = settings_file("--force" in given)
     print(wrote)
-    for line in summary(path) + quick_start():
+    for line in summary(path):
+        print(line)
+    from . import doctor
+
+    print()
+    print("the setup, as agentweft doctor checks it:")
+    for line in doctor.checked(sys.argv)[0]:
+        print(line.text())
+    for line in quick_start():
         print(line)
     return 0

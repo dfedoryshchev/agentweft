@@ -1326,11 +1326,16 @@ a step naming a provider always wins over the flow naming one.
 
 ## checking
 
-    python run.py provider
+    agentweft doctor
 
 says whether each configured provider is usable right now, without spending
-anything. a tier gets its own line, because a step asking for `strong` on a
-connector that does not map it is a working provider block and a broken step.
+anything (`check` is the same command; `provider`, its old name, is refused
+with this one named). it finds the flows itself: the folder `--flows` names,
+else the flows beside the install, then a `flows` folder where it starts. a
+tier gets its own line, because a step asking for `strong` on a connector
+that does not map it is a working provider block and a broken step. each
+check is a short line with its detail wrapped under it; `--json` prints the
+same for a program, and the exit is 1 when any check fails.
 
 for `claude` the line says the version, whether it is logged in and how
 (`claude auth status --json`, started in the place with the step's
@@ -1346,7 +1351,7 @@ the `http` provider's line says its model and the price table's word the
 same way.
 
 the claude line also carries the route preflight (`providers/preflight.py`):
-`python run.py provider` prints its checks; a run does not make them at its
+`agentweft doctor` prints its checks; a run does not make them at its
 start, so nothing refuses a run on them. through a shim, every
 argument the connector's call carries as `provider` builds it (no step's
 grant or brief); one route for a step that acts and a step that only looks,

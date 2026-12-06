@@ -42,7 +42,7 @@ the gates of those two flows run `python -m pytest` in your project, with the
 `python` first on your `PATH`: with the environment above active, that is the
 `.venv` one, which has no pytest until you add it. so `pip install pytest`
 there, and whatever your project's tests import, or the first gate is red on a
-run you paid for. `python run.py provider` says whether that `python` can
+run you paid for. `agentweft doctor` says whether that `python` can
 start pytest, and which model a step asks for and whether the price table
 lists it.
 

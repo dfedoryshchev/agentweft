@@ -104,7 +104,7 @@ def connector(group):
 
 
 def extra(p, method=UNREAD):
-    """-> the lines the provider's own check (`python run.py provider`) adds
+    """-> the lines the provider's own check (`agentweft doctor`) adds
     to its version and login: the arguments through a shim, the route for
     both step kinds, a lapsed sign-on, the tier ids and their prices, and the
     settings file's route names. the login method is in its own line there,

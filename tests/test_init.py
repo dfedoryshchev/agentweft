@@ -1,6 +1,7 @@
 """`agentweft init`, the settings it writes, and the quick start it prints."""
 import builtins
 import hashlib
+import json
 import os
 import re
 import shlex
@@ -118,7 +119,7 @@ def test_the_closing_summary_names_every_setting_and_where_to_change_it(
         if key != "provider":
             assert settings.env_name(key) in out, key
     assert "python run.py" not in out
-    paths = (str(settings.operator_home()), quoted_repo())
+    paths = (str(settings.operator_home()), quoted_repo(), str(REPO))
     assert max(len(l) for l in out.splitlines()
                if not any(p in l for p in paths)) <= 80
 
@@ -389,9 +390,9 @@ def test_list_with_no_flows_folder_says_where_it_looked(place, monkeypatch,
     assert "--flows" in out
 
 
-def test_provider_with_no_flows_folder_says_so(place, monkeypatch, capsys):
-    assert agentweft(monkeypatch, "provider", "--flows", "flows") == 1
-    assert "no flows in flows" in capsys.readouterr().out
+def test_doctor_with_no_flows_folder_says_so(place, monkeypatch, capsys):
+    assert agentweft(monkeypatch, "doctor", "--flows", "flows") == 1
+    assert "none found in flows" in capsys.readouterr().out
 
 
 # no args, --flows, step --workdir
@@ -723,14 +724,16 @@ def test_project_yml_env_is_a_list_of_names(env, said):
     assert said in project.check({"project": {"name": "p"}, "env": env})
 
 
-def test_the_provider_check_refuses_a_place_env_before_any_process(
+def test_the_doctor_check_refuses_a_place_env_before_any_process(
         place, monkeypatch, fake_cli, capsys):
     (place / ".env").write_text("PATH=bin\n", encoding="utf-8")
     cli_ = fake_cli(answer("ok\n"))
-    assert agentweft(monkeypatch, "provider", "--flows",
+    assert agentweft(monkeypatch, "doctor", "--json", "--flows",
                      str(REPO / "examples")) == 1
     assert cli_.asides == [] and cli_.calls == []
-    assert refused(place, "PATH", STEERS) in capsys.readouterr().out
+    said = json.loads(capsys.readouterr().out)["checks"]
+    assert said == [{"level": "FAIL", "what": "settings",
+                     "detail": refused(place, "PATH", STEERS)}]
     assert os.environ.get("PATH") != "bin"
 
 

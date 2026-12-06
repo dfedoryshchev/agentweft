@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.guardrails import redact
 from agentweft.providers import cli_provider, connectors, launcher
-from agentweft.runner import handoff, settings, state
+from agentweft.runner import doctor, handoff, settings, state
 
 
 GOLDEN = Path(__file__).resolve().parent / "golden"
@@ -88,6 +88,10 @@ def refuse(what):
     return refused
 
 
+def no_claude(*args, **kw):
+    raise ValueError("no Claude Code is looked for in a test")
+
+
 def version_only(what):
     """-> a stand-in for the cli provider's subprocess.run that answers the
     `--version` every step in a place asks before it starts with the fake
@@ -128,6 +132,8 @@ def no_real_provider():
         # nor the machine's PATH: every bare command is found in a folder no
         # test makes (`test_launcher.py` searches a PATH of its own)
         mp.setattr(launcher, "search", found)
+        # nor the machine's own Claude Code, which `doctor` asks its version
+        mp.setattr(doctor, "claude_cmd", no_claude)
         yield
 
 

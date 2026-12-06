@@ -9,7 +9,8 @@ from agentweft.runner import cli, prompts
 
 REPO = Path(__file__).resolve().parent.parent
 VERBS = ("status", "events", "questions", "answer", "cancel", "resume",
-         "report", "capabilities", "doctor", "mcp", "acp", "chat", "window")
+         "report", "capabilities", "doctor", "check", "provider", "mcp", "acp",
+         "chat", "window")
 
 
 @pytest.fixture

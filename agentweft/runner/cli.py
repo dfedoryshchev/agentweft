@@ -149,7 +149,9 @@ def cmd_help():
                                   --resolved, who serves each call and what
                                   it asks, at $0
   python run.py spend            what the last runs cost
-  python run.py provider         is each configured provider usable
+  python run.py doctor [--json]   is this machine set up to run a flow: the
+                                  flows it finds, each provider, Claude
+                                  Code, the gates' python ("check" too)
   python run.py step <flow> <role-or-step> [--workdir <dir>]
                        [--connector <name>] [--connector-for <role>=<name>,...]
                        [--tier-for <role>=<tier>,...]
@@ -387,104 +389,16 @@ def cmd_vocab():
     return 0
 
 
+def cmd_doctor():
+    from .doctor import cmd_doctor as doctor
+
+    return doctor()
+
+
 def cmd_provider():
-    """is everything configured actually usable, without spending anything.
-
-    each call of each flow is checked on the route a run of it would take
-    (`selection.routes`, the flow's own tiers included), once per distinct
-    provider: a tier a connector maps to another model is another answer to
-    "is this usable", so it gets its own line.
-    """
-    from agentweft.providers import route as routing
-
-    from . import selection
-    from .config import config
-    from .engine import load_env
-
-    try:
-        load_env()
-    except ValueError as e:
-        print(str(e))
-        return 1
-    if not flows():
-        print(missing())
-        return 1
-    seen = {}
-    for name in flows():
-        try:
-            spec = config(name)
-        except Exception:
-            continue
-        routes, bad = selection.routes(spec)
-        if not routes:
-            print("  FAIL " + name + "  " + "; ".join(bad))
-            continue
-        for r in routes.values():
-            tier = r.tier or ""
-            try:
-                p = routing.construct(r)
-            except ValueError as e:
-                print("  FAIL " + name + "  " + str(e))
-                continue
-            key = p.name + " " + str(p.connector) + " " + str(p.auth) + " " \
-                + str(p.key_file) + " " + str(sorted(p.opts.items()))
-            if key in seen:
-                continue
-            seen[key] = True
-            ok, detail = p.check()
-            print(("  ok   " if ok else "  FAIL ")
-                  + (p.connector + " (" + p.name + ", " + p.auth + ")"
-                     if p.connector else p.name)
-                  + (" " + tier if tier else "") + "  " + detail)
-    for python in gate_pythons():
-        ok, detail = pytest_said(python)
-        print(("  ok   " if ok else "  FAIL ") + "gates  " + python
-              + " -m pytest: " + detail)
-    return 0
-
-
-def gate_pythons():
-    """-> each interpreter a gate of the flows here starts pytest through
-    (`python -m pytest ...`), in the order first met."""
-    out = []
-    for name in flows():
-        try:
-            spec = config(name)
-        except Exception:
-            continue
-        for s in spec.steps:
-            for g in s.get("gates") or ():
-                argv = g.get("command") if isinstance(g, dict) else None
-                if isinstance(argv, list) and len(argv) > 2 \
-                        and argv[1:3] == ["-m", "pytest"] \
-                        and argv[0] not in out:
-                    out.append(argv[0])
-    return out
-
-
-def pytest_said(python):
-    """-> (ok, what to say) of whether `python`, as the gates find it on
-    PATH, can start pytest, from `<python> -m pytest --version`: a local
-    process, no model and no spend."""
-    import shutil
-    import subprocess
-
-    exe = shutil.which(python)
-    if exe is None:
-        return False, python + " is not on PATH"
-    try:
-        r = subprocess.run([exe, "-m", "pytest", "--version"],
-                           capture_output=True, encoding="utf-8",
-                           errors="replace", timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        return False, "could not start " + exe + ": " + str(e)
-    said = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if l.strip()]
-    if r.returncode != 0:
-        return False, (exe + " cannot start pytest, so every gate that runs"
-                       " the tests is red: pip install pytest into it ("
-                       + (said[-1].strip() if said else "exit "
-                          + str(r.returncode)) + ")")
-    return True, (said[0].strip() if said else "pytest") + " (" + exe + ")"
+    print("provider is now doctor, which checks the setup and finds the flows"
+          " itself: agentweft doctor")
+    return 1
 
 
 def cmd_spend():
@@ -582,10 +496,12 @@ def cmd_init():
 
 COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "help": cmd_help, "spend": cmd_spend,
-            "step": cmd_step, "provider": cmd_provider, "workflow": cmd_workflow,
+            "step": cmd_step, "provider": cmd_provider, "doctor": cmd_doctor,
+            "check": cmd_doctor, "workflow": cmd_workflow,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
             "worktree": cmd_worktree, "--help": cmd_help,
             "-h": cmd_help}
 COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
-            "report", "capabilities", "doctor", "mcp", "acp", "chat", "window")
+            "report", "capabilities", "doctor", "check", "provider", "mcp",
+            "acp", "chat", "window")

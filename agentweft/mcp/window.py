@@ -20,69 +20,25 @@ import datetime
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from agentweft.runner import state
+from agentweft.runner.doctor import FLOOR, VERSION, claude_cmd, version_of
+
+from .hooked import dialog_hooked
 
 ENV = "AGENTWEFT_WINDOW"
 WINDOWS = ".windows"
 AGENT = "agentweft:lead"
 MODEL = "haiku"
-# MCP tasks need 2.1.304, answering a task's dialog later 2.1.324, tasks
-# where feature flags are not fetched 2.1.317
-FLOOR = (2, 1, 324)
 PLUGIN = Path(__file__).resolve().parents[1] / "integrations" / "claude-code"
 WINDOW_ID = re.compile(r"w-[0-9]{8}-[0-9]{6}(-[0-9]+)?")
-VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 def folder(wid):
     return Path(state.RUNS) / WINDOWS / wid
-
-
-def claude_cmd(environ=None, platform=None, which=shutil.which):
-    """-> the Claude Code program to start, as a list. on Windows a `.bat`
-    or `.cmd` is refused: cmd.exe parses the arguments again, and an empty
-    `--tools ""` or a path with a space would arrive changed."""
-    environ = os.environ if environ is None else environ
-    platform = platform or sys.platform
-    named = (environ.get("AGENTWEFT_CLAUDE") or "").strip()
-    if platform == "win32":
-        found = named or which("claude.exe")
-        if not found:
-            home = environ.get("USERPROFILE") or ""
-            local = Path(home) / ".local" / "bin" / "claude.exe"
-            found = str(local) if home and local.is_file() else None
-        if not found:
-            raise ValueError("claude.exe was not found on PATH; set"
-                             " AGENTWEFT_CLAUDE to its full path")
-        if Path(found).suffix.lower() in (".bat", ".cmd"):
-            raise ValueError(found + " is a .bat or .cmd wrapper, which"
-                             " parses the arguments again; set"
-                             " AGENTWEFT_CLAUDE to claude.exe itself")
-        return [found]
-    found = named or which("claude")
-    if not found:
-        raise ValueError("claude was not found on PATH; set AGENTWEFT_CLAUDE"
-                         " to its full path")
-    return [found]
-
-
-def version_of(cmd):
-    """-> the version Claude Code reports, as text, None when it cannot be
-    read."""
-    from agentweft.runner import tree
-
-    try:
-        r = tree.run(list(cmd) + ["--version"], timeout=60)
-    except OSError:
-        return None
-    m = VERSION.search(r.stdout or "")
-    return m.group(0) if m and r.returncode == 0 and not r.timed_out \
-        else None
 
 
 def floor_refused(version):
@@ -97,37 +53,6 @@ def floor_refused(version):
                 " dialogs come later. update Claude Code, or use agentweft"
                 " from a terminal")
     return ""
-
-
-def dialog_hooked(data=None):
-    """-> whether an Elicitation hook could answer a run's dialog with no
-    person: one in the operator's user settings (the user source stays on
-    in the window, so it would run there), or any plugin those settings
-    enable, whose hooks the window does not read, so each counts as one
-    (agentweft's own plugin excepted: it has none). a matcher that is not a
-    pattern counts as one. a file that cannot be read holds no hook Claude
-    Code would run either. hooks of managed settings are not seen."""
-    if data is None:
-        from agentweft.providers import cli_provider
-
-        data = cli_provider.user_settings()
-    plugins = data.get("enabledPlugins") if isinstance(data, dict) else None
-    for name, on in (plugins.items() if isinstance(plugins, dict) else ()):
-        if on is not False and not str(name).startswith("agentweft@"):
-            return True
-    hooks = data.get("hooks") if isinstance(data, dict) else None
-    groups = (hooks if isinstance(hooks, dict) else {}).get(
-        "Elicitation") or []
-    for group in groups if isinstance(groups, list) else [groups]:
-        matcher = group.get("matcher") if isinstance(group, dict) else None
-        if not matcher or matcher == "*":
-            return True
-        try:
-            if re.search(matcher, "agentweft"):
-                return True
-        except (re.error, TypeError):
-            return True
-    return False
 
 
 def python():

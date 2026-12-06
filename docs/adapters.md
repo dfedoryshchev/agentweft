@@ -22,7 +22,7 @@ a class that subclasses `agentweft.providers.base.Provider` and says:
 | `binary` | for a process adapter, the program a credential may be handed to |
 | `ask(prompt, timeout)` | one call, a `Reply`: the text, or none with the reason; `usage`, `cost` and `model` None when the wire did not say |
 | `served(reply, records)` | the (asked, answered) pairs of the call, judged by `providers/served.py` |
-| `check()` | `(ok, detail)` at no cost, what `python run.py provider` prints |
+| `check()` | `(ok, detail)` at no cost, what `agentweft doctor` prints |
 
 a process adapter makes every start of its program through its transport
 when one is set (`self.transport(argv, stdin, env) -> (exit, stdout,

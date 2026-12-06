@@ -198,7 +198,7 @@ CLI_DEFAULT = ("model the cli's default, which the cli names only once a"
 
 
 def model_said(model, default=CLI_DEFAULT):
-    """-> what `python run.py provider` says about the model a step asks
+    """-> what `agentweft doctor` says about the model a step asks
     for: its name and whether the price table in force lists it, so a run on
     a model the table lacks is known before it is paid for."""
     if not model:
@@ -225,7 +225,7 @@ def model_said(model, default=CLI_DEFAULT):
 
 
 def effort_said(p, default="provider default"):
-    """-> what `python run.py provider` says about p's effort."""
+    """-> what `agentweft doctor` says about p's effort."""
     return "effort " + (p.asks_effort() or default)
 
 

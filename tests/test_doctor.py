@@ -1,0 +1,151 @@
+"""`agentweft doctor` (and `check`): the setup check that finds the flows
+itself, says each thing in short lines, and replaces `provider`."""
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.mcp import hooked
+from agentweft.providers import cli_provider
+from agentweft.runner import cli, doctor, prompts, settings
+
+REPO = Path(__file__).resolve().parent.parent
+# taken before the session's stand-in replaces it
+CLAUDE_CMD = doctor.claude_cmd
+
+
+@pytest.fixture
+def bare(tmp_path, monkeypatch):
+    """a folder of the operator's own with no flows in it, the way a project
+    is, and the flow root as a fresh process has it."""
+    monkeypatch.setattr(os, "environ", {k: v for k, v in os.environ.items()
+                                        if not k.startswith("AGENTWEFT_")})
+    # one list shared by reference (cli holds it too), so put back by hand
+    was = prompts.FLOW_ROOT[0]
+    prompts.FLOW_ROOT[0] = "flows"
+    work = tmp_path / "project"
+    work.mkdir()
+    monkeypatch.chdir(work)
+    yield work
+    prompts.FLOW_ROOT[0] = was
+
+
+def agentweft(monkeypatch, *args):
+    monkeypatch.setattr(sys, "argv", ["agentweft"] + list(args))
+    return cli.entrypoint()
+
+
+def test_doctor_from_a_project_folder_finds_the_shipped_flows(
+        bare, monkeypatch, capsys):
+    agentweft(monkeypatch, "doctor")
+    out = capsys.readouterr().out
+    assert "no flows in flows" not in out
+    assert "fix-with-test" in out and str(doctor.shipped()) in out
+
+
+def test_provider_is_refused_and_names_doctor(bare, monkeypatch, capsys):
+    assert agentweft(monkeypatch, "provider") == 1
+    assert "agentweft doctor" in capsys.readouterr().out
+
+
+def test_check_is_doctor(bare, monkeypatch, capsys):
+    agentweft(monkeypatch, "check", "--json")
+    assert json.loads(capsys.readouterr().out)["flows"]
+
+
+def test_a_long_check_detail_is_printed_in_short_lines(bare, monkeypatch,
+                                                       capsys):
+    wall = ", ".join(["claude 2.1.337", "logged in (claude.ai)"] +
+                     ["a preflight line that goes on for a while"] * 24)
+    monkeypatch.setattr(cli_provider.CliProvider, "check",
+                        lambda self: (True, wall))
+    agentweft(monkeypatch, "doctor")
+    out = capsys.readouterr().out
+    assert len(wall) > 900
+    assert max(len(l) for l in out.splitlines()) <= doctor.WIDTH + 200
+    words = [l for l in out.splitlines() if "preflight line" in l]
+    assert len(words) > 5 and max(len(l) for l in words) <= doctor.WIDTH
+
+
+def test_doctor_json_says_each_check_for_a_program(bare, monkeypatch, capsys):
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)
+    assert set(got) == {"ok", "flows", "checks"}
+    whats = [c["what"] for c in got["checks"]]
+    assert "connectors" in whats and "claude code" in whats
+    assert "dialogs" in whats and "flows" in whats
+    assert all(c["level"] in ("ok", "warn", "FAIL") for c in got["checks"])
+
+
+def test_doctor_with_flows_named_checks_only_those(bare, monkeypatch, capsys):
+    agentweft(monkeypatch, "doctor", "--json", "--flows",
+              str(REPO / "examples"))
+    got = json.loads(capsys.readouterr().out)
+    assert list(got["flows"]) == [str(REPO / "examples")]
+    assert "minimal" in got["flows"][str(REPO / "examples")]
+
+
+def test_a_flows_folder_that_holds_none_fails(bare, monkeypatch, capsys):
+    (bare / "empty").mkdir()
+    assert agentweft(monkeypatch, "doctor", "--flows", "empty") == 1
+    assert "none found in empty" in capsys.readouterr().out
+
+
+def test_a_place_env_doctor_refuses_is_said_and_fails(bare, monkeypatch,
+                                                      capsys):
+    (bare / ".env").write_text("PATH=bin\n", encoding="utf-8")
+    assert agentweft(monkeypatch, "doctor") == 1
+    out = capsys.readouterr().out
+    assert out.startswith("FAIL settings")
+    assert os.environ.get("PATH") != "bin"
+
+
+@pytest.mark.parametrize("version, level", [("2.1.300", "warn"),
+                                            ("2.1.324", "ok"),
+                                            ("2.1.337", "ok"),
+                                            (None, "warn")])
+def test_the_claude_code_floor_for_mcp_tasks(monkeypatch, version, level):
+    monkeypatch.setattr(doctor, "claude_cmd", lambda: ["claude"])
+    monkeypatch.setattr(doctor, "version_of", lambda cmd: version)
+    line = doctor.front_door()
+    assert line.level == level and line.what == "claude code"
+    assert "2.1.324" in line.detail
+
+
+def test_no_claude_code_is_a_warning_not_a_failure():
+    line = doctor.front_door()
+    assert line.level == "warn"
+
+
+def test_the_claude_program_is_found_and_a_bat_is_refused(tmp_path):
+    exe = tmp_path / "claude.exe"
+    exe.write_bytes(b"")
+    assert CLAUDE_CMD(environ={"AGENTWEFT_CLAUDE": str(exe)},
+                      platform="win32") == [str(exe)]
+    bat = tmp_path / "claude.bat"
+    bat.write_bytes(b"")
+    with pytest.raises(ValueError) as e:
+        CLAUDE_CMD(environ={"AGENTWEFT_CLAUDE": str(bat)}, platform="win32")
+    assert "parses the arguments again" in str(e.value)
+    with pytest.raises(ValueError):
+        CLAUDE_CMD(environ={"USERPROFILE": str(tmp_path / "x")},
+                   platform="win32", which=lambda name: None)
+
+
+def test_an_elicitation_hook_in_the_user_settings_is_a_warning(monkeypatch):
+    monkeypatch.setattr(hooked, "dialog_hooked", lambda data=None: True)
+    line = doctor.dialogs()
+    assert line.level == "warn"
+    assert "operator:dialog-hooked" in line.detail
+    assert "managed settings are not read" in line.detail
+
+
+def test_init_ends_by_checking_the_setup(bare, monkeypatch, capsys):
+    monkeypatch.setattr(settings, "OPERATOR_HOME", [bare.parent / "op"])
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    out = capsys.readouterr().out
+    assert "the setup, as agentweft doctor checks it:" in out
+    assert "claude code" in out

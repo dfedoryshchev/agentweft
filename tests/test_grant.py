@@ -11,7 +11,7 @@ from agentweft import providers, runner
 from agentweft.flow import spec
 from agentweft.providers import cli_provider, launcher
 from agentweft.roles import resolver
-from agentweft.runner import cli, engine, prompts, trace
+from agentweft.runner import doctor, engine, prompts, trace
 
 from conftest import found
 from test_trace import a_flow, answer, folders, lines
@@ -456,6 +456,8 @@ def test_the_check_of_another_command_spawns_nothing(fake_cli, monkeypatch):
     assert ok and cli_.asides == [] and cli_.calls == []
 
 
-def test_the_provider_command_still_runs(capsys, monkeypatch):
+def test_the_doctor_command_still_runs(capsys, monkeypatch):
     monkeypatch.setattr(launcher, "search", lambda c: None)
-    assert cli.cmd_provider() == 0
+    monkeypatch.setattr(sys, "argv", ["agentweft", "doctor"])
+    assert doctor.cmd_doctor() in (0, 1)
+    assert "flows" in capsys.readouterr().out
