@@ -1,0 +1,24 @@
+shell: {"FORCE_COLOR": null, "NO_COLOR": null, "PYTEST_ADDOPTS": null, "PY_COLORS": null, "code page": "cp1252"}
+F.                                                                       [100%]
+================================== FAILURES ===================================
+________________________ test_total_empty_list_is_zero ________________________
+
+    def test_total_empty_list_is_zero():
+>       assert total([]) == 0
+               ^^^^^^^^^
+
+test_calc.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+xs = []
+
+    def total(xs):
+>       result = xs[0]
+                 ^^^^^
+E       IndexError: list index out of range
+
+calc.py:2: IndexError
+=========================== short test summary info ===========================
+FAILED test_calc.py::test_total_empty_list_is_zero - IndexError: list index o...
+1 failed, 1 passed in 0.40s
+

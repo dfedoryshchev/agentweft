@@ -1,0 +1,20 @@
+{
+ "hashed": true,
+ "ingit": true,
+ "loose": {
+  ".env": "IyB3cml0dGVuIGJ5IGFnZW50d2VmdCBpbml0LiBgYWdlbnR3ZWZ0IGluaXQgLS1mb3JjZWAgYXNrcyBhZ2Fpbg0KQUdFTlRXRUZUX1BFUk1JU1NJT05fTU9ERT1kb250QXNrDQpBR0VOVFdFRlRfQ09fQVVUSE9SPWZhbHNlDQpBR0VOVFdFRlRfTUFYX0NBTExTPTI1DQpBR0VOVFdFRlRfTUFYX1RPS0VOUz0wDQpBR0VOVFdFRlRfVEVTVFNfRTJFPWZhbHNlDQo="
+ },
+ "own": null,
+ "place": "@PLACE.j@",
+ "product": {
+  ".env": "3b3e80f7b3b7ded7f3a743d54352ce173b9ccdc0178839907351380c02bccb24",
+  "calc.py": "75530af140ca437476eae2c6f57da60dbdb6e9a5db16332fe9c4401e6339d7c0"
+ },
+ "root": "@PLACE.j@",
+ "specs": {},
+ "start": "342d01d4e3dbb75ef2fb62c10924801a123121f0",
+ "tests": {
+  "test_calc.py": "94f66592874b24937178e86e8fe91daa441313df202a0ae32c346da1d0dde706"
+ },
+ "why": ""
+}

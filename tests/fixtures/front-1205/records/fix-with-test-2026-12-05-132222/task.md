@@ -1,0 +1,1 @@
+calc.total crashes on an empty list; make it return 0 and prove it with a test

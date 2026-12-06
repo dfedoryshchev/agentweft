@@ -1,0 +1,87 @@
+{
+ "disableAllHooks": false,
+ "hooks": {
+  "SessionStart": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "@VENV.p@/Scripts/python.exe",
+      "args": [
+       "-m",
+       "agentweft",
+       "window",
+       "hello",
+       "--window",
+       "w-20261205-125623"
+      ],
+      "timeout": 10
+     }
+    ]
+   }
+  ],
+  "UserPromptSubmit": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "@VENV.p@/Scripts/python.exe",
+      "args": [
+       "-m",
+       "agentweft",
+       "window",
+       "heard",
+       "--window",
+       "w-20261205-125623"
+      ],
+      "timeout": 10
+     }
+    ]
+   }
+  ],
+  "MessageDisplay": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "@VENV.p@/Scripts/python.exe",
+      "args": [
+       "-m",
+       "agentweft",
+       "window",
+       "shown",
+       "--window",
+       "w-20261205-125623"
+      ],
+      "timeout": 5
+     }
+    ]
+   }
+  ],
+  "PreToolUse": [
+   {
+    "hooks": [
+     {
+      "type": "command",
+      "command": "@VENV.p@/Scripts/python.exe",
+      "args": [
+       "-m",
+       "agentweft",
+       "window",
+       "starting",
+       "--window",
+       "w-20261205-125623"
+      ],
+      "timeout": 10
+     }
+    ],
+    "matcher": "mcp__agentweft__run_start"
+   }
+  ]
+ },
+ "statusLine": {
+  "type": "command",
+  "command": "@VENV.p@/Scripts/python.exe -m agentweft window status --window w-20261205-125623",
+  "refreshInterval": 5
+ }
+}

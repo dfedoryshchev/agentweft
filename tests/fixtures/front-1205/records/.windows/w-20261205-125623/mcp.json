@@ -1,0 +1,16 @@
+{
+ "mcpServers": {
+  "agentweft": {
+   "type": "stdio",
+   "command": "@VENV.p@/Scripts/python.exe",
+   "args": [
+    "-m",
+    "agentweft",
+    "mcp"
+   ],
+   "env": {
+    "AGENTWEFT_WINDOW": "w-20261205-125623"
+   }
+  }
+ }
+}

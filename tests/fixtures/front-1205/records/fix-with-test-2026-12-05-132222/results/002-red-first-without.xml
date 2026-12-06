@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="3" time="0.347" timestamp="2026-12-05T13:23:08.627643+00:00" hostname="host"><testcase classname="test_calc" name="test_total_empty_list_is_zero" time="0.001"><failure message="IndexError: list index out of range">def test_total_empty_list_is_zero():
+&gt;       assert total([]) == 0
+               ^^^^^^^^^
+
+test_calc.py:7: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+xs = []
+
+    def total(xs):
+&gt;       result = xs[0]
+                 ^^^^^
+E       IndexError: list index out of range
+
+calc.py:2: IndexError</failure></testcase><testcase classname="test_calc" name="test_total_single_element_is_that_element" time="0.001" /><testcase classname="test_calc" name="test_total_non_empty_strings_concatenate" time="0.001" /></testsuite></testsuites>

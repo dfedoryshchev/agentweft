@@ -1,0 +1,31 @@
+{
+  "found": [],
+  "written": [
+    {
+      "id": "F-0001",
+      "status": "live",
+      "sha256": "fcff1b4d4b70bd53092af18941403caedbac3daf64fd158e58db68dc1975ea15"
+    },
+    {
+      "id": "F-0002",
+      "status": "live",
+      "sha256": "2146f4a2aa143a3b3cace52b9dac1a59b9a7b1c6541fdcf052c3c721cb6a0c0f"
+    },
+    {
+      "id": "F-0003",
+      "status": "live",
+      "sha256": "4bb5dc9e53c30290d05836f862eebf57f42ba8fc6a547d84dd0ca3a22087e9a4"
+    },
+    {
+      "id": "F-0004",
+      "status": "live",
+      "sha256": "b1115b22b5976c58e915945410552e68c4766e8711067423185988c7fc76fafe"
+    },
+    {
+      "id": "F-0005",
+      "status": "live",
+      "sha256": "dc35bce09c123811c4c578f0acb753ee416b501b2a4cf7d421f9ada0d3a89253"
+    }
+  ],
+  "refused": []
+}

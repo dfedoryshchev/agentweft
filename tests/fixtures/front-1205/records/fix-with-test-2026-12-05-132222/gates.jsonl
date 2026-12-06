@@ -1,0 +1,6 @@
+{"seq": 3, "step": "patcher.md", "gate": "red-test", "ok": true, "seconds": 2.578}
+{"seq": 3, "step": "patcher.md", "gate": "red-first", "ok": true, "seconds": 6.977}
+{"seq": 3, "step": "patcher.md", "gate": "command", "ok": true, "seconds": 3.103}
+{"seq": 3, "step": "patcher.md", "gate": "test-edits", "ok": true, "seconds": 0.387}
+{"seq": 3, "step": "patcher.md", "gate": "start-tests", "ok": true, "seconds": 4.478}
+{"seq": 4, "step": "acceptance.md", "gate": "acceptance", "ok": true, "seconds": 6.117019400000572}

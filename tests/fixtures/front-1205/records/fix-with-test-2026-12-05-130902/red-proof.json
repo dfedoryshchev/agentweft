@@ -1,0 +1,23 @@
+{
+ "proof": {
+  "conftests": {
+   "conftest.py": null
+  },
+  "gate": "red-test",
+  "how": "gate",
+  "ids": [
+   "test_calc.py::test_total_empty_list_is_zero"
+  ],
+  "nodes": {
+   "test_calc.py": {
+    "test_calc.py::test_total_empty_list_is_zero": "b07ab9fcf33125dffb4a91fbebda5da195f456b253f206adc02349292c3cee04"
+   }
+  },
+  "source": "written",
+  "step": "worker.md",
+  "tests": {
+   "test_calc.py": "3eb1bd0e9da98da76ad4727c80ef85c0de4155c2077c5c13b703510d492ef1ff"
+  }
+ },
+ "skip": ""
+}

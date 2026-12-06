@@ -1,0 +1,25 @@
+{
+ "argv": [
+  "@CLAUDE.j@",
+  "--agent",
+  "agentweft:lead",
+  "--plugin-dir",
+  "@PACKAGE.j@\\integrations\\claude-code",
+  "--strict-mcp-config",
+  "--mcp-config",
+  "@RUNS.j@\\.windows\\w-20261205-125623\\mcp.json",
+  "--tools",
+  "",
+  "--setting-sources",
+  "user",
+  "--settings",
+  "@RUNS.j@\\.windows\\w-20261205-125623\\settings.json",
+  "--model",
+  "haiku",
+  "--effort",
+  "low",
+  "-n",
+  "agentweft demo"
+ ],
+ "cwd": "@PLACE.j@"
+}

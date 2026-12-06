@@ -1,0 +1,228 @@
+{
+  "dropped": {
+    "fix-with-test-2026-12-05-130902/start-snapshot.json": [
+      "loose/__pycache__/calc.cpython-314.pyc",
+      "loose/__pycache__/test_calc.cpython-314-pytest-9.0.2.pyc"
+    ],
+    "fix-with-test-2026-12-05-132222/start-snapshot.json": [
+      "loose/__pycache__/calc.cpython-314.pyc",
+      "loose/__pycache__/test_calc.cpython-314-pytest-9.0.2.pyc"
+    ],
+    "why": "the bytecode carried the place's path inside its marshalled bytes, where a placeholder would break the length fields; emptied, the names kept"
+  },
+  "files": {
+    ".legs/build-feature-2026-12-05-125748.json": {
+      "@FLOWS.j@": 1,
+      "@PLACE.j@": 1,
+      "@RUNS.j@": 1
+    },
+    ".legs/build-feature-2026-12-05-125748.out": {
+      "@FLOWS.j@": 2,
+      "@FLOWS@": 2,
+      "@RUNS.j@": 2,
+      "@RUNS@": 1
+    },
+    ".legs/fix-with-test-2026-12-05-130902.json": {
+      "@FLOWS.j@": 1,
+      "@PLACE.j@": 1,
+      "@RUNS.j@": 1
+    },
+    ".legs/fix-with-test-2026-12-05-130902.out": {
+      "@FLOWS.j@": 1,
+      "@FLOWS@": 1,
+      "@RUNS.j@": 2,
+      "@RUNS@": 1
+    },
+    ".legs/fix-with-test-2026-12-05-132222.json": {
+      "@FLOWS.j@": 1,
+      "@RUNS.j@": 1
+    },
+    ".legs/fix-with-test-2026-12-05-132222.out": {
+      "@RUNS.j@": 2,
+      "@RUNS@": 3
+    },
+    ".windows/w-20261205-125623/handshake.json": {
+      "@PLACE.j@": 1,
+      "session": 1
+    },
+    ".windows/w-20261205-125623/launch.json": {
+      "@CLAUDE.j@": 1,
+      "@PACKAGE.j@": 1,
+      "@PLACE.j@": 1,
+      "@RUNS.j@": 2
+    },
+    ".windows/w-20261205-125623/mcp.json": {
+      "@VENV.p@": 1
+    },
+    ".windows/w-20261205-125623/settings.json": {
+      "@VENV.p@": 5
+    },
+    ".windows/w-20261205-125623/utterances.jsonl": {
+      "session": 7
+    },
+    ".windows/w-20261205-125623/window.json": {
+      "@PLACE.j@": 1
+    },
+    "build-feature-2026-12-05-125748/events.jsonl": {
+      "@PLACE.j@": 1
+    },
+    "build-feature-2026-12-05-125748/handoff.md": {
+      "@FLOWS@": 4
+    },
+    "build-feature-2026-12-05-125748/manifest.json": {
+      "\"host\": \"host\"": 1,
+      "\"user\": \"operator\"": 1,
+      "@PLACE.j@": 1
+    },
+    "build-feature-2026-12-05-125748/start-snapshot.json": {
+      "@PLACE.j@": 2
+    },
+    "build-feature-2026-12-05-125748/steps.jsonl": {
+      "@CLAUDE.j@": 1,
+      "@PACKAGE.p@": 1,
+      "@RUNS.p@": 1,
+      "@VENV.p@": 1,
+      "session": 1
+    },
+    "build-feature-2026-12-05-125748/workdir": {
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-130902/brief.md": {
+      "@PLACE.p@": 3,
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-130902/events.jsonl": {
+      "@PLACE.j@": 1
+    },
+    "fix-with-test-2026-12-05-130902/handoff.md": {
+      "@FLOWS@": 2,
+      "@PLACE.p@": 3,
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-130902/manifest.json": {
+      "\"host\": \"host\"": 1,
+      "\"user\": \"operator\"": 1,
+      "@PLACE.j@": 1
+    },
+    "fix-with-test-2026-12-05-130902/patcher.md": {
+      "@PLACE.p@": 3
+    },
+    "fix-with-test-2026-12-05-130902/results/003-red-first-without.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-130902/results/004-red-first-with.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-130902/results/005-start-tests-now.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-130902/start-snapshot.json": {
+      "@PLACE.j@": 2
+    },
+    "fix-with-test-2026-12-05-130902/steps.jsonl": {
+      "@CLAUDE.j@": 2,
+      "@PACKAGE.p@": 2,
+      "@PLACE.j@": 1,
+      "@PLACE.p@": 11,
+      "@RUNS.p@": 2,
+      "@VENV.p@": 2,
+      "session": 2
+    },
+    "fix-with-test-2026-12-05-130902/steps/001-worker.md": {
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-130902/steps/002-patcher.md": {
+      "@PLACE.p@": 3
+    },
+    "fix-with-test-2026-12-05-130902/tool-denials.jsonl": {
+      "@PLACE.p@": 1,
+      "session": 1
+    },
+    "fix-with-test-2026-12-05-130902/workdir": {
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-130902/worker.md": {
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-132222/brief.md": {
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-132222/handoff.md": {
+      "@PLACE.p@": 3,
+      "@PLACE@": 1
+    },
+    "fix-with-test-2026-12-05-132222/manifest.json": {
+      "\"host\": \"host\"": 1,
+      "\"user\": \"operator\"": 1,
+      "@PLACE.j@": 1
+    },
+    "fix-with-test-2026-12-05-132222/results/002-red-first-without.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-132222/results/003-red-first-with.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-132222/results/004-start-tests-now.xml": {
+      "hostname=\"host\"": 1
+    },
+    "fix-with-test-2026-12-05-132222/retro-view/steps.jsonl": {
+      "@CLAUDE.j@": 2,
+      "@PACKAGE.p@": 1,
+      "@PLACE.p@": 4,
+      "@RUNS.p@": 1,
+      "@VENV.p@": 1,
+      "session": 2
+    },
+    "fix-with-test-2026-12-05-132222/start-snapshot.json": {
+      "@PLACE.j@": 2
+    },
+    "fix-with-test-2026-12-05-132222/steps.jsonl": {
+      "@CLAUDE.j@": 3,
+      "@PACKAGE.p@": 1,
+      "@PLACE.p@": 4,
+      "@RUNS.p@": 1,
+      "@VENV.p@": 1,
+      "session": 3
+    },
+    "fix-with-test-2026-12-05-132222/workdir": {
+      "@PLACE@": 1
+    }
+  },
+  "forms": {
+    "": "the path as the platform writes it",
+    ".j": "the path escaped once as a json string",
+    ".p": "the path with forward slashes"
+  },
+  "placeholders": {
+    "@CLAUDE.j@": "the claude command the window started",
+    "@CLAUDE.p@": "the claude command the window started",
+    "@CLAUDE@": "the claude command the window started",
+    "@FLOWS.j@": "the shipped flows folder",
+    "@FLOWS.p@": "the shipped flows folder",
+    "@FLOWS@": "the shipped flows folder",
+    "@PACKAGE.j@": "the installed agentweft package folder",
+    "@PACKAGE.p@": "the installed agentweft package folder",
+    "@PACKAGE@": "the installed agentweft package folder",
+    "@PLACE.j@": "the place the runs worked in",
+    "@PLACE.p@": "the place the runs worked in",
+    "@PLACE@": "the place the runs worked in",
+    "@REPO.j@": "the agentweft clone",
+    "@REPO.p@": "the agentweft clone",
+    "@REPO@": "the agentweft clone",
+    "@RUNS.j@": "the runs root",
+    "@RUNS.p@": "the runs root",
+    "@RUNS@": "the runs root",
+    "@VENV.j@": "the place's virtual env",
+    "@VENV.p@": "the place's virtual env",
+    "@VENV@": "the place's virtual env"
+  },
+  "sessions": [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000004",
+    "00000000-0000-4000-8000-000000000005",
+    "00000000-0000-4000-8000-000000000006",
+    "00000000-0000-4000-8000-000000000007"
+  ]
+}

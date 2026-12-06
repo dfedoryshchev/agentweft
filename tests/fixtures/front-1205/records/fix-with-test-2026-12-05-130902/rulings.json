@@ -1,0 +1,13 @@
+{
+  "found": [],
+  "written": [],
+  "state": {
+    "written_red": {
+      "test_calc.py::test_total_empty_list_is_zero": {
+        "file": "test_calc.py",
+        "step": "worker.md",
+        "bytes": "ZnJvbSBjYWxjIGltcG9ydCB0b3RhbAoKZGVmIHRlc3RfdG90YWwoKToKICAgIGFzc2VydCB0b3RhbChbMSwgMiwgM10pID09IDYKCmRlZiB0ZXN0X3RvdGFsX2VtcHR5X2xpc3RfaXNfemVybygpOgogICAgYXNzZXJ0IHRvdGFsKFtdKSA9PSAwCg=="
+      }
+    }
+  }
+}

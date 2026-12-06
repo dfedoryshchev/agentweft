@@ -1,0 +1,4 @@
+shell: {"FORCE_COLOR": null, "NO_COLOR": null, "PYTEST_ADDOPTS": null, "PY_COLORS": null, "code page": "cp1252"}
+....                                                                     [100%]
+4 passed in 0.02s
+

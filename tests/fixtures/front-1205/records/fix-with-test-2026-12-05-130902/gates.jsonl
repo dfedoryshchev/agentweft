@@ -1,0 +1,8 @@
+{"seq": 1, "step": "worker.md", "gate": "red-test", "ok": true, "seconds": 3.532}
+{"seq": 1, "step": "worker.md", "gate": "test-edits", "ok": true, "seconds": 0.284}
+{"seq": 2, "step": "patcher.md", "gate": "red-test", "ok": true, "seconds": 2.31}
+{"seq": 2, "step": "patcher.md", "gate": "red-first", "ok": true, "seconds": 5.888}
+{"seq": 2, "step": "patcher.md", "gate": "command", "ok": true, "seconds": 2.471}
+{"seq": 2, "step": "patcher.md", "gate": "test-edits", "ok": true, "seconds": 0.263}
+{"seq": 2, "step": "patcher.md", "gate": "start-tests", "ok": true, "seconds": 3.506}
+{"seq": null, "step": "patcher.md", "gate": "left-red", "ok": true, "seconds": 4.794}

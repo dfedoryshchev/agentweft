@@ -1,0 +1,1 @@
+{"time": "2026-12-05T13:10:14", "session": "00000000-0000-4000-8000-000000000004", "tool": "Bash", "command": "cd @PLACE.p@ && git stash push calc.py -q && python -m pytest -q test_calc.py 2>&1 | tail -3; git stash pop -q && git diff --stat", "refused": "git stash push calc.py -q"}

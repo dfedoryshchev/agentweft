@@ -1,0 +1,1 @@
+keep the current behaviour for non-empty lists, strings still concatenate

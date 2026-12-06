@@ -1,0 +1,20 @@
+{
+  "found": [],
+  "written": [
+    {
+      "at": "2026-12-05 13:22",
+      "decided": "ruling for patcher.md: keep the current behaviour for non-empty lists, strings still concatenate",
+      "by": "answer",
+      "sha256": "6332f749e09a3ba5704149e96c125053435aaeac8ed5925aed061e2a5b034c65"
+    }
+  ],
+  "state": {
+    "written_red": {
+      "test_calc.py::test_total_empty_list_is_zero": {
+        "file": "test_calc.py",
+        "step": "worker.md",
+        "bytes": "ZnJvbSBjYWxjIGltcG9ydCB0b3RhbAoKZGVmIHRlc3RfdG90YWwoKToKICAgIGFzc2VydCB0b3RhbChbMSwgMiwgM10pID09IDYKCmRlZiB0ZXN0X3RvdGFsX2VtcHR5X2xpc3RfaXNfemVybygpOgogICAgYXNzZXJ0IHRvdGFsKFtdKSA9PSAwCg=="
+      }
+    }
+  }
+}
