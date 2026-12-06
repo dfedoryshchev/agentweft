@@ -195,7 +195,7 @@ def test_a_run_as_a_task_polled_to_its_question_and_answered(home):
     [(qid, request)] = asked["inputRequests"].items()
     assert request["method"] == "elicitation/create"
     form = request["params"]["requestedSchema"]
-    assert form["properties"]["option"]["oneOf"][0]["const"] == "answer"
+    assert form["required"] == ["text"] and "option" not in form["properties"]
     assert "which colour?" in request["params"]["message"]
     fresh = open_()
     assert fresh.ok("tasks/get", {"taskId": run})["status"] == \

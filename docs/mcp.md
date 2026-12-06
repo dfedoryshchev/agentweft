@@ -44,10 +44,16 @@ where the `tools/call` that starts a run carries the tasks extension
 returns at once with a task whose id is the run's, and the client polls
 `tasks/get`. a run that waits for the operator is `input_required`: its
 question is in `inputRequests` under the question's id, asked as a form (the
-question's words and cited lines, one choice of its titled options with the
-recommended one first, and one text). the answer comes back through
+question's words and cited lines, or that it cites none, one choice of its
+titled options with the recommended one first, and one text; the text alone
+when the one answer is the operator's words). the form's message says that a
+decline leaves the run parked and how to answer later (a template naming
+every option, never one picked), and, where there is no "you decide", why:
+the flow names no lead, or it could not be read to tell. the answer comes back through
 `tasks/update`, is recorded `by: operator:dialog` and starts the next leg; a
-declined or dismissed form leaves the run parked. `tasks/cancel` asks the
+declined or dismissed form leaves the run parked. a `run_wait` or
+`run_cancel` given an id that is no run (a client's own task id, say) says
+so and names the runs in progress. `tasks/cancel` asks the
 run to stop the same way as `run_cancel`, waits up to 2 seconds, and
 answers every cancel it accepts with the empty result the revision asks
 for; what is true is said by `tasks/get`: `cancelled` once the run is shown

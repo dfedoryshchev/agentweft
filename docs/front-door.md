@@ -33,7 +33,7 @@ a run that waits, waits on one question object:
              {"id": "you-decide", "label": "the lead decides", "effect": "..."}],
  "recommended": "request",
  "answer": {"option": {"enum": ["override", "request", "you-decide"]}, "text": {"type": "string"}},
- "may_answer": ["operator"]}
+ "may_answer": ["operator"], "leads": true}
 ```
 
 `kind` is `needs`, `conflict`, `pause`, `signoff`, `budget` or `takeover`. an
@@ -41,6 +41,9 @@ answer given as an option and a text is composed into the very string
 `--resume <run> --answer` takes (`override: <text>`, `request: <text>`, `you
 decide`, `put them back`, or the text itself), and read by the same parser.
 `you-decide` hands the question to the run's lead; only the operator answers.
+`leads` says whether the run's flow names a lead, read from the flow as it is
+now: `false` for one that names none, `null` for one that could not be read,
+and neither offers `you-decide`.
 
 ## the events
 

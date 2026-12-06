@@ -100,8 +100,17 @@ def of_stop(stopped, run, role=None, leads=False, question=None):
     """-> the question object of a leg's stop (`manifest.json`'s `stopped`),
     None for a stop that waits on no one. `run` is the leg's id, the
     question's id; `role` the asking step's role; `leads` whether the flow
-    names a lead a "you decide" can hand the question to; `question` is
-    `Manifest.question`, None when the step was not parked for a ruling."""
+    names a lead a "you decide" can hand the question to, None when the
+    flow could not be read to tell, kept on the object as `leads`;
+    `question` is `Manifest.question`, None when the step was not parked for
+    a ruling."""
+    q = _of_stop(stopped, run, role, leads, question)
+    if q is not None:
+        q["leads"] = leads
+    return q
+
+
+def _of_stop(stopped, run, role, leads, question):
     stopped = stopped or {}
     cause = stopped.get("cause")
     step = stopped.get("step")
@@ -133,8 +142,8 @@ def of_stop(stopped, run, role=None, leads=False, question=None):
 
 def leader(record):
     """-> (the role of the step a leg stopped at, whether its flow names a
-    lead), read from the flow as it is now; (None, False) for a flow that
-    will not load, which offers no "you decide"."""
+    lead), read from the flow as it is now; (None, None) for a flow that
+    will not load, which offers no "you decide" and cannot say why."""
     try:
         from agentweft.flow.spec import lead_of, off_lead, step_id
 
@@ -145,7 +154,7 @@ def leader(record):
         step = (record.data.get("stopped") or {}).get("step")
         return roles.get(step), bool(lead_of(spec) or off_lead(spec))
     except Exception:
-        return None, False
+        return None, None
 
 
 def of_record(record):
@@ -167,6 +176,38 @@ def shaped(run, kind, role, step, text, ids, recommended, edits=False):
 
 def ids_of(q):
     return list(q["answer"]["option"]["enum"])
+
+
+def decidable(q):
+    """whether `q` is a question `of_stop` offers "you decide" on when the
+    flow names a lead, offered without it."""
+    ids = ids_of(q)
+    return YOU_DECIDE not in ids and (
+        ANSWER in ids or PUT_BACK in ids or (OVERRIDE in ids
+                                             and REQUEST in ids))
+
+
+def leadless(q):
+    """-> why `q` offers no "you decide", from its `leads` (`of_stop`): its
+    flow, loaded, names no lead (NO_LEAD), the flow could not be read
+    (UNREAD), or `q` was made before it said which (UNSAID); "" for a
+    question that offers it or is not of that shape."""
+    if not decidable(q):
+        return ""
+    if "leads" not in q:
+        return UNSAID
+    return NO_LEAD if q["leads"] is False else UNREAD if q["leads"] is None \
+        else ""
+
+
+NO_LEAD = "no_lead"
+UNREAD = "unread"
+UNSAID = "unsaid"
+
+
+def words_only(q):
+    """whether `q`'s one answer is the operator's words: nothing to pick."""
+    return ids_of(q) == [ANSWER]
 
 
 def compose(q, option, text=""):
@@ -239,12 +280,15 @@ def form(q):
 
 
 def from_form(q, content):
-    """-> (option, text) read off an elicitation's answer to `form(q)`,
+    """-> (option, text) read off an elicitation's answer to `form(q)`, or
+    to the words alone a question whose one answer is words asks for,
     checked: raises ValueError for anything `compose` or `resume_args`
     would refuse."""
     if not isinstance(content, dict):
         raise ValueError("the answer is not a form")
     option = content.get("option")
+    if option is None and words_only(q):
+        option = ANSWER
     text = content.get("text") or ""
     if not isinstance(option, str) or not isinstance(text, str):
         raise ValueError("the answer's option and text are words")

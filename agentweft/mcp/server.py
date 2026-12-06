@@ -355,11 +355,23 @@ def now_of(run):
     return found
 
 
+NO_YOU_DECIDE = {
+    question.NO_LEAD: "this flow names no lead",
+    question.UNREAD: "the run's flow could not be read to tell whether it"
+    " names a lead",
+    question.UNSAID: "the flow named no lead, or could not be read, when"
+    " the question was asked"}
+NAMED = re.compile(r"[\w./\\-]+\.\w+:\d+")
+
+
 def asking(q, source=None):
     """-> the elicitation that asks `q` of a person: its own words, the
-    cited lines, and one choice (titled options, the recommended one first)
-    and one text. `source` names a policed run: the words are then marked
-    as data."""
+    cited lines (or that it cites none), and one choice (titled options, the
+    recommended one first) and one text, or the text alone when the one
+    answer is words. it says that a decline leaves the run parked and how to
+    answer later, and, in a flow with no lead, why there is no "you
+    decide". `source` names a policed run: the words are then marked as
+    data."""
     form = question.form(q)
     choice = form["properties"]["option"]
     titled = [{"const": i, "title": t}
@@ -373,16 +385,34 @@ def asking(q, source=None):
         words = police.untrusted(words, source)
     if words and not words.endswith("\n"):
         words = words + "\n"
+    if not q.get("cites"):
+        words = words + ("no CITES line: the lines its words name were not"
+                         " checked\n" if NAMED.search(q.get("text") or "")
+                         else "cites nothing: no spec or test line was named"
+                         " for it\n")
     words = words + "asked by " + str(q.get("from")) + " at " \
         + str(q.get("step"))
+    why = question.leadless(q)
+    if why:
+        words = words + "\n" + NO_YOU_DECIDE[why] + ", so there is no \"you" \
+            " decide\": only the operator's answer carries the run on"
+    ids = choice["enum"]
+    words = words + "\nDecline or Esc leaves the run parked; answer it later" \
+        " from /tasks, or with agentweft answer " + str(q.get("id")) \
+        + " --option " + (ids[0] if len(ids) == 1 else "<one of: "
+                          + ", ".join(ids) + ">") + " --text \"...\""
+    text = {"type": "string", "title": "words"}
+    if question.words_only(q):
+        schema = {"type": "object", "required": ["text"],
+                  "properties": {"text": text}}
+    else:
+        schema = {"type": "object", "required": ["option"],
+                  "properties": {"option": {"type": "string",
+                                            "title": "answer",
+                                            "oneOf": titled},
+                                 "text": text}}
     return {"method": "elicitation/create", "params": {
-        "mode": "form", "message": words,
-        "requestedSchema": {
-            "type": "object", "required": ["option"],
-            "properties": {
-                "option": {"type": "string", "title": "answer",
-                           "oneOf": titled},
-                "text": {"type": "string", "title": "words"}}}}}
+        "mode": "form", "message": words, "requestedSchema": schema}}
 
 
 ASKED_TO_STOP = "asked to stop: not every process of the run is shown" \
@@ -528,10 +558,29 @@ def retried(args, params, legacy):
     return parked(waited(run), params, legacy)
 
 
+def no_run(run):
+    """-> the error for `run`, the id of no run: a client may hand back a
+    task id of its own, so it says the run id is the taskId run_start gave,
+    and names the runs in progress in the folders this server starts runs
+    in."""
+    try:
+        mine = roots()
+    except (OSError, ValueError):
+        mine = []
+    busy = sorted(r for p, r in door.working().items()
+                  if any(p == root or root in p.parents for root in mine))
+    return said(str(run) + " is no run here. a client's own task id is not"
+                " the run id: the run id is the taskId run_start returned. "
+                + ("in progress: " + ", ".join(busy) if busy else
+                   "no run is in progress in the folders this server starts"
+                   " runs in"))
+
+
 def run_wait(args, params, legacy):
-    found = waited(str(args.get("run") or ""))
+    run = str(args.get("run") or "")
+    found = waited(run)
     if found is None:
-        return said("no such run")
+        return no_run(run)
     return called(found, error=found["status"] == taskstate.FAILED)
 
 
@@ -553,6 +602,8 @@ def cancelled(run, by):
     within CANCEL_WAIT (run_wait or a later cancel reads it closed); an
     error carrying the pids when it still runs after its legs were ended
     from outside; the run as it ended when it already had."""
+    if door.status(run) is None:
+        return no_run(run)
     try:
         found = door.cancel(run, by=by, wait=CANCEL_WAIT)
     except door.Ended as e:
