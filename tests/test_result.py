@@ -72,6 +72,17 @@ def test_a_relayed_answer_is_on_the_result_and_a_typed_one_is_not(
     assert bool(found["decided_for_you"]) == listed
 
 
+def test_run_ended_names_handoff_json_as_the_result_does(tmp_path,
+                                                         monkeypatch, capsys):
+    run = a_replay(tmp_path, monkeypatch, capsys, "pass")
+    [ended] = [e for e in events.read(tmp_path / "runs" / run)
+               if e["type"] == events.RUN_ENDED]
+    found = result.of_run(run)
+    assert found["status"] == "completed"
+    assert ended["data"]["handoff"]["json"] == found["handoff"]["json"]
+    assert ended["data"]["handoff"]["md"] == "handoff.md"
+
+
 def test_handoff_json_holds_the_gates_with_their_commands(tmp_path,
                                                           monkeypatch,
                                                           capsys):

@@ -9,7 +9,9 @@ it stands for, and names that record:
 - `run.started`, `leg.started`, `question.asked`, `leg.ended`, `run.ended`:
   `Manifest.save` (`manifest.json`), as the leg starts, parks and ends; a
   run being cancelled ends only when `door.settle` writes `cancelled`, and
-  its `run.ended` carries the `proof` it was closed on
+  its `run.ended` carries the `proof` it was closed on. its `handoff.json`
+  is null unless that file is there as it ends: `agentweft report <run>
+  --json` writes it later
 - `step.finished`: the line of `steps.jsonl` it names, by its number and the
   sha256 of the line as written
 - `gate.result`: the line of `gates.jsonl` it names
@@ -309,7 +311,9 @@ def saved(record):
             and ended and RUN_ENDED not in seen:
         said = {"state": state, "reason": reason,
                 "outcome": data.get("outcome"), "cause": stopped.get("cause"),
-                "handoff": {"md": "handoff.md", "json": "handoff.json"},
+                "handoff": {"md": "handoff.md", "json": "handoff.json"
+                            if (Path(folder) / "handoff.json").is_file()
+                            else None},
                 "spend": data.get("spend") or {}, "record": manifest.FILE}
         if isinstance(data.get("cancelled"), dict):
             said["proof"] = data["cancelled"].get("proof")
