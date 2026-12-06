@@ -603,10 +603,28 @@ def added_since_start(run):
     tree = run.tree
     if not tree.git or not tree.start:
         return None
+    files = diffed(_git(run.workdir, "-c", "core.quotepath=false", "diff",
+                        "--unified=0", "--no-color", "--no-ext-diff",
+                        "--no-renames", tree.start, "--", "."))
+    for code, rel in _porcelain(run.workdir):
+        if code == "??":
+            try:
+                text = (tree.root / rel).read_text(encoding="utf-8",
+                                                   errors="replace")
+            except OSError:
+                continue
+            files[rel] = [list(enumerate(text.splitlines(), 1)), 0]
+    own = _own_records(run)
+    return dict((p, (a, d)) for p, (a, d) in files.items()
+                if p not in tree.dirty
+                and not any(p == o or p.startswith(o + "/") for o in own))
+
+
+def diffed(text):
+    """-> {path: [[(line number, line)] added, how many taken out]} read
+    off a `git diff --unified=0`."""
     files, path, old, number = {}, None, None, 0
-    for line in (_git(run.workdir, "-c", "core.quotepath=false", "diff",
-                      "--unified=0", "--no-color", "--no-ext-diff",
-                      "--no-renames", tree.start, "--", ".") or "").split("\n"):
+    for line in (text or "").split("\n"):
         if line.startswith("+++ "):
             # a deleted file's new side is /dev/null: its lines taken out
             # count under the path it had
@@ -624,18 +642,7 @@ def added_since_start(run):
             number += 1
         elif path is not None and line.startswith("-"):
             files[path][1] += 1
-    for code, rel in _porcelain(run.workdir):
-        if code == "??":
-            try:
-                text = (tree.root / rel).read_text(encoding="utf-8",
-                                                   errors="replace")
-            except OSError:
-                continue
-            files[rel] = [list(enumerate(text.splitlines(), 1)), 0]
-    own = _own_records(run)
-    return dict((p, (a, d)) for p, (a, d) in files.items()
-                if p not in tree.dirty
-                and not any(p == o or p.startswith(o + "/") for o in own))
+    return files
 
 
 def unwired_lines(run):

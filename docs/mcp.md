@@ -100,9 +100,11 @@ a full path to a folder stops the server at its start.
 ## the Claude Code plugin
 
 `agentweft/integrations/claude-code/` is a plugin folder: `.mcp.json` names
-`agentweft mcp`, the `agentweft` skill tells a session how to drive a run
-(start it, wait, relay the operator's answer as given, hand back the head and
-the handoff's path), `/agentweft:run <flow> <task>` starts one in the
+`agentweft mcp`, the `agentweft` skill tells a session how to supervise a run
+(size and pick the flow through `agentweft doctor --json`, `list --json` and
+`size`, show the task, start it, wait, relay the operator's answer as given,
+hand back the head and the handoff's path; `docs/workflows.md`),
+`/agentweft:run <flow> <task>` starts one in the
 session's folder, and one `PreToolUse` hook on every tool, `agentweft mcp
 guard`. while a run works in a folder it refuses any tool of the session but
 the ones that only read and agentweft's own: one used in that folder, one

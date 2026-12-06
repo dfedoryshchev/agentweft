@@ -39,7 +39,70 @@ def reserved(name):
             " have it: rename the folder. kept: " + ", ".join(RESERVED))
 
 
+def listed_root(argv):
+    """-> the folder `list --json` reads: the one --flows names, else the
+    one the MCP server reads the flows it starts from, so a session picks
+    among the flows `run_start` takes."""
+    if "--flows" in argv:
+        return Path(FLOW_ROOT[0]).resolve()
+    from agentweft.mcp import server
+
+    return server.flows_root()
+
+
+def flow_entry(name):
+    """-> what a session needs of one flow to pick it: its steps, its
+    promises, the lead it names (`automation` is false when it names none,
+    so every question goes to the operator) and whether it takes a task."""
+    from agentweft.flow.spec import lead_of, off_lead
+
+    out = {"name": name}
+    if reserved(name):
+        out["refused"] = reserved(name)
+        return out
+    try:
+        spec = config(name)
+    except Exception as e:
+        out["broken"] = str(e)[:200]
+        return out
+    out.update({
+        "steps": [s.get("role") for s in spec.steps if isinstance(s, dict)],
+        "schedule": spec.get("schedule") or None,
+        "takes_task": bool(task.places(flow_path(name), spec)),
+        "promises": {"inputs": spec.promises.inputs or "",
+                     "outputs": spec.promises.outputs or "",
+                     "invariants": list(spec.promises.invariants)},
+        "lead": spec.raw.get("lead"),
+        "automation": bool(lead_of(spec.raw) or off_lead(spec.raw))})
+    return out
+
+
+def list_json(argv):
+    import json
+
+    from agentweft.mcp import server
+
+    try:
+        root = listed_root(argv)
+        starts = server.allowed()
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}))
+        return 1
+    was = FLOW_ROOT[0]
+    FLOW_ROOT[0] = str(root)
+    try:
+        names = flows()
+        listed = [dict(flow_entry(n), startable=n in starts) for n in names]
+    finally:
+        FLOW_ROOT[0] = was
+    print(json.dumps({"root": str(root), "starts": starts, "flows": listed},
+                     ensure_ascii=False))
+    return 0 if names else 1
+
+
 def cmd_list():
+    if "--json" in sys.argv:
+        return list_json(sys.argv)
     if not flows():
         print(missing())
         return 1
@@ -144,7 +207,13 @@ def cmd_help():
                    [--on-stop keep|revert-tests] [--keep-warm]
                    [--target <branch>]
                    [--output-format text|json|stream-json]
-  agentweft list                  what flows there are
+  agentweft list [--json]         what flows there are; --json gives each
+                                  one's promises and lead, read from the
+                                  flows the MCP server starts
+  agentweft size [<path> ...] [--workdir <dir>] [--since <commit>]
+                   [--ranking <file> | --flow <flow>] [--json]
+                                  how big and how risky the change in the
+                                  place is, the named paths counted in
   agentweft show <flow> [--resolved [flags]]   what one promises; with
                                   --resolved, who serves each call and what
                                   it asks, at $0
@@ -478,7 +547,8 @@ VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
           "--skip-tests", "--continue", "--max-calls", "--max-tokens",
           "--on-stop", "--target", "--output-format", "--force-owner",
           "--answer", "--answer-file", "--since", "--option", "--text",
-          "--file", "--question", "--relayed", "--base", "--k", "--skip")
+          "--file", "--question", "--relayed", "--base", "--k", "--skip",
+          "--ranking", "--flow")
 
 
 def asks_help(argv):
@@ -524,6 +594,12 @@ def entrypoint():
     return _main()
 
 
+def cmd_size():
+    from .sizing import cmd_size as size
+
+    return size()
+
+
 def cmd_bench():
     from agentweft.bench import __main__ as bench
 
@@ -542,9 +618,9 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "check": cmd_doctor, "settings": cmd_settings,
             "workflow": cmd_workflow,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
-            "worktree": cmd_worktree, "--help": cmd_help,
+            "worktree": cmd_worktree, "size": cmd_size, "--help": cmd_help,
             "-h": cmd_help}
 COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
             "report", "capabilities", "doctor", "check", "provider", "mcp",
-            "acp", "settings")
+            "acp", "settings", "size")

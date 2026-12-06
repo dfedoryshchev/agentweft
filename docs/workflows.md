@@ -19,6 +19,21 @@ back the run's head and the handoff's path. it never answers a run's
 question and never edits the folder while a run works there. a leg runs
 apart from the session, so closing the session leaves the run going.
 
+the plugin's `agentweft` skill is thin text over three commands, so the
+session sizes and picks by calling programs, never by its own reading:
+`agentweft doctor --json` once a session (is the setup whole),
+`agentweft list --json` (the flows the server starts, each with its promises,
+whether it takes a task, and the lead it names: `automation: false` means
+every question goes to the operator), and `agentweft size <path> ...
+--workdir <place> --json` (the change in the place since a commit, the named
+paths counted in, judged small or not and high, low or unknown blast, one
+reason a line; a risk map from `--ranking <file>` or a flow's `context:`
+server with `--flow <flow>`). it says in one line which flow and why, shows
+the task it will send, starts one run per folder (a second start there is
+refused), and never answers a question, picks "you decide" or sends an
+`override:` for the operator. a test holds the skill to commands agentweft
+takes and tools and arguments the server lists.
+
 in Claude Code the plugin (`docs/mcp.md`) adds, beside the server and the
 skill:
 

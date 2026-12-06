@@ -1,0 +1,232 @@
+"""the supervisor skill is thin text over programs: every command it names is
+one `agentweft` takes and runs with --help at $0, every tool and argument it
+names is one the server lists, and the programs it leans on say what it
+claims they say: `list --json` each flow's promises and lead, `size` the
+change's size and blast, a second run in one place refused."""
+import io
+import json
+import re
+import subprocess
+import sys
+from contextlib import redirect_stdout
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.mcp import server
+from agentweft.runner import cli, door, prompts, sizing
+
+REPO = Path(__file__).resolve().parent.parent
+PLUGIN = REPO / "agentweft" / "integrations" / "claude-code"
+SKILL = PLUGIN / "skills" / "agentweft" / "SKILL.md"
+MCP_SUBS = ("guard", "ready", "hello", "starting")
+
+
+def skill():
+    return SKILL.read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+def ran(argv, monkeypatch):
+    monkeypatch.setattr(sys, "argv", list(argv))
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = cli.entrypoint()
+    return code, out.getvalue()
+
+
+def commands(text):
+    """-> every `agentweft ...` command the text names, as its words."""
+    return [m.split() for m in re.findall(r"`(agentweft [^`]+)`", text)]
+
+
+def wrong_commands(text, usage):
+    """-> each command `text` names that agentweft does not take, or names
+    with a flag its usage does not list."""
+    out = []
+    for words in commands(text):
+        verb = words[1]
+        if verb.startswith("<"):
+            continue
+        if verb not in cli.COMMANDS:
+            out.append(" ".join(words))
+        elif verb == "mcp":
+            if len(words) > 2 and words[2] not in MCP_SUBS:
+                out.append(" ".join(words))
+        elif "agentweft " + verb not in usage and "|" + verb not in usage:
+            out.append(" ".join(words))
+        else:
+            out.extend(" ".join(words) for w in words
+                       if w.startswith("--") and w not in usage)
+    return out
+
+
+def test_every_command_the_skill_names_is_one_agentweft_takes(monkeypatch):
+    usage = ran(["agentweft", "--help"], monkeypatch)[1]
+    assert commands(skill())
+    assert wrong_commands(skill(), usage) == []
+    assert wrong_commands("`agentweft sizes .` `agentweft list --jsn`"
+                          " `agentweft mcp serve`", usage) == [
+        "agentweft sizes .", "agentweft list --jsn", "agentweft mcp serve"]
+
+
+def test_every_command_the_skill_names_runs_with_help_at_no_cost(
+        monkeypatch):
+    for words in commands(skill()):
+        if words[1] == "mcp":
+            continue
+        argv = [w if not w.startswith("<") else "x" for w in words]
+        code, out = ran(argv + ["--help"], monkeypatch)
+        assert code == 0 and out.startswith("usage:"), words
+
+
+def test_every_tool_and_argument_the_skill_names_is_one_the_server_lists():
+    text = skill()
+    tools = dict((t["name"], set(t["inputSchema"]["properties"]))
+                 for t in server.tools())
+    used = set(re.findall(r"`(run_[a-z]+)", text))
+    assert used == set(tools)
+    calls = re.findall(r"`(run_[a-z]+)\(([^)]*)\)`", text)
+    assert calls
+    for name, args in calls:
+        for arg in (a.strip() for a in args.split(",") if a.strip()):
+            assert arg in tools[name], (name, arg)
+
+
+def test_the_skill_never_teaches_an_answer_or_a_pick_for_the_operator():
+    text = skill()
+    for line in text.split("\n"):
+        low = line.lower()
+        if "override:" in low or "you decide" in low:
+            assert "never" in low, line
+    assert "agentweft answer" not in text
+
+
+@pytest.fixture(autouse=True)
+def root_kept():
+    was = prompts.FLOW_ROOT[0]
+    prompts.FLOW_ROOT[0] = "flows"
+    yield
+    prompts.FLOW_ROOT[0] = was
+
+
+def listed(monkeypatch, *flags):
+    code, out = ran(["agentweft", "list", "--json"] + list(flags),
+                    monkeypatch)
+    assert code == 0, out
+    return json.loads(out)
+
+
+def test_list_json_carries_each_flows_promises_and_lead(monkeypatch):
+    got = listed(monkeypatch, "--flows", str(REPO / "flows"))
+    by = dict((f["name"], f) for f in got["flows"])
+    assert {"build-feature", "fix-with-test"} <= set(by)
+    for f in got["flows"]:
+        assert set(f["promises"]) == {"inputs", "outputs", "invariants"}, f
+        assert "lead" in f and "automation" in f and "startable" in f, f
+    assert (by["build-feature"]["lead"], by["build-feature"]["automation"]) \
+        == ("planner", True)
+    assert (by["fix-with-test"]["lead"], by["fix-with-test"]["automation"]) \
+        == ("none", False)
+    assert by["fix-with-test"]["takes_task"] is True
+    assert by["fix-with-test"]["promises"]["outputs"]
+    assert got["starts"] == server.allowed()
+
+
+def test_list_json_reads_the_flows_the_server_starts(monkeypatch, tmp_path):
+    flow = tmp_path / "flows" / "mine"
+    flow.mkdir(parents=True)
+    (flow / "flow.yaml").write_text(
+        "name: mine\nsteps:\n  - role: worker\n    prompt: worker.md\n",
+        encoding="utf-8")
+    (flow / "worker.md").write_text("you work. {TASK}\n", encoding="utf-8")
+    monkeypatch.setattr(server, "operator_mcp", lambda: {
+        "flows": ["mine"], "flows_root": str(tmp_path / "flows")})
+    got = listed(monkeypatch)
+    assert got["root"] == str((tmp_path / "flows").resolve())
+    [mine] = got["flows"]
+    assert "broken" not in mine, mine
+    assert (mine["name"], mine["startable"], mine["lead"],
+            mine["automation"]) == ("mine", True, None, False)
+
+
+def git(place, *args):
+    subprocess.run(["git", "-C", str(place), "-c", "user.name=t", "-c",
+                    "user.email=t@t", "-c", "commit.gpgsign=false"]
+                   + list(args), check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    place = tmp_path / "place"
+    place.mkdir()
+    git(place, "init", "-q")
+    (place / "calc.py").write_text("def total(xs):\n    return sum(xs)\n",
+                                   encoding="utf-8")
+    (place / "other.py").write_text("x = 1\n", encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    return place
+
+
+def sized(monkeypatch, *words, code=0):
+    got, out = ran(["agentweft", "size"] + list(words) + ["--json"],
+                   monkeypatch)
+    assert got == code, out
+    return json.loads(out)
+
+
+def test_size_reads_the_change_and_says_why(monkeypatch, repo):
+    (repo / "calc.py").write_text(
+        "def total(xs):\n    if not xs:\n        return 0\n"
+        "    return sum(xs)\n", encoding="utf-8")
+    got = sized(monkeypatch, "--workdir", str(repo))
+    assert got["read"] is True and got["files"] == 1
+    assert got["logic_lines"] == 2
+    assert got["blast"] == "unknown"
+    assert got["paths"] == [{"path": "calc.py", "kind": "code", "added": 2,
+                             "removed": 0}]
+    assert got["line"] == sizing.preflight.size_line(got)
+
+
+def test_size_counts_a_named_path_the_change_has_not_reached(
+        monkeypatch, repo):
+    got = sized(monkeypatch, "--workdir", str(repo), "other.py",
+                "pyproject.toml")
+    assert [p["path"] for p in got["paths"]] == ["other.py",
+                                                  "pyproject.toml"]
+    assert got["files"] == 2
+
+
+def test_size_reads_a_risk_map_and_a_config_key(monkeypatch, repo,
+                                                tmp_path):
+    ranking = tmp_path / "ranking.txt"
+    ranking.write_text("calc.py 0.9\nother.py 0.1\n", encoding="utf-8")
+    got = sized(monkeypatch, "--workdir", str(repo), "--ranking",
+                str(ranking), "calc.py")
+    assert got["blast"] == "high"
+    assert any("ranked 0.9" in w for w in got["why"])
+    (repo / "app.ini").write_text("[x]\nkey = 1\n", encoding="utf-8")
+    got = sized(monkeypatch, "--workdir", str(repo), "--ranking",
+                str(ranking))
+    assert got["blast"] == "high"
+    assert any("sets a key" in w for w in got["why"])
+
+
+def test_size_outside_git_is_never_small(monkeypatch, tmp_path):
+    got = sized(monkeypatch, "--workdir", str(tmp_path), code=1)
+    assert got["read"] is False and got["size"] == "not small"
+    assert "not a git work tree" in got["why"][0]
+
+
+def test_size_with_a_flag_missing_its_value_says_so(monkeypatch, repo):
+    code, out = ran(["agentweft", "size", "--workdir"], monkeypatch)
+    assert code == 1 and "--workdir needs a value" in out
+
+
+def test_one_run_per_place_a_second_start_is_refused(monkeypatch, tmp_path):
+    monkeypatch.setattr(door, "in_progress", lambda place: "r-1")
+    with pytest.raises(ValueError) as e:
+        door.start("fix-with-test", task="x", place=str(tmp_path))
+    assert "has a run in progress: r-1" in str(e.value)
+    assert "one run per place" in skill().lower()

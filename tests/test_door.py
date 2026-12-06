@@ -272,4 +272,5 @@ def door_names():
     from agentweft.runner import doorcli
 
     return list(doorcli.COMMANDS) + ["capabilities", "doctor", "check",
-                                     "provider", "mcp", "acp", "settings"]
+                                     "provider", "mcp", "acp", "settings",
+                                     "size"]

@@ -80,7 +80,7 @@ def test_the_skills_name_only_tools_the_server_lists():
     drive = read("skills", "agentweft", "SKILL.md")
     said = front(drive)
     assert said["name"] == "agentweft" and said["description"]
-    used = set(re.findall(r"`(run_[a-z]+)`", drive))
+    used = set(re.findall(r"`(run_[a-z]+)", drive))
     assert used and used <= names
     typed = read("skills", "run", "SKILL.md")
     said = front(typed)
