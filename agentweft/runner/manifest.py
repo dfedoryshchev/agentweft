@@ -401,10 +401,23 @@ def release():
             pass
 
 
-def moved(before, now):
-    """-> what is different in the place between two `tree`s, one line each."""
+def same_tree(place, one, other):
+    """whether the commits `one` and `other` of the place hold one tree."""
+    if not one or not other:
+        return False
+    trees = [_git(place, "rev-parse", "-q", "--verify", c + "^{tree}")
+             for c in (one, other)]
+    return trees[0] is not None and trees[0] == trees[1]
+
+
+def moved(before, now, place=None):
+    """-> what is different in the place between two `tree`s, one line each.
+    given the `place`, a HEAD moved to a commit holding the same tree (a
+    squash of the run's own commits) is no move."""
     out = []
-    if (before or {}).get("head") != now.get("head"):
+    was, head = (before or {}).get("head"), now.get("head")
+    if was != head and not (place is not None and same_tree(place, was,
+                                                            head)):
         out.append("HEAD " + str((before or {}).get("head"))[:12] + " -> "
                    + str(now.get("head"))[:12])
     for rel in changed((before or {}).get("dirty"), now.get("dirty")):
@@ -524,16 +537,34 @@ class Manifest(object):
         return None
 
     def stop(self, step, cause, why, place, own=None, question=None,
-             asked=None):
+             asked=None, held=False):
         """`asked` is what the runner keeps of a question it asked itself,
-        under `runner`."""
-        self.data["state"] = STOPPED
+        under `runner`. `held` keeps the state running while the leg still
+        writes its end (`stopped_now` says it stopped): a reader that sees
+        the run stopped sees its handoff."""
+        if not held:
+            self.data["state"] = STOPPED
         self.data["stopped"] = {"step": step, "cause": cause, "why": why}
         if question is not None:
             self.data["stopped"]["question"] = question
         if asked is not None:
             self.data["stopped"]["runner"] = asked
         self.data["tree"] = tree(place, own)
+
+    def stopped_now(self):
+        """a stop kept `held` is said: the leg has written its end."""
+        if self.data.get("stopped") and self.state == RUNNING:
+            self.data["state"] = STOPPED
+
+    @property
+    def finishing(self):
+        """whether every step of the leg passed and it is writing its end
+        (its handoff, acceptance checks and retro): its work's `tree` is
+        kept (`done_in`) and it is not yet finished."""
+        return self.state == RUNNING and self.data.get("tree") is not None \
+            and self.data.get("stopped") is None \
+            and not self.data.get("cancelled") \
+            and all(s.get("state") in DONE for s in self.data["steps"])
 
     @property
     def question(self):
@@ -544,10 +575,18 @@ class Manifest(object):
             return None
         return stopped.get("question") or stopped.get("why") or ""
 
-    def finish(self, place, own=None):
-        self.data["state"] = FINISHED
+    def done_in(self, place, own=None):
+        """the place's `tree` as the run's work ends, before its squash, its
+        acceptance checks and its retro; the run is finished only once all
+        of that is written (`finish`)."""
         self.data["stopped"] = None
         self.data["tree"] = tree(place, own)
+
+    def finish(self, place=None, own=None):
+        self.data["state"] = FINISHED
+        self.data["stopped"] = None
+        if place is not None:
+            self.data["tree"] = tree(place, own)
 
     def ended(self, outcome):
         """the run's one outcome, the words its handoff opens with."""

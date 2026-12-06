@@ -12,7 +12,8 @@ waiting on one, in any thread, ends its process tree and raises `Asked`
 within one poll; `Asked` is a KeyboardInterrupt, so the run saves its stop
 as interrupted, as a ctrl-c does. the main thread is also interrupted, as
 a nudge, never once the leg's last act (`ended`) has begun; nothing
-depends on it.
+depends on it. an ask heard once every step has passed (`finishing`) is
+not taken: the run writes its end and finishes.
 """
 import json
 import os
@@ -32,6 +33,8 @@ LAST = threading.Lock()
 # held while a process is started, and while STOP is set, so no process is
 # born after STOP reads set
 BIRTH = threading.Lock()
+# set, under LAST, once every step has passed and the leg writes its end
+FINISHING = threading.Event()
 
 
 class Asked(KeyboardInterrupt):
@@ -47,6 +50,17 @@ def check():
     """raises Asked once the leg was asked to stop."""
     if STOP.is_set():
         raise Asked()
+
+
+def finishing():
+    """every step of the leg has passed and it goes on to write its end (its
+    handoff, acceptance checks and retro): an ask heard from now on is not
+    taken, as `door.cancel` answers a run in its end that it is not
+    cancelled. raises Asked when the leg was asked before this."""
+    with LAST:
+        if STOP.is_set():
+            raise Asked()
+        FINISHING.set()
 
 
 def path(leg):
@@ -86,14 +100,31 @@ def run_path(run):
 def stop_run(run, by):
     """-> the ask standing for `run`, made now unless one stands already: a
     second ask keeps the first's stamp, so it does not move the deadline."""
+    return ask_run(run, by)[0]
+
+
+def ask_run(run, by):
+    """-> (the ask standing for `run`, True when this call made it): the
+    stamp is the same whichever call made it."""
     p = run_path(run)
     p.parent.mkdir(parents=True, exist_ok=True)
+    made = False
     try:
         with open(p, "x", encoding="utf-8") as f:
             f.write(json.dumps({"by": str(by), "at": time.time()}))
+        made = True
     except FileExistsError:
         pass
-    return held(run)
+    return held(run), made
+
+
+def withdrawn(run):
+    """take back the ask standing for `run`: for an ask its maker was told
+    was not taken, so it holds no next leg off."""
+    try:
+        run_path(run).unlink()
+    except OSError:
+        pass
 
 
 def held(run):
@@ -187,7 +218,8 @@ def listen(leg, run=None):
         while not done.wait(EVERY):
             if SIGNALLED or any(p.exists() for p in where):
                 with LAST:
-                    if not done.is_set() and not ENDING.is_set():
+                    if not done.is_set() and not ENDING.is_set() and \
+                            not FINISHING.is_set():
                         halt()
                         at = None if SIGNALLED else asked_at(leg, run)
                         arm(at if at is not None else time.time())
@@ -283,3 +315,4 @@ def quiet():
         TIMER.pop().cancel()
     del SIGNALLED[:]
     STOP.clear()
+    FINISHING.clear()

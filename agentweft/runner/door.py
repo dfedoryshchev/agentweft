@@ -576,10 +576,34 @@ def proved(found):
     return found
 
 
+CUT_END = ("every step passed, and the leg ended before its handoff,"
+           " acceptance checks and retro were written; a resume writes them")
+
+
+def said_stop(run):
+    """a leg that kept its stop held while it wrote its end (`Manifest.stop`)
+    and died before it said it stopped is said stopped here, as its own
+    `stopped_now` would have: the run reads as the stop it holds and the
+    question it asked is emitted. a leg not known to be dead is left."""
+    folder = newest(run)
+    if folder is None:
+        return
+    record = manifest.load(folder)
+    if record is None or record.data.get("state") != manifest.RUNNING or \
+            not record.data.get("stopped") or record.data.get("cancelled"):
+        return
+    if up(folder.name) is not False:
+        return
+    record.stopped_now()
+    record.save()
+
+
 def looked(run):
     """-> the result object of the run as its records and its newest leg's
-    process say, nothing settled."""
+    process say, nothing settled but a dead leg's held stop (`said_stop`).
+    a dead leg cut off in its end says so in `outcome` (CUT_END)."""
     for read in range(2):
+        said_stop(run)
         found = result.of_run(run)
         if found is None:
             return unstarted(run)
@@ -602,6 +626,10 @@ def looked(run):
         if read == 1:
             found.update(status=state_, reason=reason,
                          exit=taskstate.exit_of(state_, reason))
+            record = manifest.load(Path(state.RUNS) / str(found["leg"]))
+            if found["outcome"] is None and record is not None and \
+                    record.finishing:
+                found["outcome"] = CUT_END
     return found
 
 
@@ -657,6 +685,7 @@ def of_events(run, since=0):
 
 
 def questions(run):
+    said_stop(run)
     found = result.of_run(run)
     return None if found is None else found["questions"]
 
@@ -670,6 +699,7 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     if by == "lead" or events.answer_by_wrong(by):
         raise ValueError(events.answer_by_wrong(by) or "lead answers only"
                          " under the operator's you decide")
+    said_stop(run)
     found = result.of_run(run)
     if found is None:
         raise ValueError("no run called " + str(run))
@@ -759,6 +789,20 @@ class StillRuns(ValueError):
     def __init__(self, message, pids=()):
         ValueError.__init__(self, message)
         self.pids = sorted(set(pids))
+
+
+FINISHING = ("%s is not cancelled: every step passed, and it is writing its"
+             " handoff, acceptance checks and retro; it reads completed once"
+             " they are written")
+
+
+def finishing(found):
+    """whether the run of the result object `found` is in its end, every
+    step passed (`Manifest.finishing`)."""
+    if found["status"] != taskstate.WORKING:
+        return False
+    record = manifest.load(Path(state.RUNS) / found["leg"])
+    return record is not None and record.finishing
 
 
 def legs_in(origin):
@@ -851,7 +895,8 @@ def settle(run):
     on it: the one writer of `cancelled`. it is written only when every leg
     of the run is shown stopped (`judged`) and no leg a verb started to carry
     it on is pending; else -> None and nothing is written. past the ask's
-    deadline what is left is ended from outside first. idempotent."""
+    deadline what is left is ended from outside first, never a leg writing
+    its end (`finishing`) while it lives. idempotent."""
     found = result.of_run(run)
     origin = found["run"] if found is not None else run
     asked = stopping.held(origin)
@@ -865,6 +910,9 @@ def settle(run):
     if found is None and asked.get("cancelled"):
         return asked["cancelled"].get("proof")
     if found is not None and found["status"] == taskstate.COMPLETED:
+        return None
+    if record is not None and record.finishing and \
+            up(found["leg"]) is not False:
         return None
     stopped, rest = read_legs(origin)
     if rest and time.time() >= asked["at"] + stopping.ASKED_WAIT:
@@ -946,7 +994,9 @@ def cancel(run, by="operator:cli", wait=None):
     (`stopping`). the run is asked to stop (`runner/stopping.py`): every leg
     of it ends its calls and saves its stop, and no leg of it starts from
     now on. a leg still up at the ask's deadline ends its own tree, and so
-    does this, from outside. raises Ended for a run already ended, StillRuns
+    does this, from outside. raises Ended for a run already ended or one
+    whose steps all passed and that is writing its end (`finishing`), the
+    ask this call made taken back, StillRuns
     (with the pids) once what was ended from outside still runs or its legs
     cannot be shown stopped, ValueError for no such run."""
     found = looked(run)
@@ -955,13 +1005,19 @@ def cancel(run, by="operator:cli", wait=None):
     if found["status"] in (taskstate.COMPLETED, taskstate.CANCELLED):
         raise Ended(str(run) + " already ended: " + found["status"],
                     proved(found))
+    if finishing(found):
+        raise Ended(FINISHING % run)
     origin = found["run"]
-    asked = stopping.stop_run(origin, by)
+    asked, made = stopping.ask_run(origin, by)
     begun = time.monotonic()
     hard = None
     while True:
         settle(run)
         now = looked(run)
+        if now is not None and finishing(now):
+            if made:
+                stopping.withdrawn(origin)
+            raise Ended(FINISHING % run)
         if now is not None and now["status"] == taskstate.CANCELLED:
             return proved(now)
         if now is not None and now["status"] == taskstate.COMPLETED:

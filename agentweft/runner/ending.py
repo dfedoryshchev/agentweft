@@ -11,6 +11,7 @@ from .gating import NEWLINE
 from .handoff import without
 from . import investigate
 from . import state
+from . import stopping
 from . import stops
 from . import summary
 from . import trace
@@ -187,12 +188,15 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
            origin=None, signed=(), ticks=None):
     """the end of a run that got through every step. -> the exit code:
     `stops.EXIT_PART` when it left requested work undone (`leave` keeps it
-    on `run.left_undone`), else `stops.EXIT_OK`.
+    on `run.left_undone`), else `stops.EXIT_OK`. the record says finished
+    only after `leave` has written the handoff and run the acceptance
+    checks and the retro: a reader that sees it finished sees all of that.
 
     what is saved and printed is the last step's answer without its HANDOFF
     block: the block is on the step's line and in handoff.md, which `leave`
     writes and which is the run's last word.
     """
+    stopping.finishing()
     body = without(out.output)
     broken = promises.failures(body, fm.promises.invariants)
     for inv, detail in broken:
@@ -237,7 +241,7 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
         print(shown)
 
     if record is not None:
-        record.finish(run.workdir, state.RUNS)
+        record.done_in(run.workdir, state.RUNS)
         record.save(run.budget)
 
     run.committer.finish(flow, run.task_text,
@@ -245,6 +249,9 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     for line in signed:
         print(line[2:])
     note = leave(signed=signed)
+    if record is not None:
+        record.finish()
+        record.save(run.budget)
     # last, so that anything above that raises is this run's only end line
     # rather than a second one after an `ok`.
     # code-review runs per diff, several times an hour. it drowns the weekly

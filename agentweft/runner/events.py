@@ -293,3 +293,22 @@ def of_run(run, since=0, runs=None):
     for folder in legs_of(run, runs):
         out.extend(e for e in read(folder) if (e.get("seq") or 0) > since)
     return sorted(out, key=lambda e: e.get("seq") or 0)
+
+
+def out_of_order(run, runs=None):
+    """-> the events of the run named `run` written after their leg's
+    `leg.ended` (its `run.ended` aside) or after the run's `run.ended`; []
+    when every end is the last word of what it ends."""
+    out = []
+    for folder in legs_of(run, runs):
+        ended = False
+        for e in read(folder):
+            if ended and e.get("type") != RUN_ENDED:
+                out.append(e)
+            ended = ended or e.get("type") == LEG_ENDED
+    said = of_run(run, runs=runs)
+    last = [e.get("seq") or 0 for e in said if e.get("type") == RUN_ENDED]
+    if last:
+        out.extend(e for e in said if (e.get("seq") or 0) > last[0]
+                   and e not in out)
+    return sorted(out, key=lambda e: e.get("seq") or 0)

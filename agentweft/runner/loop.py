@@ -196,8 +196,8 @@ def go(leg):
                 trail.timed("left-undone", trail.closed[-1][0].step,
                             since(began), not seen_lost and not unread,
                             began=began)
-        record.ended(summary.outcome(stopped, summary.unproven(
-            list(earlier) + ran), part))
+        outcome = summary.outcome(stopped, summary.unproven(
+            list(earlier) + ran), part)
         if not stopped and acceptance.on(fm):
             seen_lost = list(seen_lost) + acceptance.observed(
                 acceptance.after(run, trail, fm))
@@ -289,12 +289,13 @@ def go(leg):
                               part=part, lost=list(seen_lost) + [
                                   front.Observed(s, front.WOULD_STOP)
                                   for s in getattr(run, "sibling_seen", ())]
+                              + list(getattr(run, "end_moved", ()))
                               + unread)
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
             went = len(trail.closed)
             retro.after(run, trail, run_id, fm["name"],
-                        record.data["outcome"], folder, stopped,
+                        outcome, folder, stopped,
                         state.RUNS / pick_up if pick_up else None)
             record.data[chain.FIELD] = trail.head()
             record.data["runner"]["wall_with_retro"] = round(
@@ -316,6 +317,10 @@ def go(leg):
                                     added=len(trail.closed) - went,
                                     ticketed=getattr(run, "ticketed", ()))
         upkeep.tally(run, trail)
+        # the outcome saved is what ends the leg (`events.saved`), so it is
+        # written after everything the leg still writes
+        record.ended(outcome)
+        record.save(run.budget)
         return path, lines
 
     def stop(cause, why, outcome, entry=None, index=None, waiting=None,
@@ -386,7 +391,7 @@ def go(leg):
                     run_id if at in wrote else None,
                     resume.step_output(run_id, at) if at in wrote else None)
         record.stop(at, cause, why, run.workdir, state.RUNS,
-                    question=question, asked=asked)
+                    question=question, asked=asked, held=True)
         record.save(run.budget)
         remember(flow, run, run_id, stops.status(cause, at))
         done = [(name, secs) for name, secs, _ in timings]
@@ -447,7 +452,11 @@ def go(leg):
             stopped[stops.PARK] = hold
         if asked is not None:
             stopped["runner"] = asked
-        note = leave(stopped, needs)
+        try:
+            note = leave(stopped, needs)
+        finally:
+            record.stopped_now()
+            record.save(run.budget)
         if index:
             write_index(index)
         ending.journal(fm["name"], stops.status(cause, at), started,

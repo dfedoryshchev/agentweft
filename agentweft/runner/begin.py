@@ -32,6 +32,8 @@ from .ending import CAPS, FLAG_OF, cap_of, resume_command
 from .gating import NEWLINE
 from .run import Run
 
+END_MOVED = "the place has changed since every step passed: "
+
 
 class Leg(object):
     """what the setup hands the step loop."""
@@ -448,9 +450,15 @@ def begin(unrecorded):
     shape = manifest.flow_digest(flow_path(flow))
     notes = [overridden] if overridden else []
     start = investigate.held(fm, order)[0]
+    end_cut = False
     if pick_up:
         start = resume.start_at(pick_up, investigate.held(fm, order, found),
                                 found)
+        if start is None and found is not None and found.finishing:
+            passed = [s for s in order if (found.step(s) or {}).get(
+                "state") in manifest.DONE]
+            end_cut = bool(passed)
+            start = passed[-1] if passed else None
         if start is None:
             print("nothing left to run in " + pick_up)
             return stops.EXIT_OK
@@ -714,13 +722,23 @@ def begin(unrecorded):
         unread = True
         if last:
             now = manifest.tree(run.workdir, state.RUNS)
-            moved = manifest.moved(last, now)
+            moved = manifest.moved(last, now,
+                                   run.workdir if end_cut else None)
             unread = not (readable(last) and readable(now))
             unmoved = not moved and not unread
             if moved and unread:
                 print("the place could not be read through git, then or now,"
                       " so whether it changed since " + pick_up + " stopped"
                       " is not known")
+            elif moved and end_cut:
+                from . import front
+
+                # observed only until a regression reads these as true: the
+                # end's own retro commit and writes read as a move here too
+                said = (END_MOVED + ", ".join(moved)
+                        + "; no gate read those changes")
+                run.end_moved = [front.Observed(said, front.WOULD_STOP)]
+                print(said)
             elif moved and found.data.get("tree"):
                 print("the place has changed since " + pick_up + " stopped: "
                       + ", ".join(moved))
@@ -745,8 +763,8 @@ def begin(unrecorded):
             entry = found.step(planner) if found else None
             run.plan_kept = resume.step_output(
                 (entry or {}).get("in") or pick_up, planner)
-        closing = closing_over(found, start, answer)
-        if closing and not unmoved:
+        closing = end_cut or closing_over(found, start, answer)
+        if closing and not unmoved and not end_cut:
             closing = False
             print(("the place could not be read to tell whether it is as it"
                    " was when " if unread else "the place is not as it was"
@@ -761,8 +779,10 @@ def begin(unrecorded):
             came_from = start
             run.held_claims = dict((t, start) for t in ruling.asked_edits(
                 found.data.get("stopped")))
-            print("the build was done before " + pick_up + " parked, so the"
-                  " override closes it: no step runs again")
+            print(pick_up + " was cut off after every step passed, before"
+                  " its end was written, so its end runs now: no step runs"
+                  " again" if end_cut else "the build was done before " + pick_up
+                  + " parked, so the override closes it: no step runs again")
         print("picking " + pick_up + " up at " + start)
     seen = state.last_output(flow, run.workdir, asked)
     folder = state.RUNS / run_id

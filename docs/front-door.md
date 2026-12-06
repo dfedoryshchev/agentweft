@@ -135,7 +135,21 @@ gone still completes. until then the event stream, a leg's JSON result
 (which exits 130) and `report --json` say `working` too; the run's
 `run.ended` comes when it is closed, with its `proof`. a parked run, and one
 a failed leg left to be carried on (a provider's limit), are closed the same
-way. a process that leaves its tree on purpose is outside all this:
+way. a run every step of which has passed is not cancelled while it writes
+its handoff, its acceptance checks and its retro: `cancel` says so and the
+run reads `completed` once they are written, and an ask its leg hears then
+is not taken, a SIGTERM included: the leg writes its end and exits. a cancel
+told so takes back the ask it made, so it holds no next leg off. a leg cut
+off in that end (killed, the power) reads `failed` with an `outcome` saying
+every step passed; `cancel` closes it as any dead leg, and `--resume`
+carries it on: it writes the end and runs no step again. a place changed
+since the steps passed (a squash of the run's own commits aside) is said
+on its output and its head, observed only: "the place has changed since
+every step passed: <files>; no gate read those changes". a leg
+killed while it writes the end of a park reads as that park once it is
+seen dead: `input_required` with its question, which `answer` takes. a
+process that
+leaves its tree on purpose is outside all this:
 elsewhere one that calls setsid or daemonises; on Windows one started
 through a service, WMI or the task scheduler, and a step's process that
 asks to break away from the job is refused its start. a leg a verb starts
