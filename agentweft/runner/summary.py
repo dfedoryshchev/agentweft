@@ -2917,6 +2917,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     superseded = [p for p in points if p.get("at") in earlier
                   and not repeated(p, points, earlier[p["at"]])]
     points = [p for p in points if p.get("at") not in earlier]
+    closed = answered_parks(decided, every, run_id)
+    points = [p for p in points if p.get("at") not in closed]
     end = End(every, left, changed_at_end, decided, stopped=stopped)
     later = []
     for p in points:
@@ -4100,6 +4102,24 @@ def decided_asks(decided, passes, run_id, gates=(), edits=None):
         shown = NUMBERED.sub("", verbs.parse(question).needs or question)
         out.append((shown, option or "", "", False, rung,
                     list(dict.fromkeys(ruled)), at, d, want))
+    return out
+
+
+def answered_parks(decided, passes, run_id):
+    """-> the places in `passes` of the pass each earlier leg parked on whose
+    question the operator answered with --answer: what it raised beside its
+    question was shown with it, the answer closed that park, and the step run
+    again with the answer asks once more whatever it still asks."""
+    legs = set()
+    for d in decided or []:
+        found = ruling.settled(d)
+        if found and ruling.answered(d) and found[0] != run_id:
+            legs.add(found[0])
+    out = set()
+    for leg in legs:
+        mine = [n for n, p in enumerate(passes) if p.get("run") == leg]
+        if mine:
+            out.add(mine[-1])
     return out
 
 

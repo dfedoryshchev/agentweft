@@ -465,7 +465,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started reviewer.md",
-      "saved <tmp>/runs/capped-<day>-1.md",
+      "saved <tmp>/runs/capped-<day>-1.md (run capped-<run>)",
       "VERDICT: ok",
       "## added",
       "- a --dry-run switch on the export",

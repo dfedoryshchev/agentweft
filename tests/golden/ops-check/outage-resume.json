@@ -722,7 +722,7 @@
       "promise not checked: never says something is fine",
       "promise not checked: nothing is reported that the logs do not contain",
       "promise not checked: every finding keeps the raw line",
-      "saved <tmp>/runs/ops-check-<day>-1.md",
+      "saved <tmp>/runs/ops-check-<day>-1.md (run ops-check-<run>)",
       "- [high] app.log: ERROR nightly-export failed: disk full",
       "started retro.md",
       "retro: <tmp>/runs/ops-check-<run>/retro.md",

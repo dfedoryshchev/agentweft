@@ -643,7 +643,7 @@
     "promise not checked: no commit hashes",
     "promise not checked: no author names",
     "promise not checked: at most 20 lines",
-    "saved <tmp>/runs/release-notes-<day>-1.md",
+    "saved <tmp>/runs/release-notes-<day>-1.md (run release-notes-<run>)",
     "VERDICT: ok",
     "## added",
     "- a --dry-run switch on the export",

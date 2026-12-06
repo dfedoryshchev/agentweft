@@ -691,7 +691,7 @@
     "started worker.md",
     "  PASS length - 1 lines",
     "started reviewer.md",
-    "saved <tmp>/runs/retro-<day>-1.md",
+    "saved <tmp>/runs/retro-<day>-1.md (run retro-<run>)",
     "VERDICT: ok",
     "- export.py: a --dry-run switch, the last row is kept",
     "started retro.md",

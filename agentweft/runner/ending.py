@@ -219,7 +219,7 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     f = open(path, "w", encoding="utf-8")
     f.write(shown)
     f.close()
-    print("saved " + str(path))
+    print("saved " + str(path) + " (run " + (origin or run_id) + ")")
 
     remember(flow, run, run_id, "ok", saved=path.name)
 

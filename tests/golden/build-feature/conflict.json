@@ -1270,7 +1270,7 @@
       "started reviewer.md",
       "started reviewer-runs.md",
       "promise not checked: the tests are written before the code, and fail without it",
-      "saved <tmp>/runs/build-feature-<day>-1.md",
+      "saved <tmp>/runs/build-feature-<day>-1.md (run build-feature-<run>)",
       "VERDICT: ok",
       "- calc.py: mul(a, b) added",
       "  PASS acceptance - did not run: the run kept no start commit to run the checks on",

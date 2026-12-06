@@ -417,7 +417,7 @@
     "started reviewer.md",
     "promise not checked: every claim points at a line in the source",
     "promise not checked: anything that could not be backed is listed under deleted",
-    "saved <tmp>/runs/summarise-and-check-<day>-1.md",
+    "saved <tmp>/runs/summarise-and-check-<day>-1.md (run summarise-and-check-<run>)",
     "VERDICT: ok",
     "notes.md: the plan moved to friday (line 3)",
     "deleted: nothing, every line was backed",

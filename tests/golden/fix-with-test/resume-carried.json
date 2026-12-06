@@ -914,7 +914,7 @@
     "  PASS red-test - green, exit 0",
     "  PASS red-first - not replayed - the place is not in a git work tree",
     "  PASS command - exit 0",
-    "saved <tmp>/runs/fix-with-test-<day>-1.md",
+    "saved <tmp>/runs/fix-with-test-<day>-1.md (run fix-with-test-<run>)",
     "TEST: test_calc.py",
     "-    return a - b",
     "+    total = a + b",

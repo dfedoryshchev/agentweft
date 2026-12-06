@@ -675,7 +675,7 @@
     "  PASS length - 7 lines",
     "  PASS regex",
     "  PASS quote - nothing quoted",
-    "saved <tmp>/runs/weekly-digest-<day>-1.md",
+    "saved <tmp>/runs/weekly-digest-<day>-1.md (run weekly-digest-<run>)",
     "## VERDICT: ok",
     "## changed",
     "  - notes.md: the plan moved to friday",

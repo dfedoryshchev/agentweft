@@ -855,7 +855,7 @@
       "started reviewer.md",
       "promise not checked: every claim names a file",
       "promise not checked: nothing is claimed about a file that was not read",
-      "saved <tmp>/runs/repo-audit-<day>-1.md",
+      "saved <tmp>/runs/repo-audit-<day>-1.md (run repo-audit-<run>)",
       "VERDICT: ok",
       "app.py parses argv and calls run().",
       "config.py loads settings.yml and has no defaults, which is the risk.",
