@@ -47,7 +47,9 @@ skill:
   leaves a stamp under `runs/.shown/`, keyed by the task's sha256, with the
   session's id and transcript path. display only: it never blocks the call.
 - the opening line (`agentweft mcp hello`, on SessionStart): names the run
-  in progress in the folder, read from the run records.
+  working or waiting on a question in the folder (with the question's first
+  line; a budget park as waiting on a raise of its spend cap), read from the
+  run records.
 
 a question is answered in the dialog, through the session (`run_answer`,
 recorded `relayed:<client>`), or with `agentweft answer <run>` in any

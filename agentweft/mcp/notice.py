@@ -54,10 +54,13 @@ def digest(text):
 
 
 def typed(entry):
-    """-> the text the operator typed that a transcript line holds, None for
-    any other line: a tool's result, the model's turn, or a notice Claude
-    Code put in the operator's turn (`<task-notification>`)."""
-    if not isinstance(entry, dict) or entry.get("type") != "user":
+    """-> the text the operator typed that a transcript line holds, CRLF read
+    as one line break; None for any other line: a tool's result, the
+    model's turn, an entry Claude Code marks `isMeta` (a loaded skill's
+    body, put in the operator's turn), or a notice Claude Code put there
+    (`<task-notification>`)."""
+    if not isinstance(entry, dict) or entry.get("type") != "user" or \
+            entry.get("isMeta") is True:
         return None
     message = entry.get("message") or {}
     if not isinstance(message, dict) or message.get("role") != "user":
@@ -73,7 +76,7 @@ def typed(entry):
         return None
     if content.lstrip().startswith(NOTIFICATION):
         return None
-    return content
+    return content.replace("\r\n", "\n")
 
 
 def last_typed(path, most=LAST):
@@ -182,7 +185,8 @@ def shown_task(data):
         return None, None
     lines = ["agentweft will start " + str(tool_input.get("flow"))
              + " on this task, written by the session's model:"]
-    lines.extend("    " + plain(l) for l in task.split("\n"))
+    lines.extend("    " + plain(l) for l in task.replace("\r\n", "\n").split(
+        "\n"))
     mine = last_typed(data.get("transcript_path"))
     if mine:
         lines.append("the operator's last lines:")
@@ -211,16 +215,35 @@ def starting(argv=(), stdin=None, stdout=None):
     return 0
 
 
+QUESTION_MOST = 200
+
+
 def hello_lines(place):
-    """-> the lines a session opening in `place` is told: the run in
-    progress there, and whether a hook could answer a run's dialog."""
-    from agentweft.runner import door
+    """-> the lines a session opening in `place` is told: the run that holds
+    it (`door.holds`: working, or waiting on a question, named with the
+    question's first line), and whether a hook could answer a run's
+    dialog."""
+    from agentweft.runner import door, taskstate
 
     from . import hooked
 
     lines = []
-    run = door.in_progress(place) if place else None
-    if run:
+    run, held_as = (door.holds().get(Path(place).resolve()) if place
+                    else None) or (None, None)
+    if run and held_as == taskstate.INPUT:
+        from .guard import waits_on
+
+        found = door.status(run) or {}
+        asks = found.get("questions") or [{}]
+        first = str(asks[0].get("text") or "").replace("\r\n", "\n").split(
+            "\n")[0]
+        lines.append("agentweft: run " + run + " is waiting on "
+                     + waits_on(asks[0]) + " in this folder"
+                     + (": " + plain(first[:QUESTION_MOST])
+                        if first.strip() else "")
+                     + "; run_wait " + run + " shows it whole, run_answer"
+                     " answers it")
+    elif run:
         found = door.status(run) or {}
         lines.append("agentweft: run " + run + " is "
                      + str(found.get("status") or "working").replace("_", " ")

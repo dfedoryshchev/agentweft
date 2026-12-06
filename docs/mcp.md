@@ -173,8 +173,9 @@ cannot read. `agentweft mcp starting`, a `PreToolUse` hook on `run_start`
 (the matcher `mcp__.*agentweft.*__run_start`, so the plugin's own server name
 and a server named `agentweft` both match), shows the operator the task the
 session's model wrote beside their own last three typed lines from the
-transcript (a `<task-notification>` Claude Code puts in the operator's turn
-is not theirs and is left out), and leaves a stamp under `runs/.shown/`
+transcript (a `<task-notification>` Claude Code puts in the operator's turn,
+and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
+are left out; a CRLF is one line break), and leaves a stamp under `runs/.shown/`
 keyed by the task's sha256 (a call with no task is stamped too). at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one
@@ -192,7 +193,18 @@ raw source for what reads runs later, never the record: the transcript's
 text is never read into the run, and the pointer stays in the local
 `manifest.json` and `events.jsonl`, never on the head, `handoff.md` or
 `decisions.md`; a key in it is redacted as in every run record. `agentweft mcp hello`,
-on `SessionStart`, names the run in progress in the session's folder.
+on `SessionStart`, names the run that holds the session's folder by the id
+`run_start` returned: one working, or one waiting on a question, with the
+question's first line (a run stopped at its spend cap is named as waiting on
+a raise of its spend cap, as the guard's refusal names it).
+
+a client that drops its task without sending `tasks/cancel` (a session
+closed, a task moved to the background) leaves the run as it is: legs
+outlive the session, a run waiting on a question keeps waiting, the next
+session opening in the folder names it, and `run_wait <run>` picks it up. a
+`tasks/cancel` the client does send cancels the run, recorded
+`operator:dialog`. a client may fold a long question in its dialog; the
+whole text is in `run_wait`'s result and `agentweft questions <run>`.
 
 an answer recorded `operator:dialog` is one that came back through a
 `tasks/update` or an MRTR retry from the client the server serves. in this

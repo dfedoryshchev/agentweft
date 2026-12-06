@@ -133,8 +133,9 @@ def test_the_start_notice_never_blocks_and_writes_out_control_characters(
 
 def test_a_session_opening_in_the_place_is_told_of_the_run_in_progress(
         at, monkeypatch):
-    monkeypatch.setattr(door, "working",
-                        lambda: {at.place.resolve(): front1205.FIX})
+    monkeypatch.setattr(door, "holds",
+                        lambda: {at.place.resolve(): (front1205.FIX,
+                                                      "working")})
     got = hooked_out(notice.hello, {"cwd": str(at.place),
                                     "source": "startup"})
     assert front1205.FIX in got["systemMessage"]
@@ -143,7 +144,7 @@ def test_a_session_opening_in_the_place_is_told_of_the_run_in_progress(
 
 def test_a_session_opening_with_nothing_in_progress_is_told_nothing(
         at, monkeypatch):
-    monkeypatch.setattr(door, "working", lambda: {})
+    monkeypatch.setattr(door, "holds", lambda: {})
     assert hooked_out(notice.hello, {"cwd": str(at.place)}) is None
 
 
