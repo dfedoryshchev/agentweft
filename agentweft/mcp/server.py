@@ -451,14 +451,53 @@ def waited(run, until=None):
         stop.wait(POLL_MS / 4000.0)
 
 
-def at_start(task):
-    """-> what the run keeps of the start notice for `task`; {} when the
-    stamp cannot be read, since a notice is display only and never holds a
-    start back."""
+def at_start(task, params=None):
+    """-> what the run keeps of its start: the start notice for `task`
+    (`notice.kept`) and `supervisor`, the pointer to the session that
+    started it (`pointer`), both off the one stamp the start takes; {} when
+    the stamp cannot be read, since a notice is display only and never
+    holds a start back."""
     try:
-        return notice.at_start(task)
+        got = notice.take(task if task is not None else "")
+        out = notice.kept(got, task)
+        out["supervisor"] = pointer(client_of(params or {}), got)
+        return out
     except Exception:
         return {}
+
+
+NO_POINTER = ("no start notice ran for this task, so the session and its"
+              " transcript are not known")
+UNREAD_TRANSCRIPT = "the transcript could not be read at the start"
+
+
+def pointer(client, stamp):
+    """-> the session that started a run, as a raw source a later reader
+    can find: the client, the session id and the transcript's path with the
+    sha256 and length of its bytes at the start. a pointer, never a copy:
+    the transcript's text is never read into the record."""
+    out = {"client": client}
+    if not stamp:
+        out["why"] = NO_POINTER
+        return out
+    if isinstance(stamp.get("session"), str):
+        out["session"] = stamp["session"]
+    path = stamp.get("transcript")
+    if not isinstance(path, str) or not path:
+        out["why"] = NO_POINTER
+        return out
+    try:
+        body = Path(path).read_bytes()
+    except OSError:
+        out["transcript"] = {"path": path, "sha256": None, "bytes": None}
+        out["why"] = UNREAD_TRANSCRIPT
+        return out
+    import hashlib
+
+    out["transcript"] = {"path": path,
+                         "sha256": hashlib.sha256(body).hexdigest(),
+                         "bytes": len(body)}
+    return out
 
 
 def run_start(args, params, legacy):
@@ -480,7 +519,7 @@ def run_start(args, params, legacy):
         place = placed(args.get("place"))
         got = door.start(flow, task=task, place=str(place),
                          task_by="agent:" + client_of(params), detached=True,
-                         start=at_start(task))
+                         start=at_start(task, params))
     except Refused as e:
         return said(str(e))
     except ValueError as e:

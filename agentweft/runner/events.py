@@ -29,6 +29,7 @@ import datetime
 import hashlib
 import json
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -180,7 +181,9 @@ def start_said(environ=None):
     """-> what the face that started this run saw of its start, read from
     START: `task_shown` (the operator was shown the task first) and `guard`
     (the plugin's hooks ran in the session that started it). anything off
-    those shapes is dropped whole: {} says nothing was seen either way."""
+    those shapes is dropped whole: {} says nothing was seen either way. a
+    `supervisor` pointer off its shape is dropped alone, the two labels
+    kept."""
     environ = os.environ if environ is None else environ
     try:
         said = json.loads(environ.get(START) or "null")
@@ -193,9 +196,43 @@ def start_said(environ=None):
         out["task_shown"] = said["task_shown"]
     if said.get("guard") in GUARD_VALUES:
         out["guard"] = said["guard"]
-    if set(said) - set(out):
+    if pointer_said(said.get("supervisor")):
+        from agentweft.guardrails.redact import redacted
+
+        out["supervisor"] = redacted(said["supervisor"])
+    if set(said) - set(out) - {"supervisor"}:
         return {}
     return out
+
+
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def pointer_said(said):
+    """whether `said` is a pointer to the session that started a run, as
+    the MCP server writes one: a client's name, a session id, the
+    transcript's path with its sha256 and length (both null when it could
+    not be read), and why one is missing. nothing else: never any text of
+    the transcript."""
+    if not isinstance(said, dict) or not isinstance(said.get("client"), str) \
+            or not said["client"]:
+        return False
+    if set(said) - {"client", "session", "transcript", "why"}:
+        return False
+    if "session" in said and not isinstance(said["session"], str):
+        return False
+    if "why" in said and not isinstance(said["why"], str):
+        return False
+    t = said.get("transcript")
+    if t is None:
+        return "transcript" not in said
+    if not isinstance(t, dict) or set(t) != {"path", "sha256", "bytes"} or \
+            not isinstance(t["path"], str):
+        return False
+    if t["sha256"] is None and t["bytes"] is None:
+        return True
+    return isinstance(t["sha256"], str) and bool(SHA256.match(t["sha256"])) \
+        and isinstance(t["bytes"], int) and not isinstance(t["bytes"], bool)
 
 
 def _answer_by(answer):

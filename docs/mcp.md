@@ -153,7 +153,15 @@ run's manifest and its `run.started` event, since the stamp proves the
 plugin's hooks, the guard among them, ran in that session; with none the
 run records `false` and `not seen`, and its head says that the task was not
 shown to the operator before the start and that the guard was not seen. a
-stamp that cannot be read never holds a start back. `agentweft mcp hello`,
+stamp that cannot be read never holds a start back. beside them the run
+keeps `supervisor`, a pointer to the session that started it: the client's
+name, the stamp's session id and the transcript's path with the sha256 and
+length of its bytes at the start (both null, and `why` saying so, when it
+could not be read; the client alone, and `why`, with no stamp). it is a
+raw source for what reads runs later, never the record: the transcript's
+text is never read into the run, and the pointer stays in the local
+`manifest.json` and `events.jsonl`, never on the head, `handoff.md` or
+`decisions.md`; a key in it is redacted as in every run record. `agentweft mcp hello`,
 on `SessionStart`, names the run in progress in the session's folder.
 
 an answer recorded `operator:dialog` is one that came back through a

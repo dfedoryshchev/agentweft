@@ -27,6 +27,12 @@ def at(tmp_path, monkeypatch):
     return got
 
 
+def shown_of(start):
+    """-> what a start keeps of its notice, the pointer to the session left
+    aside (`test_sup_ptr`)."""
+    return dict((k, v) for k, v in start.items() if k != "supervisor")
+
+
 def the_task(at):
     """the task the session's model wrote in the operator's window."""
     said = dict((u["id"], u["prompt"]) for u in
@@ -55,7 +61,8 @@ def test_a_start_after_the_notice_records_the_task_shown_and_the_guard(
     notice.stamp(task, {"session_id": "s-1", "transcript_path": None})
     server.run_start({"flow": "fix-with-test", "task": task,
                       "place": str(at.place)}, {}, False)
-    assert started[0]["start"] == {"task_shown": True, "guard": "loaded"}
+    assert shown_of(started[0]["start"]) == {"task_shown": True,
+                                             "guard": "loaded"}
 
 
 def test_a_start_with_no_notice_records_neither(at, started):
@@ -63,7 +70,8 @@ def test_a_start_with_no_notice_records_neither(at, started):
     notice.stamp(task + " and more", {"session_id": "s-1"})
     server.run_start({"flow": "fix-with-test", "task": task,
                       "place": str(at.place)}, {}, False)
-    assert started[0]["start"] == {"task_shown": False, "guard": "not seen"}
+    assert shown_of(started[0]["start"]) == {"task_shown": False,
+                                             "guard": "not seen"}
 
 
 def test_a_start_with_no_task_reads_the_guard_off_the_notice_alone(
@@ -76,7 +84,7 @@ def test_a_start_with_no_task_reads_the_guard_off_the_notice_alone(
     assert out.getvalue() == b""
     server.run_start({"flow": "fix-with-test", "place": str(at.place)}, {},
                      False)
-    assert started[0]["start"] == {"guard": "loaded"}
+    assert shown_of(started[0]["start"]) == {"guard": "loaded"}
 
 
 def test_a_notice_that_cannot_be_read_never_refuses_the_start(
@@ -151,7 +159,8 @@ def test_over_stdio_the_head_says_when_the_task_was_not_shown(home):
     assert (first["data"]["task_shown"], first["data"]["guard"]) == \
         (True, "loaded")
     record = manifest.load(state.RUNS / run)
-    assert record.data["start"] == {"task_shown": True, "guard": "loaded"}
+    assert shown_of(record.data["start"]) == {"task_shown": True,
+                                              "guard": "loaded"}
     head = door.status(run)["head"]
     assert result.NOT_SHOWN not in head and result.NO_GUARD not in head
 
