@@ -1,4 +1,4 @@
-"""`agentweft init`, the settings it writes, and the quick start it prints."""
+"""`agentweft init`, the settings it writes, and the next step it prints."""
 import builtins
 import hashlib
 import json
@@ -76,7 +76,6 @@ def test_init_yes_writes_nothing_where_it_starts_and_asks_nothing(
     assert settings.operator_env() == ([], mine())
     out = capsys.readouterr().out
     assert "agentweft minimal --force --flows" in out
-    assert "agentweft fix-with-test --workdir" in out
 
 
 def test_init_asks_only_how_the_one_provider_is_reached(place, monkeypatch,
@@ -110,31 +109,39 @@ def test_init_offers_each_built_in_connector_by_provider_and_auth():
                    ("claude-api", "claude", "key")]
 
 
-def test_the_closing_summary_names_every_setting_and_where_to_change_it(
+AT_DEFAULTS = "settings at their defaults; `agentweft settings` lists them"
+
+
+def test_init_on_defaults_ends_with_one_settings_line_the_setup_and_a_next(
         place, monkeypatch, capsys):
     assert agentweft(monkeypatch, "init", "--yes") == 0
     out = capsys.readouterr().out
-    assert "take the # off its line in " + str(mine()) in out
+    lines = out.splitlines()
+    assert lines.count(AT_DEFAULTS) == 1
     for key in settings.ABOUT:
-        if key != "provider":
-            assert settings.env_name(key) in out, key
+        assert settings.env_name(key) not in out, key
+    assert "first matters" not in out
+    after = lines[lines.index(AT_DEFAULTS) + 1:]
+    assert "the setup, as agentweft doctor checks it:" in after
+    said = [l for l in after if l.strip()]
+    nexts = [l for l in said if l.startswith("next")]
+    assert nexts == [said[-1]], said
     assert "python run.py" not in out
     paths = (str(settings.operator_home()), quoted_repo(), str(REPO))
-    assert max(len(l) for l in out.splitlines()
+    assert max(len(l) for l in lines
                if not any(p in l for p in paths)) <= 80
 
 
-def test_the_closing_summary_prints_the_value_set_in_the_settings_file(
+def test_a_setting_off_its_default_is_named_on_the_settings_line(
         place, monkeypatch, capsys):
     connectors_file().parent.mkdir(parents=True)
     connectors_file().write_text("version: 1\n", encoding="utf-8")
     mine().write_text("AGENTWEFT_COMMITS=squash\n", encoding="utf-8")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
-    summary = out.split("every other setting keeps its default")[1]
-    line = [l for l in summary.splitlines()
-            if l.strip().startswith("AGENTWEFT_COMMITS ")]
-    assert line and line[0].split()[-1] == "squash", line
+    assert ("settings at their defaults, except AGENTWEFT_COMMITS=squash;"
+            " `agentweft settings` lists them") in out.splitlines()
+    assert AT_DEFAULTS not in out
 
 
 def quoted_repo():
@@ -321,27 +328,19 @@ def test_init_from_a_shell_with_no_input_prints_no_traceback(tmp_path, args):
     assert list(work.iterdir()) == [] and not home.exists()
 
 
-def test_the_quick_start_init_prints_ends_green(place, monkeypatch, capsys):
+def next_command(line):
+    return line.split(": ", 1)[1].strip()
+
+
+def test_the_next_step_init_prints_ends_green(place, monkeypatch, capsys):
     assert agentweft(monkeypatch, "init", "--yes") == 0
     printed = capsys.readouterr().out
-    fake = [l.strip() for l in printed.splitlines()
-            if l.strip().startswith("agentweft minimal")]
+    fake = [l for l in printed.splitlines() if l.startswith("next")]
     assert len(fake) == 1
-    argv = shlex.split(fake[0])
+    argv = shlex.split(next_command(fake[0]))
+    assert argv[:2] == ["agentweft", "minimal"]
     assert agentweft(monkeypatch, *argv[1:]) == 0
     assert ": done" in capsys.readouterr().out
-
-
-def test_the_real_task_line_init_prints_finds_its_flow(place, monkeypatch,
-                                                       capsys):
-    assert agentweft(monkeypatch, "init", "--yes") == 0
-    line = [l.strip() for l in capsys.readouterr().out.splitlines()
-            if l.strip().startswith("agentweft fix-with-test")]
-    assert len(line) == 1
-    argv = shlex.split(line[0])
-    assert "--flows" in argv
-    flows = Path(argv[argv.index("--flows") + 1])
-    assert (flows / "fix-with-test" / "flow.yaml").is_file()
 
 
 DRIVE = "E" + ":"
@@ -356,21 +355,17 @@ def test_the_printed_commands_survive_bash_whatever_the_path(monkeypatch,
                                                             where):
     monkeypatch.setattr(init, "found", lambda folder, flow:
                         where.format(folder))
-    printed = [l.strip() for l in init.quick_start()
-               if l.strip().startswith("agentweft ")]
-    assert len(printed) == 2
-    for line, folder in zip(printed, ("examples", "flows")):
-        argv = shlex.split(line)
-        said = argv[argv.index("--flows") + 1]
-        assert said == where.format(folder).replace("\\", "/")
-        assert "\\" not in line
+    [line] = init.quick_start()
+    argv = shlex.split(next_command(line))
+    said = argv[argv.index("--flows") + 1]
+    assert said == where.format("examples").replace("\\", "/")
+    assert "\\" not in line
 
 
 def test_a_flows_folder_beside_you_is_printed_bare(monkeypatch):
     monkeypatch.setattr(init, "found", lambda folder, flow: folder)
-    printed = [l.strip() for l in init.quick_start()
-               if l.strip().startswith("agentweft minimal")]
-    assert printed == ["agentweft minimal --force --flows examples"]
+    assert init.quick_start() == [
+        "next, at $0: agentweft minimal --force --flows examples"]
 
 
 def test_a_run_where_its_flows_folder_is_not_says_so(place, monkeypatch,

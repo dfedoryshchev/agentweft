@@ -28,8 +28,10 @@ names. a model per tier is mapped in the same connectors file
 (`providers.md`).
 
 every other setting keeps its default. init writes each into `settings.env`
-in the same folder, commented out under its plain words, and ends by printing
-them with where to change each: take the `#` off a line and change the value.
+in the same folder, commented out under its plain words, and says in one line
+that they stand at their defaults, naming any that does not; `agentweft
+settings` says each and where to change it: take the `#` off a line and
+change the value.
 every run reads that file before it starts; a value set in the shell wins over
 it, and a flow file that sets `max_calls`, `max_tokens` or `tests_e2e` itself
 wins over both. `docs/settings.md` (or `agentweft settings`) says what each
@@ -74,10 +76,11 @@ operator's: every name in it is applied. so keep the rest in `settings.env`
 or the operator's shell, or run agentweft from a folder of the operator's own
 with `--workdir`.
 
-it ends by printing the next two commands. installed with `-e` and run
-anywhere else, it adds `--flows` and the clone's folder to each, so both work
-from there. the folder is printed with forward slashes and in double quotes,
-so the line pastes as it is into bash, cmd or powershell.
+it ends with the setup check and one next step, the $0 run of step 2.
+installed with `-e` and run anywhere else, it adds `--flows` and the clone's
+folder, so the command works from there. the folder is printed with forward
+slashes and in double quotes, so the line pastes as it is into bash, cmd or
+powershell.
 
 ## 2. a green run, without a model
 
@@ -119,6 +122,11 @@ then point a coding flow at the project with what is to be done:
 says where the task goes by writing `{TASK}` in its own words; one that has no
 `{TASK}` refuses a task, and one that has it will not start without one.
 `docs/flows.md` has the rest.
+
+a run writes two things into the project it works on, meant to be committed
+with it: `decisions.md` (each ruling and why) and `facts/` (what is known
+about a file, kept by the retro) at the top of the folder it works in. a
+flow's `lane: off` keeps its runs out of `facts/` (`docs/writing-a-flow.md`).
 
 ## 4. when it stops halfway
 

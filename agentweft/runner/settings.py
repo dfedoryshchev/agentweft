@@ -97,7 +97,7 @@ def env_name(key):
 
 
 # each setting in plain words, for the operator and an agent guiding them:
-# (what it does, when it first matters). `agentweft init` prints these and
+# (what it does, when it first matters). `agentweft settings` prints these and
 # `docs/settings.md` is generated from them (`python -m
 # agentweft.runner.settings_page`)
 ABOUT = {

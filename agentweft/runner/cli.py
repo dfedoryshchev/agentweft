@@ -263,8 +263,9 @@ anywhere prints this. every command reads --flows.
 init      asks which provider runs the models and how agentweft reaches
           them, written to connectors.yml in the operator's agentweft folder
           when none is there; writes every other setting, commented out at
-          its default, to settings.env in the same folder; prints each with
-          where to change it, then the quick start. --yes takes the first
+          its default, to settings.env in the same folder; says in one line
+          that they stand at their defaults (agentweft settings says each),
+          then checks the setup and prints one next step. --yes takes the first
           answer; --force writes settings.env again, keeping the lines set.
           `agentweft init --help` prints this part alone
 --force   ignore the schedule

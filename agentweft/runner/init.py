@@ -6,9 +6,10 @@ the project. so init asks only how the models are reached (the connector),
 and only when the operator's connectors file does not say it yet. every
 other setting keeps the default the runner uses anyway: init writes them,
 commented out, into the operator's settings file in their own folder
-(`settings.operator_home`), where a place's files cannot reach, and prints
-each with where to change it. nothing is written into the folder init is
-started in.
+(`settings.operator_home`), where a place's files cannot reach, and says in
+one line that they stand at their defaults, naming any that does not;
+`agentweft settings` says each. then the setup check and one next step.
+nothing is written into the folder init is started in.
 """
 import re
 import sys
@@ -139,26 +140,16 @@ def settings_file(force):
     return path, "wrote " + str(path)
 
 
-def summary(path):
-    """-> the closing lines: every setting init did not ask about, its
-    value in force now and where to change it."""
-    out = ["", "every other setting keeps its default. to change one, take"
-           " the # off its line in " + str(path) + " (or set it in the"
-           " shell):"]
-    width = max(len(settings.env_name(k)) for k in settings.ABOUT)
-    for key in sorted(settings.ABOUT):
-        if key == "provider":
-            continue
-        name = settings.env_name(key)
-        now = settings.shown(settings.get(key))
-        out.append("  " + name.ljust(width) + "  " + now)
-        out.append("  " + " " * width + "  first matters: "
-                   + settings.ABOUT[key][1])
-    out.append("a spec file says what the project must do: a run checks its"
-               " change against it")
-    out.append("and parks for the operator rather than rewrite a line of it.")
-    out.append("what each setting does, in plain words: agentweft settings")
-    return out
+def summary():
+    """-> the one closing line on the settings init did not ask about: at
+    their defaults, naming each one that is not."""
+    off = [settings.env_name(k) + "=" + settings.shown(settings.get(k))
+           for k in sorted(settings.ABOUT) if k != "provider"
+           and settings.shown(settings.get(k))
+           != settings.shown(settings.DEFAULTS.get(k))]
+    return ("settings at their defaults" + (", except " + ", ".join(off)
+                                            if off else "")
+            + "; `agentweft settings` lists them")
 
 
 def found(folder, flow):
@@ -185,24 +176,13 @@ def quoted(path):
 
 
 def quick_start():
+    """-> the one next-step line: a run on the fake provider, at $0."""
     where = found("examples", "minimal")
-    out = ["", "to try it on the fake provider, at $0, then on a project:"]
     if where:
-        out.append("  agentweft minimal --force --flows " + quoted(where))
-    else:
-        out.append("  agentweft minimal --force --flows examples"
-                   "    (from a clone of agentweft)")
-    real = ('  agentweft fix-with-test --workdir <the project> '
-            '--task "<the bug, in one line>"')
-    flows = found("flows", "fix-with-test")
-    if flows == "flows":
-        out.append(real)
-    elif flows:
-        out.append(real + " --flows " + quoted(flows))
-    else:
-        out.append(real + "    (from a clone of agentweft)")
-    out.append("docs/quickstart.md walks both.")
-    return out
+        return ["next, at $0: agentweft minimal --force --flows "
+                + quoted(where)]
+    return ["next, from a clone, at $0: agentweft minimal --force --flows"
+            " examples"]
 
 
 HELP = """usage: agentweft init [--yes] [--force]
@@ -212,9 +192,10 @@ them (the connector a flow that names none runs on), and only when the
 operator's connectors file does not name one yet. that file is connectors.yml
 in the operator's agentweft folder (AGENTWEFT_HOME, else the user config
 folder). every other setting keeps its default; init writes each, commented
-out, into settings.env in the same folder and prints it with where to change
-it. nothing is written into this folder. then it checks the setup as
-`agentweft doctor` does and prints the quick start.
+out, into settings.env in the same folder and says in one line that they
+stand at their defaults, naming any that does not (`agentweft settings` says
+each and where to change it). nothing is written into this folder. then it
+checks the setup as `agentweft doctor` does and prints one next step.
 
 --yes     take the first answer and ask nothing
 --force   write settings.env again, keeping every line set in it"""
@@ -262,16 +243,15 @@ def cmd_init():
         said = said + "\nthe connector: " + choice.name + " (" \
             + choice.provider + ", " + choice.how + ")"
     print(said)
-    path, wrote = settings_file("--force" in given)
-    print(wrote)
-    for line in summary(path):
-        print(line)
+    print(settings_file("--force" in given)[1])
+    print(summary())
     from . import doctor
 
     print()
     print("the setup, as agentweft doctor checks it:")
     for line in doctor.checked(sys.argv)[0]:
         print(line.text())
+    print()
     for line in quick_start():
         print(line)
     return 0
