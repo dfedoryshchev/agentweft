@@ -80,7 +80,7 @@ the run started included:
 `decided_for_you` lists every answer the operator did not give in person:
 the lead's under "you decide", one relayed by a client, and one given through
 a dialog an Elicitation hook could have answered (`operator:dialog-hooked`,
-the lead's window, docs/workflows.md). the process exits
+docs/mcp.md). the process exits
 with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
 route failed, 5 waiting for the operator, 130 cancelled. on the text face a
 failed route and a wait both exit 2, as they always did.
@@ -173,4 +173,4 @@ prints `handoff.json`, the handoff's facts under a schema (files read and
 changed, the gates with their commands, the gates not run, the assumed lines,
 the decisions and who made each, what was left unverified, each pass), and
 writes it beside `handoff.md`. these names, and `capabilities`, `doctor`,
-`mcp`, `acp`, `chat` and `window`, are kept: no flow folder can take one.
+`check`, `provider`, `mcp` and `acp`, are kept: no flow folder can take one.

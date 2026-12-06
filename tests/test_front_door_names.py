@@ -10,7 +10,7 @@ from agentweft.runner import cli, prompts
 REPO = Path(__file__).resolve().parent.parent
 VERBS = ("status", "events", "questions", "answer", "cancel", "resume",
          "report", "capabilities", "doctor", "check", "provider", "mcp", "acp",
-         "chat", "window")
+         "settings")
 
 
 @pytest.fixture
@@ -64,13 +64,13 @@ def test_a_flow_named_for_a_verb_built_today_runs_the_verb_never_the_flow(
     a_flow(flow_root, name)
     code = from_run_py(["run.py", name, "--flows", str(flow_root)],
                        monkeypatch)
-    assert code == 1
+    assert code == (0 if name == "settings" else 1)
     runs = flow_root.parent / "runs"
     assert not runs.exists() or not [
         p for p in runs.iterdir() if p.is_dir() and not p.name.startswith(".")]
 
 
-@pytest.mark.parametrize("name", ["Status", "WINDOW", "Mcp"])
+@pytest.mark.parametrize("name", ["Status", "DOCTOR", "Mcp"])
 def test_the_reserved_names_are_refused_in_any_case(name, flow_root,
                                                     monkeypatch, capsys):
     """a case-blind file system finds `Status` for `status`, so the folder and
@@ -95,11 +95,11 @@ def test_show_and_step_refuse_a_reserved_flow(flow_root, capsys):
 
 
 def test_list_marks_a_reserved_flow_and_lists_the_rest(flow_root, capsys):
-    a_flow(flow_root, "chat")
+    a_flow(flow_root, "acp")
     a_flow(flow_root, "tidy")
     assert cli.cmd_list() == 0
     lines = capsys.readouterr().out.splitlines()
-    assert any(l.startswith("chat  REFUSED  ") for l in lines)
+    assert any(l.startswith("acp  REFUSED  ") for l in lines)
     assert any(l.startswith("tidy  [worker]") for l in lines)
 
 

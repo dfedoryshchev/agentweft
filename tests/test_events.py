@@ -134,7 +134,7 @@ def test_a_run_on_the_text_face_writes_no_events(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("value, wrong", [
-    ("operator:cli", ""), ("operator:typed", ""), ("window-model", ""),
+    ("operator:cli", ""), ("operator:typed", "x"), ("window-model", "x"),
     ("agent:codex", ""), ("agent:", "x"), ("lead", "x"), ("", "x"),
     (None, "x")])
 def test_who_wrote_a_task_is_one_of_a_closed_set(value, wrong):
@@ -143,7 +143,7 @@ def test_who_wrote_a_task_is_one_of_a_closed_set(value, wrong):
 
 @pytest.mark.parametrize("value, wrong", [
     ("operator:dialog", ""), ("operator:dialog-hooked", ""),
-    ("operator:typed", ""), ("operator:cli", ""), ("lead", ""),
+    ("operator:typed", "x"), ("operator:cli", ""), ("lead", ""),
     ("relayed:codex", ""), ("relayed:", "x"), ("agent:codex", "x"),
     ("operator", "x"), (None, "x")])
 def test_how_an_answer_came_is_one_of_a_closed_set(value, wrong):

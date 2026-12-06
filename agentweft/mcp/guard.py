@@ -1,4 +1,4 @@
-"""`agentweft mcp guard`: the plugin's one hook. before any tool of a
+"""`agentweft mcp guard`: the plugin's guard hook. before any tool of a
 session runs, it refuses one that may change files under a run working in a
 place: a tool in that folder, a path the call names under it, a shell
 command that names it from elsewhere. tools that only read, and agentweft's
@@ -7,7 +7,7 @@ as the operator (`agentweft answer` with no `--relayed`) or from starting an
 agentweft server of its own, whose dialog answers would read as the
 operator's.
 
-it guards the window, never the run: the run's own gates do not lean on
+it guards the session, never the run: the run's own gates do not lean on
 it, and a session with hooks off loses this and no guarantee. what it cannot
 see: a shell command that reaches the place without naming it (a variable, a
 script, a link). Claude Code hands the hook the tool call as JSON on stdin;

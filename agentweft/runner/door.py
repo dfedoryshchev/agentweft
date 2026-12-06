@@ -1,6 +1,6 @@
 """the six verbs of a run, one function each: start, status, events, answer,
-cancel, resume. every face (the CLI's commands, an MCP server, the lead's
-window) is a wrapper over these and adds nothing.
+cancel, resume. every face (the CLI's commands, the MCP server) is a wrapper
+over these and adds nothing.
 
 a run is a chain of legs, each one process, and nothing runs between them.
 a verb that starts a leg starts `agentweft <flow> ...` with the run's events

@@ -94,6 +94,17 @@ def test_a_flows_folder_that_holds_none_fails(bare, monkeypatch, capsys):
     assert "none found in empty" in capsys.readouterr().out
 
 
+def test_a_flow_folder_named_for_the_settings_page_fails(bare, monkeypatch,
+                                                        capsys):
+    (bare / "mine" / "settings").mkdir(parents=True)
+    (bare / "mine" / "settings" / "flow.yaml").write_text(
+        "name: settings\n", encoding="utf-8")
+    assert agentweft(monkeypatch, "doctor", "--flows", "mine") == 1
+    out = capsys.readouterr().out
+    assert "FAIL settings" in out
+    assert "a name agentweft keeps for a command" in out
+
+
 def test_a_place_env_doctor_refuses_is_said_and_fails(bare, monkeypatch,
                                                       capsys):
     (bare / ".env").write_text("PATH=bin\n", encoding="utf-8")

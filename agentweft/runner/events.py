@@ -50,11 +50,13 @@ RUN_ENDED = "run.ended"
 TYPES = (RUN_STARTED, LEG_STARTED, STEP_FINISHED, GATE_RESULT, QUESTION_ASKED,
          QUESTION_ANSWERED, LEG_ENDED, RUN_ENDED)
 
-# who wrote the task text, and how the operator's answer travelled
-TASK_BY_VALUES = ("operator:typed", "operator:cli", "window-model")
+# who wrote the task text, and how the operator's answer travelled, as a new
+# run may record them; a record read back is never held to these, since
+# older runs carry values no writer offers now
+TASK_BY_VALUES = ("operator:cli",)
 TASK_BY_PREFIX = "agent:"
 ANSWER_BY_VALUES = ("operator:dialog", "operator:dialog-hooked",
-                    "operator:typed", "operator:cli", "lead")
+                    "operator:cli", "lead")
 ANSWER_BY_PREFIX = "relayed:"
 
 _writing = threading.Lock()

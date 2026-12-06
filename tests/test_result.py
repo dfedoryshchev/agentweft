@@ -63,7 +63,7 @@ def test_a_parked_run_s_result_carries_its_question(tmp_path, monkeypatch,
 
 
 @pytest.mark.parametrize("by, listed", [("relayed:codex", True),
-                                        ("operator:typed", False)])
+                                        ("operator:cli", False)])
 def test_a_relayed_answer_is_on_the_result_and_a_typed_one_is_not(
         tmp_path, monkeypatch, capsys, by, listed):
     run = a_replay(tmp_path, monkeypatch, capsys, "ruling-resume", by=by)

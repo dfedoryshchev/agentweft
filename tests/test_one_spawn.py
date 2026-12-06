@@ -219,10 +219,7 @@ def test_a_leg_asked_inside_a_gate_stops_with_its_workers(legs):
 
 # where a process may be started, and the short calls left on
 # subprocess.run, each by (file, function)
-STARTERS = {("runner/tree.py", None), ("runner/door.py", "spawn"),
-            # the operator's own Claude Code on the console: no leg's child,
-            # it holds the terminal and a run's stop is not its end
-            ("mcp/window.py", "chat")}
+STARTERS = {("runner/tree.py", None), ("runner/door.py", "spawn")}
 # hands its own module's starter to tree.run, the one the suite stands in for
 SEAMS = {("providers/cli_provider.py", "call")}
 # a cancel ends a tree through tree.kill alone: nothing else kills by number

@@ -271,5 +271,5 @@ def test_a_verb_s_name_is_kept_from_every_flow():
 def door_names():
     from agentweft.runner import doorcli
 
-    return list(doorcli.COMMANDS) + ["capabilities", "doctor", "mcp", "acp",
-                                     "chat", "window"]
+    return list(doorcli.COMMANDS) + ["capabilities", "doctor", "check",
+                                     "provider", "mcp", "acp", "settings"]

@@ -185,14 +185,17 @@ def test_a_folder_whose_own_settings_carry_a_hook_takes_no_session_answer(
         server.task_update({"taskId": front1205.FIX, "inputResponses": {
             front1205.FIX: {"action": "accept",
                             "content": {"text": "yes"}}}})
-    assert hooked.FOLDER_HOOK in str(e.value)
+    told = hooked.refused(front1205.FIX, ["answer"])
+    assert str(e.value).endswith(told)
+    assert ("agentweft answer " + front1205.FIX + ' --option answer --text'
+            ' "<the answer>"') in told
     got = server.run_answer({"run": front1205.FIX, "question": front1205.FIX,
                              "option": "answer", "text": "yes"}, {}, False)
-    assert got["isError"] and hooked.FOLDER_HOOK in got["content"][0]["text"]
+    assert got["isError"] and got["content"][0]["text"] == told
     assert answered == []
     message = server.task_of(found)["inputRequests"][front1205.FIX][
         "params"]["message"]
-    assert message.endswith(hooked.FOLDER_HOOK)
+    assert message.endswith(told)
 
 
 def test_the_folder_check_reads_the_recorded_settings_shape(at):

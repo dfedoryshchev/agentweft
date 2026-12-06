@@ -213,23 +213,7 @@ def cmd_mcp():
     return server.serve()
 
 
-def cmd_chat():
-    """`chat`: open the lead's window, Claude Code started as agentweft's
-    lead in this folder."""
-    from agentweft.mcp import window
-
-    return window.chat(sys.argv[2:])
-
-
-def cmd_window():
-    """`window`: the same as `chat`; `window <verb>`: what the window's
-    hooks and status line run."""
-    from agentweft.mcp import window
-
-    return window.verb(sys.argv[2:])
-
-
 COMMANDS = {"status": cmd_status, "events": cmd_events,
             "questions": cmd_questions, "answer": cmd_answer,
             "cancel": cmd_cancel, "resume": cmd_resume, "report": cmd_report,
-            "mcp": cmd_mcp, "chat": cmd_chat, "window": cmd_window}
+            "mcp": cmd_mcp}

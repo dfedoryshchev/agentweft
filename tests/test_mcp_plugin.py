@@ -90,16 +90,8 @@ def test_the_skills_name_only_tools_the_server_lists():
     assert set(re.findall(r"`(run_[a-z]+)`", typed)) <= names
 
 
-def test_the_lead_s_voice_is_confined_to_the_window_s_three_tools():
-    text = read("agents", "lead.md")
-    said = front(text)
-    assert said["name"] == "lead" and said["description"]
-    assert said["tools"] == "mcp__agentweft__*"
-    for kept in ("hooks", "mcpServers", "permissionMode", "model"):
-        assert kept not in said
-    used = set(re.findall(r"`(run_[a-z]+)`", text))
-    assert used == {"run_start", "run_wait", "run_cancel"}
-    assert "utterances" in text and "[[aw " in text
+def test_the_plugin_ships_no_agent_of_its_own():
+    assert not (PLUGIN / "agents").exists()
 
 
 def test_the_plugin_s_files_ship_in_the_package():
@@ -123,10 +115,12 @@ def test_no_skill_teaches_the_model_to_answer_a_question():
         assert "--relayed" not in text, path
 
 
-def test_the_skills_say_what_run_start_takes_in_the_lead_s_window():
+def test_no_skill_names_the_retired_window():
     for skill in (("skills", "agentweft", "SKILL.md"),
                   ("skills", "run", "SKILL.md")):
-        assert "utterances" in read(*skill), skill
+        text = read(*skill)
+        assert "utterances" not in text and "agentweft chat" not in text, \
+            skill
 
 
 @pytest.fixture
