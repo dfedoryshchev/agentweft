@@ -96,7 +96,7 @@ def env_name(key):
     return PREFIX + key.upper()
 
 
-# each setting in plain words, for a person and for an agent guiding one:
+# each setting in plain words, for the operator and an agent guiding them:
 # (what it does, when it first matters). `agentweft init` prints these and
 # `docs/settings.md` is generated from them (`python -m
 # agentweft.runner.settings_page`)
@@ -221,7 +221,8 @@ def template(kept=()):
            " value set in the shell wins.",
            "# each line below is the default, commented out: take the # off"
            " and change the value to change it.",
-           "# a project's own .env may not loosen these."]
+           "# a project's own .env may not loosen these. each one in plain"
+           " words: agentweft settings"]
     for key in sorted(ABOUT):
         if key == "provider":
             continue

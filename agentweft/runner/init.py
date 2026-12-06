@@ -157,6 +157,7 @@ def summary(path):
     out.append("a spec file says what the project must do: a run checks its"
                " change against it")
     out.append("and parks for the operator rather than rewrite a line of it.")
+    out.append("what each setting does, in plain words: agentweft settings")
     return out
 
 

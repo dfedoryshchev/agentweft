@@ -32,7 +32,9 @@ in the same folder, commented out under its plain words, and ends by printing
 them with where to change each: take the `#` off a line and change the value.
 every run reads that file before it starts; a value set in the shell wins over
 it, and a flow file that sets `max_calls`, `max_tokens` or `tests_e2e` itself
-wins over both. init writes nothing into the folder it is started in.
+wins over both. `docs/settings.md` (or `agentweft settings`) says what each
+setting does, generated from the code. init writes nothing into the folder it
+is started in.
 
 `agentweft init --yes` takes the first answer and asks nothing, and is the one
 to use where nothing can answer (a script, a pipe that ends early): there init

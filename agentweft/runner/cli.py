@@ -152,6 +152,8 @@ def cmd_help():
   python run.py doctor [--json]   is this machine set up to run a flow: the
                                   flows it finds, each provider, Claude
                                   Code, the gates' python ("check" too)
+  python run.py settings          every setting in plain words, its default
+                                  and where to change it (docs/settings.md)
   python run.py step <flow> <role-or-step> [--workdir <dir>]
                        [--connector <name>] [--connector-for <role>=<name>,...]
                        [--tier-for <role>=<tier>,...]
@@ -395,6 +397,12 @@ def cmd_doctor():
     return doctor()
 
 
+def cmd_settings():
+    from .settings_page import main
+
+    return main([])
+
+
 def cmd_provider():
     print("provider is now doctor, which checks the setup and finds the flows"
           " itself: agentweft doctor")
@@ -497,7 +505,8 @@ def cmd_init():
 COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
             "help": cmd_help, "spend": cmd_spend,
             "step": cmd_step, "provider": cmd_provider, "doctor": cmd_doctor,
-            "check": cmd_doctor, "workflow": cmd_workflow,
+            "check": cmd_doctor, "settings": cmd_settings,
+            "workflow": cmd_workflow,
             "vocab": cmd_vocab, "verify": cmd_verify, "bench": cmd_bench,
             "worktree": cmd_worktree, "--help": cmd_help,
             "-h": cmd_help}
