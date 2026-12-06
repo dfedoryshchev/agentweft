@@ -23,20 +23,21 @@ from the top of the clone, in a virtual environment of its own:
     cd agentweft
     python -m venv .venv
     source .venv/bin/activate          (windows: .venv\Scripts\activate)
-    pip install -r requirements.txt
-    python run.py list --flows examples
-    python run.py minimal --force --flows examples
+    pip install -e .
+    agentweft list --flows examples
+    agentweft minimal --force --flows examples
 
-the examples run on a fake provider, so that works with no key and no setup.
-`docs/quickstart.md` goes further.
+`pip install -e .` puts the `agentweft` command on the environment's path:
+every command a run prints names it, the carry-on line for a run waiting on
+a question included. the examples run on a fake provider, so that works with
+no key and no setup. `docs/quickstart.md` goes further.
 
-pointed at a task instead of a copy of the flow per task, still from the top
-of the clone:
+pointed at a task instead of a copy of the flow per task:
 
-    python run.py fix-with-test --workdir ../my-project --task "add(1, 2) returns -1"
-    python run.py fix-with-test --workdir ../my-project --task-file bug.md
-    python run.py build-feature --workdir ../my-project --task "add mul(a, b) to calc.py"
-    python run.py build-feature --workdir ../my-project --task-file spec.md
+    agentweft fix-with-test --workdir ../my-project --task "add(1, 2) returns -1"
+    agentweft fix-with-test --workdir ../my-project --task-file bug.md
+    agentweft build-feature --workdir ../my-project --task "add mul(a, b) to calc.py"
+    agentweft build-feature --workdir ../my-project --task-file spec.md
 
 the gates of those two flows run `python -m pytest` in your project, with the
 `python` first on your `PATH`: with the environment above active, that is the
@@ -55,7 +56,7 @@ do not.
 
 which model each role runs on is a switch on the run, not an edit to the flow:
 
-    python run.py code-review --force --task-file change.diff --model-for reviewer=low,worker=opus
+    agentweft code-review --force --task-file change.diff --model-for reviewer=low,worker=opus
 
 a tier or a model id per role; `docs/providers.md` has the order it wins in,
 and every step's line in `steps.jsonl` records what it was asked to run on.
