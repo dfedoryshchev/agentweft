@@ -144,8 +144,8 @@ project_globs = None
 
 def spec_globs():
     """-> the globs a spec file is named by: `AGENTWEFT_SPEC_GLOBS` when it
-    is set (`agentweft init` asks for it), else the `spec:` list of the
-    project.yml the run started with, else the default
+    is set (the operator's `settings.env` or shell), else the `spec:` list
+    of the project.yml the run started with, else the default
     (`runner/settings.py`)."""
     from agentweft.runner import settings
 

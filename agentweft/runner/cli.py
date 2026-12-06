@@ -129,7 +129,7 @@ def show_resolved(spec):
 
 def cmd_help():
     print("""usage:
-  agentweft init [--yes] [--force]   the choices a first run needs, into .env
+  agentweft init [--yes] [--force]   the connector a first run needs
   python run.py <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
                        [--flows <dir>]
                        [--workdir <dir>] [--worktree [commit]]
@@ -178,14 +178,12 @@ def cmd_help():
 
 `agentweft` on the path is `python run.py`. every command reads --flows.
 
-init      asks the connector a flow that names none runs on (written to
-          connectors.yml in the operator's agentweft folder when none is
-          there), the
-          permission mode, the attribution trailer, the caps, end-to-end
-          tests, what a run commits and the spec globs, writes the rest to
-          .env and prints the quick start. --yes takes every default; an .env
-          already there is only rewritten with --force, and keeps the keys
-          init does not ask about.
+init      asks which provider runs the models and how agentweft reaches
+          them, written to connectors.yml in the operator's agentweft folder
+          when none is there; writes every other setting, commented out at
+          its default, to settings.env in the same folder; prints each with
+          where to change it, then the quick start. --yes takes the first
+          answer; --force writes settings.env again, keeping the lines set.
           `agentweft init --help` prints this part alone
 --force   ignore the schedule
 --resume  pick up a run that did not finish, read from its own manifest: the

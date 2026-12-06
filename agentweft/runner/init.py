@@ -1,137 +1,163 @@
-"""`agentweft init`: the few choices a first run needs.
+"""`agentweft init`: the one choice a first run needs from the operator.
 
 the first run on someone else's machine needed a claude settings file nobody
-had written down, and the attribution trailer landed on their commits. so the
-choices are asked once, each with the answer the runner would have used anyway
-as its default. the connector a flow that names none runs on goes into the
-operator's connectors file in their own folder (`settings.operator_home`),
-where a place's files cannot reach it; the rest goes where `load_env` already
-reads, as `AGENTWEFT_<KEY>` (`settings.py`).
+had written down, and a run once refused a line init itself had written into
+the project. so init asks only how the models are reached (the connector),
+and only when the operator's connectors file does not say it yet. every
+other setting keeps the default the runner uses anyway: init writes them,
+commented out, into the operator's settings file in their own folder
+(`settings.operator_home`), where a place's files cannot reach, and prints
+each with where to change it. nothing is written into the folder init is
+started in.
 """
 import re
-import shutil
 import sys
 from pathlib import Path
 
 from . import settings
-from ..flow.spec import COMMITS
 
-FILE = ".env"
-
-CONNECTORS = ("claude-sub", "claude-api")
-# `claude --permission-mode`'s choices, as `claude --help` lists them
-PERMISSION_MODES = ("dontAsk", "acceptEdits", "auto", "bypassPermissions",
-                    "manual", "plan")
 YES = ("y", "yes")
-NO = ("n", "no")
+# how a connector reaches its models, by its auth kind, in the operator's
+# words; `{binary}` is the adapter's own program
+HOW = {"login": "already logged in: {binary}'s own login (a subscription or"
+                " a console login), nothing to hand it",
+       "key": "an API key, read at each call from the file AGENTWEFT_KEY_FILE"
+              " names",
+       "cloud-chain": "a cloud account's own login (a profile and a region)",
+       "none": "no credential"}
+# the provider an endpoint kind stands for, as the operator would name it
+PROVIDER = {"anthropic": "claude"}
 
 
-class Question(object):
-    __slots__ = ("name", "text", "default", "choices", "kind", "note")
+class Choice(object):
+    """one connector init can offer: a built-in one an installed adapter
+    serves."""
 
-    def __init__(self, name, text, default, choices=None, kind="text",
-                 note=""):
-        self.name = name
-        self.text = text
-        self.default = default
-        self.choices = choices
-        self.kind = kind
-        self.note = note
+    __slots__ = ("name", "provider", "how", "said")
 
-    def shown(self):
-        out = self.text
-        if self.choices:
-            out += " (" + ", ".join(self.choices) + ")"
-        if self.kind == "bool":
-            return out + (" [Y/n]: " if self.default == "true" else " [y/N]: ")
-        return out + " [" + self.default + "]: "
-
-    def read(self, said):
-        """-> the value to write, or None when `said` is not an answer."""
-        said = said.strip()
-        if not said:
-            return self.default
-        if self.kind == "bool":
-            if said.lower() in YES:
-                return "true"
-            if said.lower() in NO:
-                return "false"
-            return None
-        if self.kind == "count":
-            return said if said.isdigit() else None
-        if self.kind == "globs":
-            return ",".join(g.strip() for g in said.split(",") if g.strip())
-        if self.choices and said not in self.choices:
-            return None
-        return said
-
-    def ask(self):
-        if self.note:
-            print(self.note)
-        while True:
-            value = self.read(input(self.shown()))
-            if value is not None:
-                return value
-            if self.kind == "bool":
-                print("  y or n")
-            elif self.kind == "count":
-                print("  a whole number, 0 for no cap")
-            else:
-                print("  one of: " + ", ".join(self.choices))
+    def __init__(self, name, provider, how, said):
+        self.name, self.provider, self.how, self.said = \
+            name, provider, how, said
 
 
-def env(key):
-    return settings.env_name(key)
+def offered():
+    """-> the Choices for every built-in connector but the stub, in the
+    order the built-ins are declared: the provider from its endpoint, how it
+    connects from its auth kind."""
+    from agentweft.providers import connectors
+
+    out = []
+    for name, block in connectors.BUILT_IN.items():
+        adapter = connectors.ADAPTERS.get(block.get("adapter"))
+        if adapter is None or block.get("adapter") == "stub":
+            continue
+        kind = (block.get("endpoint") or {}).get("kind") or block["adapter"]
+        auth = (block.get("auth") or {}).get("kind") or "none"
+        said = HOW.get(auth, auth).format(binary=adapter.binary or
+                                          block["adapter"])
+        out.append(Choice(name, PROVIDER.get(kind, kind), auth, said))
+    return out
 
 
-def text(value):
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, tuple):
-        return ",".join(value)
-    return str(value)
+def picked(said, among):
+    """-> the one of `among` (words) `said` names, by the word or its
+    number, None for neither."""
+    said = said.strip().lower()
+    if said.isdigit() and 0 < int(said) <= len(among):
+        return among[int(said) - 1]
+    return said if said in among else None
 
 
-def default(key):
-    return text(settings.DEFAULTS[key])
+def ask(question, among, words):
+    """-> the one of `among` the operator picks; the first on a blank
+    line. `words` says each, one a line."""
+    if len(among) == 1:
+        return among[0]
+    print(question)
+    for n, (word, said) in enumerate(zip(among, words), 1):
+        print("  " + str(n) + ". " + word + ": " + said)
+    while True:
+        got = input("[" + among[0] + "]: ")
+        if not got.strip():
+            return among[0]
+        found = picked(got, among)
+        if found is not None:
+            return found
+        print("  one of: " + ", ".join(among) + ", or its number")
 
 
-CONNECTOR = Question(
-    "connector", "the connector a flow that names none runs on", CONNECTORS[0],
-    CONNECTORS,
-    note="claude-sub runs the operator's installed claude under its own"
-         " login; claude-api hands it the key in the file AGENTWEFT_KEY_FILE"
-         " names. it goes into connectors.yml in the operator's agentweft"
-         " folder, where the operator maps a model per tier and declares"
-         " connectors of their own")
+def connector(yes):
+    """-> the Choice the operator picks: the provider, then how it
+    connects. `yes` takes the first of each."""
+    choices = offered()
+    providers = list(dict.fromkeys(c.provider for c in choices))
+    if yes:
+        return choices[0]
+    provider = ask("which provider runs the models", providers,
+                   [", ".join(c.how for c in choices if c.provider == p)
+                    for p in providers])
+    mine = [c for c in choices if c.provider == provider]
+    how = ask("how agentweft reaches " + provider + "'s models",
+              [c.how for c in mine], [c.said for c in mine])
+    return [c for c in mine if c.how == how][0]
 
-QUESTIONS = (
-    Question(env("permission_mode"), "the permission mode a step with a tool "
-             "grant runs claude in", default("permission_mode"),
-             PERMISSION_MODES,
-             note="dontAsk denies anything the step's grant did not allow"),
-    Question(env("co_author"), "keep the attribution trailer claude adds",
-             default("co_author"), kind="bool"),
-    Question(env("max_calls"), "calls a run may make before it parks",
-             default("max_calls"), kind="count"),
-    Question(env("max_tokens"), "tokens a run may spend before it parks, "
-             "0 for no cap", default("max_tokens"), kind="count"),
-    Question(env("tests_e2e"), "may coding flows write end-to-end tests",
-             default("tests_e2e"), kind="bool",
-             note="recommended: no. they are slow and want a running "
-                  "system; say yes only if this project has one to test"),
-    Question(env("commits"), "what a run commits", "none", COMMITS,
-             note="none leaves every change in the work tree, wip commits "
-                  "after each step, squash makes one commit per task"),
-    Question(env("spec_globs"), "the files that are the spec, as globs "
-             "from the top of the project, comma separated", "",
-             kind="globs",
-             note="blank leaves it to each project: the `spec:` list in its "
-                  "orchestrate/project.yml, then " + default("spec_globs")),
-)
 
-PRICES = Question("prices", "keep a price table of the operator's own here "
-                  "(prices.yaml)", "false", kind="bool")
+def operator_file(choice):
+    """-> (what init says about the operator's connectors file, whether it
+    names a connector already): a file there is the operator's and is never
+    written over; with none, one naming `choice` is written."""
+    from agentweft.providers import connectors
+
+    named = connectors.named_path()
+    if named is not None:
+        return (connectors.ENV + " names " + str(named) + ", the connectors"
+                " file runs read; init leaves it as it is"), True
+    path = settings.operator_home() / connectors.FILE
+    if path.exists():
+        return str(path) + ": already there, left as it is", True
+    if choice is None:
+        return "", False
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("version: 1\nselect:\n  default: " + choice.name + "\n",
+                    encoding="utf-8")
+    return "wrote " + str(path), False
+
+
+def settings_file(force):
+    """-> what init says about the operator's settings file: written with
+    every default commented out when it is not there; rewritten with
+    `force`, keeping each line the operator set; else left."""
+    path = settings.operator_home() / settings.SETTINGS_FILE
+    if path.exists() and not force:
+        return path, str(path) + ": already there, left as it is"
+    kept = []
+    if path.exists():
+        kept = [l for l in path.read_text(encoding="utf-8").splitlines()
+                if l.strip() and not l.strip().startswith("#")]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(settings.template(kept), encoding="utf-8")
+    return path, "wrote " + str(path)
+
+
+def summary(path):
+    """-> the closing lines: every setting init did not ask about, its
+    value in force now and where to change it."""
+    out = ["", "every other setting keeps its default. to change one, take"
+           " the # off its line in " + str(path) + " (or set it in the"
+           " shell):"]
+    width = max(len(settings.env_name(k)) for k in settings.ABOUT)
+    for key in sorted(settings.ABOUT):
+        if key == "provider":
+            continue
+        name = settings.env_name(key)
+        now = settings.shown(settings.get(key))
+        out.append("  " + name.ljust(width) + "  " + now)
+        out.append("  " + " " * width + "  first matters: "
+                   + settings.ABOUT[key][1])
+    out.append("a spec file says what the project must do: a run checks its"
+               " change against it")
+    out.append("and parks for the operator rather than rewrite a line of it.")
+    return out
 
 
 def found(folder, flow):
@@ -159,13 +185,13 @@ def quoted(path):
 
 def quick_start():
     where = found("examples", "minimal")
-    out = ["", "the quick start, from here:", ""]
+    out = ["", "to try it on the fake provider, at $0, then on a project:"]
     if where:
-        out.append("    agentweft minimal --force --flows " + quoted(where))
+        out.append("  agentweft minimal --force --flows " + quoted(where))
     else:
-        out.append("    agentweft minimal --force --flows examples"
+        out.append("  agentweft minimal --force --flows examples"
                    "    (from a clone of agentweft)")
-    real = ('    agentweft fix-with-test --workdir <the project> '
+    real = ('  agentweft fix-with-test --workdir <the project> '
             '--task "<the bug, in one line>"')
     flows = found("flows", "fix-with-test")
     if flows == "flows":
@@ -174,64 +200,31 @@ def quick_start():
         out.append(real + " --flows " + quoted(flows))
     else:
         out.append(real + "    (from a clone of agentweft)")
-    out += ["", "the first runs on the fake provider and costs nothing. the "
-            "second is a real run;", "`docs/quickstart.md` walks both."]
+    out.append("docs/quickstart.md walks both.")
     return out
-
-
-def kept(path, owned):
-    """-> the lines of an existing file that are not one of `owned`'s keys, so
-    `--force` rewrites the answers and leaves a key of yours alone."""
-    if not path.is_file():
-        return []
-    out = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        key = line.split("=", 1)[0].strip()
-        if line.strip().startswith("#") or key not in owned:
-            out.append(line)
-    return out
-
-
-def operator_file(connector):
-    """-> what init says about the operator's connectors file, once it has
-    written one naming `connector` as the default where there was none. a
-    file already there is the operator's, and is never written over."""
-    from agentweft.providers import connectors
-
-    named = connectors.named_path()
-    if named is not None:
-        return (connectors.ENV + " names " + str(named) + ", the connectors"
-                " file runs read; init leaves it as it is")
-    home = settings.operator_home()
-    path = home / connectors.FILE
-    if path.exists():
-        return str(path) + " is already there, left as it is"
-    home.mkdir(parents=True, exist_ok=True)
-    path.write_text("version: 1\nselect:\n  default: " + connector + "\n",
-                    encoding="utf-8")
-    return "wrote " + str(path)
 
 
 HELP = """usage: agentweft init [--yes] [--force]
 
-asks the connector a flow that names none runs on, the permission mode, the
-attribution trailer, the caps, end-to-end tests, what a run commits and the
-spec globs. the connector goes into connectors.yml in the operator's agentweft
-folder (AGENTWEFT_HOME, else the user config folder) when that file is not there
-yet; the rest goes to .env in this folder. then it prints the quick start.
+asks one thing: which provider runs the models and how agentweft reaches
+them (the connector a flow that names none runs on), and only when the
+operator's connectors file does not name one yet. that file is connectors.yml
+in the operator's agentweft folder (AGENTWEFT_HOME, else the user config
+folder). every other setting keeps its default; init writes each, commented
+out, into settings.env in the same folder and prints it with where to change
+it. nothing is written into this folder. then it prints the quick start.
 
---yes     take every default and ask nothing
---force   rewrite the keys init asks about in an .env already here, and
-          keep the rest"""
+--yes     take the first answer and ask nothing
+--force   write settings.env again, keeping every line set in it"""
 
 FLAGS = ("--yes", "--force")
-NO_ANSWERS = ("init asks its questions on stdin and the input ended before"
-              " the last answer, so nothing was written. `agentweft init"
-              " --yes` takes every default and asks nothing")
+NO_ANSWERS = ("init asks its question on stdin and the input ended before"
+              " the answer, so nothing was written. `agentweft init --yes`"
+              " takes the first answer and asks nothing")
 
 
 def cmd_init():
-    """python run.py init [--yes] [--force]"""
+    """agentweft init [--yes] [--force]"""
     given = sys.argv[2:]
     if "--help" in given or "-h" in given:
         print(HELP)
@@ -242,43 +235,33 @@ def cmd_init():
         print("init takes --yes and --force, not " + ", ".join(wrong)
               + "\n\n" + HELP)
         return 1
-    yes = "--yes" in sys.argv
-    force = "--force" in sys.argv
-    path = Path(FILE)
-    if path.exists() and not force:
-        print(FILE + " is already here, and init does not write over it."
-              " `agentweft init --force` rewrites the keys init asks about and"
-              " leaves the rest")
-        return 1
+    yes = "--yes" in given
     try:
         settings.operator_home()
     except ValueError as e:
         print(str(e))
         return 1
-    try:
-        connector = CONNECTOR.default if yes else CONNECTOR.ask()
-        answers = [(q.name, q.default if yes else q.ask()) for q in QUESTIONS]
-        prices = PRICES.default if yes else PRICES.ask()
-    except EOFError:
-        print()
-        print(NO_ANSWERS)
-        return 1
-    owned = [name for name, _ in answers]
-    lines = ["# written by agentweft init. `agentweft init --force` asks again"]
-    lines += [l for l in kept(path, owned) if not l.startswith("# written by")]
-    lines += [name + "=" + value for name, value in answers if value]
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print("wrote " + FILE)
-    print(operator_file(connector))
-    if prices == "true":
-        from agentweft.guardrails import prices as table
+    from .engine import load_env
 
-        own = Path("prices.yaml")
-        if own.exists():
-            print("prices.yaml is already here, left as it is")
-        else:
-            shutil.copyfile(table.SHIPPED, own)
-            print("wrote prices.yaml, a copy of the shipped table to edit")
-    for line in quick_start():
+    try:
+        load_env()
+    except ValueError:
+        # the setup check at the end prints it as its settings line
+        pass
+    said, named = operator_file(None)
+    if not named:
+        try:
+            choice = connector(yes)
+        except EOFError:
+            print()
+            print(NO_ANSWERS)
+            return 1
+        said, _ = operator_file(choice)
+        said = said + "\nthe connector: " + choice.name + " (" \
+            + choice.provider + ", " + choice.how + ")"
+    print(said)
+    path, wrote = settings_file("--force" in given)
+    print(wrote)
+    for line in summary(path) + quick_start():
         print(line)
     return 0

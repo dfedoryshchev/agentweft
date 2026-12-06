@@ -383,8 +383,8 @@ is `stub`), `auth: subscription` (`auth: {kind: login}`), `auth: api-key` and
 
 the key file of a connector with `auth: {kind: key}` is the auth's `file`,
 said in the operator's connectors file, else the file `AGENTWEFT_KEY_FILE`
-names: set it in the operator's shell, or in the `.env` that `agentweft init`
-writes where agentweft is started. a
+names: set it in the operator's shell, or in `settings.env` in the operator's
+agentweft folder (`agentweft init` writes it, every line commented out). a
 `.env` inside the place is the project's file, so a key file named there
 refuses the run before any process starts, with that `.env` named
 (`quickstart.md`).
@@ -847,8 +847,8 @@ and a granted step is started with:
   prompt is denied, so a granted Bash or Edit has to be pre-approved to run at
   all. on its own this flag fences nothing; `--tools` does.
 - `--permission-mode dontAsk`, always passed, because the mode a `-p` run
-  starts in otherwise depends on the host. `AGENTWEFT_PERMISSION_MODE` (which
-  `agentweft init` asks for) names another of `claude`'s modes; any mode but
+  starts in otherwise depends on the host. `AGENTWEFT_PERMISSION_MODE` (in the
+  operator's `settings.env` or shell) names another of `claude`'s modes; any mode but
   `dontAsk` stops the denial above from covering what the grant left out.
 - `--strict-mcp-config` and `--disallowedTools "mcp__*"`: `--tools` does not
   reach MCP tools, so the place's `.mcp.json` is not loaded and no MCP tool is
@@ -1125,11 +1125,10 @@ block:
       provider: cli
       co_author: true
 
-or every run takes it from `AGENTWEFT_CO_AUTHOR=true` in `.env`, which
-`agentweft init` asks about (off unless you say yes). either way the
-attribution setting is then left out of `--settings`, so the cli's own default
-answers. a provider block that says `co_author: false` wins over the `.env`
-line.
+or every run takes it from `AGENTWEFT_CO_AUTHOR=true` in the operator's
+`settings.env` or shell (off unless set). either way the attribution setting
+is then left out of `--settings`, so the cli's own default answers. a provider
+block that says `co_author: false` wins over that line.
 
 ### the model switch
 

@@ -5,8 +5,10 @@ and a default sitting in whichever module happened to need it. they disagreed,
 and which one won depended on where you looked.
 
 order, highest first: the step, the flow, the environment, the default. the
-environment is `AGENTWEFT_<KEY>`, which is what `agentweft init` writes to
-`.env`.
+environment is `AGENTWEFT_<KEY>`, set in the shell, in the operator's
+settings file (`settings.env` in their own folder, which `agentweft init`
+writes with every line commented out; a name the shell sets wins) or in a
+`.env`, as below.
 
 `.env` is read where agentweft is started, which can be the place itself,
 and a place's files are the project's: a clone ships them and a step can
@@ -94,6 +96,57 @@ def env_name(key):
     return PREFIX + key.upper()
 
 
+# each setting in plain words, for a person and for an agent guiding one:
+# (what it does, when it first matters). `agentweft init` prints these and
+# `docs/settings.md` is generated from them (`python -m
+# agentweft.runner.settings_page`)
+ABOUT = {
+    "commits": ("what a run commits: none leaves every change in the work"
+                " tree, wip commits after each step, squash makes one commit"
+                " per task", "a run's first change to a file"),
+    "permission_mode": ("the permission mode a step with a tool grant runs"
+                        " its program in. dontAsk refuses anything the step's"
+                        " grant did not allow; any other mode can let an"
+                        " action past the grant", "a step granted a tool"),
+    "co_author": ("whether a commit the claude program makes inside a step"
+                  " keeps the attribution trailer it adds (true keeps it)",
+                  "a commit made in a step"),
+    "max_calls": ("the model calls one run may make before it parks for the"
+                  " operator; 0 is no cap", "a run that makes that many"
+                  " calls"),
+    "max_tokens": ("the tokens one run may spend before it parks for the"
+                   " operator; 0 is no cap", "a run that spends that many"),
+    "max_turns": ("the turns one call of the claude program may take before"
+                  " it stops; 0 is no cap", "a long call"),
+    "tests_e2e": ("whether a coding flow writes end-to-end tests, over the"
+                  " flow's own `tests_e2e`", "a coding flow's test step"),
+    "tests_integration": ("whether a coding flow writes integration tests:"
+                          " auto writes them where the project has an entry"
+                          " point, true or false say so outright",
+                          "a coding flow's test step"),
+    "spec_globs": ("the files that say what the project must do (a spec,"
+                   " the requirements), as globs from the top of the"
+                   " project: a run checks its change against them, may add"
+                   " a line to one and parks for the operator rather than"
+                   " rewrite one. a project's own orchestrate/project.yml"
+                   " `spec:` list is read when this is not set",
+                   "a run that changes a spec"),
+    "timeout": ("the seconds one model call may take before it is ended and"
+                " tried again", "a slow call"),
+    "retries": ("how many times a failed model call is tried before the step"
+                " fails", "a failed call"),
+    "workers": ("how many fanned tasks of one step run side by side",
+                "a step that fans out"),
+    "provider": ("the provider a step on no connector runs on; a connector"
+                 " named in the operator's connectors file is the usual way"
+                 " to pick one", "a step that names neither"),
+}
+# where each operator's own settings live: one NAME=value a line, read before
+# every run with the shell's values winning; `agentweft init` writes it with
+# every line commented out
+SETTINGS_FILE = "settings.env"
+
+
 HOME = "AGENTWEFT_HOME"
 # the operator's folder, found when empty; a test points it elsewhere
 OPERATOR_HOME = []
@@ -135,12 +188,65 @@ def operator_home():
     return Path.home() / ".config" / "agentweft"
 
 
+def operator_env():
+    """-> (the (name, value) pairs of the operator's settings file, its
+    path), ([], None) when there is none or no operator folder can be
+    named. raises ValueError for a line that is not NAME=value."""
+    try:
+        path = operator_home() / SETTINGS_FILE
+    except ValueError:
+        return [], None
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return [], None
+    pairs = []
+    for n, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        k, eq, v = line.partition("=")
+        if not eq or not k.strip():
+            raise ValueError(str(path) + " line " + str(n)
+                             + " is not NAME=value")
+        pairs.append((k.strip(), v.strip()))
+    return pairs, path
+
+
+def template(kept=()):
+    """-> the operator's settings file as `agentweft init` writes it: every
+    setting at its default, commented out, under its plain words; `kept`
+    lines (the operator's own, from a file there before) after them."""
+    out = ["# agentweft's settings for every run, read before each one. a"
+           " value set in the shell wins.",
+           "# each line below is the default, commented out: take the # off"
+           " and change the value to change it.",
+           "# a project's own .env may not loosen these."]
+    for key in sorted(ABOUT):
+        if key == "provider":
+            continue
+        out += ["", "# " + ABOUT[key][0],
+                "# " + env_name(key) + "=" + shown(DEFAULTS[key])]
+    if kept:
+        out += ["", "# kept from the file that was here"] + list(kept)
+    return "\n".join(out) + "\n"
+
+
+def shown(value):
+    """-> a default as an environment line holds it."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, tuple):
+        return ",".join(value)
+    return str(value)
+
+
 def allowed(name, value):
     """-> whether a `.env` inside the place may set `name` to `value` in
     agentweft's own environment: a preference, or one of agentweft's settings
-    at what the run would use without the file or tighter (`agentweft init
-    --yes` writes the defaults where it is started, which is often the
-    place)."""
+    at what the run would use without the file or tighter (an older
+    `agentweft init --yes` wrote the defaults where it was started, which
+    is often the place)."""
     upper = name.upper()
     if upper in PREFERENCES or upper == "PYTHONIOENCODING":
         return True
@@ -184,7 +290,7 @@ def refusal(name, whose, in_place=True):
     if why is None:
         return said + NOT_READ
     return (said + why + ", which is the operator's to set, in their own"
-            " environment or a .env outside the "
+            " environment, their " + SETTINGS_FILE + " or a .env outside the "
             + ("place" if in_place else "repo"))
 
 

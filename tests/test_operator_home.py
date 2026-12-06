@@ -143,14 +143,12 @@ def test_init_writes_the_operator_s_connectors_file(place, monkeypatch,
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     assert data == {"version": 1, "select": {"default": "claude-sub"}}
     assert connectors.check_file(data) == []
-    env = (place / ".env").read_text(encoding="utf-8")
-    assert "MODEL" not in env
-    assert "AGENTWEFT_PROVIDER" not in env
+    assert not (place / ".env").exists()
     assert "wrote " + str(path) in capsys.readouterr().out
 
 
 def test_init_takes_the_connector_it_is_told(place, monkeypatch):
-    left = ["claude-api"] + [""] * 20
+    left = ["key"]
     monkeypatch.setattr("builtins.input", lambda prompt="": left.pop(0))
     assert agentweft(monkeypatch, "init") == 0
     data = yaml.safe_load((settings.operator_home() / "connectors.yml")
@@ -166,7 +164,7 @@ def test_init_leaves_an_operator_file_already_there(place, monkeypatch,
     (home / "connectors.yml").write_text(mine, encoding="utf-8")
     assert agentweft(monkeypatch, "init", "--yes") == 0
     assert (home / "connectors.yml").read_text(encoding="utf-8") == mine
-    assert "connectors.yml is already there, left as it is" \
+    assert "connectors.yml: already there, left as it is" \
         in capsys.readouterr().out
 
 

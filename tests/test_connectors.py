@@ -416,8 +416,8 @@ def test_a_key_file_named_by_a_dot_env_inside_the_place_is_refused(
     assert str(e.value) == (
         "AGENTWEFT_KEY_FILE is set by " + str((place / ".env").resolve())
         + ", inside the place: it picks a credential or where one is sent,"
-        " which is the operator's to set, in their own environment or a .env"
-        " outside"
+        " which is the operator's to set, in their own environment, their"
+        " settings.env or a .env outside"
         " the place")
     p = providers.build("claude-api", where=place)
     assert "no key file" in p.refuses()

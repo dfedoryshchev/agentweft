@@ -42,15 +42,6 @@ def agentweft(monkeypatch, *args):
     return cli.entrypoint()
 
 
-def written(path):
-    out = {}
-    for line in path.read_text(encoding="utf-8").splitlines():
-        if line and not line.startswith("#"):
-            k, v = line.split("=", 1)
-            out[k] = v
-    return out
-
-
 def answers(monkeypatch, *said):
     left = list(said)
     asked = []
@@ -65,76 +56,174 @@ def answers(monkeypatch, *said):
 # init
 
 
-def test_init_yes_writes_every_setting_with_its_default(place, monkeypatch,
-                                                         capsys):
+def mine():
+    return settings.operator_home() / settings.SETTINGS_FILE
+
+
+def connectors_file():
+    return settings.operator_home() / "connectors.yml"
+
+
+def test_init_yes_writes_nothing_where_it_starts_and_asks_nothing(
+        place, monkeypatch, capsys):
+    asked = answers(monkeypatch)
     assert agentweft(monkeypatch, "init", "--yes") == 0
-    got = written(place / ".env")
-    assert got == {"AGENTWEFT_PERMISSION_MODE": "dontAsk",
-                   "AGENTWEFT_CO_AUTHOR": "false",
-                   "AGENTWEFT_MAX_CALLS": "25", "AGENTWEFT_MAX_TOKENS": "0",
-                   "AGENTWEFT_TESTS_E2E": "false", "AGENTWEFT_COMMITS": "none"}
-    assert not (place / "prices.yaml").exists()
+    assert asked == []
+    assert list(place.iterdir()) == []
+    assert connectors_file().read_text(encoding="utf-8").endswith(
+        "default: claude-sub\n")
+    assert settings.operator_env() == ([], mine())
     out = capsys.readouterr().out
     assert "agentweft minimal --force --flows" in out
     assert "agentweft fix-with-test --workdir" in out
 
 
-def test_init_yes_asks_nothing(place, monkeypatch):
-    asked = answers(monkeypatch)
-    assert agentweft(monkeypatch, "init", "--yes") == 0
-    assert asked == []
-
-
-def test_init_never_overwrites_without_force(place, monkeypatch, capsys):
-    (place / ".env").write_text("API_KEY=mine\n", encoding="utf-8")
-    assert agentweft(monkeypatch, "init", "--yes") == 1
-    assert (place / ".env").read_text(encoding="utf-8") == "API_KEY=mine\n"
-    assert "--force" in capsys.readouterr().out
-    assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
-    got = written(place / ".env")
-    assert got["AGENTWEFT_COMMITS"] == "none"
-    assert got["API_KEY"] == "mine"
-
-
-def test_init_writes_what_it_was_told_and_asks_again_on_a_wrong_answer(
-        place, monkeypatch):
-    asked = answers(monkeypatch, "api", "claude-api", "acceptEdits",
-                    "y", "40", "100000", "yes", "often", "squash",
-                    "SPEC.md, docs/rfc*", "y")
+def test_init_asks_only_how_the_one_provider_is_reached(place, monkeypatch,
+                                                        capsys):
+    asked = answers(monkeypatch, "often", "2")
     assert agentweft(monkeypatch, "init") == 0
-    got = written(place / ".env")
-    assert "connector" in asked[1] and asked[1] == asked[0]
-    assert (settings.operator_home() / "connectors.yml").read_text(
-        encoding="utf-8").endswith("default: claude-api\n")
-    assert not any(k.startswith(("MODEL", "AGENTWEFT_PROVIDER")) for k in got)
-    assert got["AGENTWEFT_PERMISSION_MODE"] == "acceptEdits"
-    assert got["AGENTWEFT_CO_AUTHOR"] == "true"
-    assert (got["AGENTWEFT_MAX_CALLS"], got["AGENTWEFT_MAX_TOKENS"]) == \
-        ("40", "100000")
-    assert got["AGENTWEFT_TESTS_E2E"] == "true"
-    assert got["AGENTWEFT_COMMITS"] == "squash"
-    assert got["AGENTWEFT_SPEC_GLOBS"] == "SPEC.md,docs/rfc*"
-    assert (place / "prices.yaml").is_file()
-    assert sum("commit" in a for a in asked) == 2
+    assert asked == ["[login]: ", "[login]: "]
+    assert connectors_file().read_text(encoding="utf-8").endswith(
+        "default: claude-api\n")
+    out = capsys.readouterr().out
+    assert "how agentweft reaches claude's models" in out
+    assert "1. login: already logged in: claude's own login" in out
+    assert "2. key: an API key" in out
+    assert "the connector: claude-api (claude, key)" in out
 
 
-def test_init_force_keeps_a_price_table_already_there(place, monkeypatch,
-                                                     capsys):
-    (place / ".env").write_text("API_KEY=x\n", encoding="utf-8")
-    (place / "prices.yaml").write_text("mine: 1\n", encoding="utf-8")
-    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
-    assert agentweft(monkeypatch, "init", "--force") == 0
-    assert (place / "prices.yaml").read_text(encoding="utf-8") == "mine: 1\n"
-    assert "prices.yaml is already here" in capsys.readouterr().out
+def test_init_asks_nothing_once_the_connectors_file_names_one(
+        place, monkeypatch, capsys):
+    connectors_file().parent.mkdir(parents=True)
+    connectors_file().write_text("version: 1\n", encoding="utf-8")
+    asked = answers(monkeypatch)
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == []
+    assert connectors_file().read_text(encoding="utf-8") == "version: 1\n"
+    assert "already there, left as it is" in capsys.readouterr().out
 
 
-def test_init_force_leaves_a_line_it_no_longer_asks_about(place,
-                                                          monkeypatch):
-    (place / ".env").write_text("MODEL_HIGH=sonnet\nAGENTWEFT_PROVIDER=api\n",
-                                encoding="utf-8")
+def test_init_offers_each_built_in_connector_by_provider_and_auth():
+    got = [(c.name, c.provider, c.how) for c in init.offered()]
+    assert got == [("claude-sub", "claude", "login"),
+                   ("claude-api", "claude", "key")]
+
+
+def test_the_closing_summary_names_every_setting_and_where_to_change_it(
+        place, monkeypatch, capsys):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    out = capsys.readouterr().out
+    assert "take the # off its line in " + str(mine()) in out
+    for key in settings.ABOUT:
+        if key != "provider":
+            assert settings.env_name(key) in out, key
+    assert "python run.py" not in out
+    paths = (str(settings.operator_home()), quoted_repo())
+    assert max(len(l) for l in out.splitlines()
+               if not any(p in l for p in paths)) <= 80
+
+
+def test_the_closing_summary_prints_the_value_set_in_the_settings_file(
+        place, monkeypatch, capsys):
+    connectors_file().parent.mkdir(parents=True)
+    connectors_file().write_text("version: 1\n", encoding="utf-8")
+    mine().write_text("AGENTWEFT_COMMITS=squash\n", encoding="utf-8")
+    assert agentweft(monkeypatch, "init") == 0
+    out = capsys.readouterr().out
+    summary = out.split("every other setting keeps its default")[1]
+    line = [l for l in summary.splitlines()
+            if l.strip().startswith("AGENTWEFT_COMMITS ")]
+    assert line and line[0].split()[-1] == "squash", line
+
+
+def quoted_repo():
+    return init.quoted(str(REPO)).strip('"')
+
+
+def test_a_line_the_operator_sets_in_their_settings_reaches_a_run_in_place(
+        place, monkeypatch):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    mine().write_text(mine().read_text(encoding="utf-8").replace(
+        "# AGENTWEFT_COMMITS=none", "AGENTWEFT_COMMITS=wip"),
+        encoding="utf-8")
+    engine.load_env(place)
+    assert settings.get("commits") == "wip"
+    assert settings.DOTENV["AGENTWEFT_COMMITS"] == str(mine())
+
+
+def test_init_never_writes_a_line_the_settings_check_refuses(place,
+                                                             monkeypatch):
+    def said(prompt=""):
+        return "wip" if "commit" in prompt else ""
+    monkeypatch.setattr(builtins, "input", said)
+    assert agentweft(monkeypatch, "init") == 0
+    for path in place.rglob("*"):
+        if path.is_file():
+            pairs = [tuple(l.split("=", 1)) for l in path.read_text(
+                encoding="utf-8").splitlines()
+                if l.strip() and not l.startswith("#")]
+            settings.sorted_out(pairs, str(path), place)
+
+
+def test_every_default_init_writes_holds_when_switched_on_in_place(
+        place, monkeypatch):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    text = mine().read_text(encoding="utf-8")
+    on = "\n".join(l[2:] if l.startswith("# AGENTWEFT_") else l
+                   for l in text.splitlines())
+    mine().write_text(on, encoding="utf-8")
+    engine.load_env(place)
+    for key in settings.ABOUT:
+        if key != "provider":
+            assert settings.get(key) == settings.DEFAULTS[key], key
+
+
+def test_the_shell_wins_over_the_operators_settings_file(place, monkeypatch):
+    mine().parent.mkdir(parents=True)
+    mine().write_text("AGENTWEFT_MAX_CALLS=9\nAGENTWEFT_TIMEOUT=50\n",
+                      encoding="utf-8")
+    os.environ["AGENTWEFT_MAX_CALLS"] = "4"
+    engine.load_env(place)
+    assert settings.get("max_calls") == 4
+    assert settings.get("timeout") == 50
+
+
+def test_a_place_dot_env_may_hold_the_operators_own_tighter_value(
+        place, monkeypatch):
+    mine().parent.mkdir(parents=True)
+    mine().write_text("AGENTWEFT_MAX_CALLS=60\n", encoding="utf-8")
+    (place / ".env").write_text("AGENTWEFT_MAX_CALLS=40\n", encoding="utf-8")
+    engine.load_env(place)
+    assert settings.get("max_calls") == 40
+
+
+def test_an_operator_folder_that_cannot_be_named_reads_no_settings_file(
+        place, monkeypatch):
+    monkeypatch.setattr(settings, "OPERATOR_HOME", [])
+    os.environ["AGENTWEFT_HOME"] = "relative/folder"
+    engine.load_env(place)
+    assert settings.operator_env() == ([], None)
+
+
+def test_a_settings_file_line_that_is_not_name_equals_value_is_refused(
+        place, monkeypatch):
+    mine().parent.mkdir(parents=True)
+    mine().write_text("# a note\nJUSTANAME\n", encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        engine.load_env(place)
+    assert str(e.value) == str(mine()) + " line 2 is not NAME=value"
+
+
+def test_init_force_writes_the_settings_again_keeping_what_was_set(
+        place, monkeypatch, capsys):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    with open(mine(), "a", encoding="utf-8") as f:
+        f.write("AGENTWEFT_COMMITS=squash\n")
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    assert "AGENTWEFT_COMMITS=squash" in mine().read_text(encoding="utf-8")
     assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
-    got = written(place / ".env")
-    assert (got["MODEL_HIGH"], got["AGENTWEFT_PROVIDER"]) == ("sonnet", "api")
+    assert settings.operator_env()[0] == [("AGENTWEFT_COMMITS", "squash")]
+    assert "# AGENTWEFT_COMMITS=none" in mine().read_text(encoding="utf-8")
 
 
 def a_host_project(place):
@@ -157,23 +246,14 @@ def hashes(place):
 def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
                                                           capsys):
     a_host_project(place)
+    (place / ".env").write_text("API_KEY=mine\n", encoding="utf-8")
     before = hashes(place)
-    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
+    answers(monkeypatch, "")
     assert agentweft(monkeypatch, "init") == 0
-    after = hashes(place)
-    assert {k: after[k] for k in before} == before
-    assert set(after) - set(before) == {".env", "prices.yaml"}
-    capsys.readouterr()
-
-    assert agentweft(monkeypatch, "init", "--yes") == 1
-    assert hashes(place) == after
-    assert "init does not write over it" in capsys.readouterr().out
-
-    (place / "prices.yaml").write_bytes(b"mine: 1\n")
-    edited = hashes(place)
-    answers(monkeypatch, *[""] * (len(init.QUESTIONS) + 1) + ["y"])
+    assert hashes(place) == before
+    answers(monkeypatch, "")
     assert agentweft(monkeypatch, "init", "--force") == 0
-    assert hashes(place) == edited
+    assert hashes(place) == before
 
 
 @pytest.mark.parametrize("flag", ["--help", "-h"])
@@ -183,14 +263,14 @@ def test_init_help_prints_help_and_asks_nothing(place, monkeypatch, capsys,
     assert agentweft(monkeypatch, "init", flag) == 0
     out = capsys.readouterr().out
     assert out.startswith("usage: agentweft init [--yes] [--force]")
-    assert "--yes     take every default" in out
+    assert "--yes     take the first answer" in out
     assert asked == []
-    assert not (place / ".env").exists()
+    assert not mine().exists() and list(place.iterdir()) == []
 
 
 def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
         place, monkeypatch, capsys):
-    left = ["cli", ""]
+    left = ["cli"]
 
     def ends(prompt=""):
         if not left:
@@ -209,19 +289,25 @@ def test_init_refuses_a_flag_it_does_not_take(place, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "init takes --yes and --force, not --yse" in out
     assert asked == []
-    assert not (place / ".env").exists()
+    assert not mine().exists()
 
 
 def test_init_still_takes_flows_beside_its_flags(place, monkeypatch):
     assert agentweft(monkeypatch, "init", "--yes", "--flows",
                      str(REPO / "examples")) == 0
-    assert (place / ".env").is_file()
+    assert mine().is_file()
 
 
 @pytest.mark.parametrize("args", [["init", "--help"], ["init"]])
 def test_init_from_a_shell_with_no_input_prints_no_traceback(tmp_path, args):
+    home = tmp_path / "operator"
+    work = tmp_path / "work"
+    work.mkdir()
+    env = dict((k, v) for k, v in os.environ.items()
+               if not k.startswith("AGENTWEFT_"))
+    env["AGENTWEFT_HOME"] = str(home)
     r = subprocess.run([sys.executable, str(REPO / "run.py")] + args,
-                       cwd=tmp_path, stdin=subprocess.DEVNULL,
+                       cwd=work, stdin=subprocess.DEVNULL, env=env,
                        capture_output=True, encoding="utf-8", timeout=60)
     assert "Traceback" not in r.stdout + r.stderr
     assert "EOFError" not in r.stdout + r.stderr
@@ -231,12 +317,7 @@ def test_init_from_a_shell_with_no_input_prints_no_traceback(tmp_path, args):
     else:
         assert r.returncode == 0
         assert r.stdout.startswith("usage: agentweft init")
-    assert not (tmp_path / ".env").exists()
-
-
-def test_the_permission_modes_offered_are_the_ones_claude_takes():
-    assert init.PERMISSION_MODES == ("dontAsk", "acceptEdits", "auto",
-                                     "bypassPermissions", "manual", "plan")
+    assert list(work.iterdir()) == [] and not home.exists()
 
 
 def test_the_quick_start_init_prints_ends_green(place, monkeypatch, capsys):
@@ -368,22 +449,27 @@ def test_a_key_the_defaults_do_not_know_comes_back_as_written(place):
 
 def test_the_falses_init_writes_read_as_false(place, monkeypatch):
     assert agentweft(monkeypatch, "init", "--yes") == 0
+    mine().write_text(mine().read_text(encoding="utf-8").replace(
+        "# AGENTWEFT_CO_AUTHOR", "AGENTWEFT_CO_AUTHOR").replace(
+        "# AGENTWEFT_TESTS_E2E", "AGENTWEFT_TESTS_E2E"), encoding="utf-8")
     engine.load_env()
+    assert os.environ["AGENTWEFT_CO_AUTHOR"] == "false"
     assert settings.get("co_author") is False
     assert settings.get("tests_e2e") is False
 
 
 def test_init_answers_reach_the_run(place, monkeypatch, fake_cli):
     assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
-    (place / ".env").write_text(
-        (place / ".env").read_text(encoding="utf-8")
-        .replace("AGENTWEFT_CO_AUTHOR=false", "AGENTWEFT_CO_AUTHOR=true")
-        .replace("dontAsk", "acceptEdits")
+    mine().write_text(
+        mine().read_text(encoding="utf-8")
+        .replace("# AGENTWEFT_CO_AUTHOR=false", "AGENTWEFT_CO_AUTHOR=true")
+        .replace("# AGENTWEFT_PERMISSION_MODE=dontAsk",
+                 "AGENTWEFT_PERMISSION_MODE=acceptEdits")
         + "AGENTWEFT_SPEC_GLOBS=docs/rfc*\n",
         encoding="utf-8")
-    # answers looser than the defaults are the person's, read from a folder
-    # the run's place is not in (`--workdir` elsewhere)
-    engine.load_env(place.parent / "elsewhere")
+    # the operator's own settings, looser than the defaults, reach a run in
+    # the place itself
+    engine.load_env(place)
     assert providers.build({}).connector == "claude-sub"
     cli_ = fake_cli(answer("ok\n"))
     providers.build({"provider": "cli", "command": "claude"},
@@ -414,7 +500,8 @@ def test_a_dot_env_in_the_place_cannot_loosen_the_run(tmp_path, monkeypatch,
     assert ("AGENTWEFT_PERMISSION_MODE is set by "
             + str((work / ".env").resolve()) + ", inside the place: it loosens"
             " a guard, which is the operator's to set, in their own"
-            " environment or a .env outside the place") in said
+            " environment, their settings.env or a .env outside the place"
+            ) in said
     assert "AGENTWEFT_TIMEOUT" not in said
 
 
@@ -427,7 +514,8 @@ def refused(work, name, why):
     return (name + " is set by " + str((work / ".env").resolve())
             + ", inside the place: it " + why
             + ("" if why == NOT_READ else ", which is the operator's to set,"
-               " in their own environment or a .env outside the place"))
+               " in their own environment, their settings.env or a .env"
+               " outside the place"))
 
 
 @pytest.mark.parametrize("name, value, why", [
@@ -714,10 +802,10 @@ def test_a_place_s_dot_env_may_hold_a_setting_no_looser_than_yours(
     work.mkdir()
     monkeypatch.setattr(os, "environ", dict(os.environ))
     monkeypatch.chdir(work)
-    monkeypatch.setattr(sys, "argv", ["agentweft", "init", "--yes"])
-    assert cli.entrypoint() == 0
-    with open(work / ".env", "a", encoding="utf-8") as f:
-        f.write("AGENTWEFT_MAX_TURNS=10\nAGENTWEFT_MAX_TOKENS=0\n")
+    (work / ".env").write_text("AGENTWEFT_PERMISSION_MODE=dontAsk\n"
+                               "AGENTWEFT_MAX_CALLS=25\n"
+                               "AGENTWEFT_MAX_TURNS=10\nAGENTWEFT_MAX_TOKENS=0\n",
+                               encoding="utf-8")
     os.environ["AGENTWEFT_MAX_TOKENS"] = "50000"
     with pytest.raises(ValueError) as e:
         engine.load_env(work)

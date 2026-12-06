@@ -907,7 +907,7 @@ read from the place and not the top of the repo, and a `*` never crosses a
 `/` (the handoff's rulings use the same definition). a project names its own
 in `orchestrate/project.yml`, `spec: [docs/*.md, rules]` (a glob that names
 a folder names every file under it), read once from the copy the run started
-with; `AGENTWEFT_SPEC_GLOBS` (a comma list, `agentweft init` asks for it)
+with; `AGENTWEFT_SPEC_GLOBS` (a comma list, in the operator's `settings.env`)
 wins over both when it is set. a `spec:` entry that is absolute, climbs out
 with `..`, or is empty stops the run before its first step. the test
 runner's own files are in none of the three: `conftest.py` anywhere, `pytest.ini`,

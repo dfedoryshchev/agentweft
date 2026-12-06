@@ -35,16 +35,26 @@ HERE = Path(__file__).resolve().parent
 
 
 def load_env(place="."):
-    """`.env` in the folder agentweft starts in, applied to its own
-    environment: whole when that folder is outside `place`, the run's place,
-    and outside the repo the place is in, and only what
-    `settings.sorted_out` allows when it is either. raises ValueError, before
-    anything is applied, for a line that is not NAME=value or a name
-    refused."""
+    """the operator's settings file (`settings.operator_env`), each name the
+    shell does not set, then `.env` in the folder agentweft starts in,
+    applied to its own environment: whole when that folder is outside
+    `place`, the run's place, and outside the repo the place is in, and only
+    what `settings.sorted_out` allows when it is either. raises ValueError,
+    before anything of that file is applied, for a line that is not
+    NAME=value or a name refused."""
     # not worth a dependency for this
     from . import settings
 
+    def applied(pairs, whose):
+        for k, v in pairs:
+            os.environ[k] = v
+            settings.DOTENV[k] = whose
+
     settings.STARTED_IN_PLACE = settings.the_projects(".", place)
+    own, path = settings.operator_env()
+    # applied before the place's file is judged, which may then hold the
+    # operator's value or a tighter one
+    applied([(k, v) for k, v in own if k not in os.environ], str(path))
     if not os.path.exists(".env"):
         return
     # judged where it sits: a `.env` in the place that links out of it is
@@ -62,9 +72,7 @@ def load_env(place="."):
                                  + " is not NAME=value")
             pairs.append((k, v))
     keep, aside = settings.sorted_out(pairs, whose, place)
-    for k, v in keep:
-        os.environ[k] = v
-        settings.DOTENV[k] = whose
+    applied(keep, whose)
     settings.PLACE_ENV.update(aside)
 
 
