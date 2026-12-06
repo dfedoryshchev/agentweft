@@ -152,8 +152,9 @@ def dialogs():
                     + hooked.refused())
     if hooked.dialog_hooked():
         return Line(WARN, "dialogs", "an Elicitation hook in Claude Code's"
-                    " user settings, or a plugin they enable, could answer a"
-                    " run's dialog with no person; such an answer is recorded"
+                    " user settings, or in an installed plugin they enable,"
+                    " could answer a run's dialog with no person; such an"
+                    " answer is recorded"
                     " as operator:dialog-hooked. managed settings are not"
                     " read")
     return Line(OK, "dialogs", "no Elicitation hook in Claude Code's user"

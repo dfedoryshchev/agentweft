@@ -229,8 +229,8 @@ def hello_lines(place):
         lines.append("agentweft: " + hooked.refused(run))
     elif hooked.dialog_hooked():
         lines.append("agentweft: an Elicitation hook in Claude Code's user"
-                     " settings, or a plugin they enable, could answer a"
-                     " run's dialog; such an answer is recorded as"
+                     " settings, or in an installed plugin they enable,"
+                     " could answer a run's dialog; such an answer is recorded as"
                      " operator:dialog-hooked (managed settings are not read)")
     return lines
 

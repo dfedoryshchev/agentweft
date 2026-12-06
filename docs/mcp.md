@@ -170,14 +170,24 @@ an answer recorded `operator:dialog` is one that came back through a
 face that client is the operator's own session, so the record means the
 session's dialog, on the session's trust. so at each answer the server reads
 the operator's user settings: an `Elicitation` hook there that could match
-agentweft's server, or any plugin they enable but agentweft's, records the
-answer `operator:dialog-hooked`, listed beside the head. a hook or an
-enabled plugin in the folder's own `.claude/settings.json` or
-`.claude/settings.local.json` is the repository's, so for a run in that
-folder the server takes no answer from a session at all: `tasks/update`
-and `run_answer` are refused, the question's dialog says so, and the
-operator answers with `agentweft answer <run>`. managed settings are not
-read. `agentweft doctor` and the opening line say the same.
+agentweft's server, or a plugin they enable that could answer, records the
+answer `operator:dialog-hooked`, listed beside the head. a plugin could
+answer when it is installed (a record in `installed_plugins.json` under the
+plugins folder: `CLAUDE_CODE_PLUGIN_CACHE_DIR`, else `plugins` in
+`CLAUDE_CONFIG_DIR` or `~/.claude`, taken from the server's own environment)
+and its `hooks/hooks.json` or its manifest's `hooks` carries an
+`Elicitation` event; one whose files cannot be read counts. one a folder
+enables but no record holds does not load and does not count there; one the
+user settings enable with no record counts, since a user install always
+writes one. agentweft's own plugin carries no `Elicitation` hook, so it
+reads clean by the same check. a hook,
+or a plugin that could answer, enabled in the folder's own
+`.claude/settings.json` or `.claude/settings.local.json` (the local file
+winning) is the repository's, so for a run in that folder the server takes
+no answer from a session at all: `tasks/update` and `run_answer` are
+refused, the question's dialog says so, and the operator answers with
+`agentweft answer <run>`. managed settings are not read. `agentweft doctor`
+and the opening line say the same.
 
 ## the resources
 

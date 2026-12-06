@@ -223,14 +223,24 @@ def test_a_hook_in_the_operators_own_settings_marks_the_answer_hooked(
 
 
 def test_a_local_settings_file_counts_and_a_broken_one_holds_nothing(
-        tmp_path):
-    local = tmp_path / ".claude" / "settings.local.json"
-    local.parent.mkdir()
+        tmp_path, monkeypatch):
+    root = tmp_path / "plugins"
+    at = root / "cache" / "x" / "other" / "1.0.0"
+    (at / "hooks").mkdir(parents=True)
+    (at / "hooks" / "hooks.json").write_text(json.dumps({"hooks": {
+        "Elicitation": [{"hooks": []}]}}), encoding="utf-8")
+    (root / "installed_plugins.json").write_text(json.dumps({"plugins": {
+        "other@x": [{"scope": "local", "installPath": str(at)}]}}),
+        encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CODE_PLUGIN_CACHE_DIR", str(root))
+    place = tmp_path / "place"
+    local = place / ".claude" / "settings.local.json"
+    local.parent.mkdir(parents=True)
     local.write_text(json.dumps({"enabledPlugins": {"other@x": True}}),
                      encoding="utf-8")
-    assert hooked.in_folder(tmp_path) == [str(local)]
+    assert hooked.in_folder(place) == [str(local)]
     local.write_text("{not json", encoding="utf-8")
-    assert hooked.in_folder(tmp_path) == []
+    assert hooked.in_folder(place) == []
 
 
 def test_the_plugin_runs_both_notices():
@@ -239,9 +249,16 @@ def test_the_plugin_runs_both_notices():
     start = [g for g in data["PreToolUse"]
              if "agentweft mcp starting" in g["hooks"][0]["command"]]
     assert len(start) == 1
-    for name in ("mcp__plugin_agentweft_agentweft__run_start",
+    plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(
+        encoding="utf-8"))["name"]
+    [server_name] = json.loads((PLUGIN / ".mcp.json").read_text(
+        encoding="utf-8"))["mcpServers"]
+    shipped = "mcp__plugin_" + plugin + "_" + server_name + "__"
+    for name in (shipped + "run_start",
+                 "mcp__plugin_agentweft_agentweft__run_start",
                  "mcp__agentweft__run_start"):
         assert re.fullmatch(start[0]["matcher"], name)
-    assert not re.fullmatch(start[0]["matcher"], "mcp__agentweft__run_wait")
+    for name in (shipped + "run_wait", "mcp__agentweft__run_wait"):
+        assert not re.fullmatch(start[0]["matcher"], name)
     assert data["SessionStart"][0]["hooks"][0]["command"].startswith(
         "agentweft mcp hello")

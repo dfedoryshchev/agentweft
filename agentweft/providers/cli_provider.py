@@ -135,6 +135,9 @@ BEDROCK = "CLAUDE_CODE_USE_BEDROCK"
 # the cli keeps its sessions and its stored login under this folder
 CONFIG_VAR = "CLAUDE_CONFIG_DIR"
 STORED_LOGIN = ".credentials.json"
+PLUGIN_CACHE_VAR = "CLAUDE_CODE_PLUGIN_CACHE_DIR"
+PLUGIN_INDEX = "installed_plugins.json"
+FOLDER_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 
 
 def based(name):
@@ -310,14 +313,27 @@ def user_settings():
     """-> the person's own settings file, {} when it cannot be read."""
     path = USER_SETTINGS
     if path is None:
-        home = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home()
-                                                          / ".claude")
-        path = Path(home) / "settings.json"
+        path = config_home() / "settings.json"
     try:
         said = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return said if isinstance(said, dict) else {}
+
+
+def config_home():
+    """-> the folder the cli keeps the person's settings and plugins under."""
+    return Path(os.environ.get(CONFIG_VAR) or Path.home() / ".claude")
+
+
+def plugins_root():
+    """-> the folder the cli keeps installed plugins under, from this
+    process's environment only (a folder's settings never move it): beside
+    the person's settings unless `PLUGIN_CACHE_VAR` says."""
+    named = os.environ.get(PLUGIN_CACHE_VAR)
+    if named:
+        return Path(named)
+    return config_home() / "plugins"
 
 
 def switched_on(value):

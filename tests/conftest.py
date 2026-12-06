@@ -129,6 +129,8 @@ def no_real_provider():
         mp.setattr(handoff, "PROJECTS", "no-such-projects-folder")
         # nor the model the machine's own settings file names
         mp.setattr(cli_provider, "USER_SETTINGS", "no-such-settings.json")
+        # nor the plugins the machine's Claude Code installed
+        mp.setenv("CLAUDE_CODE_PLUGIN_CACHE_DIR", "no-such-plugins-folder")
         # nor the machine's PATH: every bare command is found in a folder no
         # test makes (`test_launcher.py` searches a PATH of its own)
         mp.setattr(launcher, "search", found)
