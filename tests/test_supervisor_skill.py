@@ -219,6 +219,46 @@ def test_size_outside_git_is_never_small(monkeypatch, tmp_path):
     assert "not a git work tree" in got["why"][0]
 
 
+def test_size_finds_the_flow_as_doctor_does_not_from_where_it_starts(
+        monkeypatch, repo, tmp_path):
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    monkeypatch.chdir(bare)
+    got = sized(monkeypatch, "--workdir", str(repo), "calc.py", "--flow",
+                "build-feature")
+    assert got["ranking"] == "build-feature has no context server to rank" \
+        " the files"
+    mine = bare / "flows" / "mine"
+    mine.mkdir(parents=True)
+    (mine / "flow.yaml").write_text(
+        "name: mine\nsteps:\n  - role: worker\n    prompt: worker.md\n",
+        encoding="utf-8")
+    got = sized(monkeypatch, "--workdir", str(repo), "--flow", "mine")
+    assert got["ranking"] == "mine has no context server to rank the files"
+    code, out = ran(["agentweft", "size", "--workdir", str(repo), "--flow",
+                     "nosuch"], monkeypatch)
+    assert code == 1
+    assert "no flow called nosuch" in out and "--flows <dir>" in out
+    assert "Errno" not in out
+
+
+def test_size_finds_a_flow_in_the_operators_flows_root_as_run_start_does(
+        monkeypatch, repo, tmp_path):
+    root = tmp_path / "myflows"
+    mine = root / "mine"
+    mine.mkdir(parents=True)
+    (mine / "flow.yaml").write_text(
+        "name: mine\nsteps:\n  - role: worker\n    prompt: worker.md\n",
+        encoding="utf-8")
+    monkeypatch.setattr(server, "operator_mcp", lambda: {
+        "flows": ["mine"], "flows_root": str(root)})
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    monkeypatch.chdir(bare)
+    got = sized(monkeypatch, "--workdir", str(repo), "--flow", "mine")
+    assert got["ranking"] == "mine has no context server to rank the files"
+
+
 def test_size_with_a_flag_missing_its_value_says_so(monkeypatch, repo):
     code, out = ran(["agentweft", "size", "--workdir"], monkeypatch)
     assert code == 1 and "--workdir needs a value" in out

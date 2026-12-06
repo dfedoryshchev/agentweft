@@ -28,7 +28,9 @@ every question goes to the operator), and `agentweft size <path> ...
 --workdir <place> --json` (the change in the place since a commit, the named
 paths counted in, judged small or not and high, low or unknown blast, one
 reason a line; a risk map from `--ranking <file>` or a flow's `context:`
-server with `--flow <flow>`). it says in one line which flow and why, shows
+server with `--flow <flow>`, found where `run_start` reads the flows, the
+operator's `mcp: flows_root:` else the ones beside this install, then a
+`flows` folder where it is started). it says in one line which flow and why, shows
 the task it will send, starts one run per folder (a second start there is
 refused), and never answers a question, picks "you decide" or sends an
 `override:` for the operator. a test holds the skill to commands agentweft
