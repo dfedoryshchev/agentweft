@@ -271,7 +271,7 @@ def go(leg):
                               off=getattr(fm, "off", ()),
                               changed_at_end=None if why else set(
                                   (t["id"], t["as"]) for t in touched),
-                              edits=run.edit_verdicts(),
+                              edits=run.edit_verdicts(), origin=origin,
                               clock={"wall": whole,
                                      "gates": trail.gate_seconds,
                                      "runner": phases},

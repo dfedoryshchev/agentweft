@@ -1,6 +1,7 @@
 """what a step's answer has to get past before the run goes on."""
 import re
 import time
+from pathlib import Path
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import boundary, police, rulings
@@ -449,7 +450,13 @@ def check_step(run, route, step, out, run_dir=None):
     out.meta["ungated"] = not results
     ids = [r.named for r in results if r.ok and r.named]
     if ids:
-        out.output = as_ids(out.output, ids[0])
+        named = as_ids(out.output, ids[0])
+        if run_dir is not None and named != out.output and \
+                (Path(run_dir) / step).is_file():
+            # a later leg reads the step back from this file and holds it to
+            # the digest of what was handed on, which is this text
+            (Path(run_dir) / step).write_text(named, encoding="utf-8")
+        out.output = named
         if isinstance(getattr(run, "produced", None), dict) \
                 and step in run.produced:
             run.produced[step] = out.output

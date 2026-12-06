@@ -2775,8 +2775,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           skipped=(), kept="", worktree=(), headline="", signed=(),
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
-          part=(), lost=(), off=(), changed_at_end=None, edits=None):
-    """-> the lines of handoff.md.
+          part=(), lost=(), off=(), changed_at_end=None, edits=None,
+          origin=None):
+    """-> the lines of handoff.md, titled with the run's id: `origin`, the
+    id its first leg took, for a leg that carries a run on, else `run_id`.
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -2827,7 +2829,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     dug = investigate.sections(found)
     first_line = (task or "").strip().split("\n")[0] if task else ""
     unsure = unproven(every)
-    out = ["# " + flow_name + " " + run_id + ": "
+    out = ["# " + flow_name + " " + (origin or run_id) + ": "
            + ended(stopped, unsure, part)]
     if not stopped and title(changes, every):
         out[0] = out[0] + " - " + title(changes, every)
