@@ -1,6 +1,8 @@
 """an answer through the flow's own carry-on form, `agentweft <flow> --resume
-<run> --answer ...`, is an answer like `agentweft answer`: the guard reads it
-as one from a session's shell, `--relayed <client>` records it as relayed and
+<run> --answer ...`, is an answer like `agentweft answer`: the guard refuses
+it from a session's shell, relayed or not (only `agentweft answer <run>
+--option <id> --relayed <client>` passes there), `--relayed <client>` records
+it as relayed and
 is refused where the folder's own settings carry a hook, and a person's own
 terminal stays `operator:cli`."""
 import json
@@ -23,7 +25,7 @@ pytestmark = pytest.mark.usefixtures("operator_home_for_legs")
     ('agentweft fix --resume r-1 --answer "a: x"', True),
     ("agentweft fix --resume r-1 --answer-file a.txt", True),
     ('python run.py fix --resume r-1 --answer "a: x"', True),
-    ('agentweft fix --resume r-1 --answer "a: x" --relayed claude-code', False),
+    ('agentweft fix --resume r-1 --answer "a: x" --relayed claude-code', True),
     ("agentweft fix --resume r-1 --answer x --relayed", True),
     ("agentweft fix --resume r-1", False),
     ('agentweft fix --resume r-1 --k --answer "a: x"', True),
@@ -32,7 +34,7 @@ pytestmark = pytest.mark.usefixtures("operator_home_for_legs")
     ('agentweft fix --task "--answer"', True),
     ("agentweft answer r-1 --option answer --relayed claude-code", False)])
 def test_the_guard_reads_a_carry_on_answer_as_an_answer(command, answers):
-    assert guard.answers(command) is answers
+    assert guard.names_an_answer(command) is answers
 
 
 def waiting(legs, monkeypatch):

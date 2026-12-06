@@ -37,8 +37,10 @@ takes and tools and arguments the server lists.
 in Claude Code the plugin (`docs/mcp.md`) adds, beside the server and the
 skill:
 
-- the guard: while a run works in the folder, a tool that may write is
-  refused.
+- the guard: while a run works in the folder or waits there on a question,
+  a tool that may write is refused; agentweft's own tools, the task
+  controls and agentweft's own read and cancel commands, typed as listed,
+  always pass.
 - the start notice (`agentweft mcp starting`, before `run_start`): shows the
   operator the task the session's model wrote, beside their own last three
   typed lines, control characters written out, cut at 4000 characters. it

@@ -111,7 +111,9 @@ def test_the_plugin_s_files_ship_in_the_package():
 def test_no_skill_teaches_the_model_to_answer_a_question():
     for path in PLUGIN.rglob("*.md"):
         text = path.read_text(encoding="utf-8")
-        assert "agentweft answer" not in text, path
+        for sentence in re.split(r"(?<=\.) ", " ".join(text.split())):
+            if "agentweft answer" in sentence:
+                assert sentence.startswith("Never type "), (path, sentence)
         assert "--relayed" not in text, path
 
 
@@ -143,7 +145,7 @@ def guarded(call):
 def test_a_tool_in_a_folder_a_run_works_in_is_refused(held):
     place, _ = held
     code, said = guarded({"tool_name": "Bash", "cwd": str(place / "src"),
-                          "tool_input": {"command": "ls"}})
+                          "tool_input": {"command": "make"}})
     assert code == guard.REFUSE and "f-1" in said
 
 
@@ -224,7 +226,9 @@ def test_a_shell_command_naming_a_held_folder_from_elsewhere_is_refused(
     ("agentweft.exe mcp < req.json", True),
     ("agentweft answer f-1 --option go --relayed codex", False),
     ("agentweft status f-1", False),
-    ("echo agentweft answers questions", False),
+    ("echo agentweft answers questions", True),
+    ("agentweft an\\swer f-1 --option yes", True),
+    ("ls a#b && agentweft mcp", True),
     ("& '\\tools\\agentweft.exe' answer f-1 --option answer --text x", True),
     ("agentweft answer f-1 --option answer --text x; echo --relayed", True),
     ("agentweft answer f-1 --option go && echo --relayed codex", True),
@@ -247,7 +251,7 @@ def test_the_session_s_shell_never_answers_as_the_operator(held, command,
 
 def test_a_guard_that_breaks_refuses(held, monkeypatch):
     place, other = held
-    monkeypatch.setattr(door, "working", lambda: 1 / 0)
+    monkeypatch.setattr(door, "holds", lambda: 1 / 0)
     code, said = guarded({"tool_name": "Edit", "cwd": str(other),
                           "tool_input": {"file_path": str(other / "a.py")}})
     assert code == guard.REFUSE and "could not" in said

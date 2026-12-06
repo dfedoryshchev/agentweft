@@ -115,16 +115,45 @@ a full path to a folder stops the server at its start.
 hand back the head and the handoff's path; `docs/workflows.md`),
 `/agentweft:run <flow> <task>` starts one in the
 session's folder, and one `PreToolUse` hook on every tool, `agentweft mcp
-guard`. while a run works in a folder it refuses any tool of the session but
-the ones that only read and agentweft's own: one used in that folder, one
-whose arguments name a path under it (another MCP server's write tool
-included), a shell command that names it from elsewhere. it also refuses a
-shell command that answers a run's question as the operator (`agentweft
-answer`, or a flow's carry-on `agentweft <flow> --resume <run> --answer`,
-without its own `--relayed <client>`, `agentweft mcp`, Python code
-naming agentweft) or starts an agentweft server of its own, whose dialog
-answers would be recorded as the operator's; it reads the command program
-by program, so a `--relayed` after a `;` or `&&` does not count. it fails
+guard`. while a run works in a folder, and while it waits there on the
+operator's answer (it carries on from the files as it left them), it
+refuses any tool of the session but the ones that only read, Claude Code's
+task controls (`TaskStop`, `TaskOutput`) and agentweft's own, named
+`mcp__agentweft__*` or, loaded by the plugin, `mcp__plugin_agentweft_agentweft__*`:
+one used in that folder, one whose arguments name a path under it (another
+MCP server's write tool included), a shell command that names it from
+elsewhere. a shell line passes there only when it is, character for
+character, one of these, `<run>` a run id and `<n>` a number: `agentweft
+--help`, `agentweft -h`, `agentweft status`, `agentweft status --json`,
+`agentweft status <run>`, `agentweft status <run> --json`, `agentweft
+questions <run>`, `agentweft events <run>`, `agentweft events <run> --since
+<n>`, `agentweft list`, `agentweft list --json`, `agentweft doctor`,
+`agentweft doctor --json`, `agentweft cancel <run>`, and the relayed answer
+`agentweft answer <run> --option <id> --relayed <client>`. single spaces, no
+pipe, no quotes, nothing before or after; nothing in a line is parsed, as
+the hook is not told which shell will read it and bash, PowerShell and a
+native command line split a line differently. so `cat`, `ls`, git and every
+other agentweft command are held in that folder until the run ends: files
+are read with the session's read tools, and a diff waits for the end. a
+stopped, failed, cancelled or completed run holds nothing. the refusal names the run by the id
+`run_start` returned (and the leg holding the place, when that is a later
+one) and says what to do in its state: `run_wait` or `run_cancel` while it
+works, relay the operator's answer with `run_answer` or `run_cancel` while
+it waits, and that files are read with Read, Glob or Grep and the listed
+agentweft commands pass. in any folder it also refuses a line, in the
+`command` of any tool (a shell, Monitor), that could answer a run's
+question as the operator or
+start an agentweft server of the session's own, whose dialog answers would
+be recorded as the operator's: a line holding `agentweft` or `run.py` with
+`answer` or a stand-alone `mcp`, or holding `mcp_server`, read after the
+line is lowercased and every character but letters, digits, spaces and `_
+. / -` is taken out, so no quote, escape, separator or non-ASCII character
+hides the words; a line that only mentions them is refused too. the one
+exception is the relayed form above, matched whole; free text goes through
+`run_answer`. what no check on the line can hold: a word built while the
+line runs (a variable joined to a word, an escape the shell expands), a
+script, alias or function, and a program shadowing `agentweft` on the PATH;
+the list of passing lines is not open to these, the answer check is. it fails
 closed for a tool that may write: a guard that raises or passes its own
 20 s deadline refuses it, and a second entry on the built-in tools that
 write (`Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit`, `agentweft mcp

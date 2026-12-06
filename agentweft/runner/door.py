@@ -177,6 +177,64 @@ def in_progress(place):
     return working().get(Path(place).resolve())
 
 
+def holds():
+    """-> {the folder a run is in: (that run's id, its state)} for every run
+    that holds its place: one whose newest leg works, its process alive or
+    not known to be dead, or one waiting on the operator's answer. a run
+    stopped, failed, cancelled or completed holds nothing. read off each
+    run's newest leg alone: an older leg that waited on a question says
+    nothing of the run once a later one carried it on."""
+    root = Path(state.RUNS)
+    if not root.is_dir():
+        return {}
+    loaded = {}
+    for folder in root.iterdir():
+        if folder.name.startswith(".") or not folder.is_dir():
+            continue
+        record = manifest.load(folder)
+        if record is not None:
+            loaded[folder.name] = record
+    carried = set(r.resumes for r in loaded.values() if r.resumes)
+    newest_of = {}
+    for name, record in loaded.items():
+        if name in carried:
+            continue
+        if name > newest_of.get(record.origin, ""):
+            newest_of[record.origin] = name
+    out = {}
+    for origin, name in newest_of.items():
+        record = loaded[name]
+        was, _ = taskstate.of_record_asked(record)
+        if was == taskstate.WORKING and up(name) is False:
+            continue
+        if was not in (taskstate.WORKING, taskstate.INPUT):
+            continue
+        try:
+            out[Path(record.data.get("workdir") or "").resolve()] = (origin,
+                                                                     was)
+        except OSError:
+            pass
+    return out
+
+
+def run_of(leg):
+    """-> the id of the run `leg` is a leg of: its record's, else the run
+    the leg a verb started carries on, read back to a leg with a record;
+    the furthest leg reached when nothing says more."""
+    seen = set()
+    while leg not in seen:
+        seen.add(leg)
+        record = manifest.load(Path(state.RUNS) / leg)
+        if record is not None:
+            return record.origin
+        data = leg_of(Path(state.RUNS) / leg)
+        argv = (data.get("argv") if isinstance(data, dict) else None) or []
+        if "--resume" not in argv or argv.index("--resume") + 1 >= len(argv):
+            break
+        leg = str(argv[argv.index("--resume") + 1])
+    return leg
+
+
 def now():
     return datetime.datetime.now()
 
@@ -220,14 +278,36 @@ def hold_path(place):
         key.encode("utf-8")).hexdigest()[:16] + ".lock")
 
 
-def hold(place, run_id, pid=None):
-    """take `place` for `run_id`, exclusively; raises FileExistsError when
+def hold(place, run_id, pid=None, origin=None):
+    """take `place` for the leg `run_id` of the run `origin` (the leg's own
+    id when it is the first), exclusively; raises FileExistsError when
     something holds it already."""
     path = hold_path(place)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "x", encoding="utf-8") as f:
-        f.write(json.dumps({"run": run_id, "pid": pid, "born": tree.born(pid),
+        f.write(json.dumps({"run": run_id, "origin": origin or run_id,
+                            "pid": pid, "born": tree.born(pid),
                             "place": str(place)}))
+
+
+def holder_run(place):
+    """-> (the run holding `place`, the leg that holds it) as `holder` reads
+    the hold, the run read off the hold's `origin` or the leg's own record;
+    None when nothing holds it."""
+    leg = holder(place)
+    if leg is None:
+        return None
+    if not leg:
+        return "", ""
+    try:
+        data = json.loads(hold_path(place).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = None
+    origin = data.get("origin") if isinstance(data, dict) and \
+        data.get("run") == leg else None
+    if not isinstance(origin, str) or not origin or origin == leg:
+        origin = run_of(leg)
+    return origin, leg
 
 
 def holder(place):
@@ -254,7 +334,7 @@ def holder(place):
     return data["run"] if age < HOLD_FRESH else None
 
 
-def take(place, run_id, pid=None, after=None):
+def take(place, run_id, pid=None, after=None, origin=None):
     """hold `place` for `run_id`; raises ValueError while another leg
     holds it. a hold whose leg is gone is taken over once nothing of that
     leg's tree runs, and one held by `after` (the leg this one carries on,
@@ -262,7 +342,7 @@ def take(place, run_id, pid=None, after=None):
     end = time.monotonic() + stopping.ASKED_WAIT
     for _ in range(2):
         try:
-            return hold(place, run_id, pid)
+            return hold(place, run_id, pid, origin)
         except FileExistsError:
             seen, by = holding(place)
             while by is not None and after is not None and by == after and \
@@ -433,8 +513,15 @@ def held_by(place, run_id, pid):
     born = tree.born(pid)
     with door_held(place) as held:
         if held and held_for(path, run_id):
-            path.write_text(json.dumps({"run": run_id, "pid": pid,
-                                        "born": born, "place": str(place)}),
+            try:
+                origin = json.loads(path.read_text(
+                    encoding="utf-8")).get("origin")
+            except (OSError, ValueError, AttributeError):
+                origin = None
+            path.write_text(json.dumps({"run": run_id,
+                                        "origin": origin or run_id,
+                                        "pid": pid, "born": born,
+                                        "place": str(place)}),
                             encoding="utf-8")
 
 
@@ -748,7 +835,7 @@ def next_leg(run, found, more, env, detached):
     run_id = new_id(found["flow"])
     if place:
         take(place, run_id, None if detached else os.getpid(),
-             after=folder.name)
+             after=folder.name, origin=found["run"])
     more = list(more)
     if "--answer" in more:
         # a pasted answer can exceed the command line's length limit, which
