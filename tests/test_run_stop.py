@@ -213,6 +213,169 @@ def test_a_leg_of_a_run_being_cancelled_never_starts(three, monkeypatch,
     assert "being cancelled" in capsys.readouterr().out
 
 
+def a_blocking_gate(root, marker):
+    script = root / "blocks.py"
+    script.write_text("import time" + NL + "open(" + json.dumps(str(marker))
+                      + ", 'w').close()" + NL + "time.sleep(60)" + NL,
+                      encoding="utf-8")
+    return ["gates:", "  - gate: command",
+            "    command: [" + json.dumps(sys.executable).replace("\\\\", "/")
+            + ", " + json.dumps(str(script)).replace("\\\\", "/") + "]"]
+
+
+def journal_lines(runs, run):
+    path = runs / "journal.md"
+    out = []
+    for text in path.read_text(encoding="utf-8").splitlines():
+        said = stops.read(text)
+        if said is not None and said.run == run and said.cause:
+            out.append(said)
+    return out
+
+
+@pytest.fixture
+def door_legs(tmp_path, monkeypatch):
+    """legs started by a verb, each a process of this repo's agentweft on the
+    test's runs folder (as in test_door)."""
+    import test_door
+    from agentweft.runner import door, events
+
+    boot = tmp_path / "boot.py"
+    boot.write_text(test_door.BOOT, encoding="utf-8")
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable, str(boot),
+                                         str(tmp_path / "runs")])
+    monkeypatch.setenv("PYTHONPATH", str(test_door.REPO))
+    monkeypatch.delenv(events.ON, raising=False)
+    events._KNOWN.clear()
+    return tmp_path
+
+
+@pytest.mark.usefixtures("operator_home_for_legs")
+def test_a_cancel_mid_step_writes_the_run_s_end(door_legs, monkeypatch):
+    from agentweft.runner import door, summary
+    from test_budget_pause import a_flow
+    from test_door import fake, until
+
+    legs = door_legs
+    place = legs / "place"
+    place.mkdir()
+    marker = legs / "gate-up"
+    a_flow(legs, monkeypatch, "f",
+           [("tester", a_blocking_gate(legs, marker)), ("worker", [])],
+           tail=fake({"tester.md": ["done tester"],
+                      "worker.md": ["done worker"]}))
+    got = door.start("f", place=place, detached=True)
+    assert until(lambda: marker.exists(), 60), "the gate never started"
+    time.sleep(1.2)
+    found = door.cancel(got["run"])
+    assert found["status"] == "cancelled"
+    assert until(lambda: door.alive(got["pid"]) is False, 30)
+    folder = door.newest(got["run"])
+    head = (folder / summary.FILE).read_text(encoding="utf-8")
+    assert "interrupted" in head or "cancelled" in head
+    lines = journal_lines(legs / "runs", got["run"])
+    assert lines, "no journal line for the cancelled run"
+    seen = [(s.secs, s.spend, s.handoff) for s in lines]
+    assert all(said.cause == stops.INTERRUPT for said in lines), seen
+    [paid] = [s for s in lines if not s.spend.startswith("0 calls")]
+    assert int(paid.secs.rstrip("s")) >= 1, seen
+    assert paid.handoff, seen
+
+
+def a_leg_begun_an_hour_ago(tmp_path, monkeypatch, waits):
+    import datetime
+
+    from agentweft.guardrails.budget import Budget
+    from agentweft.runner import manifest, state
+
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(state, "RUNS", runs)
+    rec = manifest.Manifest.new(runs / "f-1", "f-1", "f", "f", ["a.md"],
+                                ("d", {}), workdir=str(tmp_path / "place"))
+    spent = Budget()
+    spent.calls = 3
+    rec.save(spent)
+    if waits:
+        rec.data["state"] = manifest.STOPPED
+        rec.data["stopped"] = {"step": "a.md", "cause": stops.PARKED,
+                               "why": "asks"}
+        rec.save()
+    began = (datetime.datetime.now(datetime.timezone.utc)
+             - datetime.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    (runs / "f-1" / "events.jsonl").write_text(json.dumps(
+        {"v": 1, "seq": 1, "ts": began, "run": "f-1", "leg": "f-1",
+         "type": "run.started", "step": None, "data": {}}) + NL,
+        encoding="utf-8")
+    return runs
+
+
+def test_a_run_cancelled_while_it_waits_is_not_charged_the_wait(
+        tmp_path, monkeypatch):
+    """the leg stopped to wait and wrote its own line with its spend; the
+    cancel an hour later says cancelled, with neither the hour nor the spend
+    again."""
+    from agentweft.runner import door
+
+    runs = a_leg_begun_an_hour_ago(tmp_path, monkeypatch, waits=True)
+    door.closed_on(runs / "f-1", {"by": "operator:cli", "proof": "job"})
+    [line] = journal_lines(runs, "f-1")
+    assert line.cause == stops.INTERRUPT
+    assert int(line.secs.rstrip("s")) < 60, line.secs
+    assert line.spend.startswith("0 calls"), line.spend
+
+
+def test_a_leg_that_died_before_its_end_is_closed_with_its_time_and_spend(
+        tmp_path, monkeypatch):
+    from agentweft.runner import door
+
+    runs = a_leg_begun_an_hour_ago(tmp_path, monkeypatch, waits=False)
+    door.closed_on(runs / "f-1", {"by": "operator:cli", "proof": "job"})
+    [line] = journal_lines(runs, "f-1")
+    assert int(line.secs.rstrip("s")) >= 3500, line.secs
+    assert line.spend.startswith("3 calls"), line.spend
+
+
+def test_the_nudge_landing_while_the_stop_is_written_loses_no_end(
+        three, monkeypatch):
+    """a step's call took the ask (Asked) before the listener's nudge to the
+    main thread landed; the nudge then lands while the run writes its stop.
+    the handoff and the leg's journal line are still written."""
+    import _thread
+
+    from agentweft.runner import summary
+
+    runs, asked, run = three
+
+    def taken(prompt, timeout=None, cap=3, step="?", provider=None):
+        asked.append(step)
+        stopping.halt()
+        raise stopping.Asked()
+
+    monkeypatch.setattr(engine, "call", taken)
+    build = summary.build
+    nudged = []
+
+    def build_nudged(*a, **k):
+        if not nudged:
+            nudged.append(1)
+            _thread.interrupt_main()
+            for _ in range(100000):
+                pass
+        return build(*a, **k)
+
+    monkeypatch.setattr(summary, "build", build_nudged)
+    try:
+        run("--force")
+    except KeyboardInterrupt:
+        pass
+    assert nudged
+    [first] = folders(runs)
+    assert (runs / first / summary.FILE).is_file(), "the stop wrote no end"
+    lines = journal_lines(runs, first)
+    assert [s.cause for s in lines] == [stops.INTERRUPT]
+    assert lines[0].handoff
+
+
 def test_a_parked_run_being_cancelled_is_not_carried_on(three, capsys):
     runs, asked, run = three
     assert run("--force", "--max-calls", "1") == stops.EXIT_STOP

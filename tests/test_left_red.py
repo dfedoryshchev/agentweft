@@ -12,6 +12,7 @@ their bytes at the start and says so.
 the flow is the shipped fix-with-test, on fake answers and a real git place.
 """
 import importlib.util
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -157,6 +158,39 @@ def test_revert_tests_puts_the_test_files_back_to_their_bytes_at_the_start(
     assert "on_stop: revert-tests" in section
     assert "tests/test_export.py" in section.split("revert-tests", 1)[1]
     assert git(place, "status", "--porcelain", "--", "tests").strip() == ""
+
+
+def test_a_cancelled_step_names_the_tests_it_added_without_running_them(
+        tmp_path, monkeypatch):
+    """the cancel lands in the patcher's call (Asked, as a call in progress
+    raises it): the leg starts no process from then on, so the tests the run
+    added are named as not run, and the end is written."""
+    from agentweft.runner import stopping
+
+    place_of(tmp_path)
+    place = tmp_path / "project"
+    wrote = appends(place)
+
+    def edits(step, n):
+        wrote(step, n)
+        if step == "patcher.md":
+            stopping.halt()
+            raise stopping.Asked()
+
+    asked, code = go(tmp_path, monkeypatch, "fix-with-test",
+                     {"worker.md": [WORKER]}, edits, "--task", BUG)
+    assert asked == ["worker.md", "patcher.md"]
+    assert code == stops.EXIT_INTERRUPT
+    section = needs_you(handoff_of(tmp_path))
+    assert ("the run added or changed 1 test and was asked to stop before"
+            " they were run, so whether they pass is not known: " + RED_ID) \
+        in section
+    assert "- " + RED_ID + ": red" not in section
+    [folder] = [p for p in (tmp_path / "runs").iterdir() if p.is_dir()]
+    gates = [json.loads(t) for t in (folder / "gates.jsonl").read_text(
+        encoding="utf-8").splitlines() if t.strip()]
+    [left] = [g for g in gates if g["gate"] == "left-red"]
+    assert left["ok"] is False and left["issue"].startswith("not run"), left
 
 
 def test_a_stop_with_no_new_tests_says_nothing_extra(tmp_path, monkeypatch):

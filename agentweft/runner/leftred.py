@@ -63,14 +63,15 @@ def named_in(start, text):
     return out
 
 
-def check(start, fm, choice=KEEP, timeout=120, named=()):
+def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
     """-> what the stop leaves: {"ids": the tests the run added or changed,
     "red": [(id, what it did)] for each not green, "named": the same for
     each test in `named` (start tests the stop's question names) not
-    green, "command": whether there was one to run them with, "reverted":
-    the files put back, "kept": the files that could not be}. None when
-    there is no start to compare with, or the run changed no test file and
-    names none."""
+    green, "command": whether there was one to run them with, "unrun":
+    true when they were not run because the leg was asked to stop (`run`
+    false: it starts no process from then on), "reverted": the files put
+    back, "kept": the files that could not be}. None when there is no start
+    to compare with, or the run changed no test file and names none."""
     if start is None or not start.hashed:
         return None
     changes = start.test_changes()
@@ -79,7 +80,7 @@ def check(start, fm, choice=KEEP, timeout=120, named=()):
     ids = new_ids(start, changes) if changes else []
     cmd = redorder.test_command(fm)
     red, named_red = [], []
-    if cmd:
+    if cmd and run:
         runner = RedFirstGate(command=cmd, timeout=timeout)
         for i in ids:
             did, kind = runner.one(cmd, i, start.place)
@@ -93,7 +94,7 @@ def check(start, fm, choice=KEEP, timeout=120, named=()):
                 named_red.append((i, did + (" (" + kind + ")" if kind
                                             else "")))
     out = {"ids": ids, "red": red, "named": named_red, "command": bool(cmd),
-           "reverted": [], "kept": []}
+           "unrun": bool(cmd) and not run, "reverted": [], "kept": []}
     if choice == REVERT:
         out["reverted"], out["kept"] = revert(start, changes)
     return out
@@ -189,6 +190,11 @@ def lines(left):
     if left["red"]:
         out.append("left red when the run stopped (run once after the stop):")
         out.extend("- " + i + ": " + did for i, did in left["red"])
+    elif left.get("unrun") and left["ids"]:
+        out.append("the run added or changed " + str(len(left["ids"]))
+                   + " test" + ("" if len(left["ids"]) == 1 else "s")
+                   + " and was asked to stop before they were run, so whether"
+                   " they pass is not known: " + ", ".join(left["ids"]))
     elif not left["command"] and left["ids"]:
         out.append("the run added or changed " + str(len(left["ids"]))
                    + " test" + ("" if len(left["ids"]) == 1 else "s")

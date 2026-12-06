@@ -12,7 +12,9 @@ waiting on one, in any thread, ends its process tree and raises `Asked`
 within one poll; `Asked` is a KeyboardInterrupt, so the run saves its stop
 as interrupted, as a ctrl-c does. the main thread is also interrupted, as
 a nudge, never once the leg's last act (`ended`) has begun; nothing
-depends on it. an ask heard once every step has passed (`finishing`) is
+depends on it, and once the leg has taken its stop (an `Asked` raised) the
+nudge is let go where it lands (`nudged`), so the run's handoff and journal
+line are written whole. an ask heard once every step has passed (`finishing`) is
 not taken: the run writes its end and finishes.
 """
 import json
@@ -35,10 +37,37 @@ LAST = threading.Lock()
 BIRTH = threading.Lock()
 # set, under LAST, once every step has passed and the leg writes its end
 FINISHING = threading.Event()
+# set once the leg took its stop (an Asked was raised): the nudge after it is
+# let go (`nudged`), so it never lands in the writing of the run's end
+TAKEN = threading.Event()
+LET_GO = []
 
 
 class Asked(KeyboardInterrupt):
     """the leg was asked to stop."""
+
+    def __init__(self, *args):
+        KeyboardInterrupt.__init__(self, *args)
+        TAKEN.set()
+
+
+def nudged(signum, frame):
+    """the main thread's interrupt while the leg listens: the listener's
+    nudge, or a ctrl-c. once the leg has taken its stop, one is let go: the
+    nudge sent with the ask can arrive after the stop was taken, while the
+    run writes its handoff and journal line. any other is what it was
+    before this was put in."""
+    if TAKEN.is_set() and not LET_GO:
+        LET_GO.append(signum)
+        return
+    before = INT_BEFORE[0] if INT_BEFORE else None
+    import signal
+
+    if before is signal.SIG_IGN:
+        return
+    if callable(before):
+        return before(signum, frame)
+    raise KeyboardInterrupt()
 
 
 def halt():
@@ -229,14 +258,16 @@ def listen(leg, run=None):
     t = threading.Thread(target=watch, name="agentweft-cancel-" + str(leg))
     t.daemon = True
     t.start()
-    if os.name != "nt" and threading.current_thread() is \
-            threading.main_thread():
+    if threading.current_thread() is threading.main_thread():
         import signal
 
-        BEFORE.append(signal.signal(signal.SIGTERM, terminated))
+        INT_BEFORE.append(signal.signal(signal.SIGINT, nudged))
+        if os.name != "nt":
+            BEFORE.append(signal.signal(signal.SIGTERM, terminated))
 
 
 BEFORE = []
+INT_BEFORE = []
 SIGNALLED = []
 
 
@@ -311,8 +342,15 @@ def quiet():
         import signal
 
         signal.signal(signal.SIGTERM, BEFORE.pop())
+    while INT_BEFORE and threading.current_thread() is \
+            threading.main_thread():
+        import signal
+
+        signal.signal(signal.SIGINT, INT_BEFORE.pop())
     while TIMER:
         TIMER.pop().cancel()
     del SIGNALLED[:]
+    del LET_GO[:]
+    TAKEN.clear()
     STOP.clear()
     FINISHING.clear()

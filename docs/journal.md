@@ -1987,6 +1987,20 @@ counts them:
     - tests/test_export.py::test_amount_is_a_number: red (assertion)
     nothing was reverted; --on-stop revert-tests puts the test files back to their bytes at the start.
 
+a leg asked to stop (a cancel) starts no process from then on, so its stop
+runs none of them: it names each test the run added or changed as not run,
+
+    the run added or changed 5 tests and was asked to stop before they were run, so whether they pass is not known: ...
+
+and its `left-red` line in gates.jsonl says `"ok": false` with the issue
+`not run: the run was asked to stop`, never a pass. the cancel's own
+journal line, written when the run is closed, takes the leg's start and
+what the run spent only when the leg died before it wrote its own end; a
+leg that stopped to wait on the operator or wrote its own stop line
+already carries both, so the
+cancel's line then says cancelled, stamped at the close, with no seconds
+of the wait and no spend counted twice.
+
 nothing is reverted by default: the red test is often the most useful thing
 the run made. `on_stop: revert-tests` in flow.yaml, or `--on-stop
 revert-tests` for one run (over the flow's), writes each test file the run

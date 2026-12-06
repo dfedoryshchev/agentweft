@@ -18,6 +18,7 @@ from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
                upkeep, warm)
 from . import ending
 from . import state
+from . import stopping
 from . import stops
 from . import summary
 from . import trace
@@ -47,6 +48,7 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
 SIBLING_CHECK = "the runner's check of the sibling test, after "
 SIBLING_END = "the runner's check at the end of the run, after "
 LEFT_RED = "the tests the stop left red"
+NOT_RUN = "not run: the run was asked to stop"
 CHANGED_AFTER = "the cited lines changed after a finding"
 BLOCKED_WHY = ("the provider's own settings blocked the prompt before the"
                " model ran, so the step was not sent back: ")
@@ -69,6 +71,8 @@ def observed_or_why(reader):
     tool's stderr in it would otherwise break into head lines of its own."""
     try:
         return list(reader()), ""
+    except stopping.Asked:
+        return [], "not read: the run was asked to stop"
     except Exception as e:
         return [], type(e).__name__ + ": " + " ".join(str(e).split())
 
@@ -208,7 +212,8 @@ def go(leg):
         if stopped:
             found, why = observed_or_why(lambda: [leftred.check(
                 run.start, fm, leftred.chosen(fm, sys.argv),
-                named=leftred.named_in(run.start, stopped.get("question")))])
+                named=leftred.named_in(run.start, stopped.get("question")),
+                run=not stopping.STOP.is_set())])
             left = found[0] if found else None
             if why:
                 unread.append(front.Observed(
@@ -218,7 +223,9 @@ def go(leg):
             run.suite_baseline()
         if left is not None:
             trail.timed("left-red", stopped["at"], since(began),
-                        not left["red"] and not left["named"], began=began)
+                        not left["red"] and not left["named"]
+                        and not left.get("unrun"), began=began,
+                        issue=NOT_RUN if left.get("unrun") else "")
         known = run.baseline if run.baseline and "tests" in run.baseline \
             else None
         left = baseline.label(left, known)

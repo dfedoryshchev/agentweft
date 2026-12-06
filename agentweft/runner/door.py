@@ -1082,6 +1082,7 @@ def closed_on(folder, said):
     if place:
         said["place"] = place
     was, _ = taskstate.of_record(record)
+    lost_end = record.data.get("state") == manifest.RUNNING
     why = "cancelled by " + said["by"]
     at = (record.data.get("stopped") or {}).get("step") or next(
         (s["step"] for s in record.data.get("steps") or []
@@ -1097,12 +1098,34 @@ def closed_on(folder, said):
     record.save()
     if place:
         on_head(folder, "the place: " + place + ".")
+    from agentweft.guardrails.budget import Budget
+
     from .ending import journal
 
+    # a leg that saved its stop (a park, or its own stopped line) wrote its
+    # seconds and spend already; a second copy would count the money twice
+    # and the seconds of a park would run through the whole wait
+    spent = Budget().restore(record.spend).summary() if record.spend and \
+        lost_end else None
     journal(record.data.get("name") or record.data.get("flow"),
-            stops.status(stops.INTERRUPT, at or "?"), datetime.datetime.now(),
-            run=record.run, cause=stops.INTERRUPT, why=why,
+            stops.status(stops.INTERRUPT, at or "?"),
+            leg_began(folder) if lost_end else datetime.datetime.now(),
+            run=record.run, cause=stops.INTERRUPT, spend=spent, why=why,
             origin=record.origin if record.origin != record.run else None)
+
+
+def leg_began(folder):
+    """-> when the leg of `folder` began, local time, read off its first
+    event; now when it wrote none (a run started with events off)."""
+    for event in events.read(folder)[:1]:
+        try:
+            return datetime.datetime.strptime(
+                event.get("ts") or "", "%Y-%m-%dT%H:%M:%SZ").replace(
+                    tzinfo=datetime.timezone.utc).astimezone().replace(
+                        tzinfo=None)
+        except (TypeError, ValueError, AttributeError):
+            break
+    return datetime.datetime.now()
 
 
 def on_head(folder, line):
