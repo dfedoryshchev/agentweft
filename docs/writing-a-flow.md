@@ -221,7 +221,13 @@ but those three words is refused. a resume refuses a mode other than the one
 the run started with.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
-started it on, and nothing is ever pushed. a commit holds what the run
+started it on, and nothing is ever pushed. a cancelled run, once closed, puts
+a place still on its branch back on the branch it started from, unless a
+tracked file there has changes or the run committed anything that branch
+lacks (its commits can hold your own files whole, as below): then it is
+left, and the head says so, naming what those commits hold; the result
+object says it in `place`, so a run that wrote no head says it too. a
+commit holds what the run
 changed: a file already loose when the run started stays out while its bytes
 are what they were, and so does a change you had staged. a file you had
 changed that a step then changes, or one you edit while the run goes on, is

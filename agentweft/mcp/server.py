@@ -275,7 +275,7 @@ def view(found):
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
             "head", "handoff", "questions", "decided_for_you", "cost")
     out = dict((k, found.get(k)) for k in keep)
-    for k in ("stopping", "proof"):
+    for k in ("stopping", "proof", "place"):
         if found.get(k):
             out[k] = found[k]
     if out.get("head") and len(out["head"]) > MOST:

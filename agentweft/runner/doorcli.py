@@ -45,6 +45,8 @@ def cmd_status():
     if found.get("stopping"):
         print("asked to stop by " + str(found["stopping"]["by"])
               + "; not every process of it is shown stopped yet")
+    if found.get("place"):
+        print("the place: " + found["place"])
     for q in found["questions"]:
         print("waiting on " + q["id"] + " (" + q["kind"] + ", from "
               + str(q["from"]) + "): " + q["text"].strip().split("\n")[0])
@@ -147,6 +149,8 @@ def cmd_cancel():
         return 1
     print(found["run"] + "  " + found["status"]
           + ("  (" + found["proof"] + ")" if found.get("proof") else ""))
+    if found.get("place"):
+        print("the place: " + found["place"])
     return 0
 
 

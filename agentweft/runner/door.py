@@ -566,13 +566,17 @@ def status(run):
 
 
 def proved(found):
-    """-> `found`, a cancelled run with the proof it was closed on."""
+    """-> `found`, a cancelled run with the proof it was closed on, and
+    `place`, what became of its place, when the close said (`closed_on`):
+    the head says it too, but a leg that wrote no handoff has no head."""
     if found is None or found["status"] != taskstate.CANCELLED:
         return found
     record = manifest.load(Path(state.RUNS) / str(found["leg"]))
     said = (record.data.get("cancelled") if record is not None else None) \
         or (stopping.held(found["run"]) or {}).get("cancelled") or {}
     found["proof"] = said.get("proof") if isinstance(said, dict) else None
+    if isinstance(said, dict) and said.get("place"):
+        found["place"] = said["place"]
     return found
 
 
@@ -962,10 +966,23 @@ SETTLE_STALE = 10
 
 def closed_on(folder, said):
     """write `cancelled` on the record of the run's newest leg, and its line
-    in the journal."""
+    in the journal. a place still on the run's own branch goes back to the
+    branch the run started from when it can (`commits.back`); what became of
+    it is kept under `cancelled` as `place` and said on the head."""
+    from . import commits, summary
+
     record = manifest.load(folder)
     if record is None or record.data.get("cancelled"):
         return
+    said = dict(said)
+    place = summary.redact(commits.back(folder, record.data.get("workdir")))
+    # the checkout can outlast the settle lock's stale age, and a second
+    # closer that took the lock over then finds the place moved
+    again = manifest.load(folder)
+    if again is not None and again.data.get("cancelled"):
+        return
+    if place:
+        said["place"] = place
     was, _ = taskstate.of_record(record)
     why = "cancelled by " + said["by"]
     at = (record.data.get("stopped") or {}).get("step") or next(
@@ -980,12 +997,27 @@ def closed_on(folder, said):
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
+    if place:
+        on_head(folder, "the place: " + place + ".")
     from .ending import journal
 
     journal(record.data.get("name") or record.data.get("flow"),
             stops.status(stops.INTERRUPT, at or "?"), datetime.datetime.now(),
             run=record.run, cause=stops.INTERRUPT, why=why,
             origin=record.origin if record.origin != record.run else None)
+
+
+def on_head(folder, line):
+    """put `line` on the head of the leg's handoff.md, under its title."""
+    from . import summary
+
+    path = Path(folder) / summary.FILE
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except OSError:
+        return
+    lines[1:1] = ["", line]
+    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def cancel(run, by="operator:cli", wait=None):

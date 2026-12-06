@@ -19,7 +19,9 @@ change already staged) stays out while its bytes are what they were, and so
 does a file the runner changed for an earlier leg's retro. the retro's own
 changes are one commit of their own, `retro: ...`, after the task's, once
 every step has passed (`runner/retro.py`). the run
-never commits on the branch it was started on and never pushes. the author
+never commits on the branch it was started on and never pushes. a cancelled
+run gives the place back to that branch when nothing tracked has changed
+and the run committed nothing that branch lacks (`back`). the author
 and the committer are whoever git config names in the place, and with no
 user.name or user.email there the run refuses before its first step.
 """
@@ -35,6 +37,7 @@ NONE, WIP, SQUASH = "none", "wip", "squash"
 MODES = (NONE, WIP, SQUASH)
 FILE = "commits.json"
 BRANCH = "agentweft/"
+SHOWN = 8
 BUSY = (("MERGE_HEAD", "a merge"), ("CHERRY_PICK_HEAD", "a cherry-pick"),
         ("REVERT_HEAD", "a revert"), ("rebase-merge", "a rebase"),
         ("rebase-apply", "a rebase or am"))
@@ -69,6 +72,52 @@ def load(folder):
         return json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
+
+
+def back(folder, place):
+    """the end of a cancelled run whose newest leg is `folder`, once nothing
+    of it runs: a place still on the run's own branch, with no tracked file
+    changed and no commit on the branch that the branch the run started from
+    lacks, is switched back to that branch. a run's commits can hold a
+    person's files whole (one edited or added beside the run, one loose at
+    its start), and a switch would take them out of the place, so a branch
+    holding any is left, naming what its commits hold. -> what became of
+    the place, "" for a run that made no branch of its own or a place no
+    longer on it."""
+    kept = load(folder)
+    if not kept or not place or not kept.get("branch") or \
+            not kept.get("was") or kept["was"] == kept["branch"]:
+        return ""
+    code, out, _ = _git(place, "symbolic-ref", "--quiet", "--short", "HEAD")
+    if code != 0 or out.strip() != kept["branch"]:
+        return ""
+    left = "left on " + kept["branch"] + ", not switched back to " + kept["was"]
+    code, out, err = _git(place, "status", "--porcelain",
+                          "--untracked-files=no")
+    if code != 0:
+        return left + ": git status failed: " + err.strip()
+    if out.strip():
+        return left + ": tracked files there have changes"
+    span = kept["was"] + ".." + kept["branch"]
+    code, out, err = _git(place, "rev-list", "--count", span)
+    if code != 0:
+        return left + ": git rev-list failed: " + err.strip()
+    if out.strip() != "0":
+        _, names, _ = _git(place, "diff", "--name-only", "-z",
+                           kept["was"] + "..." + kept["branch"])
+        held = sorted(n for n in names.split("\0") if n)
+        shown = ", ".join(held[:SHOWN]) + (
+            ", and " + str(len(held) - SHOWN) + " more"
+            if len(held) > SHOWN else "")
+        return (left + ": its commits are not on " + kept["was"]
+                + (" and hold " + shown if shown else "")
+                + ", where a file the operator edited or added beside the"
+                " run may ride; take what is needed before switching off"
+                " or deleting the branch")
+    code, _, err = _git(place, "checkout", "-q", kept["was"])
+    if code != 0:
+        return left + ": " + err.strip()
+    return "back on " + kept["was"]
 
 
 class Committer(object):
