@@ -81,6 +81,25 @@ def valued(flag):
     return "" if said.startswith("-") else said
 
 
+def relayed_wrong(client, answer, found, run):
+    """-> why `--relayed <client>` cannot carry this answer on, "" when it
+    can: it names the program that relays the operator's answer, goes
+    with an answer, and is refused, as `agentweft answer --relayed` is,
+    where the run's folder carries a hook in its own settings."""
+    from agentweft.mcp import hooked
+    from agentweft.mcp.server import named
+
+    if not client or not named(client):
+        return ("--relayed names the program that passes the operator's"
+                " answer on")
+    if answer is None:
+        return "--relayed goes with --answer: it says who passed the answer on"
+    workdir = (found.data.get("workdir") if found else "") or ""
+    if workdir and hooked.in_folder(workdir):
+        return hooked.refused(found.origin if found else run)
+    return ""
+
+
 def carried(name, run, fm):
     """-> (the red proof `--continue <name>` carries, "") or (None, why).
     a name that is a run of this place carries that run's proof, anything
@@ -264,6 +283,11 @@ def begin(unrecorded):
         print("--answer goes with --resume <run id>: it answers the question"
               " a parked run asked")
         return 1
+    if valued("--relayed") is not None:
+        wrong = relayed_wrong(valued("--relayed"), answer, found, pick_up)
+        if wrong:
+            print(wrong)
+            return 1
     question = found.question if found else None
     if found:
         ended = found.data.get("stopped") or {}

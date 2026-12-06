@@ -240,9 +240,20 @@ def _answer_by(answer):
 
     if ruling.handed_back(answer):
         return "lead"
-    said = os.environ.get(ANSWER_BY)
+    said = _relayed() or os.environ.get(ANSWER_BY)
     return said if said and not answer_by_wrong(said, source=True) \
         else "operator:cli"
+
+
+def _relayed():
+    """-> "relayed:<client>" for a leg given `--relayed <client>` (read off
+    its own command line, so nothing it starts inherits it), "" else."""
+    from agentweft.mcp.server import named
+
+    from .begin import valued
+
+    client = named(valued("--relayed"))
+    return ANSWER_BY_PREFIX + client if client else ""
 
 
 def saved(record):

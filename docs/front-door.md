@@ -167,7 +167,12 @@ only through `answer`, which records how it came (`operator:cli`, or
 operator's words on): `resume` refuses
 `--answer`, every leg a verb starts is told its answer's source rather than
 inheriting one, and `lead` is never a source a caller can name (only the
-runner writes it, for a "you decide" it read). the answer, and a task given
+runner writes it, for a "you decide" it read). the flow's own carry-on
+form, `agentweft <flow> --resume <run> --answer ...`, takes the same
+`--relayed <client>`: with it the answer is recorded `relayed:<client>` and
+refused where the folder's own settings carry a hook, as `answer
+--relayed` is; without it, typed at the operator's own terminal, it stays
+`operator:cli`, and the plugin's guard refuses it from a session's shell. the answer, and a task given
 to `start`, go to the leg in a file beside its pid
 (`runs/.legs/<leg id>.answer`, `.task.md`), so a pasted one of any length
 arrives byte for byte; an `answer` text the runner would read as another

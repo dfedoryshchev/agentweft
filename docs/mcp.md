@@ -120,7 +120,8 @@ the ones that only read and agentweft's own: one used in that folder, one
 whose arguments name a path under it (another MCP server's write tool
 included), a shell command that names it from elsewhere. it also refuses a
 shell command that answers a run's question as the operator (`agentweft
-answer` without its own `--relayed <client>`, `agentweft mcp`, Python code
+answer`, or a flow's carry-on `agentweft <flow> --resume <run> --answer`,
+without its own `--relayed <client>`, `agentweft mcp`, Python code
 naming agentweft) or starts an agentweft server of its own, whose dialog
 answers would be recorded as the operator's; it reads the command program
 by program, so a `--relayed` after a `;` or `&&` does not count. it fails

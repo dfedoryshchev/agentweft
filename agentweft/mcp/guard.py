@@ -152,8 +152,9 @@ def program(word):
 
 
 def answers(command, depth=0):
-    """-> whether a shell line runs `agentweft answer` without its own
-    `--relayed <client>`, any `agentweft mcp`, or Python code naming
+    """-> whether a shell line runs `agentweft answer`, or a flow's carry-on
+    `--answer`, without its own `--relayed <client>`, any `agentweft mcp`,
+    or Python code naming
     agentweft (`python -c`), read program by program; a line that does not
     parse and names agentweft counts as one."""
     try:
@@ -194,12 +195,28 @@ def answers(command, depth=0):
         verb = args[0].lower()
         if verb == "mcp":
             return True
-        if verb == "answer":
-            relayed = [i for i, a in enumerate(args) if a == "--relayed"]
-            if not relayed or relayed[-1] + 1 >= len(args) or \
-                    args[relayed[-1] + 1].startswith("-"):
-                return True
+        if (verb == "answer" or carries_an_answer(args)) and \
+                not relayed_by(args):
+            return True
     return False
+
+
+def carries_an_answer(args):
+    """whether `agentweft <flow> ...` answers a run waiting on a question
+    through the flow's own carry-on form (`--resume <run> --answer ...`):
+    read by the runner's own reader, so any word the runner takes as an
+    answer counts here too."""
+    from agentweft.runner.ruling import answer_at
+
+    return answer_at(args) is not None
+
+
+def relayed_by(args):
+    """whether the words name the client that relays the answer: a last
+    `--relayed` followed by a value."""
+    relayed = [i for i, a in enumerate(args) if a == "--relayed"]
+    return bool(relayed) and relayed[-1] + 1 < len(args) and \
+        not args[relayed[-1] + 1].startswith("-")
 
 
 def judged(call):

@@ -2487,23 +2487,36 @@ def question_of_spec_lines(step, left):
     return "\n".join(out)
 
 
+ANSWER_FLAGS = ("--answer", "--answer-file")
+
+
+def answer_at(argv):
+    """-> the index of the word that gives the answer, `--answer` or
+    `--answer-file`, whatever word comes before it; None when there is none.
+    the session guard reads the same index, so what it holds back is what
+    this runner would take as an answer."""
+    for n, word in enumerate(argv):
+        if word in ANSWER_FLAGS:
+            return n
+    return None
+
+
 def answer_of(argv):
     """-> (the answer or None, what is wrong with how it was given or "")."""
-    if "--answer" in argv and "--answer-file" in argv:
+    if all(flag in argv for flag in ANSWER_FLAGS):
         return None, "--answer or --answer-file, not both"
-    if "--answer" in argv:
-        i = argv.index("--answer")
+    i = answer_at(argv)
+    if i is None:
+        return None, ""
+    if argv[i] == "--answer":
         text = argv[i + 1] if len(argv) > i + 1 else ""
-    elif "--answer-file" in argv:
-        i = argv.index("--answer-file")
+    else:
         if len(argv) <= i + 1:
             return None, "--answer-file needs a file"
         try:
             text = Path(argv[i + 1]).read_text(encoding="utf-8")
         except OSError as e:
             return None, "--answer-file " + argv[i + 1] + ": " + str(e)
-    else:
-        return None, ""
     if not text.strip():
         return None, "an empty answer rules nothing"
     return text.strip(), ""
