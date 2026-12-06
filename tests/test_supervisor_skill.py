@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.mcp import server
+from agentweft.mcp import guard, server
 from agentweft.runner import cli, door, prompts, sizing
 
 REPO = Path(__file__).resolve().parent.parent
@@ -37,7 +37,7 @@ def ran(argv, monkeypatch):
 
 def commands(text):
     """-> every `agentweft ...` command the text names, as its words."""
-    return [m.split() for m in re.findall(r"`(agentweft [^`]+)`", text)]
+    return [m.split() for m in re.findall(r"`(agentweft\s[^`]+)`", text)]
 
 
 def wrong_commands(text, usage):
@@ -46,7 +46,7 @@ def wrong_commands(text, usage):
     out = []
     for words in commands(text):
         verb = words[1]
-        if verb.startswith("<"):
+        if verb.startswith("<") or words[1:] in (["--help"], ["-h"]):
             continue
         if verb not in cli.COMMANDS:
             out.append(" ".join(words))
@@ -99,7 +99,69 @@ def test_the_skill_never_teaches_an_answer_or_a_pick_for_the_operator():
         low = line.lower()
         if "override:" in low or "you decide" in low:
             assert "never" in low, line
-    assert "agentweft answer" not in text
+    flat = " ".join(text.split())
+    said = [s for s in re.split(r"(?<=\.) ", flat)
+            if "agentweft answer" in s or "agentweft mcp" in s
+            or "--answer" in s]
+    assert said
+    for sentence in said:
+        assert sentence.startswith("Never type "), sentence
+
+
+def item(n):
+    text = skill()
+    return text[text.index("\n" + str(n) + ". "):
+                text.index("\n" + str(n + 1) + ". ")]
+
+
+def test_every_shell_line_item_9_teaches_passes_the_guard_s_lane():
+    taught = re.findall(r"`(agentweft\s[^`]+)`", item(9))
+    assert len(taught) >= 9
+    during = re.findall(r"`(agentweft\s[^`]+)`", item(8))
+    assert during
+    for line in taught + during:
+        typed = " ".join(line.split()).replace("<run>", "f-1").replace(
+            "<n>", "3")
+        assert guard.in_lane(typed), typed
+        assert not guard.names_an_answer(typed), typed
+
+
+ITEMS = (
+    "the run's own words, as it is, never a summary. Add nothing of your own:"
+    " no comment, no recommendation of an option.",
+    "the question is theirs alone. Answer only through `run_answer`. Never"
+    " type `agentweft answer`, `--answer` or `agentweft mcp` in a shell: the"
+    " guard refuses any shell line holding those words, in any folder.",
+    "8. At the end (`completed`, `failed`, `cancelled`): print `said`, then"
+    " the head exactly as returned, every line, in a code block, then the"
+    " handoff's path. Add nothing of your own: no summary, no reading of how"
+    " it went, no verdict, no list of what to do next other than item 11's"
+    " one line. For detail while a run works, `agentweft events <run> --since"
+    " <n>` prints its events.",
+    "9. While a run works or waits in a folder, the guard refuses every edit"
+    " and shell line there except these, typed exactly, one per call, no"
+    " pipe, no quotes, nothing added: `agentweft status <run>`, `agentweft"
+    " status <run> --json`, `agentweft questions <run>`, `agentweft events"
+    " <run>`, `agentweft events <run> --since <n>`, `agentweft list --json`,"
+    " `agentweft doctor --json`, `agentweft --help`, `agentweft cancel"
+    " <run>`. Read files with Read, Glob and Grep, never `cat` or `ls`. Leave"
+    " git until the run has ended. To follow it use `run_wait(run)`; to stop"
+    " it, `run_cancel(run)`. Always name the run by the id `run_start`"
+    " returned.",
+    "11. After a run ends, never offer to change the code yourself, even when"
+    " the folder is free. If the head leaves work undone (left undone, tests"
+    " left red, a nice-to-do), offer in one line the flow that fits it, sized"
+    " as in steps 3-4, and start nothing until the operator agrees.",
+    "12. The `by` on an answer is the run's record of how the answer came, not"
+    " a finding: never tell the operator a hook answered, and never ask the"
+    " operator a run's question before the run asks it.")
+
+
+def test_the_skill_holds_the_end_and_hands_off_items_word_for_word():
+    flat = " ".join(skill().split())
+    for item in ITEMS:
+        assert item in flat, item[:40]
+    assert "Do not summarise the handoff" not in flat
 
 
 @pytest.fixture(autouse=True)

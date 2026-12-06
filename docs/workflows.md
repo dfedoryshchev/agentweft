@@ -33,7 +33,9 @@ operator's `mcp: flows_root:` else the ones beside this install, then a
 `flows` folder where it is started). it says in one line which flow and why, shows
 the task it will send, starts one run per folder (a second start there is
 refused), and never answers a question, picks "you decide" or sends an
-`override:` for the operator. a test holds the skill to commands agentweft
+`override:` for the operator. at the end it prints the head exactly as
+returned with nothing of its own, and for work left undone offers a flow,
+never an edit of its own. a test holds the skill to commands agentweft
 takes and tools and arguments the server lists.
 
 in Claude Code the plugin (`docs/mcp.md`) adds, beside the server and the

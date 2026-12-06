@@ -86,6 +86,13 @@ waits is answered on a thread of its own, so every other request (a cancel
 included) is answered meanwhile, and a `notifications/cancelled` for it ends
 the wait with no reply; the run goes on.
 
+a client may fold a long dialog message (Claude Code shows "+N more lines");
+the question in full is `agentweft questions <run>`. closing the session, or
+moving it to the background, stops the client's own task and nothing else
+unless the client sends `tasks/cancel`, which cancels the run as above: a run
+that waits on a question keeps waiting. reopen a session in the folder and
+`run_wait(run)` with the run's id, or answer at a terminal.
+
 ## the allowlists
 
 the operator's connectors file (`docs/providers.md`) says which flows a client

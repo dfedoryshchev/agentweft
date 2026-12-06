@@ -33,19 +33,39 @@ a command, never from your own reading of the code.
    where the run is, and a question comes as a dialog: say one line and stop.
    Otherwise call `run_wait(run)` and do nothing else until it returns.
 7. A question (`input_required`): show the operator the result's `said`, the
-   run's own words, as it is, never a summary. Send their answer back with
+   run's own words, as it is, never a summary. Add nothing of your own: no
+   comment, no recommendation of an option. Send their answer back with
    `run_answer(run, question, option, text)` exactly as they gave it; it is
    recorded as relayed by this client. Never answer a run's question yourself,
    never pick "you decide" for the operator, and never send an `override:` the
    operator did not write. With no lead, say there is no automation in this
-   flow and the question is theirs alone.
-8. At the end (`completed`, `failed`, `cancelled`): give `said` and the head as
-   returned, and the handoff's path. Do not summarise the handoff. For detail
-   while a run works, `agentweft events <run> --since <n>` prints its events.
-9. Never edit files in the folder while a run works there (the plugin's guard
-   refuses those tools meanwhile). To stop a run, `run_cancel(run)`.
+   flow and the question is theirs alone. Answer only through `run_answer`.
+   Never type `agentweft answer`, `--answer` or `agentweft mcp` in a shell:
+   the guard refuses any shell line holding those words, in any folder.
+8. At the end (`completed`, `failed`, `cancelled`): print `said`, then the head
+   exactly as returned, every line, in a code block, then the handoff's path.
+   Add nothing of your own: no summary, no reading of how it went, no verdict,
+   no list of what to do next other than item 11's one line. For detail while
+   a run works, `agentweft events <run> --since <n>` prints its events.
+9. While a run works or waits in a folder, the guard refuses every edit and
+   shell line there except these, typed exactly, one per call, no pipe, no
+   quotes, nothing added: `agentweft status <run>`,
+   `agentweft status <run> --json`, `agentweft questions <run>`,
+   `agentweft events <run>`, `agentweft events <run> --since <n>`,
+   `agentweft list --json`, `agentweft doctor --json`, `agentweft --help`,
+   `agentweft cancel <run>`. Read files with
+   Read, Glob and Grep, never `cat` or `ls`. Leave git until the run has
+   ended. To follow it use `run_wait(run)`; to stop it, `run_cancel(run)`.
+   Always name the run by the id `run_start` returned.
 10. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format
     json`, then read `status` in the result it prints and
     `agentweft status <run> --json` later. A question it waits on is the
     operator's to answer at their own terminal: show it to them exactly as
     `agentweft questions <run>` prints it.
+11. After a run ends, never offer to change the code yourself, even when the
+    folder is free. If the head leaves work undone (left undone, tests left
+    red, a nice-to-do), offer in one line the flow that fits it, sized as in
+    steps 3-4, and start nothing until the operator agrees.
+12. The `by` on an answer is the run's record of how the answer came, not a
+    finding: never tell the operator a hook answered, and never ask the
+    operator a run's question before the run asks it.
