@@ -548,7 +548,7 @@ VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
           "--on-stop", "--target", "--output-format", "--force-owner",
           "--answer", "--answer-file", "--since", "--option", "--text",
           "--file", "--question", "--relayed", "--base", "--k", "--skip",
-          "--ranking", "--flow")
+          "--ranking", "--flow", "--goal", "--goal-file")
 
 
 def asks_help(argv):
