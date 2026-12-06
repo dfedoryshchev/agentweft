@@ -134,8 +134,16 @@ and a server named `agentweft` both match), shows the operator the task the
 session's model wrote beside their own last three typed lines from the
 transcript (a `<task-notification>` Claude Code puts in the operator's turn
 is not theirs and is left out), and leaves a stamp under `runs/.shown/`
-keyed by the task's sha256. `agentweft mcp hello`, on `SessionStart`, names
-the run in progress in the session's folder.
+keyed by the task's sha256 (a call with no task is stamped too). at
+`run_start` the server takes the stamp by the task it was handed, so one
+notice proves one start and a second start on the same text finds none: one
+under 120 seconds old records `task_shown: true` and `guard: loaded` on the
+run's manifest and its `run.started` event, since the stamp proves the
+plugin's hooks, the guard among them, ran in that session; with none the
+run records `false` and `not seen`, and its head says that the task was not
+shown to the operator before the start and that the guard was not seen. a
+stamp that cannot be read never holds a start back. `agentweft mcp hello`,
+on `SessionStart`, names the run in progress in the session's folder.
 
 an answer recorded `operator:dialog` is one that came back through a
 `tasks/update` or an MRTR retry from the client the server serves. in this

@@ -139,6 +139,40 @@ def stamped(task, now=None):
     return data
 
 
+def take(task, now=None):
+    """-> the stamp `stamped` reads for `task`, removed as it is read: one
+    notice proves one start, so a second start on the same text, from this
+    session or another, finds none. every call re-runs the hook, so a start
+    that is refused and tried again gets a fresh stamp."""
+    got = stamped(task, now)
+    if isinstance(task, str):
+        try:
+            stamp_path(task).unlink()
+        except OSError:
+            pass
+    return got
+
+
+def at_start(task, now=None):
+    """-> what a run started now on `task` keeps of its start notice
+    (`kept`), the notice's stamp taken."""
+    return kept(take(task if task is not None else "", now), task)
+
+
+def kept(got, task):
+    """-> `task_shown`, whether the notice showed the operator this task, and
+    `guard`, whether the plugin's hooks (the guard among them) ran in the
+    session that started it, which the stamp `got` proves. a start with no
+    task has nothing to show, so it keeps the guard alone."""
+    out = {"guard": GUARD_LOADED if got else GUARD_UNSEEN}
+    if task is not None:
+        out["task_shown"] = got is not None
+    return out
+
+
+GUARD_LOADED, GUARD_UNSEEN = "loaded", "not seen"
+
+
 def shown_task(data):
     """-> the notice's words for a run_start hook input `data`, None when
     the call carries no task to show."""
@@ -164,14 +198,14 @@ def shown_task(data):
 
 def starting(argv=(), stdin=None, stdout=None):
     """the hook before a run_start call: show the task and the operator's last lines,
-    and leave the stamp. never blocks the call."""
+    and leave the stamp; a call with no task is stamped under the empty
+    text, which says the plugin's hooks ran. never blocks the call."""
     try:
         data = hook_input(stdin)
         said, task = shown_task(data)
-        if said is None:
-            return 0
-        emit(stdout, {"systemMessage": said})
-        stamp(task, data)
+        if said is not None:
+            emit(stdout, {"systemMessage": said})
+        stamp(task if task is not None else "", data)
     except Exception:
         return 0
     return 0

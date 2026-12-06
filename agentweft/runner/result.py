@@ -136,6 +136,32 @@ def head_of(folder):
     return "\n".join(summary.top(lines))
 
 
+NOT_SHOWN = ("the task was not shown to the operator before the start: no"
+             " start notice of the Claude Code plugin ran for it")
+NO_GUARD = ("the guard that refuses edits beside a run was not seen in the"
+            " session that started it")
+
+
+def start_lines(said):
+    """-> the head's lines on what the run's start did not show: read off
+    its `run.started`, nothing for a record that kept no word of it."""
+    data = next(((e.get("data") or {}) for e in said
+                 if e.get("type") == events.RUN_STARTED), {})
+    out = []
+    if data.get("task_shown") is False:
+        out.append(NOT_SHOWN)
+    if data.get("guard") == "not seen":
+        out.append(NO_GUARD)
+    return out
+
+
+def headed(head, said):
+    lines = start_lines(said)
+    if head is None or not lines:
+        return head
+    return head + "\n\n" + "\n".join(lines)
+
+
 def of_run(run, runs=None):
     """-> the result object of the run named `run` (its first leg's id or
     any leg's), None for no such run."""
@@ -159,7 +185,7 @@ def of_run(run, runs=None):
             "exit": None if status == taskstate.WORKING
             else taskstate.exit_of(status, reason),
             "outcome": record.data.get("outcome"),
-            "head": head_of(newest),
+            "head": headed(head_of(newest), said),
             "handoff": {"md": str(newest / "handoff.md")
                         if (newest / "handoff.md").is_file() else None,
                         "json": str(newest / "handoff.json")

@@ -19,8 +19,8 @@ from . import investigate
 from .prompts import flow_path
 from . import prompts
 from . import commits
-from . import (asking, chain, fan, leftred, manifest, models, resume, router,
-               ruling, warm)
+from . import (asking, chain, events, fan, leftred, manifest, models, resume,
+               router, ruling, warm)
 from . import selection
 from . import state
 from . import stops
@@ -842,6 +842,8 @@ def begin(unrecorded):
                                        shape, task=asked, models=chosen,
                                        workdir=run.workdir, origin=origin,
                                        resumes=pick_up)
+        if not pick_up and events.start_said():
+            record.data["start"] = events.start_said()
         for name in order[:order.index(start)]:
             record.mark(name, manifest.PASSED, pick_up)
     if found:

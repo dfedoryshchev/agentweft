@@ -38,6 +38,7 @@ FILE = "events.jsonl"
 ON = "AGENTWEFT_EVENTS"
 TASK_BY = "AGENTWEFT_TASK_BY"
 ANSWER_BY = "AGENTWEFT_ANSWER_BY"
+START = "AGENTWEFT_START"
 
 RUN_STARTED = "run.started"
 LEG_STARTED = "leg.started"
@@ -172,6 +173,31 @@ def _task_by():
     return said if said and not task_by_wrong(said) else "operator:cli"
 
 
+GUARD_VALUES = ("loaded", "not seen")
+
+
+def start_said(environ=None):
+    """-> what the face that started this run saw of its start, read from
+    START: `task_shown` (the operator was shown the task first) and `guard`
+    (the plugin's hooks ran in the session that started it). anything off
+    those shapes is dropped whole: {} says nothing was seen either way."""
+    environ = os.environ if environ is None else environ
+    try:
+        said = json.loads(environ.get(START) or "null")
+    except ValueError:
+        return {}
+    if not isinstance(said, dict):
+        return {}
+    out = {}
+    if said.get("task_shown") in (True, False):
+        out["task_shown"] = said["task_shown"]
+    if said.get("guard") in GUARD_VALUES:
+        out["guard"] = said["guard"]
+    if set(said) - set(out):
+        return {}
+    return out
+
+
 def _answer_by(answer):
     from . import ruling
 
@@ -195,13 +221,15 @@ def saved(record):
     if LEG_STARTED not in seen:
         if not record.resumes and RUN_STARTED not in seen:
             task = record.task
-            emit(folder, RUN_STARTED, data={
+            started = {
                 "flow": data.get("flow"), "place": data.get("workdir"),
                 "task_digest": manifest.of_text(task),
                 "task_by": _task_by(),
                 "selection": "selection.json"
                 if (Path(folder) / "selection.json").is_file() else None,
-                "record": manifest.FILE}, record=record)
+                "record": manifest.FILE}
+            started.update(data.get("start") or {})
+            emit(folder, RUN_STARTED, data=started, record=record)
         answer, _ = ruling.answer_of(sys.argv)
         if answer is not None and record.resumes and ruling.carries_on(
                 manifest.load(Path(folder).parent / record.resumes), answer):

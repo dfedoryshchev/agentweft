@@ -32,7 +32,7 @@ from agentweft.guardrails import police
 from agentweft.runner import (door, question, state, stopping, stops,
                               taskstate)
 
-from . import hooked, transport
+from . import hooked, notice, transport
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -425,6 +425,16 @@ def waited(run, until=None):
         stop.wait(POLL_MS / 4000.0)
 
 
+def at_start(task):
+    """-> what the run keeps of the start notice for `task`; {} when the
+    stamp cannot be read, since a notice is display only and never holds a
+    start back."""
+    try:
+        return notice.at_start(task)
+    except Exception:
+        return {}
+
+
 def run_start(args, params, legacy):
     flow = args.get("flow")
     if flow not in allowed():
@@ -443,7 +453,8 @@ def run_start(args, params, legacy):
     try:
         place = placed(args.get("place"))
         got = door.start(flow, task=task, place=str(place),
-                         task_by="agent:" + client_of(params), detached=True)
+                         task_by="agent:" + client_of(params), detached=True,
+                         start=at_start(task))
     except Refused as e:
         return said(str(e))
     except ValueError as e:

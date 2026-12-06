@@ -503,10 +503,12 @@ def flow_args():
 
 
 def start(flow, task=None, place=None, task_by="operator:cli", args=(),
-          detached=False):
+          detached=False, start=None):
     """-> {"run", "exit" or "pid"}: start a run of `flow` on `task` in
-    `place`. raises ValueError for a flow name kept for a command, a
-    `task_by` off its list, or a place a run already works in."""
+    `place`. `start` is what the face that starts it saw of the start
+    (`events.start_said`), kept on the run's manifest. raises ValueError
+    for a flow name kept for a command, a `task_by` off its list, or a
+    place a run already works in."""
     from .cli import reserved
 
     if reserved(flow):
@@ -530,8 +532,10 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
         argv = argv + ["--task-file", str(held)]
     argv = argv + list(args)
     got = None
+    env = {events.TASK_BY: task_by,
+           events.START: json.dumps(start) if start else ""}
     try:
-        got = spawn(argv, run_id, {events.TASK_BY: task_by}, detached)
+        got = spawn(argv, run_id, env, detached)
     finally:
         if place is not None and (got is None or not detached):
             release(place, run_id)
