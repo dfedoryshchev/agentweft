@@ -146,6 +146,10 @@ def dialogs():
     """-> the Line for whether a hook could answer a run's dialog."""
     from agentweft.mcp import hooked
 
+    held = hooked.in_folder(".")
+    if held:
+        return Line(WARN, "dialogs", ", ".join(held) + ": "
+                    + hooked.refused())
     if hooked.dialog_hooked():
         return Line(WARN, "dialogs", "an Elicitation hook in Claude Code's"
                     " user settings, or a plugin they enable, could answer a"

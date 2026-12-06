@@ -20,6 +20,27 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*agentweft.*__run_start",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agentweft mcp starting || exit 0",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "agentweft mcp hello || exit 0",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

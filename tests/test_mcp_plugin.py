@@ -67,9 +67,11 @@ def writes_entry():
     return hook
 
 
-def test_the_plugin_s_hooks_are_the_guard_s_two_entries_only():
+def test_the_plugin_s_hooks_are_the_guard_s_two_entries_and_the_notices():
     assert sorted(e["matcher"] for e in entries()) == sorted(
-        ["*", "|".join(guard.WRITES)])
+        ["*", "|".join(guard.WRITES), "mcp__.*agentweft.*__run_start"])
+    hooks = json.loads(read("hooks", "hooks.json"))["hooks"]
+    assert sorted(hooks) == ["PreToolUse", "SessionStart"]
     assert "window" not in read("hooks", "hooks.json")
 
 
@@ -285,8 +287,11 @@ def child(code, stdin=b"{}"):
 
 
 def matched(matcher, tool):
-    assert re.fullmatch(r"\*|[A-Za-z_|]+", matcher), matcher
-    return matcher == "*" or tool in matcher.split("|")
+    """as Claude Code reads a matcher: `*`, names joined by `|`, or else a
+    pattern."""
+    if re.fullmatch(r"\*|[A-Za-z_|]+", matcher):
+        return matcher == "*" or tool in matcher.split("|")
+    return re.fullmatch(matcher, tool) is not None
 
 
 @pytest.mark.parametrize("tool,refused", [

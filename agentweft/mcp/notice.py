@@ -1,0 +1,218 @@
+"""the Claude Code plugin's two notices, wired in its hooks.json: `agentweft
+mcp starting`, the hook before a run_start call, shows the operator the task
+the session's model wrote beside their own last lines, and `agentweft mcp
+hello`, the hook as a session opens, names the run in progress in the folder.
+
+display only: neither decides on anything, and on any failure each shows
+less, or nothing, and exits 0. the start notice leaves a stamp, keyed by
+the task's digest, that says it was shown and to which session.
+"""
+import datetime
+import hashlib
+import json
+import sys
+import time
+from pathlib import Path
+
+from agentweft.runner import state
+
+SHOWN = ".shown"
+SHOWN_MOST = 4000
+# a stamp older than this is a notice for another start
+FRESH_S = 120
+LAST = 3
+NOTIFICATION = "<task-notification>"
+SAID = {"\r": "\\r", "\t": "\\t"}
+
+
+def plain(text):
+    """-> `text` with every control character written out (`\\x1b`), so a
+    line cannot move the cursor or wipe what the notice shows."""
+    return "".join(
+        c if 32 <= ord(c) < 127 or ord(c) >= 160
+        else SAID.get(c, "\\x%02x" % ord(c)) for c in text)
+
+
+def hook_input(stdin):
+    raw = (stdin or sys.stdin.buffer).read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8", "surrogatepass")
+    data = json.loads(raw.decode("utf-8", "surrogatepass"))
+    return data if isinstance(data, dict) else {}
+
+
+def emit(stdout, data):
+    """write a hook's answer as ASCII JSON: no console code page can break
+    it."""
+    stream = stdout or sys.stdout.buffer
+    stream.write((json.dumps(data, ensure_ascii=True) + "\n").encode("ascii"))
+    stream.flush()
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def typed(entry):
+    """-> the text the operator typed that a transcript line holds, None for
+    any other line: a tool's result, the model's turn, or a notice Claude
+    Code put in the operator's turn (`<task-notification>`)."""
+    if not isinstance(entry, dict) or entry.get("type") != "user":
+        return None
+    message = entry.get("message") or {}
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return None
+    content = message.get("content")
+    if isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") != "text"
+               for b in content):
+            return None
+        content = "\n".join(b.get("text") or "" for b in content
+                            if isinstance(b, dict))
+    if not isinstance(content, str) or not content.strip():
+        return None
+    if content.lstrip().startswith(NOTIFICATION):
+        return None
+    return content
+
+
+def last_typed(path, most=LAST):
+    """-> the operator's last `most` typed lines in the transcript at
+    `path`, oldest first; [] when it cannot be read."""
+    try:
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
+    except (OSError, TypeError):
+        return []
+    out = []
+    for line in raw.split("\n"):
+        try:
+            said = typed(json.loads(line))
+        except ValueError:
+            continue
+        if said is not None:
+            out.append(said)
+    return out[-most:]
+
+
+def task_in(tool_input):
+    """-> the task text a run_start call carries, read from `task_file`
+    when it names one; None when there is neither."""
+    task = tool_input.get("task")
+    if isinstance(task, str):
+        return task
+    named = tool_input.get("task_file")
+    if isinstance(named, str):
+        try:
+            return Path(named).read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+    return None
+
+
+def stamp_path(task):
+    return Path(state.RUNS) / SHOWN / (digest(task) + ".json")
+
+
+def stamp(task, data):
+    path = stamp_path(task)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "t": time.time(), "session": data.get("session_id"),
+        "transcript": data.get("transcript_path"),
+        "at": datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")}), encoding="utf-8")
+
+
+def stamped(task, now=None):
+    """-> the stamp the start notice left for `task` within FRESH_S, None
+    when there is none: then the task was not shown before the start."""
+    if not isinstance(task, str):
+        return None
+    try:
+        data = json.loads(stamp_path(task).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    t = data.get("t") if isinstance(data, dict) else None
+    now = time.time() if now is None else now
+    if not isinstance(t, (int, float)) or not 0 <= now - t <= FRESH_S:
+        return None
+    return data
+
+
+def shown_task(data):
+    """-> the notice's words for a run_start hook input `data`, None when
+    the call carries no task to show."""
+    tool_input = data.get("tool_input") or {}
+    task = task_in(tool_input) if isinstance(tool_input, dict) else None
+    if task is None:
+        return None, None
+    lines = ["agentweft will start " + str(tool_input.get("flow"))
+             + " on this task, written by the session's model:"]
+    lines.extend("    " + plain(l) for l in task.split("\n"))
+    mine = last_typed(data.get("transcript_path"))
+    if mine:
+        lines.append("the operator's last lines:")
+        for said in mine:
+            lines.extend("    " + plain(l) for l in said.split("\n"))
+    lines.append("if that is not the task, say so: the run can be cancelled")
+    said = "\n".join(lines)
+    if len(said) > SHOWN_MOST:
+        said = said[:SHOWN_MOST] + "\n[cut: the whole task is in the run's" \
+            " task file]"
+    return said, task
+
+
+def starting(argv=(), stdin=None, stdout=None):
+    """the hook before a run_start call: show the task and the operator's last lines,
+    and leave the stamp. never blocks the call."""
+    try:
+        data = hook_input(stdin)
+        said, task = shown_task(data)
+        if said is None:
+            return 0
+        emit(stdout, {"systemMessage": said})
+        stamp(task, data)
+    except Exception:
+        return 0
+    return 0
+
+
+def hello_lines(place):
+    """-> the lines a session opening in `place` is told: the run in
+    progress there, and whether a hook could answer a run's dialog."""
+    from agentweft.runner import door
+
+    from . import hooked
+
+    lines = []
+    run = door.in_progress(place) if place else None
+    if run:
+        found = door.status(run) or {}
+        lines.append("agentweft: run " + run + " is "
+                     + str(found.get("status") or "working").replace("_", " ")
+                     + " in this folder; run_wait " + run + " picks it up")
+    if place and hooked.in_folder(place):
+        lines.append("agentweft: " + hooked.refused(run))
+    elif hooked.dialog_hooked():
+        lines.append("agentweft: an Elicitation hook in Claude Code's user"
+                     " settings, or a plugin they enable, could answer a"
+                     " run's dialog; such an answer is recorded as"
+                     " operator:dialog-hooked (managed settings are not read)")
+    return lines
+
+
+def hello(argv=(), stdin=None, stdout=None):
+    """SessionStart: name the run in progress in the session's folder. quiet
+    when there is nothing to say or agentweft cannot read the folder."""
+    try:
+        data = hook_input(stdin)
+        lines = hello_lines(data.get("cwd"))
+        if not lines:
+            return 0
+        emit(stdout, {"systemMessage": " | ".join(lines),
+                      "hookSpecificOutput": {
+                          "hookEventName": "SessionStart",
+                          "additionalContext": "\n".join(lines)}})
+    except Exception:
+        return 0
+    return 0

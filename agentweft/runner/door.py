@@ -699,7 +699,8 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     """-> {"run", "leg", "exit" or "pid"}: answer the run's open question
     and start its next leg. raises ValueError when the run waits on no
     question, `question_id` is not the open one, the option or text does
-    not answer it, or `by` is not how an answer comes."""
+    not answer it, `by` is not how an answer comes, or the answer is relayed
+    for a run whose folder's own settings carry a hook (`hooked.in_folder`)."""
     if by == "lead" or events.answer_by_wrong(by):
         raise ValueError(events.answer_by_wrong(by) or "lead answers only"
                          " under the operator's you decide")
@@ -716,8 +717,14 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
                          + q["id"])
     from .ending import cap_of
 
-    cap = cap_of((manifest.load(newest(run)).data.get("stopped")
-                  or {}).get("why") or "")
+    kept = manifest.load(newest(run)).data
+    if str(by).startswith("relayed:") and kept.get("workdir"):
+        from agentweft.mcp import hooked
+
+        if hooked.in_folder(kept["workdir"]):
+            raise ValueError(hooked.refused(
+                run, [o.get("id") for o in q.get("options") or []]))
+    cap = cap_of((kept.get("stopped") or {}).get("why") or "")
     more = question.resume_args(q, option, text, cap=cap)
     return next_leg(run, found, more, {events.ANSWER_BY: by}, detached)
 

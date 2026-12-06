@@ -43,6 +43,9 @@ class Client(object):
         self.n = 0
         env = dict(os.environ, PYTHONPATH=str(REPO), PYTHONIOENCODING="utf-8",
                    AGENTWEFT_CONNECTORS=str(home / "connectors.yml"),
+                   # the server reads Claude Code's user settings at each
+                   # answer; never the machine's own
+                   CLAUDE_CONFIG_DIR=str(home / "claude-config"),
                    **(env or {}))
         self.err = open(home / ("server-%d.err" % id(self)), "wb")
         self.proc = subprocess.Popen(

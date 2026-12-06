@@ -32,7 +32,7 @@ from agentweft.guardrails import police
 from agentweft.runner import (door, question, state, stopping, stops,
                               taskstate)
 
-from . import transport, window
+from . import hooked, transport, window
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -445,8 +445,7 @@ def task_of(found):
                Path(state.RUNS) / (found.get("leg") or run) / "manifest.json"),
            "ttlMs": None, "pollIntervalMs": POLL_MS}
     if found["status"] == taskstate.INPUT:
-        source = ("run " + str(run)) if policed(found) else None
-        out["inputRequests"] = dict((q["id"], asking(q, source))
+        out["inputRequests"] = dict((q["id"], asked(q, found))
                                     for q in found["questions"])
     elif found["status"] == taskstate.COMPLETED:
         out["result"] = called(found)
@@ -514,9 +513,8 @@ def parked(found, params, legacy):
     if found["status"] == taskstate.INPUT and found["questions"] and \
             elicits(params, legacy):
         q = found["questions"][0]
-        source = ("run " + str(found["run"])) if policed(found) else None
         return {"resultType": "input_required",
-                "inputRequests": {q["id"]: asking(q, source)},
+                "inputRequests": {q["id"]: asked(q, found)},
                 "requestState": json.dumps({"run": found["run"],
                                             "question": q["id"]})}
     return called(found, error=found["status"] == taskstate.FAILED)
@@ -550,7 +548,8 @@ def retried(args, params, legacy):
             found["questions"][0]["id"] != qid:
         raise Refused(INVALID, "that question is no longer open")
     try:
-        done = answered(found, params.get("inputResponses"), dialog_by())
+        done = answered(found, params.get("inputResponses"),
+                        dialog_by(found.get("place")))
     except ValueError as e:
         return said(str(e))
     if done is None:
@@ -584,7 +583,20 @@ def run_wait(args, params, legacy):
     return called(found, error=found["status"] == taskstate.FAILED)
 
 
+def held_here(found):
+    """-> the refusal for an answer from a session to the run `found`, ""
+    when its folder's own settings carry no hook."""
+    if not (found and found.get("place") and hooked.in_folder(found["place"])):
+        return ""
+    q = (found.get("questions") or [{}])[0]
+    return hooked.refused(found.get("run"),
+                          [o.get("id") for o in q.get("options") or []])
+
+
 def run_answer(args, params, legacy):
+    found = door.status(str(args.get("run") or ""))
+    if held_here(found):
+        return said(held_here(found))
     try:
         got = door.answer(str(args.get("run") or ""), args.get("option"),
                           args.get("text") or "",
@@ -626,16 +638,30 @@ TOOLS = {"run_start": run_start, "run_wait": run_wait,
          "run_answer": run_answer, "run_cancel": run_cancel}
 
 
-def dialog_by():
-    """-> how an answer through a dialog came: in a window where an
-    Elicitation hook could answer it with no person (found by the launcher,
-    or in the user settings read again now: a hook added while the window
-    is open runs too), it is marked so."""
+def dialog_by(place=None):
+    """-> how an answer through a dialog came: where an Elicitation hook in
+    the operator's user settings could answer it with no person (read again
+    at each answer: a hook added mid-session runs too), it is marked so.
+    raises ValueError when the run's folder carries such a hook in its own
+    settings: then no answer from a session is taken there."""
     w = window.current()
-    if not w:
-        return "operator:dialog"
-    return "operator:dialog-hooked" if w.get("dialog_hooked") or \
-        window.dialog_hooked() else "operator:dialog"
+    if w:
+        return "operator:dialog-hooked" if w.get("dialog_hooked") or \
+            window.dialog_hooked() else "operator:dialog"
+    if place and hooked.in_folder(place):
+        raise ValueError(hooked.FOLDER_HOOK)
+    return "operator:dialog-hooked" if hooked.dialog_hooked() \
+        else "operator:dialog"
+
+
+def asked(q, found):
+    """-> the elicitation for `q` of the run `found`, saying so when the
+    run's folder refuses an answer from a session."""
+    source = ("run " + str(found["run"])) if policed(found) else None
+    out = asking(q, source)
+    if found.get("place") and hooked.in_folder(found["place"]):
+        out["params"]["message"] += "\n" + hooked.FOLDER_HOOK
+    return out
 
 
 def window_place(w):
@@ -749,7 +775,8 @@ def task_update(params):
     if found is None:
         raise Refused(INVALID, "unknown task id")
     try:
-        answered(found, params.get("inputResponses"), dialog_by())
+        answered(found, params.get("inputResponses"),
+                 dialog_by(found.get("place")))
     except ValueError as e:
         raise Refused(INVALID, str(e))
     return {}

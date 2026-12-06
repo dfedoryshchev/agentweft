@@ -142,6 +142,37 @@ def test_an_operator_answer_is_not_decided_for_the_operator(legs,
     assert door.status(got["run"])["decided_for_you"] == []
 
 
+def test_a_relayed_answer_is_refused_where_the_folder_holds_a_hook(
+        legs, monkeypatch, capsys):
+    from agentweft.mcp import hooked
+
+    said = asks_then_answers(legs, monkeypatch)
+    place = a_place(legs)
+    got = door.start("f", place=place)
+    said.write_text("done b" + NL, encoding="utf-8")
+    run = got["run"]
+    own = place / ".claude" / "settings.json"
+    own.parent.mkdir()
+    own.write_text(json.dumps({"hooks": {"Elicitation": [{"hooks": []}]}}),
+                   encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        door.answer(run, "answer", "blue", by="relayed:codex")
+    assert hooked.FOLDER_HOOK in str(e.value)
+    assert "agentweft answer " + run + " --option answer" in str(e.value)
+    typed = ["agentweft", "answer", run, "--option", "answer", "--text",
+             "blue"]
+    monkeypatch.setattr(sys, "argv", typed + ["--relayed", "codex"])
+    assert cli.entrypoint() == 1
+    assert hooked.FOLDER_HOOK in capsys.readouterr().out
+    assert door.status(run)["status"] == "input_required"
+    monkeypatch.setattr(sys, "argv", typed)
+    assert cli.entrypoint() == 0
+    assert door.status(run)["status"] == "completed"
+    [answered] = [e for e in door.of_events(run)
+                  if e["type"] == events.QUESTION_ANSWERED]
+    assert answered["data"]["by"] == "operator:cli"
+
+
 def test_cancel_closes_a_parked_run_and_nothing_carries_it_on(legs,
                                                              monkeypatch):
     a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],

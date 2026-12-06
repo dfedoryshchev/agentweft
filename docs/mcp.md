@@ -127,12 +127,29 @@ hook guards the
 session, never the run: with hooks off the run's gates hold as before. load
 it for one session with `claude --plugin-dir <that folder>`.
 
+two more hooks carry words and decide nothing; each exits 0 on anything it
+cannot read. `agentweft mcp starting`, a `PreToolUse` hook on `run_start`
+(the matcher `mcp__.*agentweft.*__run_start`, so the plugin's own server name
+and a server named `agentweft` both match), shows the operator the task the
+session's model wrote beside their own last three typed lines from the
+transcript (a `<task-notification>` Claude Code puts in the operator's turn
+is not theirs and is left out), and leaves a stamp under `runs/.shown/`
+keyed by the task's sha256. `agentweft mcp hello`, on `SessionStart`, names
+the run in progress in the session's folder.
+
 an answer recorded `operator:dialog` is one that came back through a
 `tasks/update` or an MRTR retry from the client the server serves. in this
 face that client is the operator's own session, so the record means the
-session's dialog, on the session's trust: a hook the session runs on
-`Elicitation` could fill it in with no person (mode A's launcher looks for
-such a hook in the user settings and marks the answers, docs/workflows.md).
+session's dialog, on the session's trust. so at each answer the server reads
+the operator's user settings: an `Elicitation` hook there that could match
+agentweft's server, or any plugin they enable but agentweft's, records the
+answer `operator:dialog-hooked`, listed beside the head. a hook or an
+enabled plugin in the folder's own `.claude/settings.json` or
+`.claude/settings.local.json` is the repository's, so for a run in that
+folder the server takes no answer from a session at all: `tasks/update`
+and `run_answer` are refused, the question's dialog says so, and the
+operator answers with `agentweft answer <run>`. managed settings are not
+read. `agentweft doctor` and the opening line say the same.
 
 ## the resources
 
