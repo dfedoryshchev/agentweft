@@ -1026,9 +1026,23 @@ changed (a `pytestmark`, a `setup_module` that skips, an autouse fixture,
 the test defined again below, a patch of what it imports, a helper it does
 not read), one that is gone, or a file that no
 longer parses drops the proof: a skipped test exits 0, which the suite and
-a test run one by one both read as passing. any change to a proved file
-read whole drops it too: a test file in another
-language, a proof whose gate named only the file, a carried proof. a
+a test run one by one both read as passing. a red-test gate that named
+only a file the run wrote tests into proves each test the run added or
+changed there, held the same way. a later step's red-first gate that
+passes with a test added after green (a pin or coverage) adds the code a
+proved test has then to the code the proof holds it by, so either passes
+on the resume, when each proved test whose code moved is in that gate's
+record under its own id, case and all, red without the fix and green
+with it, and moved by new imports alone: its other code the same, every
+name an import bound before bound as before, and each new name a plain
+one that a test added after green reads in its own body or decorators
+(not as a fixture parameter) and the proved test neither binds nor reads.
+a `*` import, a name pytest reads by its name (`pytestmark`,
+`pytest_plugins`, `pytest_*`, `setup*`, `teardown*`) and an import no
+added test reads are not taken; anything else that moved still drops the
+proof on the resume. any change to a proved file read whole
+drops it too: a test file in another language or one that does not parse,
+a supplied file the gate named whole, a carried proof. a
 `conftest.py` added, changed or removed in a proved file's folder or any
 folder above it up to the place is read by its code against the proof as
 it was shown (a carried proof, against the place as the run started): a

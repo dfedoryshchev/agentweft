@@ -518,9 +518,10 @@ def test_what_runs_as_a_test_in_a_class_decides_its_code(now, moves):
     assert (testedits.code_of(now, name, test) != was) is moves
 
 
-def test_a_proof_naming_only_its_file_is_held_by_the_whole_file(tmp_path):
+def test_a_proof_naming_only_its_new_file_holds_each_test_it_wrote(tmp_path):
     order, path = proved_on(tmp_path, "TEST: tests/test_calc.py" + NL)
-    assert order.proof["nodes"] == {}
+    assert sorted(order.proof["nodes"]["tests/test_calc.py"]) == [
+        "tests/test_calc.py::test_add", "tests/test_calc.py::test_old_sum"]
     path.write_text(HELPED.replace("add(0, 0) == 0", "add(0, 1) == 1"),
                     encoding="utf-8")
     assert "tests/test_calc.py" in order.recheck()

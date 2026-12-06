@@ -27,7 +27,13 @@ since, or one that does not fail, carries nothing. a resumed run re-reads the
 proved tests too: a python test the gate named by its code and the code of
 its file it reads, any other proved file whole, and each conftest.py from a
 proved file's folder up to the place by its code (comments and formatting
-out; a file that does not parse by its bytes). a moved test drops the
+out; a file that does not parse by its bytes). a gate that named only a
+file the run wrote tests into proves the tests the run added or changed
+there, each by its code. a later red-first gate that passes with a test
+added after green adds the code a proved test has then to what the proof
+holds it by, when the gate shows it red without the fix and green with it
+under its own id and it moved only by new imports that an added test reads
+(`kept`, `explained`). a moved test drops the
 proof; a conftest whose code moved is observed first (CONFTESTS): the proof
 stands, and the line on the order says it would be dropped.
 
@@ -232,10 +238,13 @@ class Order(object):
                     self.start.new_test_ids() if self.start.start else None)
                 proved = named.split() if named else [
                     t["test"] for t in r.tests if t["before"] == "red"]
+                if source == "written":
+                    proved = self.by_id(proved)
+                nodes = self.nodes(dict(found), proved)
                 self.proof = {"how": "gate", "step": step, "gate": r.gate,
                               "source": source, "tests": dict(found),
-                              "ids": ids,
-                              "nodes": self.nodes(dict(found), proved),
+                              "ids": ids, "nodes": nodes,
+                              "shapes": self.shapes(nodes),
                               "conftests": self.conftests(dict(found))}
                 self.lost = ""
                 return True
@@ -315,20 +324,107 @@ class Order(object):
                               for t, c in sorted(codes.items()))
         return out
 
+    def by_id(self, proved):
+        """-> `proved` with each bare file name the run wrote tests into
+        turned into the ids of the tests it added or changed there, so each
+        is held by its code. a file whose tests are not read one by one
+        (`Snapshot.new_test_ids` names it whole) stays whole."""
+        new = self.start.new_test_ids()
+        out = []
+        for test in proved:
+            key = norm(test)
+            if "::" in (test or "") or any(norm(i) == key for i in new):
+                out.append(test)
+                continue
+            ids = [i for i in new if "::" in i
+                   and norm(i.split("::")[0]) == key]
+            out.extend(ids or [test])
+        return out
+
+    def shapes(self, nodes):
+        """-> {proved file: {test id: `shape_of` it}} for the tests `nodes`
+        holds by their code, as the place holds them now."""
+        out = {}
+        for f, held in sorted((nodes or {}).items()):
+            try:
+                source = (self.start.place / f).read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            got = dict((t, shape_of(source, f, t)) for t in held)
+            if all(got.values()):
+                out[f] = dict((t, {"code": s["code"], "imports": s["imports"]})
+                              for t, s in got.items())
+        return out
+
+    def kept(self, step, results):
+        """add the code each proved test has now to the code the proof
+        holds it by (`kept` in the record), once `step`'s red-first gate
+        passed with a test added after the red was first shown, when every
+        proved test whose code moved is in that gate's record under its own
+        id (case kept) as red without the fix and green with it, and moved
+        by new imports alone (`explained`). -> whether the proof grew."""
+        if not self.proof or self.proof.get("how") != "gate" \
+                or self.start is None:
+            return False
+        record = next((r.tests for r in results if r.gate == "red-first"
+                       and r.ok and r.tests), None)
+        late = [t for t in record or () if t.get("added") == "after green"]
+        if not late:
+            return False
+        by = dict((_slashed(t.get("test")), t) for t in record)
+        nodes = self.proof.get("nodes") or {}
+        shapes = self.proof.get("shapes") or {}
+        grown = self.proof.get("kept")
+        grown = grown if isinstance(grown, dict) else {}
+        adds = []
+        for f, held in sorted(nodes.items()):
+            try:
+                source = (self.start.place / f).read_bytes().decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                return False
+            reads = late_reads(source, f, late)
+            for test, sha in held.items():
+                code = testedits.code_of(source, f, test)
+                now_sha = _sha(code.encode("utf-8")) if code else None
+                if now_sha is not None and (now_sha == sha or now_sha in (
+                        grown.get(f) or {}).get(test, ())):
+                    continue
+                t = by.get(_slashed(test)) or by.get(
+                    _slashed(test).split("[", 1)[0]) or {}
+                was = (shapes.get(f) or {}).get(test)
+                now = shape_of(source, f, test)
+                if now_sha is None or t.get("before") != "red" \
+                        or t.get("after") != "green" or not was or not now \
+                        or reads is None or not explained(was, now, reads):
+                    return False
+                adds.append((f, test, now_sha))
+        if not adds:
+            return False
+        for f, test, sha in adds:
+            grown.setdefault(f, {}).setdefault(test, []).append(sha)
+        self.proof["kept"] = grown
+        return True
+
     def held_by_tests(self, f):
         """whether proved test file `f` still holds every proved test of it
-        as it was proved, read by the proof's `nodes`. False when the proof
-        named none in `f`, the file cannot be read or a test is gone."""
+        as it was proved, or as `kept` added it, read by the proof's `nodes`.
+        False when the proof named none in `f`, the file cannot be read or a
+        test is gone."""
         held = (self.proof.get("nodes") or {}).get(f)
         if not isinstance(held, dict) or not held:
             return False
+        grown = self.proof.get("kept")
+        grown = (grown.get(f) if isinstance(grown, dict) else None) or {}
         try:
             source = (self.start.place / f).read_bytes().decode("utf-8")
         except (OSError, UnicodeDecodeError):
             return False
         for test, sha in held.items():
             code = testedits.code_of(source, f, test)
-            if not code or _sha(code.encode("utf-8")) != sha:
+            if not code:
+                return False
+            now = _sha(code.encode("utf-8"))
+            if now != sha and now not in (grown.get(test) or ()):
                 return False
         return True
 
@@ -441,6 +537,107 @@ class Order(object):
         (Path(folder) / FILE).write_text(
             json.dumps({"skip": self.skip, "proof": self.proof}, indent=1,
                        sort_keys=True), encoding="utf-8")
+
+
+def _bound(alias, module):
+    """-> (the name an import alias binds, what it binds it to)."""
+    if module is None:
+        name = alias.asname or alias.name.split(".")[0]
+        return name, "import " + alias.name
+    return alias.asname or alias.name, "from " + module + " import " \
+        + alias.name
+
+
+def shape_of(source, name, test):
+    """-> {"code": a hash of what `testedits.code_of` reads of `test` with
+    the import statements out, "imports": {name: [what each import binds it
+    to, in order]}, "used": every name that code binds or reads}, None when
+    the test is not there or the source does not parse."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    parts = testedits._code_parts(tree, name, test)
+    if not parts:
+        return None
+    imports, code, used = {}, [], set()
+    for part in parts:
+        if isinstance(part, ast.Import):
+            module = None
+        elif isinstance(part, ast.ImportFrom):
+            module = "." * (part.level or 0) + (part.module or "")
+        else:
+            code.append(ast.dump(part))
+            for n in ast.walk(part):
+                for field in ("id", "name", "arg"):
+                    if isinstance(getattr(n, field, None), str):
+                        used.add(getattr(n, field))
+            continue
+        for alias in part.names:
+            bound, to = _bound(alias, module)
+            imports.setdefault(bound, []).append(to)
+    return {"code": _sha("\n".join(code).encode("utf-8")),
+            "imports": imports, "used": sorted(used)}
+
+
+def _slashed(test):
+    """a test id with `/` for `\\`, its case kept: two ids that differ in
+    case are two tests to pytest."""
+    return (test or "").replace("\\", "/")
+
+
+def late_reads(source, name, late):
+    """-> every name the tests in `late` (red-first record entries) read
+    in their own code, decorators included, their parameters (a fixture
+    each) and their locals out; None when one of them is not in `source`
+    or it does not parse."""
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return None
+    out = set()
+    for t in late:
+        test = _slashed(t.get("test"))
+        if norm(test.split("::")[0]) != norm(name):
+            continue
+        parts = testedits._read_parts(tree, name, name + "::" + test.split(
+            "::", 1)[1].split("[", 1)[0])
+        if not parts:
+            return None
+        node = parts[0]
+        local = set(a.arg for a in ast.walk(node.args)
+                    if isinstance(a, ast.arg))
+        for n in ast.walk(node):
+            if isinstance(n, ast.Name):
+                (local.add if isinstance(n.ctx, ast.Store) else out.add)(
+                    n.id)
+        out -= local
+    return out
+
+
+def pytest_reads(bound):
+    """whether pytest reads a name bound at the top of a test module by its
+    name: a mark, a plugin list, a setup or teardown hook, a pytest hook."""
+    return bound == "*" or bound == "pytestmark" or bound.startswith(
+        ("pytest_", "setup", "teardown"))
+
+
+def explained(was, now, reads):
+    """whether a test's shape went from `was` to `now` by new imports
+    alone: its code without imports the same, every name an import bound
+    before bound as it was, and each name an import binds only now a plain
+    name (no `*`, nothing pytest reads by its name) that a test added after
+    green reads in its own code (`late_reads` -> `reads`) and the proved
+    test's code neither binds nor reads."""
+    if was.get("code") != now.get("code"):
+        return False
+    before = was.get("imports") or {}
+    if any((now.get("imports") or {}).get(n) != to
+           for n, to in before.items()):
+        return False
+    used = set(now.get("used") or ())
+    return all(n in reads and n not in used and not pytest_reads(n)
+               for n in now.get("imports") or {} if n not in before)
 
 
 def load(folder):
