@@ -197,6 +197,9 @@ def cmd_help():
                    [--flows <dir>]
                    [--workdir <dir>] [--worktree [commit]]
                    [--task "<text>" | --task-file <path>]
+                   [--goal "<text>" | --goal-file <path>]
+                   [--answer "<text>" | --answer-file <path>]
+                   [--relayed <client>]
                    [--connector <name>] [--connector-for <role>=<name>,...]
                    [--tier-for <role>=<tier>,...]
                    [--model-for <role>=<model>,...]
@@ -218,9 +221,9 @@ def cmd_help():
                                   --resolved, who serves each call and what
                                   it asks, at $0
   agentweft spend                 what the last runs cost
-  agentweft doctor [--json]       is this machine set up to run a flow: the
-                                  flows it finds, each provider, Claude
-                                  Code, the gates' python ("check" too)
+  agentweft doctor|check [--json]   is this machine set up to run a flow:
+                                  the flows it finds, each provider, Claude
+                                  Code, the gates' python
   agentweft settings              every setting in plain words, its default
                                   and where to change it (docs/settings.md)
   agentweft step <flow> <role-or-step> [--workdir <dir>]
@@ -236,12 +239,20 @@ def cmd_help():
   agentweft status|questions <run> [--json]   where a run is, what it
                                   waits on (docs/front-door.md)
   agentweft events <run> [--since <n>] [--follow]   its events
-  agentweft answer <run> --option <id> [--text "..."]   answer it
+  agentweft answer <run> [--question <id>] --option <id>
+                   [--text "..." | --file <path>] [--relayed <client>]
+                                  answer it
   agentweft cancel|resume <run>   close it, or start its next leg
   agentweft report <run> --json   handoff.json
+  agentweft mcp                   the MCP server on stdio, as the Claude
+                                  Code plugin's .mcp.json starts it; `mcp
+                                  guard`, `ready`, `hello` and `starting`
+                                  are used by the plugin
   agentweft bench <set> [--k <n>] [--live]   score a flow on tasks
   agentweft bench --compare [--base <sha>]   this commit's scores
-                                  against an earlier one's
+                                  against an earlier one's; `agentweft
+                                  bench` alone prints every form of it and
+                                  its flags
   agentweft worktree [remove <run-id> [--force]]   the runs' own
                                   worktrees, or remove one
   python rollup.py [--flow x] [--failed]
@@ -280,6 +291,15 @@ init      asks which provider runs the models and how agentweft reaches
           it started with
 --task-file  the same, read from a UTF-8 file. for anything longer than a
           line
+--goal    the problem the run solves, the why beside the task. kept apart
+          from every spec file, so no step can cite it as a spec line.
+          --goal-file reads it from a UTF-8 file
+--answer  with --resume <run id>: the operator's answer to the question the
+          run waits on. the step that asked runs again with it, and the
+          question, the answer and who gave it go into decisions.md.
+          --answer-file reads a longer answer from a file
+--relayed  with --answer: the program that passed the operator's answer on,
+          recorded as relayed:<client>
 --connector  the connector every call of this run is served by, over the
           operator's rules and the flow's own. a resumed run keeps it
 --connector-for  the connector one role's steps are served by, over

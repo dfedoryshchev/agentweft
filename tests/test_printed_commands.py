@@ -1,6 +1,7 @@
 """every command agentweft prints names the installed command, and each one
 is a command the entry point takes: run with --help it prints the usage and
 starts nothing."""
+import ast
 import re
 import runpy
 import shlex
@@ -111,6 +112,138 @@ def test_every_recorded_carry_on_command_takes_help(capsys, no_run,
     assert len(found) >= 3
     for argv in found:
         helped(argv + ["--help"], capsys, no_run, monkeypatch)
+
+
+def flags_in(text):
+    return set(re.findall(r"(?<![\w-])(--[a-z][a-z-]*)", text))
+
+
+def test_every_flag_a_recorded_carry_on_line_uses_is_in_the_usage(capsys):
+    text = usage_text(capsys)
+    used = set(w for argv in carried_on() for w in argv
+               if w.startswith("--"))
+    assert "--answer" in used
+    assert sorted(used - flags_in(text)) == []
+
+
+def test_every_flag_the_parser_takes_a_value_for_is_in_the_usage(capsys):
+    assert sorted(set(cli.VALUED) - flags_in(usage_text(capsys))) == []
+
+
+PKG = ROOT / "agentweft"
+ARGV_NAMES = ("argv", "given", "rest", "words", "args")
+
+
+def flag_of(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str) \
+            and re.match(r"^--[a-z][a-z-]*$", node.value):
+        return node.value
+    return None
+
+
+def reads_argv(node):
+    text = ast.unparse(node)
+    return "argv" in text or (isinstance(node, ast.Name)
+                              and node.id in ARGV_NAMES)
+
+
+def flags_read(path):
+    """-> every flag literal `path` reads off a command line: `"--x" in
+    argv`, `value("--x")` / `valued(..., "--x")`, `argv.index("--x")`, and a
+    module-level `X = "--x"` or `X_FLAGS = ("--x", ...)`. an argument list
+    built for git, rg or claude is none of these."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare) and flag_of(node.left) and any(
+                isinstance(op, (ast.In, ast.NotIn)) for op in node.ops) \
+                and any(reads_argv(c) for c in node.comparators):
+            out.add(flag_of(node.left))
+        elif isinstance(node, ast.Call):
+            f = node.func
+            name = f.id if isinstance(f, ast.Name) else (
+                f.attr if isinstance(f, ast.Attribute) else "")
+            if name in ("value", "valued") or (
+                    name == "index" and reads_argv(f.value)):
+                out.update(flag_of(a) for a in node.args if flag_of(a))
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or not all(
+                isinstance(t, ast.Name) for t in node.targets):
+            continue
+        names = [t.id for t in node.targets]
+        if flag_of(node.value):
+            out.add(flag_of(node.value))
+        elif isinstance(node.value, ast.Tuple) and any(
+                n.endswith("FLAGS") for n in names):
+            out.update(flag_of(e) for e in node.value.elts if flag_of(e))
+    return out
+
+
+def flags_under(folder, *names):
+    found = {}
+    for path in sorted(folder.glob("*.py")):
+        if not names or path.name in names:
+            for flag in flags_read(path):
+                found.setdefault(flag, path.name)
+    return found
+
+
+def test_the_flag_scan_finds_every_form_it_reads(tmp_path):
+    src = tmp_path / "x.py"
+    src.write_text(
+        "import sys\nFORCE = \"--one\"\nMY_FLAGS = (\"--two\", \"--three\")\n"
+        "def f(argv, given):\n"
+        "    a = \"--four\" in sys.argv\n"
+        "    b = value(\"--five\")\n"
+        "    c = valued(argv, \"--six\")\n"
+        "    d = argv.index(\"--seven\")\n"
+        "    e = \"--eight\" not in given\n"
+        "    git = [\"git\", \"--no-pager\", \"log\"]\n"
+        "    return \"--nine\" in git\n", encoding="utf-8")
+    assert flags_read(src) == {"--one", "--two", "--three", "--four",
+                               "--five", "--six", "--seven", "--eight"}
+
+
+def test_every_flag_the_runner_reads_is_in_the_usage(capsys):
+    found = flags_under(PKG / "runner")
+    assert {"--answer", "--resume", "--goal", "--relayed"} <= set(found)
+    missing = sorted(f + " (" + found[f] + ")" for f in
+                     set(found) - flags_in(usage_text(capsys)))
+    assert missing == []
+
+
+def test_every_flag_bench_reads_is_in_the_usage_it_prints(capsys):
+    from agentweft.bench import __main__ as bench
+
+    found = flags_under(PKG / "bench")
+    assert {"--pairs", "--twin", "--mutants", "--out"} <= set(found)
+    assert sorted(set(found) - flags_in(bench.USAGE)) == []
+    assert cli.COMMANDS["bench"]() == 1
+    assert capsys.readouterr().out.startswith(bench.USAGE)
+    assert "`agentweft bench` alone prints every form of it and its flags" \
+        in " ".join(usage_text(capsys).split())
+
+
+def test_every_flag_evals_reads_is_in_the_usage_it_prints(capsys,
+                                                         monkeypatch):
+    from agentweft.evals import __main__ as evals
+
+    found = flags_under(PKG / "evals", "__main__.py")
+    assert {"--record", "--case", "--accept"} <= set(found)
+    monkeypatch.setattr(sys, "argv", ["agentweft.evals"])
+    assert evals.main() == 1
+    assert sorted(set(found) - flags_in(capsys.readouterr().out)) == []
+
+
+HELP_WORDS = ("help", "--help", "-h")
+RETIRED = ("provider",)
+
+
+def test_every_command_the_entry_point_takes_is_in_the_usage(capsys):
+    listed = set(argv[0] for argv in usage_commands(usage_text(capsys)))
+    taken = set(cli.COMMANDS) - set(HELP_WORDS) - set(RETIRED)
+    assert "mcp" in taken
+    assert sorted(taken - listed) == []
 
 
 def test_run_py_given_help_prints_the_usage_and_starts_no_run(
