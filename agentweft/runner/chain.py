@@ -12,7 +12,7 @@ the run's manifest keeps the count and the head (the hash of the newest
 line) each time the handoff is written, and the handoff names the head, so a
 dropped or edited last line shows too: nothing comes after it to say so.
 
-`python run.py verify <run id>` reads the chain back and names the first line
+`agentweft verify <run id>` reads the chain back and names the first line
 that breaks it; `--resume` refuses a run whose chain breaks, unless --force.
 
 the limit: there is no key. a writer who rewrites a line and every hash after

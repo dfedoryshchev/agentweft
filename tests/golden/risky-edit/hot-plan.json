@@ -43,7 +43,7 @@
     "edit what planner.md produced first to change what it works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py risky-edit --resume risky-edit-<run> --force",
+    "  agentweft risky-edit --resume risky-edit-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -81,9 +81,9 @@
     "- cause: parked at worker.md",
     "- held by: the preflight",
     "- record: runs/risky-edit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify risky-edit-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify risky-edit-<run>)",
     "to carry on",
-    "  python run.py risky-edit --resume risky-edit-<run> --force"
+    "  agentweft risky-edit --resume risky-edit-<run> --force"
   ],
   "files": [
     "index.md",
@@ -297,7 +297,7 @@
     "edit what planner.md produced first to change what it works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py risky-edit --resume risky-edit-<run> --force",
+    "  agentweft risky-edit --resume risky-edit-<run> --force",
     "handoff: <tmp>/runs/risky-edit-<run>/handoff.md"
   ],
   "prompts": [

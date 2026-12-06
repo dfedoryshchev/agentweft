@@ -73,7 +73,7 @@
     "- spend: 5 calls, 600 tokens counted (input 500, output 100), $0.0020 priced + unpriced: model-in-replay x4, reported $0.0500 (claude-sub:login x5), the retro's call included",
     "- done",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify code-review-<run>)"
+    "- chain: 4 lines, head <hash> (agentweft verify code-review-<run>)"
   ],
   "files": [
     "code-review-<day>-1.md",

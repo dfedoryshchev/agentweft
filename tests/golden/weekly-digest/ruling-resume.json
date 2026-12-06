@@ -64,7 +64,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -99,9 +99,9 @@
     "- cause: parked at planner.md",
     "- held by: no lead",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
     "# weekly digest weekly-digest-<run>: done",
     "weekly digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 3 of 3 gates passed; red first: not proven by a gate.",
@@ -168,7 +168,7 @@
     "- spend: 7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (claude-sub:login x7), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify weekly-digest-<run>)"
+    "- chain: 4 lines, head <hash> (agentweft verify weekly-digest-<run>)"
   ],
   "files": [
     "index.md",
@@ -904,7 +904,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
+      "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
     ],
     [

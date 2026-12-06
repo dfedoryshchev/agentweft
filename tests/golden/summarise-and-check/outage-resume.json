@@ -31,7 +31,7 @@
     "## the one decision",
     "- waiting: provider limit at worker.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft summarise-and-check --resume summarise-and-check-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -52,7 +52,7 @@
     "worker.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -85,9 +85,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider outage at worker.md",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify summarise-and-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
     "# summarise-and-check summarise-and-check-<run>: done",
     "summarise-and-check picked up 1 earlier pass and ran worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -143,7 +143,7 @@
     "- spend: 3 calls, 1 refused, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify summarise-and-check-<run>)"
+    "- chain: 2 lines, head <hash> (agentweft verify summarise-and-check-<run>)"
   ],
   "files": [
     "index.md",
@@ -588,7 +588,7 @@
       "## the one decision",
       "- waiting: provider limit at worker.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft summarise-and-check --resume summarise-and-check-<run> --force",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -607,7 +607,7 @@
       "worker.md produced nothing, so it runs again when the operator carries on.",
       "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
-      "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
       "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
     ],
     [

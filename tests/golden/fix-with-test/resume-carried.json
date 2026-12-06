@@ -99,7 +99,7 @@
     "- spend: 5 calls, 600 tokens counted (input 500, output 100), $0.0020 priced + unpriced: model-in-replay x4, reported $0.0300 (claude-sub:login x5), the retro's call included",
     "- done",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 5 lines, head <hash> (python run.py verify fix-with-test-<run>)"
+    "- chain: 5 lines, head <hash> (agentweft verify fix-with-test-<run>)"
   ],
   "files": [
     "fix-with-test-<day>-1.md",

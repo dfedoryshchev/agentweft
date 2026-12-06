@@ -19,7 +19,7 @@
     "## the one decision",
     "- stopped: interrupted at planner.md - interrupted while planner.md was running",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is; planner.md runs again: python run.py ops-check --resume ops-check-<run> --force",
+    "  recommendation: carry on as it is; planner.md runs again: agentweft ops-check --resume ops-check-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -40,7 +40,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -73,9 +73,9 @@
     "- spend: 0 calls, 0 tokens",
     "- cause: interrupt at planner.md",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify ops-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force"
+    "  agentweft ops-check --resume ops-check-<run> --force"
   ],
   "files": [
     "index.md",
@@ -179,7 +179,7 @@
     "## the one decision",
     "- stopped: interrupted at planner.md - interrupted while planner.md was running",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is; planner.md runs again: python run.py ops-check --resume ops-check-<run> --force",
+    "  recommendation: carry on as it is; planner.md runs again: agentweft ops-check --resume ops-check-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -198,7 +198,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
   ],
   "prompts": [

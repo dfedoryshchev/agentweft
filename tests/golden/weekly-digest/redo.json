@@ -92,7 +92,7 @@
     "- spend: 10 calls, 1200 tokens counted (input 1000, output 200), unpriced: model-in-replay x10, reported $0.1000 (claude-sub:login x10), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 7 lines, head <hash> (python run.py verify weekly-digest-<run>)"
+    "- chain: 7 lines, head <hash> (agentweft verify weekly-digest-<run>)"
   ],
   "files": [
     "index.md",

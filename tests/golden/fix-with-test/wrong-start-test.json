@@ -53,7 +53,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -98,9 +98,9 @@
     "- cause: parked at patcher.md",
     "- held by: a test called wrong",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\""
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -448,7 +448,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

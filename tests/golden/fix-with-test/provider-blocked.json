@@ -20,7 +20,7 @@
     "## the one decision",
     "- stopped: provider blocked at worker.md - the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: change the setting that blocked the prompt (a prompt hook or a policy in the operator's own cli settings), then carry on: python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  recommendation: change the setting that blocked the prompt (a prompt hook or a policy in the operator's own cli settings), then carry on: agentweft fix-with-test --resume fix-with-test-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -40,7 +40,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -73,9 +73,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider blocked at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force"
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force"
   ],
   "files": [
     "fix-with-test-<run>/budget-plan.md",
@@ -223,7 +223,7 @@
     "## the one decision",
     "- stopped: provider blocked at worker.md - the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: change the setting that blocked the prompt (a prompt hook or a policy in the operator's own cli settings), then carry on: python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  recommendation: change the setting that blocked the prompt (a prompt hook or a policy in the operator's own cli settings), then carry on: agentweft fix-with-test --resume fix-with-test-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -241,7 +241,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

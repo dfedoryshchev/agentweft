@@ -10,7 +10,7 @@ from agentweft.runner import engine, prompts, summary
 DONE = [("planner.md", 3), ("worker.md", 12)]
 
 
-def a_handoff(left=None, command="python run.py demo --resume demo-1"):
+def a_handoff(left=None, command="agentweft demo --resume demo-1"):
     return park.lines("worker.md", "user", DONE,
                       ["reviewer.md"] if left is None else left, command)
 
@@ -40,7 +40,7 @@ def test_it_points_at_the_file_the_next_step_would_have_been_handed():
 
 def test_a_question_after_the_run_changed_the_product_says_the_work_is_done():
     lines = park.lines("patcher.md", "user", DONE, ["reviewer.md"],
-                       "python run.py demo --resume demo-1",
+                       "agentweft demo --resume demo-1",
                        question="NEEDS: is test_old wrong?",
                        run_did=["calc.py"])
     text = "\n".join(lines)
@@ -51,15 +51,15 @@ def test_a_question_after_the_run_changed_the_product_says_the_work_is_done():
 
 def test_a_question_with_no_product_change_still_says_it_asked_instead():
     lines = park.lines("patcher.md", "user", DONE, ["reviewer.md"],
-                       "python run.py demo --resume demo-1",
+                       "agentweft demo --resume demo-1",
                        question="NEEDS: is test_old wrong?", run_did=[])
     assert "patcher.md asked for a ruling instead of doing the work:" in lines
 
 
 def test_the_last_thing_it_says_is_the_command_to_type():
-    lines = a_handoff(command="python run.py demo --resume demo-1 --force")
+    lines = a_handoff(command="agentweft demo --resume demo-1 --force")
     assert lines[-2] == "to carry on"
-    assert lines[-1] == "  python run.py demo --resume demo-1 --force"
+    assert lines[-1] == "  agentweft demo --resume demo-1 --force"
 
 
 def test_the_handoff_lands_beside_the_step_outputs(tmp_path):
@@ -83,10 +83,10 @@ def test_the_command_carries_the_switches_the_run_was_started_with(monkeypatch):
     monkeypatch.setattr(sys, "argv",
                         ["run.py", "demo", "--force", "--flows", "tmp/flows"])
     assert engine.resume_command("demo", "demo-1") == \
-        "python run.py demo --resume demo-1 --force --flows tmp/flows"
+        "agentweft demo --resume demo-1 --force --flows tmp/flows"
     monkeypatch.setattr(sys, "argv", ["run.py", "demo"])
     assert engine.resume_command("demo", "demo-1") == \
-        "python run.py demo --resume demo-1"
+        "agentweft demo --resume demo-1"
 
 
 def test_a_step_says_who_the_run_waits_for_once_it_is_done():

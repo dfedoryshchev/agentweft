@@ -49,7 +49,7 @@
     "  nothing",
     "patcher.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -104,9 +104,9 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: gate failed at patcher.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 3 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force"
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force"
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -729,7 +729,7 @@
     "  nothing",
     "patcher.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

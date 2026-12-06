@@ -31,7 +31,7 @@
     "## the one decision",
     "- needs the operator: budget at reviewer.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: raise the cap and carry on: python run.py release-notes --resume release-notes-<run> --force --max-calls <n>",
+    "  recommendation: raise the cap and carry on: agentweft release-notes --resume release-notes-<run> --force --max-calls <n>",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -52,7 +52,7 @@
     "  reviewer.md",
     "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force --max-calls <n>",
+    "  agentweft release-notes --resume release-notes-<run> --force --max-calls <n>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -88,9 +88,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at reviewer.md",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify release-notes-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force --max-calls <n>",
+    "  agentweft release-notes --resume release-notes-<run> --force --max-calls <n>",
     "# release-notes release-notes-<run>: done",
     "release-notes picked up 2 earlier passes and ran reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -146,7 +146,7 @@
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify release-notes-<run>)"
+    "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)"
   ],
   "files": [
     "index.md",
@@ -608,7 +608,7 @@
       "## the one decision",
       "- needs the operator: budget at reviewer.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: raise the cap and carry on: python run.py release-notes --resume release-notes-<run> --force --max-calls <n>",
+      "  recommendation: raise the cap and carry on: agentweft release-notes --resume release-notes-<run> --force --max-calls <n>",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -627,7 +627,7 @@
       "  reviewer.md",
       "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
       "to carry on",
-      "  python run.py release-notes --resume release-notes-<run> --force --max-calls <n>",
+      "  agentweft release-notes --resume release-notes-<run> --force --max-calls <n>",
       "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
     ],
     [

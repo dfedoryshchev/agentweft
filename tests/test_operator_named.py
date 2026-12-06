@@ -146,7 +146,7 @@ def test_every_page_that_says_your_is_a_page_written_to_its_reader():
     assert not set(READER_PAGES) & set(OPERATOR_PAGES)
 
 
-GO = "python run.py led --resume x"
+GO = "agentweft led --resume x"
 DONE = [("planner.md", 3)]
 
 

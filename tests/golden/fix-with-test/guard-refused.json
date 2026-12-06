@@ -46,7 +46,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -91,9 +91,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: refused at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force"
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force"
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -409,7 +409,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

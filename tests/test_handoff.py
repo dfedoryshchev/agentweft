@@ -1290,7 +1290,7 @@ def test_a_run_that_parks_still_writes_the_handoff_with_the_park_reason(
     assert note.startswith("# parks " + folder.name + ": needs the operator: ruling at worker.md")
     assert "## needs the operator" in note
     assert "waiting for    the operator" in note
-    assert "python run.py parks --resume " + folder.name in note
+    assert "agentweft parks --resume " + folder.name in note
     assert "rent.md may be stale" in note
     printed = capsys.readouterr().out.rstrip("\n").split("\n")
     assert printed[-1] == "handoff: " + str(folder / summary.FILE)
@@ -1961,21 +1961,21 @@ def test_the_blocks_of_a_fanned_out_step_are_merged_onto_its_line():
 def test_the_park_section_says_what_ran_what_is_left_and_how_to_carry_on():
     lines = park.lines("worker.md", "user", [("planner.md", 3),
                                              ("worker.md", 12)],
-                       ["reviewer.md"], "python run.py demo --resume demo-1")
+                       ["reviewer.md"], "agentweft demo --resume demo-1")
     text = "\n".join(lines)
     assert "waiting for    the operator" in text
     assert "stopped after  worker.md" in text
     assert "nothing failed." in text
     assert "  planner.md      3s" in text and "  reviewer.md" in text
     assert lines[-2] == "to carry on"
-    assert lines[-1] == "  python run.py demo --resume demo-1"
+    assert lines[-1] == "  agentweft demo --resume demo-1"
 
 
 def stopped_build(stopped, needs, changes=None):
     return summary.build("demo-1", "demo", "t", [summary.a_pass(
         "worker.md", "worker", 1.0, handoff.parse(WORKER), [], False,
         "ok", "")], changes or {"git": False}, [], "", stopped=stopped,
-        needs=needs, command="python run.py demo --resume demo-1")
+        needs=needs, command="agentweft demo --resume demo-1")
 
 
 def not_done_of(lines):
@@ -1991,7 +1991,7 @@ CHANGED = {"git": True, "commits": [], "start": None,
 def test_a_park_says_in_a_line_of_its_own_what_is_left_to_run():
     needs = park.ruling("worker.md", "user", [("worker.md", 2)],
                         ["worker.md", "reviewer.md"],
-                        "python run.py demo --resume demo-1", "which one?",
+                        "agentweft demo --resume demo-1", "which one?",
                         worked="")
     lines = stopped_build({"cause": stops.PARKED, "why": "which one?",
                            "at": "worker.md"}, needs, CHANGED)
@@ -2003,7 +2003,7 @@ def test_a_park_says_in_a_line_of_its_own_what_is_left_to_run():
 def test_a_gate_stop_with_nothing_changed_says_so_and_what_is_left():
     needs = park.lines("worker.md", None, [("worker.md", 2)],
                        ["worker.md", "reviewer.md"],
-                       "python run.py demo --resume demo-1",
+                       "agentweft demo --resume demo-1",
                        why="regex failed", cause=stops.GATE)
     lines = stopped_build({"cause": stops.GATE, "why": "regex failed",
                            "at": "worker.md"}, needs,
@@ -2015,7 +2015,7 @@ def test_a_gate_stop_with_nothing_changed_says_so_and_what_is_left():
 
 def test_a_stop_at_the_last_step_and_a_declined_one_say_what_is_not_done():
     needs = park.lines("reviewer.md", "user", [("reviewer.md", 2)], [],
-                       "python run.py demo --resume demo-1")
+                       "agentweft demo --resume demo-1")
     lines = stopped_build({"cause": stops.PARKED, "why": "",
                            "at": "reviewer.md"}, needs)
     assert ("- not done: the run stopped at reviewer.md with no step left"
@@ -2036,7 +2036,7 @@ def test_a_done_run_has_no_not_done_line_and_every_stop_scores_the_point():
         "")], {"git": False}, [], "")
     assert not [l for l in not_done_of(done) if l.startswith("- not done:")]
     needs = park.lines("worker.md", None, [("worker.md", 2)], ["worker.md"],
-                       "python run.py demo --resume demo-1", why="boom",
+                       "agentweft demo --resume demo-1", why="boom",
                        cause=stops.EXCEPTION)
     text = "\n".join(stopped_build({"cause": stops.EXCEPTION, "why": "boom",
                                     "at": "worker.md"}, needs))
@@ -2060,7 +2060,7 @@ def decision_of(lines):
     return view[view.index("## the one decision"):view.index("## why")]
 
 
-def a_stop(cause, command="python run.py demo --resume demo-1"):
+def a_stop(cause, command="agentweft demo --resume demo-1"):
     needs = park.lines("worker.md", None, [("worker.md", 2)], ["worker.md"],
                        command, why="it stopped", cause=cause)
     return stopped_build({"cause": cause, "why": "it stopped",
@@ -2068,15 +2068,15 @@ def a_stop(cause, command="python run.py demo --resume demo-1"):
 
 
 def test_a_stop_whose_cause_says_what_to_do_recommends_it():
-    capped = decision_of(a_stop(stops.BUDGET, "python run.py demo --resume"
+    capped = decision_of(a_stop(stops.BUDGET, "agentweft demo --resume"
                                 " demo-1 --max-calls <n>"))
-    assert ("  recommendation: raise the cap and carry on: python run.py demo"
+    assert ("  recommendation: raise the cap and carry on: agentweft demo"
             " --resume demo-1 --max-calls <n>") in capped
     assert ("  recommendation: carry on as it is once the limit resets;"
-            " nothing in the run needs changing: python run.py demo --resume"
+            " nothing in the run needs changing: agentweft demo --resume"
             " demo-1") in decision_of(a_stop(stops.OUTAGE))
     assert ("  recommendation: carry on as it is; worker.md runs again:"
-            " python run.py demo --resume demo-1") in decision_of(
+            " agentweft demo --resume demo-1") in decision_of(
                 a_stop(stops.INTERRUPT))
 
 

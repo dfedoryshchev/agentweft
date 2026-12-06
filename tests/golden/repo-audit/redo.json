@@ -88,7 +88,7 @@
     "- spend: 10 calls, 1200 tokens counted (input 1000, output 200), $0.0020 priced + unpriced: model-in-replay x9, reported $0.1000 (claude-sub:login x10), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 7 lines, head <hash> (python run.py verify repo-audit-<run>)"
+    "- chain: 7 lines, head <hash> (agentweft verify repo-audit-<run>)"
   ],
   "files": [
     "index.md",

@@ -547,7 +547,7 @@ def test_an_api_answer_is_one_request(monkeypatch):
     assert p.ask("x").usage.requests == 1
 
 
-# python run.py spend
+# agentweft spend
 
 
 def write_run(runs, run, flow, steps, spend="1 call"):

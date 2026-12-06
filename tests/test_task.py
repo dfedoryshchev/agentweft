@@ -333,13 +333,13 @@ def test_the_handoff_lines_leave_out_a_task_the_run_did_not_have():
     from agentweft.runner import summary
 
     needs = park.lines("worker.md", "user", [], [],
-                       "python run.py demo --resume demo-1")
+                       "agentweft demo --resume demo-1")
     text = "\n".join(summary.build(
         "demo-1", "demo", None, [], {"git": False}, [], "",
         stopped={"cause": "parked", "why": "waiting for user",
                  "at": "worker.md"}, needs=needs))
     assert "task" not in text
-    assert "to carry on\n  python run.py demo --resume demo-1\n" in text
+    assert "to carry on\n  agentweft demo --resume demo-1\n" in text
 
 
 def test_run_once_takes_a_task(tmp_path, monkeypatch):

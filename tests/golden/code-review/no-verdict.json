@@ -40,7 +40,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -80,9 +80,9 @@
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- cause: gate failed at reviewer.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run> --force"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -461,7 +461,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

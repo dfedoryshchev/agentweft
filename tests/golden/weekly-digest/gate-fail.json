@@ -47,7 +47,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -101,9 +101,9 @@
     "- spend: 7 calls, 840 tokens counted (input 700, output 140), unpriced: model-in-replay x7, reported $0.0700 (claude-sub:login x7), the retro's call included",
     "- cause: gate failed at reviewer.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 5 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 5 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force"
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force"
   ],
   "files": [
     "index.md",
@@ -877,7 +877,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
   ],
   "prompts": [

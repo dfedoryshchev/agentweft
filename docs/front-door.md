@@ -88,14 +88,18 @@ failed route and a wait both exit 2, as they always did.
 ## the verbs
 
 ```
-python run.py status <run> [--json]
-python run.py events <run> [--since <n>] [--follow]
-python run.py questions <run> [--json]
-python run.py answer <run> [--question <id>] --option <id> [--text "..." | --file <path>] [--relayed <client>]
-python run.py cancel <run>
-python run.py resume <run> [flags]
-python run.py report <run> --json
+agentweft status <run> [--json]
+agentweft events <run> [--since <n>] [--follow]
+agentweft questions <run> [--json]
+agentweft answer <run> [--question <id>] --option <id> [--text "..." | --file <path>] [--relayed <client>]
+agentweft cancel <run>
+agentweft resume <run> [flags]
+agentweft report <run> --json
 ```
+
+`--help` or `-h` anywhere on a command line prints the usage and starts
+nothing; a `--help` given as a flag's value (`--task --help`) is that value.
+from a clone, `python run.py` takes the same words.
 
 a run is named by its first leg's id, or any leg's. a leg's id is reserved
 as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts

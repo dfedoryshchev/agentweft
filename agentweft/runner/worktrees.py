@@ -10,8 +10,8 @@ over: the run starts from a commit, so what it found is something git holds.
 
 the checkout is left where it is at the end, for the person to read and to
 bring back. the handoff names it and the commands for both. a resume carries
-on in the same one. `python run.py worktree` lists them, and
-`python run.py worktree remove <run id>` removes one, refusing while it holds
+on in the same one. `agentweft worktree` lists them, and
+`agentweft worktree remove <run id>` removes one, refusing while it holds
 work nothing else has: a file not committed, or a commit no branch holds.
 """
 import json
@@ -87,7 +87,7 @@ def lines(made, branch=None):
         "- or take it as a patch: git -C " + path + " diff " + base[:12],
         "  (files the run added show there once they are added with"
         " `git -C " + path + " add -A`)",
-        "- to remove it: python run.py worktree remove " + run_id
+        "- to remove it: agentweft worktree remove " + run_id
         + " (it refuses while the worktree holds work no branch has;"
         " --force removes it anyway)"]
 
@@ -128,7 +128,7 @@ def find(run_id):
 
 
 def cmd(argv=None):
-    """python run.py worktree [remove <run id> [--force]]"""
+    """agentweft worktree [remove <run id> [--force]]"""
     argv = list(sys.argv if argv is None else argv)
     rest = argv[2:]
     if not rest:
@@ -141,7 +141,7 @@ def cmd(argv=None):
             print(name + "  " + made["path"] + ("" if there else "  (gone)"))
         return 0
     if rest[0] != "remove" or len(rest) < 2:
-        print("usage: python run.py worktree [remove <run id> [--force]]")
+        print("usage: agentweft worktree [remove <run id> [--force]]")
         return 1
     run_id = rest[1]
     made = find(run_id)

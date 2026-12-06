@@ -73,15 +73,15 @@ def test_a_hot_file_parks_the_run_and_names_it(tmp_path, monkeypatch, capsys):
     assert "src/store/session.ts (1.0)" in note
     assert "stopped before worker.md" in note
     said_to = resume_line(said)
-    assert said_to[:4] == ["python", "run.py", "risk-map", "--resume"]
-    assert said_to[4] == the_run().name
+    assert said_to[:3] == ["agentweft", "risk-map", "--resume"]
+    assert said_to[3] == the_run().name
 
 
 def test_the_resume_command_it_prints_runs_the_worker(tmp_path, monkeypatch,
                                                       capsys):
     root = hot_copy(tmp_path)
     said = run(monkeypatch, capsys, root)
-    run_id = resume_line(said)[4]
+    run_id = resume_line(said)[3]
     said = run(monkeypatch, capsys, root, "--resume", run_id)
     assert "started worker.md" in said
     assert "started reviewer.md" in said

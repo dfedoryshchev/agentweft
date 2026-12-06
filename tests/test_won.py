@@ -1,7 +1,7 @@
 """every pass says what it won: the defect its gate or verdict caught, the
 stop it made, the proof a program check gave, the question it decided, or
 nothing. the retro puts each step's money and seconds against that, and
-`python run.py spend` keeps a provider's own figure apart from the table's."""
+`agentweft spend` keeps a provider's own figure apart from the table's."""
 import datetime
 import json
 import subprocess

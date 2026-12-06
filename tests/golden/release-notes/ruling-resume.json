@@ -60,7 +60,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -95,9 +95,9 @@
     "- cause: parked at worker.md",
     "- held by: no lead",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify release-notes-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
     "# release-notes release-notes-<run>: done",
     "release-notes picked up 1 earlier pass and ran worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -156,7 +156,7 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- done",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify release-notes-<run>)"
+    "- chain: 2 lines, head <hash> (agentweft verify release-notes-<run>)"
   ],
   "files": [
     "index.md",
@@ -645,7 +645,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
+      "  agentweft release-notes --resume release-notes-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
     ],
     [

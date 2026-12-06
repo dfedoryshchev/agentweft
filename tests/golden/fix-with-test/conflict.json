@@ -63,8 +63,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## open questions",
@@ -112,10 +112,10 @@
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: conflict at patcher.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\""
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -478,8 +478,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

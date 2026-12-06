@@ -33,7 +33,7 @@
     "## the one decision",
     "- needs the operator: budget at worker.md - reached, completion 1/4 steps, call cap: 1 of 1 calls spent, and the next step takes 2",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: raise the cap and carry on: python run.py weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
+    "  recommendation: raise the cap and carry on: agentweft weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -56,7 +56,7 @@
     "  reviewer.md",
     "worker.md has not run. carrying on starts at it, on what planner.md produced.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -92,9 +92,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at worker.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
     "# weekly digest weekly-digest-<run>: done",
     "weekly digest picked up 2 earlier passes and ran worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 3 of 3 gates passed; red first: not proven by a gate.",
@@ -158,7 +158,7 @@
     "- spend: 6 calls, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify weekly-digest-<run>)"
+    "- chain: 3 lines, head <hash> (agentweft verify weekly-digest-<run>)"
   ],
   "files": [
     "index.md",
@@ -835,7 +835,7 @@
       "## the one decision",
       "- needs the operator: budget at worker.md - reached, completion 1/4 steps, call cap: 1 of 1 calls spent, and the next step takes 2",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: raise the cap and carry on: python run.py weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
+      "  recommendation: raise the cap and carry on: agentweft weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -856,7 +856,7 @@
       "  reviewer.md",
       "worker.md has not run. carrying on starts at it, on what planner.md produced.",
       "to carry on",
-      "  python run.py weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
+      "  agentweft weekly-digest --resume weekly-digest-<run> --force --max-calls <n>",
       "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
     ],
     [

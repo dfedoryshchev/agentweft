@@ -42,7 +42,7 @@
     "  reviewer-runs.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -77,9 +77,9 @@
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- cause: no answer at planner.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify build-feature-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force"
+    "  agentweft build-feature --resume build-feature-<run> --force"
   ],
   "files": [
     "build-feature-<run>/budget-plan.md",
@@ -378,7 +378,7 @@
     "  reviewer-runs.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run> --force",
     "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
   ],
   "prompts": [

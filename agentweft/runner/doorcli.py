@@ -23,7 +23,7 @@ def printed(obj):
 
 def the_run(usage):
     if len(sys.argv) <= 2 or sys.argv[2].startswith("-"):
-        print("usage: python run.py " + usage)
+        print("usage: agentweft " + usage)
         return None
     return sys.argv[2]
 
@@ -172,7 +172,7 @@ def cmd_report():
     if run is None:
         return 1
     if "--json" not in sys.argv:
-        print("report prints handoff.json: python run.py report <run> --json")
+        print("report prints handoff.json: agentweft report <run> --json")
         return 1
     path, found = report.write(run)
     if found is None:

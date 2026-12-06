@@ -33,7 +33,7 @@
     "## the one decision",
     "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft weekly-digest --resume weekly-digest-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -56,7 +56,7 @@
     "planner.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -89,9 +89,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider outage at planner.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "# weekly digest weekly-digest-<run>: done",
     "weekly digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 3 of 3 gates passed; red first: not proven by a gate.",
@@ -155,7 +155,7 @@
     "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify weekly-digest-<run>)"
+    "- chain: 4 lines, head <hash> (agentweft verify weekly-digest-<run>)"
   ],
   "files": [
     "index.md",
@@ -845,7 +845,7 @@
       "## the one decision",
       "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py weekly-digest --resume weekly-digest-<run> --force",
+      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft weekly-digest --resume weekly-digest-<run> --force",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -866,7 +866,7 @@
       "planner.md produced nothing, so it runs again when the operator carries on.",
       "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
-      "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+      "  agentweft weekly-digest --resume weekly-digest-<run> --force",
       "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
     ],
     [

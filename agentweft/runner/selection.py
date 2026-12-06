@@ -22,7 +22,7 @@ as it always did (`inherit`).
 every run writes the table to `runs/<id>/selection.json` (`v` 1,
 each entry keyed by the step id `steps.jsonl` uses) with the digest of the
 connectors file it was read from; a resume under a file whose digest moved
-needs --force. `python run.py show <flow> --resolved` prints the table and
+needs --force. `agentweft show <flow> --resolved` prints the table and
 starts nothing.
 
 `takeover` decides what a run does when a step's connector fails for a

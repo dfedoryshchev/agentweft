@@ -32,7 +32,7 @@
     "## the one decision",
     "- needs the operator: budget at reviewer.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: raise the cap and carry on: python run.py capped --resume capped-<run> --force --max-calls <n>",
+    "  recommendation: raise the cap and carry on: agentweft capped --resume capped-<run> --force --max-calls <n>",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -53,7 +53,7 @@
     "  reviewer.md",
     "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
     "to carry on",
-    "  python run.py capped --resume capped-<run> --force --max-calls <n>",
+    "  agentweft capped --resume capped-<run> --force --max-calls <n>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -89,9 +89,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at reviewer.md",
     "- record: runs/capped-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify capped-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify capped-<run>)",
     "to carry on",
-    "  python run.py capped --resume capped-<run> --force --max-calls <n>",
+    "  agentweft capped --resume capped-<run> --force --max-calls <n>",
     "# capped capped-<run>: done",
     "capped picked up 2 earlier passes and ran reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -145,7 +145,7 @@
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- done",
     "- record: runs/capped-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify capped-<run>)"
+    "- chain: 1 lines, head <hash> (agentweft verify capped-<run>)"
   ],
   "files": [
     "capped-<day>-1.md",
@@ -434,7 +434,7 @@
       "## the one decision",
       "- needs the operator: budget at reviewer.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: raise the cap and carry on: python run.py capped --resume capped-<run> --force --max-calls <n>",
+      "  recommendation: raise the cap and carry on: agentweft capped --resume capped-<run> --force --max-calls <n>",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -453,7 +453,7 @@
       "  reviewer.md",
       "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
       "to carry on",
-      "  python run.py capped --resume capped-<run> --force --max-calls <n>",
+      "  agentweft capped --resume capped-<run> --force --max-calls <n>",
       "handoff: <tmp>/runs/capped-<run>/handoff.md"
     ],
     [

@@ -38,7 +38,7 @@
     "  reviewer.md",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -75,9 +75,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: refused at reviewer.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run> --force"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -315,7 +315,7 @@
     "  reviewer.md",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

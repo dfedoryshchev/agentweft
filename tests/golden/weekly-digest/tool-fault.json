@@ -40,7 +40,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -73,9 +73,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: exception at planner.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force"
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force"
   ],
   "files": [
     "index.md",
@@ -206,7 +206,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
   ],
   "prompts": [

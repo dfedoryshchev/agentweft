@@ -39,7 +39,7 @@
     "  reviewer.md",
     "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -80,9 +80,9 @@
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2), the retro's call included",
     "- cause: merge unchecked at reviewer.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run> --force"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -432,7 +432,7 @@
     "  reviewer.md",
     "reviewer.md has not run. carrying on starts at it, on what worker.md produced.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

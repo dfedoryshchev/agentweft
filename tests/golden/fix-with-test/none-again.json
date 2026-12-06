@@ -66,7 +66,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -104,9 +104,9 @@
     "- cause: parked at worker.md",
     "- held by: no lead",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
     "# fix-with-test fix-with-test-<run>: stopped: nothing to change after the answer at worker.md - the operator answered \"close it: add already adds on this code\"; worker.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
     "fix-with-test picked up 1 earlier pass and ran worker.md in <secs>s on: add(1, 2) returns -1.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -144,8 +144,8 @@
     "makes the red-test gate judge worker.md. another answer is told",
     "to worker.md again, and the answer goes into decisions.md.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -187,10 +187,10 @@
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- cause: none after the answer at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\""
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -647,7 +647,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
+      "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
     ],
     [
@@ -697,8 +697,8 @@
       "makes the red-test gate judge worker.md. another answer is told",
       "to worker.md again, and the answer goes into decisions.md.",
       "to carry on",
-      "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
-      "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
+      "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"close: the request already holds\"",
+      "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
       "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
     ]
   ],

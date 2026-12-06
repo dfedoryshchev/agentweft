@@ -45,7 +45,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -91,9 +91,9 @@
     "- spend: 6 calls, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- cause: gate failed at reviewer.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 4 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force"
+    "  agentweft repo-audit --resume repo-audit-<run> --force"
   ],
   "files": [
     "index.md",
@@ -704,7 +704,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
   ],
   "prompts": [

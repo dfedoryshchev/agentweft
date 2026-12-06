@@ -33,7 +33,7 @@
     "## the one decision",
     "- needs the operator: budget at patcher.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: raise the cap and carry on: python run.py fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
+    "  recommendation: raise the cap and carry on: agentweft fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
     "## why",
     "worker handed over this before the stop, not taken as done:",
     "- add(1, 2) is -1: calc.py:2 returns a - b",
@@ -60,7 +60,7 @@
     "  patcher.md",
     "patcher.md has not run. carrying on starts at it, on what worker.md produced.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -103,9 +103,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at patcher.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
     "# fix-with-test fix-with-test-<run>: done - patcher.md: add returns a + b; it subtracted",
     "fix-with-test picked up 2 earlier passes and ran patcher.md in <secs>s on: add(1, 2) returns -1.",
     "suite: 4 of 4 gates passed; red first: gate-proven on worker.md (red, exit 1, python -m pytest -q test_calc.py).",
@@ -182,7 +182,7 @@
     "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)"
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)"
   ],
   "files": [
     "fix-with-test-<day>-1.md",
@@ -847,7 +847,7 @@
       "## the one decision",
       "- needs the operator: budget at patcher.md - reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: raise the cap and carry on: python run.py fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
+      "  recommendation: raise the cap and carry on: agentweft fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
       "## why",
       "worker handed over this before the stop, not taken as done:",
       "- add(1, 2) is -1: calc.py:2 returns a - b",
@@ -872,7 +872,7 @@
       "  patcher.md",
       "patcher.md has not run. carrying on starts at it, on what worker.md produced.",
       "to carry on",
-      "  python run.py fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
+      "  agentweft fix-with-test --resume fix-with-test-<run> --force --max-calls <n>",
       "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
     ],
     [

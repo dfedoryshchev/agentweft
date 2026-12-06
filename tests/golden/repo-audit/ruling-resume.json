@@ -64,7 +64,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -99,9 +99,9 @@
     "- cause: parked at planner.md",
     "- held by: no lead",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
     "# repo-audit repo-audit-<run>: done",
     "repo-audit picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -166,7 +166,7 @@
     "- spend: 7 calls, 840 tokens counted (input 700, output 140), $0.0020 priced + unpriced: model-in-replay x6, reported $0.0700 (claude-sub:login x7), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify repo-audit-<run>)"
+    "- chain: 4 lines, head <hash> (agentweft verify repo-audit-<run>)"
   ],
   "files": [
     "index.md",
@@ -886,7 +886,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+      "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
     ],
     [

@@ -42,7 +42,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -80,9 +80,9 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), unpriced: model-in-replay x4, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: overlap at worker.md",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify weekly-digest-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force"
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force"
   ],
   "files": [
     "index.md",
@@ -473,7 +473,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
   ],
   "prompts": [

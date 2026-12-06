@@ -37,7 +37,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -70,9 +70,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: exception at worker.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run> --force"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -201,7 +201,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

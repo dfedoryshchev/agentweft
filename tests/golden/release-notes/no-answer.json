@@ -39,7 +39,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force",
+    "  agentweft release-notes --resume release-notes-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -74,9 +74,9 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: no answer at worker.md",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify release-notes-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force"
+    "  agentweft release-notes --resume release-notes-<run> --force"
   ],
   "files": [
     "index.md",
@@ -335,7 +335,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py release-notes --resume release-notes-<run> --force",
+    "  agentweft release-notes --resume release-notes-<run> --force",
     "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
   ],
   "prompts": [

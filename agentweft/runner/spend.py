@@ -114,7 +114,7 @@ def read_steps(folder):
 
 
 def report(runs):
-    """-> the lines `python run.py spend` prints: the last runs that say what
+    """-> the lines `agentweft spend` prints: the last runs that say what
     they spent, then the same runs per flow and per provider."""
     journal = runs / "journal.md"
     if not journal.exists():

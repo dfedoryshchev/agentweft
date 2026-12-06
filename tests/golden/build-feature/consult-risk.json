@@ -58,8 +58,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"you decide\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -96,10 +96,10 @@
     "- cause: parked at planner.md",
     "- held by: a start test: test_add.py",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify build-feature-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"you decide\""
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"you decide\""
   ],
   "files": [
     "build-feature-<run>/brief.md",
@@ -414,8 +414,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"you decide\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"you decide\"",
     "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
   ],
   "prompts": [

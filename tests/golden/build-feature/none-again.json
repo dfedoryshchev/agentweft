@@ -69,7 +69,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -109,9 +109,9 @@
     "- cause: parked at tester.md",
     "- held by: no lead",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify build-feature-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
     "# build-feature build-feature-<run>: stopped: nothing to change after the answer at tester.md - the operator answered \"the request does not hold yet; write a red test for mul(2, 3)\"; tester.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",
     "build-feature picked up 2 earlier passes and ran tester.md in <secs>s on: calc gets mul(a, b), which multiplies.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -150,8 +150,8 @@
     "makes the red-test gate judge tester.md. another answer is told",
     "to tester.md again, and the answer goes into decisions.md.",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -195,10 +195,10 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: none after the answer at tester.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify build-feature-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
-    "  python run.py build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\""
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
+    "  agentweft build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\""
   ],
   "files": [
     "build-feature-<run>/brief.md",
@@ -785,7 +785,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
+      "  agentweft build-feature --resume build-feature-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
     ],
     [
@@ -841,8 +841,8 @@
       "makes the red-test gate judge tester.md. another answer is told",
       "to tester.md again, and the answer goes into decisions.md.",
       "to carry on",
-      "  python run.py build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
-      "  python run.py build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\"",
+      "  agentweft build-feature --resume build-feature-<run> --force --answer \"close: the request already holds\"",
+      "  agentweft build-feature --resume build-feature-<run> --force --answer \"override: <the new rule>\"",
       "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
     ]
   ],

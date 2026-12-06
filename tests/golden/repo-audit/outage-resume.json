@@ -33,7 +33,7 @@
     "## the one decision",
     "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py repo-audit --resume repo-audit-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft repo-audit --resume repo-audit-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -56,7 +56,7 @@
     "planner.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -89,9 +89,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider outage at planner.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "# repo-audit repo-audit-<run>: done",
     "repo-audit picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -153,7 +153,7 @@
     "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify repo-audit-<run>)"
+    "- chain: 4 lines, head <hash> (agentweft verify repo-audit-<run>)"
   ],
   "files": [
     "index.md",
@@ -827,7 +827,7 @@
       "## the one decision",
       "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py repo-audit --resume repo-audit-<run> --force",
+      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft repo-audit --resume repo-audit-<run> --force",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -848,7 +848,7 @@
       "planner.md produced nothing, so it runs again when the operator carries on.",
       "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
-      "  python run.py repo-audit --resume repo-audit-<run> --force",
+      "  agentweft repo-audit --resume repo-audit-<run> --force",
       "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
     ],
     [

@@ -52,8 +52,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -88,10 +88,10 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: conflict at worker.md",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify summarise-and-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\""
   ],
   "files": [
     "index.md",
@@ -247,8 +247,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"request: <what to do instead>\"",
     "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
   ],
   "prompts": [

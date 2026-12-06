@@ -62,7 +62,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -97,9 +97,9 @@
     "- cause: parked at planner.md",
     "- held by: no lead",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify ops-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
     "# ops-check ops-check-<run>: done",
     "ops-check picked up 1 earlier pass and ran planner.md -> worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -161,7 +161,7 @@
     "- spend: 5 calls, 600 tokens counted (input 500, output 100), $0.0020 priced + unpriced: model-in-replay x4, reported $0.0500 (claude-sub:login x5), the retro's call included",
     "- done",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify ops-check-<run>)"
+    "- chain: 3 lines, head <hash> (agentweft verify ops-check-<run>)"
   ],
   "files": [
     "index.md",
@@ -744,7 +744,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+      "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
     ],
     [

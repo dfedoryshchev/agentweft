@@ -92,7 +92,7 @@
     "- spend: 5 calls, 600 tokens counted (input 500, output 100), $0.0020 priced + unpriced: model-in-replay x4, reported $0.0500 (claude-sub:login x5), the retro's call included",
     "- cause: no change at tester.md",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 4 lines, head <hash> (python run.py verify build-feature-<run>)",
+    "- chain: 4 lines, head <hash> (agentweft verify build-feature-<run>)",
     "the run ended here; there is nothing to carry on."
   ],
   "files": [

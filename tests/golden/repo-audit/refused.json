@@ -71,7 +71,7 @@
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2), the retro's call included",
     "- cause: declined at planner.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "the run ended here; there is nothing to carry on."
   ],
   "files": [

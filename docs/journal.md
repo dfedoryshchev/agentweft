@@ -1429,7 +1429,7 @@ five sections are written by the runner alone:
     - spend: 2 calls, ...
     - done
     - record: runs/fix-with-test-2026-10-13-091402/steps.jsonl, gates.jsonl, gates.md, steps/
-    - chain: 2 lines, head 3f1c9a07be52d4e8 (python run.py verify fix-with-test-2026-10-13-091402)
+    - chain: 2 lines, head 3f1c9a07be52d4e8 (agentweft verify fix-with-test-2026-10-13-091402)
 
 a run that picks another up (`--resume`) folds the earlier run's passes in:
 their blocks' constraints and doubts carry, and "run" says what was picked
@@ -1569,7 +1569,7 @@ section:
     so editing it is how the operator changes what the rest of the run works from.
 
     to carry on
-      python run.py park-demo --resume park-demo-2026-08-27-173348
+      agentweft park-demo --resume park-demo-2026-08-27-173348
 
 `--resume` is the same switch either way, and it does the two different things
 the two ways of stopping deserve: a run that died starts again AT the step that
@@ -1633,7 +1633,7 @@ says `parked at <step>`, `why.md` says `kind       ruling`, the step is
 `runs/<run-id>/question.md`, and the handoff's "needs the operator" section shows it
 and ends with the command that answers it:
 
-    python run.py fix-with-test --resume <run-id> --answer "numbers"
+    agentweft fix-with-test --resume <run-id> --answer "numbers"
 
 `--answer-file <path>` takes a longer answer from a file, and in a flow that
 names a lead an answer that opens with `you decide` hands the call back
@@ -1912,8 +1912,8 @@ says `stopped at <step>` with cause `conflict`, the outcome is `stopped: spec
 conflict`, exit 2, and the question is in `question.md` and in the handoff's
 "needs the operator" section with the two commands that answer it:
 
-    python run.py build-feature --resume <run-id> --answer "override: <the new rule>"
-    python run.py build-feature --resume <run-id> --answer "request: <what to do instead>"
+    agentweft build-feature --resume <run-id> --answer "override: <the new rule>"
+    agentweft build-feature --resume <run-id> --answer "request: <what to do instead>"
 
 - `override:` lets the request win. the step that stopped runs again, with
   the answer at the end of its prompt and the line `this authorises changing

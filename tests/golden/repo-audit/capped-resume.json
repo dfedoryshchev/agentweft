@@ -33,7 +33,7 @@
     "## the one decision",
     "- needs the operator: budget at worker.md - reached, completion 1/4 steps, call cap: 1 of 1 calls spent, and the next step takes 2",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: raise the cap and carry on: python run.py repo-audit --resume repo-audit-<run> --force --max-calls <n>",
+    "  recommendation: raise the cap and carry on: agentweft repo-audit --resume repo-audit-<run> --force --max-calls <n>",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -56,7 +56,7 @@
     "  reviewer.md",
     "worker.md has not run. carrying on starts at it, on what planner.md produced.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force --max-calls <n>",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --max-calls <n>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -92,9 +92,9 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: budget at worker.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force --max-calls <n>",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --max-calls <n>",
     "# repo-audit repo-audit-<run>: done",
     "repo-audit picked up 2 earlier passes and ran worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -156,7 +156,7 @@
     "- spend: 6 calls, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify repo-audit-<run>)"
+    "- chain: 3 lines, head <hash> (agentweft verify repo-audit-<run>)"
   ],
   "files": [
     "index.md",
@@ -817,7 +817,7 @@
       "## the one decision",
       "- needs the operator: budget at worker.md - reached, completion 1/4 steps, call cap: 1 of 1 calls spent, and the next step takes 2",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: raise the cap and carry on: python run.py repo-audit --resume repo-audit-<run> --force --max-calls <n>",
+      "  recommendation: raise the cap and carry on: agentweft repo-audit --resume repo-audit-<run> --force --max-calls <n>",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -838,7 +838,7 @@
       "  reviewer.md",
       "worker.md has not run. carrying on starts at it, on what planner.md produced.",
       "to carry on",
-      "  python run.py repo-audit --resume repo-audit-<run> --force --max-calls <n>",
+      "  agentweft repo-audit --resume repo-audit-<run> --force --max-calls <n>",
       "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
     ],
     [

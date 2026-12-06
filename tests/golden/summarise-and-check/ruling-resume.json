@@ -62,7 +62,7 @@
     "prompt, and the question and the answer go into decisions.md. a",
     "longer answer can come from a file: --answer-file <path>.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -97,9 +97,9 @@
     "- cause: parked at worker.md",
     "- held by: no lead",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify summarise-and-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
     "# summarise-and-check summarise-and-check-<run>: done",
     "summarise-and-check picked up 1 earlier pass and ran worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -158,7 +158,7 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- done",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify summarise-and-check-<run>)"
+    "- chain: 2 lines, head <hash> (agentweft verify summarise-and-check-<run>)"
   ],
   "files": [
     "index.md",
@@ -647,7 +647,7 @@
       "prompt, and the question and the answer go into decisions.md. a",
       "longer answer can come from a file: --answer-file <path>.",
       "to carry on",
-      "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
       "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
     ],
     [
@@ -657,7 +657,7 @@
       "- only the plan line",
       "- both lines",
       "answer it with",
-      "  python run.py summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\""
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\""
     ],
     [
       "picking summarise-and-check-<run> up at worker.md",

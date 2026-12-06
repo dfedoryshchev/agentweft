@@ -303,7 +303,7 @@ def test_a_changed_start_test_with_a_non_ascii_name_is_pre_existing(
 def test_left_names_no_step_that_ran_and_the_stopped_step_runs_again():
     lines = park.lines("planner.md", None, [("planner.md", 38.6)],
                        ["planner.md", "tester.md", "worker.md"],
-                       "python run.py f --resume f-1",
+                       "agentweft f --resume f-1",
                        question="NEEDS: which holds?", conflict=True)
     left = lines[lines.index("left") + 1:]
     left = left[:left.index("")]
@@ -319,7 +319,7 @@ def test_left_names_no_step_that_ran_and_the_stopped_step_runs_again():
 
 def test_a_one_step_flow_left_with_nothing_after_the_stop():
     lines = park.lines("worker.md", None, [("worker.md", 3.0)],
-                       ["worker.md"], "python run.py f --resume f-1",
+                       ["worker.md"], "agentweft f --resume f-1",
                        question="NEEDS: which holds?", conflict=True)
     assert park.left_of(lines) == []
 
@@ -327,7 +327,7 @@ def test_a_one_step_flow_left_with_nothing_after_the_stop():
 def test_a_step_that_never_ran_is_still_left():
     lines = park.lines("tester.md", "user", [("planner.md", 1.0)],
                        ["tester.md", "worker.md"],
-                       "python run.py f --resume f-1", handed="planner.md")
+                       "agentweft f --resume f-1", handed="planner.md")
     assert park.left_of(lines) == ["tester.md", "worker.md"]
 
 

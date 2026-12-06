@@ -43,7 +43,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -86,9 +86,9 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: gate failed at reviewer.md",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify ops-check-<run>)",
+    "- chain: 3 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force"
+    "  agentweft ops-check --resume ops-check-<run> --force"
   ],
   "files": [
     "index.md",
@@ -560,7 +560,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
   ],
   "prompts": [

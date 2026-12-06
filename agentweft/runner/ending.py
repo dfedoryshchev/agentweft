@@ -87,7 +87,7 @@ def resume_command(flow, run_id, caps=None, raise_cap=None):
     given on the command line, repeated as they are; `raise_cap` is the one
     a budget park needs raised, written as `<n>`.
     """
-    out = ["python run.py", flow, "--resume", run_id]
+    out = ["agentweft", flow, "--resume", run_id]
     if "--force" in sys.argv:
         out.append("--force")
     if "--flows" in sys.argv:

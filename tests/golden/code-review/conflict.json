@@ -51,8 +51,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -87,10 +87,10 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: conflict at worker.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\""
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -248,8 +248,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

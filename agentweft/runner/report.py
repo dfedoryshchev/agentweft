@@ -14,7 +14,7 @@ each field is read from the records the handoff.md beside it is written
 from: the steps.jsonl lines of every leg (each pass's HANDOFF block, its
 gates with their commands, what its sessions read), the manifest (what git
 calls changed in the place at the end) and the run's answers as its events
-keep them. `python run.py report <run> --json` prints it, and writes it
+keep them. `agentweft report <run> --json` prints it, and writes it
 beside the newest leg's handoff.md. a field added stays inside version 1;
 a field taken away or changed in meaning is version 2.
 """

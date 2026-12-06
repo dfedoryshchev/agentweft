@@ -1,6 +1,6 @@
 """the run record is chained: each steps.jsonl line carries the hash of the
 line before it, so a line edited, dropped or put out of order after it was
-written is named by `python run.py verify <run id>`, and a resume refuses it.
+written is named by `agentweft verify <run id>`, and a resume refuses it.
 """
 import json
 import sys

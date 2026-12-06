@@ -129,7 +129,7 @@ def test_the_handoff_names_the_worktree_and_how_to_bring_it_back(
     assert "## worktree" in handoff
     assert tree in handoff
     assert "git -C " + tree + " switch -c " in handoff
-    assert "python run.py worktree remove " in handoff
+    assert "agentweft worktree remove " in handoff
     assert tree in capsys.readouterr().out
 
 

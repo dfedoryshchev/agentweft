@@ -82,7 +82,7 @@ def test_a_budget_park_ends_on_the_raised_cap_form(tmp_path, monkeypatch):
     answering(monkeypatch)
     run(monkeypatch, "raise", "--force", "--max-calls", "2")
     [first] = folders(tmp_path)
-    assert handoff(first)[-1] == ("  python run.py raise --resume "
+    assert handoff(first)[-1] == ("  agentweft raise --resume "
                                   + first.name + " --force --max-calls <n>")
 
 
@@ -93,7 +93,7 @@ def test_a_kept_cap_is_repeated_and_raising_it_is_a_ruling_on_record(
     asked = answering(monkeypatch)
     run(monkeypatch, "kept", "--force", "--max-calls", "2")
     [first] = folders(tmp_path)
-    assert handoff(first)[-1] == ("  python run.py kept --resume "
+    assert handoff(first)[-1] == ("  agentweft kept --resume "
                                   + first.name + " --force --max-calls 2")
     asked[:] = []
     assert run(monkeypatch, "kept", "--force", "--resume", first.name) == 1
@@ -114,13 +114,13 @@ def test_a_ruling_park_ends_on_the_answer_form(tmp_path, monkeypatch):
     answering(monkeypatch, {"a.md": [NEEDS]})
     run(monkeypatch, "asks", "--force")
     [first] = folders(tmp_path)
-    again = "  python run.py asks --resume " + first.name + " --force"
+    again = "  agentweft asks --resume " + first.name + " --force"
     assert handoff(first)[-1] == again + park.ANSWER
     assert again + park.YOU_DECIDE not in handoff(first)
 
 
 def test_a_conflict_ends_on_both_answer_forms():
-    command = "python run.py f --resume f-1"
+    command = "agentweft f --resume f-1"
     needs = park.lines("a.md", None, [], ["a.md"], command,
                        question="NEEDS: which holds?", conflict=True)
     lines = summary.build("f-1", "f", None, [], {"git": False}, [], "",

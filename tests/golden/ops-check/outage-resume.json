@@ -32,7 +32,7 @@
     "## the one decision",
     "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py ops-check --resume ops-check-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft ops-check --resume ops-check-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -54,7 +54,7 @@
     "planner.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -87,9 +87,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider outage at planner.md",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify ops-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run> --force",
     "# ops-check ops-check-<run>: done",
     "ops-check picked up 1 earlier pass and ran planner.md -> worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -148,7 +148,7 @@
     "- spend: 4 calls, 1 refused, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- done",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify ops-check-<run>)"
+    "- chain: 3 lines, head <hash> (agentweft verify ops-check-<run>)"
   ],
   "files": [
     "index.md",
@@ -686,7 +686,7 @@
       "## the one decision",
       "- waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
       "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py ops-check --resume ops-check-<run> --force",
+      "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft ops-check --resume ops-check-<run> --force",
       "## why",
       "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
       "## not done",
@@ -706,7 +706,7 @@
       "planner.md produced nothing, so it runs again when the operator carries on.",
       "this park takes no --answer: the command below alone carries it on.",
       "to carry on",
-      "  python run.py ops-check --resume ops-check-<run> --force",
+      "  agentweft ops-check --resume ops-check-<run> --force",
       "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
     ],
     [

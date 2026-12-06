@@ -56,8 +56,8 @@
     "decides nothing and the run stays parked. the question and the",
     "answer go into decisions.md.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -99,10 +99,10 @@
     "- cause: parked at worker.md",
     "- held by: a start test changed",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 2 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\""
   ],
   "files": [
     "fix-with-test-<run>/budget-plan.md",
@@ -455,8 +455,8 @@
     "decides nothing and the run stays parked. the question and the",
     "answer go into decisions.md.",
     "to carry on",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
-    "  python run.py fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

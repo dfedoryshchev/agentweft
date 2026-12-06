@@ -88,7 +88,7 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: no change at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 3 lines, head <hash> (python run.py verify fix-with-test-<run>)",
+    "- chain: 3 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "the run ended here; there is nothing to carry on."
   ],
   "files": [

@@ -38,7 +38,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -71,9 +71,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: exception at worker.md",
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify summarise-and-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force"
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force"
   ],
   "files": [
     "index.md",
@@ -200,7 +200,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
     "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
   ],
   "prompts": [

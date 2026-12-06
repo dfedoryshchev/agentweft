@@ -3342,7 +3342,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                " gates.md, steps/")
     if chained and chained.get("head"):
         out.append("- chain: " + str(chained["lines"]) + " lines, head "
-                   + chained["head"][:16] + " (python run.py verify " + run_id
+                   + chained["head"][:16] + " (agentweft verify " + run_id
                    + ")")
     if stopped:
         out.append("")

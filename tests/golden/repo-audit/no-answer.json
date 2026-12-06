@@ -41,7 +41,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -76,9 +76,9 @@
     "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: no answer at planner.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify repo-audit-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force"
+    "  agentweft repo-audit --resume repo-audit-<run> --force"
   ],
   "files": [
     "index.md",
@@ -342,7 +342,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  python run.py repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run> --force",
     "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
   ],
   "prompts": [

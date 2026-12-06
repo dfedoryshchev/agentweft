@@ -67,7 +67,7 @@ def need(n, usage):
 
 
 def cmd_show():
-    if not need(2, "python run.py show <flow>"):
+    if not need(2, "agentweft show <flow>"):
         return 1
     name = sys.argv[2]
     if reserved(name):
@@ -130,54 +130,55 @@ def show_resolved(spec):
 def cmd_help():
     print("""usage:
   agentweft init [--yes] [--force]   the connector a first run needs
-  python run.py <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
-                       [--flows <dir>]
-                       [--workdir <dir>] [--worktree [commit]]
-                       [--task "<text>" | --task-file <path>]
-                       [--connector <name>] [--connector-for <role>=<name>,...]
-                       [--tier-for <role>=<tier>,...]
-                       [--model-for <role>=<model>,...]
-                       [--effort-for <role>=<level>,...]
-                       [--skip <gate>[,<gate>] "<reason>"]
-                       [--skip-tests "<reason>"] [--continue <run|commit>]
-                       [--max-calls <n>] [--max-tokens <n>]
-                       [--on-stop keep|revert-tests] [--keep-warm]
-                       [--target <branch>]
-                       [--output-format text|json|stream-json]
-  python run.py list              what flows there are
-  python run.py show <flow> [--resolved [flags]]   what one promises; with
+  agentweft <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
+                   [--flows <dir>]
+                   [--workdir <dir>] [--worktree [commit]]
+                   [--task "<text>" | --task-file <path>]
+                   [--connector <name>] [--connector-for <role>=<name>,...]
+                   [--tier-for <role>=<tier>,...]
+                   [--model-for <role>=<model>,...]
+                   [--effort-for <role>=<level>,...]
+                   [--skip <gate>[,<gate>] "<reason>"]
+                   [--skip-tests "<reason>"] [--continue <run|commit>]
+                   [--max-calls <n>] [--max-tokens <n>]
+                   [--on-stop keep|revert-tests] [--keep-warm]
+                   [--target <branch>]
+                   [--output-format text|json|stream-json]
+  agentweft list                  what flows there are
+  agentweft show <flow> [--resolved [flags]]   what one promises; with
                                   --resolved, who serves each call and what
                                   it asks, at $0
-  python run.py spend            what the last runs cost
-  python run.py doctor [--json]   is this machine set up to run a flow: the
+  agentweft spend                 what the last runs cost
+  agentweft doctor [--json]       is this machine set up to run a flow: the
                                   flows it finds, each provider, Claude
                                   Code, the gates' python ("check" too)
-  python run.py settings          every setting in plain words, its default
+  agentweft settings              every setting in plain words, its default
                                   and where to change it (docs/settings.md)
-  python run.py step <flow> <role-or-step> [--workdir <dir>]
-                       [--connector <name>] [--connector-for <role>=<name>,...]
-                       [--tier-for <role>=<tier>,...]
-                       [--model-for <role>=<model>,...]
-                       [--effort-for <role>=<level>,...]
+  agentweft step <flow> <role-or-step> [--workdir <dir>]
+                   [--connector <name>] [--connector-for <role>=<name>,...]
+                   [--tier-for <role>=<tier>,...]
+                   [--model-for <role>=<model>,...]
+                   [--effort-for <role>=<level>,...]
                                   one step, nothing written down; who
                                   serves it is said on stderr
-  python run.py workflow          the phase list, and where it stops
-  python run.py vocab             flow words against phase words, counted
-  python run.py verify <run-id>   does that run's record still hold
-  python run.py status|questions <run> [--json]   where a run is, what it
+  agentweft workflow              the phase list, and where it stops
+  agentweft vocab                 flow words against phase words, counted
+  agentweft verify <run-id>       does that run's record still hold
+  agentweft status|questions <run> [--json]   where a run is, what it
                                   waits on (docs/front-door.md)
-  python run.py events <run> [--since <n>] [--follow]   its events
-  python run.py answer <run> --option <id> [--text "..."]   answer it
-  python run.py cancel|resume <run>   close it, or start its next leg
-  python run.py report <run> --json   handoff.json
-  python run.py bench <set> [--k <n>] [--live]   score a flow on tasks
-  python run.py bench --compare [--base <sha>]   this commit's scores
+  agentweft events <run> [--since <n>] [--follow]   its events
+  agentweft answer <run> --option <id> [--text "..."]   answer it
+  agentweft cancel|resume <run>   close it, or start its next leg
+  agentweft report <run> --json   handoff.json
+  agentweft bench <set> [--k <n>] [--live]   score a flow on tasks
+  agentweft bench --compare [--base <sha>]   this commit's scores
                                   against an earlier one's
-  python run.py worktree [remove <run-id> [--force]]   the runs' own
+  agentweft worktree [remove <run-id> [--force]]   the runs' own
                                   worktrees, or remove one
   python rollup.py [--flow x] [--failed]
 
-`agentweft` on the path is `python run.py`. every command reads --flows.
+from a clone, run.py takes the same words as `agentweft`. --help or -h
+anywhere prints this. every command reads --flows.
 
 init      asks which provider runs the models and how agentweft reaches
           them, written to connectors.yml in the operator's agentweft folder
@@ -258,7 +259,7 @@ init      asks which provider runs the models and how agentweft reaches
 
 
 def cmd_step():
-    """python run.py step <flow> <role-or-step> - one step, nothing written.
+    """agentweft step <flow> <role-or-step> - one step, nothing written.
 
     debugging a prompt meant running the whole flow and paying for all of it.
 
@@ -266,7 +267,7 @@ def cmd_step():
     where it is not: `reviewer` is then the first of the pair and the other
     one is only reachable by its own name.
     """
-    if not need(3, "python run.py step <flow> <role-or-step>"):
+    if not need(3, "agentweft step <flow> <role-or-step>"):
         return 1
 
     import os
@@ -343,7 +344,7 @@ def cmd_step():
 
 
 def cmd_workflow():
-    """python run.py workflow - print the phase list i brought over.
+    """agentweft workflow - print the phase list i brought over.
 
     it reads and it prints. a phase loads as a flow spec now, and that changed
     nothing about running one: the runner executes a flow it is asked for, and
@@ -374,7 +375,7 @@ def cmd_workflow():
 
 
 def cmd_vocab():
-    """python run.py vocab - the flow vocabulary against the phase one.
+    """agentweft vocab - the flow vocabulary against the phase one.
 
     the docs say a phase is a flow. this prints the arithmetic behind that:
     what both sides have a name for, what only one of them does, the two words
@@ -418,14 +419,14 @@ def cmd_spend():
 
 
 def cmd_verify():
-    """python run.py verify <run id> - does the run's record still hold.
+    """agentweft verify <run id> - does the run's record still hold.
 
     reads its steps.jsonl back against the chain each line carries, the head
     the manifest kept and the files the last line names, and says the first
     line that was edited, dropped or put out of order. exit 1 when it breaks
     or there is nothing to check.
     """
-    if not need(2, "python run.py verify <run id>"):
+    if not need(2, "agentweft verify <run id>"):
         return 1
     from . import chain
 
@@ -471,11 +472,47 @@ def command(name):
     return COMMANDS[name]()
 
 
+HELP = ("--help", "-h")
+VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
+          "--connector-for", "--tier-for", "--model-for", "--effort-for",
+          "--skip-tests", "--continue", "--max-calls", "--max-tokens",
+          "--on-stop", "--target", "--output-format", "--force-owner",
+          "--answer", "--answer-file", "--since", "--option", "--text",
+          "--file", "--question", "--relayed", "--base", "--k", "--skip")
+
+
+def asks_help(argv):
+    """-> whether the words after the program ask for help: --help or -h
+    anywhere, but not as a flag's value (`--skip` takes two)."""
+    rest = list(argv[1:])
+    for n, word in enumerate(rest):
+        if word not in HELP:
+            continue
+        before = rest[n - 1] if n else ""
+        if before in VALUED or (n > 1 and rest[n - 2] == "--skip"):
+            continue
+        return True
+    return False
+
+
+def helped(argv):
+    """-> the exit code of printing the usage when `argv` asks for help,
+    None when it does not; nothing is started either way."""
+    if not asks_help(argv):
+        return None
+    if len(argv) > 1 and argv[1] == "init":
+        return cmd_init()
+    return cmd_help()
+
+
 def entrypoint():
     """what `agentweft` on the path calls."""
     from . import output
     from .engine import main as _main
 
+    said = helped(sys.argv)
+    if said is not None:
+        return said
     fmt, wrong = output.format_of(sys.argv)
     if wrong:
         print(wrong)

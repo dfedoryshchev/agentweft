@@ -53,8 +53,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -89,10 +89,10 @@
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: conflict at planner.md",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify ops-check-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\""
   ],
   "files": [
     "index.md",
@@ -250,8 +250,8 @@
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
     "to carry on",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
-    "  python run.py ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
   ],
   "prompts": [

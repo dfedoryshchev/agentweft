@@ -18,7 +18,7 @@
     "## the one decision",
     "- waiting: provider limit at worker.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py code-review --resume code-review-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft code-review --resume code-review-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -39,7 +39,7 @@
     "worker.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -72,9 +72,9 @@
     "- spend: 0 calls, 1 refused, 0 tokens",
     "- cause: provider outage at worker.md",
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
-    "- chain: 1 lines, head <hash> (python run.py verify code-review-<run>)",
+    "- chain: 1 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run> --force"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -187,7 +187,7 @@
     "## the one decision",
     "- waiting: provider limit at worker.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
     "  what it needs from the operator and the command to carry on are under needs the operator, below.",
-    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: python run.py code-review --resume code-review-<run> --force",
+    "  recommendation: carry on as it is once the limit resets; nothing in the run needs changing: agentweft code-review --resume code-review-<run> --force",
     "## why",
     "- no step handed over a block, so what was done is only what git and the gates show in the full record.",
     "## not done",
@@ -206,7 +206,7 @@
     "worker.md produced nothing, so it runs again when the operator carries on.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  python run.py code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run> --force",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [
