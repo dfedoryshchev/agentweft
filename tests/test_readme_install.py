@@ -1,7 +1,11 @@
 """every command a run prints names the installed `agentweft`, so the
 README's quick path installs it: a reader who follows it from a clone and
 parks a run can type the carry-on line the handoff prints."""
+import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, ".")
 
 README = Path(__file__).resolve().parent.parent / "README.md"
 
@@ -32,3 +36,23 @@ def test_the_five_minutes_install_the_command_before_using_it():
 def test_no_command_in_the_readme_is_one_a_reader_could_not_type():
     lines = commands(README.read_text(encoding="utf-8").split("\n"))
     assert [l for l in lines if l.startswith("python run.py")] == []
+
+
+def docs():
+    repo = README.parent
+    yield README
+    yield repo / "examples" / "README.md"
+    yield from sorted((repo / "docs").rglob("*.md"))
+    yield from sorted(p for p in (repo / "agentweft" / "integrations").rglob(
+        "*") if p.is_file())
+
+
+def test_no_doc_names_the_retired_provider_command(capsys):
+    from agentweft.runner import cli
+
+    assert cli.cmd_provider() == 1
+    assert "agentweft doctor" in capsys.readouterr().out
+    named = [str(p) for p in docs() if re.search(
+        r"(run\.py|agentweft)`?\s+`?provider\b",
+        p.read_text(encoding="utf-8"))]
+    assert named == []

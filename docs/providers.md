@@ -23,8 +23,8 @@ every call a run makes goes through one path:
 4. **the route preflight** (`providers/preflight.py`, "checking" below)
    proves at no cost what it can about each connector: the program and every
    argument each step will hand it, its version, its login method, a lapsed
-   cloud sign-on, the tier ids against the price table. `python run.py
-   provider` prints it.
+   cloud sign-on, the tier ids against the price table. `agentweft
+   doctor` prints it.
 5. **the adapter** makes the call and says what came back: the answer, what
    it used and cost, and which model answered ("which model answered").
 
