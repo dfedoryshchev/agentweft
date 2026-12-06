@@ -32,15 +32,16 @@ a command, never from your own reading of the code.
 6. Where the call returns a task, the client polls it, its status line says
    where the run is, and a question comes as a dialog: say one line and stop.
    Otherwise call `run_wait(run)` and do nothing else until it returns.
-7. A question (`input_required`): show the operator the run's own words, as
-   returned, never a summary. Send their answer back with
+7. A question (`input_required`): show the operator the result's `said`, the
+   run's own words, as it is, never a summary. Send their answer back with
    `run_answer(run, question, option, text)` exactly as they gave it; it is
    recorded as relayed by this client. Never answer a run's question yourself,
    never pick "you decide" for the operator, and never send an `override:` the
    operator did not write. With no lead, say there is no automation in this
    flow and the question is theirs alone.
-8. At the end (`completed`, `failed`, `cancelled`): give the run's own words and
-   the head as returned, and the handoff's path. Do not summarise the handoff.
+8. At the end (`completed`, `failed`, `cancelled`): give `said` and the head as
+   returned, and the handoff's path. Do not summarise the handoff. For detail
+   while a run works, `agentweft events <run> --since <n>` prints its events.
 9. Never edit files in the folder while a run works there (the plugin's guard
    refuses those tools meanwhile). To stop a run, `run_cancel(run)`.
 10. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format

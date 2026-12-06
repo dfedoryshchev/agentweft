@@ -21,7 +21,12 @@ run another one started, and a run goes on with its server gone.
   in its `clientInfo`). a place a leg already works in is refused.
 - `run_wait {run}` - returns once the run asks a question or ends (or after
   25 minutes, still working): its state, the open question objects, the head
-  and the handoff's path, never the handoff's text.
+  and the handoff's path, never the handoff's text. every result that
+  carries a question or an end carries `said`: the run's own words for it,
+  read from the event that recorded it (who asks, at which step, the
+  question, its cited lines or that it cites none, its options; or the end's
+  state, outcome, head and handoff path, and who wrote the task), so a
+  session hands the operator the run's words, never a paraphrase.
 - `run_answer {run, question, option, text}` - relays the operator's answer,
   an option id of the open question and their words; recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no
@@ -42,7 +47,11 @@ operator's settings.
 where the `tools/call` that starts a run carries the tasks extension
 (`io.modelcontextprotocol/tasks` in the request's client capabilities), it
 returns at once with a task whose id is the run's, and the client polls
-`tasks/get`. a run that waits for the operator is `input_required`: its
+`tasks/get`. its `statusMessage` is one line read from the record: the run,
+its state, the step its newest event names, the outcome's first line and
+the spend so far (`agentweft | <run> working | at patcher.md | $0.47`);
+detail on demand is `agentweft events <run> --since <n>` or the
+`flows://run/<run-id>` resource. a run that waits for the operator is `input_required`: its
 question is in `inputRequests` under the question's id, asked as a form (the
 question's words and cited lines, or that it cites none, one choice of its
 titled options with the recommended one first, and one text; the text alone

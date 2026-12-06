@@ -1,7 +1,7 @@
 """a run's own words, read from its record: what an event of it says, and a
 one-line status, so a session hands the operator the run's words and never
 a paraphrase of them."""
-from . import door, events
+from . import door, events, taskstate
 
 
 def task_by(run):
@@ -63,14 +63,51 @@ def usd(value):
         return ""
 
 
-def status_line(run):
-    """-> one cheap line of where `run` is: its state, the outcome's first
-    line and its spend so far."""
-    found = door.status(run)
+def step_now(run):
+    """-> the step of the run's newest event that names one, None when no
+    event does."""
+    for e in reversed(door.of_events(run)):
+        if e.get("step"):
+            return e["step"]
+    return None
+
+
+ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
+
+
+def of_result(found):
+    """-> the run's own words for what the result object `found` reports:
+    its open question or its end, read from the event that recorded it;
+    None for a run still working, or one whose record holds no such
+    event."""
+    run = found.get("run")
+    if not run:
+        return None
+    if found.get("status") == taskstate.INPUT and found.get("questions"):
+        qid = found["questions"][0].get("id")
+        hit = [e for e in door.of_events(run)
+               if e.get("type") == events.QUESTION_ASKED and (
+                   (e.get("data") or {}).get("question") or {}).get("id")
+               == qid]
+    elif found.get("status") in ENDED:
+        hit = [e for e in door.of_events(run)
+               if e.get("type") == events.RUN_ENDED]
+    else:
+        return None
+    return words_of(run, hit[-1]["seq"]) if hit else None
+
+
+def status_line(run, found=None):
+    """-> one cheap line of where `run` is: its state, the step its newest
+    event names, the outcome's first line and its spend so far."""
+    found = door.status(run) if found is None else found
     if found is None:
         return "agentweft | no run " + str(run)
-    line = "agentweft | " + found["run"] + " " + found["status"] \
+    line = "agentweft | " + str(found["run"]) + " " + str(found["status"]) \
         + (" " + found["reason"] if found.get("reason") else "")
+    step = step_now(found["run"])
+    if step:
+        line = line + " | at " + step
     if found.get("outcome"):
         line = line + " | " + found["outcome"].split("\n")[0][:80]
     cost = usd((found.get("cost") or {}).get("usd"))

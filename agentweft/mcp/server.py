@@ -236,12 +236,26 @@ def view(found):
     for k in ("stopping", "proof", "place"):
         if found.get(k):
             out[k] = found[k]
-    if out.get("head") and len(out["head"]) > MOST:
-        out["head"] = out["head"][:MOST] + "\n[cut: the head is in the" \
-            " handoff file]"
+    out["said"] = words(found)
+    for k in ("head", "said"):
+        if out.get(k) and len(out[k]) > MOST:
+            out[k] = out[k][:MOST] + "\n[cut: the rest is in the handoff" \
+                " file]"
     if policed(found):
         out = data_marked(out, "run " + str(found.get("run")))
     return out
+
+
+def words(found):
+    """-> the run's own words for its open question or its end
+    (`said.of_result`), None when the record cannot be read: they are
+    carried as they are, and a result never fails for want of them."""
+    from agentweft.runner import said as said_
+
+    try:
+        return said_.of_result(found)
+    except Exception:
+        return None
 
 
 def policed(found):
@@ -250,7 +264,7 @@ def policed(found):
 
 
 # the fields of a view that hold words a model wrote or read
-WORDS = ("head", "text", "quote", "answer")
+WORDS = ("head", "text", "quote", "answer", "said")
 
 
 def data_marked(value, source):
@@ -385,13 +399,25 @@ def stop_said(found):
             + ", ".join(str(p) for p in pids) + " still run")
 
 
+def status_said(found):
+    """-> the task's status line (`said.status_line`): its state, step,
+    outcome and spend, read from the record; the outcome or the state alone
+    when the record cannot be read."""
+    from agentweft.runner import said as said_
+
+    try:
+        return said_.status_line(found["run"], found)
+    except Exception:
+        return found.get("outcome") or found["status"]
+
+
 def task_of(found):
     """-> the task object of a run (`tasks/get`'s result)."""
     run = found["run"]
     folder = Path(state.RUNS) / run
     out = {"taskId": run, "status": found["status"],
-           "statusMessage": stop_said(found) if found.get("stopping") else (
-               found.get("outcome") or found["status"]),
+           "statusMessage": stop_said(found) if found.get("stopping")
+           else status_said(found),
            "createdAt": stamp(folder), "lastUpdatedAt": stamp(
                Path(state.RUNS) / (found.get("leg") or run) / "manifest.json"),
            "ttlMs": None, "pollIntervalMs": POLL_MS}
