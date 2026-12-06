@@ -203,8 +203,18 @@ def routes_of(name):
     return out
 
 
+def tier_texts(p):
+    """-> the tier lines of `p`'s own check, as its detail words them."""
+    from agentweft.providers import preflight
+
+    return [l.text if l.level == preflight.OK else l.level + ": " + l.text
+            for l in preflight.tiers(p)]
+
+
 def provider_lines(names):
-    seen, out = set(), []
+    """-> one Line per distinct provider the flows `names` would ask; a
+    connector's tier list is said on its first line only."""
+    seen, told, out = set(), {}, []
     for name in names:
         for got in routes_of(name):
             if isinstance(got, Line):
@@ -217,6 +227,11 @@ def provider_lines(names):
                 continue
             seen.add(key)
             ok, detail = p.check()
+            said = told.setdefault(key[:4], set())
+            for text in tier_texts(p):
+                if text in said:
+                    detail = detail.replace(", " + text, "", 1)
+                said.add(text)
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
                     if p.connector else p.name) + (" " + tier if tier else "")
             out.append(Line(OK if ok else FAIL, what, detail))

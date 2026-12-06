@@ -70,6 +70,23 @@ def test_a_long_check_detail_is_printed_in_short_lines(bare, monkeypatch,
     assert len(words) > 5 and max(len(l) for l in words) <= doctor.WIDTH
 
 
+def test_doctor_says_each_tier_of_a_connector_once(bare, monkeypatch, capsys):
+    from agentweft.providers import preflight
+
+    def check(self):
+        return True, ", ".join(["claude 2.1.337", "logged in (claude.ai)"]
+                               + [l.text for l in preflight.tiers(self)])
+    monkeypatch.setattr(cli_provider.CliProvider, "check", check)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    sub = [c for c in got if c["what"].startswith("claude-sub")]
+    assert len(sub) >= 2, sub
+    for tier in ("light", "standard", "strong", "frontier"):
+        said = sum(c["detail"].count(", " + tier + " claude-") for c in sub)
+        assert said == 1, (tier, [c["detail"] for c in sub])
+    assert all(c["detail"].startswith("claude 2.1.337, logged in") for c in sub)
+
+
 def test_doctor_json_says_each_check_for_a_program(bare, monkeypatch, capsys):
     agentweft(monkeypatch, "doctor", "--json")
     got = json.loads(capsys.readouterr().out)
