@@ -1,6 +1,8 @@
 """a run's own words, read from its record: what an event of it says, and a
 one-line status, so a session hands the operator the run's words and never
 a paraphrase of them."""
+import datetime
+
 from . import door, events, taskstate
 
 
@@ -75,6 +77,39 @@ def step_now(run):
 
 
 ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
+
+
+def elapsed(run, now=None):
+    """-> the seconds since the run's `run.started` event, None when no
+    such event, or no time on it, can be read."""
+    for e in door.of_events(run):
+        if e.get("type") != events.RUN_STARTED:
+            continue
+        try:
+            began = datetime.datetime.strptime(
+                str(e.get("ts")), "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=datetime.timezone.utc)
+        except ValueError:
+            return None
+        now = now or datetime.datetime.now(datetime.timezone.utc)
+        return max(0, int((now - began).total_seconds()))
+    return None
+
+
+def progress(found):
+    """-> one line of where a working run is: its state, the step its
+    newest event names and how long it has run, for a wait that returns
+    before the run asks or ends."""
+    run = str(found.get("run"))
+    line = "run " + run + " " + str(found.get("status"))
+    step = step_now(run)
+    if step:
+        line = line + ", at " + step
+    secs = elapsed(run)
+    if secs is not None:
+        line = line + ", " + (str(secs // 60) + "m " if secs >= 60 else "") \
+            + str(secs % 60) + "s elapsed"
+    return line + "; run_wait " + run + " picks it up"
 
 
 def of_result(found):

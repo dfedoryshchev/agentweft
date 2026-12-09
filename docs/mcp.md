@@ -18,9 +18,18 @@ run another one started, and a run goes on with its server gone.
 - `run_start {flow, task or task_file, place}` - starts a run of an allowed
   flow in `place`, the full path of a folder under the allowed places. the
   task is recorded as written by `agent:<client>` (the name the client sends
-  in its `clientInfo`). a place a leg already works in is refused.
-- `run_wait {run}` - returns once the run asks a question or ends (or after
-  25 minutes, still working): its state, the open question objects and the
+  in its `clientInfo`). a place a leg already works in is refused. a client
+  that takes tasks gets the run's id at once, as a task; any other call waits
+  as `run_wait` does, at most 90 seconds, and a run still working comes back
+  with its id and `progress`, so a question it asks later reaches the
+  operator through `run_wait`'s `said`. the same holds for the plain call
+  that carries a dialog's answer back.
+- `run_wait {run}` - returns once the run asks a question or ends, or after
+  90 seconds still working, with `progress`: one line of the step it is at
+  and how long it has run, and the session calls it again (Claude Code
+  moves an MCP call still running at 120 seconds to a background task,
+  `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; a client polling a task is not held
+  to it). it carries its state, the open question objects and the
   handoff's path, never the handoff's text, and the head only once the run
   has ended (completed, failed, cancelled), never while it works or waits.
   every result that carries a question or an end carries `said`: the run's
@@ -81,11 +90,14 @@ is the same view of the run.
 the server's own child processes (the rollup) start on a console no window
 shows, since a server a client starts may have no console of its own.
 
-without the extension the call waits for the leg to park or end. a client
-that takes form elicitation then gets an `input_required` result, and the
-retry carrying its answer (and the `requestState` echoed back) answers the
-question and waits again; any other client gets the question objects to
-relay with `run_answer`. a client that opens with `initialize` (2025-11-25
+without the extension the call waits for the leg to park or end, at most 90
+seconds; a run still working then comes back as data with its id and
+`progress`, and what it does next is read with `run_wait`, a question as
+`said`. a client that takes form elicitation gets an `input_required`
+result for a park inside the wait, and the retry carrying its answer (and
+the `requestState` echoed back) answers the question and waits again, as
+long; any other client gets the question objects to relay with
+`run_answer`. a client that opens with `initialize` (2025-11-25
 and older) is served the same tools, a park coming back as data. a call that
 waits is answered on a thread of its own, so every other request (a cancel
 included) is answered meanwhile, and a `notifications/cancelled` for it ends

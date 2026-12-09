@@ -60,9 +60,11 @@ CANCEL_WAIT = 2
 FLOWS = ("fix-with-test", "build-feature", "weekly-digest", "ops-check",
          "summarise-and-check")
 POLL_MS = 2000
-# a blocking call returns before a client's idle limit can end it; the run
-# goes on, and run_wait picks it up again
-WAIT_S = 25 * 60
+# Claude Code moves an MCP call still running at 120 s to a background task
+# (its own setting, 120 s by default), so a call that
+# waits comes back before that with the run's progress, and the session
+# calls run_wait again
+WAIT_TOOL_S = 90
 # what one result may carry: the head and the paths, never a handoff
 MOST = 20000
 ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
@@ -188,7 +190,9 @@ def tools():
          "description": "start an agentweft run of one allowed flow on a task,"
          " in a folder. returns the run's id at once as a task where the"
          " client takes tasks; else it waits until the run asks a question"
-         " or ends. give it nothing but these three.",
+         " or ends, at most " + str(WAIT_TOOL_S) + " seconds, and a run"
+         " still working comes back with its id and progress: call run_wait."
+         " give it nothing but these three.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
              "required": ["flow", "place"],
@@ -201,9 +205,11 @@ def tools():
                  "place": {"type": "string", "description": "the full path"
                            " of the folder the run works in"}}}},
         {"name": "run_wait",
-         "description": "wait until the run asks a question or ends, then"
-         " return its state, its open question and the handoff's path. call"
-         " nothing else while waiting.",
+         "description": "wait until the run asks a question or ends, at most"
+         " " + str(WAIT_TOOL_S) + " seconds, then return its state, its open"
+         " question and the handoff's path; a run still working comes back"
+         " with its progress: call run_wait again. call nothing else while"
+         " waiting.",
          "inputSchema": {"type": "object", "additionalProperties": False,
                          "required": ["run"], "properties": {"run": run}}},
         {"name": "run_answer",
@@ -238,6 +244,8 @@ def view(found):
     out = dict((k, found.get(k)) for k in keep)
     if found.get("status") not in ENDED:
         out["head"] = None
+    if found.get("status") == taskstate.WORKING and found.get("run"):
+        out["progress"] = moved(found)
     for k in ("stopping", "proof", "place"):
         if found.get(k):
             out[k] = found[k]
@@ -261,6 +269,17 @@ def words(found):
         return said_.of_result(found)
     except Exception:
         return None
+
+
+def moved(found):
+    """-> the working run's progress line (`said.progress`), its state alone
+    when the record cannot be read."""
+    from agentweft.runner import said as said_
+
+    try:
+        return said_.progress(found)
+    except Exception:
+        return "run " + str(found.get("run")) + " " + str(found["status"])
 
 
 def policed(found):
@@ -469,7 +488,7 @@ def waited(run, until=None):
     """-> the run's result object once it is not working, once `until` (a
     monotonic time) passes, or once the client cancels the request that
     waits."""
-    until = time.monotonic() + WAIT_S if until is None else until
+    until = time.monotonic() + WAIT_TOOL_S if until is None else until
     stop = getattr(ASKED, "stop", None) or threading.Event()
     while True:
         found = now_of(run)
@@ -633,7 +652,7 @@ def no_run(run):
 
 def run_wait(args, params, legacy):
     run = str(args.get("run") or "")
-    found = waited(run)
+    found = waited(run, time.monotonic() + WAIT_TOOL_S)
     if found is None:
         return no_run(run)
     return called(found, error=found["status"] == taskstate.FAILED)

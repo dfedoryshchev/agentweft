@@ -28,12 +28,20 @@ a command, never from your own reading of the code.
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a
    second start in a folder a run works in is refused; say so and wait for the
-   first.
+   first. Where the call returns no task it comes back within 90 seconds, as
+   a dialog for a question asked in that time, or with the run's id: keep
+   that id and go on with item 6.
 6. Where the call returns a task, the client polls it, its status line says
    where the run is, and a question comes as a dialog: say one line and stop.
-   Otherwise call `run_wait(run)` and do nothing else until it returns.
-7. A question (`input_required`): show the operator the result's `said`, the
-   run's own words, as it is, never a summary. Add nothing of your own: no
+   Otherwise call `run_wait(run)` and do nothing else until it returns. It
+   returns within 90 seconds: a run still `working` comes back with
+   `progress`, one line (the step, the time run); call `run_wait(run)` again
+   at once, saying at most that line.
+7. A question that comes back as data (status `input_required`, from
+   `run_wait`, or from any call where the client takes no forms): show the
+   operator the result's `said`, the run's own words, as it is, never a
+   summary. A question the client shows as a dialog carries no `said`: say
+   one line and stop. Add nothing of your own: no
    comment, no recommendation of an option. Send their answer back with
    `run_answer(run, question, option, text)` exactly as they gave it; it is
    recorded as relayed by this client. Never answer a run's question yourself,
