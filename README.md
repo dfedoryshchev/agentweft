@@ -39,13 +39,17 @@ pointed at a task instead of a copy of the flow per task:
     agentweft build-feature --workdir ../my-project --task "add mul(a, b) to calc.py"
     agentweft build-feature --workdir ../my-project --task-file spec.md
 
-the gates of those two flows run `python -m pytest` in your project, with the
-`python` first on your `PATH`: with the environment above active, that is the
-`.venv` one, which has no pytest until you add it. so `pip install pytest`
-there, and whatever your project's tests import, or the first gate is red on a
-run you paid for. `agentweft doctor` says whether that `python` can
-start pytest, and which model a step asks for and whether the price table
-lists it.
+the gates of those two flows run `python -m pytest` in the project, on the
+operator's python: the file `AGENTWEFT_PYTHON` names, else the active
+environment's (`VIRTUAL_ENV`), else the first `python` in a folder of `PATH`
+given as a full path; never one found in the project folder, and never the
+one agentweft itself runs on. with the environment above active, that is the
+`.venv` one, which has no pytest until it is added: `pip install pytest`
+there, and whatever the project's tests import. a run whose gates have no
+python, or one that cannot start pytest, refuses to start and says why,
+before anything is spent. `agentweft doctor` says which python the gates
+start and whether it can start pytest, and which model a step asks for and
+whether the price table lists it.
 
 both flows take `--task` or `--task-file`. the text goes where the flow wrote
 `{TASK}` (`docs/flows.md`). `fix-with-test`

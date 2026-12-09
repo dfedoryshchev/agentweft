@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from agentweft.guardrails import testread, worktree
 from agentweft.guardrails.snapshot import changed, test_ids
 
-from .base import Gate, captured, fresh_python, register
+from .base import Gate, captured, fresh_python, not_found, register
 from .command_gate import tail
 
 TEST = "TEST:"
@@ -291,8 +291,10 @@ class RedTestGate(Gate):
             with fresh_python(dict(os.environ, **extra)) as env:
                 r = captured(argv, subprocess.run, cwd=str(place), env=env,
                              timeout=int(self.opts.get("timeout", 120)))
-        except FileNotFoundError:
-            return self.broke("not on PATH: " + argv[0])
+        except FileNotFoundError as e:
+            out = self.broke(not_found(argv[0], e))
+            out.needs = argv[0]
+            return out
         except subprocess.TimeoutExpired:
             return self.could_not(False, "timed out",
                                   "could not finish: timed out after "

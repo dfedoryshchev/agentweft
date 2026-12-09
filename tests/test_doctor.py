@@ -90,7 +90,8 @@ def test_doctor_says_each_tier_of_a_connector_once(bare, monkeypatch, capsys):
 def test_doctor_json_says_each_check_for_a_program(bare, monkeypatch, capsys):
     agentweft(monkeypatch, "doctor", "--json")
     got = json.loads(capsys.readouterr().out)
-    assert set(got) == {"ok", "flows", "checks"}
+    assert set(got) == {"ok", "flows", "checks", "gates_python"}
+    assert isinstance(got["gates_python"], list)
     whats = [c["what"] for c in got["checks"]]
     assert "connectors" in whats and "claude code" in whats
     assert "dialogs" in whats and "flows" in whats

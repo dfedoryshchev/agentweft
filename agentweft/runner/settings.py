@@ -64,19 +64,20 @@ PERSONS = {"AGENTWEFT_PERMISSION_MODE": LOOSENS,
            "AGENTWEFT_PROVIDER_ENV": CREDENTIAL,
            "API_KEY": CREDENTIAL, "API_URL": CREDENTIAL,
            "AGENTWEFT_COMMITS": DECIDES, "AGENTWEFT_CO_AUTHOR": DECIDES,
-           "AGENTWEFT_RETRO_EDITS": DECIDES}
+           "AGENTWEFT_RETRO_EDITS": DECIDES, "AGENTWEFT_PYTHON": STEERS}
 # where `claude` reads its login, endpoint, config folder and switches
 PERSONS_UNDER = {"ANTHROPIC_": CREDENTIAL, "CLAUDE_": CREDENTIAL}
 # the names a model's process keeps (`cli_provider.BASE`) that choose which
 # program a bare name starts, where its home and login live, or the route and
-# the certificates its requests trust
+# the certificates its requests trust; and the environment a gate's bare
+# python is taken from (`gates/interpreter.py`)
 STEERING = ("PATH", "PATHEXT", "HOME", "USERPROFILE", "HOMEDRIVE",
             "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
             "SYSTEMROOT", "SYSTEMDRIVE", "WINDIR", "COMSPEC", "SHELL",
             "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME",
             "XDG_RUNTIME_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY",
             "NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "NODE_OPTIONS",
-            "BASH_ENV", "ENV")
+            "BASH_ENV", "ENV", "VIRTUAL_ENV")
 # git, python and the loader read these to pick the program or the code a
 # process runs
 STEERING_UNDER = ("GIT_", "PYTHON", "LD_", "DYLD_")
@@ -140,6 +141,17 @@ ABOUT = {
     "provider": ("the provider a step on no connector runs on; a connector"
                  " named in the operator's connectors file is the usual way"
                  " to pick one", "a step that names neither"),
+}
+# the settings only the operator sets, by full name, in the same plain words.
+# kept out of DEFAULTS: a place's `.env` may hold a DEFAULTS name at the value
+# in force, and none of these may come from a place at any value
+OPERATORS_ONLY = {
+    "AGENTWEFT_PYTHON": ("the full path of the python a gate's bare `python`"
+                         " (or `python3`, `python3.N`) starts, over the"
+                         " active environment's and the first one on PATH;"
+                         " a value that is not a full path to an interpreter"
+                         " refuses the run",
+                         "a run whose gates start a bare python"),
 }
 # where each operator's own settings live: one NAME=value a line, read before
 # every run with the shell's values winning; `agentweft init` writes it with
@@ -213,10 +225,12 @@ def operator_env():
     return pairs, path
 
 
-def template(kept=()):
+def template(kept=(), python=""):
     """-> the operator's settings file as `agentweft init` writes it: every
-    setting at its default, commented out, under its plain words; `kept`
-    lines (the operator's own, from a file there before) after them."""
+    setting at its default, commented out, under its plain words, then each
+    of `OPERATORS_ONLY` commented out, AGENTWEFT_PYTHON at `python` (the
+    interpreter the gates start where init runs, "" for none); `kept` lines
+    (the operator's own, from a file there before) after them."""
     out = ["# agentweft's settings for every run, read before each one. a"
            " value set in the shell wins.",
            "# each line below is the default, commented out: take the # off"
@@ -228,6 +242,10 @@ def template(kept=()):
             continue
         out += ["", "# " + ABOUT[key][0],
                 "# " + env_name(key) + "=" + shown(DEFAULTS[key])]
+    for name in sorted(OPERATORS_ONLY):
+        out += ["", "# " + OPERATORS_ONLY[name][0],
+                "# " + name + "=" + (python if name == PREFIX + "PYTHON"
+                                     else "")]
     if kept:
         out += ["", "# kept from the file that was here"] + list(kept)
     return "\n".join(out) + "\n"

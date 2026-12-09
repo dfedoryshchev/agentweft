@@ -136,8 +136,19 @@ def settings_file(force):
         kept = [l for l in path.read_text(encoding="utf-8").splitlines()
                 if l.strip() and not l.strip().startswith("#")]
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(settings.template(kept), encoding="utf-8")
+    path.write_text(settings.template(kept, gate_python()), encoding="utf-8")
     return path, "wrote " + str(path)
+
+
+def gate_python():
+    """-> the full path a gate's bare `python` starts where init runs, ""
+    for none (`gates/interpreter.py`)."""
+    from agentweft.guardrails.gates import interpreter
+
+    try:
+        return interpreter.found("python").path
+    except interpreter.NoInterpreter:
+        return ""
 
 
 def summary():

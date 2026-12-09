@@ -94,3 +94,10 @@ a setting is `AGENTWEFT_<NAME>`. a step or a flow that sets it wins; else the sh
 - what it does: how many fanned tasks of one step run side by side
 - first matters: a step that fans out
 - whose: a preference a project may set
+
+## AGENTWEFT_PYTHON
+
+- default: not set
+- what it does: the full path of the python a gate's bare `python` (or `python3`, `python3.N`) starts, over the active environment's and the first one on PATH; a value that is not a full path to an interpreter refuses the run
+- first matters: a run whose gates start a bare python
+- whose: the operator's alone, in the shell or their `settings.env`; no step or flow sets it, and a project's `.env` may not hold it at any value

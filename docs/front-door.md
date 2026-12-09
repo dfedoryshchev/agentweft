@@ -60,7 +60,10 @@ starts, the run writes `runs/<id>/events.jsonl`, one object a line:
 `by`: how the answer came), `leg.ended`, `run.ended`. each is written by the
 call that writes the record it stands for and names it: a step's event names
 its line of `steps.jsonl` by number and sha256. the numbering runs on across
-a run's legs.
+a run's legs. when a gate of the flow starts a bare `python`, `run.started`
+and `leg.started` carry `gate_python`: each such name, the file it starts,
+how it was found (`AGENTWEFT_PYTHON`, `VIRTUAL_ENV` or `PATH`) and any
+note on it.
 
 ## the result
 
@@ -80,7 +83,8 @@ the run started included:
 `decided_for_you` lists every answer the operator did not give in person:
 the lead's under "you decide", one relayed by a client, and one given through
 a dialog an Elicitation hook could have answered (`operator:dialog-hooked`,
-docs/mcp.md). the process exits
+docs/mcp.md). `gates_python`, there only for a run whose gates start a bare
+`python`, is the newest leg's `gate_python`. the process exits
 with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
 route failed, 5 waiting for the operator, 130 cancelled. on the text face a
 failed route and a wait both exit 2, as they always did.

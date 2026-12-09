@@ -66,8 +66,9 @@ set only:
 anything else refuses the run before any process starts, with the file and
 the name: a looser guard, a credential or where one is sent, `PATH`, a home
 folder, a proxy, every `GIT_*`, `PYTHON*`, `LD_*` and `DYLD_*` name,
-`NODE_OPTIONS`, `BASH_ENV`, and any name agentweft does not read and
-`project.yml` does not declare. a line that is not `NAME=value` refuses too.
+`NODE_OPTIONS`, `BASH_ENV`, `AGENTWEFT_PYTHON` and `VIRTUAL_ENV` (declared
+or not: they pick the python the gates start), and any name agentweft does
+not read and `project.yml` does not declare. a line that is not `NAME=value` refuses too.
 the place is the folder `--workdir` names, else the one agentweft starts in
 (a place a flow file or a carried-on run names is not known that early, so
 a `.env` beside the operator is read as the project's). a `.env` in a folder
@@ -103,13 +104,38 @@ print the flows and what one promises. every command reads `--flows`, and
 checks the setup without spending anything (init ends by running it): the
 flows it finds on its own, whether each configured provider is usable, the
 model a step asks for and whether the price table lists it, the Claude Code
-a session drives runs from, and whether the `python` the coding flows' gates
-call can start pytest. `--json` prints the same for a program.
+a session drives runs from, and which `python` the coding flows' gates start
+and whether it can start pytest. `--json` prints the same for a program, the
+gates' python under `gates_python`.
 
-the coding flows' gates run `python -m pytest` in the project, with the
-`python` first on the operator's `PATH`, which is the `.venv` one while it is
-active. it needs pytest and whatever the project's tests import: `pip install
-pytest` there first, or the first gate is red on a paid run.
+the coding flows' gates run `python -m pytest` in the project. a bare
+`python` (or `python3`, `python3.N`) as a gate's first word starts, by its
+full path, the first of:
+
+- the file `AGENTWEFT_PYTHON` names, in the shell or the operator's
+  `settings.env` (a project's `.env` may not set it): a full path to an
+  existing interpreter, an `.exe` on Windows. a value that is not one refuses
+  the run rather than fall back to a guess
+- the active environment's interpreter (`VIRTUAL_ENV`, set by activating it)
+- the first `python` in a folder of the operator's `PATH` given as a full
+  path (on Windows only `python.exe`; `PATHEXT` is not read)
+
+never one found in the project folder or the current folder, and never the
+one agentweft itself runs on. with the `.venv` active, that is the `.venv`
+one. it needs pytest and whatever the project's tests import: `pip install
+pytest` there first. a run whose gates find no python, or a python that cannot
+start pytest, refuses to start and says why, before any call is paid for. the
+gates `--skip` turns off need no python; on a resume the steps already done
+still count, since a step sent back can run their gates again.
+
+doctor answers for the shell it is run in. a run a Claude Code session starts
+reads the environment of the shell that started Claude Code, so start it from
+the shell where the project's environment is active, or set
+`AGENTWEFT_PYTHON`. every run records which file its gates start
+(`gate_python` on its manifest and start events, `gates_python` on its result
+object), and a leg whose python carries a note (another file first on
+`PATH`, agentweft running in an environment that is not active) says it in one
+line as it starts.
 
 then point a coding flow at the project with what is to be done:
 

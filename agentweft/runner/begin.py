@@ -53,6 +53,72 @@ def first_reader(flow, fm, order, start):
     return start
 
 
+# the interpreters this process saw start pytest, so a process that runs
+# many legs probes each once
+PYTEST_STARTS = set()
+
+
+def gate_pythons(fm, runs=None):
+    """-> (why the leg refuses to start, "" for nothing; `Found.data` of
+    each bare python a gate of `fm` starts, kept for the leg). only the
+    gates `runs(step, gate)` says the leg can start are read (`gate_runs`),
+    and only a bare python: any other first word is the operating system's
+    to find when the gate starts it. a gate that runs `<python> -m pytest`
+    also has `-m pytest --version` run on it, as doctor does
+    (`doctor.pytest_version`): a local process, no model, nothing spent."""
+    from agentweft.guardrails.gates import interpreter
+
+    from . import doctor
+
+    out = []
+    for python, pytest in doctor.pythons_of(fm, runs):
+        if interpreter.taken(python) is None:
+            continue
+        try:
+            found = interpreter.kept(python)
+        except interpreter.NoInterpreter as e:
+            return str(e), []
+        out.append(found.data())
+        if not pytest or found.path in PYTEST_STARTS:
+            continue
+        ok, said = doctor.pytest_said(python, found)
+        if not ok:
+            return python + " -m pytest: " + said, []
+        PYTEST_STARTS.add(found.path)
+    return "", out
+
+
+def gate_runs(skipped, tests_skipped):
+    """-> runs(step, gate): whether a leg can start that gate, as
+    `Run.held` decides it: not one the run skips by name, nor a test check
+    when it skips tests. every step counts, a resumed leg's done ones too:
+    a send-back can return to any of them."""
+    def runs(step, gate):
+        name = gate.get("gate") if isinstance(gate, dict) else None
+        if skipped.get(name):
+            return False
+        return not (tests_skipped and name in redorder.TEST_GATES)
+    return runs
+
+
+def gate_python_notes(pythons):
+    """-> the one line naming each note the resolver kept on the gates'
+    python, "" for none."""
+    return "; ".join("the gates' " + p["name"] + ": " + "; ".join(p["notes"])
+                     for p in pythons if p.get("notes"))
+
+
+def gate_python_moved(found, now):
+    """-> the line for a leg whose gates start another interpreter than the
+    run's leg before it, "" when they are the same."""
+    was = dict((p.get("name"), p.get("path")) for p in
+               ((found.data.get("gate_python") if found else None) or ()))
+    moved = [(p["name"], was[p["name"]], p["path"]) for p in now
+             if was.get(p["name"]) not in (None, p["path"])]
+    return "; ".join("the gates' " + n + " is " + new + " in this leg, " + old
+                     + " in the leg before it" for n, old, new in moved)
+
+
 def closing_over(found, start, answer):
     """whether `answer` is an `override:` to the one park after the last gate
     (`Run.closing_claim`, marked `closing` in the record of the stop) at
@@ -518,6 +584,17 @@ def begin(unrecorded):
             notes.append(("carried " + pick_up + " on over a broken record",
                           "runs/" + pick_up + "/steps.jsonl: " + broke
                           + ", and --force was given."))
+    held_skips = dict(sacrifice.uncut(fm, skips.load(state.RUNS / pick_up))[0]
+                      if pick_up else {})
+    held_skips.update(skipped)
+    tests_skipped = skipped.get(skips.TESTS) or (
+        redorder.load(state.RUNS / pick_up)[0] if pick_up else "")
+    refused, pythons = gate_pythons(fm, gate_runs(held_skips, tests_skipped))
+    if refused:
+        print(refused)
+        return 1
+    if gate_python_notes(pythons):
+        print(gate_python_notes(pythons), file=sys.stderr)
     started = datetime.datetime.now()
     ticks = time.monotonic()
     clock = ticks
@@ -879,6 +956,13 @@ def begin(unrecorded):
         record.data["caps"] = held
     if made:
         record.data["worktree"] = made
+    moved = gate_python_moved(found, pythons)
+    if moved:
+        print(moved)
+    if pythons:
+        record.data["gate_python"] = pythons
+    else:
+        record.data.pop("gate_python", None)
     record.started_in(run.workdir, state.RUNS)
     run.record = record
     run.sessions = dict(record.data.get("sessions") or {})

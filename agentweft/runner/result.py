@@ -16,8 +16,10 @@ never saw. both lists are read from the run's events, and
 text face): a list read off part of a run would say nothing was decided in
 the legs it cannot see. `cost.kind` says what the
 dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
-calls had no price) or `nothing spent`. nothing here is written: every field
-is read from a record the run already keeps.
+calls had no price) or `nothing spent`. `gates_python`, only for a run
+whose gates start a bare python, is the file each such name starts in its
+newest leg and how it was found (`gates/interpreter.py`). nothing here is
+written: every field is read from a record the run already keeps.
 """
 from pathlib import Path
 
@@ -61,7 +63,9 @@ SCHEMA = {
         "alive": {"type": ["boolean", "null"]},
         "apart": {"enum": ["breakaway", "group", "session", None]},
         "stopping": {"type": "object", "required": ["by", "at"]},
-        "proof": {"enum": ["job", "session", "ledger", "leg-exit", None]}}}
+        "proof": {"enum": ["job", "session", "ledger", "leg-exit", None]},
+        "gates_python": {"type": "array", "items": {
+            "type": "object", "required": ["name", "path", "by", "notes"]}}}}
 
 
 def cost_of(spend):
@@ -179,7 +183,7 @@ def of_run(run, runs=None):
     answers = [e for e in said if e.get("type") == events.QUESTION_ANSWERED]
     spend = record.data.get("spend") or {}
     selection = newest / "selection.json"
-    return {"type": "result", "v": V, "run": record.origin,
+    out = {"type": "result", "v": V, "run": record.origin,
             "leg": record.run, "flow": record.data.get("flow"),
             "status": status, "reason": reason,
             "exit": None if status == taskstate.WORKING
@@ -198,6 +202,9 @@ def of_run(run, runs=None):
                        "estimated": spend.get("estimated")},
             "wall_s": seconds_of(folders),
             "selection": str(selection) if selection.is_file() else None}
+    if record.data.get("gate_python"):
+        out["gates_python"] = record.data["gate_python"]
+    return out
 
 
 def refused(flow, why, code=stops.EXIT_START):

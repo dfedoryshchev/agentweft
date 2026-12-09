@@ -7,7 +7,9 @@ it adds no fact. each event is written by the call that writes the record
 it stands for, and names that record:
 
 - `run.started`, `leg.started`, `question.asked`, `leg.ended`, `run.ended`:
-  `Manifest.save` (`manifest.json`), as the leg starts, parks and ends; a
+  `Manifest.save` (`manifest.json`), as the leg starts, parks and ends (the
+  two starts carry the manifest's `gate_python`, when a gate of the flow
+  starts a bare python: the file it starts and how it was found); a
   run being cancelled ends only when `door.settle` writes `cancelled`, and
   its `run.ended` carries the `proof` it was closed on. its `handoff.json`
   is null unless that file is there as it ends: `agentweft report <run>
@@ -278,17 +280,21 @@ def saved(record):
                 "selection": "selection.json"
                 if (Path(folder) / "selection.json").is_file() else None,
                 "record": manifest.FILE}
+            if data.get("gate_python"):
+                started["gate_python"] = data["gate_python"]
             started.update(data.get("start") or {})
             emit(folder, RUN_STARTED, data=started, record=record)
         answer, _ = ruling.answer_of(sys.argv)
         if answer is not None and record.resumes and ruling.carries_on(
                 manifest.load(Path(folder).parent / record.resumes), answer):
             answer = None
-        emit(folder, LEG_STARTED, data={
-            "resumes": record.resumes,
-            "how": "answer" if answer is not None
-            else ("resume" if record.resumes else "start"),
-            "record": manifest.FILE}, record=record)
+        leg = {"resumes": record.resumes,
+               "how": "answer" if answer is not None
+               else ("resume" if record.resumes else "start"),
+               "record": manifest.FILE}
+        if data.get("gate_python"):
+            leg["gate_python"] = data["gate_python"]
+        emit(folder, LEG_STARTED, data=leg, record=record)
         if answer is not None and record.resumes:
             emit(folder, QUESTION_ANSWERED, data={
                 "question": record.resumes, "answer": answer,

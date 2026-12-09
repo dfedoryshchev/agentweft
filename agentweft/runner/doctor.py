@@ -7,7 +7,9 @@ call of each flow is checked on the route a run of it would take
 (`selection.routes`), once per distinct provider. then the Claude Code a
 session drives runs from (its version against what MCP tasks and their
 dialogs need), whether an Elicitation hook could answer a run's dialog with
-no person, and whether the python the gates call can start pytest. each
+no person, and which python the gates start (`gates/interpreter.py`) and
+whether it can start pytest: read from the environment doctor runs in,
+which a run a session starts may not share (the run records its own). each
 line is short; `--json` prints the same for a program.
 """
 import json
@@ -269,40 +271,108 @@ def provider_lines(names):
     return out
 
 
+def commands_of(gate):
+    """-> every command list a gate's options hold (`command`, and a
+    `cold:` block's)."""
+    if not isinstance(gate, dict):
+        return []
+    out = [gate.get("command")]
+    if isinstance(gate.get("cold"), dict):
+        out.append(gate["cold"].get("command"))
+    return [c for c in out if isinstance(c, list) and c
+            and all(isinstance(a, str) for a in c)]
+
+
+def pythons_of(spec, runs=None):
+    """-> [(first word, whether it starts pytest)] for each interpreter a
+    gate of `spec` starts: a bare python the gates resolve
+    (`interpreter.taken`), or any first word of `<it> -m pytest ...`; in the
+    order first met. `runs(step, gate)`, when given, says which gates the
+    run can start; the others are passed over."""
+    from agentweft.guardrails.gates import interpreter
+
+    out = {}
+    for s in spec.steps:
+        for g in s.get("gates") or ():
+            if runs is not None and not runs(s, g):
+                continue
+            for argv in commands_of(g):
+                pytest = argv[1:3] == ["-m", "pytest"]
+                if pytest or interpreter.taken(argv[0]):
+                    out[argv[0]] = out.get(argv[0], False) or pytest
+    return list(out.items())
+
+
 def gate_pythons(names):
-    """-> each interpreter a gate of `names` starts pytest through
-    (`python -m pytest ...`), in the order first met."""
+    """-> `pythons_of` over the flows `names`, each first word once."""
     from .config import config
 
-    out = []
+    out = {}
     for name in names:
         try:
             spec = config(name)
         except Exception:
             continue
-        for s in spec.steps:
-            for g in s.get("gates") or ():
-                argv = g.get("command") if isinstance(g, dict) else None
-                if isinstance(argv, list) and len(argv) > 2 \
-                        and argv[1:3] == ["-m", "pytest"] \
-                        and argv[0] not in out:
-                    out.append(argv[0])
-    return out
+        for python, pytest in pythons_of(spec):
+            out[python] = out.get(python, False) or pytest
+    return list(out.items())
 
 
-def pytest_said(python):
-    """-> (ok, what to say) of whether `python`, as the gates find it on
-    PATH, can start pytest, from `<python> -m pytest --version`: a local
-    process, no model and no spend."""
+def python_found(python, environ=None):
+    """-> (the Found a gate's `python` starts, None for a first word the
+    gates start as written; why there is none, "" when there is one)."""
+    from agentweft.guardrails.gates import interpreter
+
+    try:
+        return interpreter.found(python, environ), ""
+    except interpreter.NoInterpreter as e:
+        return None, str(e)
+
+
+AS_WRITTEN = ("started as written, by the operating system's own search,"
+              " which doctor does not repeat")
+
+
+def pytest_version(exe):
+    """-> the finished `<exe> -m pytest --version`, run in an empty folder
+    of its own, in the environment the gates run tests in (`fresh_python`,
+    so no provider credential). `-m` puts the folder it starts in first on
+    sys.path, so in the project a pytest.py there would be what runs."""
+    import subprocess
+    import tempfile
+
+    from agentweft.guardrails.gates.base import fresh_python
+
+    with tempfile.TemporaryDirectory(prefix="agentweft-probe-") as empty, \
+            fresh_python() as env:
+        return subprocess.run([exe, "-m", "pytest", "--version"], cwd=empty,
+                              env=env, capture_output=True, encoding="utf-8",
+                              errors="replace", timeout=60)
+
+
+def pytest_said(python, resolved=None):
+    """-> (ok, what to say) of whether `python`, as the gates start it,
+    can start pytest (`pytest_version`): a local process, no model and no
+    spend. a bare python is the interpreter the gates resolve for it
+    (`interpreter.found`, or `resolved`), said with how it was found; a
+    full path is started as written; any other first word is never looked
+    up or started here: (None, AS_WRITTEN)."""
     import subprocess
 
-    exe = shutil.which(python)
-    if exe is None:
-        return False, python + " is not on PATH"
+    from agentweft.guardrails.gates import interpreter
+
+    if interpreter.taken(python) is not None:
+        if resolved is None:
+            resolved, why = python_found(python)
+            if why:
+                return False, why
+        exe, how = resolved.path, resolved.said()
+    elif interpreter.absolute(python, interpreter.on_windows()):
+        exe = how = python
+    else:
+        return None, AS_WRITTEN
     try:
-        r = subprocess.run([exe, "-m", "pytest", "--version"],
-                           capture_output=True, encoding="utf-8",
-                           errors="replace", timeout=60)
+        r = pytest_version(exe)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, "could not start " + exe + ": " + str(e)
     said = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if l.strip()]
@@ -311,11 +381,34 @@ def pytest_said(python):
                        " the tests is red: pip install pytest into it ("
                        + (said[-1].strip() if said else "exit "
                           + str(r.returncode)) + ")")
-    return True, (said[0].strip() if said else "pytest") + " (" + exe + ")"
+    return True, (said[0].strip() if said else "pytest") + " (" + how + ")"
 
 
-def checked(argv):
-    """-> (the Lines, {root: [flow names]})."""
+def python_lines(python, pytest, pythons):
+    """-> the gates Lines for one interpreter the gates start: whether
+    pytest starts on it (`-m pytest` gates), else which file it is; a warn
+    line per note the resolver kept. each Found is added to `pythons`."""
+    resolved, why = python_found(python)
+    what = python + (" -m pytest" if pytest else "")
+    if why:
+        return [Line(FAIL, "gates", what + ": " + why)]
+    notes = []
+    if resolved is not None:
+        if resolved.data() not in pythons:
+            pythons.append(resolved.data())
+        notes = [Line(WARN, "gates", python + ": " + n)
+                 for n in resolved.notes]
+    if not pytest:
+        return [Line(OK, "gates", what + ": " + resolved.said())] + notes
+    ok, detail = pytest_said(python, resolved)
+    level = WARN if ok is None else (OK if ok else FAIL)
+    return [Line(level, "gates", what + ": " + detail)] + notes
+
+
+def checked(argv, pythons=None):
+    """-> (the Lines, {root: [flow names]}). each interpreter a gate starts
+    is added to `pythons` as `interpreter.Found.data` words it."""
+    pythons = [] if pythons is None else pythons
     from .engine import load_env
 
     try:
@@ -340,10 +433,8 @@ def checked(argv):
             out.extend(Line(FAIL, n, reserved(n)) for n in kept)
             names = [n for n in names if n not in kept]
             out.extend(provider_lines(names))
-            for python in gate_pythons(names):
-                ok, detail = pytest_said(python)
-                out.append(Line(OK if ok else FAIL, "gates",
-                                python + " -m pytest: " + detail))
+            for python, pytest in gate_pythons(names):
+                out.extend(python_lines(python, pytest, pythons))
     finally:
         prompts.FLOW_ROOT[0] = was
     out.append(front_door())
@@ -353,11 +444,13 @@ def checked(argv):
 
 def cmd_doctor():
     """agentweft doctor [--flows <dir>] [--json]"""
-    lines, found = checked(sys.argv)
+    pythons = []
+    lines, found = checked(sys.argv, pythons)
     failed = any(l.level == FAIL for l in lines)
     if "--json" in sys.argv:
         print(json.dumps({"ok": not failed, "flows": found,
-                          "checks": [l.data() for l in lines]}))
+                          "checks": [l.data() for l in lines],
+                          "gates_python": pythons}))
     else:
         for line in lines:
             print(line.text())

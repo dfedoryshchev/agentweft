@@ -47,25 +47,40 @@ def captured(argv, run=None, **how):
 
     the real one is not called: the command starts through `tree.run`, so a
     timeout ends every process it started (a test runner's workers too), and
-    a leg asked to stop ends it at once."""
+    a leg asked to stop ends it at once. a bare python first word starts
+    the interpreter `interpreter.started` names for it, by its full path,
+    so the operating system searches nothing (raises its NoInterpreter, a
+    FileNotFoundError, when none is named)."""
     if run is not None and run is not REAL_RUN:
         r = run(argv, capture_output=True, **how)
         r.stdout, r.stderr = plain(r.stdout), plain(r.stderr)
         return r
     from agentweft.runner import tree
 
+    from .interpreter import started
+
     timeout = how.pop("timeout", None)
     unknown = set(how) - {"cwd", "env"}
     if unknown:
         raise TypeError("captured takes cwd, env and timeout, not "
                         + ", ".join(sorted(unknown)))
-    ran = tree.run(argv, cwd=how.get("cwd"), env=how.get("env"),
+    ran = tree.run(started(argv), cwd=how.get("cwd"), env=how.get("env"),
                    timeout=timeout, raw=True)
     if ran.timed_out:
         raise subprocess.TimeoutExpired(argv, timeout, plain(ran.stdout),
                                         plain(ran.stderr))
     return subprocess.CompletedProcess(argv, ran.returncode, plain(ran.stdout),
                                        plain(ran.stderr))
+
+
+def not_found(program, e):
+    """-> "not on PATH: <program>", with the cause when no interpreter was
+    named for a bare python (`interpreter.NoInterpreter`)."""
+    from .interpreter import NoInterpreter
+
+    said = "not on PATH: " + str(program)
+    return said + " (" + e.cause + ")" if isinstance(e, NoInterpreter) \
+        else said
 
 
 # the provider credentials the run may hold: a gate runs the project's

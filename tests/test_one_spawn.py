@@ -228,6 +228,7 @@ SHORT = {
     ("bench/history.py", "git"), ("guardrails/shellwrite.py", "ignored"),
     ("mcp/client.py", "_session"),
     ("runner/brief.py", "ignored"), ("runner/doctor.py", "pytest_said"),
+    ("runner/doctor.py", "pytest_version"),
 }
 # short git calls with no timeout of their own: born in the leg's tree and
 # ended with it, the floor a timeout on each would raise

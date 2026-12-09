@@ -132,6 +132,12 @@ and every reviewer runs.
 
 the suite is `python -m pytest -q`, written in its `flow.yaml`. a project
 that runs its tests some other way changes that line in a copy of the flow.
+a bare `python`, `python3` or `python3.N` as a gate command's first word is
+started by the full path of the operator's interpreter (the rule in
+`docs/quickstart.md`); a path is started as written. another bare program
+(`pytest`, `git`) is left to the operating system's own search, which on
+Windows looks in the current folder first, so a flow names `python -m
+<tool>` rather than the tool.
 
 the `command` gate that runs the whole suite and wants exit 0 may run it in
 parallel, `python -m pytest -q -n auto`, where the project has pytest-xdist

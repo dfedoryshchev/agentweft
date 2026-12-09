@@ -1370,8 +1370,19 @@ by the connector's overlay or as not overruled, with the fix. a profile's
 settings file, are not overruled: the cloud-signed calls go where they say,
 which no check here can see, so the line names them.
 
-for each interpreter a flow's gates start pytest through (`python -m pytest
-...`), a `gates` line says whether that name on `PATH` can start pytest,
-from `<python> -m pytest --version`, a local process and no spend: a
+for each interpreter a flow's gates start (a bare `python`, `python3` or
+`python3.N` first word, or any `<python> -m pytest ...`), a `gates` line
+names the file the gates start and how it was found, by the rule in
+`docs/quickstart.md` (`AGENTWEFT_PYTHON`, the active `VIRTUAL_ENV`, else the
+first full `PATH` folder's), and for a `-m pytest` gate whether it can start
+pytest, from `<python> -m pytest --version`, a local process and no spend,
+run in an empty folder of its own without the provider credentials: a
 virtual environment with no pytest in it is a red gate on every paid run,
-and this says so first.
+and this says so first. a first word given as a full path is checked as
+written; any other first word that is no bare python (`py`, a relative
+path) is the operating system's to find when the gate starts it, so doctor
+neither looks it up nor starts it and says so in a `warn` line. a note the
+rule kept (an active environment that holds no interpreter, `PATH` entries
+passed over as not full paths, another file first on `PATH`, agentweft
+running in an environment that is not active) is a `warn` line. it answers
+for the environment doctor runs in.

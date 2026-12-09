@@ -23,7 +23,10 @@ run another one started, and a run goes on with its server gone.
   as `run_wait` does, at most 90 seconds, and a run still working comes back
   with its id and `progress`, so a question it asks later reaches the
   operator through `run_wait`'s `said`. the same holds for the plain call
-  that carries a dialog's answer back.
+  that carries a dialog's answer back. the run's gates take their python
+  from the server's environment, which is that of the shell that started
+  Claude Code (`docs/quickstart.md`), and its result says which file they
+  start (`gates_python`).
 - `run_wait {run}` - returns once the run asks a question or ends, or after
   90 seconds still working, with `progress`: one line of the step it is at
   and how long it has run, and the session calls it again (Claude Code

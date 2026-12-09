@@ -41,6 +41,15 @@ def page():
                 "- what it does: " + what,
                 "- first matters: " + when,
                 "- whose: " + kind, ""]
+    for name in sorted(settings.OPERATORS_ONLY):
+        what, when = settings.OPERATORS_ONLY[name]
+        out += ["## " + name, "",
+                "- default: not set",
+                "- what it does: " + what,
+                "- first matters: " + when,
+                "- whose: the operator's alone, in the shell or their `"
+                + settings.SETTINGS_FILE + "`; no step or flow sets it, and"
+                " a project's `.env` may not hold it at any value", ""]
     return "\n".join(out)
 
 

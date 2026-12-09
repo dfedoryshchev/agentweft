@@ -6,7 +6,7 @@ from pathlib import Path
 from agentweft.guardrails import hostfault
 from agentweft.mcp import preflight
 
-from .base import Gate, captured, fresh_python, register
+from .base import Gate, captured, fresh_python, not_found, register
 
 QUOTE = 160
 # pytest draws its section rules to the terminal's width, one column less on
@@ -120,8 +120,8 @@ class CommandGate(Gate):
                              cwd=str(self.where) if self.where else None,
                              env=env,
                              timeout=int(self.opts.get("timeout", 60)))
-        except FileNotFoundError:
-            out = self.broke("not on PATH: " + argv[0])
+        except FileNotFoundError as e:
+            out = self.broke(not_found(argv[0], e))
             out.needs = argv[0]
             return out
         except OSError as e:

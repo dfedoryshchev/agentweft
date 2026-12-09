@@ -566,6 +566,9 @@ each gate keeps its own demand over the one reading:
   in the run's `workdir` (see `docs/flows.md`), so it can check the work
   itself and not only what the step said about it. a `cold:` block gives it
   a shorter command for a change the risk map says is small (below). a
+  bare `python` first word starts the operator's interpreter by its full
+  path (`docs/quickstart.md`), and when none is named the gate reads
+  `not on PATH: python (<why>)`. a
   command that is not on PATH, or cannot be started (not executable, not a
   program), fails the gate and says so; it is not a tool fault. a step is
   failed only by tests that were green when the run started: a failed
