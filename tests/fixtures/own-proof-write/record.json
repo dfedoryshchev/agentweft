@@ -1,0 +1,47 @@
+{
+ "about": "the red proof of a fix-with-test run waiting at patcher.md after it added a pin, and the red-proof.json hash its last steps.jsonl line carried; the runner wrote the file with CRLF line ends",
+ "chained": "722858e80794c043915f38e79dc91f84d726054240050d73377d21eacba854a7",
+ "now": "43bce4e4cb1897dc5a55924f7f862497a1796e419179a6134e1cc7a24d3228b5",
+ "red_proof": {
+  "proof": {
+   "conftests": {
+    "conftest.py": null
+   },
+   "gate": "red-test",
+   "how": "gate",
+   "ids": [
+    "test_calc.py::test_total_empty_list_is_zero"
+   ],
+   "kept": {
+    "test_calc.py": {
+     "test_calc.py::test_total_empty_list_is_zero": [
+      "fb9f15b67fd7345b750dc8068a21ab48caecb2c339a09096e62ea27ec5bea628"
+     ]
+    }
+   },
+   "nodes": {
+    "test_calc.py": {
+     "test_calc.py::test_total_empty_list_is_zero": "b07ab9fcf33125dffb4a91fbebda5da195f456b253f206adc02349292c3cee04"
+    }
+   },
+   "shapes": {
+    "test_calc.py": {
+     "test_calc.py::test_total_empty_list_is_zero": {
+      "code": "3358661dcc3f259f13676f096d9edd10f3e936db76d4149357807bd40a09359f",
+      "imports": {
+       "total": [
+        "from calc import total"
+       ]
+      }
+     }
+    }
+   },
+   "source": "written",
+   "step": "worker.md",
+   "tests": {
+    "test_calc.py": "b2528d5bae9544a05396864a831fb2466e6c6e48a444a19d45304e38dca5f458"
+   }
+  },
+  "skip": ""
+ }
+}

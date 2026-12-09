@@ -59,7 +59,7 @@ def a_repo(where):
     return where
 
 
-def running(tmp_path, monkeypatch, place, does, *args):
+def running(tmp_path, monkeypatch, place, does, *args, **kw):
     called = []
 
     def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
@@ -80,8 +80,9 @@ def running(tmp_path, monkeypatch, place, does, *args):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
     monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs" / "journal.md")
-    monkeypatch.setattr(sys, "argv", ["run.py", "fix-with-test", "--force",
-                                      "--workdir", str(place)] + list(args))
+    force = ["--force"] if kw.get("force", True) else []
+    monkeypatch.setattr(sys, "argv", ["run.py", "fix-with-test"] + force
+                        + ["--workdir", str(place)] + list(args))
     return engine.main(), called
 
 

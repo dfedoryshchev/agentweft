@@ -117,7 +117,10 @@ def test_a_task_reaches_the_run_as_a_utf8_file(tmp_path, monkeypatch):
     got = start(flow="weekly-digest", task=FOREIGN, place=str(tmp_path))
     assert got["resultType"] == "task"
     [(argv, seen, env)] = fake.calls
-    assert argv[:2] == ["weekly-digest", "--force"]
+    from agentweft.runner import door
+
+    assert argv[0] == "weekly-digest"
+    assert ("--force" in argv) == door.off_day("weekly-digest")
     assert "--task" not in argv
     assert seen == FOREIGN.encode("utf-8")
 

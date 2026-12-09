@@ -47,10 +47,14 @@ def files(folder):
     return out
 
 
-def wrote(folder):
-    """the runner has just written the files in FILES: keep their hashes as
-    the ones the next lines carry."""
-    WROTE[str(Path(folder).resolve())] = files(folder)
+def wrote(folder, names=FILES):
+    """the runner has just written the files `names` (of FILES): keep their
+    hashes as the ones the next lines carry, and the others' as they were
+    kept, so a file a step rewrote is not taken in beside the one written."""
+    now = files(folder)
+    held = kept(folder)
+    held.update((name, now[name]) for name in names)
+    WROTE[str(Path(folder).resolve())] = held
 
 
 def kept(folder):

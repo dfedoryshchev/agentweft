@@ -148,6 +148,46 @@ def pending(run, after=None):
     return None
 
 
+REFUSED_LEG = "the leg that was to carry it on ended before it wrote anything"
+
+
+def refused_after(leg):
+    """-> (the id of a leg a verb started to carry on `leg`, what it printed
+    before its end) for the newest one that ended with no record of its
+    own: refused before it began (a check of the resume, a flag it did not
+    take), so the answer it carried did not land. None when there is none,
+    or when the one it ended at is still up or cannot be told dead."""
+    found = None
+    for other, carries in started_legs():
+        if carries != str(leg) or (Path(state.RUNS) / other
+                                   / manifest.FILE).is_file():
+            continue
+        if up(other) is not False:
+            return None
+        if found is None or other > found:
+            found = other
+    if found is None:
+        return None
+    return found, printed(found) or REFUSED_LEG
+
+
+def printed(leg):
+    """-> the lines leg `leg` printed that are not its result object, ""
+    when it printed none or they cannot be read."""
+    try:
+        text = Path(str(kept(leg)) + ".out").read_bytes().decode(
+            "utf-8", "replace")
+    except OSError:
+        return ""
+    out = []
+    for line in text.split("\n"):
+        line = line.rstrip("\r")
+        if not line.strip() or line.lstrip().startswith("{"):
+            continue
+        out.append(line)
+    return "\n".join(out)
+
+
 def started_legs():
     """-> [(leg id, the leg it carries on or None)] for every leg a verb
     started, read off `.legs/<id>.json`."""
@@ -208,6 +248,8 @@ def holds():
         if was == taskstate.WORKING and up(name) is False:
             continue
         if was not in (taskstate.WORKING, taskstate.INPUT):
+            continue
+        if was == taskstate.INPUT and refused_after(name) is not None:
             continue
         try:
             out[Path(record.data.get("workdir") or "").resolve()] = (origin,
@@ -589,6 +631,20 @@ def flow_args():
     return out
 
 
+def off_day(flow):
+    """whether `flow` keeps a schedule that is not due today: a start asked
+    now runs it anyway (--force), and a flow due today starts without that
+    flag, so the handoff's carry-on line and the leg an answer starts carry
+    the same flags. False when the flow file cannot be read: the leg says
+    why."""
+    from .config import config, due
+
+    try:
+        return not due(config(flow))
+    except (OSError, ValueError):
+        return False
+
+
 def start(flow, task=None, place=None, task_by="operator:cli", args=(),
           detached=False, start=None):
     """-> {"run", "exit" or "pid"}: start a run of `flow` on `task` in
@@ -610,7 +666,7 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
     run_id = new_id(flow)
     if place is not None:
         take(place, run_id, None if detached else os.getpid())
-    argv = [flow, "--force"] + flow_args()
+    argv = [flow] + (["--force"] if off_day(flow) else []) + flow_args()
     if place is not None:
         argv = argv + ["--workdir", str(place)]
     if task is not None:
@@ -712,6 +768,10 @@ def looked(run):
         if (state_, reason) != (found["status"], found["reason"]):
             found.update(status=state_, reason=reason, exit=None)
             return found
+        if found["status"] == taskstate.INPUT:
+            refused = refused_after(found["leg"])
+            if refused is not None:
+                return carried_on_refused(found, *refused)
         state_, reason = taskstate.of_leg(found["status"], found["reason"],
                                           found["alive"])
         if (state_, reason) == (found["status"], found["reason"]):
@@ -725,6 +785,22 @@ def looked(run):
             if found["outcome"] is None and record is not None and \
                     record.finishing:
                 found["outcome"] = CUT_END
+    return found
+
+
+def carried_on_refused(found, leg, said):
+    """-> `found`, a run waiting on a question whose answer's leg `leg` was
+    refused before it began, as failed: nothing carries it on from here
+    without the operator, and the head is what refused it, said first."""
+    found = dict(found)
+    head = "the answer did not carry " + str(found["run"]) + " on: leg " \
+        + str(leg) + " was refused before it began:\n" + said
+    found.update(leg=leg, status=taskstate.FAILED,
+                 reason=taskstate.COULD_NOT_START,
+                 exit=taskstate.exit_of(taskstate.FAILED,
+                                        taskstate.COULD_NOT_START),
+                 outcome=head.split("\n")[0], head=head, questions=[],
+                 alive=False, refused=said)
     return found
 
 
@@ -799,9 +875,14 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     found = result.of_run(run)
     if found is None:
         raise ValueError("no run called " + str(run))
+    refused = refused_after(found.get("leg")) \
+        if found["status"] == taskstate.INPUT else None
+    if refused is not None:
+        found = carried_on_refused(found, *refused)
     if found["status"] != taskstate.INPUT or not found["questions"]:
         raise ValueError(str(run) + " is " + found["status"]
-                         + ", not waiting on a question")
+                         + ", not waiting on a question"
+                         + (": " + found["outcome"] if refused else ""))
     q = found["questions"][0]
     if question_id is not None and question_id != q["id"]:
         raise ValueError(str(question_id) + " is not the open question: "

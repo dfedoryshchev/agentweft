@@ -449,7 +449,7 @@ def begin(unrecorded):
         print(str(e))
         return 1
     by_role = resolver.resolve(fm.raw, flow_path(flow), fm.promises.as_prompt())
-    if not due(fm) and "--force" not in sys.argv:
+    if not pick_up and not due(fm) and "--force" not in sys.argv:
         print(flow + " is not due today, use --force")
         return stops.EXIT_OK
     named = None

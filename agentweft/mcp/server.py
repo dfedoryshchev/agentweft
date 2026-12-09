@@ -311,13 +311,37 @@ def now_of(run):
     found = door.status(run)
     if found is None:
         return None
-    if found["status"] == taskstate.INPUT and door.pending(run, found["leg"]):
+    leg = door.pending(run, found["leg"]) \
+        if found["status"] == taskstate.INPUT else None
+    if leg:
         again = door.status(run)
         if again is not None and again["leg"] != found["leg"]:
             return again
         found = dict(found, status=taskstate.WORKING, reason=None,
-                     exit=None, questions=[])
+                     exit=None, questions=[], head=CARRYING % leg,
+                     outcome=CARRYING % leg)
     return found
+
+
+CARRYING = "leg %s carries the run on with the answer; it has written nothing" \
+    " yet"
+# how long run_answer waits for the leg it started to write its first record
+# or end, so a leg refused before it began is never reported as carrying on
+LANDED_S = 30
+
+
+def landed(leg, until=None):
+    """-> True once leg `leg` has written its record, False once it ended
+    without one, None when neither is told by `until` (a monotonic time)."""
+    until = time.monotonic() + LANDED_S if until is None else until
+    while True:
+        if (Path(state.RUNS) / leg / "manifest.json").is_file():
+            return True
+        if door.up(leg) is False:
+            return (Path(state.RUNS) / leg / "manifest.json").is_file()
+        if time.monotonic() >= until:
+            return None
+        time.sleep(0.1)
 
 
 NO_YOU_DECIDE = {
@@ -631,6 +655,15 @@ def run_answer(args, params, legacy):
                           by="relayed:" + client_of(params), detached=True)
     except ValueError as e:
         return said(str(e))
+    if landed(got["leg"]) is False:
+        found = door.status(got["run"])
+        if found is not None and found.get("refused"):
+            out = called(found, error=True)
+            out["content"] = [{"type": "text", "text": found["head"]}]
+            return out
+        return said("the answer did not carry " + got["run"] + " on: leg "
+                    + got["leg"] + " ended before it wrote anything. "
+                    + (door.printed(got["leg"]) or "it printed nothing"))
     return said("answered; " + got["leg"] + " carries " + got["run"]
                 + " on. run_wait for what comes next", error=False)
 

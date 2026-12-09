@@ -83,6 +83,8 @@ def of_result(found):
     run = found.get("run")
     if not run:
         return None
+    if found.get("refused") and found.get("head"):
+        return found["head"]
     if found.get("status") == taskstate.INPUT and found.get("questions"):
         qid = found["questions"][0].get("id")
         hit = [e for e in door.of_events(run)

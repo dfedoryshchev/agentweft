@@ -848,6 +848,7 @@ def go(leg):
                     entry.ungated = out.meta.get("ungated")
                 if worked == "" and run.order.kept(step, entry.gates):
                     run.order.save(folder)
+                    chain.wrote(folder, (redorder.FILE,))
                 print(step + (" asks for a ruling" if worked is None
                               else " did the work, then asked for a ruling"))
                 return stop(stops.PARKED, "needs a ruling: "
@@ -960,9 +961,10 @@ def go(leg):
             if run.order.proven(step, entry.gates, out.output):
                 entry.proved = True
                 run.order.save(folder)
-                chain.wrote(folder)
+                chain.wrote(folder, (redorder.FILE,))
             elif run.order.kept(step, entry.gates):
                 run.order.save(folder)
+                chain.wrote(folder, (redorder.FILE,))
 
             hot = preflight_after(run, step, out.output, risk_text, unchecked,
                                   allowed)
