@@ -342,6 +342,22 @@ hook's ignore check) starts as
 `.git/config` is the place's, and git would run its `core.fsmonitor`
 command on a status and its hooks on a commit or a checkout as you, with
 the run's environment. the command line ranks above every config file.
+from git 2.54 a config can also declare hooks (`hook.<name>.command` run on
+`hook.<name>.event`), which a hooks path at the null device does not stop,
+so before each command agentweft lists the `hook.*` keys of the config that
+command will read (`git config --includes --get-regexp`, under the same two
+switches, includes and `includeIf` followed) and adds
+`-c hook.<name>.enabled=false` for every name. a config git cannot read, a
+name a `-c` cannot spell (a `=` in it, or bytes that are not utf-8 on
+Windows, whose command line cannot carry them), switches that leave a
+Windows command line fewer than 259 characters short of 32767 (Windows starts
+no process of 32767 or more, and the Git for Windows launcher starts git again
+under its full path, up to 259 characters longer), or a listing that takes
+over 30s refuses the command. elsewhere agentweft sets no length cap; the
+system's own argument limits still apply, and a command past them does not
+start. a non-ASCII name
+is spelled back in the bytes the config holds, whatever the locale. a hook
+key written between that read and the command is not seen.
 the edit tools of a step in a place are kept out of `.git` (`--keep-all`,
 `providers.md`), in any spelling the outside fence reads as the same path
 (case, `..`, a link, Git Bash's drive form `/d/...`), and a shell write
@@ -751,7 +767,8 @@ another language counts as one test when it is named like a test file
 
 then `git worktree add --detach --lock` puts a checkout of the start commit
 in a temp folder, with the repo's hooks switched off for it
-(`core.hooksPath` pointed at an empty folder, so no post-checkout hook runs).
+(`core.hooksPath` pointed at an empty folder, and every hook the config
+declares switched off by name, so no post-checkout hook runs).
 laid on it are the place's start state and the test files' changes, and
 nothing else: the checkout holds what git tracks at the start commit, plus the
 untracked files that are not ignored, so ignored files (a `.venv`, build

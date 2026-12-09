@@ -1,21 +1,117 @@
 """the start of every git command agentweft runs itself.
 
 a place's `.git/config` is the place's: `git clone` ships none, but a step can
-write one, and git runs a `core.fsmonitor` command on a status and the hooks
-under `core.hooksPath` on a commit or a checkout, on the person's side, with
-the run's whole environment. so agentweft's own git switches both off on its
-command line, which ranks above every config file; a `-c` the caller adds
-after them still wins (a worktree handed hooks of its own). the edit tools
-are kept out of `.git/` as well (`shellwrite.KEEP_ALL`), so this is the
-second wall, not the only one: `include.path`, `credential.helper`,
-`core.sshCommand`, `diff.external` or a `filter.*` driver a step got into
-the config some other way would still run.
+write one, and git runs a `core.fsmonitor` command on a status, the hooks
+under `core.hooksPath` on a commit or a checkout, and from git 2.54 every hook
+the config declares (`hook.<name>.command` run on `hook.<name>.event`), on the
+person's side, with the run's whole environment. so agentweft's own git
+switches the first two off on its command line, which ranks above every
+config file, and before each command reads the config git will read (includes
+followed, through the same switches) and adds `hook.<name>.enabled=false` for
+every hook name in it. a config git cannot read, a name a `-c` cannot
+spell (a `=`, or bytes that are not utf-8 on windows), switches that bring
+a windows command line, with room for a launcher's full git path, to 32767
+characters or more, or a listing over 30s refuses the command. a `-c` the
+caller adds after them still wins (a worktree handed hooks of its own). the edit tools are kept out of `.git/` as
+well (`shellwrite.KEEP_ALL`), so this is the second wall, not the only one:
+`credential.helper`, `core.sshCommand`, `diff.external` or a `filter.*`
+driver a step got into the config some other way would still run, and a hook
+key written between the read and the command it guards is not seen.
 """
 import os
+import subprocess
 
 OFF = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull)
 
+TAKES_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
+
+LIMIT = 32767
+# git for windows' cmd\git.exe starts the real git again under its full
+# quoted path, which can be MAX_PATH long, in place of `git`
+LAUNCHER = 260 + 2 - len("git")
+CHECKS_LENGTH = os.name == "nt"
+SPELLS_BYTES = os.name != "nt"
+
+
+class Refused(OSError):
+    """agentweft's own git was not started, and why."""
+
+
+def _leading(args):
+    """-> the options in `args` before the git command, which say where it
+    runs and what config it reads."""
+    out, i = [], 0
+    while i < len(args) and str(args[i]).startswith("-"):
+        step = 2 if args[i] in TAKES_VALUE else 1
+        out += args[i:i + step]
+        i += step
+    return out
+
+
+def hooks_off(*leading):
+    """-> `-c hook.<name>.enabled=false` for every hook name in the config a
+    git started with `leading` reads, [] when it names none. raises Refused
+    when git cannot read that config or a name cannot be spelled in a `-c`;
+    OSError when git does not start."""
+    try:
+        r = subprocess.run(["git"] + list(OFF) + list(leading)
+                           + ["config", "-z", "--includes", "--get-regexp",
+                              r"^hook\."], capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired:
+        raise Refused("git took over 30s to list the config's hooks")
+    if r.returncode == 1 and not r.stdout:
+        return []
+    err = r.stderr if isinstance(r.stderr, str) else (r.stderr or b"").decode(
+        "utf-8", "replace")
+    if r.returncode != 0:
+        raise Refused("git could not read the config, so no hook in it can "
+                      "be switched off (exit " + str(r.returncode) + "): "
+                      + err.strip()[:200])
+    out = r.stdout if isinstance(r.stdout, bytes) else r.stdout.encode()
+    names = []
+    for entry in out.split(b"\0"):
+        if not entry:
+            continue
+        raw = entry.split(b"\n", 1)[0]
+        if SPELLS_BYTES:
+            # subprocess turns each argument back into bytes with os.fsencode
+            key = os.fsdecode(raw)
+        else:
+            try:
+                key = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                raise Refused("a hook key in the config is not utf-8, and "
+                              "this platform's command line cannot carry "
+                              "it: " + repr(raw[:80]))
+        if not key.startswith("hook."):
+            raise Refused("git listed a key that is no hook key: "
+                          + key[:80])
+        if key.count(".") == 1:
+            continue
+        name = key[len("hook."):key.rindex(".")]
+        if "=" in name:
+            raise Refused(key + " names a hook no -c can switch off")
+        if name not in names:
+            names.append(name)
+    flags = []
+    for name in names:
+        flags += ["-c", "hook." + name + ".enabled=false"]
+    return flags
+
 
 def argv(*args):
-    """-> `git` with the place's fsmonitor and hooks off, then `args`."""
-    return ["git"] + list(OFF) + list(args)
+    """-> `git` with the place's fsmonitor and hooks off, then `args`.
+    raises Refused when the hook switches push a windows command line, with
+    LAUNCHER characters of room, to LIMIT characters or more."""
+    flags = hooks_off(*_leading(args))
+    full = ["git"] + list(OFF) + flags + list(args)
+    if flags and CHECKS_LENGTH:
+        line = len(subprocess.list2cmdline(full).encode("utf-16-le")) // 2
+        if line + LAUNCHER >= LIMIT:
+            raise Refused("switching off the " + str(len(flags) // 2)
+                          + " hooks the config names makes a command line of "
+                          + str(line) + " characters, and windows starts "
+                          "none of " + str(LIMIT) + " or more once a "
+                          "launcher puts git's full path, up to "
+                          + str(LAUNCHER) + " characters more, in front")
+    return full

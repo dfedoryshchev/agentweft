@@ -225,8 +225,8 @@ SEAMS = {("providers/cli_provider.py", "call")}
 # a cancel ends a tree through tree.kill alone: nothing else kills by number
 KILLS = set()
 SHORT = {
-    ("bench/history.py", "git"), ("guardrails/shellwrite.py", "ignored"),
-    ("mcp/client.py", "_session"),
+    ("bench/history.py", "git"), ("guardrails/owngit.py", "hooks_off"),
+    ("guardrails/shellwrite.py", "ignored"), ("mcp/client.py", "_session"),
     ("runner/brief.py", "ignored"), ("runner/doctor.py", "pytest_said"),
     ("runner/doctor.py", "pytest_version"),
 }
