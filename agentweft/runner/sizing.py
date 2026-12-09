@@ -5,10 +5,9 @@ it reads the place's change since a commit (the work tree and its new
 files) and the paths it is given: a named path with no change yet counts as
 a file the change reaches, with no lines, so a task can be sized before any
 run has touched it. `preflight.size` judges it, against a risk map when one
-is given (`--ranking`, or the `context:` server of `--flow`, found in the
-folder `--flows` names, else where `run_start` reads the flows (the
-operator's `mcp: flows_root:`, else the flows beside this install), then a
-`flows` folder where it is started)."""
+is given (`--ranking`, or the `context:` server of `--flow`, read from the
+flow `run_start` would run for that name, else where the flow CLI finds it:
+`doctor.started_root_of`)."""
 import json
 import sys
 from pathlib import Path
@@ -81,12 +80,7 @@ def ranking_of(argv, place):
     from .config import config
 
     roots = doctor.roots(argv)
-    if "--flows" not in argv:
-        from agentweft.mcp import server
-
-        roots = [server.flows_root()] + [
-            r for r in roots if r.resolve() != server.flows_root()]
-    root = next((r for r in roots if flow in doctor.flows_in(r)), None)
+    root = doctor.started_root_of(flow, argv)
     if root is None:
         raise ValueError("no flow called " + flow + " in "
                          + (", ".join(str(r) for r in roots)

@@ -185,11 +185,12 @@ def begin(unrecorded):
         named_run = sys.argv[i + 1] if len(sys.argv) > i + 1 else ""
         if not named_run.startswith("-"):
             pick_up = named_run or None
-    from .cli import reserved
+    from .cli import finds, reserved
 
     if reserved(flow):
         print(reserved(flow))
         return 1
+    finds(flow, sys.argv)
     try:
         fm = config(flow)
     except FileNotFoundError:

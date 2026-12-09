@@ -14,12 +14,32 @@ def flows():
                   if p.is_dir() and not p.name.startswith("_"))
 
 
+def finds(name, argv):
+    """point FLOW_ROOT at the folder `name` is found in by the one finder
+    (`doctor.root_of`); left as it is when --flows names one or no folder
+    holds it."""
+    from . import doctor, prompts
+
+    if "--flows" in argv:
+        return
+    root = doctor.root_of(name, argv)
+    if root is not None:
+        prompts.FLOW_ROOT[0] = str(root)
+
+
 def missing(name=None):
     """-> what to say when there is no flow to run where the run looked.
     the flows ship in a clone, not in the package, so `flows` is only there
     when the run starts from the top of one."""
-    root = FLOW_ROOT[0]
+    from . import doctor, prompts
+
+    root = prompts.FLOW_ROOT[0]
     known = flows()
+    if name and "--flows" not in sys.argv:
+        looked = doctor.roots(sys.argv)
+        root = ", ".join(str(r) for r in looked) or root
+        known = sorted(set(n for r in looked for n in doctor.flows_in(r))) \
+            if looked else known
     if name and known:
         return ("no flow called " + name + " in " + root + ". there is: "
                 + ", ".join(known))
@@ -136,6 +156,7 @@ def cmd_show():
     if reserved(name):
         print(reserved(name))
         return 1
+    finds(name, sys.argv)
     try:
         spec = config(name)
     except FileNotFoundError:

@@ -53,16 +53,47 @@ def shipped():
 
 
 def roots(argv):
-    """-> the flow folders to check: the one `--flows` names, else the
-    shipped one and a `flows` folder where agentweft started, each that
-    exists, once."""
+    """-> the flow folders a flow is looked for in, in order, the one finder
+    of the flow CLI, `size` and doctor: the one `--flows` names, else the
+    folder the run reads by default (a `flows` folder where agentweft
+    started), the one `run_start` reads (the operator's `mcp: flows_root:`,
+    else the shipped one) and the shipped one, each that exists, once."""
     if "--flows" in argv and argv.index("--flows") + 1 < len(argv):
         return [Path(argv[argv.index("--flows") + 1])]
-    out = []
-    for p in (shipped(), Path("flows")):
+    from agentweft.mcp import server
+
+    out, named = [], [Path(prompts.FLOW_ROOT[0])]
+    try:
+        named.append(server.flows_root())
+    except ValueError:
+        pass
+    for p in named + [shipped()]:
         if p.is_dir() and p.resolve() not in [o.resolve() for o in out]:
             out.append(p)
     return out
+
+
+def root_of(flow, argv):
+    """-> the first of `roots` that holds `flow`, None when none does."""
+    return next((r for r in roots(argv) if flow in flows_in(r)), None)
+
+
+def started_root_of(flow, argv):
+    """-> the folder `flow` is read from for a run a session starts: the
+    one `run_start` reads (the operator's `mcp: flows_root:`, else the
+    shipped one) when it holds `flow`, so a project's own copy of that name
+    never stands in for it; else `root_of`. the one --flows names, when
+    given."""
+    if "--flows" not in argv:
+        from agentweft.mcp import server
+
+        try:
+            root = server.flows_root()
+        except ValueError:
+            root = None
+        if root is not None and flow in flows_in(root):
+            return root
+    return root_of(flow, argv)
 
 
 def flows_in(root):
