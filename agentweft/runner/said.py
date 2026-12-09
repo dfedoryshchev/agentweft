@@ -35,14 +35,8 @@ def words_of(run, seq):
             + ". answer in the dialog, through the session, or with agentweft"
             " answer " + run)
     elif e.get("type") == events.RUN_ENDED:
-        found = door.status(run) or {}
-        lines.append("run " + run + " " + str(data.get("state"))
-                     + (" (" + str(data.get("reason")) + ")"
-                        if data.get("reason") else "") + ": "
-                     + str(data.get("outcome") or ""))
-        lines.append(found.get("head") or "")
-        if (found.get("handoff") or {}).get("md"):
-            lines.append("handoff: " + found["handoff"]["md"])
+        lines.append(ended_line(run, data.get("state"), data.get("reason"),
+                                data.get("outcome")))
         by = task_by(run) or ""
         if by.startswith(events.TASK_BY_PREFIX):
             lines.append("the task text was written by the session's model ("
@@ -52,6 +46,14 @@ def words_of(run, seq):
         lines.append("run " + run + ": " + str(e.get("type")) + " at "
                      + str(e.get("step")))
     return "\n".join(l for l in lines if l)
+
+
+def ended_line(run, state, reason, outcome):
+    """-> the one line an end is said in: the run, its state, why, and its
+    outcome. the head and the handoff's path travel beside it, once."""
+    return ("run " + str(run) + " " + str(state)
+            + (" (" + str(reason) + ")" if reason else "") + ": "
+            + str(outcome or "").split("\n")[0])
 
 
 def usd(value):
@@ -84,7 +86,8 @@ def of_result(found):
     if not run:
         return None
     if found.get("refused") and found.get("head"):
-        return found["head"]
+        return ended_line(run, found.get("status"), found.get("reason"),
+                          found.get("outcome") or found["head"])
     if found.get("status") == taskstate.INPUT and found.get("questions"):
         qid = found["questions"][0].get("id")
         hit = [e for e in door.of_events(run)

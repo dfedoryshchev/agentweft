@@ -20,13 +20,18 @@ run another one started, and a run goes on with its server gone.
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused.
 - `run_wait {run}` - returns once the run asks a question or ends (or after
-  25 minutes, still working): its state, the open question objects, the head
-  and the handoff's path, never the handoff's text. every result that
-  carries a question or an end carries `said`: the run's own words for it,
-  read from the event that recorded it (who asks, at which step, the
-  question, its cited lines or that it cites none, its options; or the end's
-  state, outcome, head and handoff path, and who wrote the task), so a
-  session hands the operator the run's words, never a paraphrase.
+  25 minutes, still working): its state, the open question objects and the
+  handoff's path, never the handoff's text, and the head only once the run
+  has ended (completed, failed, cancelled), never while it works or waits.
+  every result that carries a question or an end carries `said`: the run's
+  own words for it, read from the event that recorded it (who asks, at
+  which step, the question, its cited lines or that it cites none, its
+  options; or the end's state and outcome in one line, and who wrote the
+  task), so a session hands the operator the run's words, never a
+  paraphrase. `said` never repeats the head: an end's result carries the
+  head once, beside it, as `run_cancel`'s does. while the leg an answer
+  started has written nothing yet, `said` is the line that it carries the
+  run on with the answer.
 - `run_answer {run, question, option, text}` - relays the operator's answer,
   an option id of the open question and their words; recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no

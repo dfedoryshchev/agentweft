@@ -42,11 +42,14 @@ a command, never from your own reading of the code.
    flow and the question is theirs alone. Answer only through `run_answer`.
    Never type `agentweft answer`, `--answer` or `agentweft mcp` in a shell:
    the guard refuses any shell line holding those words, in any folder.
-8. At the end (`completed`, `failed`, `cancelled`): print `said`, then the head
-   exactly as returned, every line, in a code block, then the handoff's path.
-   Add nothing of your own: no summary, no reading of how it went, no verdict,
-   no list of what to do next other than item 11's one line. For detail while
-   a run works, `agentweft events <run> --since <n>` prints its events.
+8. At the end (`completed`, `failed`, `cancelled`): print `said` as it is,
+   then the head exactly as returned, every line, inside one fenced code
+   block, then the handoff's path. Nothing comes before `said`: no lead-in or
+   summary line of your own. Add nothing of your own: no summary, no reading
+   of how it went, no verdict, no list of what to do next other than item
+   11's one line. Only an end carries the head, and `said` never repeats it.
+   For detail while a run works, `agentweft events <run> --since <n>` prints
+   its events.
 9. While a run works or waits in a folder, the guard refuses every edit and
    shell line there except these, typed exactly, one per call, no pipe, no
    quotes, nothing added: `agentweft status <run>`,

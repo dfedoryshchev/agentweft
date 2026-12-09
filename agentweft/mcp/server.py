@@ -65,6 +65,7 @@ POLL_MS = 2000
 WAIT_S = 25 * 60
 # what one result may carry: the head and the paths, never a handoff
 MOST = 20000
+ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
 
 
 class Refused(Exception):
@@ -229,14 +230,18 @@ def tools():
 
 def view(found):
     """-> what a tool's result says of a run: its state, the open
-    questions, the head and the paths; never the handoff's text."""
+    questions, the paths, and the head once the run has ended (completed,
+    failed, cancelled), never while it works or waits; never the handoff's
+    text. a leg an answer just started is said as carrying the run on."""
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
             "head", "handoff", "questions", "decided_for_you", "cost")
     out = dict((k, found.get(k)) for k in keep)
+    if found.get("status") not in ENDED:
+        out["head"] = None
     for k in ("stopping", "proof", "place"):
         if found.get(k):
             out[k] = found[k]
-    out["said"] = words(found)
+    out["said"] = words(found) or found.get("carrying")
     for k in ("head", "said"):
         if out.get(k) and len(out[k]) > MOST:
             out[k] = out[k][:MOST] + "\n[cut: the rest is in the handoff" \
@@ -319,7 +324,7 @@ def now_of(run):
             return again
         found = dict(found, status=taskstate.WORKING, reason=None,
                      exit=None, questions=[], head=CARRYING % leg,
-                     outcome=CARRYING % leg)
+                     outcome=CARRYING % leg, carrying=CARRYING % leg)
     return found
 
 
