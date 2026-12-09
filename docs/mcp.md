@@ -125,7 +125,13 @@ session's folder, and one `PreToolUse` hook on every tool, `agentweft mcp
 guard`. while a run works in a folder, and while it waits there on the
 operator's answer (it carries on from the files as it left them), it
 refuses any tool of the session but the ones that only read, Claude Code's
-task controls (`TaskStop`, `TaskOutput`) and agentweft's own, named
+task controls (`TaskStop`, `TaskOutput`), its tools that touch the session
+alone and no file (`AskUserQuestion`, `TaskCreate`, `TaskUpdate`,
+`TaskList`, `TaskGet`, `ListMcpResourcesTool`, `ReadMcpResourceTool`, `LSP`,
+`CronList`, `ListAgents`, `WaitForMcpServers`), `Skill` for the plugin's own
+skills alone, each named whole (`agentweft:agentweft`, `agentweft:run`, read
+from the plugin's `skills/` folder: another skill's
+injected shell lines run as it loads, before any hook) and agentweft's own, named
 `mcp__agentweft__*` or, loaded by the plugin, `mcp__plugin_agentweft_agentweft__*`:
 one used in that folder, one whose arguments name a path under it (another
 MCP server's write tool included), a shell command that names it from
@@ -170,7 +176,11 @@ the guard's own failure, so a session with no `agentweft` on its PATH keeps
 them. left open: another server's tool while `agentweft` cannot start, and
 a hook Claude Code kills at its 30 s timeout before the guard answers; both
 let the call through. it cannot see a shell command that
-reaches the folder without naming it (a variable, a script, a link). the
+reaches the folder without naming it (a variable, a script, a link). it
+matches a skill by its whole name and is not told which skill that name
+loads, so a personal or project skill given exactly one of the plugin's
+skill names passes too; only a `PreSkillShellCommand` hook would hold its
+injected lines. the
 hook guards the
 session, never the run: with hooks off the run's gates hold as before. load
 it for one session with `claude --plugin-dir <that folder>`.

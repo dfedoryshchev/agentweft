@@ -123,6 +123,97 @@ def test_the_task_controls_pass(at, tool):
     assert (code, said) == (0, "")
 
 
+# tool names as Claude Code 2.1.337 gives them (its tools reference, and the
+# names in the installed binary); none of them writes a file
+SESSION_TOOLS = [
+    ("Skill", {"skill": "agentweft:agentweft", "args": "status"}),
+    ("AskUserQuestion", {"questions": [{
+        "question": "Which one?", "header": "pick", "multiSelect": False,
+        "options": [{"label": "a", "description": "the first"},
+                    {"label": "b", "description": "the second"}]}]}),
+    ("TaskCreate", {"subject": "follow the run", "description": "wait"}),
+    ("TaskUpdate", {"taskId": "1", "status": "completed"}),
+    ("TaskList", {}), ("TaskGet", {"taskId": "1"}),
+    ("ListMcpResourcesTool", {"server": "agentweft"}),
+    ("ReadMcpResourceTool", {"server": "agentweft",
+                             "uri": "flows://run/f-1"}),
+    ("LSP", {"operation": "hover", "line": 1, "character": 1}),
+    ("CronList", {}), ("ListAgents", {}),
+    ("WaitForMcpServers", {"servers": ["agentweft"]})]
+
+
+@pytest.mark.parametrize("how", ["working", "input_required"])
+@pytest.mark.parametrize("tool,given", SESSION_TOOLS,
+                         ids=[t for t, _ in SESSION_TOOLS])
+def test_a_tool_that_writes_no_file_passes_in_a_held_place(at, tool, given,
+                                                           how):
+    runs, place, _ = at
+    held_as(runs, place, how)
+    given = dict(given)
+    if tool == "LSP":
+        given["filePath"] = str(place / "calc.py")
+    code, said = guarded({"tool_name": tool, "cwd": str(place),
+                          "tool_input": given})
+    assert (code, said) == (0, ""), tool
+
+
+@pytest.mark.parametrize("tool", ["Agent", "Workflow", "Monitor",
+                                  "CronCreate", "EnterWorktree",
+                                  "NotebookEdit", "MultiEdit"])
+def test_a_tool_that_may_write_or_start_work_is_still_held(at, tool):
+    runs, place, _ = at
+    held_as(runs, place, "input_required")
+    code, _ = guarded({"tool_name": tool, "cwd": str(place),
+                       "tool_input": {"prompt": "x"}})
+    assert code == guard.REFUSE, tool
+
+
+@pytest.mark.parametrize("skill", ["agentweft:agentweft", "agentweft:run"])
+def test_agentweft_s_own_skill_passes_in_a_held_place(at, skill):
+    runs, place, _ = at
+    held_as(runs, place, "input_required")
+    code, said = guarded({"tool_name": "Skill", "cwd": str(place),
+                          "tool_input": {"skill": skill}})
+    assert (code, said) == (0, ""), skill
+
+
+# a skill's injected shell lines run as it loads, before any PreToolUse hook
+@pytest.mark.parametrize("given", [
+    {"skill": "deploy"}, {"skill": "other:agentweft"},
+    {"skill": "agentweft"}, {"skill": "agentweftx:run"},
+    {"skill": "agentweft:x"}, {"skill": "agentweft::run"},
+    {"skill": "agentweft:run:x"}, {"skill": "agentweft:run "},
+    {"skill": "Agentweft:run"}, {"skill": "agentweft:../run"},
+    {"skill": ["agentweft:run"]}, {}, "agentweft:run"])
+@pytest.mark.parametrize("how", ["working", "input_required"])
+def test_another_skill_is_held(at, given, how):
+    runs, place, _ = at
+    held_as(runs, place, how)
+    code, _ = guarded({"tool_name": "Skill", "cwd": str(place),
+                       "tool_input": given})
+    assert code == guard.REFUSE, given
+
+
+def test_the_own_skills_are_the_plugin_s_skills_folder():
+    folders = sorted(p.name for p in (PLUGIN / "skills").iterdir()
+                     if (p / "SKILL.md").is_file())
+    assert folders == ["agentweft", "run"]
+    assert guard.own_skills() == {"agentweft:agentweft", "agentweft:run"}
+
+
+def test_a_skill_is_named_by_its_frontmatter_else_its_folder(tmp_path,
+                                                            monkeypatch):
+    for folder, head in (("one", "---\nname: fancy\n---\n"),
+                         ("two", "---\ndescription: d\n---\n"),
+                         ("three", "no frontmatter\n")):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "SKILL.md").write_text(head, encoding="utf-8")
+    (tmp_path / "empty").mkdir()
+    monkeypatch.setattr(guard, "SKILLS", tmp_path)
+    assert guard.own_skills() == {"agentweft:fancy", "agentweft:two",
+                                  "agentweft:three"}
+
+
 def held_as(runs, place, how):
     rec = record(runs, "f-1", place)
     if how != "working":

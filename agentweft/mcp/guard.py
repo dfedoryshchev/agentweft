@@ -5,8 +5,10 @@ command that names it from elsewhere. a run holds its place while it works
 and while it waits on the operator's answer, since it carries on from the
 files as it left them; stopped, failed, cancelled or completed, it holds
 nothing. a refusal names the run by its first leg's id, the one `run_start`
-returned. tools that only read, Claude Code's task controls and agentweft's
-own tools under either name Claude Code gives them go through, and so does
+returned. tools that only read, Claude Code's task controls, its tools that
+touch the session alone (a question to the operator, its task list), the
+plugin's own skills and agentweft's own tools under either name Claude Code
+gives them go through, and so does
 a shell line that is, character for character, one of LANE: agentweft's own
 read and cancel commands, typed as listed. nothing in a line is parsed:
 the hook is not told which shell reads it (bash, Git Bash, PowerShell, a
@@ -54,6 +56,19 @@ READS = ("Read", "Glob", "Grep", "LS", "NotebookRead", "WebFetch",
 # Claude Code's controls of its own tasks: a stop of an agentweft task is a
 # cancel the server records
 TASKS = ("TaskStop", "TaskOutput")
+# Claude Code's tools that touch the session alone, never a file: asking the
+# operator, its own task list, MCP resources, language server reads, the
+# lists of its scheduled prompts and agents
+SESSION = ("AskUserQuestion", "TaskCreate", "TaskUpdate", "TaskList",
+           "TaskGet", "ListMcpResourcesTool", "ReadMcpResourceTool", "LSP",
+           "CronList", "ListAgents", "WaitForMcpServers")
+# a skill's injected shell lines run as it loads, with no tool-use hook in
+# front of them, so only the plugin's own skills pass in a held place, each
+# matched whole: a skill outside the plugin may itself be given a name that
+# starts with the plugin's
+SKILL = "Skill"
+SKILLS = Path(__file__).resolve().parents[1] / "integrations" / \
+    "claude-code" / "skills"
 # the server's key in the plugin's .mcp.json and the plugin's name in its
 # manifest: Claude Code names the tools mcp__<key>__ when the server is
 # configured by hand, mcp__plugin_<name>_<key>__ when the plugin loads it
@@ -246,11 +261,45 @@ ANSWERS = ("a run's question is the operator's to answer at their own"
            " them the question (agentweft questions <run>).")
 
 
+def own_skills():
+    """-> the names Claude Code gives the plugin's own skills,
+    `<plugin>:<name>`: a folder of SKILLS each, named by its SKILL.md
+    frontmatter's `name`, else by the folder."""
+    names = set()
+    try:
+        folders = sorted(SKILLS.iterdir())
+    except OSError:
+        return names
+    for folder in folders:
+        try:
+            text = (folder / "SKILL.md").read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        name = folder.name
+        if text.startswith("---"):
+            for line in text.split("---", 2)[1].splitlines():
+                key, _, value = line.partition(":")
+                if key.strip() == "name" and value.strip():
+                    name = value.strip().strip("'\"")
+        names.add(PLUGIN + ":" + name)
+    return names
+
+
+def own_skill(call):
+    """whether the call loads one of the plugin's own skills."""
+    if call.get("tool_name") != SKILL:
+        return False
+    given = call.get("tool_input")
+    name = given.get("skill") if isinstance(given, dict) else None
+    return isinstance(name, str) and name in own_skills()
+
+
 def judged(call):
     """-> why the call is refused, "" when it may run."""
     tool = call.get("tool_name") if isinstance(call, dict) else None
     if isinstance(tool, str) and (tool in READS or tool in TASKS
-                                  or tool.startswith(OWN)):
+                                  or tool in SESSION or tool.startswith(OWN)
+                                  or own_skill(call)):
         return ""
     from agentweft.runner import door
 
