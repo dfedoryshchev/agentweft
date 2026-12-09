@@ -1177,6 +1177,8 @@ def closed_on(folder, said):
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
+    uncarried(folder)
+    on_head(folder, NO_NEXT_LEG)
     if place:
         on_head(folder, "the place: " + place + ".")
     from agentweft.guardrails.budget import Budget
@@ -1207,6 +1209,40 @@ def leg_began(folder):
         except (TypeError, ValueError, AttributeError):
             break
     return datetime.datetime.now()
+
+
+NO_NEXT_LEG = ("cancelled: a cancelled run takes no next leg, so nothing"
+               " carries it on; the operator's next step is a new run.")
+NO_CARRY = "  recommendation: none: " + NO_NEXT_LEG
+
+
+def uncarried(folder):
+    """take every line that carries the run on out of the leg's handoff.md,
+    written before the run was cancelled: each `to carry on` block and each
+    command or recommendation that names `--resume`."""
+    from . import summary
+
+    path = Path(folder) / summary.FILE
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except OSError:
+        return
+    out, block = [], False
+    for line in lines:
+        if line.strip() == summary.CARRY_ON:
+            block = True
+            continue
+        if block and line.startswith("  ") and line.strip():
+            continue
+        block = False
+        if " --resume " in line and line.lstrip().startswith(
+                ("agentweft ", "recommendation: ")):
+            if line.lstrip().startswith("recommendation: "):
+                out.append(NO_CARRY)
+            continue
+        out.append(line)
+    if out != lines:
+        path.write_text("\n".join(out), encoding="utf-8")
 
 
 def on_head(folder, line):
