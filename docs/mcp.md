@@ -45,10 +45,14 @@ run another one started, and a run goes on with its server gone.
   the flow's lead (how the lead's decision is told to the step, and, where
   `close` is an answer to pick, that the close is given word for word);
   `agentweft questions <run>` prints the record whole. a step that could
-  not make a test fail offers `close` among its answers. `said` never
-  repeats the head: an end's result carries the head once, beside it, as
-  `run_cancel`'s does. while the leg an answer started has written nothing
-  yet, `said` is the line that it carries the run on with the answer.
+  not make a test fail offers `close` among its answers. a park the runner
+  takes an `override:` on (a start test the plan would change, a spec line
+  a step removed or rewrote, a step that could not make a test fail)
+  offers `override` as an answer too, read from what the runner wrote of
+  the stop, never from a step's words. `said` never repeats the head: an
+  end's result carries the head once, beside it, as `run_cancel`'s does.
+  while the leg an answer started has written nothing yet, `said` is the
+  line that it carries the run on with the answer.
 - `run_answer {run, question, option, text}` - relays the operator's answer,
   an option id of the open question and their words; recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no

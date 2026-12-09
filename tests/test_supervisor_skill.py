@@ -129,6 +129,9 @@ def test_every_shell_line_item_9_teaches_passes_the_guard_s_lane():
 ITEMS = (
     "the run's own words, as it is, never a summary. Add nothing of your own:"
     " no comment, no recommendation of an option.",
+    "Never answer a run's question yourself, never pick \"you decide\" or the"
+    " `override` option for the operator, and never type an `override:` the"
+    " operator did not write: relay only what the operator chose.",
     "the question is theirs alone. Answer only through `run_answer`. Never"
     " type `agentweft answer`, `--answer` or `agentweft mcp` in a shell: the"
     " guard refuses any shell line holding those words, in any folder.",

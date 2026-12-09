@@ -57,6 +57,10 @@ LABELS = {OVERRIDE: ("let the request win",
 # the edits park's override lets a changed test stand, not a spec line
 STANDS = ("let the change stand", "each changed test stands, as the answer"
           " names it")
+SPEC_STANDS = ("let the spec change", "the spec lines the question shows"
+               " change as shown, and nothing else")
+NO_RED_STANDS = ("make it change", "the run cannot end with no change: the"
+                 " step runs again under the ruling")
 # the words each option id is composed into, for the kinds `--answer` takes
 OPENS = {OVERRIDE: "override: ", REQUEST: "request: ",
          YOU_DECIDE: ruling.YOU_DECIDE, PUT_BACK: "put them back",
@@ -66,10 +70,11 @@ MAY_ANSWER = ["operator"]
 CITE = re.compile(r"""^[`'"]?([^\s:`'"]+):(\d+)(?:-\d+)?[`'"]?\s+"(.*)"\s*$""")
 
 
-def options_of(kind, ids, edits=False):
+def options_of(kind, ids, edits=False, stands=None):
+    stands = stands or (STANDS if edits else None)
     out = []
     for i in ids:
-        label, effect = STANDS if (edits and i == OVERRIDE) else LABELS[i]
+        label, effect = stands if (stands and i == OVERRIDE) else LABELS[i]
         out.append({"id": i, "label": label, "effect": effect})
     return out
 
@@ -125,15 +130,22 @@ def _of_stop(stopped, run, role, leads, question):
         return shaped(run, CONFLICT, role, step, text, ids,
                       recommended_of(text, ids))
     if cause == stops.NONE_AGAIN:
-        return shaped(run, NEEDS, role, step, text, [CLOSE, OVERRIDE], None)
+        return shaped(run, NEEDS, role, step, text, [CLOSE, OVERRIDE], None,
+                      stands=NO_RED_STANDS)
     if cause == stops.PARKED and ruling.held_edits(stopped):
         ids = [OVERRIDE, PUT_BACK] + ([YOU_DECIDE] if leads else [])
         return shaped(run, NEEDS, role, step, text, ids,
                       recommended_of(text, ids), edits=True)
     if cause == stops.PARKED and question is not None and \
             ruling.close_pick(step or "", question) is not None:
-        ids = [ANSWER, CLOSE] + ([YOU_DECIDE] if leads else [])
-        return shaped(run, NEEDS, role, step, text, ids, None)
+        ids = [ANSWER, CLOSE, OVERRIDE] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, NEEDS, role, step, text, ids, None,
+                      stands=NO_RED_STANDS)
+    stands = STANDS if ruling.asked_edits(stopped) else SPEC_STANDS \
+        if ruling.asked_lines(stopped) else None
+    if cause == stops.PARKED and question is not None and stands:
+        ids = [ANSWER, OVERRIDE] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, NEEDS, role, step, text, ids, None, stands=stands)
     if cause == stops.PARKED and question is not None:
         ids = [ANSWER] + ([YOU_DECIDE] if leads else [])
         return shaped(run, NEEDS, role, step, text, ids, None)
@@ -168,10 +180,11 @@ def of_record(record):
                    leads=leads, question=record.question)
 
 
-def shaped(run, kind, role, step, text, ids, recommended, edits=False):
+def shaped(run, kind, role, step, text, ids, recommended, edits=False,
+           stands=None):
     return {"id": run, "kind": kind, "from": role or step, "step": step,
             "text": text, "cites": cites_of(text),
-            "options": options_of(kind, ids, edits),
+            "options": options_of(kind, ids, edits, stands),
             "recommended": recommended,
             "answer": {"option": {"enum": list(ids)},
                        "text": {"type": "string"}},

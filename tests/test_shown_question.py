@@ -195,8 +195,9 @@ def test_a_first_no_red_park_offers_close():
     stopped = {"step": "worker.md", "cause": stops.PARKED, "why": "x"}
     led = question.of_stop(stopped, "r-1", leads=True, question=text)
     alone = question.of_stop(stopped, "r-1", leads=False, question=text)
-    assert question.ids_of(led) == ["answer", "close", "you-decide"]
-    assert question.ids_of(alone) == ["answer", "close"]
+    assert question.ids_of(led) == ["answer", "close", "override",
+                                    "you-decide"]
+    assert question.ids_of(alone) == ["answer", "close", "override"]
     assert question.compose(led, "close") == ruling.CLOSE
     pick = ruling.close_pick("worker.md", text)
     assert pick(question.compose(led, "close", "it holds"))[0] == ruling.CLOSE

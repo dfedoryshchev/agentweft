@@ -45,8 +45,9 @@ a command, never from your own reading of the code.
    carries no `said`: say one line and stop. Send their answer back with
    `run_answer(run, question, option, text)` exactly as they gave it; it is
    recorded as relayed by this client. Never answer a run's question yourself,
-   never pick "you decide" for the operator, and never send an `override:` the
-   operator did not write. With no lead, say there is no automation in this
+   never pick "you decide" or the `override` option for the operator, and
+   never type an `override:` the operator did not write: relay only what the
+   operator chose. With no lead, say there is no automation in this
    flow and the question is theirs alone. Answer only through `run_answer`.
    Never type `agentweft answer`, `--answer` or `agentweft mcp` in a shell:
    the guard refuses any shell line holding those words, in any folder.
