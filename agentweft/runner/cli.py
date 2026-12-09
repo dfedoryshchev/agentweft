@@ -93,7 +93,25 @@ def flow_entry(name):
                      "outputs": spec.promises.outputs or "",
                      "invariants": list(spec.promises.invariants)},
         "lead": spec.raw.get("lead"),
-        "automation": bool(lead_of(spec.raw) or off_lead(spec.raw))})
+        "automation": bool(lead_of(spec.raw) or off_lead(spec.raw)),
+        "runner_steps": runner_steps(spec)})
+    return out
+
+
+def runner_steps(spec):
+    """-> the steps the runner adds to a run of the flow after its own, as
+    the flow asks for them: the acceptance checks and the retro, each
+    marked as the runner's, the retro `conditional` when it runs only on a
+    run that had something to look back at."""
+    from . import acceptance, retro
+
+    out = []
+    if acceptance.on(spec):
+        out.append({"role": acceptance.ROLE, "made_by": "runner",
+                    "conditional": False})
+    if retro.on(spec):
+        out.append({"role": retro.ROLE, "made_by": "runner",
+                    "conditional": retro.conditional(spec)})
     return out
 
 
