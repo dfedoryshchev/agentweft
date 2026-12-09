@@ -67,6 +67,27 @@ def test_a_run_on_the_connector_init_names_asks_the_retro_s_frontier(
     assert retro["price"] != "unpriced"
 
 
+def test_a_step_that_asks_no_model_is_unpriced_on_the_table_on_any_leg(
+        tmp_path, monkeypatch):
+    operator_file(tmp_path, monkeypatch,
+                  {"select": {"default": "claude-sub"}})
+    for chosen in (None, {}):
+        table = table_of(shipped("fix-with-test"), chosen)
+        for sid in ("worker.md", "patcher.md"):
+            assert (table[sid]["model"], table[sid]["price"]) == \
+                (None, "unpriced"), sid
+
+
+def test_the_frontier_tier_names_no_model_the_price_table_lacks():
+    from agentweft.guardrails import prices
+
+    table = prices.load()
+    for name, c in tiers.load()["connectors"].items():
+        model = c["models"]["frontier"]["model"]
+        assert table.rates(model) is not None, (name, model)
+    assert table.rates("claude-fable-5-2") is None
+
+
 def test_a_run_s_tier_for_the_retro_moves_it_and_nothing_else(
         tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {"connectors": {"s1": STUB}})
