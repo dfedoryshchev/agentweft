@@ -38,11 +38,11 @@ a command, never from your own reading of the code.
    `progress`, one line (the step, the time run); call `run_wait(run)` again
    at once, saying at most that line.
 7. A question that comes back as data (status `input_required`, from
-   `run_wait`, or from any call where the client takes no forms): show the
-   operator the result's `said`, the run's own words, as it is, never a
-   summary. A question the client shows as a dialog carries no `said`: say
-   one line and stop. Add nothing of your own: no
-   comment, no recommendation of an option. Send their answer back with
+   `run_wait`, or from any call where the client takes no forms): print
+   `said` as it is, every line, inside one fenced code block: the run's own
+   words, as it is, never a summary. Add nothing of your own: no comment, no
+   recommendation of an option. A question the client shows as a dialog
+   carries no `said`: say one line and stop. Send their answer back with
    `run_answer(run, question, option, text)` exactly as they gave it; it is
    recorded as relayed by this client. Never answer a run's question yourself,
    never pick "you decide" for the operator, and never send an `override:` the

@@ -3,7 +3,7 @@ one-line status, so a session hands the operator the run's words and never
 a paraphrase of them."""
 import datetime
 
-from . import door, events, taskstate
+from . import door, events, question, taskstate
 
 
 def task_by(run):
@@ -25,17 +25,15 @@ def words_of(run, seq):
         q = data.get("question") or {}
         lines.append(str(q.get("from")) + " asks, at " + str(q.get("step"))
                      + " (run " + run + "):")
-        lines.append(q.get("text") or "")
-        for c in q.get("cites") or []:
-            lines.append("  " + (("%s:%s \"%s\"" % (c["file"], c["line"],
-                                                    c["quote"]))
-                                 if "file" in c else c.get("text", "")))
+        lines.append(question.shown(q))
         if not q.get("cites"):
             lines.append("  (it cites no line)")
-        lines.append("answers: " + ", ".join(
-            o["id"] + " (" + o["label"] + ")" for o in q.get("options") or [])
-            + ". answer in the dialog, through the session, or with agentweft"
-            " answer " + run)
+        lines.append("answers:")
+        lines.extend("  " + str(o.get("id")) + " - " + str(o.get("label"))
+                     + ": " + str(o.get("effect") or "")
+                     for o in q.get("options") or [])
+        lines.append("answer in the dialog, through the session, or with"
+                     " agentweft answer " + run)
     elif e.get("type") == events.RUN_ENDED:
         lines.append(ended_line(run, data.get("state"), data.get("reason"),
                                 data.get("outcome")))

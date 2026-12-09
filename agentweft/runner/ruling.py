@@ -211,6 +211,15 @@ def place_cites(text, workdir):
 
 NO_RED = " could not make a test fail, and asks: "
 CLOSE = "close: the request already holds"
+# `question.shown` hides the two lines `red_asks` writes for the lead by
+# these same parts, so a reworded line is shown, never lost
+LEAD_TOLD = "anything else the flow's lead decides is told to "
+LEAD_TOLD_END = ", which runs again with it"
+RED_NOTE_A = "the run ends with no change only by `"
+RED_NOTE_B = "`, word for word, the flow's lead's or the operator's, once "
+RED_NOTE_C = " says none again; anything else that is no `override:` is told" \
+    " to "
+RED_NOTE_D = ", and if it says none again the run stops for the operator"
 
 
 def lead_closed(d, step):
@@ -315,13 +324,9 @@ def red_asks(step, said, cites, asked):
     out.append("- " + CLOSE)
     if asked.get("recommend"):
         out.append("- " + flat(asked["recommend"]))
-    out.append("- anything else the flow's lead decides is told to " + step
-               + ", which runs again with it")
-    out.append("the run ends with no change only by `" + CLOSE + "`, word for"
-               " word, the flow's lead's or the operator's, once " + step
-               + " says none again; anything else that is no `override:` is"
-               " told to " + step + ", and if it says none again the run"
-               " stops for the operator")
+    out.append("- " + LEAD_TOLD + step + LEAD_TOLD_END)
+    out.append(RED_NOTE_A + CLOSE + RED_NOTE_B + step + RED_NOTE_C + step
+               + RED_NOTE_D)
     for key in ("recommend", "size"):
         if asked.get(key):
             out.append(key.upper() + ": " + flat(asked[key]))

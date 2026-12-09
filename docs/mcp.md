@@ -37,13 +37,18 @@ run another one started, and a run goes on with its server gone.
   has ended (completed, failed, cancelled), never while it works or waits.
   every result that carries a question or an end carries `said`: the run's
   own words for it, read from the event that recorded it (who asks, at
-  which step, the question, its cited lines or that it cites none, its
-  options; or the end's state and outcome in one line, and who wrote the
+  which step, the question as the run wrote it, every line with its cites
+  in it, or that it cites none, then each answer, one per line, with what
+  it does; or the end's state and outcome in one line, and who wrote the
   task), so a session hands the operator the run's words, never a
-  paraphrase. `said` never repeats the head: an end's result carries the
-  head once, beside it, as `run_cancel`'s does. while the leg an answer
-  started has written nothing yet, `said` is the line that it carries the
-  run on with the answer.
+  paraphrase. the question leaves out only two lines the runner writes for
+  the flow's lead (how the lead's decision is told to the step, and, where
+  `close` is an answer to pick, that the close is given word for word);
+  `agentweft questions <run>` prints the record whole. a step that could
+  not make a test fail offers `close` among its answers. `said` never
+  repeats the head: an end's result carries the head once, beside it, as
+  `run_cancel`'s does. while the leg an answer started has written nothing
+  yet, `said` is the line that it carries the run on with the answer.
 - `run_answer {run, question, option, text}` - relays the operator's answer,
   an option id of the open question and their words; recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no
@@ -70,12 +75,14 @@ the spend so far (`agentweft | <run> working | at patcher.md | $0.47`);
 detail on demand is `agentweft events <run> --since <n>` or the
 `flows://run/<run-id>` resource. a run that waits for the operator is `input_required`: its
 question is in `inputRequests` under the question's id, asked as a form (the
-question's words and cited lines, or that it cites none, one choice of its
-titled options with the recommended one first, and one text; the text alone
-when the one answer is the operator's words). the form's message says that a
-decline leaves the run parked and how to answer later (a template naming
-every option, never one picked), and, where there is no "you decide", why:
-the flow names no lead, or it could not be read to tell. the answer comes back through
+question as the run wrote it, the same lines `said` shows, its cites once,
+or that it cites none, one choice of its titled options with the
+recommended one first and what each does in the choice's description, and
+one text; the text alone when the one answer is the operator's words).
+the form's message says that a decline leaves the run parked and how to
+answer later (a template naming every option, never one picked), and,
+where there is no "you decide", why: the flow names no lead, or it could
+not be read to tell. the answer comes back through
 `tasks/update`, is recorded `by: operator:dialog` and starts the next leg; a
 declined or dismissed form leaves the run parked. a `run_wait` or
 `run_cancel` given an id that is no run (a client's own task id, say) says
@@ -107,7 +114,8 @@ included) is answered meanwhile, and a `notifications/cancelled` for it ends
 the wait with no reply; the run goes on.
 
 a client may fold a long dialog message (Claude Code shows "+N more lines");
-the question in full is `agentweft questions <run>`. closing the session, or
+the message opens with the question, and the question in full, the lead's
+two lines with it, is `agentweft questions <run>`. closing the session, or
 moving it to the background, stops the client's own task and nothing else
 unless the client sends `tasks/cancel`, which cancels the run as above: a run
 that waits on a question keeps waiting. reopen a session in the folder and

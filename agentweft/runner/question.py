@@ -130,6 +130,10 @@ def _of_stop(stopped, run, role, leads, question):
         ids = [OVERRIDE, PUT_BACK] + ([YOU_DECIDE] if leads else [])
         return shaped(run, NEEDS, role, step, text, ids,
                       recommended_of(text, ids), edits=True)
+    if cause == stops.PARKED and question is not None and \
+            ruling.close_pick(step or "", question) is not None:
+        ids = [ANSWER, CLOSE] + ([YOU_DECIDE] if leads else [])
+        return shaped(run, NEEDS, role, step, text, ids, None)
     if cause == stops.PARKED and question is not None:
         ids = [ANSWER] + ([YOU_DECIDE] if leads else [])
         return shaped(run, NEEDS, role, step, text, ids, None)
@@ -176,6 +180,41 @@ def shaped(run, kind, role, step, text, ids, recommended, edits=False):
 
 def ids_of(q):
     return list(q["answer"]["option"]["enum"])
+
+
+LEAD_LINE = re.compile(re.escape("- " + ruling.LEAD_TOLD) + r"\S+"
+                       + re.escape(ruling.LEAD_TOLD_END))
+RED_LINE = re.compile(re.escape(ruling.RED_NOTE_A + ruling.CLOSE
+                                + ruling.RED_NOTE_B) + r"(?P<step>\S+)"
+                      + re.escape(ruling.RED_NOTE_C) + r"(?P=step)"
+                      + re.escape(ruling.RED_NOTE_D))
+PROTOCOL = (LEAD_LINE, RED_LINE)
+
+
+def hidden(q, line):
+    """whether `line` of `q`'s text is one the runner writes for the flow's
+    lead and the operator is not shown: how the lead's decision is told to
+    the step, and, where `close` is an option to pick, the note that the
+    close is given word for word."""
+    line = line.rstrip("\r")
+    if LEAD_LINE.fullmatch(line):
+        return True
+    return bool(RED_LINE.fullmatch(line)) and CLOSE in ids_of(q)
+
+
+def shown(q):
+    """-> `q`'s text as the operator is shown it: every line as written, in
+    its order, but the lines `hidden` names; the text whole when it holds
+    no NEEDS line or cannot be read so."""
+    text = (q or {}).get("text") or ""
+    try:
+        lines = text.split("\n")
+        if not any(line.startswith("NEEDS: ") for line in lines):
+            return text
+        return "\n".join(line for line in lines
+                         if not hidden(q, line)).rstrip("\n")
+    except Exception:
+        return text
 
 
 def decidable(q):

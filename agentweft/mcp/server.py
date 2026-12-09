@@ -378,22 +378,21 @@ NAMED = re.compile(r"[\w./\\-]+\.\w+:\d+")
 
 
 def asking(q, source=None):
-    """-> the elicitation that asks `q` of a person: its own words, the
-    cited lines (or that it cites none), and one choice (titled options, the
-    recommended one first) and one text, or the text alone when the one
-    answer is words. it says that a decline leaves the run parked and how to
-    answer later, and, in a flow with no lead, why there is no "you
+    """-> the elicitation that asks `q` of a person: its own words as the
+    run wrote them (`question.shown`, its cites in them), or that it cites
+    none, and one choice (titled options, the recommended one first, what
+    each does in its description) and one text, or the text alone when the
+    one answer is words. it says that a decline leaves the run parked and
+    how to answer later, and, in a flow with no lead, why there is no "you
     decide". `source` names a policed run: the words are then marked as
     data."""
     form = question.form(q)
     choice = form["properties"]["option"]
     titled = [{"const": i, "title": t}
               for i, t in zip(choice["enum"], choice["enumNames"])]
-    lines = [q.get("text") or ""]
-    for c in q.get("cites") or []:
-        lines.append(("%s:%s \"%s\"" % (c["file"], c["line"], c["quote"]))
-                     if "file" in c else c.get("text", ""))
-    words = "\n".join(l for l in lines if l)
+    does = dict((o["id"], o["label"] + ": " + o["effect"])
+                for o in q.get("options") or [])
+    words = question.shown(q)
     if source:
         words = police.untrusted(words, source)
     if words and not words.endswith("\n"):
@@ -422,6 +421,8 @@ def asking(q, source=None):
         schema = {"type": "object", "required": ["option"],
                   "properties": {"option": {"type": "string",
                                             "title": "answer",
+                                            "description": "\n".join(
+                                                does[i] for i in ids),
                                             "oneOf": titled},
                                  "text": text}}
     return {"method": "elicitation/create", "params": {
