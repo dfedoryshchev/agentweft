@@ -2,7 +2,8 @@
 mcp starting`, the hook before a run_start call, shows the operator the task
 the session's model wrote beside their own last lines and the uncommitted
 changes already in the folder, and `agentweft mcp hello`, the hook as a
-session opens, names the run in progress in the folder.
+session opens, names the run in progress in the folder, or says agentweft is
+ready when there is none.
 
 display only: neither decides on anything, and on any failure each shows
 less, or nothing, and exits 0. the start notice leaves a stamp, keyed by
@@ -250,6 +251,7 @@ def starting(argv=(), stdin=None, stdout=None):
 
 
 QUESTION_MOST = 200
+RUN_LINE = "agentweft: run "
 
 
 def hello_lines(place):
@@ -271,7 +273,7 @@ def hello_lines(place):
         asks = found.get("questions") or [{}]
         first = str(asks[0].get("text") or "").replace("\r\n", "\n").split(
             "\n")[0]
-        lines.append("agentweft: run " + run + " is waiting on "
+        lines.append(RUN_LINE + run + " is waiting on "
                      + waits_on(asks[0]) + " in this folder"
                      + (": " + plain(first[:QUESTION_MOST])
                         if first.strip() else "")
@@ -279,7 +281,7 @@ def hello_lines(place):
                      " answers it")
     elif run:
         found = door.status(run) or {}
-        lines.append("agentweft: run " + run + " is "
+        lines.append(RUN_LINE + run + " is "
                      + str(found.get("status") or "working").replace("_", " ")
                      + " in this folder; run_wait " + run + " picks it up")
     if place and hooked.in_folder(place):
@@ -292,18 +294,27 @@ def hello_lines(place):
     return lines
 
 
+READY = "agentweft ready"
+
+
 def hello(argv=(), stdin=None, stdout=None):
-    """SessionStart: name the run in progress in the session's folder. quiet
-    when there is nothing to say or agentweft cannot read the folder."""
+    """SessionStart: name the run in progress in the session's folder, or,
+    with none, show the operator that the plugin loaded (`READY`, never put
+    in the model's context, and not again after a compaction). quiet when
+    agentweft cannot read the folder."""
     try:
         data = hook_input(stdin)
         lines = hello_lines(data.get("cwd"))
-        if not lines:
+        held = bool(lines) and lines[0].startswith(RUN_LINE)
+        shown = lines if held or data.get("source") == "compact" \
+            else [READY] + lines
+        if not shown:
             return 0
-        emit(stdout, {"systemMessage": " | ".join(lines),
-                      "hookSpecificOutput": {
-                          "hookEventName": "SessionStart",
-                          "additionalContext": "\n".join(lines)}})
+        out = {"systemMessage": " | ".join(shown)}
+        if lines:
+            out["hookSpecificOutput"] = {"hookEventName": "SessionStart",
+                                         "additionalContext": "\n".join(lines)}
+        emit(stdout, out)
     except Exception:
         return 0
     return 0

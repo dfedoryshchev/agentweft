@@ -263,7 +263,10 @@ text is never read into the run, and the pointer stays in the local
 on `SessionStart`, names the run that holds the session's folder by the id
 `run_start` returned: one working, or one waiting on a question, with the
 question's first line (a run stopped at its spend cap is named as waiting on
-a raise of its spend cap, as the guard's refusal names it).
+a raise of its spend cap, as the guard's refusal names it). with no run
+there it shows the operator `agentweft ready`, so a new session can tell the
+plugin loaded; that line goes to the operator only, never into the model's
+context, and is left out after a compaction.
 
 a client that drops its task without sending `tasks/cancel` (a session
 closed, a task moved to the background) leaves the run as it is: legs

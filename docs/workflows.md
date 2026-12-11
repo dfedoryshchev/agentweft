@@ -54,7 +54,7 @@ skill:
 - the opening line (`agentweft mcp hello`, on SessionStart): names the run
   working or waiting on a question in the folder (with the question's first
   line; a budget park as waiting on a raise of its spend cap), read from the
-  run records.
+  run records; with none, `agentweft ready`.
 
 a question is answered in the dialog, through the session (`run_answer`,
 recorded `relayed:<client>`), or with `agentweft answer <run>` in any

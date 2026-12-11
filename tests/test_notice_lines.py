@@ -149,15 +149,32 @@ def test_the_opening_line_names_a_working_run_as_before(place, monkeypatch):
         in said
 
 
-def test_the_opening_hook_says_nothing_when_the_run_completed(place,
-                                                              monkeypatch):
+def opened(data):
+    out = io.BytesIO()
+    assert notice.hello([], io.BytesIO(json.dumps(data).encode("utf-8")),
+                        out) == 0
+    return json.loads(out.getvalue()) if out.getvalue() else None
+
+
+def test_the_opening_hook_says_ready_when_the_run_completed(place):
     rec = a_parked_run(place.parent / "runs", place)
     rec.data["state"] = manifest.FINISHED
     rec.save()
-    out = io.BytesIO()
-    assert notice.hello([], io.BytesIO(json.dumps(
-        {"cwd": str(place)}).encode("utf-8")), out) == 0
-    assert out.getvalue() == b""
+    got = opened({"cwd": str(place), "source": "startup"})
+    assert got == {"systemMessage": "agentweft ready"}
+
+
+def test_the_ready_line_is_left_out_after_a_compaction(place):
+    assert opened({"cwd": str(place), "source": "compact"}) is None
+
+
+def test_a_run_in_the_folder_is_named_with_no_ready_line(place,
+                                                         monkeypatch):
+    a_parked_run(place.parent / "runs", place)
+    monkeypatch.setattr(door, "status", lambda run: waiting(run, "NEEDS: x"))
+    got = opened({"cwd": str(place), "source": "startup"})
+    assert "ready" not in got["systemMessage"]
+    assert got["systemMessage"].startswith("agentweft: run f-1 is waiting")
 
 
 def git(place, *args):

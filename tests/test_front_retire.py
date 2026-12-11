@@ -142,10 +142,11 @@ def test_a_session_opening_in_the_place_is_told_of_the_run_in_progress(
     assert got["hookSpecificOutput"]["hookEventName"] == "SessionStart"
 
 
-def test_a_session_opening_with_nothing_in_progress_is_told_nothing(
+def test_a_session_opening_with_nothing_in_progress_is_told_ready(
         at, monkeypatch):
     monkeypatch.setattr(door, "holds", lambda: {})
-    assert hooked_out(notice.hello, {"cwd": str(at.place)}) is None
+    assert hooked_out(notice.hello, {"cwd": str(at.place)}) == {
+        "systemMessage": "agentweft ready"}
 
 
 def a_hooked_folder(place):
