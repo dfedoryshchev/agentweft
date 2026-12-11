@@ -21,11 +21,21 @@ reaches them, the connector a flow that names none runs on. it asks only when
 the operator's connectors file does not name one yet: `connectors.yml` in the
 operator's agentweft folder (`AGENTWEFT_HOME`, a full path; else
 `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on Windows, else
-`~/.config/agentweft`). today the one provider is claude, reached two ways:
-`login` (`claude-sub`) runs the operator's installed `claude` under its own
-login, `key` (`claude-api`) hands it the key in the file `AGENTWEFT_KEY_FILE`
-names. a model per tier is mapped in the same connectors file
-(`providers.md`).
+`~/.config/agentweft`). the provider question always shows two answers;
+Enter takes the default, a number or the word picks:
+
+    which provider runs the models
+      1. claude (default)
+      2. custom: a gateway, Bedrock, a local server or the operator's own adapter
+
+claude is reached two ways, asked next: `login` (`claude-sub`) runs the
+operator's installed `claude` under its own login, `key` (`claude-api`) hands
+it the key in the file `AGENTWEFT_KEY_FILE` names. `custom` asks for the path
+of a connectors file the operator wrote; one the schema takes is copied to
+`connectors.yml` in that folder, and anything else (no path, a file that is
+not there, one the schema refuses) is said, writes nothing and exits 1:
+`connectors.md` and `adapters.md` say how to write one. a model per tier is
+mapped in the same connectors file (`providers.md`).
 
 every other setting keeps its default. init writes each into `settings.env`
 in the same folder, commented out under its plain words, and says in one line

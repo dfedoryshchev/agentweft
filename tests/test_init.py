@@ -78,11 +78,11 @@ def test_init_yes_writes_nothing_where_it_starts_and_asks_nothing(
     assert "agentweft minimal --force --flows" in out
 
 
-def test_init_asks_only_how_the_one_provider_is_reached(place, monkeypatch,
-                                                        capsys):
-    asked = answers(monkeypatch, "often", "2")
+def test_init_asks_the_provider_then_how_it_is_reached(place, monkeypatch,
+                                                       capsys):
+    asked = answers(monkeypatch, "", "often", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[login]: ", "[login]: "]
+    assert asked == ["[claude]: ", "[login]: ", "[login]: "]
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-api\n")
     out = capsys.readouterr().out
@@ -256,10 +256,10 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
     a_host_project(place)
     (place / ".env").write_text("API_KEY=mine\n", encoding="utf-8")
     before = hashes(place)
-    answers(monkeypatch, "")
+    answers(monkeypatch, "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert hashes(place) == before
-    answers(monkeypatch, "")
+    answers(monkeypatch, "", "")
     assert agentweft(monkeypatch, "init", "--force") == 0
     assert hashes(place) == before
 
@@ -272,8 +272,16 @@ def test_init_help_prints_help_and_asks_nothing(place, monkeypatch, capsys,
     out = capsys.readouterr().out
     assert out.startswith("usage: agentweft init [--yes] [--force]")
     assert "--yes     take the first answer" in out
+    assert "custom" in out and "docs/adapters.md" in out
     assert asked == []
     assert not mine().exists() and list(place.iterdir()) == []
+
+
+def test_the_usage_s_init_part_names_the_custom_provider(capsys):
+    cli.cmd_help()
+    out = capsys.readouterr().out
+    part = out.split("\ninit ", 1)[1].split("\n--force", 1)[0]
+    assert "custom" in part
 
 
 def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
@@ -291,34 +299,107 @@ def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
     assert not (place / ".env").exists()
 
 
-def stops_at(monkeypatch, n, stop):
+def stops_after(monkeypatch, before, stop):
+    left = list(before)
     asked = []
 
     def said(prompt=""):
         asked.append(prompt)
-        if len(asked) == n:
+        if not left:
             raise stop()
-        return ""
+        return left.pop(0)
     monkeypatch.setattr(builtins, "input", said)
     return asked
 
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
-@pytest.mark.parametrize("n", [1])
+@pytest.mark.parametrize("before", [[], [""], ["custom"]])
 def test_init_stopped_at_a_question_exits_clean_and_writes_nothing(
-        place, monkeypatch, capsys, stop, n):
-    asked = stops_at(monkeypatch, n, stop)
+        place, monkeypatch, capsys, stop, before):
+    asked = stops_after(monkeypatch, before, stop)
     code = agentweft(monkeypatch, "init")
-    assert len(asked) == n
+    assert len(asked) == len(before) + 1
     assert code != 0
     out = capsys.readouterr().out
-    said = [l for l in out.splitlines() if l.strip()
-            and not l.startswith("  ") and "[" not in l
-            and not l.startswith(("which provider", "how agentweft"))]
-    assert said == [init.CANCELLED if stop is KeyboardInterrupt
-                    else init.NO_ANSWERS]
+    assert out.rstrip().splitlines()[-1] == (
+        init.CANCELLED if stop is KeyboardInterrupt else init.NO_ANSWERS)
+    assert "Traceback" not in out
     assert not settings.operator_home().exists()
     assert list(place.iterdir()) == []
+
+
+PROVIDER_STEP = ["which provider runs the models",
+                 "  1. claude (default)",
+                 "  2. custom: a gateway, Bedrock, a local server or the"
+                 " operator's own adapter"]
+
+
+@pytest.mark.parametrize("said", ["", "1", "claude", "CLAUDE"])
+def test_the_provider_step_always_shows_and_takes_claude(place, monkeypatch,
+                                                         capsys, said):
+    asked = answers(monkeypatch, said, "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == ["[claude]: ", "[login]: "]
+    lines = capsys.readouterr().out.splitlines()
+    at = lines.index(PROVIDER_STEP[0])
+    assert lines[at:at + 3] == PROVIDER_STEP
+    assert connectors_file().read_text(encoding="utf-8").endswith(
+        "default: claude-sub\n")
+
+
+def nothing_written(place):
+    return not settings.operator_home().exists() \
+        and list(place.iterdir()) == []
+
+
+@pytest.mark.parametrize("pick", ["2", "custom"])
+def test_custom_with_no_file_says_where_to_read_and_writes_nothing(
+        place, monkeypatch, capsys, pick):
+    asked = answers(monkeypatch, pick, "")
+    assert agentweft(monkeypatch, "init") == 1
+    assert len(asked) == 2
+    out = capsys.readouterr().out
+    assert "docs/connectors.md" in out and "docs/adapters.md" in out
+    assert "Traceback" not in out
+    assert nothing_written(place)
+
+
+OWN = ("version: 1\n# the operator's gateway\nconnectors:\n  mine:\n"
+       "    adapter: stub\n    auth: {kind: none}\nselect:\n"
+       "  default: mine\n")
+
+
+def test_custom_with_a_connectors_file_copies_it_to_the_operator_folder(
+        place, monkeypatch, capsys, tmp_path):
+    from agentweft.providers import connectors
+    import yaml
+
+    own = tmp_path / "mine.yml"
+    own.write_text(OWN, encoding="utf-8")
+    answers(monkeypatch, "custom", '"' + str(own) + '"')
+    assert agentweft(monkeypatch, "init") == 0
+    assert connectors_file().read_text(encoding="utf-8") == OWN
+    assert connectors.check_file(yaml.safe_load(OWN)) == []
+    assert connectors.operator() == yaml.safe_load(OWN)
+    out = capsys.readouterr().out
+    assert "copied " + str(own) + " to " + str(connectors_file()) in out
+    assert "the connector: mine" in out
+    assert mine().is_file()
+
+
+@pytest.mark.parametrize("text", [None, "", "version: 1\nselect:\n"
+                                  "  default: nowhere\n", "version: [\n"])
+def test_custom_with_a_file_that_would_be_refused_writes_nothing(
+        place, monkeypatch, capsys, tmp_path, text):
+    own = tmp_path / "mine.yml"
+    if text is not None:
+        own.write_text(text, encoding="utf-8")
+    answers(monkeypatch, "custom", str(own))
+    assert agentweft(monkeypatch, "init") == 1
+    out = capsys.readouterr().out
+    assert str(own) in out and "docs/connectors.md" in out
+    assert "Traceback" not in out
+    assert nothing_written(place)
 
 
 def test_init_refuses_a_flag_it_does_not_take(place, monkeypatch, capsys):

@@ -71,12 +71,12 @@ def picked(said, among):
 
 def ask(question, among, words):
     """-> the one of `among` the operator picks; the first on a blank
-    line. `words` says each, one a line."""
+    line. `words` is what follows each on its line."""
     if len(among) == 1:
         return among[0]
     print(question)
     for n, (word, said) in enumerate(zip(among, words), 1):
-        print("  " + str(n) + ". " + word + ": " + said)
+        print("  " + str(n) + ". " + word + said)
     while True:
         got = input("[" + among[0] + "]: ")
         if not got.strip():
@@ -87,20 +87,54 @@ def ask(question, among, words):
         print("  one of: " + ", ".join(among) + ", or its number")
 
 
+CUSTOM = "custom"
+CUSTOM_SAID = ": a gateway, Bedrock, a local server or the operator's own adapter"
+HOW_TO = "docs/connectors.md and docs/adapters.md say how to write one"
+
+
 def connector(yes):
     """-> the Choice the operator picks: the provider, then how it
-    connects. `yes` takes the first of each."""
+    connects; or, for a custom provider, the path of a connectors file the
+    operator wrote, None for none. `yes` takes the first of each."""
     choices = offered()
     providers = list(dict.fromkeys(c.provider for c in choices))
     if yes:
         return choices[0]
-    provider = ask("which provider runs the models", providers,
-                   [", ".join(c.how for c in choices if c.provider == p)
-                    for p in providers])
+    provider = ask("which provider runs the models", providers + [CUSTOM],
+                   [" (default)"] + [""] * (len(providers) - 1)
+                   + [CUSTOM_SAID])
+    if provider == CUSTOM:
+        print("a connectors file the operator wrote is copied into the"
+              " operator's agentweft folder; " + HOW_TO)
+        got = input("its path (Enter for none): ").strip().strip('"\'')
+        return Path(got).expanduser() if got else None
     mine = [c for c in choices if c.provider == provider]
     how = ask("how agentweft reaches " + provider + "'s models",
-              [c.how for c in mine], [c.said for c in mine])
+              [c.how for c in mine], [": " + c.said for c in mine])
     return [c for c in mine if c.how == how][0]
+
+
+def own_file(path):
+    """-> (the text of the connectors file at `path`, its default connector
+    or "") when the schema takes it; raises ValueError saying why not."""
+    import yaml
+    from agentweft.providers import connectors
+
+    if path is None:
+        raise ValueError("no connectors file given, so nothing was written;"
+                         " " + HOW_TO + ", and `agentweft init` again takes"
+                         " its path")
+    try:
+        text = path.read_text(encoding="utf-8")
+        data = yaml.safe_load(text)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
+        bad = ["could not be read: " + type(e).__name__]
+    else:
+        bad = ["is empty"] if data is None else connectors.check_file(data)
+    if bad:
+        raise ValueError(str(path) + ": " + "; ".join(bad) + "; nothing was"
+                         " written. " + HOW_TO)
+    return text, str((data.get("select") or {}).get("default") or "")
 
 
 def operator_file(choice):
@@ -122,6 +156,22 @@ def operator_file(choice):
     path.write_text("version: 1\nselect:\n  default: " + choice.name + "\n",
                     encoding="utf-8")
     return "wrote " + str(path), False
+
+
+def copied(path):
+    """-> what init says on copying the operator's own connectors file at
+    `path` to their agentweft folder; raises ValueError, writing nothing,
+    when the schema would refuse it there."""
+    from agentweft.providers import connectors
+
+    text, default = own_file(path)
+    target = settings.operator_home() / connectors.FILE
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+    return ("copied " + str(path) + " to " + str(target)
+            + "\nthe connector: " + (default or connectors.DEFAULT
+                                     + ", the built-in default: the file"
+                                     " selects none"))
 
 
 def settings_file(force):
@@ -202,11 +252,16 @@ asks one thing: which provider runs the models and how agentweft reaches
 them (the connector a flow that names none runs on), and only when the
 operator's connectors file does not name one yet. that file is connectors.yml
 in the operator's agentweft folder (AGENTWEFT_HOME, else the user config
-folder). every other setting keeps its default; init writes each, commented
-out, into settings.env in the same folder and says in one line that they
-stand at their defaults, naming any that does not (`agentweft settings` says
-each and where to change it). nothing is written into this folder. then it
-checks the setup as `agentweft doctor` does and prints one next step.
+folder). the provider is claude (the default) or custom: a gateway, Bedrock,
+a local server or the operator's own adapter, given as the path of a
+connectors file the operator wrote, which is copied there when the schema
+takes it; with none, init points to docs/connectors.md and docs/adapters.md
+and writes nothing. every other setting keeps its default; init writes each,
+commented out, into settings.env in the same folder and says in one line
+that they stand at their defaults, naming any that does not (`agentweft
+settings` says each and where to change it). nothing is written into this
+folder. then it checks the setup as `agentweft doctor` does and prints one
+next step. Ctrl+C or the end of the input at a question writes nothing.
 
 --yes     take the first answer and ask nothing
 --force   write settings.env again, keeping every line set in it"""
@@ -255,9 +310,16 @@ def cmd_init():
             print()
             print(CANCELLED)
             return 130
-        said, _ = operator_file(choice)
-        said = said + "\nthe connector: " + choice.name + " (" \
-            + choice.provider + ", " + choice.how + ")"
+        if isinstance(choice, Choice):
+            said, _ = operator_file(choice)
+            said = said + "\nthe connector: " + choice.name + " (" \
+                + choice.provider + ", " + choice.how + ")"
+        else:
+            try:
+                said = copied(choice)
+            except ValueError as e:
+                print(str(e))
+                return 1
     print(said)
     print(settings_file("--force" in given)[1])
     print(summary())

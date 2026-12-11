@@ -301,8 +301,12 @@ anywhere prints this. every command reads --flows.
 
 init      asks which provider runs the models and how agentweft reaches
           them, written to connectors.yml in the operator's agentweft folder
-          when none is there; writes every other setting, commented out at
-          its default, to settings.env in the same folder; says in one line
+          when none is there; claude is the default, custom takes the path of
+          a connectors file the operator wrote (a gateway, Bedrock, a local
+          server or their own adapter) and copies it there, or points to
+          docs/connectors.md and docs/adapters.md and writes nothing; writes
+          every other setting, commented out at its default, to settings.env
+          in the same folder; says in one line
           that they stand at their defaults (agentweft settings says each),
           then checks the setup and prints one next step. --yes takes the first
           answer; --force writes settings.env again, keeping the lines set.
