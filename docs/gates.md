@@ -621,7 +621,11 @@ each gate keeps its own demand over the one reading:
   once a step has changed one (the code was written, then the test went
   back to be fixed), on a temporary checkout of the start commit holding
   the place as it started plus the run's test changes, and the pass says
-  `on the start commit, without the product code written since`. there a
+  `on the start commit, without the product code written since`; when the
+  place held uncommitted files as the run started, those are laid over the
+  checkout too and the pass names them: `on the start commit with the <n>
+  file(s) the place held uncommitted when the run started laid over it:
+  <files>; without the product code written since`. there a
   test file can fail to load (pytest exits 4 or 2, not `expect`), and the
   output is read by the red-first gate's own classifier: a file the run
   added or changed that cannot be imported for a name the change adds (not

@@ -589,6 +589,29 @@ def test_a_new_test_in_a_file_importing_a_name_the_change_adds_is_red(
                              " written since)")
 
 
+ZERO = "def total(xs):" + NL + "    return 0" + NL
+SUMS = (NL + NL + "def test_sums():" + NL + "    assert total([1, 2]) == 3"
+        + NL)
+
+
+def test_red_after_the_product_went_back_is_shown_on_the_place_as_it_started(
+        tmp_path):
+    where, _ = a_place(tmp_path)
+    (where / "a.py").write_text(ZERO, encoding="utf-8")
+    start = snapshot.take(where)
+    (where / "tests" / "test_a.py").write_text(START + SUMS, encoding="utf-8")
+    (where / "a.py").write_text(FOUND, encoding="utf-8")
+    gate = gates.build({"gate": "red-test", "red": True, "command": CMD},
+                       where=str(where), start=start)
+    r = gate.run("FAILS: assert 0 == 3" + NL + "TEST: tests/test_a.py::"
+                 "test_sums" + NL)
+    assert r.ok, r.detail
+    assert r.detail.endswith(
+        "(on the start commit with the 1 file the place held uncommitted"
+        " when the run started laid over it: a.py; without the product code"
+        " written since)"), r.detail
+
+
 def test_the_whole_file_named_is_read_the_same_way(tmp_path):
     where, start = a_place(tmp_path)
     r = red_test(where, start, "tests/test_a.py",

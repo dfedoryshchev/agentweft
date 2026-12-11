@@ -35,8 +35,10 @@ class RedTestGate(Gate):
     red is shown on the code as the run found it. while every product file
     is as the start snapshot hashed it, the test runs in the place. once one
     is not (a step wrote code, then the test went back to be fixed), the
-    test changes are laid onto a temporary checkout of the start commit and
-    it runs there, so code written since cannot turn it green.
+    files the place held uncommitted when the run started and the test
+    changes are laid onto a temporary checkout of the start commit and it
+    runs there, so code written since cannot turn it green; the pass names
+    those uncommitted files (`start_said`).
 
     without a command it is still only the marker, and the pass says so. an
     empty answer fails as one, not as a test that never failed.
@@ -213,8 +215,7 @@ class RedTestGate(Gate):
         except ValueError as e:
             return self.broke("could not set out the start to run it on: "
                               + str(e))
-        r.detail = r.detail + " (on the start commit, without the product" \
-            " code written since)"
+        r.detail = r.detail + " (" + start_said(s) + ")"
         return r
 
     def unloaded(self, output, ids, there, changes):
@@ -321,6 +322,25 @@ class RedTestGate(Gate):
             return self.ok(said + " " + label + ", exit " + str(code))
         return self.fail("exit " + str(code) + ", wanted " + str(want) + ": "
                          + (why or tail(r.stderr or r.stdout)))
+
+
+NAMED_MOST = 3
+
+
+def start_said(s):
+    """-> what a red shown off the place ran on, as the pass says it: the
+    start commit, with the files the place held uncommitted when the run
+    started (the snapshot's `loose`) laid over it when there were any."""
+    loose = sorted(s.loose)
+    if not loose:
+        return "on the start commit, without the product code written since"
+    more = len(loose) - NAMED_MOST
+    return ("on the start commit with the " + str(len(loose)) + " file"
+            + ("" if len(loose) == 1 else "s") + " the place held uncommitted"
+            " when the run started laid over it: "
+            + ", ".join(loose[:NAMED_MOST])
+            + (" and " + str(more) + " more" if more > 0 else "")
+            + "; without the product code written since")
 
 
 def truth(value):
