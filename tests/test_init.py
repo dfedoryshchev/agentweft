@@ -92,15 +92,93 @@ def test_init_asks_the_provider_then_how_it_is_reached(place, monkeypatch,
     assert "the connector: claude-api (claude, key)" in out
 
 
-def test_init_asks_nothing_once_the_connectors_file_names_one(
+AGAIN_STEP = ["  1. keep as is (default)", "  2. claude",
+              "  3. custom: a gateway, Bedrock, a local server or the"
+              " operator's own adapter"]
+
+
+def an_earlier_file(text="version: 1\n"):
+    connectors_file().parent.mkdir(parents=True, exist_ok=True)
+    connectors_file().write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize("said", ["", "1", "keep as is"])
+def test_init_again_asks_whether_to_keep_the_connectors_file_and_keeps_it(
+        place, monkeypatch, capsys, said):
+    an_earlier_file()
+    asked = answers(monkeypatch, said)
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == ["[keep as is]: "]
+    assert connectors_file().read_text(encoding="utf-8") == "version: 1\n"
+    lines = capsys.readouterr().out.splitlines()
+    at = lines.index(AGAIN_STEP[0])
+    assert lines[at:at + 3] == AGAIN_STEP
+    assert str(connectors_file()) in lines[at - 1]
+    assert str(connectors_file()) + ": already there, left as it is" in lines
+
+
+def test_init_again_with_claude_replaces_the_file_and_keeps_the_earlier(
         place, monkeypatch, capsys):
-    connectors_file().parent.mkdir(parents=True)
-    connectors_file().write_text("version: 1\n", encoding="utf-8")
+    an_earlier_file(OWN)
+    asked = answers(monkeypatch, "2", "2")
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == ["[keep as is]: ", "[login]: "]
+    assert connectors_file().read_text(encoding="utf-8").endswith(
+        "default: claude-api\n")
+    old = connectors_file().with_name("connectors.yml.old")
+    assert old.read_text(encoding="utf-8") == OWN
+    out = capsys.readouterr().out
+    assert "the connector: claude-api (claude, key)" in out
+    assert str(old) in out
+
+
+@pytest.mark.parametrize("pick", ["3", "custom", None])
+def test_init_again_with_custom_copies_the_new_file_over(
+        place, monkeypatch, capsys, tmp_path, pick):
+    an_earlier_file()
+    own = tmp_path / "mine.yml"
+    own.write_text(OWN, encoding="utf-8")
+    said = [str(own)] if pick is None else [pick, str(own)]
+    answers(monkeypatch, *said)
+    assert agentweft(monkeypatch, "init") == 0
+    assert connectors_file().read_text(encoding="utf-8") == OWN
+    assert connectors_file().with_name("connectors.yml.old").read_text(
+        encoding="utf-8") == "version: 1\n"
+    assert "the connector: mine" in capsys.readouterr().out
+
+
+def test_init_again_with_a_custom_file_refused_leaves_the_earlier_one(
+        place, monkeypatch, capsys, tmp_path):
+    an_earlier_file()
+    own = tmp_path / "mine.yml"
+    own.write_text("version: 1\nselect:\n  default: nowhere\n",
+                   encoding="utf-8")
+    answers(monkeypatch, "custom", str(own))
+    assert agentweft(monkeypatch, "init") == 1
+    assert connectors_file().read_text(encoding="utf-8") == "version: 1\n"
+    assert not connectors_file().with_name("connectors.yml.old").exists()
+
+
+def test_init_again_with_yes_keeps_the_file_and_asks_nothing(
+        place, monkeypatch, capsys):
+    an_earlier_file(OWN)
+    asked = answers(monkeypatch)
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    assert asked == []
+    assert connectors_file().read_text(encoding="utf-8") == OWN
+    assert "already there, left as it is" in capsys.readouterr().out
+
+
+def test_init_asks_nothing_when_the_environment_names_the_file(
+        place, monkeypatch, capsys, tmp_path):
+    own = tmp_path / "named.yml"
+    own.write_text("version: 1\n", encoding="utf-8")
+    os.environ["AGENTWEFT_CONNECTORS"] = str(own)
     asked = answers(monkeypatch)
     assert agentweft(monkeypatch, "init") == 0
     assert asked == []
-    assert connectors_file().read_text(encoding="utf-8") == "version: 1\n"
-    assert "already there, left as it is" in capsys.readouterr().out
+    assert own.read_text(encoding="utf-8") == "version: 1\n"
+    assert "init leaves it as it is" in capsys.readouterr().out
 
 
 def test_init_offers_each_built_in_connector_by_provider_and_auth():
@@ -137,6 +215,7 @@ def test_a_setting_off_its_default_is_named_on_the_settings_line(
     connectors_file().parent.mkdir(parents=True)
     connectors_file().write_text("version: 1\n", encoding="utf-8")
     mine().write_text("AGENTWEFT_COMMITS=squash\n", encoding="utf-8")
+    answers(monkeypatch, "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
     assert ("settings at their defaults, except AGENTWEFT_COMMITS=squash;"
@@ -400,6 +479,58 @@ def test_custom_with_a_file_that_would_be_refused_writes_nothing(
     assert str(own) in out and "docs/connectors.md" in out
     assert "Traceback" not in out
     assert nothing_written(place)
+
+
+@pytest.mark.parametrize("quote", ["", '"', "'"])
+def test_a_file_path_at_the_provider_question_is_taken_as_custom(
+        place, monkeypatch, capsys, tmp_path, quote):
+    own = tmp_path / "mine.yml"
+    own.write_text(OWN, encoding="utf-8")
+    asked = answers(monkeypatch, quote + str(own) + quote)
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == ["[claude]: "]
+    assert connectors_file().read_text(encoding="utf-8") == OWN
+    assert "the connector: mine" in capsys.readouterr().out
+
+
+def test_a_path_to_no_file_at_the_provider_question_is_asked_again(
+        place, monkeypatch, capsys, tmp_path):
+    asked = answers(monkeypatch, str(tmp_path / "none.yml"), "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == ["[claude]: ", "[claude]: ", "[login]: "]
+    out = capsys.readouterr().out
+    assert "the path of a connectors file" in out
+
+
+@pytest.mark.parametrize("text", ["version: [\n", "a: b: c\n",
+                                  "\tversion: 1\n"])
+def test_a_custom_file_that_is_not_yaml_says_so(place, monkeypatch, capsys,
+                                                tmp_path, text):
+    own = tmp_path / "mine.txt"
+    own.write_text(text, encoding="utf-8")
+    answers(monkeypatch, "custom", str(own))
+    assert agentweft(monkeypatch, "init") == 1
+    out = capsys.readouterr().out
+    assert str(own) + ": is not YAML, so not a connectors file" in out
+    assert "Error" not in out and "could not be read" not in out
+    assert nothing_written(place)
+
+
+def test_after_a_failed_setup_check_init_points_at_the_failing_line(
+        place, monkeypatch, capsys):
+    from agentweft.runner import doctor
+
+    failed = [doctor.Line(doctor.OK, "connectors", "fine"),
+              doctor.Line(doctor.FAIL, "claude-sub (cli, login)",
+                          "claude is not on PATH"),
+              doctor.Line(doctor.WARN, "claude code", "old")]
+    monkeypatch.setattr(doctor, "checked", lambda argv: (failed, {}))
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    out = capsys.readouterr().out
+    said = [l for l in out.splitlines() if l.strip()]
+    assert "agentweft minimal" not in out
+    assert said[-1].startswith("next")
+    assert "FAIL claude-sub (cli, login)" in said[-1]
 
 
 def test_init_refuses_a_flag_it_does_not_take(place, monkeypatch, capsys):

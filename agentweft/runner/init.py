@@ -2,8 +2,8 @@
 
 the first run on someone else's machine needed a claude settings file nobody
 had written down, and a run once refused a line init itself had written into
-the project. so init asks only how the models are reached (the connector),
-and only when the operator's connectors file does not say it yet. every
+the project. so init asks only how the models are reached (the connector);
+over a connectors file already there it asks first whether to keep it. every
 other setting keeps the default the runner uses anyway: init writes them,
 commented out, into the operator's settings file in their own folder
 (`settings.operator_home`), where a place's files cannot reach, and says in
@@ -69,9 +69,20 @@ def picked(said, among):
     return said if said in among else None
 
 
-def ask(question, among, words):
+def a_file(said):
+    """-> the file `said` names (quotes and ~ taken off), None when it names
+    none."""
+    said = said.strip().strip('"\'')
+    if not said:
+        return None
+    path = Path(said).expanduser()
+    return path if path.is_file() else None
+
+
+def ask(question, among, words, files=False):
     """-> the one of `among` the operator picks; the first on a blank
-    line. `words` is what follows each on its line."""
+    line. `words` is what follows each on its line. with `files`, the path
+    of an existing file typed in place of a word comes back as that path."""
     if len(among) == 1:
         return among[0]
     print(question)
@@ -84,25 +95,42 @@ def ask(question, among, words):
         found = picked(got, among)
         if found is not None:
             return found
-        print("  one of: " + ", ".join(among) + ", or its number")
+        path = a_file(got) if files else None
+        if path is not None:
+            return path
+        print("  one of: " + ", ".join(among) + ", or its number"
+              + (", or the path of a connectors file" if files else ""))
 
 
 CUSTOM = "custom"
 CUSTOM_SAID = ": a gateway, Bedrock, a local server or the operator's own adapter"
 HOW_TO = "docs/connectors.md and docs/adapters.md say how to write one"
+KEEP = "keep as is"
 
 
-def connector(yes):
+def connector(yes, there=None):
     """-> the Choice the operator picks: the provider, then how it
     connects; or, for a custom provider, the path of a connectors file the
-    operator wrote, None for none. `yes` takes the first of each."""
+    operator wrote, None for none. a path typed at the first question is a
+    custom one. `there` is the operator's connectors file when one is there
+    already: the first question then offers KEEP first, and `yes` keeps it;
+    else `yes` takes the first of each."""
     choices = offered()
     providers = list(dict.fromkeys(c.provider for c in choices))
     if yes:
-        return choices[0]
-    provider = ask("which provider runs the models", providers + [CUSTOM],
-                   [" (default)"] + [""] * (len(providers) - 1)
-                   + [CUSTOM_SAID])
+        return KEEP if there is not None else choices[0]
+    if there is None:
+        provider = ask("which provider runs the models",
+                       providers + [CUSTOM],
+                       [" (default)"] + [""] * (len(providers) - 1)
+                       + [CUSTOM_SAID], files=True)
+    else:
+        provider = ask(str(there) + " is already there; the connectors"
+                       " init leaves or writes", [KEEP] + providers
+                       + [CUSTOM], [" (default)"] + [""] * len(providers)
+                       + [CUSTOM_SAID], files=True)
+    if provider == KEEP or isinstance(provider, Path):
+        return provider
     if provider == CUSTOM:
         print("a connectors file the operator wrote is copied into the"
               " operator's agentweft folder; " + HOW_TO)
@@ -127,8 +155,10 @@ def own_file(path):
     try:
         text = path.read_text(encoding="utf-8")
         data = yaml.safe_load(text)
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
-        bad = ["could not be read: " + type(e).__name__]
+    except OSError as e:
+        bad = ["could not be read: " + (e.strerror or type(e).__name__)]
+    except (UnicodeDecodeError, yaml.YAMLError):
+        bad = ["is not YAML, so not a connectors file"]
     else:
         bad = ["is empty"] if data is None else connectors.check_file(data)
     if bad:
@@ -137,10 +167,22 @@ def own_file(path):
     return text, str((data.get("select") or {}).get("default") or "")
 
 
+def there():
+    """-> the connectors file in the operator's folder when one is there and
+    no AGENTWEFT_CONNECTORS names another, else None."""
+    from agentweft.providers import connectors
+
+    if connectors.named_path() is not None:
+        return None
+    path = settings.operator_home() / connectors.FILE
+    return path if path.exists() else None
+
+
 def operator_file(choice):
     """-> (what init says about the operator's connectors file, whether it
-    names a connector already): a file there is the operator's and is never
-    written over; with none, one naming `choice` is written."""
+    names a connector already). with `choice` None nothing is written; else
+    a file naming `choice` is written, an earlier one kept aside
+    (`aside`)."""
     from agentweft.providers import connectors
 
     named = connectors.named_path()
@@ -148,14 +190,25 @@ def operator_file(choice):
         return (connectors.ENV + " names " + str(named) + ", the connectors"
                 " file runs read; init leaves it as it is"), True
     path = settings.operator_home() / connectors.FILE
-    if path.exists():
-        return str(path) + ": already there, left as it is", True
     if choice is None:
+        if path.exists():
+            return str(path) + ": already there, left as it is", True
         return "", False
+    said = aside(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("version: 1\nselect:\n  default: " + choice.name + "\n",
                     encoding="utf-8")
-    return "wrote " + str(path), False
+    return said + "wrote " + str(path), False
+
+
+def aside(path):
+    """-> what init says on moving an earlier file at `path` to
+    `<path>.old` before writing a new one, "" when there is none."""
+    if not path.exists():
+        return ""
+    old = path.with_name(path.name + ".old")
+    path.replace(old)
+    return "the earlier " + path.name + " is kept at " + str(old) + "\n"
 
 
 def copied(path):
@@ -166,9 +219,10 @@ def copied(path):
 
     text, default = own_file(path)
     target = settings.operator_home() / connectors.FILE
+    said = aside(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
-    return ("copied " + str(path) + " to " + str(target)
+    return (said + "copied " + str(path) + " to " + str(target)
             + "\nthe connector: " + (default or connectors.DEFAULT
                                      + ", the built-in default: the file"
                                      " selects none"))
@@ -236,8 +290,13 @@ def quoted(path):
         and ":" not in path else '"' + path + '"'
 
 
-def quick_start():
-    """-> the one next-step line: a run on the fake provider, at $0."""
+def quick_start(checked=()):
+    """-> the one next-step line: the first FAIL line of the setup check
+    `checked` when there is one, else a run on the fake provider, at $0."""
+    failed = [l for l in checked if l.level == "FAIL"]
+    if failed:
+        return ["next: the line FAIL " + failed[0].what + " above first;"
+                " `agentweft doctor` checks the setup again"]
     where = found("examples", "minimal")
     if where:
         return ["next, at $0: agentweft minimal --force --flows "
@@ -249,21 +308,24 @@ def quick_start():
 HELP = """usage: agentweft init [--yes] [--force]
 
 asks one thing: which provider runs the models and how agentweft reaches
-them (the connector a flow that names none runs on), and only when the
-operator's connectors file does not name one yet. that file is connectors.yml
-in the operator's agentweft folder (AGENTWEFT_HOME, else the user config
-folder). the provider is claude (the default) or custom: a gateway, Bedrock,
-a local server or the operator's own adapter, given as the path of a
-connectors file the operator wrote, which is copied there when the schema
-takes it; with none, init points to docs/connectors.md and docs/adapters.md
-and writes nothing. every other setting keeps its default; init writes each,
+them (the connector a flow that names none runs on). that file is
+connectors.yml in the operator's agentweft folder (AGENTWEFT_HOME, else the
+user config folder). the provider is claude (the default) or custom: a
+gateway, Bedrock, a local server or the operator's own adapter, given as the
+path of a connectors file the operator wrote (typed at the first question,
+or after custom), which is copied there when the schema takes it; with none,
+init points to docs/connectors.md and docs/adapters.md and writes nothing.
+when connectors.yml is there already, the first question is keep as is (the
+default), claude or custom; a file replaced is kept beside it as
+connectors.yml.old. every other setting keeps its default; init writes each,
 commented out, into settings.env in the same folder and says in one line
 that they stand at their defaults, naming any that does not (`agentweft
 settings` says each and where to change it). nothing is written into this
 folder. then it checks the setup as `agentweft doctor` does and prints one
-next step. Ctrl+C or the end of the input at a question writes nothing.
+next step: the first FAIL line when the check has one. Ctrl+C or the end of
+the input at a question writes nothing.
 
---yes     take the first answer and ask nothing
+--yes     take the first answer and ask nothing (keep as is on a re-run)
 --force   write settings.env again, keeping every line set in it"""
 
 FLAGS = ("--yes", "--force")
@@ -299,9 +361,10 @@ def cmd_init():
         # the setup check at the end prints it as its settings line
         pass
     said, named = operator_file(None)
-    if not named:
+    earlier = there()
+    if not named or earlier is not None:
         try:
-            choice = connector(yes)
+            choice = connector(yes, earlier)
         except EOFError:
             print()
             print(NO_ANSWERS)
@@ -310,7 +373,9 @@ def cmd_init():
             print()
             print(CANCELLED)
             return 130
-        if isinstance(choice, Choice):
+        if choice == KEEP:
+            pass
+        elif isinstance(choice, Choice):
             said, _ = operator_file(choice)
             said = said + "\nthe connector: " + choice.name + " (" \
                 + choice.provider + ", " + choice.how + ")"
@@ -327,9 +392,10 @@ def cmd_init():
 
     print()
     print("the setup, as agentweft doctor checks it:")
-    for line in doctor.checked(sys.argv)[0]:
+    checked = doctor.checked(sys.argv)[0]
+    for line in checked:
         print(line.text())
     print()
-    for line in quick_start():
+    for line in quick_start(checked):
         print(line)
     return 0

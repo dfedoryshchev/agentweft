@@ -17,12 +17,12 @@ beside `run.py`, where `rollup.py` and the mcp server read them; a plain
 and the examples are read from the directory a command starts in.
 
 `init` asks one thing: which provider runs the models and how agentweft
-reaches them, the connector a flow that names none runs on. it asks only when
-the operator's connectors file does not name one yet: `connectors.yml` in the
-operator's agentweft folder (`AGENTWEFT_HOME`, a full path; else
-`$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on Windows, else
-`~/.config/agentweft`). the provider question always shows two answers;
-Enter takes the default, a number or the word picks:
+reaches them, the connector a flow that names none runs on, written to
+`connectors.yml` in the operator's agentweft folder (`AGENTWEFT_HOME`, a full
+path; else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on
+Windows, else `~/.config/agentweft`). the provider question always shows two
+answers; Enter takes the default, a number or the word picks, and the path of
+a connectors file typed there is taken as custom with that file:
 
     which provider runs the models
       1. claude (default)
@@ -33,9 +33,15 @@ operator's installed `claude` under its own login, `key` (`claude-api`) hands
 it the key in the file `AGENTWEFT_KEY_FILE` names. `custom` asks for the path
 of a connectors file the operator wrote; one the schema takes is copied to
 `connectors.yml` in that folder, and anything else (no path, a file that is
-not there, one the schema refuses) is said, writes nothing and exits 1:
-`connectors.md` and `adapters.md` say how to write one. a model per tier is
-mapped in the same connectors file (`providers.md`).
+not there, one that is not YAML, one the schema refuses) is said, writes
+nothing and exits 1: `connectors.md` and `adapters.md` say how to write one. a
+model per tier is mapped in the same connectors file (`providers.md`).
+
+run again over a `connectors.yml` already there, init asks first what to do
+with it: `1. keep as is (default)`, `2. claude`, `3. custom`. keep leaves it
+byte for byte; claude or custom writes the new one and keeps the earlier
+beside it as `connectors.yml.old`. a file `AGENTWEFT_CONNECTORS` names is
+left as it is, and init asks nothing about it.
 
 every other setting keeps its default. init writes each into `settings.env`
 in the same folder, commented out under its plain words, and says in one line
@@ -48,7 +54,8 @@ wins over both. `docs/settings.md` (or `agentweft settings`) says what each
 setting does, generated from the code. init writes nothing into the folder it
 is started in.
 
-`agentweft init --yes` takes the first answer and asks nothing, and is the one
+`agentweft init --yes` takes the first answer and asks nothing (on a re-run,
+keep as is), and is the one
 to use where nothing can answer (a script, a pipe that ends early): there init
 stops at the question left unanswered, writes nothing and says so; Ctrl+C at
 a question does the same. `agentweft
@@ -88,7 +95,8 @@ operator's: every name in it is applied. so keep the rest in `settings.env`
 or the operator's shell, or run agentweft from a folder of the operator's own
 with `--workdir`.
 
-it ends with the setup check and one next step, the $0 run of step 2.
+it ends with the setup check and one next step, the $0 run of step 2; when
+the check has a FAIL line, the next step names that line instead.
 installed with `-e` and run anywhere else, it adds `--flows` and the clone's
 folder, so the command works from there. the folder is printed with forward
 slashes and in double quotes, so the line pastes as it is into bash, cmd or
