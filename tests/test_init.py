@@ -291,6 +291,36 @@ def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
     assert not (place / ".env").exists()
 
 
+def stops_at(monkeypatch, n, stop):
+    asked = []
+
+    def said(prompt=""):
+        asked.append(prompt)
+        if len(asked) == n:
+            raise stop()
+        return ""
+    monkeypatch.setattr(builtins, "input", said)
+    return asked
+
+
+@pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
+@pytest.mark.parametrize("n", [1])
+def test_init_stopped_at_a_question_exits_clean_and_writes_nothing(
+        place, monkeypatch, capsys, stop, n):
+    asked = stops_at(monkeypatch, n, stop)
+    code = agentweft(monkeypatch, "init")
+    assert len(asked) == n
+    assert code != 0
+    out = capsys.readouterr().out
+    said = [l for l in out.splitlines() if l.strip()
+            and not l.startswith("  ") and "[" not in l
+            and not l.startswith(("which provider", "how agentweft"))]
+    assert said == [init.CANCELLED if stop is KeyboardInterrupt
+                    else init.NO_ANSWERS]
+    assert not settings.operator_home().exists()
+    assert list(place.iterdir()) == []
+
+
 def test_init_refuses_a_flag_it_does_not_take(place, monkeypatch, capsys):
     asked = answers(monkeypatch)
     assert agentweft(monkeypatch, "init", "--yse") == 1

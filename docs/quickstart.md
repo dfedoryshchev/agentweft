@@ -40,7 +40,8 @@ is started in.
 
 `agentweft init --yes` takes the first answer and asks nothing, and is the one
 to use where nothing can answer (a script, a pipe that ends early): there init
-stops at the question left unanswered, writes nothing and says so. `agentweft
+stops at the question left unanswered, writes nothing and says so; Ctrl+C at
+a question does the same. `agentweft
 init --help` prints what it asks and takes. a `settings.env` already there is
 left alone; `--force` writes it again and keeps every line set in it.
 

@@ -215,6 +215,7 @@ FLAGS = ("--yes", "--force")
 NO_ANSWERS = ("init asks its question on stdin and the input ended before"
               " the answer, so nothing was written. `agentweft init --yes`"
               " takes the first answer and asks nothing")
+CANCELLED = "init cancelled, nothing written"
 
 
 def cmd_init():
@@ -250,6 +251,10 @@ def cmd_init():
             print()
             print(NO_ANSWERS)
             return 1
+        except KeyboardInterrupt:
+            print()
+            print(CANCELLED)
+            return 130
         said, _ = operator_file(choice)
         said = said + "\nthe connector: " + choice.name + " (" \
             + choice.provider + ", " + choice.how + ")"
