@@ -158,3 +158,45 @@ def test_the_opening_hook_says_nothing_when_the_run_completed(place,
     assert notice.hello([], io.BytesIO(json.dumps(
         {"cwd": str(place)}).encode("utf-8")), out) == 0
     assert out.getvalue() == b""
+
+
+def git(place, *args):
+    import subprocess
+
+    subprocess.run(["git", "-C", str(place), "-c", "user.name=t", "-c",
+                    "user.email=t@t", "-c", "commit.gpgsign=false"]
+                   + list(args), check=True, capture_output=True)
+
+
+def test_the_start_notice_names_changes_already_in_the_folder(place):
+    git(place, "init", "-q")
+    (place / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "fix-with-test", "task": "t", "place": str(place)}})
+    assert "uncommitted" not in said
+    (place / "calc.py").write_text("x = 2\n", encoding="utf-8")
+    (place / "left.py").write_text("y = 1\n", encoding="utf-8")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "fix-with-test", "task": "t", "place": str(place)}})
+    assert "the folder already holds uncommitted changes, which the run" \
+        " starts on top of: calc.py, left.py\n" in said
+    assert said.endswith("if that is not the task, say so: the run can be"
+                         " cancelled")
+
+
+def test_the_start_notice_cuts_a_long_list_of_changes(place):
+    git(place, "init", "-q")
+    for i in range(notice.CHANGED_MOST + 2):
+        (place / ("f%d.py" % i)).write_text("x\n", encoding="utf-8")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "f", "task": "t", "place": str(place)}})
+    assert ", and 2 more\n" in said
+
+
+def test_the_start_notice_says_nothing_of_a_folder_outside_git(place):
+    (place / "a.py").write_text("x\n", encoding="utf-8")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "f", "task": "t", "place": str(place / "nosuch")}})
+    assert "uncommitted" not in said

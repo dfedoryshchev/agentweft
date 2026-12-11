@@ -1,7 +1,8 @@
 """the Claude Code plugin's two notices, wired in its hooks.json: `agentweft
 mcp starting`, the hook before a run_start call, shows the operator the task
-the session's model wrote beside their own last lines, and `agentweft mcp
-hello`, the hook as a session opens, names the run in progress in the folder.
+the session's model wrote beside their own last lines and the uncommitted
+changes already in the folder, and `agentweft mcp hello`, the hook as a
+session opens, names the run in progress in the folder.
 
 display only: neither decides on anything, and on any failure each shows
 less, or nothing, and exits 0. the start notice leaves a stamp, keyed by
@@ -176,6 +177,36 @@ def kept(got, task):
 GUARD_LOADED, GUARD_UNSEEN = "loaded", "not seen"
 
 
+CHANGED_MOST = 8
+
+
+def changed_in(place):
+    """-> the paths `git status` lists as uncommitted in `place`, [] when
+    there are none or the folder cannot be read as a git work tree."""
+    from agentweft.runner import summary
+
+    if not isinstance(place, str) or not place:
+        return []
+    try:
+        return sorted(set(p for _, p in summary._porcelain(place)))
+    except Exception:
+        return []
+
+
+def changed_line(place):
+    """-> the notice's line naming the changes already in `place`, which a
+    run started there takes as its starting point; None when there are
+    none."""
+    left = changed_in(place)
+    if not left:
+        return None
+    more = len(left) - CHANGED_MOST
+    return ("the folder already holds uncommitted changes, which the run"
+            " starts on top of: " + ", ".join(plain(p) for p in
+                                              left[:CHANGED_MOST])
+            + (", and %d more" % more if more > 0 else ""))
+
+
 def shown_task(data):
     """-> the notice's words for a run_start hook input `data`, None when
     the call carries no task to show."""
@@ -192,6 +223,9 @@ def shown_task(data):
         lines.append("the operator's last lines:")
         for said in mine:
             lines.extend("    " + plain(l) for l in said.split("\n"))
+    left = changed_line(tool_input.get("place"))
+    if left:
+        lines.append(left)
     lines.append("if that is not the task, say so: the run can be cancelled")
     said = "\n".join(lines)
     if len(said) > SHOWN_MOST:

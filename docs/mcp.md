@@ -240,7 +240,9 @@ and a server named `agentweft` both match), shows the operator the task the
 session's model wrote beside their own last three typed lines from the
 transcript (a `<task-notification>` Claude Code puts in the operator's turn,
 and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
-are left out; a CRLF is one line break), and leaves a stamp under `runs/.shown/`
+are left out; a CRLF is one line break) and the uncommitted changes `git
+status` lists in the folder, which the run starts on top of (the first
+eight paths, then how many more), and leaves a stamp under `runs/.shown/`
 keyed by the task's sha256 (a call with no task is stamped too). at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one

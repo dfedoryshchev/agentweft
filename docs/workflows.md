@@ -47,7 +47,8 @@ skill:
   always pass.
 - the start notice (`agentweft mcp starting`, before `run_start`): shows the
   operator the task the session's model wrote, beside their own last three
-  typed lines, control characters written out, cut at 4000 characters. it
+  typed lines and the uncommitted changes already in the folder, control
+  characters written out, cut at 4000 characters. it
   leaves a stamp under `runs/.shown/`, keyed by the task's sha256, with the
   session's id and transcript path. display only: it never blocks the call.
 - the opening line (`agentweft mcp hello`, on SessionStart): names the run

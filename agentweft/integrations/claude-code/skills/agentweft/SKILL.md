@@ -20,10 +20,18 @@ a command, never from your own reading of the code.
    names no lead: every question it asks goes to the operator.
 3. Size the work with `agentweft size <path> ... --workdir <place> --json`,
    naming the files the task is about. Quote its `line`; never size by eye.
-4. Say in one line which flow and why: the size line, the promise that fits the
-   task, and the budget slot in words (a small fix, a feature, a read-only
-   report), never a number. Show the operator the exact task text you will send.
-   Start only once they agree.
+4. Before you show a task, run `git -C <place> status --short` once: the
+   guard lets it through while no run holds the folder. If it lists changes,
+   say in one line that the folder already holds uncommitted changes, which a
+   cancelled or earlier run may have left, and that the run starts on top of
+   them; the start notice names them again. Say in one line which flow and
+   why: the size line, the promise that fits the task, and the budget slot in
+   words (a small fix, a feature, a read-only report), never a number. Show
+   the operator the exact task text you will send. The task may restate the
+   operator's words but settles nothing they left open: a value, a behaviour
+   or a case the operator never ruled stays open in the task for the run to
+   ask about, never filled in by you from a guess or from an earlier line that
+   was not their ruling. Start only once they agree.
 5. Start with `run_start(flow, task, place)` (or `task_file` for a long task):
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a
@@ -63,6 +71,7 @@ a command, never from your own reading of the code.
    summary line of your own. Add nothing of your own: no summary, no reading
    of how it went, no verdict, no list of what to do next other than item
    11's one line. Only an end carries the head, and `said` never repeats it.
+   The run's work is the run's: never call it yours ("my fix", "my change").
    For detail while a run works, `agentweft events <run> --since <n>` prints
    its events.
 9. While a run works or waits in a folder, the guard refuses every edit and
@@ -74,7 +83,9 @@ a command, never from your own reading of the code.
    `agentweft cancel <run>`. Read files with
    Read, Glob and Grep, never `cat` or `ls`. Leave git until the run has
    ended. To follow it use `run_wait(run)`; to stop it, `run_cancel(run)`.
-   Always name the run by the id `run_start` returned.
+   Always name the run by the id `run_start` returned. When the guard refuses
+   an edit, say so in one line, and never offer to cancel the run so that you
+   can make the edit yourself.
 10. With a shell and no MCP: `agentweft <flow> --task-file <file> --output-format
     json`, then read `status` in the result it prints and
     `agentweft status <run> --json` later. A question it waits on is the

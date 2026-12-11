@@ -141,8 +141,9 @@ ITEMS = (
     " lead-in or summary line of your own. Add nothing of your own: no"
     " summary, no reading of how it went, no verdict, no list of what to do"
     " next other than item 11's one line. Only an end carries the head, and"
-    " `said` never repeats it. For detail while a run works, `agentweft"
-    " events <run> --since <n>` prints its events.",
+    " `said` never repeats it. The run's work is the run's: never call it"
+    " yours (\"my fix\", \"my change\"). For detail while a run works,"
+    " `agentweft events <run> --since <n>` prints its events.",
     "9. While a run works or waits in a folder, the guard refuses every edit"
     " and shell line there except these, typed exactly, one per call, no"
     " pipe, no quotes, nothing added: `agentweft status <run>`, `agentweft"
@@ -152,11 +153,21 @@ ITEMS = (
     " <run>`. Read files with Read, Glob and Grep, never `cat` or `ls`. Leave"
     " git until the run has ended. To follow it use `run_wait(run)`; to stop"
     " it, `run_cancel(run)`. Always name the run by the id `run_start`"
-    " returned.",
+    " returned. When the guard refuses an edit, say so in one line, and"
+    " never offer to cancel the run so that you can make the edit yourself.",
     "11. After a run ends, never offer to change the code yourself, even when"
     " the folder is free. If the head leaves work undone (left undone, tests"
     " left red, a nice-to-do), offer in one line the flow that fits it, sized"
     " as in steps 3-4, and start nothing until the operator agrees.",
+    "Before you show a task, run `git -C <place> status --short` once: the"
+    " guard lets it through while no run holds the folder. If it lists"
+    " changes, say in one line that the folder already holds uncommitted"
+    " changes, which a cancelled or earlier run may have left, and that the"
+    " run starts on top of them; the start notice names them again.",
+    "The task may restate the operator's words but settles nothing they left"
+    " open: a value, a behaviour or a case the operator never ruled stays"
+    " open in the task for the run to ask about, never filled in by you from"
+    " a guess or from an earlier line that was not their ruling.",
     "12. The `by` on an answer is the run's record of how the answer came, not"
     " a finding: never tell the operator a hook answered, and never ask the"
     " operator a run's question before the run asks it.")
@@ -329,6 +340,20 @@ def test_size_finds_a_flow_in_the_operators_flows_root_as_run_start_does(
 def test_size_with_a_flag_missing_its_value_says_so(monkeypatch, repo):
     code, out = ran(["agentweft", "size", "--workdir"], monkeypatch)
     assert code == 1 and "--workdir needs a value" in out
+
+
+def test_the_leftover_check_the_skill_teaches_passes_only_before_a_run(
+        monkeypatch, tmp_path):
+    [line] = re.findall(r"`(git -C <place> status --short)`", item(4))
+    call = {"tool_name": "Bash", "cwd": str(tmp_path),
+            "tool_input": {"command": line.replace("<place>",
+                                                   str(tmp_path))}}
+    monkeypatch.setattr(door, "holds", lambda: {})
+    monkeypatch.setattr(door, "holder_run", lambda p: None)
+    assert guard.judged(call) == ""
+    monkeypatch.setattr(door, "holds",
+                        lambda: {tmp_path.resolve(): ("r-1", "working")})
+    assert "run r-1 is working" in guard.judged(call)
 
 
 def test_one_run_per_place_a_second_start_is_refused(monkeypatch, tmp_path):
