@@ -1178,6 +1178,9 @@ def closed_on(folder, said):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
     uncarried(folder)
+    if was in (taskstate.INPUT, taskstate.FAILED):
+        retitled(folder, record.data["outcome"] + (" at " + at if at else "")
+                 + " - " + stops.flat(why))
     on_head(folder, NO_NEXT_LEG)
     if place:
         on_head(folder, "the place: " + place + ".")
@@ -1266,6 +1269,23 @@ def uncarried(folder):
         out.append(line)
     if out != lines:
         path.write_text("\n".join(out), encoding="utf-8")
+
+
+def retitled(folder, said):
+    """give the title of the leg's handoff.md, `# <flow> <run>: <outcome>`,
+    the outcome `said` in place of the one the leg wrote: a run cancelled
+    while it waited or after it failed ends cancelled, as its record says."""
+    from . import summary
+
+    path = Path(folder) / summary.FILE
+    try:
+        lines = path.read_text(encoding="utf-8").split("\n")
+    except OSError:
+        return
+    if not lines or not lines[0].startswith("# ") or ": " not in lines[0]:
+        return
+    lines[0] = lines[0].partition(": ")[0] + ": " + said
+    path.write_text("\n".join(lines), encoding="utf-8")
 
 
 def on_head(folder, line):

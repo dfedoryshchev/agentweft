@@ -11,7 +11,7 @@ from test_door_stop import slow_flow, stop_legs  # noqa: F401
 from test_handoff import CHANGED, not_done_of, stopped_build
 
 from agentweft.orchestrate import park
-from agentweft.runner import door, stops, summary, taskstate
+from agentweft.runner import door, manifest, stops, summary, taskstate
 
 NO_LEG = "a new run"
 
@@ -90,3 +90,15 @@ def test_a_run_cancelled_while_it_waits_names_no_resume(stop_legs,
     assert carry_lines(found["head"]) == [], found["head"]
     assert carried_lines(found["head"]) == [], found["head"]
     assert NO_LEG in found["head"]
+    record = manifest.load(tmp_path / "runs" / got["run"])
+    said = stops.outcome(stops.INTERRUPT)
+    assert record.data["outcome"] == said
+    assert titled(found["head"]).startswith(
+        said + " at b.md - cancelled by "), found["head"][:200]
+    md = (tmp_path / "runs" / got["run"] / "handoff.md").read_text(
+        encoding="utf-8")
+    assert titled(md) == titled(found["head"])
+
+
+def titled(head):
+    return (head or "").split("\n")[0].partition(": ")[2]
