@@ -34,13 +34,50 @@ def test_an_end_carries_the_head_once(at):
     assert found["status"] == taskstate.COMPLETED
     lines = [l for l in found["head"].split("\n") if len(l) > 20]
     assert lines
-    text = server.shown(found)
+    out = server.called(found)
+    [block] = out["content"]
+    assert "\n" not in block["text"], block["text"]
+    assert block["text"].startswith("run " + front1205.FIX + " completed")
     for line in lines:
-        assert text.count(escaped(line)) == 1, line
-    got = server.view(found)
+        assert line not in block["text"] and escaped(line) not in \
+            block["text"], line
+    got = out["structuredContent"]
     assert got["head"] == found["head"]
     for line in lines:
         assert line not in got["said"], line
+
+
+def test_the_structured_half_holds_all_the_model_read_before(at):
+    found = door.status(front1205.FIX)
+    for status in (taskstate.COMPLETED, taskstate.FAILED, taskstate.WORKING):
+        seen = dict(found, status=status)
+        assert server.called(seen)["structuredContent"] == server.view(seen)
+    old = set(json.loads(json.dumps(server.view(found))))
+    assert old >= {"run", "status", "outcome", "head", "handoff",
+                   "questions", "said", "cost"}
+    assert set(server.called(found)["structuredContent"]) == old
+
+
+def test_a_waiting_run_shows_one_line_with_the_questions_first_line(at):
+    found = door.status(front1205.FIX)
+    q = {"id": "f-1", "from": "worker", "step": "worker.md",
+         "text": "which colour?\nred or blue, the spec says neither",
+         "options": [{"id": "answer", "label": "answer", "effect": "e"}]}
+    waiting = dict(found, status=taskstate.INPUT, questions=[q])
+    out = server.called(waiting)
+    [block] = out["content"]
+    assert block["text"] == "run " + front1205.FIX + " waits on the" \
+        " operator: which colour?", block["text"]
+    assert out["structuredContent"]["questions"] == [q]
+
+
+def test_a_working_run_shows_its_progress_line(at):
+    found = dict(door.status(front1205.FIX), status=taskstate.WORKING)
+    [block] = server.called(found)["content"]
+    assert block["text"].startswith("run " + front1205.FIX + " working")
+    assert block["text"].endswith("run_wait " + front1205.FIX
+                                  + " picks it up")
+    assert "\n" not in block["text"]
 
 
 def test_said_at_the_end_is_the_state_and_the_outcome(at):
@@ -69,12 +106,13 @@ def cancelled_run(monkeypatch):
     return found
 
 
-def test_run_cancel_prints_the_head_once(monkeypatch):
+def test_run_cancel_shows_one_line_and_carries_the_head_as_data(monkeypatch):
     cancelled_run(monkeypatch)
     out = server.run_cancel({"run": "f-1"}, {}, False)
-    text = out["content"][0]["text"]
-    for line in HEAD.split("\n"):
-        assert text.count(escaped(line)) == 1, (line, text)
+    [block] = out["content"]
+    assert block["text"] == "run f-1 cancelled (interrupted): cancelled by" \
+        " relayed:x", block["text"]
+    assert out["isError"] is False
     data = out["structuredContent"]
     assert data["head"] == HEAD
     assert data["said"].startswith("run f-1 cancelled")
@@ -103,4 +141,5 @@ def test_a_call_while_the_run_works_or_waits_carries_no_head(at, status):
     found = dict(door.status(front1205.FIX), status=status, questions=[])
     got = server.view(found)
     assert got["head"] is None
-    assert found["head"].split("\n")[0] not in server.shown(found)
+    assert found["head"].split("\n")[0] not in json.dumps(
+        server.called(found))

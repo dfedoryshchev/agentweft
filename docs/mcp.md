@@ -74,6 +74,20 @@ run another one started, and a run goes on with its server gone.
   comes back as it ended. only a run whose processes still run after its
   tree was ended from outside is an error, naming the pids it still sees.
 
+a result about a run comes in two parts. `structuredContent` is the whole
+result object: its state, `said`, the open questions, the head once the run
+has ended, the handoff's path, `progress` and the rest named above. it is
+what the session's model reads: where a result carries `structuredContent`,
+Claude Code hands the model that object and not the text. `content` is one
+text block for the operator, one line of where the run is: `progress` while
+it works, `run <id> waits on the operator: <the question's first line>`
+while it waits, or the end's state and outcome (`run <id> completed:
+<outcome>`), so the head and the question show once, in the session's own
+block, and not again in the tool's result. a policed run's line is marked as
+data, as every field of words in the object is. a call that could not be
+made at all (no such run, a bad argument) carries its reason as the text
+alone, with `isError`.
+
 no tool takes a model, a connector, a tier or a budget: those are the
 operator's settings.
 

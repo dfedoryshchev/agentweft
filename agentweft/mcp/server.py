@@ -307,11 +307,28 @@ def data_marked(value, source):
 
 
 def shown(found):
-    """-> the text a client shows for a run, marked as data where a model's
-    words are in it."""
-    text = json.dumps(view(found), ensure_ascii=False, indent=1)
+    """-> the one line a client shows the operator for a run: the progress
+    line while it works, the open question's first line while it waits, the
+    end's state and outcome once it ended, with what refused a leg refused
+    before it began; marked as data where a model's
+    words are in it. the model reads the structured half, which a client
+    hands it in place of the text."""
+    from agentweft.runner import said as said_
+
+    run = str(found.get("run"))
+    status = found.get("status")
+    if status == taskstate.WORKING:
+        text = moved(found)
+    elif status == taskstate.INPUT and found.get("questions"):
+        text = "run " + run + " waits on the operator: " + question.shown(
+            found["questions"][0]).split("\n")[0]
+    else:
+        end = str(found.get("outcome") or found.get("head") or "")
+        if isinstance(found.get("refused"), str):
+            end = end.split("\n")[0] + " " + found["refused"].split("\n")[0]
+        text = said_.ended_line(run, status, found.get("reason"), end)
     if policed(found):
-        return police.untrusted(text, "run " + str(found.get("run")))
+        return police.untrusted(text, "run " + run)
     return text
 
 
@@ -699,9 +716,7 @@ def run_answer(args, params, legacy):
     if landed(got["leg"]) is False:
         found = door.status(got["run"])
         if found is not None and found.get("refused"):
-            out = called(found, error=True)
-            out["content"] = [{"type": "text", "text": found["head"]}]
-            return out
+            return called(found, error=True)
         return said("the answer did not carry " + got["run"] + " on: leg "
                     + got["leg"] + " ended before it wrote anything. "
                     + (door.printed(got["leg"]) or "it printed nothing"))

@@ -1286,7 +1286,10 @@ def test_a_policed_run_reaches_a_client_marked_in_every_field(
         police.UNTRUSTED)
     done = server.called(a_found("completed"))
     every_addressed_line_is_marked(done["structuredContent"])
-    every_addressed_line_is_marked([c["text"] for c in done["content"]])
+    [line] = [c["text"] for c in done["content"]]
+    assert line.startswith(police.UNTRUSTED), line
+    every_addressed_line_is_marked(server.called(a_found(
+        "completed", outcome=ADDRESSED))["content"][0]["text"])
     asked = server.task_of(a_found("input_required"))
     every_addressed_line_is_marked(asked["inputRequests"])
     failed = server.task_of(a_found("failed", reason="gate"))
@@ -1448,7 +1451,7 @@ def test_a_run_without_the_check_reaches_a_client_as_it_is(tmp_path,
                                                           monkeypatch):
     said = a_run_seen_by_a_client(tmp_path, monkeypatch, False)
     assert not said.startswith(police.UNTRUSTED)
-    assert json.loads(said)["head"] == ADDRESSED
+    assert said == "run r-1 completed: " + ADDRESSED
     done = server.called(a_found("completed"))
     assert done["structuredContent"]["head"] == ADDRESSED
     asked = server.task_of(a_found("input_required"))
