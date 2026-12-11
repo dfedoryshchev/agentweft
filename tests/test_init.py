@@ -363,6 +363,25 @@ def test_the_usage_s_init_part_names_the_custom_provider(capsys):
     assert "custom" in part
 
 
+PLUGIN = "agentweft/integrations/claude-code"
+
+
+def test_the_usage_opens_with_one_start_here_line_naming_the_plugin(capsys):
+    cli.cmd_help()
+    out = capsys.readouterr().out
+    lines = out.splitlines()
+    assert lines[0] == "usage:"
+    assert lines[1].startswith("  start here: agentweft init, then agentweft"
+                               " doctor, then ")
+    end = next(n for n, l in enumerate(lines[2:], 2)
+               if l.startswith("  agentweft "))
+    start = " ".join(l.strip() for l in lines[1:end])
+    assert "claude --plugin-dir <clone>/" + PLUGIN in start
+    assert "Claude Code plugin" in start
+    assert out.count("Claude Code plugin") == 1
+    assert (REPO / PLUGIN / ".claude-plugin" / "plugin.json").is_file()
+
+
 def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
         place, monkeypatch, capsys):
     left = ["cli"]

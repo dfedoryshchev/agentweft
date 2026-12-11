@@ -16,6 +16,8 @@ RUNNER = Path(cli.__file__).resolve().parent
 # its value never starts with a dash: `--resume --help` resumes the newest
 # run of the flow and asks for help, as on master
 OPTIONAL = ("--resume",)
+# claude's own flag, named on the usage's start line
+NOT_OURS = ("--plugin-dir",)
 
 
 def read_with_a_value():
@@ -29,7 +31,7 @@ def read_with_a_value():
     with redirect_stdout(usage):
         cli.cmd_help()
     out |= set(re.findall(r'(--[a-z][a-z-]*) ["<]', usage.getvalue()))
-    return out - set(OPTIONAL)
+    return out - set(OPTIONAL) - set(NOT_OURS)
 
 
 def test_every_flag_read_with_a_value_is_valued():

@@ -231,6 +231,10 @@ def show_resolved(spec):
 
 def cmd_help():
     print("""usage:
+  start here: agentweft init, then agentweft doctor, then a flow from a
+    terminal, or a session in Claude Code with the Claude Code plugin:
+    claude --plugin-dir <clone>/agentweft/integrations/claude-code
+    (<clone> is the folder this was installed from)
   agentweft init [--yes] [--force]   the connector a first run needs
   agentweft <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
                    [--flows <dir>]
@@ -284,8 +288,8 @@ def cmd_help():
                                   words alone
   agentweft cancel|resume <run>   close it, or start its next leg
   agentweft report <run> --json   handoff.json
-  agentweft mcp                   the MCP server on stdio, as the Claude
-                                  Code plugin's .mcp.json starts it; `mcp
+  agentweft mcp                   the MCP server on stdio, as the
+                                  plugin's .mcp.json starts it; `mcp
                                   guard`, `ready`, `hello` and `starting`
                                   are used by the plugin
   agentweft bench <set> [--k <n>] [--live]   score a flow on tasks
