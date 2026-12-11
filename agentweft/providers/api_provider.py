@@ -43,6 +43,7 @@ class ApiProvider(Provider):
     env_effort = False
     adapter = "anthropic-messages"
     transport_kind = "http"
+    needs_model = True
     # it has no login, so no host a login may go to
     first_party = ()
     home = FIRST_PARTY_URL
@@ -258,6 +259,15 @@ class ApiProvider(Provider):
         if self.auth == connectors.INHERIT and not os.environ.get("API_KEY"):
             return False, "no API_KEY set"
         if not self._model():
+            mapped = [t for t in connectors.schema.TIERS
+                      if t in (self.models or {})]
+            if mapped:
+                return False, ("no model: " + str(self.connector) + " maps "
+                               + ", ".join(mapped) + " and no standard,"
+                               " which a step that asks no tier takes: map"
+                               " standard under models: in the operator's"
+                               " connectors file (" + connectors.file_named()
+                               + "), or name a tier on the step")
             return False, ("no model: map one per tier under models: in the"
                            " operator's connectors file ("
                            + connectors.file_named()

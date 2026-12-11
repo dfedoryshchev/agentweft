@@ -281,7 +281,11 @@ and `claude-api` map all four from the shipped tier table
 (`agentweft/providers/tiers.yaml`, full model ids); `models` set on a
 built-in's name overrides that table tier by tier, and the tiers it leaves out
 still come from the table. a step that asks no tier is handed no map and runs
-on the cli's own default. on a built-in's name the operator's file may set only
+on the cli's own default. on an `anthropic-messages` connector, which has no
+model of its own, such a step takes the `standard` rung instead; a call there
+left with no model (no `standard` mapped, or nothing for the retro's default)
+is refused before any call, naming the step and the rung to map. on a
+built-in's name the operator's file may set only
 `models`, `binary` and `takeover`.
 
 `models` is a LADDER, cheapest first, of as many rungs as you like; the

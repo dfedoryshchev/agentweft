@@ -225,15 +225,16 @@ def routes_of(name):
     routes, bad = selection.routes(spec)
     if not routes:
         return [Line(FAIL, name, "; ".join(bad))]
-    out = []
-    for r in routes.values():
+    out, refused = [], {}
+    for sid, r in routes.items():
         try:
             p = routing.construct(r)
         except ValueError as e:
-            out.append(Line(FAIL, name, str(e)))
+            refused.setdefault(str(e), []).append(sid)
             continue
         out.append((p, r.tier or ""))
-    return out
+    return [Line(FAIL, name, ", ".join(sids) + ": " + text)
+            for text, sids in refused.items()] + out
 
 
 def tier_texts(p):

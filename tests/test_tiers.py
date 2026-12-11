@@ -244,8 +244,10 @@ def test_a_tier_nothing_answers_for_fails_the_check_on_its_own_line(tmp_path, ca
     tiered = [l for l in lines if l.startswith("  FAIL tiered  ")]
     assert len(tiered) == 2
     for line, tier in zip(tiered, ("standard", "strong")):
-        assert line.startswith("  FAIL tiered  tier " + tier + " is mapped by"
-                               " a connector, and this step runs on none")
+        steps, said = line[len("  FAIL tiered  "):].split(": ", 1)
+        assert steps.endswith(".md")
+        assert said.startswith("tier " + tier + " is mapped by a connector,"
+                               " and this step runs on none")
 
 
 def test_a_pinned_provider_still_replaces_the_tiered_one(tmp_path):

@@ -16,6 +16,10 @@ default`, AGENTWEFT_PROVIDER in the operator's environment, then the built-in
 block, or AGENTWEFT_PROVIDER, naming a provider and no connector. a call the
 runner makes itself, and one made through `build`, takes no rule by role or
 tier.
+
+on an adapter with no model of its own (`needs_model`), a call that asks no
+tier takes the connector's `standard` rung; a call of a run left with no
+model there is refused, so it fails at $0 and not at its first request.
 """
 import os
 import types
@@ -32,6 +36,10 @@ TIER_UNSERVED = "tier-unserved"
 TIER_UNMAPPED = "tier-unmapped"
 EFFORT_NOT_TAKEN = "effort-not-taken"
 ENV_NAMES_MODEL = "env-names-model"
+MODEL_UNSERVED = "model-unserved"
+UNTIERED = "standard"
+UNTIERED_FROM = ("connector, the step asks no tier: " + UNTIERED + " is"
+                 " taken, since the adapter has no model of its own")
 
 FIELDS = ("flow", "step", "role", "own_call", "step_provider",
           "flow_provider", "said", "said_from", "effort", "effort_from",
@@ -331,6 +339,12 @@ def served(r, ask, world, inline, tier, pinned):
         r.model_from = "block"
     if (inline or {}).get("effort") and not ask.effort:
         r.effort, r.effort_from = inline["effort"], "block"
+    needs = getattr(adapter, "needs_model", False)
+    if needs and not pinned and not tier and not opts.get("model") \
+            and not ask.default \
+            and (connectors.by_tier(block.get("models")) or {}).get(UNTIERED):
+        tier = UNTIERED
+        r.tier, r.tier_from = tier, UNTIERED_FROM
     if pinned:
         opts["model"], r.model_from = pinned, \
             (ask.said_from or "run") + " (pinned id)"
@@ -366,6 +380,25 @@ def served(r, ask, world, inline, tier, pinned):
                 r.refuse(EFFORT_NOT_TAKEN, why)
     r.model = opts.get("model") or None
     r.block = opts
+    if needs and r.model is None and not r.refused and ask.step is not None:
+        r.refuse(MODEL_UNSERVED, unserved(r, ask, world))
+
+
+def unserved(r, ask, world):
+    """-> why a call on an adapter with no model of its own is handed none:
+    the rung it would take is not mapped."""
+    where = (" under models: in the operator's connectors file ("
+             + world.file + ")")
+    own = ", and its adapter " + str(r.adapter) + " has no model of its own"
+    if not ask.default:
+        return (r.connector + " maps no " + UNTIERED + " model, which a step"
+                " that asks no tier takes" + own + ": map " + UNTIERED
+                + where + ", or name a tier on the step")
+    want = ask.default["tier"]
+    return (r.connector + " maps no model for this call (" + str(r.tier_from)
+            + ")" + own + ": map " + want + " or " + FALL_FLOOR + where
+            + ", or serve the " + str(r.role) + " from another connector"
+            " (select: roles:)")
 
 
 def inherit(r, ask, world, inline, tier, pinned):
