@@ -87,7 +87,7 @@ def test_doctor_says_each_tier_of_a_connector_once_on_its_own_line(
     agentweft(monkeypatch, "doctor", "--json")
     got = json.loads(capsys.readouterr().out)["checks"]
     sub = [c for c in got if c["what"].startswith("claude-sub (")]
-    assert len(sub) >= 2, sub
+    assert len(sub) == 1, sub
     assert all(c["detail"].startswith("claude 2.1.337, logged in") for c in sub)
     assert not any(" claude-" in c["detail"] for c in sub)
     named = prices.load().named
@@ -97,6 +97,78 @@ def test_doctor_says_each_tier_of_a_connector_once_on_its_own_line(
         assert lines[0]["detail"].startswith("claude-")
         assert named not in lines[0]["detail"]
     assert sum(c["detail"].count(named) for c in got) == 1
+
+
+TIERS = ("light", "standard", "strong", "frontier")
+
+
+def test_no_tier_of_a_connector_is_said_twice(bare, monkeypatch, capsys):
+    tiered_check(monkeypatch)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    for c in got:
+        assert not (c["what"].split()[-1] in TIERS
+                    and " tier " not in c["what"]), c
+    for tier in TIERS:
+        said = [c for c in got if c["what"].startswith("claude-sub")
+                and c["what"].split()[-1] == tier]
+        assert len(said) == 1, (tier, said)
+
+
+def test_a_custom_connector_s_tier_is_one_line_with_its_state(
+        bare, monkeypatch, capsys):
+    a_local_connector(bare, monkeypatch, "http://127.0.0.1:8080")
+    monkeypatch.setattr(doctor.socket, "create_connection",
+                        lambda address, timeout=None: FakeSocket())
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    for tier in ("standard", "strong"):
+        said = [c for c in got if c["what"].startswith("near")
+                and c["what"].split()[-1] == tier]
+        assert len(said) == 1, (tier, said)
+        assert said[0]["what"] == "near tier " + tier
+    assert len([c for c in got if c["what"].startswith("near (")]) == 1
+
+
+def a_retro_nothing_serves(bare, monkeypatch):
+    path = bare.parent / "op" / "connectors.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("version: 1\nconnectors:\n  near:\n"
+                    "    adapter: anthropic-messages\n"
+                    "    endpoint: {kind: local, base_url:"
+                    " \"http://127.0.0.1:8080\"}\n"
+                    "    auth: {kind: none}\n"
+                    "select:\n  default: near\n",
+                    encoding="utf-8")
+    os.environ["AGENTWEFT_CONNECTORS"] = str(path)
+    monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+    monkeypatch.setattr(doctor.socket, "create_connection",
+                        lambda address, timeout=None: FakeSocket())
+    tiered_check(monkeypatch)
+
+
+def test_the_same_refusal_in_many_flows_is_said_once_naming_them(
+        bare, monkeypatch, capsys):
+    a_retro_nothing_serves(bare, monkeypatch)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    same = [c for c in got if c["level"] == "FAIL"
+            and "maps no model for this call" in c["detail"]]
+    assert len(same) == 1, same
+    named = same[0]["what"] + " " + same[0]["detail"]
+    for flow in ("fix-with-test", "build-feature", "code-review"):
+        assert flow in named, named
+
+
+def test_with_a_fail_the_closing_line_points_at_the_first_fail(
+        bare, monkeypatch, capsys):
+    a_retro_nothing_serves(bare, monkeypatch)
+    assert agentweft(monkeypatch, "doctor") == 1
+    out = capsys.readouterr().out
+    said = [l for l in out.splitlines() if l.strip()]
+    first = next(l for l in said if l.startswith("FAIL "))
+    assert said[-1].startswith("next: the line " + first.rstrip()), said[-1]
+    assert "agentweft show" not in said[-1]
 
 
 def test_doctor_ends_by_pointing_at_show_resolved(bare, monkeypatch, capsys):

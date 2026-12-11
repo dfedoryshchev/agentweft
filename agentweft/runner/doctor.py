@@ -11,9 +11,11 @@ no person, and which python the gates start (`gates/interpreter.py`) and
 whether it can start pytest: read from the environment doctor runs in,
 which a run a session starts may not share (the run records its own). a
 connector's tiers get a line each, the price table named once; a gateway or
-local `base_url` gets a bare TCP connect, nothing sent on it. each line is
-short, and the text ends pointing at `show <flow> --resolved`; `--json`
-prints the same checks for a program.
+local `base_url` gets a bare TCP connect, nothing sent on it. a tier is said
+once per connector, and a route refused for one cause in several flows once,
+naming them. each line is short, and the text ends pointing at the first
+FAIL line, else at `show <flow> --resolved`; `--json` prints the same checks
+for a program.
 """
 import json
 import os
@@ -214,9 +216,20 @@ def connectors_line():
     return Line(OK, "connectors", str(path))
 
 
+class Refused(object):
+    """a route of a flow that cannot be built: why, and the steps it
+    stops."""
+
+    __slots__ = ("text", "sids")
+
+    def __init__(self, text, sids):
+        self.text, self.sids = text, sids
+
+
 def routes_of(name):
-    """-> the Lines of every distinct provider a run of flow `name` would
-    ask, from the folder prompts.FLOW_ROOT names."""
+    """-> what a run of flow `name` would ask, from the folder
+    prompts.FLOW_ROOT names: a FAIL Line when the flow does not load, a
+    Refused per cause, then (provider, tier) for each step it can build."""
     from agentweft.providers import route as routing
 
     from . import selection
@@ -237,8 +250,7 @@ def routes_of(name):
             refused.setdefault(str(e), []).append(sid)
             continue
         out.append((p, r.tier or ""))
-    return [Line(FAIL, name, ", ".join(sids) + ": " + text)
-            for text, sids in refused.items()] + out
+    return [Refused(text, sids) for text, sids in refused.items()] + out
 
 
 def tier_texts(p):
@@ -307,17 +319,57 @@ def reach(p):
                 " (nothing sent: no model call, no credential)")
 
 
+def refused_lines(out, refusals, name, got):
+    """files the Refused `got` of flow `name`: one FAIL Line per cause
+    across the flows, at the place it was first met, its steps and the flows
+    it stops gathered on it (`said_refused` words it)."""
+    held = refusals.get(got.text)
+    if held is None:
+        line = Line(FAIL, name, "")
+        refusals[got.text] = (line, list(got.sids), [name])
+        out.append(line)
+        return
+    held[1].extend(s for s in got.sids if s not in held[1])
+    if name not in held[2]:
+        held[2].append(name)
+
+
+def said_refused(refusals):
+    for text, (line, sids, flows) in refusals.items():
+        line.what = flows[0] if len(flows) == 1 else (str(len(flows))
+                                                      + " flows")
+        line.detail = ", ".join(sids) + ": " + text + (
+            "" if len(flows) == 1 else "; it stops " + ", ".join(flows))
+
+
+def tier_failed(out, p, tier, detail):
+    """a provider of a connector already said, for `tier`, whose own check
+    fails: the tier's line says it, one line per tier."""
+    what = p.connector + " tier " + (tier or "untiered")
+    line = next((l for l in out if l.what == what), None)
+    if line is None:
+        out.append(Line(FAIL, what, detail))
+        return
+    line.level = FAIL
+    line.detail = line.detail + "; " + detail
+
+
 def provider_lines(names):
-    """-> one Line per distinct provider the flows `names` would ask, then
-    one per tier its connector maps, said for the first such provider only,
-    and the price table named once; a gateway or local endpoint's reach
-    once per host and port."""
+    """-> one Line per distinct provider the flows `names` would ask (a
+    connector once, whatever tier its steps ask), then one per tier its
+    connector maps, and the price table named once; a gateway or local
+    endpoint's reach once per host and port. a route refused for the same
+    cause in several flows is one line naming them."""
     seen, told, reached, out = set(), {}, set(), []
     named, source = prices_named(), []
+    refusals = {}
     for name in names:
         for got in routes_of(name):
             if isinstance(got, Line):
                 out.append(got)
+                continue
+            if isinstance(got, Refused):
+                refused_lines(out, refusals, name, got)
                 continue
             p, tier = got
             key = (p.name, str(p.connector), str(p.auth), str(p.key_file),
@@ -325,6 +377,11 @@ def provider_lines(names):
             if key in seen:
                 continue
             seen.add(key)
+            if p.connector and key[:4] in told:
+                ok, detail = p.check()
+                if not ok:
+                    tier_failed(out, p, tier, detail)
+                continue
             ok, detail = p.check()
             for text in tier_texts(p):
                 detail = detail.replace(", " + text, "", 1)
@@ -339,13 +396,14 @@ def provider_lines(names):
                 source.append(named)
                 detail = detail + ", prices from " + named
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
-                    if p.connector else p.name) + (" " + tier if tier else "")
+                    if p.connector else p.name + (" " + tier if tier else ""))
             out.append(Line(OK if ok else FAIL, what, detail))
             out.extend(rows)
             line = reach(p)
             if line is not None and line.detail not in reached:
                 reached.add(line.detail)
                 out.append(line)
+    said_refused(refusals)
     return out
 
 
@@ -533,9 +591,19 @@ def cmd_doctor():
         for line in lines:
             print(line.text())
         print()
-        print(NEXT)
+        print(closing(lines))
     return 1 if failed else 0
 
 
 NEXT = ("next: agentweft show <flow> --resolved says each step's connector"
         " and model")
+
+
+def closing(lines):
+    """-> the one next-step line: the first FAIL line when there is one,
+    else NEXT."""
+    failed = [l for l in lines if l.level == FAIL]
+    if failed:
+        return ("next: the line FAIL " + failed[0].what + " above first;"
+                " `agentweft doctor` checks the setup again")
+    return NEXT

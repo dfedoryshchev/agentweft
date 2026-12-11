@@ -538,10 +538,10 @@ def quoted(path):
 def quick_start(checked=()):
     """-> the one next-step line: the first FAIL line of the setup check
     `checked` when there is one, else a run on the fake provider, at $0."""
-    failed = [l for l in checked if l.level == "FAIL"]
-    if failed:
-        return ["next: the line FAIL " + failed[0].what + " above first;"
-                " `agentweft doctor` checks the setup again"]
+    from . import doctor
+
+    if any(l.level == doctor.FAIL for l in checked):
+        return [doctor.closing(checked)]
     where = found("examples", "minimal")
     if where:
         return ["next, at $0: agentweft minimal --force --flows "
