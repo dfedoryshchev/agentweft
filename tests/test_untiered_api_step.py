@@ -127,6 +127,9 @@ def test_a_retro_on_a_connector_that_maps_no_tier_is_still_refused(operator):
     retro = [b for b in bad if b.startswith("retro")]
     assert len(retro) == 1, bad
     assert "has no model of its own" in retro[0]
+    assert "select: roles" not in retro[0]
+    assert "map frontier or strong" in retro[0]
+    assert "the strongest tier it maps" in retro[0]
 
 
 def test_a_cli_connector_keeps_its_own_default_for_an_untiered_step(

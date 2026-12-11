@@ -396,8 +396,9 @@ def unserved(r, ask, world):
     want = ask.default["tier"]
     return (r.connector + " maps no model for this call (" + str(r.tier_from)
             + ")" + own + ": map " + want + " or " + FALL_FLOOR + where
-            + ", or serve the " + str(r.role) + " from another connector"
-            " (select: roles:)")
+            + "; with a lower tier mapped instead, the " + str(r.role)
+            + " runs on the strongest tier it maps, said on the run's table,"
+            " by agentweft doctor and on the run's head")
 
 
 def inherit(r, ask, world, inline, tier, pinned):

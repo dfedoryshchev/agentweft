@@ -320,9 +320,11 @@ name. a run reads one default ask, the retro's: `frontier` in every shipped
 flow, a stated default its evidence says nothing has measured yet. it is the
 retro's ask when the run's `--tier-for retro=<tier>` or `--model-for` names
 none; on a connector whose ladder marks no `frontier` it takes the strongest
-mark the ladder has when that is `strong`, and the run's table says so (`fell
-from frontier: <name> maps no frontier`); on a ladder with no `strong` or
-`frontier` mark it takes the provider's own model, said the same way;
+mark the ladder has, whatever tier that is, and says so on the run's table
+(`fell from frontier: <name> maps no frontier, so the strongest it maps`), as
+a warning in `agentweft doctor` and in one line of the run's head; on a
+ladder with no mark at all it takes the provider's own model, said the same
+way, and on an adapter with no model of its own that refuses the run;
 on no connector, or in a flow the table does not name, it asks nothing. a
 `frontier` the run asks for is never moved: an unmapped one is refused. the
 other default asks record what the provider picked and are not read.
