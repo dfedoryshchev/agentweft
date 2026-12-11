@@ -601,7 +601,15 @@ def parked(found, params, legacy):
                 "inputRequests": {q["id"]: asked(q, found)},
                 "requestState": json.dumps({"run": found["run"],
                                             "question": q["id"]})}
-    return called(found, error=found["status"] == taskstate.FAILED)
+    return called(found, error=unstarted(found))
+
+
+def unstarted(found):
+    """whether `found` is a leg refused before it began (a start or an
+    answer the call could not make), the one failed run a tool call says
+    as an error: a run that ran and failed is its ordinary result."""
+    return bool(found.get("refused")) or \
+        found.get("reason") == taskstate.COULD_NOT_START
 
 
 def answered(found, responses, by):
@@ -664,7 +672,7 @@ def run_wait(args, params, legacy):
     found = waited(run, time.monotonic() + WAIT_TOOL_S)
     if found is None:
         return no_run(run)
-    return called(found, error=found["status"] == taskstate.FAILED)
+    return called(found, error=unstarted(found))
 
 
 def held_here(found):

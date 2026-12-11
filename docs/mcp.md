@@ -37,7 +37,10 @@ run another one started, and a run goes on with its server gone.
   to it). it carries its state, the open question objects and the
   handoff's path, never the handoff's text, and the head only once the run
   has ended (completed, failed, cancelled), never while it works or waits.
-  every result that carries a question or an end carries `said`: the run's
+  a run that ended failed is an ordinary result with status `failed`, as
+  from `run_start`, `run_answer` and `run_cancel`; a tool error is kept for
+  a call that could not be made: no such run, a bad argument, a leg
+  refused before it began. every result that carries a question or an end carries `said`: the run's
   own words for it, read from the event that recorded it (who asks, at
   which step, the question as the run wrote it, every line with its cites
   in it, or that it cites none, then each answer, one per line, with what
