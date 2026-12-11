@@ -214,19 +214,21 @@ def tools():
                          "required": ["run"], "properties": {"run": run}}},
         {"name": "run_answer",
          "description": "relay the operator's answer to the run's open"
-         " question, as they gave it: an option id and their words. it is"
+         " question, as they gave it: the option id they picked and their"
+         " words, or their words alone when they picked none. it is"
          " recorded as relayed by this client. never answer for them.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
-             "required": ["run", "question", "option"],
+             "required": ["run", "question"],
              "properties": {
                  "run": run,
                  "question": {"type": "string", "description": "the open"
                               " question's id"},
-                 "option": {"type": "string", "description": "one of the"
-                            " question's option ids"},
+                 "option": {"type": "string", "description": "the question's"
+                            " option id the operator picked; left out when"
+                            " they typed words alone"},
                  "text": {"type": "string", "description": "the operator's"
-                          " words, where the option needs them"}}}},
+                          " words, as they typed them"}}}},
         {"name": "run_cancel",
          "description": "cancel the run: its leg is stopped and the run"
          " closed",
@@ -383,8 +385,9 @@ def asking(q, source=None):
     may show no more than that line; then the rest of its words as the run
     wrote them (`question.shown`, its cites in them), or that it cites none,
     and what each answer does, one line each; one choice (titled options,
-    the recommended one first) and one text, or the text alone when the one
-    answer is words. it says that a decline leaves the run parked and
+    the recommended one first) and one text always beside it, the choice
+    needed only where words alone answer nothing (`question.picked`), or
+    the text alone when the one answer is words. it says that a decline leaves the run parked and
     how to answer later, and, in a flow with no lead, why there is no "you
     decide". `source` names a policed run: the words are then marked as
     data."""
@@ -418,12 +421,13 @@ def asking(q, source=None):
         " from /tasks, or with agentweft answer " + str(q.get("id")) \
         + " --option " + (ids[0] if len(ids) == 1 else "<one of: "
                           + ", ".join(ids) + ">") + " --text \"...\""
-    text = {"type": "string", "title": "words"}
     if question.words_only(q):
         schema = {"type": "object", "required": ["text"],
-                  "properties": {"text": text}}
+                  "properties": {"text": {"type": "string",
+                                          "title": "words"}}}
     else:
-        schema = {"type": "object", "required": ["option"],
+        text = form["properties"]["text"]
+        schema = {"type": "object", "required": form["required"],
                   "properties": {"option": {"type": "string",
                                             "title": "answer",
                                             "oneOf": titled},

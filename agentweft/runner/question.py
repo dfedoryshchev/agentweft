@@ -313,12 +313,42 @@ def compose(q, option, text=""):
                      " --answer")
 
 
+def picked(q, option, text=""):
+    """-> (option, text) for an answer given as one input: typed words with
+    no option picked are the option their opening names (`override:`,
+    `request:`, "you decide") where `q` offers it, else the run's
+    free-words answer; a picked option's words that open with its own
+    opener lose it, so it is composed once. raises ValueError for words
+    alone on a question that takes no words, and for nothing given."""
+    text = (text or "").strip()
+    ids = ids_of(q)
+    if option is None:
+        if not text:
+            raise ValueError("nothing was given: pick an answer or type one")
+        kind = ruling.kind_of(text)
+        if kind in ids:
+            option = kind
+        elif YOU_DECIDE in ids and ruling.handed_back(text):
+            return YOU_DECIDE, ruling.HANDS_BACK_WORDS.sub(
+                "", text, 1).lstrip(" :,.-")
+        elif ANSWER in ids:
+            return ANSWER, text
+        else:
+            raise ValueError("words alone do not answer " + q["id"]
+                             + ": pick one of " + ", ".join(ids))
+    if option in (OVERRIDE, REQUEST) and ruling.kind_of(text) == option:
+        text = text.split(":", 1)[1].strip()
+    return option, text
+
+
 def resume_args(q, option, text="", cap=None):
-    """-> what goes after `--resume <run>` to answer `q` with `option`:
-    `--answer` and its string, nothing for a pause, the raised cap's flag
-    for a budget (`cap` is `max_calls` or `max_tokens`)."""
+    """-> what goes after `--resume <run>` to answer `q` with `option`, or
+    with the words alone when `option` is None (`picked`): `--answer` and
+    its string, nothing for a pause, the raised cap's flag for a budget
+    (`cap` is `max_calls` or `max_tokens`)."""
     from .ending import FLAG_OF
 
+    option, text = picked(q, option, text)
     if option not in ids_of(q):
         compose(q, option, text)
     if option == GO:
@@ -332,9 +362,23 @@ def resume_args(q, option, text="", cap=None):
     return ["--answer", compose(q, option, text)]
 
 
+def worded(q):
+    """-> the one line the text field of `q`'s form is described by: when
+    words alone answer, and which picks need words."""
+    names = dict((o["id"], o["label"]) for o in q["options"])
+    need = [names[i] for i in ids_of(q) if i in (OVERRIDE, REQUEST, RAISE)]
+    alone = "your words alone answer it" if ANSWER in ids_of(q) else \
+        "words alone answer it only when they open with " + ", ".join(
+            OPENS[i].strip() for i in ids_of(q) if i in (OVERRIDE, REQUEST)) \
+        if any(i in (OVERRIDE, REQUEST) for i in ids_of(q)) else \
+        "pick an answer"
+    return alone + ("; needed for: " + ", ".join(need) if need else "")
+
+
 def form(q):
-    """-> the flat form an MCP elicitation asks `q` with: one choice and
-    one text, the recommended choice first."""
+    """-> the flat form an MCP elicitation asks `q` with: one choice, the
+    recommended one first, and one text always beside it; the choice is
+    needed only where words alone answer nothing (`picked`)."""
     ids = ids_of(q)
     if q.get("recommended") in ids:
         ids = [q["recommended"]] + [i for i in ids if i != q["recommended"]]
@@ -343,24 +387,25 @@ def form(q):
             "properties": {
                 "option": {"type": "string", "title": "answer", "enum": ids,
                            "enumNames": [names[i] for i in ids]},
-                "text": {"type": "string", "title": "words"}},
-            "required": ["option"]}
+                "text": {"type": "string", "title": "words",
+                         "description": worded(q)}},
+            "required": [] if ANSWER in ids else ["option"]}
 
 
 def from_form(q, content):
-    """-> (option, text) read off an elicitation's answer to `form(q)`, or
-    to the words alone a question whose one answer is words asks for,
-    checked: raises ValueError for anything `compose` or `resume_args`
-    would refuse."""
+    """-> (option, text) read off an elicitation's answer to `form(q)`: a
+    picked option and its words, or the words alone (`picked`), checked:
+    raises ValueError for anything `compose` or `resume_args` would
+    refuse."""
     if not isinstance(content, dict):
         raise ValueError("the answer is not a form")
     option = content.get("option")
-    if option is None and words_only(q):
-        option = ANSWER
     text = content.get("text") or ""
-    if not isinstance(option, str) or not isinstance(text, str):
+    if not (option is None or isinstance(option, str)) or \
+            not isinstance(text, str):
         raise ValueError("the answer's option and text are words")
-    if option not in ids_of(q):
+    if option is not None and option not in ids_of(q):
         raise ValueError(str(option) + " is not an answer to " + q["id"])
+    option, text = picked(q, option, text)
     resume_args(q, option, text)
     return option, text

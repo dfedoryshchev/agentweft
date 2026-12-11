@@ -99,7 +99,7 @@ def cmd_questions():
 
 
 def cmd_answer():
-    run = the_run("answer <run> [--question <id>] --option <id>"
+    run = the_run("answer <run> [--question <id>] [--option <id>]"
                   " [--text \"...\" | --file <path>] [--relayed <client>]")
     if run is None:
         return 1
@@ -124,9 +124,10 @@ def cmd_answer():
         except OSError as e:
             print("--file " + str(value("--file")) + ": " + str(e))
             return 1
-    option = value("--option")
-    if not option:
-        print("--option names the answer: one of the question's options")
+    option = value("--option") or None
+    if option is None and not text.strip():
+        print("--option names one of the question's options; --text alone"
+              " answers a question that takes words")
         return 1
     try:
         got = door.answer(run, option, text, question_id=value("--question"),

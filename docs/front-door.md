@@ -95,7 +95,7 @@ failed route and a wait both exit 2, as they always did.
 agentweft status <run> [--json]
 agentweft events <run> [--since <n>] [--follow]
 agentweft questions <run> [--json]
-agentweft answer <run> [--question <id>] --option <id> [--text "..." | --file <path>] [--relayed <client>]
+agentweft answer <run> [--question <id>] [--option <id>] [--text "..." | --file <path>] [--relayed <client>]
 agentweft cancel <run>
 agentweft resume <run> [flags]
 agentweft report <run> --json
@@ -181,7 +181,13 @@ to `start`, go to the leg in a file beside its pid
 (`runs/.legs/<leg id>.answer`, `.task.md`), so a pasted one of any length
 arrives byte for byte; an `answer` text the runner would read as another
 option (one opening "you decide" is a hand-back, one opening "override:" or
-"request:" a ruling) is refused, and each of those is its own option. `report --json`
+"request:" a ruling) is refused, and each of those is its own option. a
+question is one input: `--text` with no `--option` is the option its words
+open with where the question offers it (`override:`, `request:`, "you
+decide"), else the run's free-words answer, and is refused only on a
+question that takes no words (a conflict, a held test edit), which names its
+options; an option needs `--text` only where it asks for words (`override`
+its why, `request`, `raise` the new cap). `report --json`
 prints `handoff.json`, the handoff's facts under a schema (files read and
 changed, the gates with their commands, the gates not run, the assumed lines,
 the decisions and who made each, what was left unverified, each pass), and

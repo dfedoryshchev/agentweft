@@ -55,7 +55,9 @@ run another one started, and a run goes on with its server gone.
   while the leg an answer started has written nothing yet, `said` is the
   line that it carries the run on with the answer.
 - `run_answer {run, question, option, text}` - relays the operator's answer,
-  an option id of the open question and their words; recorded `by:
+  the option id they picked and their words, or their words alone with no
+  option (read as `agentweft answer --text` reads them,
+  `docs/front-door.md`); recorded `by:
   relayed:<client>` and listed on the head as decided for the operator. no
   argument can make it an operator's own answer or the lead's.
 - `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
@@ -84,8 +86,12 @@ whose message opens with one line that is the question itself (who asks, at
 which step, and the question's first line), then the rest of it as the run
 wrote it, the same lines `said` shows, its cites once, or that it cites
 none, then what each answer does, one line each; the form holds one choice
-of its titled options, the recommended one first, and one text; the text
-alone when the one answer is the operator's words.
+of its titled options, the recommended one first, and one text field that
+is always there. words typed alone answer a question that takes words, with
+nothing picked; the choice is needed only on a question that takes no words
+(a conflict, a held test edit), and an option needs words only where it
+asks for them (the field's description says which); the text alone when the
+one answer is the operator's words.
 the form's message says that a decline leaves the run parked and how to
 answer later (a template naming every option, never one picked), and,
 where there is no "you decide", why: the flow names no lead, or it could

@@ -55,7 +55,9 @@ def test_a_flow_with_no_lead_says_why_there_is_no_you_decide(tmp_path):
     said = server.asking(led)
     assert "no lead" not in said["params"]["message"]
     assert "cites nothing" not in said["params"]["message"]
-    assert said["params"]["requestedSchema"]["required"] == ["option"]
+    assert said["params"]["requestedSchema"]["required"] == []
+    assert set(said["params"]["requestedSchema"]["properties"]) == {
+        "option", "text"}
 
 
 def test_a_flow_that_will_not_load_is_not_said_to_name_no_lead(

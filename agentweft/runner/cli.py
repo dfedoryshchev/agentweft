@@ -278,9 +278,10 @@ def cmd_help():
   agentweft status|questions <run> [--json]   where a run is, what it
                                   waits on (docs/front-door.md)
   agentweft events <run> [--since <n>] [--follow]   its events
-  agentweft answer <run> [--question <id>] --option <id>
+  agentweft answer <run> [--question <id>] [--option <id>]
                    [--text "..." | --file <path>] [--relayed <client>]
-                                  answer it
+                                  answer it: an option, its words, or the
+                                  words alone
   agentweft cancel|resume <run>   close it, or start its next leg
   agentweft report <run> --json   handoff.json
   agentweft mcp                   the MCP server on stdio, as the Claude

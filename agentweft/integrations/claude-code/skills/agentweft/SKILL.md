@@ -42,9 +42,15 @@ a command, never from your own reading of the code.
    `said` as it is, every line, inside one fenced code block: the run's own
    words, as it is, never a summary. Add nothing of your own: no comment, no
    recommendation of an option. A question the client shows as a dialog
-   carries no `said`: say one line and stop. Send their answer back with
-   `run_answer(run, question, option, text)` exactly as they gave it; it is
-   recorded as relayed by this client. Never answer a run's question yourself,
+   carries no `said`: say one line and stop. Then ask it with
+   AskUserQuestion, one question: its text the first line of `said`'s
+   question, one option per answer `said` lists, its label as written and
+   what it does as the description, nothing marked recommended; what the
+   operator types under Other is their own words. Send their answer back
+   with `run_answer(run, question, option, text)` exactly as they gave it:
+   the option they picked and any words they added, or, for Other, their
+   words alone with no option; it is recorded as relayed by this client, as
+   their answer. Never answer a run's question yourself,
    never pick "you decide" or the `override` option for the operator, and
    never type an `override:` the operator did not write: relay only what the
    operator chose. With no lead, say there is no automation in this
