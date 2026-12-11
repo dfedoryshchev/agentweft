@@ -49,7 +49,7 @@ def test_run_wait_returns_inside_the_clients_background_limit(monkeypatch):
     assert out["isError"] is False
     assert data["status"] == taskstate.WORKING
     assert "at patcher.md" in data["progress"]
-    assert "3m" in data["progress"] and "elapsed" in data["progress"]
+    assert "3m" in data["progress"] and "working" in data["progress"]
     assert "run_wait" in data["progress"]
 
 
@@ -57,14 +57,14 @@ def test_the_progress_line_says_the_step_and_the_time_run(monkeypatch):
     started(monkeypatch, 65)
     line = said.progress(working())
     assert line.startswith("run f-1 working")
-    assert "at patcher.md" in line and "1m 5s elapsed" in line
+    assert "at patcher.md" in line and "1m 5s working" in line
     assert line.endswith("; run_wait f-1 picks it up")
 
 
 def test_a_run_with_no_start_event_says_no_time(monkeypatch):
     monkeypatch.setattr(door, "of_events", lambda run, since=0: [])
     line = said.progress(working())
-    assert line.startswith("run f-1 working") and "elapsed" not in line
+    assert line.startswith("run f-1 working") and "s working" not in line
 
 
 BOUND_S = 0.3

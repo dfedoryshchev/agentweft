@@ -77,36 +77,70 @@ def step_now(run):
 ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
 
 
-def elapsed(run, now=None):
-    """-> the seconds since the run's `run.started` event, None when no
-    such event, or no time on it, can be read."""
+def stamped(e):
+    try:
+        return datetime.datetime.strptime(
+            str(e.get("ts")), "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return None
+
+
+def times(run, now=None):
+    """-> (seconds worked, seconds waited on the operator) since the run's
+    `run.started` event: a wait runs from a question asked to the next leg
+    started, or to `now` while the question is open. None when no such
+    event, or no time on it, can be read."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    began, asked, waited = None, None, 0
     for e in door.of_events(run):
-        if e.get("type") != events.RUN_STARTED:
+        kind = e.get("type")
+        if kind == events.RUN_STARTED and began is None:
+            began = stamped(e)
+            if began is None:
+                return None
+        elif began is None:
             continue
-        try:
-            began = datetime.datetime.strptime(
-                str(e.get("ts")), "%Y-%m-%dT%H:%M:%SZ").replace(
-                tzinfo=datetime.timezone.utc)
-        except ValueError:
-            return None
-        now = now or datetime.datetime.now(datetime.timezone.utc)
-        return max(0, int((now - began).total_seconds()))
-    return None
+        elif kind == events.QUESTION_ASKED and asked is None:
+            asked = stamped(e)
+        elif kind == events.LEG_STARTED and asked is not None:
+            at = stamped(e)
+            if at is not None:
+                waited += max(0, int((at - asked).total_seconds()))
+            asked = None
+    if began is None:
+        return None
+    if asked is not None:
+        waited += max(0, int((now - asked).total_seconds()))
+    total = max(0, int((now - began).total_seconds()))
+    return max(0, total - waited), waited
 
 
-def progress(found):
+def worked(run, now=None):
+    """-> the seconds the run has worked (`times`), None when unknown."""
+    got = times(run, now)
+    return None if got is None else got[0]
+
+
+def spoken(secs):
+    return (str(secs // 60) + "m " if secs >= 60 else "") + str(secs % 60) \
+        + "s"
+
+
+def progress(found, now=None):
     """-> one line of where a working run is: its state, the step its
-    newest event names and how long it has run, for a wait that returns
-    before the run asks or ends."""
+    newest event names and how long it has worked, the time it waited on
+    the operator not counted, for a wait that returns before the run asks
+    or ends."""
     run = str(found.get("run"))
     line = "run " + run + " " + str(found.get("status"))
     step = step_now(run)
     if step:
         line = line + ", at " + step
-    secs = elapsed(run)
-    if secs is not None:
-        line = line + ", " + (str(secs // 60) + "m " if secs >= 60 else "") \
-            + str(secs % 60) + "s elapsed"
+    got = times(run, now)
+    if got is not None:
+        line = line + ", " + spoken(got[0]) + " working" + (
+            " (the wait on the operator not counted)" if got[1] else "")
     return line + "; run_wait " + run + " picks it up"
 
 

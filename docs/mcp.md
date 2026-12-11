@@ -29,7 +29,9 @@ run another one started, and a run goes on with its server gone.
   start (`gates_python`).
 - `run_wait {run}` - returns once the run asks a question or ends, or after
   90 seconds still working, with `progress`: one line of the step it is at
-  and how long it has run, and the session calls it again (Claude Code
+  and how long it has worked, the time it waited on the operator (a
+  question asked to the leg its answer started) not counted, and the
+  session calls it again (Claude Code
   moves an MCP call still running at 120 seconds to a background task,
   `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; a client polling a task is not held
   to it). it carries its state, the open question objects and the
