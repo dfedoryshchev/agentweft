@@ -134,11 +134,13 @@ select:
 the adapter has no model of its own, so every call on it needs a mapped
 rung. the shipped steps ask no tier: on this adapter such a step takes the
 `standard` rung. the retro asks `frontier` and, on a ladder without it, takes
-the strongest rung from `strong` up; here that is `strong`, the same local
-model. a call left with no model (no `standard` for a step that asks no
-tier, nothing from `strong` up for the retro) refuses the run before any
-call, naming the step and the rung to map; `agentweft show <flow> --resolved`
-and `agentweft doctor` say the same. to run only the steps that ask
+the strongest rung the ladder maps; here that is `strong`, the same local
+model, and with `standard` alone it would be `standard`. that is never
+silent: the run's table says it, `agentweft doctor` warns naming the tier
+the retro runs on, and the run's head carries one line saying so. a call left
+with no model (no `standard` for a step that asks no tier, no rung at all for
+the retro) refuses the run before any call, naming the step and the rung to
+map; `agentweft show <flow> --resolved` and `agentweft doctor` say the same. to run only the steps that ask
 `standard` on it, `select: tiers: {standard: local}` in place of `default`
 (it outranks a connector the flow names).
 

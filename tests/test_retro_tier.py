@@ -1,6 +1,6 @@
 """the retro asks the frontier tier by default, a run moves it by
 `--tier-for retro=<tier>`, and a ladder with no frontier mark serves it the
-strongest mark it has when that is strong, said on the run's table."""
+strongest mark it has, said on the run's table and the run's head."""
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -125,21 +125,58 @@ def test_a_ladder_with_no_frontier_mark_serves_the_strongest_it_has(
     assert len(shown) == 1 and "fell from frontier" in shown[0]
 
 
-def test_a_ladder_topped_below_strong_leaves_the_retro_on_its_default(
-        tmp_path, monkeypatch):
-    light = dict(STUB, models={"light": {"model": "m-light"}})
+@pytest.mark.parametrize("ladder, top", [
+    ({"light": {"model": "m-light"}}, "light"),
+    ({"light": {"model": "m-light"}, "standard": {"model": "m-standard"}},
+     "standard")])
+def test_a_ladder_topped_below_strong_serves_the_retro_its_strongest_tier(
+        tmp_path, monkeypatch, ladder, top):
+    below = dict(STUB, models=ladder)
     operator_file(tmp_path, monkeypatch, {
-        "connectors": {"s1": light}, "select": {"default": "s1"}})
+        "connectors": {"s1": below}, "select": {"default": "s1"}})
     table = table_of(shipped("build-feature"))
     retro = table["retro.md"]
     assert (retro["connector"], retro["tier"], retro["model"]) == \
-        ("s1", None, None)
+        ("s1", top, "m-" + top)
     assert retro["tier_from"] == ("shipped default, fell from frontier: s1"
-                                  " maps no frontier or strong")
-    assert retro["model"] == table["worker.md"]["model"]
+                                  " maps no frontier or strong, so the"
+                                  " strongest it maps")
     shown = [line for line in selection.lines(list(table.values()))
              if " retro.md " in line]
     assert len(shown) == 1 and "fell from frontier" in shown[0]
+
+
+FELL_FROM = ("shipped default, fell from frontier: local maps no frontier or"
+             " strong, so the strongest it maps")
+
+
+@pytest.mark.parametrize("where_from, said", [
+    ({"tier": FELL_FROM}, 1), ({"tier": "shipped default"}, 0), (None, 0)])
+def test_the_head_says_once_when_the_retro_ran_on_a_tier_it_fell_to(
+        tmp_path, where_from, said):
+    from agentweft.runner import summary
+
+    line = {"step": "retro.md", "outcome": "done", "gates": [],
+            "tier": "standard" if where_from else None}
+    if where_from:
+        line["where_from"] = where_from
+    retro = {"step": "retro.md", "role": "retro", "seconds": 1,
+             "outcome": "done", "gates": [],
+             "facts": summary.facts_of(line)}
+    path = tmp_path / "handoff.md"
+    path.write_text("\n".join([
+        "# f r1: done", "", "f ran worker.md in 1s.", "suite: none.",
+        "changed: nothing.", "", "## the one decision", "- nothing waits",
+        "", "## run", "- steps: worker.md 1s"]), encoding="utf-8")
+    summary.after_retro(str(path), [retro], "1 call")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    head = lines[:next(n for n, l in enumerate(lines) if l.startswith("## "))]
+    told = [l for l in lines if "ran on tier standard" in l]
+    assert len(told) == said, lines
+    if said:
+        assert told[0] in head
+        assert told[0].startswith("retro: retro.md ran on tier standard")
+        assert "local maps no frontier or strong" in told[0]
 
 
 def test_a_ladder_with_no_mark_at_all_leaves_the_retro_on_its_default(

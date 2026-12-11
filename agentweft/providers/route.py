@@ -272,11 +272,11 @@ def route(ask, world, forced=None):
 def by_default(r, ask, world):
     """-> the tier a call takes from its shipped default on connector
     `r.connector`: the default's own tier where the connector's ladder marks
-    it, else the strongest mark the ladder has when that is `strong` or
-    above, said on `tier_from`; None (the provider's own model) for a ladder
-    with no such mark. an unknown connector or an unreadable table
-    keeps the default's tier, which `served` then refuses as it does an
-    asked one."""
+    it, else the strongest mark the ladder has, said on `tier_from` (the
+    run's table, `agentweft doctor` and the run's head say it); None (the
+    provider's own model) for a ladder with no mark. an unknown connector or
+    an unreadable table keeps the default's tier, which `served` then
+    refuses as it does an asked one."""
     want = ask.default.get("tier")
     block = world.known.get(r.connector)
     shipped = world.shipped(r.connector)
@@ -290,11 +290,10 @@ def by_default(r, ask, world):
         return want
     top = [m for m in schema.TIERS if m in marks]
     floor = schema.TIERS[schema.TIERS.index(FALL_FLOOR):]
-    r.tier = top[-1] if top and top[-1] in floor else None
+    r.tier = top[-1] if top else None
     if r.tier:
-        said = want + ", so the strongest it maps"
-    elif top:
-        said = want + " or " + FALL_FLOOR
+        said = want + ("" if r.tier in floor else " or " + FALL_FLOOR) \
+            + ", so the strongest it maps"
     else:
         said = "tier"
     r.tier_from = (DEFAULT_FROM + ", " + FELL + want + ": " + r.connector

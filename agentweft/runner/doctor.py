@@ -217,13 +217,13 @@ def connectors_line():
 
 
 class Refused(object):
-    """a route of a flow that cannot be built: why, and the steps it
-    stops."""
+    """a route of a flow that cannot be built (FAIL), or one served below
+    the tier its shipped default asks (WARN): why, and the steps."""
 
-    __slots__ = ("text", "sids")
+    __slots__ = ("text", "sids", "level")
 
-    def __init__(self, text, sids):
-        self.text, self.sids = text, sids
+    def __init__(self, text, sids, level=FAIL):
+        self.text, self.sids, self.level = text, sids, level
 
 
 def routes_of(name):
@@ -242,15 +242,20 @@ def routes_of(name):
     routes, bad = selection.routes(spec)
     if not routes:
         return [Line(FAIL, name, "; ".join(bad))]
-    out, refused = [], {}
+    out, refused, fell = [], {}, {}
     for sid, r in routes.items():
         try:
             p = routing.construct(r)
         except ValueError as e:
             refused.setdefault(str(e), []).append(sid)
             continue
+        if r.tier and routing.FELL in (r.tier_from or ""):
+            fell.setdefault("runs on " + r.tier + " (" + str(r.model)
+                            + "), " + r.tier_from, []).append(sid)
         out.append((p, r.tier or ""))
-    return [Refused(text, sids) for text, sids in refused.items()] + out
+    return ([Refused(text, sids) for text, sids in refused.items()]
+            + [Refused(text, sids, WARN) for text, sids in fell.items()]
+            + out)
 
 
 def tier_texts(p):
@@ -320,13 +325,13 @@ def reach(p):
 
 
 def refused_lines(out, refusals, name, got):
-    """files the Refused `got` of flow `name`: one FAIL Line per cause
-    across the flows, at the place it was first met, its steps and the flows
-    it stops gathered on it (`said_refused` words it)."""
-    held = refusals.get(got.text)
+    """files the Refused `got` of flow `name`: one Line per cause and level
+    across the flows, at the place it was first met, its steps and its flows
+    gathered on it (`said_refused` words it)."""
+    held = refusals.get((got.level, got.text))
     if held is None:
-        line = Line(FAIL, name, "")
-        refusals[got.text] = (line, list(got.sids), [name])
+        line = Line(got.level, name, "")
+        refusals[(got.level, got.text)] = (line, list(got.sids), [name])
         out.append(line)
         return
     held[1].extend(s for s in got.sids if s not in held[1])
@@ -335,11 +340,12 @@ def refused_lines(out, refusals, name, got):
 
 
 def said_refused(refusals):
-    for text, (line, sids, flows) in refusals.items():
+    for (_, text), (line, sids, flows) in refusals.items():
         line.what = flows[0] if len(flows) == 1 else (str(len(flows))
                                                       + " flows")
         line.detail = ", ".join(sids) + ": " + text + (
-            "" if len(flows) == 1 else "; it stops " + ", ".join(flows))
+            "" if len(flows) == 1 else ("; it stops " if line.level == FAIL
+                                        else "; in ") + ", ".join(flows))
 
 
 def tier_failed(out, p, tier, detail):

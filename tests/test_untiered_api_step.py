@@ -108,15 +108,25 @@ def test_a_map_with_no_standard_refuses_each_untiered_step_by_name(operator):
     assert "anthropic-messages has no model of its own" in bad[0]
 
 
-def test_a_retro_its_connector_cannot_serve_is_refused_never_downgraded(
+def test_a_retro_on_a_standard_only_connector_falls_to_standard_and_says_so(
         operator):
     operator(local(STANDARD))
     table, bad = selection.resolve(shipped())
+    assert bad == []
+    [retro] = [r for r in table if r["role"] == spec.RETRO]
+    assert (retro["tier"], retro["model"]) == ("standard", "dummy-model")
+    assert route.FELL in retro["tier_from"]
+    assert "maps no frontier or strong" in retro["tier_from"]
+
+
+def test_a_retro_on_a_connector_that_maps_no_tier_is_still_refused(operator):
+    body = local(STANDARD)
+    body["connectors"]["dummy-local"].pop("models")
+    operator(body)
+    table, bad = selection.resolve(shipped())
     retro = [b for b in bad if b.startswith("retro")]
-    assert len(retro) == 1 and len(bad) == 1, bad
-    assert "maps no frontier or strong" in retro[0]
+    assert len(retro) == 1, bad
     assert "has no model of its own" in retro[0]
-    assert [r["model"] for r in table if r["role"] == spec.RETRO] == [None]
 
 
 def test_a_cli_connector_keeps_its_own_default_for_an_untiered_step(
@@ -183,15 +193,17 @@ def test_doctor_passes_a_tier_mapped_local_connector(operator, monkeypatch,
     assert not any("no model: map one per tier" in c["detail"] for c in got)
 
 
-def test_doctor_names_the_cause_and_the_steps_it_cannot_serve(
+def test_doctor_warns_once_naming_the_tier_the_retro_runs_on(
         operator, monkeypatch, capsys):
     operator(local(STANDARD))
     got = checks(monkeypatch, capsys)
     assert not any("no model: map one per tier" in c["detail"] for c in got)
-    failed = [c for c in got if c["level"] == "FAIL"]
-    assert failed, got
-    assert any(c["detail"].startswith("retro.md: ")
-               and "maps no frontier or strong" in c["detail"]
-               for c in failed), failed
+    assert not [c for c in got if c["level"] == "FAIL"], got
+    fell = [c for c in got if c["level"] == "warn"
+            and "retro.md" in c["detail"]]
+    assert len(fell) == 1, fell
+    assert "runs on standard (dummy-model)" in fell[0]["detail"]
+    assert "maps no frontier or strong" in fell[0]["detail"]
+    assert "fix-with-test" in fell[0]["what"] + fell[0]["detail"] \
+        or fell[0]["what"].endswith(" flows")
     assert api_provider.ApiProvider.needs_model is True
-    assert route.MODEL_UNSERVED
