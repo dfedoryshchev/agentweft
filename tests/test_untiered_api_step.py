@@ -156,8 +156,15 @@ def test_the_built_provider_check_names_the_missing_rung(operator):
     assert "maps strong and no standard" in said
 
 
+class Closed(object):
+    def close(self):
+        pass
+
+
 def checks(monkeypatch, capsys):
     monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+    monkeypatch.setattr(doctor.socket, "create_connection",
+                        lambda address, timeout=None: Closed())
     monkeypatch.setattr(sys, "argv", ["agentweft", "doctor", "--json",
                                       "--flows", str(REPO / "flows")])
     cli.entrypoint()
@@ -169,7 +176,10 @@ def test_doctor_passes_a_tier_mapped_local_connector(operator, monkeypatch,
     operator(local(BOTH))
     got = checks(monkeypatch, capsys)
     local_lines = [c for c in got if c["what"].startswith("dummy-local")]
-    assert local_lines and all(c["level"] == "ok" for c in local_lines), got
+    assert local_lines and all(c["level"] != "FAIL" for c in local_lines), got
+    main = [c["level"] for c in local_lines
+            if c["what"].startswith("dummy-local (api, none)")]
+    assert main and set(main) == {"ok"}
     assert not any("no model: map one per tier" in c["detail"] for c in got)
 
 

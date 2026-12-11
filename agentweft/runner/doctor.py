@@ -9,13 +9,17 @@ session drives runs from (its version against what MCP tasks and their
 dialogs need), whether an Elicitation hook could answer a run's dialog with
 no person, and which python the gates start (`gates/interpreter.py`) and
 whether it can start pytest: read from the environment doctor runs in,
-which a run a session starts may not share (the run records its own). each
-line is short; `--json` prints the same for a program.
+which a run a session starts may not share (the run records its own). a
+connector's tiers get a line each, the price table named once; a gateway or
+local `base_url` gets a bare TCP connect, nothing sent on it. each line is
+short, and the text ends pointing at `show <flow> --resolved`; `--json`
+prints the same checks for a program.
 """
 import json
 import os
 import re
 import shutil
+import socket
 import sys
 import textwrap
 from pathlib import Path
@@ -245,10 +249,71 @@ def tier_texts(p):
             for l in preflight.tiers(p)]
 
 
+def prices_named():
+    """-> the price table in force as its tier lines name it, "" when it
+    cannot be read (each tier line then says so)."""
+    from agentweft.guardrails import prices
+
+    try:
+        return prices.load().named
+    except (OSError, ValueError):
+        return ""
+
+
+def tier_lines(p, named):
+    """-> one Line per tier `p`'s connector maps, the price table's name
+    left out (`provider_lines` says it once)."""
+    from agentweft.providers import preflight
+
+    level = {preflight.OK: OK, preflight.NOTICE: WARN}
+    out = []
+    for l in preflight.tiers(p):
+        word, _, rest = l.text.partition(" ")
+        if word not in ("light", "standard", "strong", "frontier"):
+            out.append(Line(level.get(l.level, FAIL), p.connector + " tiers",
+                            l.text))
+            continue
+        if named:
+            rest = rest.replace(" (" + named + ")", "")
+        out.append(Line(level.get(l.level, FAIL),
+                        p.connector + " tier " + word, rest))
+    return out
+
+
+REACH_TIMEOUT = 3
+
+
+def reach(p):
+    """-> the Line for whether the host and port of `p`'s gateway or local
+    `base_url` take a TCP connect: nothing is sent on it, so no model call
+    and no credential; None for any other endpoint."""
+    from urllib.parse import urlsplit
+
+    point = p.endpoint or {}
+    if point.get("kind") not in ("gateway", "local"):
+        return None
+    parts = urlsplit(point.get("base_url") or "")
+    port = parts.port or (443 if parts.scheme == "https" else 80)
+    where = str(parts.hostname) + ":" + str(port)
+    try:
+        conn = socket.create_connection((parts.hostname, port),
+                                        timeout=REACH_TIMEOUT)
+    except OSError as e:
+        return Line(WARN, p.connector + " reach", where + " did not take a"
+                    " TCP connect (" + (e.strerror or type(e).__name__)
+                    + "): a run on it fails until it does")
+    conn.close()
+    return Line(OK, p.connector + " reach", where + " takes a TCP connect"
+                " (nothing sent: no model call, no credential)")
+
+
 def provider_lines(names):
-    """-> one Line per distinct provider the flows `names` would ask; a
-    connector's tier list is said on its first line only."""
-    seen, told, out = set(), {}, []
+    """-> one Line per distinct provider the flows `names` would ask, then
+    one per tier its connector maps, said for the first such provider only,
+    and the price table named once; a gateway or local endpoint's reach
+    once per host and port."""
+    seen, told, reached, out = set(), {}, set(), []
+    named, source = prices_named(), []
     for name in names:
         for got in routes_of(name):
             if isinstance(got, Line):
@@ -261,14 +326,26 @@ def provider_lines(names):
                 continue
             seen.add(key)
             ok, detail = p.check()
-            said = told.setdefault(key[:4], set())
             for text in tier_texts(p):
-                if text in said:
-                    detail = detail.replace(", " + text, "", 1)
-                said.add(text)
+                detail = detail.replace(", " + text, "", 1)
+            said = told.setdefault(key[:4], set())
+            rows = [l for l in (tier_lines(p, named) if p.connector else [])
+                    if l.what + l.detail not in said]
+            said.update(l.what + l.detail for l in rows)
+            cited = named and " (" + named + ")" in detail
+            if named:
+                detail = detail.replace(" (" + named + ")", "")
+            if (rows or cited) and named and not source:
+                source.append(named)
+                detail = detail + ", prices from " + named
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
                     if p.connector else p.name) + (" " + tier if tier else "")
             out.append(Line(OK if ok else FAIL, what, detail))
+            out.extend(rows)
+            line = reach(p)
+            if line is not None and line.detail not in reached:
+                reached.add(line.detail)
+                out.append(line)
     return out
 
 
@@ -455,4 +532,10 @@ def cmd_doctor():
     else:
         for line in lines:
             print(line.text())
+        print()
+        print(NEXT)
     return 1 if failed else 0
+
+
+NEXT = ("next: agentweft show <flow> --resolved says each step's connector"
+        " and model")

@@ -122,10 +122,16 @@ print the flows and what one promises. every command reads `--flows`, and
 
 checks the setup without spending anything (init ends by running it): the
 flows it finds on its own, whether each configured provider is usable, the
-model a step asks for and whether the price table lists it, the Claude Code
+model a step asks for and whether the price table lists it (one line per tier
+a connector maps, the price table named once), whether a gateway's or local
+server's host and port take a TCP connect (nothing is sent on it: no model
+call, no credential), the Claude Code
 a session drives runs from, and which `python` the coding flows' gates start
-and whether it can start pytest. `--json` prints the same for a program, the
-gates' python under `gates_python`.
+and whether it can start pytest. a step its connector cannot serve is named
+with the rung to map. it ends by pointing at `agentweft show <flow>
+--resolved`, which says each step's connector, tier and model. `--json`
+prints the same checks for a program, the gates' python under
+`gates_python`.
 
 the coding flows' gates run `python -m pytest` in the project. a bare
 `python` (or `python3`, `python3.N`) as a gate's first word starts, by its

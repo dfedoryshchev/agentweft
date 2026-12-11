@@ -70,21 +70,115 @@ def test_a_long_check_detail_is_printed_in_short_lines(bare, monkeypatch,
     assert len(words) > 5 and max(len(l) for l in words) <= doctor.WIDTH
 
 
-def test_doctor_says_each_tier_of_a_connector_once(bare, monkeypatch, capsys):
+def tiered_check(monkeypatch):
     from agentweft.providers import preflight
 
     def check(self):
         return True, ", ".join(["claude 2.1.337", "logged in (claude.ai)"]
                                + [l.text for l in preflight.tiers(self)])
     monkeypatch.setattr(cli_provider.CliProvider, "check", check)
+
+
+def test_doctor_says_each_tier_of_a_connector_once_on_its_own_line(
+        bare, monkeypatch, capsys):
+    from agentweft.guardrails import prices
+
+    tiered_check(monkeypatch)
     agentweft(monkeypatch, "doctor", "--json")
     got = json.loads(capsys.readouterr().out)["checks"]
-    sub = [c for c in got if c["what"].startswith("claude-sub")]
+    sub = [c for c in got if c["what"].startswith("claude-sub (")]
     assert len(sub) >= 2, sub
-    for tier in ("light", "standard", "strong", "frontier"):
-        said = sum(c["detail"].count(", " + tier + " claude-") for c in sub)
-        assert said == 1, (tier, [c["detail"] for c in sub])
     assert all(c["detail"].startswith("claude 2.1.337, logged in") for c in sub)
+    assert not any(" claude-" in c["detail"] for c in sub)
+    named = prices.load().named
+    for tier in ("light", "standard", "strong", "frontier"):
+        lines = [c for c in got if c["what"] == "claude-sub tier " + tier]
+        assert len(lines) == 1, (tier, got)
+        assert lines[0]["detail"].startswith("claude-")
+        assert named not in lines[0]["detail"]
+    assert sum(c["detail"].count(named) for c in got) == 1
+
+
+def test_doctor_ends_by_pointing_at_show_resolved(bare, monkeypatch, capsys):
+    tiered_check(monkeypatch)
+    agentweft(monkeypatch, "doctor")
+    said = [l for l in capsys.readouterr().out.splitlines() if l.strip()]
+    assert said[-1].startswith("next: agentweft show <flow> --resolved")
+
+
+def a_local_connector(bare, monkeypatch, base_url):
+    path = bare.parent / "op" / "connectors.yml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("version: 1\nconnectors:\n  near:\n"
+                    "    adapter: anthropic-messages\n"
+                    "    endpoint: {kind: local, base_url: \"" + base_url
+                    + "\"}\n    auth: {kind: none}\n    models:\n"
+                    "      standard: {model: m}\n      strong: {model: m}\n"
+                    "select:\n  default: near\n", encoding="utf-8")
+    os.environ["AGENTWEFT_CONNECTORS"] = str(path)
+    monkeypatch.setattr(doctor, "gate_pythons", lambda names: [])
+
+
+class FakeSocket(object):
+    def __init__(self):
+        self.sent = []
+        self.closed = False
+
+    def sendall(self, data):
+        self.sent.append(data)
+
+    def close(self):
+        self.closed = True
+
+
+@pytest.mark.parametrize("base_url, where", [
+    ("http://127.0.0.1:8080", ("127.0.0.1", 8080)),
+    ("https://gateway.example/anthropic", ("gateway.example", 443)),
+    ("http://localhost/v1", ("localhost", 80))])
+def test_doctor_reaches_a_local_or_gateway_base_url_with_a_bare_connect(
+        bare, monkeypatch, capsys, base_url, where):
+    a_local_connector(bare, monkeypatch, base_url)
+    tried, made = [], []
+
+    def connect(address, timeout=None):
+        tried.append((address, timeout))
+        made.append(FakeSocket())
+        return made[-1]
+    monkeypatch.setattr(doctor.socket, "create_connection", connect)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    reach = [c for c in got if c["what"] == "near reach"]
+    assert len(reach) == 1, got
+    assert reach[0]["level"] == "ok"
+    assert where[0] + ":" + str(where[1]) in reach[0]["detail"]
+    assert tried == [(where, doctor.REACH_TIMEOUT)]
+    assert doctor.REACH_TIMEOUT <= 5
+    assert made[0].sent == [] and made[0].closed
+
+
+def test_a_base_url_that_does_not_answer_is_a_warning(bare, monkeypatch,
+                                                      capsys):
+    a_local_connector(bare, monkeypatch, "http://127.0.0.1:8080")
+
+    def refuse(address, timeout=None):
+        raise ConnectionRefusedError(10061, "refused")
+    monkeypatch.setattr(doctor.socket, "create_connection", refuse)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    [reach] = [c for c in got if c["what"] == "near reach"]
+    assert reach["level"] == "warn"
+    assert "127.0.0.1:8080" in reach["detail"] and "refused" in reach["detail"]
+
+
+def test_the_first_party_host_is_not_dialled(bare, monkeypatch, capsys):
+    tiered_check(monkeypatch)
+
+    def no_connect(address, timeout=None):
+        pytest.fail("doctor dialled " + str(address))
+    monkeypatch.setattr(doctor.socket, "create_connection", no_connect)
+    agentweft(monkeypatch, "doctor", "--json")
+    got = json.loads(capsys.readouterr().out)["checks"]
+    assert not any(c["what"].endswith(" reach") for c in got)
 
 
 def test_doctor_json_says_each_check_for_a_program(bare, monkeypatch, capsys):

@@ -225,9 +225,12 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
                 "EFFORT_HIGH"):
         monkeypatch.delenv(key, raising=False)
     lines = doctor_lines(tmp_path)
-    model = base.model_said("the-only-one")
+    from agentweft.guardrails import prices
+
+    named = prices.load().named
+    model = base.model_said("the-only-one").replace(" (" + named + ")", "")
     assert lines == ["  ok   api standard  " + model
-                     + ", effort provider default",
+                     + ", effort provider default, prices from " + named,
                      "  ok   api strong  " + model + ", effort provider default"]
 
 
