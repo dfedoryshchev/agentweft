@@ -35,7 +35,7 @@ def park_of(flow, base, tmp_path, monkeypatch, capsys):
 PARKS = [
     ("build-feature", "lead-asks-on-a-start-test", "let the change stand"),
     ("build-feature", "spec-rewrite", "let the spec change"),
-    ("fix-with-test", "no-red-asks", "make it change"),
+    ("fix-with-test", "no-red-asks", "insist on a change"),
 ]
 
 
@@ -46,7 +46,7 @@ def test_the_no_red_override_says_what_it_does_there():
     q = question.of_stop(stopped, "r-1", leads=True, question=text)
     said = dict((o["id"], (o["label"], o["effect"])) for o in q["options"])
     assert said["override"] == (
-        "make it change", "the run cannot end with no change: the step runs"
+        "insist on a change", "the run cannot end with no change: the step runs"
         " again under the ruling")
     again = question.of_stop(dict(stopped, cause=stops.NONE_AGAIN), "r-1",
                              question=text)

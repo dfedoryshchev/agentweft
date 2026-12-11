@@ -1453,7 +1453,8 @@ def test_a_run_without_the_check_reaches_a_client_as_it_is(tmp_path,
     assert done["structuredContent"]["head"] == ADDRESSED
     asked = server.task_of(a_found("input_required"))
     [request] = asked["inputRequests"].values()
-    assert request["params"]["message"].startswith(ADDRESSED)
+    assert request["params"]["message"].startswith(
+        "worker at worker.md asks: " + ADDRESSED)
 
 
 # the shipped flows, held against their goldens

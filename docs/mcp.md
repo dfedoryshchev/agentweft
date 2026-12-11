@@ -43,7 +43,8 @@ run another one started, and a run goes on with its server gone.
   task), so a session hands the operator the run's words, never a
   paraphrase. the question leaves out only two lines the runner writes for
   the flow's lead (how the lead's decision is told to the step, and, where
-  `close` is an answer to pick, that the close is given word for word);
+  `close` is an answer to pick, that the close is given word for word) and
+  an option its RECOMMEND line repeats word for word, shown once there;
   `agentweft questions <run>` prints the record whole. a step that could
   not make a test fail offers `close` among its answers. a park the runner
   takes an `override:` on (a start test the plan would change, a spec line
@@ -78,11 +79,13 @@ its state, the step its newest event names, the outcome's first line and
 the spend so far (`agentweft | <run> working | at patcher.md | $0.47`);
 detail on demand is `agentweft events <run> --since <n>` or the
 `flows://run/<run-id>` resource. a run that waits for the operator is `input_required`: its
-question is in `inputRequests` under the question's id, asked as a form (the
-question as the run wrote it, the same lines `said` shows, its cites once,
-or that it cites none, one choice of its titled options with the
-recommended one first and what each does in the choice's description, and
-one text; the text alone when the one answer is the operator's words).
+question is in `inputRequests` under the question's id, asked as a form
+whose message opens with one line that is the question itself (who asks, at
+which step, and the question's first line), then the rest of it as the run
+wrote it, the same lines `said` shows, its cites once, or that it cites
+none, then what each answer does, one line each; the form holds one choice
+of its titled options, the recommended one first, and one text; the text
+alone when the one answer is the operator's words.
 the form's message says that a decline leaves the run parked and how to
 answer later (a template naming every option, never one picked), and,
 where there is no "you decide", why: the flow names no lead, or it could
@@ -117,8 +120,9 @@ waits is answered on a thread of its own, so every other request (a cancel
 included) is answered meanwhile, and a `notifications/cancelled` for it ends
 the wait with no reply; the run goes on.
 
-a client may fold a long dialog message (Claude Code shows "+N more lines");
-the message opens with the question, and the question in full, the lead's
+a client may fold a long dialog message (Claude Code shows about one line,
+then "+N more lines"); the message's first line is the question, and the
+question in full, the lead's
 two lines with it, is `agentweft questions <run>`. closing the session, or
 moving it to the background, stops the client's own task and nothing else
 unless the client sends `tasks/cancel`, which cancels the run as above: a run

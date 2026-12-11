@@ -378,11 +378,13 @@ NAMED = re.compile(r"[\w./\\-]+\.\w+:\d+")
 
 
 def asking(q, source=None):
-    """-> the elicitation that asks `q` of a person: its own words as the
-    run wrote them (`question.shown`, its cites in them), or that it cites
-    none, and one choice (titled options, the recommended one first, what
-    each does in its description) and one text, or the text alone when the
-    one answer is words. it says that a decline leaves the run parked and
+    """-> the elicitation that asks `q` of a person: its first line who
+    asks, at which step, and the question's own first line, since a client
+    may show no more than that line; then the rest of its words as the run
+    wrote them (`question.shown`, its cites in them), or that it cites none,
+    and what each answer does, one line each; one choice (titled options,
+    the recommended one first) and one text, or the text alone when the one
+    answer is words. it says that a decline leaves the run parked and
     how to answer later, and, in a flow with no lead, why there is no "you
     decide". `source` names a policed run: the words are then marked as
     data."""
@@ -392,18 +394,21 @@ def asking(q, source=None):
               for i, t in zip(choice["enum"], choice["enumNames"])]
     does = dict((o["id"], o["label"] + ": " + o["effect"])
                 for o in q.get("options") or [])
-    words = question.shown(q)
+    first, _, rest = question.shown(q).partition("\n")
+    words = str(q.get("from")) + " at " + str(q.get("step")) + " asks: " \
+        + first + ("\n" + rest if rest else "")
     if source:
         words = police.untrusted(words, source)
-    if words and not words.endswith("\n"):
+    if not words.endswith("\n"):
         words = words + "\n"
     if not q.get("cites"):
         words = words + ("no CITES line: the lines its words name were not"
                          " checked\n" if NAMED.search(q.get("text") or "")
                          else "cites nothing: no spec or test line was named"
                          " for it\n")
-    words = words + "asked by " + str(q.get("from")) + " at " \
-        + str(q.get("step"))
+    if not question.words_only(q):
+        words = words + "\n".join(does[i] for i in choice["enum"]) + "\n"
+    words = words.rstrip("\n")
     why = question.leadless(q)
     if why:
         words = words + "\n" + NO_YOU_DECIDE[why] + ", so there is no \"you" \
@@ -421,8 +426,6 @@ def asking(q, source=None):
         schema = {"type": "object", "required": ["option"],
                   "properties": {"option": {"type": "string",
                                             "title": "answer",
-                                            "description": "\n".join(
-                                                does[i] for i in ids),
                                             "oneOf": titled},
                                  "text": text}}
     return {"method": "elicitation/create", "params": {

@@ -1,7 +1,8 @@
 """the shown question is a filter over whole lines, never a re-reading: for
 any text, the lines shown are the text's own lines, in order, each identical
 to the byte, and every line left out is one of the two lines the runner
-writes for the flow's lead. held over generated texts, over every writer of
+writes for the flow's lead, or an option its RECOMMEND line repeats word for
+word. held over generated texts, over every writer of
 a question through its real function, and over every step page the suite
 keeps."""
 import ast
@@ -39,9 +40,12 @@ def holds(q):
         last = i
         i += 1
     left.extend((n, lines[n]) for n in range(i, len(lines)))
+    plain = [l.rstrip("\r") for l in lines]
     for n, line in left:
         protocol = any(p.fullmatch(line.rstrip("\r"))
-                       for p in question.PROTOCOL)
+                       for p in question.PROTOCOL) or (
+            line.startswith("- ")
+            and "RECOMMEND: " + line.rstrip("\r")[2:] in plain)
         # the blank line ends after the last shown line are no lines of it
         assert protocol or (line == "" and n > last), ("left out", line)
     return shown

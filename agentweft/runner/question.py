@@ -46,9 +46,9 @@ LABELS = {OVERRIDE: ("let the request win",
           PUT_BACK: ("put the tests back",
                      "the step runs again and puts each test back as the run"
                      " found it"),
-          CLOSE: ("close it", "the run ends with no change: the request"
-                  " already holds"),
-          ANSWER: ("answer", "the step runs again with the answer"),
+          CLOSE: (ruling.CLOSE, "the run ends with no change"),
+          ANSWER: ("reply in words",
+                   "the step runs again with the operator's words"),
           GO: ("carry on", "the run carries on from where it waits"),
           RAISE: ("raise the cap", "the run carries on under the new cap"),
           MOVE: ("move", "the step goes to the connector standing by"),
@@ -59,8 +59,8 @@ STANDS = ("let the change stand", "each changed test stands, as the answer"
           " names it")
 SPEC_STANDS = ("let the spec change", "the spec lines the question shows"
                " change as shown, and nothing else")
-NO_RED_STANDS = ("make it change", "the run cannot end with no change: the"
-                 " step runs again under the ruling")
+NO_RED_STANDS = ("insist on a change", "the run cannot end with no change:"
+                 " the step runs again under the ruling")
 # the words each option id is composed into, for the kinds `--answer` takes
 OPENS = {OVERRIDE: "override: ", REQUEST: "request: ",
          YOU_DECIDE: ruling.YOU_DECIDE, PUT_BACK: "put them back",
@@ -215,17 +215,33 @@ def hidden(q, line):
     return bool(RED_LINE.fullmatch(line)) and CLOSE in ids_of(q)
 
 
+def repeated(lines, at):
+    """whether line `at` of `lines` is an option the text's RECOMMEND line
+    repeats word for word: an item under OPTIONS whose words are a
+    `RECOMMEND: ` line of the same text."""
+    line = lines[at].rstrip("\r")
+    if not line.startswith("- ") or line == "- " + ruling.CLOSE or \
+            "RECOMMEND: " + line[2:] not in (l.rstrip("\r") for l in lines):
+        return False
+    up = at - 1
+    while up >= 0 and lines[up].startswith("- "):
+        up -= 1
+    return up >= 0 and lines[up].rstrip("\r") == "OPTIONS:"
+
+
 def shown(q):
     """-> `q`'s text as the operator is shown it: every line as written, in
-    its order, but the lines `hidden` names; the text whole when it holds
-    no NEEDS line or cannot be read so."""
+    its order, but the lines `hidden` names and an option the RECOMMEND line
+    repeats; the text whole when it holds no NEEDS line or cannot be read
+    so."""
     text = (q or {}).get("text") or ""
     try:
         lines = text.split("\n")
         if not any(line.startswith("NEEDS: ") for line in lines):
             return text
-        return "\n".join(line for line in lines
-                         if not hidden(q, line)).rstrip("\n")
+        return "\n".join(line for at, line in enumerate(lines)
+                         if not hidden(q, line)
+                         and not repeated(lines, at)).rstrip("\n")
     except Exception:
         return text
 

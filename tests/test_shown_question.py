@@ -49,8 +49,16 @@ def run_of(lines, block):
 
 
 def kept(q, face):
+    """the shown block is in `face` as one run of whole lines; in the dialog
+    its first line ends the message's first line, after who asks."""
     block = question.shown(q).split(NL)
-    assert run_of(face.split(NL), block) is not None, (block, face)
+    lines = face.split(NL)
+    if face == dialog(q):
+        head = str(q["from"]) + " at " + str(q["step"]) + " asks: "
+        assert lines[0] == head + block[0], (block, face)
+        assert lines[1:len(block)] == block[1:], (block, face)
+        return
+    assert run_of(lines, block) is not None, (block, face)
 
 
 def once(q, face):
@@ -166,7 +174,8 @@ def test_a_long_recommendation_is_never_cut(monkeypatch):
     for face in faces(q, monkeypatch):
         kept(q, face)
         lines = face.split(NL)
-        assert "- " + rec in lines and "RECOMMEND: " + rec in lines
+        assert "RECOMMEND: " + rec in lines
+        assert sum(1 for l in lines if l.endswith(rec)) == 1
         assert not any(l.endswith("...") for l in lines)
 
 
@@ -234,9 +243,9 @@ def test_each_face_lists_every_answer_with_what_it_does(monkeypatch):
     for n, o in enumerate(q["options"], 1):
         assert words[at + n] == "  " + o["id"] + " - " + o["label"] + ": " \
             + o["effect"]
-    schema = server.asking(q)["params"]["requestedSchema"]
-    told = schema["properties"]["option"]["description"].split(NL)
-    assert told == [o["label"] + ": " + o["effect"] for o in q["options"]]
+    message = server.asking(q)["params"]["message"].split(NL)
+    for o in q["options"]:
+        assert message.count(o["label"] + ": " + o["effect"]) == 1, o
 
 
 def test_the_cites_are_shown_once(monkeypatch):
