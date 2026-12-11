@@ -11,6 +11,26 @@ goes is the operator's to say. the schema it is held to prints with `python
 
 each example below is a whole file; the tests load every one of them.
 
+## what `agentweft init` writes
+
+`agentweft init` asks how agentweft talks to the model (the adapter), where
+it connects (the endpoint), how it signs in (the auth kinds that fit the two
+answers before) and, for an adapter with no model of its own, a model per
+tier (`quickstart.md`, step 1). the Claude Code CLI direct to Anthropic is a
+built-in (`claude-sub` or `claude-api`) named under `select: default`; any
+other answer writes one connector, named for its endpoint (`gateway`,
+`bedrock`, `local`) or, direct to Anthropic, for its adapter, and names it
+there. what it writes passes the schema below; a file of the operator's own,
+for anything the questions do not ask, is init's `custom` answer.
+
+an adapter an installed package declares (`adapters.md`) is offered after
+core's, in the words its class gives as `plain` (else its name), with `does`
+as what it does. init then asks its own choices: the endpoint kinds its
+`endpoints` lists, the auth kinds its `auth_kinds` lists (else `login`, `key`
+and `none`, a login only direct to Anthropic and only for an adapter that
+names its `first_party` hosts), and a model per tier when its `needs_model`
+is true.
+
 ## a gateway in front of the claude cli
 
 the cli reaches the gateway, which speaks the Messages wire and maps its own

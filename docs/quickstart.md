@@ -16,32 +16,51 @@ beside `run.py`, where `rollup.py` and the mcp server read them; a plain
 `pip install .` writes them inside the installed package instead. the flows
 and the examples are read from the directory a command starts in.
 
-`init` asks one thing: which provider runs the models and how agentweft
-reaches them, the connector a flow that names none runs on, written to
+`init` asks for the connector a flow that names none runs on, written to
 `connectors.yml` in the operator's agentweft folder (`AGENTWEFT_HOME`, a full
 path; else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on
-Windows, else `~/.config/agentweft`). the provider question always shows two
-answers; Enter takes the default, a number or the word picks, and the path of
-a connectors file typed there is taken as custom with that file:
+Windows, else `~/.config/agentweft`). every question marks its default, which
+Enter takes; a number or the word picks. the first is how agentweft talks to
+the model, and the path of a connectors file typed there is taken as custom
+with that file:
 
-    which provider runs the models
-      1. claude (default)
-      2. custom: a gateway, Bedrock, a local server or the operator's own adapter
+    how agentweft talks to the model
+      1. Claude Code CLI (default): runs the operator's installed claude, which edits files
+      2. Messages API: agentweft's own http client for text steps, no file edits
+      3. custom: a connectors file the operator wrote, for a gateway, Bedrock, a local server or the operator's own adapter
 
-claude is reached two ways, asked next: `login` (`claude-sub`) runs the
-operator's installed `claude` under its own login, `key` (`claude-api`) hands
-it the key in the file `AGENTWEFT_KEY_FILE` names. `custom` asks for the path
-of a connectors file the operator wrote; one the schema takes is copied to
-`connectors.yml` in that folder, and anything else (no path, a file that is
-not there, one that is not YAML, one the schema refuses) is said, writes
-nothing and exits 1: `connectors.md` and `adapters.md` say how to write one. a
-model per tier is mapped in the same connectors file (`providers.md`).
+(the adapter names, `claude-cli` and `anthropic-messages`, are in `agentweft
+init --help`; an adapter an installed package declares is offered after
+them.) then where it connects: Anthropic (the default), a gateway (its URL
+asked next), Bedrock (its region and profile) or a local server (its URL,
+`http://127.0.0.1:8080` by default), as the adapter takes them. then how it
+signs in, offering only what fits: `login` (the installed `claude` under its
+own login) only direct to Anthropic, `key` (read from a file at each call;
+direct to Anthropic on the Claude Code CLI it is the file `AGENTWEFT_KEY_FILE`
+names), a cloud chain only on Bedrock, no credential (the default for a local
+server), and any kind an installed package declares under `agentweft.auth`
+wherever a key fits. a question with one answer that fits is said, not
+asked. last, for an adapter with no model of its own (the Messages API), a
+model per tier: Enter takes Anthropic's ids, except on a local server, where
+`standard` (which a step that asks no tier runs on) needs a name and a tier
+left blank stays unmapped. the Claude Code CLI, direct to Anthropic, writes
+the built-in `claude-sub` (login) or `claude-api` (key); anything else writes
+a connector of its own, and what init writes always passes the connectors
+schema.
+
+`custom` asks for the path of a connectors file the operator wrote; one the
+schema takes is copied to `connectors.yml` in that folder, and anything else
+(no path, a file that is not there, one that is not YAML, one the schema
+refuses) is said, writes nothing and exits 1: `connectors.md` and
+`adapters.md` say how to write one. a model per tier is mapped in the same
+connectors file (`providers.md`).
 
 run again over a `connectors.yml` already there, init asks first what to do
-with it: `1. keep as is (default)`, `2. claude`, `3. custom`. keep leaves it
-byte for byte; claude or custom writes the new one and keeps the earlier
-beside it as `connectors.yml.old`. a file `AGENTWEFT_CONNECTORS` names is
-left as it is, and init asks nothing about it.
+with it: `1. keep as is (default)`, `2. set up again`, `3. custom`. keep
+leaves it byte for byte; set up again asks the questions above, and it or
+custom writes the new file and keeps the earlier beside it as
+`connectors.yml.old`. a file `AGENTWEFT_CONNECTORS` names is left as it is,
+and init asks nothing about it.
 
 every other setting keeps its default. init writes each into `settings.env`
 in the same folder, commented out under its plain words, and says in one line
@@ -54,8 +73,9 @@ wins over both. `docs/settings.md` (or `agentweft settings`) says what each
 setting does, generated from the code. init writes nothing into the folder it
 is started in.
 
-`agentweft init --yes` takes the first answer and asks nothing (on a re-run,
-keep as is), and is the one
+`agentweft init --yes` takes every default and asks nothing (the Claude Code
+CLI, direct to Anthropic, under its login; on a re-run, keep as is), and is
+the one
 to use where nothing can answer (a script, a pipe that ends early): there init
 stops at the question left unanswered, writes nothing and says so; Ctrl+C at
 a question does the same. `agentweft

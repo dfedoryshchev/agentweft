@@ -80,21 +80,23 @@ def test_init_yes_writes_nothing_where_it_starts_and_asks_nothing(
 
 def test_init_asks_the_provider_then_how_it_is_reached(place, monkeypatch,
                                                        capsys):
-    asked = answers(monkeypatch, "", "often", "2")
+    asked = answers(monkeypatch, "", "", "often", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[claude]: ", "[login]: ", "[login]: "]
+    assert asked == ["[Claude Code CLI]: ", "[Anthropic]: ", "[login]: ",
+                     "[login]: "]
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-api\n")
     out = capsys.readouterr().out
-    assert "how agentweft reaches claude's models" in out
-    assert "1. login: already logged in: claude's own login" in out
-    assert "2. key: an API key" in out
-    assert "the connector: claude-api (claude, key)" in out
+    assert "how it signs in" in out
+    assert "1. login (default): claude's own login" in out
+    assert "2. key: an API key, read at each call from the file" in out
+    assert "the connector: claude-api (Claude Code CLI, Anthropic, key)" in out
 
 
-AGAIN_STEP = ["  1. keep as is (default)", "  2. claude",
-              "  3. custom: a gateway, Bedrock, a local server or the"
-              " operator's own adapter"]
+AGAIN_STEP = ["  1. keep as is (default): leave it byte for byte",
+              "  2. set up again: answer the questions below and write a new"
+              " one",
+              "  3. custom: " + init.CUSTOM_SAID]
 
 
 def an_earlier_file(text="version: 1\n"):
@@ -117,18 +119,19 @@ def test_init_again_asks_whether_to_keep_the_connectors_file_and_keeps_it(
     assert str(connectors_file()) + ": already there, left as it is" in lines
 
 
-def test_init_again_with_claude_replaces_the_file_and_keeps_the_earlier(
+def test_init_set_up_again_replaces_the_file_and_keeps_the_earlier(
         place, monkeypatch, capsys):
     an_earlier_file(OWN)
-    asked = answers(monkeypatch, "2", "2")
+    asked = answers(monkeypatch, "2", "", "", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[keep as is]: ", "[login]: "]
+    assert asked == ["[keep as is]: ", "[Claude Code CLI]: ", "[Anthropic]: ",
+                     "[login]: "]
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-api\n")
     old = connectors_file().with_name("connectors.yml.old")
     assert old.read_text(encoding="utf-8") == OWN
     out = capsys.readouterr().out
-    assert "the connector: claude-api (claude, key)" in out
+    assert "the connector: claude-api (Claude Code CLI, Anthropic, key)" in out
     assert str(old) in out
 
 
@@ -181,10 +184,10 @@ def test_init_asks_nothing_when_the_environment_names_the_file(
     assert "init leaves it as it is" in capsys.readouterr().out
 
 
-def test_init_offers_each_built_in_connector_by_provider_and_auth():
-    got = [(c.name, c.provider, c.how) for c in init.offered()]
-    assert got == [("claude-sub", "claude", "login"),
-                   ("claude-api", "claude", "key")]
+def test_init_offers_core_s_two_adapters_first_and_never_the_stub():
+    names = [n for n, _ in init.adapters()]
+    assert names[:2] == ["claude-cli", "anthropic-messages"]
+    assert "stub" not in names
 
 
 AT_DEFAULTS = "settings at their defaults; `agentweft settings` lists them"
@@ -335,10 +338,10 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
     a_host_project(place)
     (place / ".env").write_text("API_KEY=mine\n", encoding="utf-8")
     before = hashes(place)
-    answers(monkeypatch, "", "")
+    answers(monkeypatch, "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert hashes(place) == before
-    answers(monkeypatch, "", "")
+    answers(monkeypatch, "", "", "")
     assert agentweft(monkeypatch, "init", "--force") == 0
     assert hashes(place) == before
 
@@ -350,8 +353,12 @@ def test_init_help_prints_help_and_asks_nothing(place, monkeypatch, capsys,
     assert agentweft(monkeypatch, "init", flag) == 0
     out = capsys.readouterr().out
     assert out.startswith("usage: agentweft init [--yes] [--force]")
-    assert "--yes     take the first answer" in out
+    assert "--yes     take every default" in out
     assert "custom" in out and "docs/adapters.md" in out
+    for said in ("how agentweft talks to the model", "where it connects",
+                 "how it signs in", "a model per tier", "set up again",
+                 "anthropic-messages"):
+        assert said in " ".join(out.split()), said
     assert asked == []
     assert not mine().exists() and list(place.iterdir()) == []
 
@@ -361,6 +368,9 @@ def test_the_usage_s_init_part_names_the_custom_provider(capsys):
     out = capsys.readouterr().out
     part = out.split("\ninit ", 1)[1].split("\n--force", 1)[0]
     assert "custom" in part
+    for said in ("how agentweft talks to the model", "where it connects",
+                 "how it signs in", "set up again"):
+        assert said in " ".join(part.split()), said
 
 
 PLUGIN = "agentweft/integrations/claude-code"
@@ -426,21 +436,23 @@ def test_init_stopped_at_a_question_exits_clean_and_writes_nothing(
     assert list(place.iterdir()) == []
 
 
-PROVIDER_STEP = ["which provider runs the models",
-                 "  1. claude (default)",
-                 "  2. custom: a gateway, Bedrock, a local server or the"
-                 " operator's own adapter"]
+PROVIDER_STEP = ["how agentweft talks to the model",
+                 "  1. Claude Code CLI (default): " + init.WORDS[
+                     "claude-cli"][1],
+                 "  2. Messages API: " + init.WORDS["anthropic-messages"][1],
+                 "  3. custom: " + init.CUSTOM_SAID]
 
 
-@pytest.mark.parametrize("said", ["", "1", "claude", "CLAUDE"])
-def test_the_provider_step_always_shows_and_takes_claude(place, monkeypatch,
-                                                         capsys, said):
-    asked = answers(monkeypatch, said, "")
+@pytest.mark.parametrize("said", ["", "1", "claude code cli",
+                                  "CLAUDE CODE CLI"])
+def test_the_first_step_always_shows_and_takes_claude_code(
+        place, monkeypatch, capsys, said):
+    asked = answers(monkeypatch, said, "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[claude]: ", "[login]: "]
+    assert asked == ["[Claude Code CLI]: ", "[Anthropic]: ", "[login]: "]
     lines = capsys.readouterr().out.splitlines()
     at = lines.index(PROVIDER_STEP[0])
-    assert lines[at:at + 3] == PROVIDER_STEP
+    assert lines[at:at + 4] == PROVIDER_STEP
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-sub\n")
 
@@ -450,7 +462,7 @@ def nothing_written(place):
         and list(place.iterdir()) == []
 
 
-@pytest.mark.parametrize("pick", ["2", "custom"])
+@pytest.mark.parametrize("pick", ["3", "custom"])
 def test_custom_with_no_file_says_where_to_read_and_writes_nothing(
         place, monkeypatch, capsys, pick):
     asked = answers(monkeypatch, pick, "")
@@ -507,16 +519,17 @@ def test_a_file_path_at_the_provider_question_is_taken_as_custom(
     own.write_text(OWN, encoding="utf-8")
     asked = answers(monkeypatch, quote + str(own) + quote)
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[claude]: "]
+    assert asked == ["[Claude Code CLI]: "]
     assert connectors_file().read_text(encoding="utf-8") == OWN
     assert "the connector: mine" in capsys.readouterr().out
 
 
 def test_a_path_to_no_file_at_the_provider_question_is_asked_again(
         place, monkeypatch, capsys, tmp_path):
-    asked = answers(monkeypatch, str(tmp_path / "none.yml"), "", "")
+    asked = answers(monkeypatch, str(tmp_path / "none.yml"), "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[claude]: ", "[claude]: ", "[login]: "]
+    assert asked == ["[Claude Code CLI]: ", "[Claude Code CLI]: ",
+                     "[Anthropic]: ", "[login]: "]
     out = capsys.readouterr().out
     assert "the path of a connectors file" in out
 
