@@ -194,8 +194,10 @@ def go(leg):
                 seen_lost = [front.Observed(s, front.STOPPED_SEEN)
                              for s in seen_lost]
             else:
-                part = undone.items(run, fm)
+                every = list(earlier) + ran
+                part = undone.items(run, fm, every)
                 run.left_undone = part
+                seen_lost = seen_lost + undone.taken_on(run, every)
             if getattr(run, "lost_ran", False) and trail.closed:
                 trail.timed("left-undone", trail.closed[-1][0].step,
                             since(began), not seen_lost and not unread,

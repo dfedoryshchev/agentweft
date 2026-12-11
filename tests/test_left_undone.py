@@ -432,6 +432,81 @@ def test_a_step_that_says_it_left_requested_work_ends_the_run_done_in_part(
         '- "neg(2) returns 2" - patcher.md left it undone: its own run')
 
 
+TO_PATCHER = ONE + ('LEFT UNDONE: "add(1, 2) returns -1" - you told me "do not'
+                    ' fix it"')
+
+
+def test_a_part_a_later_step_did_with_the_gates_green_leaves_the_run_done(
+        tmp_path, monkeypatch):
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch,
+                                             TO_PATCHER, ONE, PATCHED)
+    assert asked == ["worker.md", "patcher.md", ACCEPT, RETRO]
+    assert code == stops.EXIT_OK, head[:12]
+    assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
+    assert LEFT not in head
+    seen = head.index(front.TAKEN_ON)
+    assert head[seen + 1].startswith(
+        '- "add(1, 2) returns -1" - worker.md left it undone'), head[seen + 1]
+    assert "patcher.md changed the product code after it" in head[seen + 1]
+
+
+def a_pass(step, writes, changed):
+    return {"step": step, "writes": writes, "facts": {"changed": changed}}
+
+
+SAID_LEFT = {"worker.md": 'LEFT UNDONE: "neg(2) returns 2" - not mine'}
+
+
+class Changed(object):
+    hashed = True
+
+    def __init__(self, files):
+        self.files = files
+
+    def product_changed(self):
+        return self.files
+
+
+def left_run(start=None):
+    run = Run(start)
+    run.produced = dict(SAID_LEFT)
+    return run
+
+
+@pytest.mark.parametrize("passes, start, part", [
+    ([a_pass("worker.md", "tests", True), a_pass("patcher.md", "product",
+                                                 True)],
+     Changed(["calc.py"]), False),
+    ([a_pass("worker.md", "tests", True), a_pass("patcher.md", "product",
+                                                 False)],
+     Changed(["calc.py"]), True),
+    ([a_pass("patcher.md", "product", True), a_pass("worker.md", "tests",
+                                                    True)],
+     Changed(["calc.py"]), True),
+    ([a_pass("worker.md", "tests", True), a_pass("patcher.md", "product",
+                                                 True)],
+     Changed([]), True),
+    ([a_pass("worker.md", "product", True), a_pass("patcher.md", "product",
+                                                   True)],
+     Changed(["calc.py"]), True),
+    ([a_pass("worker.md", "", True), a_pass("patcher.md", "product", True)],
+     Changed(["calc.py"]), True),
+    (None, Changed(["calc.py"]), True),
+], ids=["a later product step changed the code", "the later step changed"
+        " nothing", "the product step ran before it", "no product file"
+        " changed", "the step writes product itself", "the step names no"
+        " kind", "no passes read"])
+def test_a_part_left_to_a_later_step_is_read_by_its_effect(passes, start,
+                                                           part):
+    run = left_run(start)
+    fm = runner.config("fix-with-test")
+    marked = undone.items(run, fm, passes)
+    seen = undone.taken_on(run, passes)
+    assert bool(marked) == part
+    assert bool(seen) != part
+    assert all(getattr(s, "label", None) == front.TAKEN_ON for s in seen)
+
+
 def test_a_run_that_left_nothing_undone_ends_done(tmp_path, monkeypatch):
     asked, code, head, journal = run_shipped(tmp_path, monkeypatch, ONE, ONE,
                                              PATCHED)

@@ -20,7 +20,11 @@ run, its code unfinished, could not tell by running it. a run that got
 through runs it.
 
 a step's own line makes the outcome `done in part` (`stops.PART`), the left
-items listed first on the head, and the exit `stops.EXIT_PART`. a lost test
+items listed first on the head, and the exit `stops.EXIT_PART`, unless a
+later step held to the product code changed it after that step, on a run
+whose gates all passed: then the part is the later step's, read by that
+effect and never by the line's words, and its line is observed only
+(`taken_on`). a lost test
 is observed only: it is listed on the head as what would end the run `done in
 part`, and the outcome and the exit stay as they are, because a test an
 earlier go wrote that the gates refused (one that could not be collected) and
@@ -247,16 +251,56 @@ def routed(run, test):
     return False
 
 
-def items(run, fm):
-    """-> the head's lines for the work a step said it left undone, [] for
-    none."""
+def after_it(step, passes, start):
+    """-> the step that changed the product code after the last pass of
+    `step`, when `step` writes something other than product code: a step
+    the flow holds to writing `product` whose pass changed the place, on a
+    run whose product files differ from its start. None otherwise."""
+    if not passes:
+        return None
+    last = max((n for n, p in enumerate(passes) if p.get("step") == step),
+               default=None)
+    if last is None or passes[last].get("writes") in ("", None, "product"):
+        return None
+    if start is not None and getattr(start, "hashed", False) \
+            and not start.product_changed():
+        return None
+    for p in passes[last + 1:]:
+        if p.get("writes") == "product" and \
+                (p.get("facts") or {}).get("changed") is True:
+            return p["step"]
+    return None
+
+
+def left(run, passes=None):
+    """-> [(head line, the step that did it after, or None)] for each
+    LEFT UNDONE line (`typed`): the later step is `after_it`'s."""
     out = []
+    start = getattr(run, "start", None)
     for what, step, why, found in typed(getattr(run, "produced", None),
                                         getattr(run, "task_text", "") or ""):
-        out.append('"' + what + '" - ' + step + " left it undone"
-                   + (": " + why if why else "")
-                   + ("" if found else " (its quote is not in the request)"))
+        out.append(('"' + what + '" - ' + step + " left it undone"
+                    + (": " + why if why else "")
+                    + ("" if found else " (its quote is not in the request)"),
+                    after_it(step, passes, start)))
     return out
+
+
+def items(run, fm, passes=None):
+    """-> the head's lines for the work a step said it left undone, [] for
+    none; a part a later step did (`taken_on`) is not one."""
+    return [line for line, by in left(run, passes) if not by]
+
+
+def taken_on(run, passes=None):
+    """-> the head's observed lines for each part a step left undone that a
+    later step, held to the product code, changed the code after: the
+    run got through its gates, so the outcome is not changed for it."""
+    from . import front
+
+    return [front.Observed(line + "; " + by + " changed the product code"
+                           " after it", front.TAKEN_ON)
+            for line, by in left(run, passes) if by]
 
 
 def observed(run, fm, stopped=False):

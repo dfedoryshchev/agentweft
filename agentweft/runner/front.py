@@ -787,10 +787,13 @@ WOULD_LET = ("would go on past the cap on the lead's word, observed only (the"
              " run parks as before):")
 BY_EFFECT = ("would go to the lead, read by its effect, observed only (the"
              " outcome is not changed for it):")
+TAKEN_ON = ("left by a step for a later step of the flow, which changed the"
+            " product code with every gate green, observed only (the outcome"
+            " is not changed for it):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
-         WOULD_HOLD, WOULD_LET, BY_EFFECT)
+         WOULD_HOLD, WOULD_LET, BY_EFFECT, TAKEN_ON)
 
 
 class Observed(str):
