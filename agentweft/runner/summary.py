@@ -2111,10 +2111,15 @@ def ended(stopped, unsure=(), part=()):
     return out + (" - " + stops.flat(why) if why else "")
 
 
+RUNS_AGAIN = ", which runs again when carried on"
+CARRIED_UNDER = "; what carries it on is under needs the operator"
+
+
 def left_undone(stopped, needs, changes):
     """-> the plain line a stopped run's "not done" leads with: where it
     stopped, the steps its needs section says are left to run, and what
-    git says of what it changed. None on a run that did not stop."""
+    git says the run changed, counted as the changed line counts it
+    (`run_files`). None on a run that did not stop."""
     if not stopped:
         return None
     from agentweft.orchestrate import park
@@ -2134,20 +2139,19 @@ def left_undone(stopped, needs, changes):
     out = "not done: the run stopped at " + at
     if left is not None and at not in left \
             and "stopped after  " + at not in (needs or ()):
-        out = out + ", which runs again when carried on"
+        out = out + RUNS_AGAIN
         if left == []:
             out = out + ","
     if left:
         out = out + "; left to run" + (" after it" if at not in left
                                        else "") + ": " + ", ".join(left)
     elif left == []:
-        return (out + " with no step left to run after it; what carries it"
-                " on is under needs the operator")
+        return out + " with no step left to run after it" + CARRIED_UNDER
     else:
         out = out + "; the steps after it have not run"
     if not changes.get("git"):
         return out
-    files = changes.get("files") or []
+    files = run_files(changes)[0]
     if not files:
         return out + "; nothing in the tree changed"
     return (out + "; the " + (str(len(files)) + " files" if len(files) > 1

@@ -1216,25 +1216,48 @@ NO_NEXT_LEG = ("cancelled: a cancelled run takes no next leg, so nothing"
 NO_CARRY = "  recommendation: none: " + NO_NEXT_LEG
 
 
+RUN_AGAIN = "to run again from there"
+
+
 def uncarried(folder):
     """take every line that carries the run on out of the leg's handoff.md,
     written before the run was cancelled: each `to carry on` block and each
-    command or recommendation that names `--resume`."""
-    from . import summary
+    command or recommendation that names `--resume`, the decision's pointer
+    to the command under needs the operator, the not-done line's words that
+    the stopped step runs again, and what the needs section says after the
+    steps left to run: how carrying on goes, which a cancelled run has
+    none of."""
+    from . import front, summary
 
     path = Path(folder) / summary.FILE
     try:
         lines = path.read_text(encoding="utf-8").split("\n")
     except OSError:
         return
-    out, block = [], False
+    out, block, needs, after_left = [], False, False, False
     for line in lines:
-        if line.strip() == summary.CARRY_ON:
+        if line.startswith("## "):
+            needs = line.strip() in (summary.NEEDS, summary.WAS_NEEDS)
+            after_left = False
+        elif needs and line == "left":
+            after_left = None
+        elif needs and after_left is None and not line.startswith("  "):
+            after_left = True
+            out.append(line)
+            continue
+        if after_left:
+            continue
+        if line.strip() in (summary.CARRY_ON, RUN_AGAIN):
             block = True
             continue
         if block and line.startswith("  ") and line.strip():
             continue
         block = False
+        if line.strip() == front.CARRY:
+            continue
+        if line.startswith("- not done: the run stopped at "):
+            line = line.replace(summary.RUNS_AGAIN + ",", "").replace(
+                summary.RUNS_AGAIN, "").replace(summary.CARRIED_UNDER, "")
         if " --resume " in line and line.lstrip().startswith(
                 ("agentweft ", "recommendation: ")):
             if line.lstrip().startswith("recommendation: "):

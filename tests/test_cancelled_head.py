@@ -3,11 +3,15 @@ the interrupt's "carry on as it is", not a waiting question's "to carry on";
 it says the operator's next step is a new run."""
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from test_door import asks_then_answers
 from test_door_stop import slow_flow, stop_legs  # noqa: F401
+from test_handoff import CHANGED, not_done_of, stopped_build
 
-from agentweft.runner import door, taskstate
+from agentweft.orchestrate import park
+from agentweft.runner import door, stops, summary, taskstate
 
 NO_LEG = "a new run"
 
@@ -15,6 +19,43 @@ NO_LEG = "a new run"
 def carry_lines(head):
     return [l for l in (head or "").split("\n")
             if "--resume" in l or "carry on as it is" in l]
+
+
+CARRY_WORDS = ("carry on", "carries on", "carried on", "carrying on",
+               "runs again")
+
+
+def carried_lines(head):
+    """-> each line of a cancelled head that says the run is carried on,
+    beside the one saying nothing carries it on."""
+    return [l for l in (head or "").split("\n")
+            if any(w in l for w in CARRY_WORDS)
+            and door.NO_NEXT_LEG not in l]
+
+
+BEFORE = [("calc.py", 1, 1, "uncommitted, " + summary.BEFORE_RUN),
+          ("tests/test_calc.py", 4, 0, "untracked, " + summary.BEFORE_RUN)]
+
+
+@pytest.mark.parametrize("files, changed, clause", [
+    (BEFORE, "changed: nothing in the tree (and 2 changed before the run)",
+     "; nothing in the tree changed"),
+    (BEFORE[:1] + [("tests/test_calc.py", 4, 0, "untracked")],
+     "changed: 1 file (tests/test_calc.py) (and 1 changed before the run)",
+     "; the file it changed is not taken as done"),
+], ids=["changed only before the run", "one of its own beside one before"])
+def test_a_stopped_head_counts_the_files_the_run_changed_once_alike(
+        files, changed, clause):
+    needs = park.lines("worker.md", None, [("worker.md", 2)],
+                       ["worker.md", "reviewer.md"],
+                       "agentweft demo --resume demo-1",
+                       why="regex failed", cause=stops.GATE)
+    lines = stopped_build({"cause": stops.GATE, "why": "regex failed",
+                           "at": "worker.md"}, needs, dict(CHANGED,
+                                                           files=files))
+    assert any(l.startswith(changed) for l in lines), lines[:8]
+    [line] = [l for l in not_done_of(lines) if l.startswith("- not done: ")]
+    assert line.endswith(clause), line
 
 
 def test_a_run_cancelled_while_it_works_names_no_resume(stop_legs,
@@ -27,6 +68,7 @@ def test_a_run_cancelled_while_it_works_names_no_resume(stop_legs,
     found = door.cancel(got["run"])
     assert found["status"] == taskstate.CANCELLED, found
     assert carry_lines(found["head"]) == [], found["head"]
+    assert carried_lines(found["head"]) == [], found["head"]
     assert NO_LEG in found["head"]
     md = (tmp_path / "runs" / got["run"] / "handoff.md").read_text(
         encoding="utf-8")
@@ -46,4 +88,5 @@ def test_a_run_cancelled_while_it_waits_names_no_resume(stop_legs,
     found = door.cancel(got["run"])
     assert found["status"] == taskstate.CANCELLED, found
     assert carry_lines(found["head"]) == [], found["head"]
+    assert carried_lines(found["head"]) == [], found["head"]
     assert NO_LEG in found["head"]
