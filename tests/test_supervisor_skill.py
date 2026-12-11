@@ -136,14 +136,20 @@ ITEMS = (
     " type `agentweft answer`, `--answer` or `agentweft mcp` in a shell: the"
     " guard refuses any shell line holding those words, in any folder.",
     "8. At the end (`completed`, `failed`, `cancelled`): print `said` as it"
-    " is, then the head exactly as returned, every line, inside one fenced"
-    " code block, then the handoff's path. Nothing comes before `said`: no"
-    " lead-in or summary line of your own. Add nothing of your own: no"
-    " summary, no reading of how it went, no verdict, no list of what to do"
-    " next other than item 11's one line. Only an end carries the head, and"
-    " `said` never repeats it. The run's work is the run's: never call it"
-    " yours (\"my fix\", \"my change\"). For detail while a run works,"
-    " `agentweft events <run> --since <n>` prints its events.",
+    " is, as plain lines, then the head exactly as returned, every line,"
+    " inside one fenced code block, then the handoff's path. The block is a"
+    " line holding only three backticks, the head's lines, and a line"
+    " holding only three backticks (four where the head holds a line of"
+    " three), so the head shows as text and never renders as markdown."
+    " Nothing comes before `said`: no lead-in or summary line of your own."
+    " Add nothing of your own: no summary, no reading of how it went, no"
+    " verdict, no list of what to do next other than item 11's one line."
+    " Only an end carries the head, and `said` never repeats it. Print the"
+    " head once: the tool's result carries it to you as data, and your"
+    " block is the operator's copy, so never print it again, whole or in"
+    " part. The run's work is the run's: never call it yours (\"my fix\","
+    " \"my change\"). For detail while a run works, `agentweft events <run>"
+    " --since <n>` prints its events.",
     "9. While a run works or waits in a folder, the guard refuses every edit"
     " and shell line there except these, typed exactly, one per call, no"
     " pipe, no quotes, nothing added: `agentweft status <run>`, `agentweft"
@@ -157,8 +163,9 @@ ITEMS = (
     " never offer to cancel the run so that you can make the edit yourself.",
     "11. After a run ends, never offer to change the code yourself, even when"
     " the folder is free. If the head leaves work undone (left undone, tests"
-    " left red, a nice-to-do), offer in one line the flow that fits it, sized"
-    " as in steps 3-4, and start nothing until the operator agrees.",
+    " left red, a nice-to-do), offer the flow that fits it, sized as in steps"
+    " 3-4, in one line with nothing after it, and start nothing until the"
+    " operator agrees.",
     "Before you show a task, run `git -C <place> status --short` once: the"
     " guard lets it through while no run holds the folder. If it lists"
     " changes, say in one line that the folder already holds uncommitted"
@@ -168,6 +175,8 @@ ITEMS = (
     " open: a value, a behaviour or a case the operator never ruled stays"
     " open in the task for the run to ask about, never filled in by you from"
     " a guess or from an earlier line that was not their ruling.",
+    "The question shows once in your turn: that block, and the dialog's one"
+    " line.",
     "12. The `by` on an answer is the run's record of how the answer came, not"
     " a finding: never tell the operator a hook answered, and never ask the"
     " operator a run's question before the run asks it.")
