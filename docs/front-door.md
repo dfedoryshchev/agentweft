@@ -76,14 +76,16 @@ the run started included:
 {"type": "result", "v": 1, "run": "...", "leg": "...", "flow": "fix-with-test",
  "status": "input_required", "reason": null, "exit": 5, "outcome": "...",
  "head": "<the top of handoff.md>", "handoff": {"md": "...", "json": null},
- "questions": [...], "decided_for_you": [], "cost": {"usd": "0.02", "kind": "priced"},
- "tokens": {...}, "wall_s": 41, "selection": null}
+ "questions": [...], "decided_for_you": [], "relayed": [],
+ "cost": {"usd": "0.02", "kind": "priced"}, "tokens": {...}, "wall_s": 41,
+ "selection": null}
 ```
 
-`decided_for_you` lists every answer the operator did not give in person:
-the lead's under "you decide", one relayed by a client, and one given through
-a dialog an Elicitation hook could have answered (`operator:dialog-hooked`,
-docs/mcp.md). `gates_python`, there only for a run whose gates start a bare
+`decided_for_you` lists every answer the operator did not give: the lead's
+under "you decide", and one given through a dialog an Elicitation hook could
+have answered (`operator:dialog-hooked`, docs/mcp.md). `relayed` lists every
+answer a client passed on (`relayed:<client>`): the operator's answer,
+relayed by that client. `gates_python`, there only for a run whose gates start a bare
 `python`, is the newest leg's `gate_python`. the process exits
 with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
 route failed, 5 waiting for the operator, 130 cancelled. on the text face a

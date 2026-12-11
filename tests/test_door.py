@@ -128,7 +128,8 @@ def test_an_answer_reaches_the_runner_as_the_string_answer_takes(
     assert (answered["data"]["answer"], answered["data"]["by"],
             answered["data"]["question"]) == ("blue", "relayed:codex",
                                               q["id"])
-    assert found["decided_for_you"][0]["by"] == "relayed:codex"
+    assert found["relayed"][0]["by"] == "relayed:codex"
+    assert found["decided_for_you"] == []
     with pytest.raises(ValueError):
         door.answer(got["run"], "answer", "again")
 

@@ -69,8 +69,7 @@ def test_a_relayed_carry_on_answer_is_recorded_as_relayed(legs, monkeypatch):
     assert got["exit"] == 0, out_of(got)
     assert door.status(run)["status"] == "completed"
     assert answered_by(run) == ["relayed:claude-code"]
-    assert door.status(run)["decided_for_you"][0]["by"] == \
-        "relayed:claude-code"
+    assert door.status(run)["relayed"][0]["by"] == "relayed:claude-code"
 
 
 def test_what_a_relayed_leg_runs_does_not_inherit_the_relayed_mark(

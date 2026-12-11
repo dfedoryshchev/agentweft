@@ -3,18 +3,18 @@ and the result object of one that ended, one shape on every face.
 
     {"type": "result", "v": 1, "run", "leg", "flow", "status", "reason",
      "exit", "head", "handoff": {"md", "json"}, "questions": [...],
-     "decided_for_you": [...], "cost": {"usd", "kind"}, "tokens", "wall_s",
-     "selection"}
+     "decided_for_you": [...], "relayed": [...], "cost": {"usd", "kind"},
+     "tokens", "wall_s", "selection"}
 
 `run` is the id the run's first leg took, `leg` its newest leg's. `status`
 and `reason` are the task state (`taskstate`); `exit` the code the JSON
 faces exit with. `questions` are the open question objects (`question`),
-`decided_for_you` every answer the operator did not give in person: the
-lead's under "you decide", and one relayed by a client, which agentweft
-never saw. both lists are read from the run's events, and
-`decided_for_you` is null when any leg of the run wrote none (it ran on the
-text face): a list read off part of a run would say nothing was decided in
-the legs it cannot see. `cost.kind` says what the
+`decided_for_you` every answer the operator did not give: the lead's under
+"you decide", and one through a dialog a hook could have answered;
+`relayed` every answer that is the operator's, passed on by a client. the
+lists are read from the run's events, and each is null when any leg of the
+run wrote none (it ran on the text face): a list read off part of a run
+would say nothing was decided in the legs it cannot see. `cost.kind` says what the
 dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
 calls had no price) or `nothing spent`. `gates_python`, only for a run
 whose gates start a bare python, is the file each such name starts in its
@@ -51,6 +51,7 @@ SCHEMA = {
         "questions": {"type": "array", "items": {"type": "object"}},
         "decided_for_you": {"type": ["array", "null"],
                             "items": {"type": "object"}},
+        "relayed": {"type": ["array", "null"], "items": {"type": "object"}},
         "cost": {"type": "object", "additionalProperties": False,
                  "required": ["usd", "kind"],
                  "properties": {"usd": TEXT_OR_NULL,
@@ -113,9 +114,6 @@ def decided_for_you(answers):
         by = e["data"].get("by") or ""
         if by == "lead":
             said = "decided by the run's lead under the operator's you decide"
-        elif by.startswith(events.ANSWER_BY_PREFIX):
-            said = ("came through " + by[len(events.ANSWER_BY_PREFIX):]
-                    + ", not seen by agentweft")
         elif by == DIALOG_HOOKED:
             said = ("came through a dialog that an Elicitation hook could have"
                     " answered with no person")
@@ -124,6 +122,20 @@ def decided_for_you(answers):
         out.append({"question": e["data"].get("question"), "by": by,
                     "answer": e["data"].get("answer"), "said": said,
                     "reverse": "resume the run with another answer"})
+    return out
+
+
+def relayed(answers):
+    """-> the answers of `question.answered` events a client relayed: each
+    the operator's own answer, said as relayed by that client."""
+    out = []
+    for e in answers:
+        by = e["data"].get("by") or ""
+        if by.startswith(events.ANSWER_BY_PREFIX):
+            out.append({"question": e["data"].get("question"), "by": by,
+                        "answer": e["data"].get("answer"),
+                        "said": "the operator's answer, relayed by "
+                        + by[len(events.ANSWER_BY_PREFIX):]})
     return out
 
 
@@ -181,6 +193,7 @@ def of_run(run, runs=None):
         asked = [q] if q is not None else []
     said = [e for f in folders for e in events.read(f)]
     answers = [e for e in said if e.get("type") == events.QUESTION_ANSWERED]
+    seen = all((f / events.FILE).is_file() for f in folders)
     spend = record.data.get("spend") or {}
     selection = newest / "selection.json"
     out = {"type": "result", "v": V, "run": record.origin,
@@ -195,8 +208,8 @@ def of_run(run, runs=None):
                         "json": str(newest / "handoff.json")
                         if (newest / "handoff.json").is_file() else None},
             "questions": asked,
-            "decided_for_you": decided_for_you(answers) if all(
-                (f / events.FILE).is_file() for f in folders) else None,
+            "decided_for_you": decided_for_you(answers) if seen else None,
+            "relayed": relayed(answers) if seen else None,
             "cost": cost_of(spend),
             "tokens": {"counted": spend.get("counted"),
                        "estimated": spend.get("estimated")},
@@ -213,6 +226,6 @@ def refused(flow, why, code=stops.EXIT_START):
             "status": taskstate.FAILED, "reason": taskstate.COULD_NOT_START,
             "exit": code, "outcome": None, "head": why,
             "handoff": {"md": None, "json": None}, "questions": [],
-            "decided_for_you": [], "cost": cost_of({}),
+            "decided_for_you": [], "relayed": [], "cost": cost_of({}),
             "tokens": {"counted": None, "estimated": None}, "wall_s": None,
             "selection": None}

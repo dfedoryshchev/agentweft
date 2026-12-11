@@ -51,7 +51,7 @@ def test_a_terminal_answer_to_a_verb_s_run_keeps_its_events(tmp_path,
     assert found["status"] == "completed"
     kinds = [e["type"] for e in events.of_run(run)]
     assert events.QUESTION_ANSWERED in kinds and kinds[-1] == "run.ended"
-    assert [d["by"] for d in found["decided_for_you"]] == ["relayed:codex"]
+    assert [d["by"] for d in found["relayed"]] == ["relayed:codex"]
 
 
 def test_a_run_with_a_leg_that_wrote_no_events_lists_nothing_as_decided(
@@ -63,3 +63,4 @@ def test_a_run_with_a_leg_that_wrote_no_events_lists_nothing_as_decided(
     newest = state.RUNS / found["leg"]
     (newest / events.FILE).unlink()
     assert result.of_run(run)["decided_for_you"] is None
+    assert result.of_run(run)["relayed"] is None

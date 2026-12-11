@@ -242,7 +242,8 @@ def view(found):
     failed, cancelled), never while it works or waits; never the handoff's
     text. a leg an answer just started is said as carrying the run on."""
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
-            "head", "handoff", "questions", "decided_for_you", "cost")
+            "head", "handoff", "questions", "decided_for_you", "relayed",
+            "cost")
     out = dict((k, found.get(k)) for k in keep)
     if found.get("status") not in ENDED:
         out["head"] = None

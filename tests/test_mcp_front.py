@@ -263,7 +263,7 @@ def test_the_older_handshake_gets_the_question_as_data_and_a_relayed_answer(
     [answered] = [e for e in events_of(tmp_path, view["run"])
                   if e["type"] == "question.answered"]
     assert answered["data"]["by"] == "relayed:mcp-client"
-    assert done["structuredContent"]["decided_for_you"][0]["by"] == \
+    assert done["structuredContent"]["relayed"][0]["by"] == \
         "relayed:mcp-client"
 
 

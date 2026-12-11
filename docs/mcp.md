@@ -58,7 +58,8 @@ run another one started, and a run goes on with its server gone.
   the option id they picked and their words, or their words alone with no
   option (read as `agentweft answer --text` reads them,
   `docs/front-door.md`); recorded `by:
-  relayed:<client>` and listed on the head as decided for the operator. no
+  relayed:<client>` and listed on the result's `relayed` as the operator's
+  answer, relayed by that client, never as decided for the operator. no
   argument can make it an operator's own answer or the lead's.
 - `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
   it asks the run to stop and waits up to 2 seconds. a run closed by then

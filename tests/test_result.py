@@ -15,19 +15,17 @@ def answered(by, answer="blue"):
             "data": {"question": "q-1", "answer": answer, "by": by}}
 
 
-def test_the_lead_s_answer_and_a_relayed_one_are_decided_for_the_operator():
-    said = result.decided_for_you([answered("lead", "you decide"),
-                                   answered("relayed:codex"),
-                                   answered("operator:cli"),
-                                   answered("operator:dialog"),
-                                   answered("operator:typed"),
-                                   answered("operator:dialog-hooked")])
-    assert [d["by"] for d in said] == ["lead", "relayed:codex",
-                                       "operator:dialog-hooked"]
+def test_the_lead_s_answer_and_a_hooked_one_are_decided_for_the_operator():
+    answers = [answered("lead", "you decide"), answered("relayed:codex"),
+               answered("operator:cli"), answered("operator:dialog"),
+               answered("operator:typed"), answered("operator:dialog-hooked")]
+    said = result.decided_for_you(answers)
+    assert [d["by"] for d in said] == ["lead", "operator:dialog-hooked"]
     assert "you decide" in said[0]["said"]
-    assert said[1]["said"] == "came through codex, not seen by agentweft"
-    assert "no person" in said[2]["said"]
+    assert "no person" in said[1]["said"]
     assert all(d["reverse"] for d in said)
+    assert [d["said"] for d in result.relayed(answers)] == [
+        "the operator's answer, relayed by codex"]
 
 
 @pytest.mark.parametrize("spend, kind, usd", [
@@ -69,7 +67,8 @@ def test_a_relayed_answer_is_on_the_result_and_a_typed_one_is_not(
     run = a_replay(tmp_path, monkeypatch, capsys, "ruling-resume", by=by)
     found = result.of_run(run)
     assert found["run"] == run and found["leg"] != run
-    assert bool(found["decided_for_you"]) == listed
+    assert bool(found["relayed"]) == listed
+    assert found["decided_for_you"] == []
 
 
 def test_run_ended_names_handoff_json_as_the_result_does(tmp_path,
