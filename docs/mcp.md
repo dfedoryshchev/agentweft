@@ -88,11 +88,19 @@ run another one started, and a run goes on with its server gone.
   comes back as it ended. only a run whose processes still run after its
   tree was ended from outside is an error, naming the pids it still sees.
 
-a result about a run comes in two parts. `structuredContent` is the whole
-result object: its state, `said`, the open questions, the head once the run
-has ended, the handoff's path, `progress` and the rest named above. it is
-what the session's model reads: where a result carries `structuredContent`,
-Claude Code hands the model that object and not the text. `content` is one
+a result about a run comes in two parts, as its client adapter renders it.
+for the plain one `structuredContent` is the whole result object: its
+state, `said`, the open questions, the head once the run has ended, the
+handoff's path, `progress` and the rest named above, what a session's model
+reads. Claude Code hands its model, and shows in the tool's box, the
+structured half as JSON in place of the text wherever a result carries one,
+so for `claude-code` that half holds only what the session acts on: none
+while the run works, so the box shows the one line; the run, its state and
+the question's id beside `ask` while it waits on a question asked with the
+picker (`said` and the question objects for one asked without it); the run,
+its state and `show` once it ended. a question and an end still fill the box
+with what the session then prints, since the box shows what the model
+reads. `content` is one
 text block for the operator, one line of where the run is: `progress` while
 it works, `run <id> waits on the operator: <the question's first line>`
 while it waits, or the end's state and outcome (`run <id> completed:

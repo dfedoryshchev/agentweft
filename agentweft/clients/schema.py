@@ -81,11 +81,11 @@ RESULT = shape("result", ["v", "kind", "run", "status", "line", "view"], {
     "v": V, "kind": {"enum": ["working", "asks", "ended"]}, "run": {},
     "status": {}, "said": {}, "head": {}, "handoff": {}, "progress": {},
     "asking": {}, "line": ANY_TEXT, "view": {"type": "object"},
-    "data_marked": {"type": "boolean"}},
+    "data_marked": {"type": "boolean"}, "ask": {}},
     "is not a key of a Result")
 
 RENDERED = shape("rendered", ["text", "structured"], {
-    "text": ANY_TEXT, "structured": {"type": "object"}, "show": ANY_TEXT},
+    "text": ANY_TEXT, "structured": {}, "show": ANY_TEXT},
     "is not a key of a Rendered")
 
 SHAPES = {"asking": ASKING, "ask": ASK, "notice-facts": NOTICE_FACTS,

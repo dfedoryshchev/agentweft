@@ -88,6 +88,32 @@ def test_a_cancelled_run_s_line_says_cancelled_not_interrupted():
         == "run f-1 cancelled"
 
 
+def test_a_claude_code_working_result_is_one_line_and_nothing_else():
+    found = ended(status=taskstate.WORKING, head=None)
+    got = server.called(found, client=ClaudeCode())
+    assert "structuredContent" not in got, got
+    [block] = got["content"]
+    assert "\n" not in block["text"]
+    assert server.called(found, client=Plain())["structuredContent"]
+
+
+def test_a_claude_code_end_carries_only_what_the_session_prints():
+    got = server.called(ended(), client=ClaudeCode())["structuredContent"]
+    assert set(got) == {"run", "status", "show"}
+
+
+def test_a_claude_code_question_carries_the_picker_and_its_id_alone():
+    from agentweft.runner import question, stops
+
+    q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
+                         role="b", leads=True, question="NEEDS: which one?")
+    found = {"run": "f-1", "leg": "f-2", "status": "input_required",
+             "questions": [q], "flow": "f"}
+    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    assert set(got) == {"run", "status", "question", "ask"}
+    assert got["question"] == q["id"]
+
+
 def test_a_policed_question_s_show_carries_no_tag(monkeypatch):
     from agentweft.runner import question, stops
 

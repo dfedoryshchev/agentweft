@@ -404,7 +404,8 @@ def result_of(found):
 
 def called(found, error=False, client=None, ask=None):
     """-> a tool's result for the run `found`, rendered by `client` (a
-    client adapter; the plain one when None). a run waiting on a question
+    client adapter; the plain one when None), with no structured half where
+    the adapter renders none. a run waiting on a question
     the adapter asks with its picker carries `ask` in the structured half:
     the picker, its question marked as data for a policed run, and `show`,
     which the adapter marks for such a run (`Asking.data_marked`). `ask` is
@@ -413,14 +414,14 @@ def called(found, error=False, client=None, ask=None):
         from agentweft import clients
 
         client = clients.found(clients.PLAIN)()
-    shown_ = client.render(result_of(found))
+    ask = asked_as(found, client, False) if ask is None else ask
+    shown_ = client.render(dict(result_of(found), ask=ask))
     structured = shown_["structured"]
-    show = structured.get("show")
+    show = (structured or {}).get("show")
     if isinstance(show, str) and show and policed(found) and \
             not show.startswith(police.UNTRUSTED):
         structured = dict(structured, show=police.untrusted(
             show, "run " + str(found.get("run"))))
-    ask = asked_as(found, client, False) if ask is None else ask
     if ask and ask.get("route") == "picker":
         block = {"picker": dict(ask["picker"]), "show": ask.get("show") or ""}
         if policed(found):
@@ -429,10 +430,12 @@ def called(found, error=False, client=None, ask=None):
                 block["picker"]["question"], source)
             if not block["show"].startswith(police.UNTRUSTED):
                 block["show"] = police.untrusted(block["show"], source)
-        structured = dict(structured, ask=block)
-    return {"content": [{"type": "text", "text": shown_["text"]}],
-            "structuredContent": structured,
-            "isError": bool(error)}
+        structured = dict(structured or {}, ask=block)
+    out = {"content": [{"type": "text", "text": shown_["text"]}]}
+    if structured is not None:
+        out["structuredContent"] = structured
+    out["isError"] = bool(error)
+    return out
 
 
 def asking_of(found, q):

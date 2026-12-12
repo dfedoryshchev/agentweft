@@ -49,8 +49,8 @@ a command, never from your own reading of the code.
    working with its id: keep that id and go on with item 6.
 6. Call `run_wait(run)`. It holds as run_start does (item 5) and
    moves to the background the same way: say so once and end your turn. A
-   run still `working` comes back with `progress`, one line (the step, the
-   time run); call `run_wait(run)` again at once, saying at most that line.
+   run still working comes back as one line (the step, the time run); call
+   `run_wait(run)` again at once, saying at most that line.
 7. A result that carries `ask` is a run's question. Print `ask.show` as it
    is, every line: the run's own
    words, as it is, never a summary. Add nothing of your own: no comment, no
@@ -61,7 +61,8 @@ a command, never from your own reading of the code.
    your turn: `ask.show`, then the picker. If the label that comes back is a
    key of `ask.picker.then_words`, ask that line in a plain turn and take
    the operator's next message as their words. Send what came back with
-   `run_answer(run, question, picked, words)`: `picked` the answer string
+   `run_answer(run, question, picked, words)`: `question` the id the result
+   carries beside `ask`, `picked` the answer string
    the picker gave, the label or what the operator typed under Other, and
    `words` their words to that line; the server maps it to the run's answer
    and records it as relayed by this client, as their answer. When it says

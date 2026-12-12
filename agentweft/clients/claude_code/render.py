@@ -38,13 +38,27 @@ def ended(result):
 
 
 def render(result):
-    """-> the Rendered for a Result: an end's head and `said` leave the
-    structured half for `show`, so the model reads the head once."""
-    seen = dict(result["view"])
+    """-> the Rendered for a Result. Claude Code hands its model, and shows
+    in the tool's box, the structured half as JSON in place of the text, so
+    that half holds only what the session acts on: none for a working run
+    (its one line says it all), the question's id beside the picker for a
+    question asked with one, the question objects and `said` for one that
+    is not, and `show` for an end, the head in it once."""
+    seen = result["view"]
+    kind = result.get("kind")
+    out = {"run": seen.get("run"), "status": seen.get("status")}
     show = ""
-    if result.get("kind") == "ended":
+    if kind == "working":
+        if not seen.get("stopping"):
+            return {"text": result["line"], "structured": None, "show": ""}
+        out.update(progress=seen.get("progress"), stopping=seen["stopping"])
+    elif kind == "asks":
+        asks = seen.get("questions") or [{}]
+        if (result.get("ask") or {}).get("route") == "picker":
+            out["question"] = asks[0].get("id")
+        else:
+            out.update(said=seen.get("said"), questions=seen.get("questions"))
+    else:
         show = ended(result)
-        seen.pop("head", None)
-        seen.pop("said", None)
-        seen["show"] = show
-    return {"text": result["line"], "structured": seen, "show": show}
+        out["show"] = show
+    return {"text": result["line"], "structured": out, "show": show}

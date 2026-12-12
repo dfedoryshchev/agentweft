@@ -497,9 +497,8 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     view = got["structuredContent"]
     assert view["status"] == "input_required"
     assert view["ask"]["picker"]["question"] == "which colour?"
-    [q] = view["questions"]
     said.write_text("done b" + NL, encoding="utf-8")
-    sent = c.call("run_answer", run=view["run"], question=q["id"],
+    sent = c.call("run_answer", run=view["run"], question=view["question"],
                   picked="green")
     assert not sent["isError"], sent
     done = c.call("run_wait", run=view["run"])

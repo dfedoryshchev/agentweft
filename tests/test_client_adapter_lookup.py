@@ -1,9 +1,9 @@
 """the server shows each request's results through a client adapter: the
 operator's `mcp: client:` first, else the one whose names hold the
-request's clientInfo name, else the plain one. both of core's adapters give
-the same bytes for a working run; claude-code asks a question with its
-picker (`test_client_ask.py`) and hands an end's head over in `show`
-(`test_client_render.py`)."""
+request's clientInfo name, else the plain one. both of core's adapters say
+the same one line; the plain one carries the full view beside it, and
+claude-code only what its session acts on (`test_client_render.py`, and
+its picker, `test_client_ask.py`)."""
 import io
 
 import pytest
@@ -66,42 +66,31 @@ FOUNDS = [
      "questions": [QUESTION]}]
 
 
-def test_both_adapters_render_the_same_bytes(tmp_path, monkeypatch):
+@pytest.mark.parametrize("found", FOUNDS[:2])
+def test_both_adapters_say_the_same_line(tmp_path, monkeypatch, found):
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
-    found = FOUNDS[0]
     mine = [server.parked(found, params(n), False)
             for n in ("claude-code", "some-client", None)]
-    assert mine[0] == mine[1] == mine[2]
-    assert server.called(found, client=ClaudeCode()) == \
-        server.called(found, client=Plain())
+    assert mine[1] == mine[2]
+    assert mine[0]["content"] == mine[1]["content"]
+    assert mine[0]["isError"] == mine[1]["isError"]
+    assert mine[1]["structuredContent"] == server.view(found)
 
 
-def test_an_end_differs_only_by_show_in_place_of_the_head(tmp_path,
-                                                         monkeypatch):
+def test_claude_code_s_structured_half_is_what_the_session_acts_on(
+        tmp_path, monkeypatch):
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
-    found = FOUNDS[1]
-    mine = [server.parked(found, params(n), False)
-            for n in ("claude-code", "some-client", None)]
-    assert mine[1] == mine[2] and mine[0]["content"] == mine[1]["content"]
-    shown = mine[0]["structuredContent"]
-    assert "```\nthe head\n```" in shown.pop("show")
-    plain = mine[1]["structuredContent"]
-    plain.pop("head"), plain.pop("said")
-    assert shown == plain
-
-
-def test_a_question_differs_only_by_the_picker_s_ask(tmp_path, monkeypatch):
-    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
-    found = FOUNDS[2]
-    mine = [server.parked(found, params(n), False)
-            for n in ("claude-code", "some-client", None)]
-    assert mine[1] == mine[2] and mine[1]["resultType"] == "input_required"
-    picker = server.called(found, client=ClaudeCode())
-    plain = server.called(found, client=Plain())
-    assert mine[0] == picker
-    ask = picker["structuredContent"].pop("ask")
-    assert ask["picker"]["question"] == "which colour?"
-    assert picker == plain
+    working, ended, asks = [server.parked(f, params("claude-code"), False)
+                            for f in FOUNDS]
+    assert "structuredContent" not in working
+    assert set(ended["structuredContent"]) == {"run", "status", "show"}
+    assert "```\nthe head\n```" in ended["structuredContent"]["show"]
+    assert set(asks["structuredContent"]) == {"run", "status", "question",
+                                              "ask"}
+    assert asks["structuredContent"]["ask"]["picker"]["question"] == \
+        "which colour?"
+    plain = server.parked(FOUNDS[2], params("some-client"), False)
+    assert plain["resultType"] == "input_required"
 
 
 def test_a_claude_code_wait_is_its_own_bound_and_a_plain_one_the_server_s(
