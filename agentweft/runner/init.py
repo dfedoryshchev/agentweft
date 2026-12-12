@@ -39,6 +39,8 @@ SIGNS = {"login": "claude's own login (a subscription or a console login),"
          "none": "no credential"}
 BUILT_IN_KEY = ("an API key, read at each call from the file"
                 " AGENTWEFT_KEY_FILE names")
+GATEWAY_KEY = ("an API key, read from a file at each call and sent as a"
+               " bearer token")
 LOCAL_URL = "http://127.0.0.1:8080"
 REGION = "us-east-1"
 TIERS = ("light", "standard", "strong", "frontier")
@@ -323,7 +325,9 @@ def setup():
         if profile:
             auth["profile"] = profile
     built = name == "claude-cli" and kind == "anthropic"
+    bearer = name == "claude-cli" and kind == "gateway"
     signs = ask("how it signs in", [(k, BUILT_IN_KEY if built and k == "key"
+                                     else GATEWAY_KEY if bearer and k == "key"
                                      else SIGNS.get(k, "handed by the"
                                                     " installed auth plug "
                                                     + k))
@@ -334,6 +338,10 @@ def setup():
         auth["file"] = text("the key file", str(
             settings.operator_home() / (made.name() + "-key")),
             check=full_refused)
+        if bearer:
+            from agentweft.providers import connectors
+
+            auth["scheme"] = connectors.BEARER
     if getattr(cls, "needs_model", False):
         made.models = models_of(name, kind)
     return made

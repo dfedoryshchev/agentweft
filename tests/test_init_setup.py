@@ -171,6 +171,16 @@ def test_the_cli_asks_no_model(place, monkeypatch, quiet):
     assert "models" not in written()["connectors"]["gateway"]
 
 
+def test_a_key_the_cli_hands_a_gateway_goes_as_a_bearer_token(
+        place, monkeypatch, quiet):
+    answering(monkeypatch, "", "2", "https://gw.example/v1", "")
+    assert agentweft(monkeypatch, "init") == 0
+    data = written()
+    auth = data["connectors"]["gateway"]["auth"]
+    assert (auth["kind"], auth["scheme"]) == ("key", connectors.BEARER)
+    assert connectors.check_file(data) == []
+
+
 def test_the_messages_api_asks_a_model_per_tier_with_the_shipped_defaults(
         place, monkeypatch, quiet):
     asked = answering(monkeypatch, "2", "1", "", "", "", "", "")
