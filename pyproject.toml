@@ -22,6 +22,10 @@ claude-cli = "agentweft.providers.cli_provider:CliProvider"
 anthropic-messages = "agentweft.providers.api_provider:ApiProvider"
 stub = "agentweft.providers.fake_provider:FakeProvider"
 
+[project.entry-points."agentweft.clients"]
+claude-code = "agentweft.clients.claude_code:ClaudeCode"
+mcp = "agentweft.clients.plain:Plain"
+
 [tool.pytest.ini_options]
 # bench/ holds task projects and hidden suites, run only against a copy
 testpaths = ["tests"]

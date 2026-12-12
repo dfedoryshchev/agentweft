@@ -1,0 +1,10 @@
+"""the plain client adapter, `mcp`: any MCP client no other adapter answers
+to. it asks with the form where the request can show one, else hands the
+question objects over as data; it has no notice, no guard and no session
+pointer, and renders a result as the transport's two halves."""
+from .base import Client
+
+
+class Plain(Client):
+    client = "mcp"
+    display = "the MCP client"
