@@ -896,6 +896,14 @@ class CliProvider(Provider):
     name = "cli"
     env_model = True
     adapter = "claude-cli"
+    kind = "runner"
+    plain = "Claude Code"
+    endpoints = ("anthropic", "gateway", "bedrock")
+    auth_kinds = ("login", "key", "cloud-chain")
+    model_routes = (("anthropic", "Anthropic"), ("gateway", "a gateway"),
+                    ("bedrock", "Bedrock"))
+    tier_table = "claude-sub"
+    gateway_scheme = "bearer"
     binary = "claude"
     transport_kind = "process"
     # what `auth status` says for a key handed as x-api-key

@@ -2,38 +2,47 @@
 
 the first run on someone else's machine needed a claude settings file nobody
 had written down, and a run once refused a line init itself had written into
-the project. so init asks only how the models are reached (the connector): the
-adapter in plain words, where it connects, how it signs in (the kinds that
-fit), and a model per tier for an adapter with no model of its own; over a
-connectors file already there it asks first whether to keep it. every
-other setting keeps the default the runner uses anyway: init writes them,
-commented out, into the operator's settings file in their own folder
-(`settings.operator_home`), where a place's files cannot reach, and says in
-one line that they stand at their defaults, naming any that does not;
-`agentweft settings` says each. then the setup check and one next step.
-nothing is written into the folder init is started in.
+the project. so init asks only how the models are reached (the connector),
+top-down by kind and built from the adapters installed, never from a list of
+products: how steps run (a runner, an API, or custom: a connectors file the
+operator wrote), which runner or which provider, where a runner's model
+comes from, how it signs in (the kinds that fit), and a model per tier only
+where the provider has no default map. each adapter says what init offers
+through its class (`kind`, `plain`, `endpoints`, `auth_kinds`,
+`first_party`, `providers`, `wire`, `model_routes`); the adapter the answers
+resolve to is named once, in the closing summary. over a connectors file
+already there it asks first whether to keep it. every other setting keeps
+the default the runner uses anyway: init writes them, commented out, into
+the operator's settings file in their own folder (`settings.operator_home`),
+where a place's files cannot reach, and says in one line that they stand at
+their defaults, naming any that does not; `agentweft settings` says each.
+then the setup check, brief, how to drive runs from a client whose program
+is on PATH, and one next step. nothing is written into the folder init is
+started in.
 """
+import ipaddress
 import re
+import shutil
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import settings
 
-YES = ("y", "yes")
-# core's adapters as init offers them: the plain words, then what each does
-WORDS = {"claude-cli": ("Claude Code CLI", "runs the operator's installed"
-                        " claude, which edits files"),
-         "anthropic-messages": ("Messages API", "agentweft's own http client"
-                                " for text steps, no file edits")}
-WHERE = {"anthropic": ("Anthropic", "direct to Anthropic's own API"),
-         "gateway": ("gateway", "a gateway in front of the model, its URL"
-                     " asked next"),
-         "bedrock": ("Bedrock", "Amazon Bedrock, its region and profile"
-                     " asked next"),
-         "local": ("local", "a server on this machine or the network, its"
-                   " URL asked next")}
-SIGNS = {"login": "claude's own login (a subscription or a console login),"
-                  " nothing to hand it",
+RUNNER, API = "runner", "api"
+URL = "a URL"
+# the endpoint kinds a base_url names, and the one a cloud chain signs in to
+OPEN = ("gateway", "local")
+CLOUD = "bedrock"
+NOTES = {"gateway": "its URL asked next",
+         "local": "its URL asked next",
+         CLOUD: "its region and AWS profile asked next"}
+RUNNER_SAID = "a program on this machine runs each step and edits the files"
+API_SAID = "agentweft calls the model over http, for text steps, no file edits"
+URL_SAID = ("a gateway or a server of your own; its address and the format"
+            " it speaks asked next")
+SIGNS = {"login": "the runner's own login (a subscription or a console"
+                  " login), nothing to hand it",
          "key": "an API key, read from a file at each call",
          "cloud-chain": "the AWS profile's own login, never a secret",
          "none": "no credential"}
@@ -50,13 +59,18 @@ NEEDED = "standard"
 
 class Setup(object):
     """what the questions settled: the adapter, the endpoint, the auth and
-    the models, all as the connectors file writes them."""
+    the models, all as the connectors file writes them; the connector's
+    name, and the runner or provider and where it connects in plain
+    words."""
 
-    __slots__ = ("adapter", "endpoint", "auth", "models")
+    __slots__ = ("adapter", "endpoint", "auth", "models", "called", "plain",
+                 "where")
 
-    def __init__(self, adapter, endpoint, auth, models=None):
+    def __init__(self, adapter, endpoint, auth, models=None, called="",
+                 plain="", where=""):
         self.adapter, self.endpoint, self.auth, self.models = \
             adapter, endpoint, auth, models
+        self.called, self.plain, self.where = called, plain, where
 
     def built_in(self):
         """-> the built-in connector this setup is, None for none."""
@@ -71,16 +85,12 @@ class Setup(object):
         return None
 
     def name(self):
-        kind = self.endpoint["kind"]
-        return self.adapter if kind == "anthropic" else kind
+        return self.called or self.endpoint["kind"]
 
     def said(self):
-        from agentweft.providers import connectors
-
-        kind = self.endpoint["kind"]
-        return ((self.built_in() or self.name()) + " (" + plain_of(
-            self.adapter, connectors.ADAPTERS.get(self.adapter)) + ", "
-            + WHERE.get(kind, (kind,))[0] + ", " + self.auth["kind"] + ")")
+        return ((self.built_in() or self.name()) + " (" + ", ".join(
+            w for w in (self.plain, self.where, self.auth["kind"]) if w)
+            + ") (adapter: " + self.adapter + ")")
 
 
 def plugged_adapters():
@@ -116,60 +126,62 @@ def auth_plugs():
                   if p.name not in schema.AUTH_KINDS)
 
 
-NO_ENDPOINT = ("{adapter} is not offered: it declares no endpoint kind"
-               " (`endpoints`), and a connector needs one; custom takes a"
-               " connectors file for it")
+LEFT_OUT = ("{adapter} is not offered: init offers an adapter by its kind"
+            " (`kind`: runner or api) and the endpoint kinds it reaches"
+            " (`endpoints`), and it declares one of them not; custom takes a"
+            " connectors file for it")
+
+
+def kind_of(name, cls):
+    """-> runner or api for an adapter init can offer, "" for any other."""
+    kind = getattr(cls, "kind", None)
+    return kind if kind in (RUNNER, API) and endpoints_of(name, cls) else ""
 
 
 def adapters():
-    """-> [(name, class)] init offers: core's, then the installed ones that
-    declare an endpoint kind, each one left out said."""
+    """-> [(name, class)] init offers: those registered, then the installed
+    ones, each that declares a kind and an endpoint kind; a plugged one left
+    out is said."""
     from agentweft.providers import connectors
 
-    out = [(n, connectors.ADAPTERS[n]) for n in WORDS
-           if n in connectors.ADAPTERS]
+    out = [(n, c) for n, c in connectors.ADAPTERS.items() if kind_of(n, c)]
     for name, cls in plugged_adapters():
-        if endpoints_of(name, cls):
+        if any(n == name for n, _ in out):
+            continue
+        if kind_of(name, cls):
             out.append((name, cls))
         else:
-            print(NO_ENDPOINT.format(adapter=plain_of(name, cls)))
+            print(LEFT_OUT.format(adapter=plain_of(name, cls)))
     return out
 
 
 def plain_of(name, cls=None):
-    if name in WORDS:
-        return WORDS[name][0]
     return getattr(cls, "plain", None) or name
 
 
 def endpoints_of(name, cls):
     from agentweft.providers import connectors
 
-    return tuple(connectors.ENDPOINTS.get(name)
-                 or getattr(cls, "endpoints", ()) or ())
+    return tuple(getattr(cls, "endpoints", ()) or connectors.ENDPOINTS.get(
+        name) or ())
 
 
-def signs_in(name, cls, endpoint):
-    """-> the auth kinds that fit adapter `name` on endpoint kind
-    `endpoint`, the default first: a login only direct to Anthropic, a cloud
-    chain only to its cloud, no credential first for a local server; then
-    every installed auth plug wherever a key fits."""
-    if endpoint == "bedrock":
+def signs_in(cls, endpoint, own):
+    """-> the auth kinds of adapter `cls` that fit endpoint kind `endpoint`,
+    the default first: a cloud chain only to its cloud and nothing else
+    there, a login only to the adapter's own hosts (`own`, an endpoint with
+    no base_url), no credential never to them and first for a server of
+    one's own; then every installed auth plug wherever a key fits."""
+    if endpoint == CLOUD:
         return ["cloud-chain"]
-    if name == "claude-cli":
-        kinds = ["login", "key"] if endpoint == "anthropic" else ["key"]
-    elif name == "anthropic-messages":
-        kinds = {"anthropic": ["key"], "local": ["none", "key"]}.get(
-            endpoint, ["key", "none"])
-    else:
-        said = list(getattr(cls, "auth_kinds", None)
-                    or ("login", "key", "none"))
-        kinds = [k for k in said if k != "cloud-chain" and (
-            k != "login" or (endpoint == "anthropic"
-                             and getattr(cls, "first_party", ())))]
-        if endpoint == "local" and "none" in kinds:
-            kinds.remove("none")
-            kinds.insert(0, "none")
+    said = list(getattr(cls, "auth_kinds", None) or ("login", "key", "none"))
+    mine = own and endpoint not in OPEN
+    kinds = [k for k in said if k != "cloud-chain"
+             and (k != "login" or (mine and getattr(cls, "first_party", ())))
+             and (k != "none" or not own)]
+    if endpoint == "local" and "none" in kinds:
+        kinds.remove("none")
+        kinds.insert(0, "none")
     if "key" in kinds:
         kinds += [k for k in auth_plugs() if k not in kinds]
     return kinds
@@ -208,7 +220,8 @@ def ask(question, options, files=False):
         print("  " + str(n) + ". " + word + (" (default)" if n == 1 else "")
               + (": " + said if said else ""))
     while True:
-        got = input("[" + among[0] + "]: ")
+        got = input("choose 1-" + str(len(among)) + ", or Enter for "
+                    + among[0] + ": ")
         if not got.strip():
             return among[0]
         found = picked(got, among)
@@ -222,8 +235,8 @@ def ask(question, options, files=False):
 
 
 CUSTOM = "custom"
-CUSTOM_SAID = ("a connectors file the operator wrote, for a gateway,"
-               " Bedrock, a local server or the operator's own adapter")
+CUSTOM_SAID = "a connectors file you wrote, for anything these questions do" \
+              " not ask"
 HOW_TO = "docs/connectors.md and docs/adapters.md say how to write one"
 KEEP = "keep as is"
 AGAIN = "set up again"
@@ -234,11 +247,11 @@ def text(question, default="", check=None, needed=""):
     line; with no default, `needed` says why one is asked for. `check(said)`
     says why an answer is refused, "" when it is taken; refused or blank
     with no default, the question is asked again."""
-    mark = (" (default " + default + ")" if default
-            else " (needed: " + needed + ")" if needed
-            else " (default none)")
+    prompt = ("type " + question + (", or Enter for " + default if default
+                                    else " (needed: " + needed + ")" if needed
+                                    else ", or Enter for none") + ": ")
     while True:
-        said = input(question + mark + ": ").strip().strip('"\'')
+        said = input(prompt).strip().strip('"\'')
         if not said:
             if default or not needed:
                 return default
@@ -251,8 +264,6 @@ def text(question, default="", check=None, needed=""):
 
 
 def url_refused(said):
-    from urllib.parse import urlsplit
-
     from agentweft.providers import egress
 
     if urlsplit(said).scheme not in ("http", "https") \
@@ -260,6 +271,18 @@ def url_refused(said):
         return ("not a URL with a host: write it as http(s)://host[:port]"
                 "/path")
     return ""
+
+
+def near(url):
+    """-> whether `url`'s host is this machine or a private network."""
+    host = urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_loopback or address.is_private
 
 
 def full_refused(said):
@@ -272,14 +295,22 @@ def full_refused(said):
 def custom():
     """-> the path of the connectors file the operator wrote, None for
     none."""
-    print("a connectors file the operator wrote is copied into the"
-          " operator's agentweft folder; " + HOW_TO)
-    got = input("its path (default: none): ").strip().strip('"\'')
+    print("a connectors file you wrote is copied into the operator's"
+          " agentweft folder; " + HOW_TO)
+    got = input("type its path, or Enter for none: ").strip().strip('"\'')
     return Path(got).expanduser() if got else None
 
 
 def default_setup():
-    return Setup("claude-cli", {"kind": "anthropic"}, {"kind": "login"})
+    """-> the built-in default connector as a Setup."""
+    from agentweft.providers import connectors
+
+    block = connectors.BUILT_IN[connectors.DEFAULT]
+    cls = connectors.ADAPTERS.get(block["adapter"])
+    kind = block["endpoint"]["kind"]
+    return Setup(block["adapter"], dict(block["endpoint"]),
+                 dict(block["auth"]), plain=plain_of(block["adapter"], cls),
+                 where=dict(routes_of(block["adapter"], cls)).get(kind, kind))
 
 
 def connector(yes, there=None):
@@ -287,88 +318,204 @@ def connector(yes, there=None):
     the path of a connectors file the operator wrote (None for none); a
     path typed at the first question is that file. `there` is the
     operator's connectors file when one is there already: the first
-    question is then keep as is, set up again or custom, and `yes` keeps
-    it; else `yes` takes every default."""
+    question is then keep as is or set up again, and `yes` keeps it; else
+    `yes` takes every default."""
     if yes:
         return KEEP if there is not None else default_setup()
     if there is not None:
         got = ask(str(there) + " is already there; what init does with it",
                   [(KEEP, "leave it byte for byte"),
-                   (AGAIN, "answer the questions below and write a new one"),
-                   (CUSTOM, CUSTOM_SAID)], files=True)
-        if got == KEEP or isinstance(got, Path):
+                   (AGAIN, "answer the questions below and write a new one,"
+                    " or take a connectors file you wrote")])
+        if got == KEEP:
             return got
-        if got == CUSTOM:
-            return custom()
     return setup()
 
 
+def providers_of(apis):
+    """-> [(id, display, base URL, has default tiers, name, class)] of the
+    providers the api adapters `apis` speak to, each id once, the first
+    adapter that names it serving it."""
+    out = []
+    for name, cls in apis:
+        for said in getattr(cls, "providers", ()) or ():
+            if any(o[0] == said[0] for o in out):
+                continue
+            out.append(tuple(said[:4]) + (name, cls))
+    return out
+
+
+def wires_of(apis):
+    """-> [(name, class)] of the api adapters a URL can be spoken to in,
+    one per wire format."""
+    out, seen = [], set()
+    for name, cls in apis:
+        wire = getattr(cls, "wire", None)
+        if wire and wire not in seen and set(endpoints_of(name, cls)) \
+                & set(OPEN):
+            seen.add(wire)
+            out.append((name, cls))
+    return out
+
+
+def routes_of(name, cls):
+    """-> [(endpoint kind, display)] a runner's model may come from: what
+    its `model_routes` declares among the kinds it reaches, else each kind
+    as named."""
+    reach = endpoints_of(name, cls)
+    return [(k, d) for k, d in (getattr(cls, "model_routes", ()) or ())
+            if k in reach] or [(k, k) for k in reach]
+
+
 def setup():
-    """-> the Setup the questions settle, or the custom file's path: how
-    agentweft talks to the model, where it connects, how it signs in, and a
-    model per tier when the adapter has no model of its own."""
+    """-> the Setup the questions settle, or the custom file's path."""
     offered = adapters()
-    words = [plain_of(n, c) for n, c in offered]
-    got = ask("how agentweft talks to the model",
-              [(w, WORDS[n][1] if n in WORDS else
-                getattr(c, "does", "") or "an installed adapter, " + n)
-               for w, (n, c) in zip(words, offered)]
-              + [(CUSTOM, CUSTOM_SAID)], files=True)
+    runners = [(n, c) for n, c in offered if kind_of(n, c) == RUNNER]
+    apis = [(n, c) for n, c in offered if kind_of(n, c) == API]
+    provided = providers_of(apis)
+    wires = wires_of(apis)
+    options = []
+    if runners:
+        options.append((RUNNER, "e.g. " + ", ".join(
+            plain_of(n, c) for n, c in runners) + "; " + RUNNER_SAID))
+    if provided or wires:
+        options.append(("API", "e.g. " + ", ".join(
+            [p[1] for p in provided] or [URL]) + "; " + API_SAID))
+    got = ask("how steps run", options + [(CUSTOM, CUSTOM_SAID)], files=True)
     if isinstance(got, Path):
         return got
     if got == CUSTOM:
         return custom()
-    name, cls = offered[words.index(got)]
-    kind = ask("where it connects", [WHERE.get(k, (k, ""))
-                                     for k in endpoints_of(name, cls)])
-    kind = next((k for k, w in WHERE.items() if w[0] == kind), kind)
-    endpoint = {"kind": kind}
-    auth = {}
+    if got == RUNNER:
+        return on_runner(runners)
+    return on_api(provided, wires)
+
+
+def one_of(question, pairs):
+    """-> the (name, class) of `pairs` the operator picks by its plain
+    words."""
+    words = [plain_of(n, c) for n, c in pairs]
+    return pairs[words.index(ask(question, [(w, "") for w in words]))]
+
+
+def on_runner(runners):
+    name, cls = one_of("which runner", runners)
+    plain = plain_of(name, cls)
+    routes = routes_of(name, cls)
+    said = ask("where " + plain + "'s model comes from",
+               [(d, NOTES.get(k, "")) for k, d in routes])
+    kind, where = next((k, d) for k, d in routes if d == said)
+    endpoint, auth = reached(kind)
+    own = kind not in OPEN and kind != CLOUD
+    return signed(Setup(name, endpoint, auth, called=kind, plain=plain,
+                        where=where), cls, own, own)
+
+
+def on_api(provided, wires):
+    got = ask("which provider", [(p[1], NOTES.get(p[0]) or "at " + p[2])
+                                 for p in provided]
+              + ([(URL, URL_SAID)] if wires else []))
+    if got != URL:
+        pid, display, base, has_default, name, cls = next(
+            p for p in provided if p[1] == got)
+        if pid in endpoints_of(name, cls):
+            endpoint, auth = reached(pid)
+        else:
+            endpoint, auth = {"kind": "gateway", "base_url": base}, {}
+        return signed(Setup(name, endpoint, auth, called=pid,
+                            plain=plain_of(name, cls), where=display),
+                      cls, True, bool(has_default))
+    address = text("its URL", check=url_refused,
+                   needed="the address the calls go to")
+    name, cls = one_of("the format it speaks", wires)
+    reach = endpoints_of(name, cls)
+    kind = "local" if near(address) else "gateway"
+    if kind not in reach:
+        kind = next(k for k in OPEN if k in reach)
+    return signed(Setup(name, {"kind": kind, "base_url": address}, {},
+                        called=kind, plain=plain_of(name, cls), where=URL),
+                  cls, False, False)
+
+
+def reached(kind):
+    """-> (the endpoint, the auth keys it brings) of endpoint kind `kind`,
+    asking what it needs: a URL, or a region and a profile."""
+    endpoint, auth = {"kind": kind}, {}
     if kind == "gateway":
         endpoint["base_url"] = text("the gateway's URL", check=url_refused,
                                     needed="a URL the calls go to")
     elif kind == "local":
         endpoint["base_url"] = text("the server's URL", LOCAL_URL,
                                     check=url_refused)
-    elif kind == "bedrock":
+    elif kind == CLOUD:
         endpoint["region"] = text("the Bedrock region", REGION)
         profile = text("the AWS profile")
         auth = {"cloud": "aws"}
         if profile:
             auth["profile"] = profile
-    built = name == "claude-cli" and kind == "anthropic"
-    bearer = name == "claude-cli" and kind == "gateway"
-    signs = ask("how it signs in", [(k, BUILT_IN_KEY if built and k == "key"
-                                     else GATEWAY_KEY if bearer and k == "key"
-                                     else SIGNS.get(k, "handed by the"
-                                                    " installed auth plug "
-                                                    + k))
-                                    for k in signs_in(name, cls, kind)])
-    auth = dict({"kind": signs}, **auth)
-    made = Setup(name, endpoint, auth)
-    if signs == "key" and not made.built_in():
-        auth["file"] = text("the key file", str(
+    return endpoint, auth
+
+
+def signed(made, cls, own, has_default):
+    """-> `made` with its sign-in asked (the kinds that fit, `signs_in`),
+    its key file when it reads one, and its models: the provider's default
+    map where it has one, else a model per tier."""
+    from agentweft.providers import connectors
+
+    kind = made.endpoint["kind"]
+    bearer = kind == "gateway" \
+        and getattr(cls, "gateway_scheme", None) == connectors.BEARER
+
+    def said(k):
+        if k == "key" and Setup(made.adapter, made.endpoint,
+                                {"kind": k}).built_in():
+            return BUILT_IN_KEY
+        if k == "key" and bearer:
+            return GATEWAY_KEY
+        return SIGNS.get(k, "handed by the installed auth plug " + k)
+    signs = ask("how it signs in", [(k, said(k))
+                                    for k in signs_in(cls, kind, own)])
+    made.auth = dict({"kind": signs}, **made.auth)
+    if made.built_in():
+        return made
+    if signs == "key":
+        made.auth["file"] = text("the key file", str(
             settings.operator_home() / (made.name() + "-key")),
             check=full_refused)
         if bearer:
-            from agentweft.providers import connectors
-
-            auth["scheme"] = connectors.BEARER
-    if getattr(cls, "needs_model", False):
-        made.models = models_of(name, kind)
+            made.auth["scheme"] = connectors.BEARER
+    shipped = default_map(cls)
+    if has_default:
+        made.models = dict((t, dict(r)) for t, r in shipped.items()) or None
+    else:
+        made.models = models_of(shipped if kind not in ("local", CLOUD)
+                                else {})
     return made
 
 
-def models_of(name, kind):
-    """-> {tier: {model}} the operator maps: each tier asked, its default the
-    shipped claude ladder where the server is Anthropic's or a gateway in
-    front of it; a tier with no default and no answer stays unmapped, but
-    standard, which a step that asks no tier runs on."""
+def default_map(cls):
+    """-> {tier: rung} the adapter's models default to: its own
+    `default_models`, else the shipped tier table's entry its `tier_table`
+    names; {} for none."""
+    own = getattr(cls, "default_models", None)
+    if isinstance(own, dict):
+        return own
+    name = getattr(cls, "tier_table", "")
+    if not name:
+        return {}
     from agentweft import tiers as table
 
-    shipped = {}
-    if name == "anthropic-messages" and kind != "local":
-        shipped = table.load()["connectors"]["claude-sub"]["models"]
+    try:
+        entry = (table.load().get("connectors") or {}).get(name) or {}
+    except ValueError:
+        return {}
+    return entry.get("models") or {}
+
+
+def models_of(shipped):
+    """-> {tier: {model}} the operator maps: each tier asked, its default
+    the one `shipped` maps; a tier with no default and no answer stays
+    unmapped, but standard, which a step that asks no tier runs on."""
     out = {}
     for tier in TIERS:
         said = text("the " + tier + " model", (shipped.get(tier) or {}).get(
@@ -555,6 +702,41 @@ def quoted(path):
         and ":" not in path else '"' + path + '"'
 
 
+CLONE = "<clone>"
+
+
+def client_lines():
+    """-> a line per client adapter core has whose program is on PATH,
+    saying how to drive runs from it: the command its `install` words
+    give, the clone's folder filled in where the path is there. the client
+    a run is driven from is told by the session, never asked here."""
+    from agentweft import clients
+
+    out = []
+    for cls in clients.core():
+        said = [l.strip() for l in (cls.install or "").splitlines()[1:2]]
+        if not said or not said[0] \
+                or shutil.which(said[0].split()[0]) is None:
+            continue
+        command = said[0]
+        if CLONE in command:
+            rest = command.split(CLONE, 1)[1].split()[0]
+            path = str(Path(__file__).resolve().parents[2]) + rest
+            if Path(path).exists():
+                command = command.replace(CLONE + rest, quoted(path))
+        out.append("to drive runs from " + cls.display + ": " + command)
+    return out
+
+
+def checked_lines(checked):
+    """-> the setup check as init closes on it: doctor's brief count, then
+    each check that is not ok in full."""
+    from . import doctor
+
+    return [doctor.brief(checked)[-1]] + [l.text() for l in checked
+                                          if l.level != doctor.OK]
+
+
 def quick_start(checked=()):
     """-> the one next-step line: the first FAIL line of the setup check
     `checked` when there is one, else a run on the fake provider, at $0."""
@@ -574,30 +756,35 @@ HELP = """usage: agentweft init [--yes] [--force]
 
 asks for the connector a flow that names none runs on, written to
 connectors.yml in the operator's agentweft folder (AGENTWEFT_HOME, else the
-user config folder): how agentweft talks to the model (the adapter:
-Claude Code CLI is claude-cli, Messages API is anthropic-messages, then any
-adapter an installed package declares), where it connects (Anthropic, a
-gateway URL, a Bedrock region and profile, a local server URL), how it signs
-in (only the kinds that fit: a login only direct to Anthropic, no credential
-the default for a local server, plus any kind an installed package declares
-under agentweft.auth), and a model per tier when the adapter has no model of
-its own. Enter takes the default each question marks. custom is the path of
-a connectors file the operator wrote (typed at the first question, or after
-custom), copied there when the schema takes it; with none, init points to
-docs/connectors.md and docs/adapters.md and writes nothing. what init writes
-passes the connectors schema. when connectors.yml is there already, the
-first question is keep as is (the default), set up again or custom; a file
-replaced is kept beside it as connectors.yml.old. every other setting keeps
-its default; init writes each,
-commented out, into settings.env in the same folder and says in one line
-that they stand at their defaults, naming any that does not (`agentweft
+user config folder), top-down by kind, every option built from the adapters
+installed: how steps run (a runner, the default, a program on this machine
+that edits files; an API, called over http for text steps; or custom, the
+path of a connectors file the operator wrote, which skips the rest), then
+which runner or which provider (a URL asks its address and the format it
+speaks), where its model comes from (for a runner, only the routes it takes),
+how it signs in (only the kinds that fit, plus any kind an installed package
+declares under agentweft.auth wherever a key fits), and a model per tier
+only where the provider has no default map. a question with one answer that
+fits is said, not asked. each question says what to type: a number, or
+Enter for the default it names. the adapter the answers resolve to is shown
+once, as (adapter: <name>) in the closing summary. custom copies the file
+there when the schema takes it; with none, init points to docs/connectors.md
+and docs/adapters.md and writes nothing. what init writes passes the
+connectors schema. when connectors.yml is there already, the first question
+is keep as is (the default) or set up again; a file replaced is kept beside
+it as connectors.yml.old. every other setting keeps its default; init writes
+each, commented out, into settings.env in the same folder and says in one
+line that they stand at their defaults, naming any that does not (`agentweft
 settings` says each and where to change it). nothing is written into this
-folder. then it checks the setup as `agentweft doctor` does and prints one
-next step: the first FAIL line when the check has one. Ctrl+C or the end of
-the input at a question writes nothing.
+folder. then it checks the setup as `agentweft doctor --brief` counts it,
+printing in full only the checks that are not ok, says how to drive runs
+from each client whose program is on PATH (the command its client adapter
+gives, as the usage does), and prints one next step: the first FAIL line
+when the check has one. Ctrl+C or the end of the input at a question writes
+nothing.
 
---yes     take every default and ask nothing: Claude Code CLI, Anthropic,
-          login (keep as is on a re-run)
+--yes     take every default and ask nothing: the built-in claude-sub (a
+          runner on Anthropic under its login; keep as is on a re-run)
 --force   write settings.env again, keeping every line set in it"""
 
 FLAGS = ("--yes", "--force")
@@ -666,11 +853,10 @@ def cmd_init():
     from . import doctor
 
     print()
-    print("the setup, as agentweft doctor checks it:")
     checked = doctor.checked(sys.argv)[0]
-    for line in checked:
-        print(line.text())
+    for line in checked_lines(checked):
+        print(line)
     print()
-    for line in quick_start(checked):
+    for line in client_lines() + quick_start(checked):
         print(line)
     return 0

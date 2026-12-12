@@ -1,18 +1,25 @@
-"""`agentweft init`'s questions: how agentweft talks to the model, where it
-connects, how it signs in, and a model per tier when the adapter has none of
-its own; what it writes passes the connectors schema."""
+"""`agentweft init`'s questions, built top-down from kinds and from the
+adapters installed: how steps run, which runner or which provider, where a
+runner's model comes from, how it signs in, and a model per tier only where
+the provider has no default map; what it writes passes the connectors
+schema."""
 import builtins
+import re
 import sys
+from pathlib import Path
 
 import pytest
 import yaml
 
 sys.path.insert(0, ".")
 from agentweft import tiers
-from agentweft.providers import base, connectors
+from agentweft.providers import (api_provider, base, cli_provider,
+                                 connectors, fake_provider)
 from agentweft.runner import doctor, init
 
 from test_init import agentweft, an_earlier_file, connectors_file, place  # noqa: F401
+
+REPO = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture
@@ -53,47 +60,110 @@ def blocks(out):
     return got
 
 
-CLAUDE_CODE = "Claude Code CLI"
-MESSAGES = "Messages API"
+def choose(count, default):
+    return "choose 1-" + str(count) + ", or Enter for " + default + ": "
 
 
-def test_the_first_question_is_how_agentweft_talks_to_the_model(
-        place, monkeypatch, capsys, quiet):
+FIRST = choose(3, "runner")
+ROUTE = choose(3, "Anthropic")
+SIGN = choose(2, "login")
+SHIPPED = tiers.load()["connectors"]["claude-sub"]["models"]
+
+
+def test_the_first_question_is_how_steps_run_by_kind(place, monkeypatch,
+                                                     capsys, quiet):
     asked = answering(monkeypatch, "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[" + CLAUDE_CODE + "]: ", "[Anthropic]: ", "[login]: "]
-    [(q1, how), (q2, where), (q3, signs)] = blocks(capsys.readouterr().out)
-    assert q1 == "how agentweft talks to the model"
-    assert how[0].startswith("  1. " + CLAUDE_CODE + " (default): ")
-    assert how[1].startswith("  2. " + MESSAGES + ": ")
-    assert how[-1].startswith("  3. custom: ")
-    assert q2 == "where it connects"
-    assert q3 == "how it signs in"
+    assert asked == [FIRST, ROUTE, SIGN]
+    out = capsys.readouterr().out
+    [(q1, how), (q3, routes), (q4, signs)] = blocks(out)
+    assert q1 == "how steps run"
+    assert how[0].startswith("  1. runner (default): e.g. Claude Code")
+    assert how[1].startswith("  2. API: e.g. Anthropic")
+    assert how[2] == "  3. custom: " + init.CUSTOM_SAID
+    assert "which runner: Claude Code, the one that fits" in out.splitlines()
+    assert q3 == "where Claude Code's model comes from"
+    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
+            for l in routes] == ["Anthropic", "a gateway", "Bedrock"]
+    assert q4 == "how it signs in"
     assert written() == {"version": 1, "select": {"default": "claude-sub"}}
 
 
-def test_every_question_marks_its_default_and_no_line_has_two_colons(
-        place, monkeypatch, capsys, quiet):
-    answering(monkeypatch, "2", "2", "https://gw.example/v1", "", "", "", "",
-              "", "")
+ALL_PATHS = [
+    ["", "", ""],
+    ["", "", "2"],
+    ["", "2", "https://gw.example/v1", "", "", "", "", ""],
+    ["", "3", "", "", "", "m-standard", "", ""],
+    ["2", "1", ""],
+    ["2", "2", "https://gw.example/v1", "2", "", "", "", ""],
+    ["2", "2", "http://127.0.0.1:4000", "", "", "m", "", ""],
+]
+
+
+@pytest.mark.parametrize("said", ALL_PATHS)
+def test_no_adapter_id_is_ever_a_choice_and_the_summary_names_it_once(
+        place, monkeypatch, capsys, quiet, said):
+    answering(monkeypatch, *said)
+    assert agentweft(monkeypatch, "init") == 0
+    out = capsys.readouterr().out
+    ids = list(connectors.ADAPTERS)
+    for _, opts in blocks(out):
+        for line in opts:
+            assert not any(i in line for i in ids), line
+    adapter = (written().get("connectors") or {"x": {"adapter": "claude-cli"}})
+    [block] = adapter.values()
+    said_once = "(adapter: " + block["adapter"] + ")"
+    assert out.count(block["adapter"]) == 1, out
+    assert said_once in [l for l in out.splitlines()
+                         if l.startswith("the connector: ")][0]
+
+
+@pytest.mark.parametrize("said", ALL_PATHS)
+def test_every_prompt_says_what_to_do(place, monkeypatch, capsys, quiet,
+                                      said):
+    asked = answering(monkeypatch, *said)
     assert agentweft(monkeypatch, "init") == 0
     got = blocks(capsys.readouterr().out)
-    assert len(got) == 3, got
-    for question, opts in got:
-        assert opts[0].split(":", 1)[0].endswith("(default)"), opts
-        assert sum("(default)" in o for o in opts) == 1, opts
-        for line in opts:
-            assert line.count(": ") <= 1, line
+    choices = [a for a in asked if a.startswith("choose ")]
+    assert len(choices) == len(got)
+    for prompt, (_, opts) in zip(choices, got):
+        first = opts[0].split(". ", 1)[1].split(" (default)")[0]
+        assert prompt == choose(len(opts), first), (prompt, opts)
+    for prompt in asked:
+        assert "[" not in prompt, prompt
+        assert re.search(r", or Enter for .+: $|\(needed: .+\): $",
+                         prompt), prompt
 
 
-def test_a_free_text_question_marks_its_default(place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "2", "3", "", "", "", "m-standard", "",
-                      "")
+class AcmeRunner(base.Provider):
+    name = adapter = "acme-runner"
+    kind = "runner"
+    plain = "Acme Runner"
+    endpoints = ("anthropic",)
+    auth_kinds = ("login",)
+    first_party = ("api.anthropic.com",)
+    model_routes = (("anthropic", "its own login"),)
+
+    @classmethod
+    def capabilities(cls):
+        return {"edits_files": True, "grants": "enforced", "sessions": "none",
+                "effort": False, "usage": "none", "cost": "unknown",
+                "served_model": "none"}
+
+
+def test_the_e_g_names_and_the_runners_come_from_the_installed_adapters(
+        place, monkeypatch, capsys, quiet):
+    monkeypatch.setattr(init, "plugged_adapters",
+                        lambda: [("acme-runner", AcmeRunner)])
+    asked = answering(monkeypatch, "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    texts = [a for a in asked if not a.startswith("[")]
-    assert texts, asked
-    for prompt in texts:
-        assert "(default" in prompt or "(needed" in prompt, prompt
+    got = blocks(capsys.readouterr().out)
+    assert got[0][1][0].startswith(
+        "  1. runner (default): e.g. Claude Code, Acme Runner")
+    assert got[1][0] == "which runner"
+    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
+            for l in got[1][1]] == ["Claude Code", "Acme Runner"]
+    assert asked[1] == choose(2, "Claude Code")
 
 
 @pytest.mark.parametrize("said, offered", [
@@ -102,7 +172,7 @@ def test_a_free_text_question_marks_its_default(place, monkeypatch, quiet):
     (["", "3", "", ""], ["cloud-chain"]),
     (["2", "1"], ["key"]),
     (["2", "2", "https://gw.example/v1"], ["key", "none"]),
-    (["2", "3", ""], ["none", "key"]),
+    (["2", "2", "http://127.0.0.1:8080"], ["none", "key"]),
 ])
 def test_only_the_sign_in_kinds_that_fit_are_offered(place, monkeypatch,
                                                      said, offered):
@@ -142,7 +212,8 @@ def an_auth_plug(monkeypatch):
 def test_an_installed_auth_plug_is_offered_where_a_key_fits(
         place, monkeypatch, capsys, quiet):
     an_auth_plug(monkeypatch)
-    answering(monkeypatch, "", "2", "https://gw.example/v1", "keyring")
+    answering(monkeypatch, "", "2", "https://gw.example/v1", "keyring", "",
+              "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     signs = [o for q, o in blocks(capsys.readouterr().out)
              if q == "how it signs in"][0]
@@ -157,93 +228,90 @@ def test_an_installed_auth_plug_is_offered_where_a_key_fits(
 def test_no_auth_plug_is_offered_on_bedrock(place, monkeypatch, capsys,
                                             quiet):
     an_auth_plug(monkeypatch)
-    asked = answering(monkeypatch, "", "3", "", "")
+    answering(monkeypatch, "", "3", "", "", "", "m", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert "[cloud-chain]: " not in asked
+    assert "how it signs in: cloud-chain, the one that fits" in \
+        capsys.readouterr().out
     assert written()["connectors"]["bedrock"]["auth"] == {
         "kind": "cloud-chain", "cloud": "aws"}
 
 
-def test_the_cli_asks_no_model(place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "", "2", "https://gw.example/v1", "")
+def test_anthropic_brings_its_own_models_so_none_is_asked(place,
+                                                          monkeypatch,
+                                                          quiet):
+    asked = answering(monkeypatch, "2", "1", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert not any(" model (" in a for a in asked), asked
-    assert "models" not in written()["connectors"]["gateway"]
+    assert not any(" model" in a for a in asked), asked
+    block = written()["connectors"]["anthropic"]
+    assert block["adapter"] == "anthropic-messages"
+    assert block["endpoint"] == {"kind": "anthropic"}
+    assert block["models"] == SHIPPED
+    assert block["auth"]["kind"] == "key"
+    assert block["auth"]["file"].endswith("anthropic-key")
 
 
-def test_a_key_the_cli_hands_a_gateway_goes_as_a_bearer_token(
+def test_a_runner_on_bedrock_asks_a_model_per_tier_standard_needed(
         place, monkeypatch, quiet):
-    answering(monkeypatch, "", "2", "https://gw.example/v1", "")
+    asked = answering(monkeypatch, "", "3", "eu-west-1", "dev", "", "", "m",
+                      "", "")
     assert agentweft(monkeypatch, "init") == 0
+    tiered = [a for a in asked if " model" in a]
+    assert len(tiered) == 5
+    assert "needed" in tiered[1] and tiered[1] == tiered[2]
+    block = written()["connectors"]["bedrock"]
+    assert block["adapter"] == "claude-cli"
+    assert block["endpoint"] == {"kind": "bedrock", "region": "eu-west-1"}
+    assert block["auth"] == {"kind": "cloud-chain", "cloud": "aws",
+                             "profile": "dev"}
+    assert block["models"] == {"standard": {"model": "m"}}
+
+
+def test_a_runner_on_a_gateway_offers_the_shipped_models_and_a_bearer_key(
+        place, monkeypatch, quiet):
+    asked = answering(monkeypatch, "", "2", "https://gw.example/v1", "", "",
+                      "", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    tiered = [a for a in asked if " model" in a]
+    for tier, prompt in zip(init.TIERS, tiered):
+        assert SHIPPED[tier]["model"] in prompt
     data = written()
-    auth = data["connectors"]["gateway"]["auth"]
-    assert (auth["kind"], auth["scheme"]) == ("key", connectors.BEARER)
+    block = data["connectors"]["gateway"]
+    assert block["models"] == SHIPPED
+    assert (block["auth"]["kind"], block["auth"]["scheme"]) == (
+        "key", connectors.BEARER)
     assert connectors.check_file(data) == []
 
 
-def test_the_messages_api_asks_a_model_per_tier_with_the_shipped_defaults(
+def test_a_url_needs_its_address_and_one_with_no_host_is_asked_again(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "2", "1", "", "", "", "", "")
+    asked = answering(monkeypatch, "2", "2", "", "not a url",
+                      "https://gw.example/v1", "", "", "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    tiered = [a for a in asked if " model (" in a]
-    assert len(tiered) == 4
-    shipped = tiers.load()["connectors"]["claude-sub"]["models"]
-    for tier, prompt in zip(("light", "standard", "strong", "frontier"),
-                            tiered):
-        assert tier in prompt and shipped[tier]["model"] in prompt
-    block = written()["connectors"]["anthropic-messages"]
-    assert block["models"] == shipped
-    assert block["auth"]["kind"] == "key"
-    assert block["auth"]["file"].endswith("anthropic-messages-key")
+    assert len([a for a in asked if "URL" in a]) == 3
+    assert written()["connectors"]["gateway"]["endpoint"] == {
+        "kind": "gateway", "base_url": "https://gw.example/v1"}
 
 
-def test_a_local_server_needs_a_standard_model_and_leaves_the_rest_unmapped(
-        place, monkeypatch, capsys, quiet):
-    asked = answering(monkeypatch, "2", "3", "", "", "", "", "my-model", "",
-                      "")
+def test_a_url_on_this_machine_needs_a_standard_model_and_no_credential(
+        place, monkeypatch, quiet):
+    asked = answering(monkeypatch, "2", "2", "http://127.0.0.1:8080", "", "",
+                      "", "my-model", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert [a for a in asked if "standard" in a][0] == \
-        [a for a in asked if "standard" in a][1]
+    standard = [a for a in asked if "standard" in a]
+    assert standard[0] == standard[1] and "needed" in standard[0]
     block = written()["connectors"]["local"]
+    assert block["adapter"] == "anthropic-messages"
     assert block["endpoint"] == {"kind": "local",
                                  "base_url": "http://127.0.0.1:8080"}
     assert block["auth"] == {"kind": "none"}
     assert block["models"] == {"standard": {"model": "my-model"}}
 
 
-def test_a_gateway_url_is_needed_and_one_with_no_host_is_asked_again(
-        place, monkeypatch, capsys, quiet):
-    asked = answering(monkeypatch, "", "2", "", "not a url",
-                      "https://gw.example/v1", "")
-    assert agentweft(monkeypatch, "init") == 0
-    urls = [a for a in asked if "URL" in a]
-    assert len(urls) == 3
-    assert written()["connectors"]["gateway"]["endpoint"] == {
-        "kind": "gateway", "base_url": "https://gw.example/v1"}
-
-
-def test_bedrock_asks_a_region_and_a_profile_each_with_a_default(
-        place, monkeypatch, quiet):
-    answering(monkeypatch, "", "3", "", "dev")
-    assert agentweft(monkeypatch, "init") == 0
-    block = written()["connectors"]["bedrock"]
-    assert block["endpoint"] == {"kind": "bedrock", "region": "us-east-1"}
-    assert block["auth"] == {"kind": "cloud-chain", "cloud": "aws",
-                             "profile": "dev"}
-
-
-PATHS = [
-    ["", "", ""],
-    ["", "", "2"],
-    ["", "2", "https://gw.example/v1", ""],
-    ["", "2", "https://gw.example/v1", "~/keys/gw"],
-    ["", "3", "", ""],
-    ["", "3", "eu-west-1", "dev"],
-    ["2", "1", "", "", "", "", ""],
-    ["2", "2", "https://gw.example/v1", "2", "", "", "", ""],
-    ["2", "2", "http://127.0.0.1:4000", "", "", "", "", "", ""],
-    ["2", "3", "", "", "", "m", "", ""],
-    ["2", "3", "", "2", "", "", "m", "m2", "m3"],
+PATHS = ALL_PATHS + [
+    ["", "2", "https://gw.example/v1", "~/keys/gw", "", "", "", ""],
+    ["", "3", "eu-west-1", "dev", "", "m", "", ""],
+    ["2", "2", "https://gw.example/v1", "1", "", "", "", "", ""],
+    ["2", "2", "http://127.0.0.1:4000", "2", "", "", "m", "m2", "m3"],
 ]
 
 
@@ -253,6 +321,8 @@ def test_whatever_init_writes_passes_the_connectors_schema(
     left = list(said)
 
     def fake_input(prompt=""):
+        if not left and "needed" in prompt:
+            return "m"
         return left.pop(0) if left else ""
     monkeypatch.setattr(builtins, "input", fake_input)
     assert agentweft(monkeypatch, "init") == 0
@@ -264,7 +334,9 @@ def test_whatever_init_writes_passes_the_connectors_schema(
 class Acme(base.Provider):
     name = "acme"
     adapter = "acme"
+    kind = "api"
     plain = "Acme wire"
+    wire = "acme-wire"
     endpoints = ("local",)
     auth_kinds = ("none",)
     needs_model = True
@@ -277,18 +349,20 @@ class Acme(base.Provider):
                 "served_model": "none"}
 
 
-def test_an_installed_adapter_is_offered_and_its_own_choices_asked(
+def test_a_url_asks_the_format_it_speaks_among_the_installed_wires(
         place, monkeypatch, capsys, quiet):
     monkeypatch.setitem(connectors.ADAPTERS, "acme", Acme)
     monkeypatch.setitem(base.registry, "acme", Acme)
     monkeypatch.setattr(init, "plugged_adapters", lambda: [("acme", Acme)])
-    asked = answering(monkeypatch, "3", "", "", "acme-small", "", "")
+    asked = answering(monkeypatch, "2", "2", "http://127.0.0.1:9000", "2",
+                      "", "acme-small", "", "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
-    how = blocks(out)[0][1]
-    assert how[2].startswith("  3. Acme wire: ")
-    assert how[3].startswith("  4. custom: ")
-    assert "[Anthropic]: " not in asked
+    wire = [o for q, o in blocks(out) if q == "the format it speaks"][0]
+    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
+            for l in wire] == ["Anthropic Messages API", "Acme wire"]
+    assert "how it signs in: none, the one that fits" in out
+    assert asked[3] == choose(2, "Anthropic Messages API")
     data = written()
     block = data["connectors"]["local"]
     assert block["adapter"] == "acme"
@@ -297,41 +371,35 @@ def test_an_installed_adapter_is_offered_and_its_own_choices_asked(
     assert connectors.check_file(data) == []
 
 
-class Nowhere(Acme):
-    name = adapter = "nowhere"
-    plain = "Nowhere wire"
-    endpoints = ()
+class Kindless(Acme):
+    name = adapter = "kindless"
+    plain = "Kindless wire"
+    kind = None
 
 
-def test_an_installed_adapter_with_no_endpoint_kind_is_left_out_saying_why(
+def test_an_installed_adapter_with_no_kind_is_left_out_saying_why(
         place, monkeypatch, capsys, quiet):
     monkeypatch.setattr(init, "plugged_adapters",
-                        lambda: [("nowhere", Nowhere)])
+                        lambda: [("kindless", Kindless)])
     asked = answering(monkeypatch, "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
-    assert "Nowhere wire" not in blocks(out)[0][1][-2]
-    assert init.NO_ENDPOINT.format(adapter="Nowhere wire") in out
-    assert asked[0] == "[" + CLAUDE_CODE + "]: "
+    assert "Kindless wire" not in blocks(out)[0][1][0]
+    assert init.LEFT_OUT.format(adapter="Kindless wire") in out
+    assert asked[0] == FIRST
     assert written() == {"version": 1, "select": {"default": "claude-sub"}}
 
 
-AGAIN = ["  1. keep as is (default)",
-         "  2. set up again: ",
-         "  3. custom: "]
-
-
-def test_the_re_init_menu_is_keep_set_up_again_or_custom(
+def test_the_re_init_menu_is_keep_or_set_up_again_only(
         place, monkeypatch, capsys, quiet):
     an_earlier_file()
-    asked = answering(monkeypatch, "2", "", "", "2")
+    asked = answering(monkeypatch, "3", "2", "", "", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == ["[keep as is]: ", "[" + CLAUDE_CODE + "]: ",
-                     "[Anthropic]: ", "[login]: "]
+    assert asked == [choose(2, "keep as is"), choose(2, "keep as is"), FIRST,
+                     ROUTE, SIGN]
     [(q, opts)] = blocks(capsys.readouterr().out)[:1]
-    assert "leaves or writes" not in q
-    for line, start in zip(opts, AGAIN):
-        assert line.startswith(start), (line, start)
+    assert [l.split(":")[0] for l in opts] == ["  1. keep as is (default)",
+                                               "  2. set up again"]
     assert written() == {"version": 1, "select": {"default": "claude-api"}}
     assert connectors_file().with_name("connectors.yml.old").is_file()
 
@@ -344,7 +412,7 @@ def test_yes_takes_every_default(place, monkeypatch, quiet):
 
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
-@pytest.mark.parametrize("before", [["2"], ["2", "3"], ["2", "3", ""],
+@pytest.mark.parametrize("before", [["2"], ["2", "2"], ["2", "2", "x"],
                                     ["", "2"], ["", "3", ""]])
 def test_a_stop_at_any_new_question_writes_nothing(place, monkeypatch,
                                                    capsys, stop, before):
@@ -361,3 +429,64 @@ def test_a_stop_at_any_new_question_writes_nothing(place, monkeypatch,
     assert out.rstrip().splitlines()[-1] == (
         init.CANCELLED if stop is KeyboardInterrupt else init.NO_ANSWERS)
     assert not connectors_file().exists()
+
+
+PLUGIN = "agentweft/integrations/claude-code"
+
+
+@pytest.mark.parametrize("on_path", [True, False])
+def test_with_claude_on_path_init_suggests_the_plugin(place, monkeypatch,
+                                                      capsys, quiet,
+                                                      on_path):
+    monkeypatch.setattr(init.shutil, "which",
+                        lambda name: "/bin/" + name if on_path else None)
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    lines = capsys.readouterr().out.splitlines()
+    said = [l for l in lines if l.startswith("to drive runs from Claude"
+                                             " Code: claude --plugin-dir ")]
+    if not on_path:
+        assert said == []
+        return
+    [line] = said
+    path = line.split("--plugin-dir ", 1)[1].strip('"')
+    assert path.endswith(PLUGIN)
+    assert (Path(path) / ".claude-plugin" / "plugin.json").is_file()
+    assert lines.index(line) < [n for n, l in enumerate(lines)
+                                if l.startswith("next")][-1]
+
+
+def test_the_closing_check_is_the_brief_line_and_only_what_is_not_ok(
+        place, monkeypatch, capsys):
+    lines = [doctor.Line(doctor.OK, "connectors", "fine and long"),
+             doctor.Line(doctor.FAIL, "claude-sub (cli, login)",
+                         "claude is not on PATH"),
+             doctor.Line(doctor.WARN, "claude code", "old")]
+    monkeypatch.setattr(doctor, "checked", lambda argv: (lines, {}))
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    out = capsys.readouterr().out.splitlines()
+    assert doctor.brief(lines)[-1] in out
+    assert lines[1].text().splitlines()[0] in out
+    assert lines[2].text().splitlines()[0] in out
+    assert lines[0].text() not in out
+    assert not any("fine and long" in l for l in out)
+
+
+def test_the_adapters_declare_the_kinds_init_reads():
+    assert (cli_provider.CliProvider.kind,
+            cli_provider.CliProvider.plain) == ("runner", "Claude Code")
+    assert [k for k, _ in cli_provider.CliProvider.model_routes[:3]] == [
+        "anthropic", "gateway", "bedrock"]
+    assert (api_provider.ApiProvider.kind, api_provider.ApiProvider.plain,
+            api_provider.ApiProvider.wire) == (
+        "api", "Anthropic Messages API", "anthropic-messages")
+    assert api_provider.ApiProvider.providers[0] == (
+        "anthropic", "Anthropic", "https://api.anthropic.com", True)
+    assert not getattr(fake_provider.FakeProvider, "kind", None)
+
+
+def test_init_names_no_adapter_in_its_code():
+    text = (REPO / "agentweft" / "runner" / "init.py").read_text(
+        encoding="utf-8")
+    for name in connectors.ADAPTERS:
+        assert '"' + name + '"' not in text, name
+    assert "WORDS" not in text

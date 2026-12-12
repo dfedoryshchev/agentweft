@@ -342,6 +342,7 @@ def test_an_elicitation_hook_in_the_user_settings_is_a_warning(monkeypatch):
 def test_init_ends_by_checking_the_setup(bare, monkeypatch, capsys):
     monkeypatch.setattr(settings, "OPERATOR_HOME", [bare.parent / "op"])
     assert agentweft(monkeypatch, "init", "--yes") == 0
-    out = capsys.readouterr().out
-    assert "the setup, as agentweft doctor checks it:" in out
-    assert "claude code" in out
+    out = capsys.readouterr().out.splitlines()
+    agentweft(monkeypatch, "doctor", "--brief")
+    counted = capsys.readouterr().out.splitlines()[-1]
+    assert counted.startswith("doctor: ") and counted in out

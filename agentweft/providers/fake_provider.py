@@ -70,6 +70,7 @@ class FakeProvider(Provider):
 
     name = "fake"
     adapter = "stub"
+    kind = None
     # for the retro's call, the paths its fence could not hold, the repos of
     # their own inside the place and the journal folder, as the cli is
     # handed them; `journaled` is the journal once the retro's call ran

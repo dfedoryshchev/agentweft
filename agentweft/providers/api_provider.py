@@ -42,6 +42,14 @@ class ApiProvider(Provider):
     name = "api"
     env_effort = False
     adapter = "anthropic-messages"
+    kind = "api"
+    plain = "Anthropic Messages API"
+    endpoints = ("anthropic", "gateway", "local")
+    auth_kinds = ("key", "none")
+    providers = (("anthropic", "Anthropic", "https://api.anthropic.com",
+                  True),)
+    wire = "anthropic-messages"
+    tier_table = "claude-sub"
     transport_kind = "http"
     needs_model = True
     # it has no login, so no host a login may go to

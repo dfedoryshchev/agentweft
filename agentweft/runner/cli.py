@@ -352,24 +352,27 @@ def cmd_help():
 from a clone, run.py takes the same words as `agentweft`. --help or -h
 anywhere prints this. every command reads --flows.
 
-init      asks how agentweft talks to the model (Claude Code CLI, Messages
-          API, an installed adapter), where it connects (Anthropic, a
-          gateway, Bedrock, a local server), how it signs in (only the kinds
-          that fit) and, for an adapter with no model of its own, a model per
-          tier; Enter takes each marked default. written to connectors.yml in
-          the operator's agentweft folder; custom takes the path of a
-          connectors file the operator wrote (a path typed at the first
-          question is custom too) and copies it there, or points to
+init      asks, top-down by kind and from the adapters installed, how steps
+          run (a runner, the default; an API; or custom), then which runner
+          or which provider (a URL asks its address and the format it
+          speaks), where its model comes from, how it signs in (only the
+          kinds that fit) and a model per tier only where the provider has
+          no default map; each question says what to type, Enter taking the
+          default it names. the adapter the answers resolve to is shown once,
+          as (adapter: <name>) in the closing summary. written to
+          connectors.yml in the operator's agentweft folder; custom takes the
+          path of a connectors file the operator wrote (a path typed at the
+          first question is custom too) and copies it there, or points to
           docs/connectors.md and docs/adapters.md and writes nothing; over a
-          connectors.yml already there it asks keep as is (the default), set
-          up again or custom; writes
-          every other setting, commented out at its default, to settings.env
-          in the same folder; says in one line
-          that they stand at their defaults (agentweft settings says each),
-          then checks the setup and prints one next step (the first FAIL
-          line, when there is one). --yes takes every default, keep as is
-          on a re-run; --force writes settings.env again, keeping the lines
-          set.
+          connectors.yml already there it asks keep as is (the default) or
+          set up again; writes every other setting, commented out at its
+          default, to settings.env in the same folder; says in one line that
+          they stand at their defaults (agentweft settings says each), then
+          checks the setup in doctor's brief form, says how to drive runs
+          from a client whose program is on PATH, and prints one next step
+          (the first FAIL line, when there is one). --yes takes every
+          default, keep as is on a re-run; --force writes settings.env
+          again, keeping the lines set.
           `agentweft init --help` prints this part alone
 --force   ignore the schedule
 --resume  pick up a run that did not finish, read from its own manifest: the

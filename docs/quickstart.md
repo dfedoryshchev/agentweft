@@ -19,34 +19,50 @@ and the examples are read from the directory a command starts in.
 `init` asks for the connector a flow that names none runs on, written to
 `connectors.yml` in the operator's agentweft folder (`AGENTWEFT_HOME`, a full
 path; else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on
-Windows, else `~/.config/agentweft`). every question marks its default, which
-Enter takes; a number or the word picks. the first is how agentweft talks to
-the model, and the path of a connectors file typed there is taken as custom
-with that file:
+Windows, else `~/.config/agentweft`). the questions go top-down by kind, and
+every option is built from the adapters installed, never from a fixed list
+of products. each question says what to type: `choose 1-3, or Enter for
+runner:` takes a number or the word, and Enter takes the default it names.
+the first is how steps run, and the path of a connectors file typed there is
+taken as custom with that file:
 
-    how agentweft talks to the model
-      1. Claude Code CLI (default): runs the operator's installed claude, which edits files
-      2. Messages API: agentweft's own http client for text steps, no file edits
-      3. custom: a connectors file the operator wrote, for a gateway, Bedrock, a local server or the operator's own adapter
+    how steps run
+      1. runner (default): e.g. Claude Code; a program on this machine runs each step and edits the files
+      2. API: e.g. Anthropic; agentweft calls the model over http, for text steps, no file edits
+      3. custom: a connectors file you wrote, for anything these questions do not ask
+    choose 1-3, or Enter for runner:
 
-(the adapter names, `claude-cli` and `anthropic-messages`, are in `agentweft
-init --help`; an adapter an installed package declares is offered after
-them.) then where it connects: Anthropic (the default), a gateway (its URL
-asked next), Bedrock (its region and profile) or a local server (its URL,
-`http://127.0.0.1:8080` by default), as the adapter takes them. then how it
-signs in, offering only what fits: `login` (the installed `claude` under its
-own login) only direct to Anthropic, `key` (read from a file at each call;
-direct to Anthropic on the Claude Code CLI it is the file `AGENTWEFT_KEY_FILE`
-names), a cloud chain only on Bedrock, no credential (the default for a local
-server), and any kind an installed package declares under `agentweft.auth`
-wherever a key fits. a question with one answer that fits is said, not
-asked. last, for an adapter with no model of its own (the Messages API), a
-model per tier: Enter takes Anthropic's ids, except on a local server, where
-`standard` (which a step that asks no tier runs on) needs a name and a tier
-left blank stays unmapped. the Claude Code CLI, direct to Anthropic, writes
-the built-in `claude-sub` (login) or `claude-api` (key); anything else writes
-a connector of its own, and what init writes always passes the connectors
-schema.
+the names after "e.g." are the installed adapters' own (`plain` on each
+class), so an adapter an installed package declares shows up there too.
+custom is only here, and skips every question after it.
+
+a runner then asks which runner (said, not asked, when one is installed),
+and where its model comes from, offering only the routes that runner takes:
+for Claude Code, Anthropic (the default), a gateway (its URL asked next) or
+Bedrock (its region and AWS profile). an API asks which provider: the ones
+the installed API adapters speak to (Anthropic, with core alone), or a URL,
+which asks its address and then the format it speaks (asked only when more
+than one is installed); an address on this machine or a private network is a
+local server, anything else a gateway.
+
+then how it signs in, offering only what fits: `login` (the runner's own
+login) only to the runner's own hosts, `key` (read from a file at each call;
+for Claude Code direct to Anthropic it is the file `AGENTWEFT_KEY_FILE`
+names, and to a gateway it goes as a bearer token), a cloud chain only on
+Bedrock, no credential only to a URL (the default for a local server), and
+any kind an installed package declares under `agentweft.auth` wherever a key
+fits. a question with one answer that fits is said, not asked.
+
+last, a model per tier, only where the provider has no default map: Bedrock
+always, a gateway (Enter takes Anthropic's ids where the wire is Anthropic's)
+and a local server (`standard`, which a step that asks no tier runs on,
+needs a name; a tier left blank stays unmapped). Anthropic brings its own
+map, written without a question. a runner on Anthropic writes the built-in
+`claude-sub` (login) or `claude-api` (key); anything else writes a connector
+of its own, and what init writes always passes the connectors schema. the
+closing summary names the connector, the runner or provider, where it
+connects and how it signs in, and the adapter the answers resolved to, once,
+as `(adapter: claude-cli)`.
 
 `custom` asks for the path of a connectors file the operator wrote; one the
 schema takes is copied to `connectors.yml` in that folder, and anything else
@@ -56,9 +72,9 @@ refuses) is said, writes nothing and exits 1: `connectors.md` and
 connectors file (`providers.md`).
 
 run again over a `connectors.yml` already there, init asks first what to do
-with it: `1. keep as is (default)`, `2. set up again`, `3. custom`. keep
-leaves it byte for byte; set up again asks the questions above, and it or
-custom writes the new file and keeps the earlier beside it as
+with it: `1. keep as is (default)` or `2. set up again`. keep leaves it byte
+for byte; set up again asks the questions above (custom among them), and
+writes the new file, keeping the earlier beside it as
 `connectors.yml.old`. a file `AGENTWEFT_CONNECTORS` names is left as it is,
 and init asks nothing about it.
 
@@ -73,8 +89,9 @@ wins over both. `docs/settings.md` (or `agentweft settings`) says what each
 setting does, generated from the code. init writes nothing into the folder it
 is started in.
 
-`agentweft init --yes` takes every default and asks nothing (the Claude Code
-CLI, direct to Anthropic, under its login; on a re-run, keep as is), and is
+`agentweft init --yes` takes every default and asks nothing (the built-in
+`claude-sub`: Claude Code on Anthropic, under its login; on a re-run, keep
+as is), and is
 the one
 to use where nothing can answer (a script, a pipe that ends early): there init
 stops at the question left unanswered, writes nothing and says so; Ctrl+C at
@@ -115,8 +132,12 @@ operator's: every name in it is applied. so keep the rest in `settings.env`
 or the operator's shell, or run agentweft from a folder of the operator's own
 with `--workdir`.
 
-it ends with the setup check and one next step, the $0 run of step 2; when
-the check has a FAIL line, the next step names that line instead.
+it ends with the setup check in its brief form (`doctor: N checked, N FAIL,
+N warn`), printing in full only the checks that are not ok, then, when
+`claude` is on PATH, the line that drives runs from Claude Code (`claude
+--plugin-dir` and the plugin's folder; the client a run is driven from is
+told by the session, never asked), and one next step, the $0 run of step 2;
+when the check has a FAIL line, the next step names that line instead.
 installed with `-e` and run anywhere else, it adds `--flows` and the clone's
 folder, so the command works from there. the folder is printed with forward
 slashes and in double quotes, so the line pastes as it is into bash, cmd or
