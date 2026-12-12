@@ -324,7 +324,10 @@ mark the ladder has, whatever tier that is, and says so on the run's table
 (`fell from frontier: <name> maps no frontier, so the strongest it maps`), as
 a warning in `agentweft doctor` and in one line of the run's head; on a
 ladder with no mark at all it takes the provider's own model, said the same
-way, and on an adapter with no model of its own that refuses the run;
+three ways (`fell from frontier: <name> maps no tier` on the table, `runs on
+the provider's own model` in the doctor warning, `ran on the provider's own
+model` on the head), and on an adapter with no model of its own that refuses
+the run;
 on no connector, or in a flow the table does not name, it asks nothing. a
 `frontier` the run asks for is never moved: an unmapped one is refused. the
 other default asks record what the provider picked and are not read.

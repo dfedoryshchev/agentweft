@@ -34,7 +34,7 @@ from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
 from agentweft.guardrails import budget, skips, snapshot, specfiles, testedits
 from agentweft.guardrails.gates import base
-from agentweft.providers.route import FELL
+from agentweft.providers.route import FELL, OWN_MODEL
 
 from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
                ruling, stops, trace, verbs, wouldpass)
@@ -852,9 +852,8 @@ def facts_of(line, root=None):
     kept = line.get("facts")
     out["kept_facts"] = kept if isinstance(kept, dict) else None
     where = line.get("where_from")
-    if isinstance(where, dict) and FELL in str(where.get("tier") or "") \
-            and line.get("tier"):
-        out["fell"] = (line["tier"], where["tier"])
+    if isinstance(where, dict) and FELL in str(where.get("tier") or ""):
+        out["fell"] = (line.get("tier"), where["tier"])
     return out
 
 
@@ -2732,8 +2731,9 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
         put = heads[0]
         while put > 1 and not lines[put - 1].strip():
             put -= 1
-        lines.insert(put, "retro: " + at(every[-1]) + " ran on tier "
-                     + fell[0] + ", " + fell[1] + ".")
+        lines.insert(put, "retro: " + at(every[-1]) + " ran on "
+                     + ("tier " + fell[0] if fell[0] else OWN_MODEL) + ", "
+                     + fell[1] + ".")
     found = section(lines, "run")
     if found:
         top = found[0]

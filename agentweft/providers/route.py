@@ -47,6 +47,7 @@ FIELDS = ("flow", "step", "role", "own_call", "step_provider",
 DEFAULT_FROM = "shipped default"
 FELL = "fell from "
 FALL_FLOOR = "strong"
+OWN_MODEL = "the provider's own model"
 
 
 class Ask(object):

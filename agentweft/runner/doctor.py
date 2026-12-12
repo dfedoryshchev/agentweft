@@ -168,9 +168,10 @@ def routes_of(name):
         except ValueError as e:
             refused.setdefault(str(e), []).append(sid)
             continue
-        if r.tier and routing.FELL in (r.tier_from or ""):
-            fell.setdefault("runs on " + r.tier + " (" + str(r.model)
-                            + "), " + r.tier_from, []).append(sid)
+        if routing.FELL in (r.tier_from or ""):
+            fell.setdefault("runs on " + (r.tier + " (" + str(r.model) + ")"
+                                          if r.tier else routing.OWN_MODEL)
+                            + ", " + r.tier_from, []).append(sid)
         out.append((p, r.tier or ""))
     return ([Refused(text, sids) for text, sids in refused.items()]
             + [Refused(text, sids, WARN) for text, sids in fell.items()]

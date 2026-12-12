@@ -195,6 +195,45 @@ def test_a_ladder_with_no_mark_at_all_leaves_the_retro_on_its_default(
     assert "fell from frontier" in shown[0]
 
 
+def test_doctor_warns_when_the_retro_falls_to_the_provider_s_own_model(
+        tmp_path, monkeypatch):
+    from agentweft.runner import doctor, prompts
+
+    bare = dict(STUB)
+    bare.pop("models")
+    operator_file(tmp_path, monkeypatch, {
+        "connectors": {"s1": bare}, "select": {"default": "s1"}})
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(Path("flows").resolve())])
+    fell = [g for g in doctor.routes_of("build-feature")
+            if isinstance(g, doctor.Refused) and g.level == doctor.WARN]
+    assert len(fell) == 1, fell
+    assert fell[0].sids == ["retro.md"]
+    assert fell[0].text.startswith("runs on the provider's own model, ")
+    assert "s1 maps no tier" in fell[0].text
+
+
+def test_the_head_says_when_the_retro_fell_to_the_provider_s_own_model(
+        tmp_path):
+    from agentweft.runner import summary
+
+    line = {"step": "retro.md", "outcome": "done", "gates": [], "tier": None,
+            "where_from": {"tier": "shipped default, fell from frontier: s1"
+                                   " maps no tier"}}
+    retro = {"step": "retro.md", "role": "retro", "seconds": 1,
+             "outcome": "done", "gates": [],
+             "facts": summary.facts_of(line)}
+    path = tmp_path / "handoff.md"
+    path.write_text("\n".join([
+        "# f r1: done", "", "f ran worker.md in 1s.", "suite: none.",
+        "changed: nothing.", "", "## the one decision", "- nothing waits",
+        "", "## run", "- steps: worker.md 1s"]), encoding="utf-8")
+    summary.after_retro(str(path), [retro], "1 call")
+    lines = path.read_text(encoding="utf-8").split("\n")
+    head = lines[:next(n for n, l in enumerate(lines) if l.startswith("## "))]
+    assert ("retro: retro.md ran on the provider's own model, shipped"
+            " default, fell from frontier: s1 maps no tier.") in head, lines
+
+
 def test_a_frontier_the_run_asks_for_is_still_refused_where_unmapped(
         tmp_path, monkeypatch):
     operator_file(tmp_path, monkeypatch, {
