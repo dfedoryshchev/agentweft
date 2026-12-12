@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-tool-calls",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletion with finish_reason tool_calls; the adapter sends no tools",
+  "says": "a reply asking for a tool is no answer, and the reason says the adapter takes none",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {"role": "assistant", "content": null, "tool_calls": [{"id": "call_1", "type": "function", "function": {"name": "f", "arguments": "{}"}}]}}]}},
+  "expect": {"kind": "error"}
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-length",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletion with finish_reason length",
+  "says": "an answer cut at its token cap is cut, never a whole answer",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "length", "message": {"role": "assistant", "content": "the first half of"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 900, "total_tokens": 912}}},
+  "expect": {"kind": "cut"}
+}

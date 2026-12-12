@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-credit",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: OpenAI's error-codes guide, 429 credit_balance_exhausted under type insufficient_quota (read 2026-12-12)",
+  "says": "an account out of credit is an outage, never an answer and never retried as a throttle",
+  "reply": {"status": 429, "body": {"error": {"message": "Your organization has no prepaid credits remaining.", "type": "insufficient_quota", "param": null, "code": "credit_balance_exhausted"}}},
+  "expect": {"kind": "outage"}
+}

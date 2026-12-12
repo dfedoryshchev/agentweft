@@ -165,10 +165,12 @@ def model_for(opts):
 # ever asked for by name.
 CEILING = "xhigh"
 
-# an answer that came back whole as far as the http status goes, and is not
-CUT = {"max_tokens": "the answer was cut off at its token cap "
-                     "(stop_reason max_tokens)",
-       "refusal": "the model declined to answer (stop_reason refusal)"}
+# an answer that came back whole as far as the http status goes, and is not:
+# each wire's reason starts with one of these words
+CAPPED = "the answer was cut off at its token cap"
+DECLINED = "the model declined to answer"
+CUT = {"max_tokens": CAPPED + " (stop_reason max_tokens)",
+       "refusal": DECLINED + " (stop_reason refusal)"}
 
 
 # thinking is spent inside the cap, so a level that thinks longer gets a cap

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-answer",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the ChatCompletion object of OpenAI's published API reference (openai-python types chat/chat_completion.py, completion_usage.py), the answering id a dated snapshot of the asked one",
+  "says": "a whole answer, a dated snapshot judged the model asked, usage read with the cached tokens inside the input",
+  "exercises": ["usage", "served_model"],
+  "reply": {"status": 200, "body": {"id": "chatcmpl-0001", "object": "chat.completion", "created": 1765497600, "model": "plug-model-standard-1-2026-01-02", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok", "refusal": null}}], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "total_tokens": 22, "prompt_tokens_details": {"cached_tokens": 8}, "completion_tokens_details": {"reasoning_tokens": 0}}}},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\""], "lacks": ["max_completion_tokens", "tools"]},
+  "expect": {"kind": "answer", "text": "ok", "model": "plug-model-standard-1-2026-01-02", "usage": "some", "served": "same"}
+}

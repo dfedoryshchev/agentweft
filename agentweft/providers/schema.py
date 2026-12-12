@@ -13,10 +13,11 @@ import sys
 from agentweft.flow.spec import LEVELS, TIERS
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
-ADAPTERS = ("anthropic-messages", "claude-cli", "stub")
+ADAPTERS = ("anthropic-messages", "claude-cli", "openai-chat", "stub")
 AUTH_KINDS = ("login", "key", "cloud-chain", "none")
-SCHEMES = ("x-api-key", "bearer")
-ENDPOINT_KINDS = ("anthropic", "gateway", "local", "bedrock")
+# `api-key` is the header Azure's OpenAI door reads a key from
+SCHEMES = ("x-api-key", "bearer", "api-key")
+ENDPOINT_KINDS = ("anthropic", "openai", "gateway", "local", "bedrock")
 CLOUDS = ("aws",)
 # whether a run may move a step onto a connector by itself (`auto`), after
 # the operator's answer (`ask`), or only when it was chosen at the start

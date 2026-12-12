@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-refusal",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletionMessage whose refusal field holds the model's refusal",
+  "says": "a model that declined is refused, never an answer",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": null, "refusal": "I can't help with that."}}], "usage": {"prompt_tokens": 12, "completion_tokens": 6, "total_tokens": 18}}},
+  "expect": {"kind": "refused"}
+}

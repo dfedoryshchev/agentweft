@@ -37,7 +37,7 @@ WINDOW = re.compile(r"\[[0-9]+[km]\]$")
 FRONT = re.compile(r"^(?:[a-z][a-z-]*\.)+")
 VERSION = re.compile(r"-v[0-9]+(?::[0-9]+)?$")
 AT_DATE = re.compile(r"@([0-9]{8})$")
-DATED = re.compile(r"-[0-9]{8}$")
+DATED = re.compile(r"-(?:[0-9]{8}|[0-9]{4}-[0-9]{2}-[0-9]{2})$")
 
 
 def plain(model):
@@ -59,8 +59,8 @@ def same(asked, answered):
         return False
     if a == b:
         return True
-    return not DATED.search(a) and DATED.search(b) is not None \
-        and b[:-9] == a
+    return not DATED.search(a) and DATED.sub("", b) != b \
+        and DATED.sub("", b) == a
 
 
 def names(value):

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-not-found",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published error object on a 404 for a model the door does not carry",
+  "says": "a 404 naming a model the route lacks is an error, never an answer",
+  "reply": {"status": 404, "body": {"error": {"message": "The model `plug-model-standard-1` does not exist or you do not have access to it.", "type": "invalid_request_error", "param": null, "code": "model_not_found"}}},
+  "expect": {"kind": "error"}
+}

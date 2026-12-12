@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-no-usage",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletion object with its optional usage left out, as a local server may send it",
+  "says": "usage the wire did not report is none, never zero",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}]}},
+  "expect": {"kind": "answer", "text": "ok", "usage": "none"}
+}

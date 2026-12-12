@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-session",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletion object; the session is kept in the adapter's memory",
+  "says": "a step that keeps its session hands an id back to carry it on from",
+  "exercises": ["sessions"],
+  "step": {"carry": true},
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "ok"}}], "usage": {"prompt_tokens": 12, "completion_tokens": 1, "total_tokens": 13}}},
+  "expect": {"kind": "answer", "text": "ok", "session": true}
+}

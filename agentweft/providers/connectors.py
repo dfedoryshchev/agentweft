@@ -490,6 +490,10 @@ def binary_refused(block):
 
 ENDPOINTS = {"claude-cli": ("anthropic", "gateway", "bedrock"),
              "anthropic-messages": ("anthropic", "gateway", "local")}
+# the endpoint kinds that are a vendor's own door: no base_url, the adapter's
+# `home` is where its calls go
+FIRST_PARTY_KINDS = ("anthropic", "openai")
+DEFAULT_SCHEMES = ("x-api-key", "bearer")
 # the endpoint kind each cloud chain reaches
 CLOUD_ENDPOINT = {"aws": "bedrock"}
 
@@ -531,14 +535,20 @@ def rules(block):
         if "max_tokens" in block:
             bad.append("max_tokens: is not a claude-cli key; it takes"
                        " max_turns")
-    if adapter == "anthropic-messages":
+    if adapter in ("anthropic-messages", "openai-chat"):
         if kind in (LOGIN, CLOUD):
-            bad.append("auth: anthropic-messages has no " + kind + "; its"
+            bad.append("auth: " + adapter + " has no " + kind + "; its"
                        " auth is {kind: key, file: <full path>} or {kind:"
                        " none}")
         if "max_turns" in block:
-            bad.append("max_turns: is not an anthropic-messages key; it"
+            bad.append("max_turns: is not an " + adapter + " key; it"
                        " takes max_tokens")
+    scheme = auth.get("scheme")
+    schemes = getattr(ADAPTERS.get(adapter), "schemes", None) \
+        or DEFAULT_SCHEMES
+    if scheme and kind == KEY and scheme not in schemes:
+        bad.append("auth: scheme " + scheme + " is not one " + adapter
+                   + " sends a key by; it takes " + ", ".join(schemes))
     url = point.get("base_url")
     if endpoint in ("gateway", "local") and not url:
         bad.append("endpoint: kind " + endpoint + " needs base_url")
@@ -547,7 +557,7 @@ def rules(block):
         bad.append("endpoint: base_url names no host it can be read for: "
                    + repr(url) + ": write it as scheme://host[:port]/path,"
                    " with no backslash, space or control character")
-    if endpoint in ("anthropic", "bedrock") and url:
+    if endpoint in FIRST_PARTY_KINDS + ("bedrock",) and url:
         bad.append("endpoint: kind " + endpoint + " takes no base_url")
     if endpoint == "bedrock" and not point.get("region"):
         bad.append("endpoint: kind bedrock needs region")
@@ -584,14 +594,15 @@ def rules(block):
         host = endpoint_host(adapter, point)
         if not egress.allowed(credential, host):
             bad.append(egress.refusal(credential, host, ""))
-        elif endpoint != "anthropic":
+        elif endpoint not in FIRST_PARTY_KINDS:
             # a base_url naming a first-party host is still text the cli's
             # url parser may read as another host; the adapter's own url is
             # not
+            own = [k for k in FIRST_PARTY_KINDS if k in takes] or ["anthropic"]
             bad.append("auth: a login goes only to " + adapter + "'s own"
                        " hosts (" + ", ".join(egress.first_party(adapter))
-                       + "), through endpoint kind anthropic, never a"
-                       " base_url: write `endpoint: {kind: anthropic}`")
+                       + "), through endpoint kind " + own[0] + ", never a"
+                       " base_url: write `endpoint: {kind: " + own[0] + "}`")
     return bad
 
 
@@ -601,7 +612,7 @@ def endpoint_host(adapter, point):
     from . import egress
 
     kind = (point or {}).get("kind")
-    if kind == "anthropic":
+    if kind in FIRST_PARTY_KINDS:
         cls = ADAPTERS.get(adapter)
         return egress.host_of(getattr(cls, "home", "") or "")
     if kind in ("gateway", "local"):

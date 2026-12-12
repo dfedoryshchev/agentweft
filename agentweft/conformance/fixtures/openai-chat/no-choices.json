@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-no-choices",
+  "wire": "openai-chat",
+  "source": "invariant 1, no record: a 200 whose choices list is empty",
+  "says": "a 200 with no choice in it is never an answer, and never a crash",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": []}},
+  "expect": {"kind": "error"}
+}

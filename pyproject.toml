@@ -20,6 +20,7 @@ agentweft = "agentweft.runner.cli:entrypoint"
 [project.entry-points."agentweft.adapters"]
 claude-cli = "agentweft.providers.cli_provider:CliProvider"
 anthropic-messages = "agentweft.providers.api_provider:ApiProvider"
+openai-chat = "agentweft.providers.openai_chat:OpenAIChat"
 stub = "agentweft.providers.fake_provider:FakeProvider"
 
 [project.entry-points."agentweft.clients"]

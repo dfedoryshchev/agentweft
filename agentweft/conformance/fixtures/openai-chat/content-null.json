@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-content-null",
+  "wire": "openai-chat",
+  "source": "invariant 1, no record: a 200 stop whose message content is null and holds no refusal",
+  "says": "a content that is not text is never an answer, and never a crash",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": null}}]}},
+  "expect": {"kind": "error"}
+}

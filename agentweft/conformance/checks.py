@@ -150,9 +150,9 @@ def kind_of(reply):
         return "outage"
     if reply:
         return "answer"
-    if reply.detail == base.CUT["refusal"]:
+    if reply.detail.startswith(base.DECLINED):
         return "refused"
-    if reply.detail == base.CUT["max_tokens"] or \
+    if reply.detail.startswith(base.CAPPED) or \
             reply.detail.startswith("error_max_turns"):
         return "cut"
     return "error"

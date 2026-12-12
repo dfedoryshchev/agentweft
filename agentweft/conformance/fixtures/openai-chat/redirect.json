@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-redirect",
+  "wire": "openai-chat",
+  "source": "invariant 1, no record: a 302 whose body is shaped like a ChatCompletion",
+  "says": "only a 2xx is an answer: a redirect is never followed and its body is never the step's text",
+  "reply": {"status": 302, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "from the redirect"}}]}},
+  "expect": {"kind": "error"}
+}

@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "chat-content-filter",
+  "wire": "openai-chat",
+  "source": "spec-derived, no record: the published ChatCompletion with finish_reason content_filter",
+  "says": "content the filters held back is refused, never a partial answer",
+  "reply": {"status": 200, "body": {"object": "chat.completion", "model": "plug-model-standard-1", "choices": [{"index": 0, "finish_reason": "content_filter", "message": {"role": "assistant", "content": "the first"}}]}},
+  "expect": {"kind": "refused"}
+}
