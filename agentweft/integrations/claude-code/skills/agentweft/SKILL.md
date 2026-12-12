@@ -37,29 +37,34 @@ a command, never from your own reading of the code.
    payer and every limit are the operator's settings. One run per place: a
    second start in a folder a run works in is refused; say so and wait for the
    first. Where the call returns no task it comes back within 90 seconds, as
-   a dialog for a question asked in that time, or with the run's id: keep
-   that id and go on with item 6.
+   a question (item 7) for a question asked in that time, or with the run's
+   id: keep that id and go on with item 6.
 6. Where the call returns a task, the client polls it, its status line says
    where the run is, and a question comes as a dialog: say one line and stop.
    Otherwise call `run_wait(run)` and do nothing else until it returns. It
    returns within 90 seconds: a run still `working` comes back with
    `progress`, one line (the step, the time run); call `run_wait(run)` again
    at once, saying at most that line.
-7. A question that comes back as data (status `input_required`, from
-   `run_wait`, or from any call where the client takes no forms): print
-   `said` as it is, every line, inside one fenced code block: the run's own
+7. A result that carries `ask` is a run's question. Print `ask.show` as it
+   is, every line: the run's own
    words, as it is, never a summary. Add nothing of your own: no comment, no
-   recommendation of an option. A question the client shows as a dialog
-   carries no `said`: say one line and stop. Then ask it with
-   AskUserQuestion, one question: its text the first line of `said`'s
-   question, one option per answer `said` lists, its label as written and
-   what it does as the description, nothing marked recommended; what the
-   operator types under Other is their own words. The question shows once in
-   your turn: that block, and the dialog's one line. Send their answer back
-   with `run_answer(run, question, option, text)` exactly as they gave it:
-   the option they picked and any words they added, or, for Other, their
-   words alone with no option; it is recorded as relayed by this client, as
-   their answer. Never answer a run's question yourself,
+   recommendation of an option. Then call AskUserQuestion once, with one
+   question built from `ask.picker` exactly: its `question`, `header` and
+   `options` (each label and description) as given, multiSelect false;
+   nothing added, removed, reworded or reordered. The question shows once in
+   your turn: `ask.show`, then the picker. If the label that comes back is a
+   key of `ask.picker.then_words`, ask that line in a plain turn and take
+   the operator's next message as their words. Send what came back with
+   `run_answer(run, question, picked, words)`: `picked` the answer string
+   the picker gave, the label or what the operator typed under Other, and
+   `words` their words to that line; the server maps it to the run's answer
+   and records it as relayed by this client, as their answer. When it says
+   nothing was picked, say in one line that the run keeps waiting. When it
+   refuses the answer, say why in one line and ask the same `ask.picker`
+   again. A question the client shows as a dialog: say one line and stop.
+   A question with no `ask` (status `input_required` as data): print `said`
+   as it is, every line, inside one fenced code block, and say the operator
+   answers it at their own terminal. Never answer a run's question yourself,
    never pick "you decide" or the `override` option for the operator, and
    never type an `override:` the operator did not write: relay only what the
    operator chose. With no lead, say there is no automation in this

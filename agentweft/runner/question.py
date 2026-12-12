@@ -246,6 +246,62 @@ def shown(q):
         return text
 
 
+ASKED_BY = ("needs", "conflict", "refused")
+NO_RED_WHY = ruling.NO_RED.split(",")[0]
+# what an answer's words are to each option: needed, allowed, or ignored
+WORDS = {OVERRIDE: "must", REQUEST: "must", ANSWER: "must", RAISE: "must",
+         YOU_DECIDE: "may", PUT_BACK: "may", CLOSE: "may"}
+WAITS = "the run waits on the operator's answer"
+
+
+def titled(q):
+    """-> (the question alone, one line; the rest of `shown(q)`, as the run
+    wrote it): the title is what the NEEDS, CONFLICT or REFUSED line asks,
+    with no "asks:" before it, else the first line the run wrote."""
+    text = shown(q).replace("\r\n", "\n")
+    lines = text.split("\n")
+    where = {}
+    said = verbs.parse(text, where)
+    for field in ASKED_BY:
+        value = getattr(said, field)
+        if not value:
+            continue
+        at = where[field][0]
+        why, cut, asked = value.partition(ruling.NO_RED)
+        rest = lines[:at] + ([why + NO_RED_WHY] if cut and asked.strip()
+                             else []) + lines[at + 1:]
+        return (asked if cut and asked.strip() else value).strip(), \
+            "\n".join(rest).strip("\n")
+    kept = [l for l in lines if l.strip()]
+    if not kept:
+        return WAITS, ""
+    at = lines.index(kept[0])
+    return kept[0].strip(), "\n".join(lines[at + 1:]).strip("\n")
+
+
+def asking(q, run):
+    """-> the Asking a client adapter asks `q` of the run `run` with
+    (`agentweft/clients/schema.py`): the question alone as its title, the
+    rest as its body, each answer with its effect and whether it takes
+    words, the recommended one as a field. the server adds the notes, the
+    later command and the data mark."""
+    title, body = titled(q)
+    ids = ids_of(q)
+    names = dict((o["id"], o) for o in q["options"])
+    return {"v": 1, "run": str(run), "question": str(q["id"]),
+            "kind": str(q.get("kind") or ""), "from": str(q.get("from")),
+            "step": str(q.get("step")), "title": title, "body": body,
+            "options": [{"id": i, "label": names[i]["label"],
+                         "effect": names[i]["effect"],
+                         "words": WORDS.get(i, "none")} for i in ids],
+            "free_text": ANSWER in ids or YOU_DECIDE in ids
+            or OVERRIDE in ids or REQUEST in ids,
+            "recommended": q.get("recommended")
+            if q.get("recommended") in ids else None,
+            "cites": list(q.get("cites") or []), "notes": [], "later": "",
+            "data_marked": False}
+
+
 def decidable(q):
     """whether `q` is a question `of_stop` offers "you decide" on when the
     flow names a lead, offered without it."""

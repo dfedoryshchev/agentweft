@@ -488,6 +488,29 @@ def test_claude_code_s_recorded_requests_get_the_plain_call_tier(home):
     assert json.loads(got["requestState"])["question"] == qid
 
 
+def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
+    tmp_path, said, open_ = home
+    c = open_(tasks=False, name="claude-code")
+    got = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))
+    assert got.get("resultType") != "input_required", got
+    view = got["structuredContent"]
+    assert view["status"] == "input_required"
+    assert view["ask"]["picker"]["question"] == "which colour?"
+    [q] = view["questions"]
+    said.write_text("done b" + NL, encoding="utf-8")
+    sent = c.call("run_answer", run=view["run"], question=q["id"],
+                  picked="green")
+    assert not sent["isError"], sent
+    done = c.call("run_wait", run=view["run"])
+    assert done["structuredContent"]["status"] == "completed", done
+    assert decisions.read(tmp_path / "place")[-1].decided == \
+        "ruling for b.md: green"
+    [answered] = [e for e in events_of(tmp_path, view["run"])
+                  if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "relayed:claude-code"
+
+
 def test_a_call_that_waits_never_holds_the_others_and_ends_when_cancelled(
         home):
     import queue

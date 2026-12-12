@@ -14,7 +14,8 @@ run is `input_required`, its question asked as a form, and the answer comes
 back through `tasks/update`. without the extension the call waits for the
 leg to park or end; a park then comes back as an `input_required` result
 the client answers by calling again, or, to a client that asks no person,
-as the question objects for `run_answer` to relay.
+as the question objects for `run_answer` to relay; a client adapter that
+asks with a picker gets it as data with `ask`, answered the same way.
 
 hand rolled, as before: request and reply over line delimited json, and a
 dependency for a few hundred lines of dict handling is one more install
@@ -245,7 +246,9 @@ def tools(params=None):
         {"name": "run_answer",
          "description": "relay the operator's answer to the run's open"
          " question, as they gave it: the option id they picked and their"
-         " words, or their words alone when they picked none. it is"
+         " words, or their words alone when they picked none; or, for a"
+         " question that came with `ask`, what the picker gave back as"
+         " picked, and the follow-up line's words as words. it is"
          " recorded as relayed by this client. never answer for them.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
@@ -258,7 +261,15 @@ def tools(params=None):
                             " option id the operator picked; left out when"
                             " they typed words alone"},
                  "text": {"type": "string", "description": "the operator's"
-                          " words, as they typed them"}}}},
+                          " words, as they typed them"},
+                 "picked": {"type": "string", "description": "the answer"
+                            " string the picker gave back for `ask`: the"
+                            " label picked, or the operator's typed words;"
+                            " instead of option and text"},
+                 "words": {"type": "string", "description": "the"
+                           " operator's words to the follow-up line"
+                           " `ask.picker.then_words` names for the label"
+                           " picked"}}}},
         {"name": "run_cancel",
          "description": "cancel the run: its leg is stopped and the run"
          " closed",
@@ -376,17 +387,70 @@ def result_of(found):
             "asking": None, "line": shown(found), "view": seen}
 
 
-def called(found, error=False, client=None):
+def called(found, error=False, client=None, ask=None):
     """-> a tool's result for the run `found`, rendered by `client` (a
-    client adapter; the plain one when None)."""
+    client adapter; the plain one when None). a run waiting on a question
+    the adapter asks with its picker carries `ask` in the structured half:
+    the picker and `show`, marked as data for a policed run. `ask` is the
+    Ask already taken for it (`asked_as`), taken here when None."""
     if client is None:
         from agentweft import clients
 
         client = clients.found(clients.PLAIN)()
     shown_ = client.render(result_of(found))
+    structured = shown_["structured"]
+    ask = asked_as(found, client, False) if ask is None else ask
+    if ask and ask.get("route") == "picker":
+        block = {"picker": dict(ask["picker"]), "show": ask.get("show") or ""}
+        if policed(found):
+            source = "run " + str(found.get("run"))
+            block["show"] = police.untrusted(block["show"], source)
+            block["picker"]["question"] = police.untrusted(
+                block["picker"]["question"], source)
+        structured = dict(structured, ask=block)
     return {"content": [{"type": "text", "text": shown_["text"]}],
-            "structuredContent": shown_["structured"],
+            "structuredContent": structured,
             "isError": bool(error)}
+
+
+def asking_of(found, q):
+    """-> the Asking for `q`, the open question of the run `found`
+    (`question.asking`), with the notes the form carries (no cites, no "you
+    decide" and why, a folder that refuses an answer from a session), the
+    command that answers it later and the data mark; None when it cannot be
+    built, which no adapter turns into a picker."""
+    try:
+        out = question.asking(q, found.get("run"))
+        notes = [uncited(q)] if not q.get("cites") else []
+        why = question.leadless(q)
+        if why:
+            notes.append(no_you_decide(why))
+        refused = unattended(found["place"], found.get("run"),
+                             [o.get("id") for o in q.get("options") or []],
+                             user=False)[0] if found.get("place") else ""
+        if refused:
+            notes.append(refused)
+        out.update(notes=notes, later=later_of(q),
+                   data_marked=policed(found))
+        return out
+    except Exception:
+        return None
+
+
+def asked_as(found, client, can_form):
+    """-> the Ask `client` takes for the open question of `found`, None for
+    a run waiting on none. the form only where the request can show one;
+    anything else the adapter says, or raises, is data."""
+    if found.get("status") != taskstate.INPUT or not found.get("questions"):
+        return None
+    try:
+        got = client.ask(asking_of(found, found["questions"][0]), can_form)
+        route = got.get("route")
+    except Exception:
+        got, route = {}, None
+    if route == "picker" and isinstance(got.get("picker"), dict):
+        return got
+    return {"route": "form" if can_form and route == "form" else "data"}
 
 
 def said(text, error=True):
@@ -480,22 +544,15 @@ def asking(q, source=None, client=None):
     if not words.endswith("\n"):
         words = words + "\n"
     if not q.get("cites"):
-        words = words + ("no CITES line: the lines its words name were not"
-                         " checked\n" if NAMED.search(q.get("text") or "")
-                         else "cites nothing: no spec or test line was named"
-                         " for it\n")
+        words = words + uncited(q) + "\n"
     if not question.words_only(q):
         words = words + "\n".join(does[i] for i in choice["enum"]) + "\n"
     words = words.rstrip("\n")
     why = question.leadless(q)
     if why:
-        words = words + "\n" + NO_YOU_DECIDE[why] + ", so there is no \"you" \
-            " decide\": only the operator's answer carries the run on"
-    ids = choice["enum"]
+        words = words + "\n" + no_you_decide(why)
     words = words + "\nDecline or Esc leaves the run parked; answer it later" \
-        " " + client.later + "with agentweft answer " + str(q.get("id")) \
-        + " --option " + (ids[0] if len(ids) == 1 else "<one of: "
-                          + ", ".join(ids) + ">") + " --text \"...\""
+        " " + client.later + "with " + later_of(q)
     if question.words_only(q):
         schema = {"type": "object", "required": ["text"],
                   "properties": {"text": {"type": "string",
@@ -509,6 +566,29 @@ def asking(q, source=None, client=None):
                                  "text": text}}
     return {"method": "elicitation/create", "params": {
         "mode": "form", "message": words, "requestedSchema": schema}}
+
+
+def uncited(q):
+    """-> the line said of a question that cites nothing."""
+    return "no CITES line: the lines its words name were not checked" \
+        if NAMED.search(q.get("text") or "") else \
+        "cites nothing: no spec or test line was named for it"
+
+
+def no_you_decide(why):
+    """-> the line said of a question with no "you decide", for `why`
+    (`question.leadless`)."""
+    return NO_YOU_DECIDE[why] + ", so there is no \"you decide\": only the" \
+        " operator's answer carries the run on"
+
+
+def later_of(q):
+    """-> the terminal command that answers `q` later, a template naming
+    every option, never one picked."""
+    ids = question.form(q)["properties"]["option"]["enum"]
+    return "agentweft answer " + str(q.get("id")) + " --option " + (
+        ids[0] if len(ids) == 1 else "<one of: " + ", ".join(ids) + ">") \
+        + " --text \"...\""
 
 
 ASKED_TO_STOP = "asked to stop: not every process of the run is shown" \
@@ -677,14 +757,14 @@ def parked(found, params, legacy):
     if found is None:
         return said("no such run")
     client = client_adapter(params)
-    if found["status"] == taskstate.INPUT and found["questions"] and \
-            elicits(params, legacy):
+    ask = asked_as(found, client, elicits(params, legacy))
+    if ask and ask["route"] == "form":
         q = found["questions"][0]
         return {"resultType": "input_required",
                 "inputRequests": {q["id"]: asked(q, found, client)},
                 "requestState": json.dumps({"run": found["run"],
                                             "question": q["id"]})}
-    return called(found, error=unstarted(found), client=client)
+    return called(found, error=unstarted(found), client=client, ask=ask)
 
 
 def unstarted(found):
@@ -787,13 +867,49 @@ def held_here(found):
                       user=False)[0]
 
 
+def picked_answer(found, args, client):
+    """-> (option, text) for a picker's answer in `args` (`picked`, the
+    answer string the picker gave; `words`, the follow-up line's), mapped by
+    the client adapter (`answer_of`); else the tool's result saying why
+    nothing is answered: a client whose adapter has no picker, picked
+    beside option or text, no open question, or nothing picked."""
+    if client.capabilities().get("ask") != "picker":
+        return said("picked is a picker's answer and this client asks with"
+                    " none: give option and text")
+    if args.get("option") is not None or args.get("text") is not None:
+        return said("give picked and words, or option and text, not both")
+    run = str(args.get("run") or "")
+    if not found or found.get("status") != taskstate.INPUT or \
+            not found.get("questions"):
+        return said(run + " waits on no question")
+    q = found["questions"][0]
+    if args.get("question") is not None and args["question"] != q["id"]:
+        return said(str(args["question"]) + " is not the open question: "
+                    + q["id"])
+    try:
+        got = client.answer_of(asking_of(found, q),
+                               {"picked": args.get("picked"),
+                                "words": args.get("words")})
+    except ValueError as e:
+        return said(str(e))
+    if got is None:
+        return said("nothing was picked: " + run + " keeps waiting on "
+                    + q["id"], error=False)
+    return got
+
+
 def run_answer(args, params, legacy):
     found = door.status(str(args.get("run") or ""))
     if held_here(found):
         return said(held_here(found))
+    option, text = args.get("option"), args.get("text") or ""
+    if args.get("picked") is not None or args.get("words") is not None:
+        got = picked_answer(found, args, client_adapter(params))
+        if isinstance(got, dict):
+            return got
+        option, text = got
     try:
-        got = door.answer(str(args.get("run") or ""), args.get("option"),
-                          args.get("text") or "",
+        got = door.answer(str(args.get("run") or ""), option, text,
                           question_id=args.get("question"),
                           by="relayed:" + client_of(params), detached=True)
     except ValueError as e:

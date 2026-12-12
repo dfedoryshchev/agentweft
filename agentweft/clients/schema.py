@@ -44,7 +44,7 @@ PICKER = {"type": "object", "additionalProperties": False,
           "x-unknown": "is not a key of a picker",
           "required": ["question", "options", "other"],
           "properties": {
-              "question": TEXT,
+              "question": TEXT, "header": TEXT,
               "options": {"type": "array", "minItems": 1, "items": {
                   "type": "object", "additionalProperties": False,
                   "x-unknown": "is not a key of a picker option",

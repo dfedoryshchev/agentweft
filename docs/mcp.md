@@ -65,7 +65,13 @@ run another one started, and a run goes on with its server gone.
   `docs/front-door.md`); recorded `by:
   relayed:<client>` and listed on the result's `relayed` as the operator's
   answer, relayed by that client, never as decided for the operator. no
-  argument can make it an operator's own answer or the lead's.
+  argument can make it an operator's own answer or the lead's. a question
+  that came with `ask` (a picker, below) is answered with `{run, question,
+  picked, words}` instead: `picked` the answer string the picker gave back
+  (the label picked, or the operator's typed words) and `words` their words
+  to the follow-up line the picker names for that label; the client
+  adapter maps them to the option and text (`answer_of`), and nothing
+  picked, or `leave it waiting`, answers nothing and the run keeps waiting.
 - `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
   it asks the run to stop and waits up to 2 seconds. a run closed by then
   comes back `cancelled` with its `proof`; one not yet shown stopped comes
@@ -136,7 +142,9 @@ shows, since a server a client starts may have no console of its own.
 without the extension the call waits for the leg to park or end, at most 90
 seconds; a run still working then comes back as data with its id and
 `progress`, and what it does next is read with `run_wait`, a question as
-`said`. a client that takes form elicitation gets an `input_required`
+`said`. a client whose adapter asks with a picker gets the park as data
+carrying `ask` (below), form elicitation or not. any other client that
+takes form elicitation gets an `input_required`
 result for a park inside the wait, and the retry carrying its answer (and
 the `requestState` echoed back) answers the question and waits again, as
 long; any other client gets the question objects to relay with
@@ -344,6 +352,31 @@ the one whose names hold the request's clientInfo name, else `mcp`:
 a name no adapter has stops the server at its start, naming the ones there
 are. a client's own hooks call its adapter as `agentweft client <name>
 guard|ready|hello|starting`.
+
+a run's question is asked the way the adapter says. `claude-code` asks it
+with Claude Code's picker (its `AskUserQuestion` tool), which only the
+session's model can call, so the question travels as data: a park inside
+`run_start`'s wait, `run_wait` or a retry comes back with `ask` in the
+structured half, never as `input_required`, even where the request takes
+form elicitation. `ask.picker` is the picker as the session sends it: the
+question alone as its text (no "asks:", no NEEDS line, nothing the run
+cites or recommends before it), one option per answer with what it does as
+its description, the recommended one first and saying the run recommends
+it, the picker's own free text beside them, and `then_words`, the one
+follow-up line for an option that needs words (override, request, a reply,
+a raise). the picker takes 2 to 4 options: a question with one answer (a
+pause, a raised cap, a reply in words) gets `leave it waiting` beside it,
+and one it cannot hold (more than four, or a question that cannot be read)
+goes to the form where the request takes one, else to data, never a picker
+with a default. `ask.show` is what the session prints first: the question
+alone, then the rest as the run wrote it (its cites, its recommendation and
+size), with the notes the form carries, in a fence, then the command that
+answers it later. a policed run's `show` and question are marked as data.
+the answer comes back through `run_answer`'s `picked` and `words` and is
+recorded `relayed:claude-code`, as every answer a session relays is: a run
+started in the session no longer records its answers as
+`operator:dialog`. the form stays for a client whose adapter asks with it
+(the plain one) and for a run as a task (`inputRequests`).
 
 ## the resources
 

@@ -175,11 +175,25 @@ ITEMS = (
     " open: a value, a behaviour or a case the operator never ruled stays"
     " open in the task for the run to ask about, never filled in by you from"
     " a guess or from an earlier line that was not their ruling.",
-    "The question shows once in your turn: that block, and the dialog's one"
-    " line.",
+    "The question shows once in your turn: `ask.show`, then the picker.",
     "12. The `by` on an answer is the run's record of how the answer came, not"
     " a finding: never tell the operator a hook answered, and never ask the"
     " operator a run's question before the run asks it.")
+
+
+def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
+    from agentweft.clients.claude_code import ask
+    from agentweft.runner import question, ruling
+
+    seven = " ".join(item(7).split())
+    for name in ("`ask.show`", "`ask.picker`", "`ask.picker.then_words`",
+                 "`run_answer(run, question, picked, words)`"):
+        assert name in seven, name
+    labels = [label for label, _ in question.LABELS.values()
+              if " " in label] + [ruling.CLOSE, ask.LEAVE[0]]
+    for label in labels + list(ask.THEN.values()):
+        assert label not in seven, label
+    assert "first line of `said`" not in seven
 
 
 def test_the_skill_holds_the_end_and_hands_off_items_word_for_word():

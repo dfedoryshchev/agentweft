@@ -19,8 +19,18 @@ class ClaudeCode(Client):
 
     @classmethod
     def capabilities(cls):
-        return {"ask": "form", "notice": "hooks", "guard": "enforced",
+        return {"ask": "picker", "notice": "hooks", "guard": "enforced",
                 "session": "pointer"}
+
+    def ask(self, asking, can_form):
+        from . import ask
+
+        return ask.ask(asking, can_form)
+
+    def answer_of(self, asking, said):
+        from . import ask
+
+        return ask.answer_of(asking, said)
 
     def hook(self, verb):
         if verb == "guard":

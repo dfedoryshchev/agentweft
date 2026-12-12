@@ -1,7 +1,8 @@
 """the server shows each request's results through a client adapter: the
 operator's `mcp: client:` first, else the one whose names hold the
-request's clientInfo name, else the plain one. no route changes yet: both
-of core's adapters give the same bytes for every result."""
+request's clientInfo name, else the plain one. both of core's adapters give
+the same bytes for every result but a question, which claude-code asks with
+its picker (`test_client_ask.py`)."""
 import io
 
 import pytest
@@ -64,7 +65,7 @@ FOUNDS = [
      "questions": [QUESTION]}]
 
 
-@pytest.mark.parametrize("found", FOUNDS)
+@pytest.mark.parametrize("found", FOUNDS[:2])
 def test_both_adapters_render_the_same_bytes(tmp_path, monkeypatch, found):
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
     mine = [server.parked(found, params(n), False)
@@ -72,6 +73,20 @@ def test_both_adapters_render_the_same_bytes(tmp_path, monkeypatch, found):
     assert mine[0] == mine[1] == mine[2]
     assert server.called(found, client=ClaudeCode()) == \
         server.called(found, client=Plain())
+
+
+def test_a_question_differs_only_by_the_picker_s_ask(tmp_path, monkeypatch):
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    found = FOUNDS[2]
+    mine = [server.parked(found, params(n), False)
+            for n in ("claude-code", "some-client", None)]
+    assert mine[1] == mine[2] and mine[1]["resultType"] == "input_required"
+    picker = server.called(found, client=ClaudeCode())
+    plain = server.called(found, client=Plain())
+    assert mine[0] == picker
+    ask = picker["structuredContent"].pop("ask")
+    assert ask["picker"]["question"] == "which colour?"
+    assert picker == plain
 
 
 def test_a_claude_code_wait_is_its_own_bound_and_a_plain_one_the_server_s(

@@ -1,0 +1,266 @@
+"""a run's question asked through the client adapter's picker: for
+claude-code the park comes back as data with an `ask` block (the picker,
+one option per answer with its effect, and `show`), also inside run_start's
+wait, and the answer the picker gives is mapped back by a program
+(`answer_of`) and recorded relayed:<client>. the plain client keeps the
+form. every shape `of_stop` makes goes round the trip."""
+import json
+
+import pytest
+
+from agentweft.clients import schema
+from agentweft.clients.claude_code import ClaudeCode
+from agentweft.clients.plain import Plain
+from agentweft.mcp import server
+from agentweft.runner import question, ruling, stops
+
+NO_RED_Q = "NEEDS: b.md" + ruling.NO_RED + "should an empty list total 0?"
+NEEDS_Q = ("NEEDS: which colour should the button be?\n"
+           "CITES: spec.md:3 \"the button is visible\"\n"
+           "RECOMMEND: blue, it matches the header\n"
+           "SIZE: one line")
+
+
+def of(stopped, leads=True, q=None):
+    return question.of_stop(stopped, "b-2", role="b", leads=leads, question=q)
+
+
+SHAPES = {
+    "conflict, a lead": of({"cause": stops.CONFLICT, "step": "b.md",
+                            "why": "CONFLICT: the spec says red\n"
+                            "RECOMMEND: override: red is old"}),
+    "conflict, no lead": of({"cause": stops.CONFLICT, "step": "b.md",
+                             "why": "CONFLICT: the spec says red"},
+                            leads=False),
+    "none again": of({"cause": stops.NONE_AGAIN, "step": "b.md",
+                      "why": "NEEDS: the test passed again"}),
+    "held edits": of({"cause": stops.PARKED, "step": "b.md",
+                      "runner": {"held": True, "id": ruling.TEST_EDITS,
+                                 "tests": ["t.py::test_a"]}},
+                     q="NEEDS: t.py::test_a was changed"),
+    "close pick": of({"cause": stops.PARKED, "step": "b.md"}, q=NO_RED_Q),
+    "stands": of({"cause": stops.PARKED, "step": "b.md",
+                  "runner": {"id": ruling.SPEC_LINES,
+                             "lines": ["spec.md:3"]}},
+                 q="NEEDS: may spec.md:3 change?"),
+    "plain needs": of({"cause": stops.PARKED, "step": "b.md"}, q=NEEDS_Q),
+    "words only": of({"cause": stops.PARKED, "step": "b.md"}, leads=False,
+                     q="NEEDS: which colour?"),
+    "pause": of({"cause": stops.PARKED, "step": "b.md",
+                 "why": "the run was paused"}),
+    "budget": of({"cause": stops.BUDGET, "step": "b.md",
+                  "why": "spent 40 of max_calls 40"}),
+    "takeover": of({"step": "b.md", "why": "the connector is down",
+                    "question": {"kind": question.TAKEOVER,
+                                 "recommended": question.WAIT}}),
+}
+
+
+def words_for(option):
+    return "250" if option["id"] == question.RAISE else "the operator's words"
+
+
+@pytest.mark.parametrize("name", sorted(SHAPES))
+def test_every_shape_goes_round_the_picker(name):
+    q = SHAPES[name]
+    assert q is not None, name
+    asking = question.asking(q, "b-1")
+    assert schema.check("asking", asking) == []
+    ask = ClaudeCode().ask(asking, True)
+    assert ask["route"] == "picker", name
+    assert schema.check("ask", ask) == []
+    picker = ask["picker"]
+    labels = [o["label"] for o in picker["options"]]
+    assert 2 <= len(labels) <= 4 and len(set(labels)) == len(labels)
+    assert picker["question"] == asking["title"]
+    assert ask["show"].split("\n")[0] == asking["title"]
+    reached = set()
+    for option in asking["options"]:
+        said = {"picked": option["label"],
+                "words": words_for(option) if option["words"] != "none"
+                else ""}
+        got = ClaudeCode().answer_of(asking, said)
+        assert got is not None and got[0] == option["id"], (name, option)
+        reached.add(got[0])
+        if q["kind"] == question.TAKEOVER:
+            with pytest.raises(ValueError) as e:
+                question.resume_args(q, *got)
+            assert "takeover is not answered on resume" in str(e.value)
+        else:
+            question.resume_args(q, *got)
+    assert reached == set(question.ids_of(q))
+    for nothing in ({"picked": ""}, {"picked": None},
+                    {"picked": "[No preference]"}):
+        assert ClaudeCode().answer_of(asking, nothing) is None
+
+
+def test_a_one_answer_question_gets_a_second_option_that_declines():
+    for name in ("pause", "budget", "words only"):
+        asking = question.asking(SHAPES[name], "b-1")
+        picker = ClaudeCode().ask(asking, False)["picker"]
+        assert len(picker["options"]) == 2
+        leave = picker["options"][-1]["label"]
+        assert ClaudeCode().answer_of(asking, {"picked": leave}) is None
+
+
+def test_typed_words_answer_a_words_question_and_a_raise():
+    asking = question.asking(SHAPES["words only"], "b-1")
+    assert ClaudeCode().answer_of(asking, {"picked": "blue"}) == (
+        question.ANSWER, "blue")
+    asking = question.asking(SHAPES["budget"], "b-1")
+    assert ClaudeCode().answer_of(asking, {"picked": "300"}) == (
+        question.RAISE, "300")
+    asking = question.asking(SHAPES["conflict, a lead"], "b-1")
+    assert ClaudeCode().answer_of(asking, {"picked": "override: red"}) == (
+        None, "override: red")
+
+
+def test_an_option_that_needs_words_names_its_follow_up_line():
+    asking = question.asking(SHAPES["conflict, a lead"], "b-1")
+    picker = ClaudeCode().ask(asking, False)["picker"]
+    labels = dict((o["id"], o["label"]) for o in asking["options"])
+    assert set(picker["then_words"]) == {labels[question.OVERRIDE],
+                                         labels[question.REQUEST]}
+    assert labels[question.YOU_DECIDE] not in picker["then_words"]
+
+
+def test_the_title_is_the_question_alone():
+    for name, q in SHAPES.items():
+        title = question.asking(q, "b-1")["title"]
+        assert "asks:" not in title and not title.upper().startswith(
+            "NEEDS"), (name, title)
+        assert "\n" not in title
+    asking = question.asking(SHAPES["close pick"], "b-1")
+    assert asking["title"] == "should an empty list total 0?"
+    assert asking["body"].split("\n")[0] == "b.md could not make a test fail"
+
+
+def test_cites_recommend_and_size_come_after_the_question_never_before():
+    asking = question.asking(SHAPES["plain needs"], "b-1")
+    assert asking["title"] == "which colour should the button be?"
+    ask = ClaudeCode().ask(asking, False)
+    show = ask["show"].split("\n")
+    assert show[0] == asking["title"]
+    for word in ("CITES:", "RECOMMEND:", "SIZE:"):
+        assert word not in ask["picker"]["question"]
+        assert any(word in line for line in show[1:]), word
+
+
+def test_recommend_is_a_field_marked_on_its_option_never_a_line():
+    q = SHAPES["conflict, a lead"]
+    asking = question.asking(q, "b-1")
+    assert asking["recommended"] == question.OVERRIDE
+    picker = ClaudeCode().ask(asking, False)["picker"]
+    marked = [o for o in picker["options"] if "recommends" in o["description"]]
+    assert [o["label"] for o in marked] == [
+        question.LABELS[question.OVERRIDE][0]]
+    asking = question.asking(SHAPES["none again"], "b-1")
+    picker = ClaudeCode().ask(asking, False)["picker"]
+    assert not [o for o in picker["options"]
+                if "recommends" in o["description"]]
+
+
+def test_no_asking_or_an_unreadable_one_is_never_a_picker():
+    assert ClaudeCode().ask(None, True) == {"route": "form"}
+    assert ClaudeCode().ask(None, False) == {"route": "data"}
+    bad = question.asking(SHAPES["plain needs"], "b-1")
+    bad["options"] = []
+    assert ClaudeCode().ask(bad, False) == {"route": "data"}
+    with pytest.raises(ValueError):
+        ClaudeCode().answer_of(None, {"picked": "x"})
+
+
+def test_more_options_than_the_picker_holds_falls_back():
+    asking = question.asking(SHAPES["plain needs"], "b-1")
+    asking["options"] = [dict(asking["options"][0], id="o%d" % i,
+                              label="pick %d" % i) for i in range(5)]
+    assert ClaudeCode().ask(asking, True) == {"route": "form"}
+
+
+def params(name, elicit=True):
+    caps = {"elicitation": {"form": {}}} if elicit else {}
+    meta = {server.META_CAPS: caps}
+    if name is not None:
+        meta[server.META_CLIENT] = {"name": name, "version": "1"}
+    return {"_meta": meta}
+
+
+@pytest.fixture(autouse=True)
+def no_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+
+
+def waiting(q):
+    return {"run": "b-1", "leg": "b-2", "status": "input_required",
+            "questions": [q], "flow": "f"}
+
+
+def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
+    got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
+                        False)
+    assert got.get("resultType") != "input_required"
+    ask = got["structuredContent"]["ask"]
+    assert ask["picker"]["question"] == "which colour should the button be?"
+    effects = dict((o["label"], o["description"])
+                   for o in ask["picker"]["options"])
+    for o in SHAPES["plain needs"]["options"]:
+        assert effects[o["label"]].startswith(o["effect"])
+    assert ask["picker"]["other"] is True
+    plain = server.parked(waiting(SHAPES["plain needs"]),
+                          params("some-client"), False)
+    assert plain["resultType"] == "input_required"
+    assert "ask" not in json.dumps(plain.get("structuredContent") or {})
+
+
+def test_the_plain_client_s_data_result_is_unchanged():
+    q = SHAPES["plain needs"]
+    assert server.parked(waiting(q), params("x", elicit=False), False) == \
+        server.called(waiting(q), client=Plain())
+    assert "ask" not in server.called(waiting(q), client=Plain())[
+        "structuredContent"]
+
+
+def test_a_policed_run_s_ask_is_marked_as_data(monkeypatch):
+    monkeypatch.setattr(server, "policed", lambda found: True)
+    got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
+                        False)
+    ask = got["structuredContent"]["ask"]
+    assert "untrusted-data-" in ask["show"]
+    assert "untrusted-data-" in ask["picker"]["question"]
+
+
+def test_run_answer_maps_a_pick_and_records_it_relayed(monkeypatch):
+    q = SHAPES["conflict, a lead"]
+    calls = []
+    monkeypatch.setattr(server.door, "status", lambda run: waiting(q))
+    monkeypatch.setattr(server, "held_here", lambda found: "")
+    monkeypatch.setattr(server.door, "answer", lambda *a, **k: calls.append(
+        (a, k)) or {"run": "b-1", "leg": "b-3"})
+    monkeypatch.setattr(server, "landed", lambda leg: True)
+    label = question.LABELS[question.REQUEST][0]
+    got = server.run_answer({"run": "b-1", "question": "b-2", "picked": label,
+                             "words": "keep it red"},
+                            params("claude-code"), False)
+    assert not got["isError"], got
+    [(args, kw)] = calls
+    assert args[1:3] == (question.REQUEST, "keep it red")
+    assert kw["by"] == "relayed:claude-code"
+    calls[:] = []
+    got = server.run_answer({"run": "b-1", "question": "b-2",
+                             "picked": "leave it waiting"},
+                            params("claude-code"), False)
+    assert calls == [] and not got["isError"]
+    assert "keeps waiting" in got["content"][0]["text"]
+    got = server.run_answer({"run": "b-1", "question": "b-2", "picked": label,
+                             "option": question.REQUEST},
+                            params("claude-code"), False)
+    assert got["isError"] and calls == []
+    got = server.run_answer({"run": "b-1", "question": "b-2", "picked": label},
+                            params("some-client"), False)
+    assert got["isError"] and calls == []
+
+
+def test_run_answer_lists_picked_and_words():
+    [answer] = [t for t in server.tools() if t["name"] == "run_answer"]
+    assert {"picked", "words"} <= set(answer["inputSchema"]["properties"])
