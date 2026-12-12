@@ -115,8 +115,8 @@ def decided_for_you(answers):
         if by == "lead":
             said = "decided by the run's lead under the operator's you decide"
         elif by == DIALOG_HOOKED:
-            said = ("came through a dialog that an Elicitation hook could have"
-                    " answered with no person")
+            said = ("came through a dialog that a hook in the client's settings"
+                    " could have answered with no person")
         else:
             continue
         out.append({"question": e["data"].get("question"), "by": by,
@@ -153,7 +153,7 @@ def head_of(folder):
 
 
 NOT_SHOWN = ("the task was not shown to the operator before the start: no"
-             " start notice of the Claude Code plugin ran for it")
+             " start notice of the client's plugin ran for it")
 NO_GUARD = ("the guard that refuses edits beside a run was not seen in the"
             " session that started it")
 

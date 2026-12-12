@@ -1,5 +1,0 @@
-{
- "agentweft/runner/cli.py": {"Claude Code": 2, "claude-code": 1},
- "agentweft/runner/doorcli.py": {"Claude Code": 1, "SessionStart": 1},
- "agentweft/runner/result.py": {"Claude Code": 1, "Elicitation": 1}
-}

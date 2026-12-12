@@ -11,6 +11,10 @@ class ClaudeCode(Client):
     display = "Claude Code"
     reads = guard.WORDS_READ
     answers = "answer through the session, or with"
+    install = ("a session in Claude Code with the Claude Code plugin:\n"
+               "    claude --plugin-dir <clone>/agentweft/integrations/"
+               "claude-code\n"
+               "    (<clone> is the folder this was installed from)")
     # past Claude Code's auto-background threshold (CLAUDE_CODE_MCP_AUTO_
     # BACKGROUND_MS, 120 s by default) a waiting call moves to a background
     # task and the session is free; under its 30 min idle limit for a stdio

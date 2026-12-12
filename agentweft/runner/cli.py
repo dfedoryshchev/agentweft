@@ -229,12 +229,19 @@ def show_resolved(spec):
     return 0
 
 
+def sessions():
+    """-> the help's words on starting a session in each client core has an
+    adapter for (`Client.install`), each led by ", or "."""
+    from agentweft import clients
+
+    return "".join(", or " + cls.install for cls in clients.core()
+                   if cls.install)
+
+
 def cmd_help():
     print("""usage:
   start here: agentweft init, then agentweft doctor, then a flow from a
-    terminal, or a session in Claude Code with the Claude Code plugin:
-    claude --plugin-dir <clone>/agentweft/integrations/claude-code
-    (<clone> is the folder this was installed from)
+    terminal""" + sessions() + """
   agentweft init [--yes] [--force]   the connector a first run needs
   agentweft <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
                    [--flows <dir>]

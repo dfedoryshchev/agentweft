@@ -192,10 +192,10 @@ def cmd_mcp():
         return hooked_by(hooks_of_old(), rest[0])
     if rest:
         print("usage: agentweft mcp           the MCP server, on stdio")
-        print("       agentweft mcp guard     the Claude Code plugin's hook")
+        print("       agentweft mcp guard     the plugin's guard hook")
         print("       agentweft mcp ready     exits 0 when the guard can run")
-        print("       agentweft mcp hello     the plugin's SessionStart"
-              " notice")
+        print("       agentweft mcp hello     the plugin's notice as a session"
+              " starts")
         print("       agentweft mcp starting  the plugin's notice before"
               " run_start")
         return 1

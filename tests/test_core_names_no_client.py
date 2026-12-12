@@ -2,15 +2,13 @@
 modules of agentweft/clients) holds no word a client adapter declares as its
 own: its display name, its tool names, its hook event names, its envelope
 and payload keys, its settings paths. what is not a client's word though it
-reads as one is named in OTHERS with the reason; what is left to move is in
-the pin beside this file, which only shrinks. the old `agentweft.mcp`
+reads as one is named in OTHERS with the reason. the old `agentweft.mcp`
 modules the client adapter's moved out of are imports and nothing else."""
-import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PIN = Path(__file__).with_name("core_client_words.json")
 SURFACE = ("agentweft/mcp", "agentweft/runner", "agentweft/clients")
 
 DISPLAY = ("Claude Code",)
@@ -86,29 +84,16 @@ def hits():
     return out
 
 
-def test_no_client_word_in_core_beyond_the_pin():
-    pinned = json.loads(PIN.read_text(encoding="utf-8"))
-    now = hits()
-    new = []
-    gone = []
-    for path in sorted(set(now) | set(pinned)):
-        have, kept = now.get(path, {}), pinned.get(path, {})
-        for word in sorted(set(have) | set(kept)):
-            if have.get(word, 0) > kept.get(word, 0):
-                new.append("%s: %s %d > pinned %d" % (
-                    path, word, have.get(word, 0), kept.get(word, 0)))
-            elif have.get(word, 0) < kept.get(word, 0):
-                gone.append("%s: %s %d < pinned %d" % (
-                    path, word, have.get(word, 0), kept.get(word, 0)))
-    assert not new, "a client's word in core: " + "; ".join(new)
-    assert not gone, "shrink the pin: " + "; ".join(gone)
+def test_no_client_word_in_core():
+    assert hits() == {}
 
 
-def test_the_pin_names_only_words_the_test_reads():
-    pinned = json.loads(PIN.read_text(encoding="utf-8"))
-    for path, found in pinned.items():
-        assert path.startswith(SURFACE), path
-        assert set(found) <= set(WORDS), path
+def test_a_client_word_written_in_core_is_caught(tmp_path, monkeypatch):
+    runner = tmp_path / "agentweft" / "runner"
+    runner.mkdir(parents=True)
+    (runner / "x.py").write_text("# AskUserQuestion\n", encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    assert hits() == {"agentweft/runner/x.py": {"AskUserQuestion": 1}}
 
 
 def test_every_other_use_still_stands():

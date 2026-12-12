@@ -41,6 +41,9 @@ class Client(object):
     # the ways to answer a waiting question `said` names before the
     # terminal's command; None for core's own (`said.ANSWERS`)
     answers = None
+    # the usage's words on starting a session in this client, after "then a
+    # flow from a terminal, or "; "" for none
+    install = ""
 
     @classmethod
     def capabilities(cls):
