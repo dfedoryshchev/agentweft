@@ -68,6 +68,17 @@ def answers(asking):
     return [a[:4] for a in out]
 
 
+def typed(asking, answer):
+    """-> what a question asked in words shows for `answer` (`answers`'
+    entry): what to type for an answer that needs words, else its label
+    with no mark, as nothing stands beside it."""
+    label, _, oid, _ = answer
+    if oid != question.ANSWER and any(o["id"] == oid and o["words"] == "must"
+                                      for o in asking["options"]):
+        return THEN.get(oid, "type the words for: " + label)
+    return re.sub(re.escape(RECOMMENDED) + "$", "", label)
+
+
 def picker(asking):
     """-> ("picker", the picker) for `asking`, ("words", the question in
     words) for one with fewer than two answers to offer, None where neither
@@ -80,7 +91,8 @@ def picker(asking):
             not all(labels):
         return None
     if len(got) < 2:
-        return "words", {"question": asking["title"], "answers": labels}
+        return "words", {"question": asking["title"],
+                         "answers": [typed(asking, a) for a in got]}
     then = dict((PLAIN.get(o["label"], o["label"])
                  + (RECOMMENDED if o["id"] == asking.get("recommended")
                     else ""), THEN.get(o["id"], "type the words for: "

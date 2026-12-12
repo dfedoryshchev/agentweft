@@ -175,6 +175,12 @@ ITEMS = (
     " operator a run's question before the run asks it.")
 
 
+def test_item_7_asks_a_refused_words_question_again_in_words():
+    seven = " ".join(item(7).split())
+    assert ("When it refuses an answer to an `ask.words`, say why in one line"
+            " and print the same `ask.words` again.") in seven
+
+
 def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     from agentweft.clients.claude_code import ask
     from agentweft.runner import question, ruling

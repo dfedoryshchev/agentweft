@@ -173,12 +173,27 @@ def test_a_question_with_fewer_than_two_answers_is_asked_in_words():
         assert not set(ask["words"]["answers"]) & set(META), name
     asking = question.asking(SHAPES["pause"], "b-1")
     assert ClaudeCode().ask(asking, False)["words"]["answers"] == [
-        "carry on (recommended)"]
+        "carry on"]
     assert ClaudeCode().answer_of(asking, {"picked": "carry on"}) == (
         question.GO, "")
     got = server.parked(waiting(SHAPES["pause"]), params("claude-code"),
                         False)
     assert set(server.unfolded(got)["ask"]) == {"words"}
+
+
+def test_a_words_question_whose_answer_needs_words_says_what_to_type():
+    asking = question.asking(SHAPES["budget"], "b-1")
+    shown = ClaudeCode().ask(asking, False)["words"]["answers"]
+    assert shown == ["type the new cap, a whole number"]
+    for typed in ("300", " 300 "):
+        got = ClaudeCode().answer_of(asking, {"picked": typed})
+        assert question.resume_args(SHAPES["budget"], *got)
+    one = of({"cause": stops.PARKED, "step": "b.md"}, leads=False,
+             q="NEEDS: which colour?\nRECOMMEND: blue")
+    asking = question.asking(one, "b-1")
+    assert ClaudeCode().ask(asking, False)["words"]["answers"] == ["blue"]
+    assert ClaudeCode().answer_of(asking, {"picked": "blue"}) == (
+        question.ANSWER, "blue")
 
 
 def test_typed_words_answer_a_words_question_and_a_raise():

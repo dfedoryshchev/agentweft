@@ -80,7 +80,9 @@ a command, never from your own reading of the code.
    with fewer than two answers to pick: print `ask.words.question` as one
    line, then, when `ask.words.answers` is not empty, one line of those
    answers as given, and end your turn; send the operator's next message
-   as `picked`. A question the client shows as a dialog: say one line and stop.
+   as `picked`. When it refuses an answer to an `ask.words`, say why in one
+   line and print the same `ask.words` again. A question the client shows as
+   a dialog: say one line and stop.
    A question with no `ask` (status `input_required` as data): print `show`
    as it is, every line, changing nothing, and say the operator answers it
    at their own terminal. Never answer a run's question yourself,
