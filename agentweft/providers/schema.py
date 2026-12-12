@@ -13,7 +13,8 @@ import sys
 from agentweft.flow.spec import LEVELS, TIERS
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
-ADAPTERS = ("anthropic-messages", "claude-cli", "openai-chat", "stub")
+ADAPTERS = ("anthropic-messages", "claude-cli", "codex-cli", "openai-chat",
+            "stub")
 AUTH_KINDS = ("login", "key", "cloud-chain", "none")
 # `api-key` is the header Azure's OpenAI door reads a key from
 SCHEMES = ("x-api-key", "bearer", "api-key")

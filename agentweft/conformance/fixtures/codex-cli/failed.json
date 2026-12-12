@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "codex-failed",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: a turn.failed event as Codex's source writes it (exec/src/event_processor_with_jsonl_output.rs)",
+  "says": "a failed turn is an error with codex's words, never an answer",
+  "reply": {"exit": 1, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"stream disconnected before completion\"}}\n", "stderr": ""},
+  "expect": {"kind": "error"}
+}

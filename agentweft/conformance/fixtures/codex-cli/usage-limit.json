@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "codex-usage-limit",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: an error event and turn.failed carrying the usage-limit words Codex's source writes (protocol/src/error.rs), its apostrophe escaped as json",
+  "says": "the account's own limit is an outage with its reset, never an answer and never retried",
+  "reply": {"exit": 1, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"You\\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:05 PM.\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"You\\u2019ve hit your usage limit. Visit https://chatgpt.com/settings/usage to purchase more credits or try again at 3:05 PM.\"}}\n", "stderr": ""},
+  "expect": {"kind": "outage"}
+}

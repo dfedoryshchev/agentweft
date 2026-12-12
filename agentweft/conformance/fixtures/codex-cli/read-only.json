@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "codex-read-only",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: the codex-answer events; the read-only sandbox as Codex's source names it",
+  "says": "a step granted read only runs in the read-only sandbox",
+  "step": {"grant": ["read"]},
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":12,\"cached_input_tokens\":0,\"output_tokens\":1,\"reasoning_output_tokens\":0}}\n", "stderr": ""},
+  "wire_gets": {"has": ["--sandbox", "read-only"], "lacks": ["workspace-write"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

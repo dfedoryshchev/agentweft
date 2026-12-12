@@ -187,7 +187,7 @@ def test_a_credential_in_an_inline_block_is_refused(block, said):
     ({"version": 1, "connectors": []}, "connectors: should be a mapping"),
     ({"version": 1, "connectors": {"m": dict(MINE, adapter="nope")}},
      "connectors: m: adapter: should be one of anthropic-messages,"
-     " claude-cli, openai-chat, stub"),
+     " claude-cli, codex-cli, openai-chat, stub"),
     ({"version": 1, "connectors": {"m": dict(MINE, models={"high": {
         "model": "x"}})}},
      "connectors: m: models: high: is not a tier; the tiers are light,"

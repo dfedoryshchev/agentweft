@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "codex-answer",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: the JSONL events `codex exec --json` prints, derived from Codex's source (codex-rs/exec/src/exec_events.rs at 640a5d9e); no codex was run",
+  "says": "a whole answer: the last agent message is the text, the turn's usage is read with the cached input inside the input",
+  "exercises": ["usage"],
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-4000-8000-000000000001\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"reasoning\",\"text\":\"looking\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":30,\"cached_input_tokens\":10,\"cache_write_input_tokens\":0,\"output_tokens\":4,\"reasoning_output_tokens\":2}}\n", "stderr": ""},
+  "wire_gets": {"has": ["exec", "--json", "--ignore-user-config", "--ephemeral", "approval_policy=never"]},
+  "expect": {"kind": "answer", "text": "ok", "usage": "some"}
+}

@@ -146,8 +146,8 @@ BUILT_IN = {"claude-sub": {"adapter": "claude-cli", "endpoint": FIRST_PARTY,
 # what the operator's file may set on a built-in's name
 BUILT_IN_KEYS = ("models", "binary", "takeover")
 ASK = "ask"
-# the adapter that starts a program of its own, the one `binary:` is for
-STARTS = ("claude-cli",)
+# the adapters that start a program of their own, the ones `binary:` is for
+STARTS = ("claude-cli", "codex-cli")
 
 # the keys of a resolved block that are the connector's, not the provider's
 OWN = ("connector", "auth", "key_file", "scheme", "endpoint", "models",
@@ -543,6 +543,17 @@ def rules(block):
         if "max_turns" in block:
             bad.append("max_turns: is not an " + adapter + " key; it"
                        " takes max_tokens")
+    if adapter == "codex-cli":
+        fits = {"openai": (LOGIN, KEY), "local": (NONE,)}.get(endpoint, ())
+        if fits and kind not in fits:
+            bad.append("auth: codex-cli on endpoint kind " + endpoint
+                       + " signs in with " + " or ".join(
+                           "{kind: " + k + "}" for k in fits) + ", not "
+                       + kind)
+        for key in ("max_turns", "max_tokens"):
+            if key in block:
+                bad.append(key + ": is not a codex-cli key; codex holds no"
+                           " turn or token cap a call can set")
     scheme = auth.get("scheme")
     schemes = getattr(ADAPTERS.get(adapter), "schemes", None) \
         or DEFAULT_SCHEMES

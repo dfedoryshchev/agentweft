@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "codex-granted",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: the codex-answer events; the sandbox and web search flags as Codex's source names them (utils/cli/src/shared_options.rs, sandbox_mode_cli_arg.rs, protocol config_types.rs WebSearchMode)",
+  "says": "a step granted read, edit and shell runs with the workspace writable and no web search",
+  "exercises": ["grants", "edits_files"],
+  "step": {"grant": ["read", "edit", "shell"]},
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"00000000-0000-4000-8000-000000000002\"}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"file_change\",\"changes\":[{\"path\":\"a.py\",\"kind\":\"update\"}],\"status\":\"completed\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":40,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":9,\"reasoning_output_tokens\":0}}\n", "stderr": ""},
+  "wire_gets": {"has": ["--sandbox", "workspace-write", "web_search=disabled"], "lacks": ["danger-full-access", "--dangerously-bypass-approvals-and-sandbox", "web_search=live"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

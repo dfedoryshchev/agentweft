@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "codex-effort",
+  "wire": "codex-cli",
+  "source": "recorded-shape, no record: the codex-answer events; model_reasoning_effort as Codex's config vocabulary names it (utils/cli/src/legacy_fields.rs, protocol openai_models.rs ReasoningEffort)",
+  "says": "the effort a step asks reaches codex as its reasoning effort",
+  "exercises": ["effort"],
+  "step": {"effort": "high"},
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":12,\"cached_input_tokens\":0,\"output_tokens\":1,\"reasoning_output_tokens\":0}}\n", "stderr": ""},
+  "wire_gets": {"has": ["model_reasoning_effort=high"]},
+  "expect": {"kind": "answer", "text": "ok"}
+}

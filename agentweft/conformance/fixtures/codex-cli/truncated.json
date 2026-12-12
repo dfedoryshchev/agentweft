@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "codex-truncated",
+  "wire": "codex-cli",
+  "source": "invariant 1, no record: the codex-answer events cut off before turn.completed",
+  "says": "events cut off before the turn's end are never an answer, even with a message among them",
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.compl", "stderr": ""},
+  "expect": {"kind": "error"}
+}

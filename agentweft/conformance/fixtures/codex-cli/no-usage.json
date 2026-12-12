@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "codex-no-usage",
+  "wire": "codex-cli",
+  "source": "invariant 4, no record: the codex-answer events with the usage left out of turn.completed",
+  "says": "usage the wire did not report is none, never zero",
+  "reply": {"exit": 0, "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"t\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"ok\"}}\n{\"type\":\"turn.completed\"}\n", "stderr": ""},
+  "expect": {"kind": "answer", "text": "ok", "usage": "none"}
+}

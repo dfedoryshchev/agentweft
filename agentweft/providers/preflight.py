@@ -168,6 +168,10 @@ def version(group):
             + (p.version_said or "")[:80]
         return [Line(FAIL if needs else NOTICE, said)]
     shown = dotted(v)
+    if p.floor is None:
+        return [Line(OK, str(p.command) + " " + shown + ", no floor held: a"
+                     " version that lacks a flag a step carries refuses the"
+                     " call itself")]
     floor = dotted(p.floor)
     if v >= p.floor:
         return [Line(OK, str(p.command) + " " + shown + ", at the floor "
