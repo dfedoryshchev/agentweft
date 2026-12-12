@@ -175,6 +175,10 @@ def red_now(left):
                else "s the run started with)"))
 
 
+NAMED_RED = "red now, tests the run started with that the stop names"
+LEFT_RED = "left red when the run stopped"
+
+
 def lines(left):
     """-> the lines the "needs the operator" section gets, [] when there is
     nothing
@@ -184,11 +188,10 @@ def lines(left):
         return []
     out = []
     if left.get("named"):
-        out.append("red now, tests the run started with that the stop names"
-                   " (run once after the stop):")
+        out.append(NAMED_RED + " (run once after the stop):")
         out.extend("- " + i + ": " + did for i, did in left["named"])
     if left["red"]:
-        out.append("left red when the run stopped (run once after the stop):")
+        out.append(LEFT_RED + " (run once after the stop):")
         out.extend("- " + i + ": " + did for i, did in left["red"])
     elif left.get("unrun") and left["ids"]:
         out.append("the run added or changed " + str(len(left["ids"]))

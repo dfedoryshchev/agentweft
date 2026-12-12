@@ -105,6 +105,26 @@ def test_notes_past_the_most_are_counted():
     assert "- and 3 more in the handoff" in show
 
 
+def test_the_view_reads_the_head_by_the_words_that_write_it(monkeypatch):
+    from agentweft.runner import leftred, summary
+
+    renamed = {(front, "OPEN"): ("## decide", "## open"),
+               (summary, "NEEDS"): "## needs you",
+               (front, "DOUBTS_LEFT"): "unsure:",
+               (leftred, "LEFT_RED"): "still red"}
+    for (module, name), value in renamed.items():
+        monkeypatch.setattr(module, name, value, raising=False)
+    head = "\n".join([
+        "# f f-1: done", "", "## decide", "- may spec.md:3 change?",
+        "  recommendation: yes", "", "## open", "unsure:",
+        "- the empty list (worker)", "", "## needs you",
+        "still red (run once after the stop):", "- t.py::a: changed"])
+    show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
+    assert show.split("\n")[1:-1] == [
+        "waits on you:", "- may spec.md:3 change?", "  recommendation: yes",
+        "to know:", "- the empty list (worker)", "- t.py::a: changed"]
+
+
 def test_a_count_of_more_points_at_the_handoff_not_the_record_below():
     head = "\n".join(["# f f-1: done", "", "## not done",
                       "doubts, left as they are:", "- a doubt (worker)",

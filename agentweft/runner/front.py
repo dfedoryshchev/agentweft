@@ -772,6 +772,7 @@ LEFT = "## left undone"
 
 
 BESIDE_LEFT = "found beside the change, not fixed:"
+DOUBTS_LEFT = "doubts, left as they are:"
 ALSO_FIXED = claim("fix, beside")
 LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")

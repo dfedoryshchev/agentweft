@@ -19,8 +19,6 @@ DECIDED = (front.LED, front.LED_HANDED, front.LED_DEPARTS, front.LEAD_FIXED,
            front.ANSWERED)
 UNWAITED = (front.STALE_LINE.split("{")[0], front.BROKEN_LINE,
             front.SPREAD.split("{")[0])
-DOUBTS = "doubts, left as they are:"
-RED = ("left red when the run stopped", "red now, tests the run started")
 NOTES_MOST = 5
 WAITS = "waits on you:"
 KNOW = "to know:"
@@ -83,7 +81,7 @@ def waiting_on(parts):
     not the lead's own decisions, the operator's own answers, nor a line
     the run did not wait on."""
     out = []
-    for e in entries(parts.get("## the one decision") or []):
+    for e in entries(parts.get(front.OPEN[0]) or []):
         first = e[0]
         if first == front.NOTHING_WAITS or first.startswith(DECIDED) or \
                 first.startswith(UNWAITED):
@@ -97,11 +95,14 @@ def known(parts):
     a doubt, a defect found beside the change, a test left red, a spec line
     or a check the run did not wait on; at most NOTES_MOST, the rest
     counted."""
+    from agentweft.runner import leftred, summary
+
     out = [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
-    out += grouped(parts.get("## not done") or [], (DOUBTS,
-                                                    front.BESIDE_LEFT))
-    out += grouped(parts.get("## needs the operator") or [], RED)
-    for e in entries(parts.get("## the one decision") or []):
+    out += grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
+                                                     front.BESIDE_LEFT))
+    out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
+                                                    leftred.NAMED_RED))
+    for e in entries(parts.get(front.OPEN[0]) or []):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
     out = [l.replace(front.MORE, IN_HANDOFF) for l in out]

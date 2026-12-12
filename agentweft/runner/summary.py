@@ -3090,7 +3090,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line
                                               for step, line in unsure]),
-                ("doubts, left as they are:",
+                (front.DOUBTS_LEFT,
                  [text + " (" + who + ")" + pointed(pointers, text)
                   for text, who in front.doubts(every, taken)]
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
