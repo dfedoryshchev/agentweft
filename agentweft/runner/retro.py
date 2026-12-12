@@ -334,7 +334,9 @@ BEFORE = "already modified before the run"
 def changed_files(run):
     """-> the paths git says the run changed, None outside git. a file that
     was already modified before the run started is the place's, not the
-    run's: git cannot tell the run's part of it apart."""
+    run's, unless its bytes moved since the start (`summary.BY_RUN`)."""
+    from .summary import BY_RUN
+
     tree = getattr(run, "tree", None)
     try:
         found = tree.changes() if tree is not None else {}
@@ -343,7 +345,7 @@ def changed_files(run):
     if not found.get("git"):
         return None
     return [f[0] for f in found.get("files") or []
-            if not str(f[3]).endswith(BEFORE)]
+            if not str(f[3]).endswith(BEFORE) or BY_RUN in str(f[3])]
 
 
 def store_of(run):

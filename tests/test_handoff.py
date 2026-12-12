@@ -1422,6 +1422,24 @@ def test_a_run_s_edit_to_a_file_dirty_at_its_start_is_the_run_s_change(
     assert summary.run_files(start.changes())[0] == ["calc.py"]
 
 
+def test_the_retro_reads_a_run_s_edit_to_a_file_dirty_at_its_start(
+        tmp_path):
+    import types
+
+    from agentweft.runner import retro
+
+    place = a_repo(tmp_path / "repo")
+    (place / "calc.py").write_text("def add(a, b):\n    return a - b  # x\n",
+                                   encoding="utf-8")
+    (place / "TASK.md").write_text("# task\n\nadd adds, mostly.\n",
+                                   encoding="utf-8")
+    run = types.SimpleNamespace(tree=summary.tree(place))
+    (place / "calc.py").write_text(
+        "def add(a, b):\n    if a is None:\n        raise TypeError\n"
+        "    return a - b  # x\n", encoding="utf-8")
+    assert retro.changed_files(run) == ["calc.py"]
+
+
 def test_a_picked_up_run_counts_its_first_leg_s_files_as_its_own(
         tmp_path, monkeypatch):
     sys.path.insert(0, "tests")
