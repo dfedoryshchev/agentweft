@@ -317,6 +317,13 @@ def writers(tmp_path, monkeypatch):
     add("W20 on W4", stop(lead.passed(first, "it asked the operator")))
     add("W20 on W9", stop(lead.passed(asking.asked_as(
         "NEEDS: which total?", ["calc.py:3"], "", ""), "no line cited")))
+    no_lead = asking.no_lead_question(
+        a_run(tmp_path), "worker.md", types.SimpleNamespace(block={
+            "state": asking.PRESENT, "questions": [{
+                "question": "which total?", "recommend": "the running one",
+                "size": "small"}]}), object())
+    assert no_lead.split(NL)[0] == "NEEDS: which total?"
+    add("W21 no lead", stop(no_lead))
     add("pause", stop("the operator paused the run before tester.md"))
     add("budget", stop("max_calls 4 reached", cause=stops.BUDGET))
     add("takeover", question.of_stop({
@@ -392,6 +399,7 @@ WRITERS = {
     ("asking", "not_shown"): "W15 marks",
     ("asking", "sibling_unfixed"): "W15 unread",
     ("asking", "lead_questions"): "W12 marks",
+    ("asking", "no_lead_question"): "W21 no lead",
     ("asking", "<module>"): "W11 BESIDE",
     ("lead", "ticket_question"): "W18",
     ("run", "closing_claim"): "W19",
