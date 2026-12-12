@@ -1,0 +1,15 @@
+{
+ "agentweft/mcp/guard.py": {"AskUserQuestion": 1, "Bash": 2, "Claude Code": 10, "CronList": 1, "Edit": 1, "Glob": 2, "Grep": 2, "LS": 1, "LSP": 1, "ListAgents": 1, "ListMcpResourcesTool": 1, "Monitor": 1, "MultiEdit": 1, "NotebookEdit": 1, "NotebookRead": 1, "PowerShell": 3, "Read": 2, "ReadMcpResourceTool": 1, "Skill": 1, "TaskCreate": 1, "TaskGet": 1, "TaskList": 1, "TaskOutput": 1, "TaskStop": 1, "TaskUpdate": 1, "TodoWrite": 1, "ToolSearch": 1, "WaitForMcpServers": 1, "WebFetch": 1, "WebSearch": 1, "Write": 1, "claude-code": 1, "mcp__": 4, "mcp__plugin_": 2, "tool_input": 3, "tool_name": 3},
+ "agentweft/mcp/hooked.py": {".claude-plugin": 1, "Claude Code": 6, "Elicitation": 7, "enabledPlugins": 3, "hooks.json": 2},
+ "agentweft/mcp/notice.py": {"Claude Code": 4, "Elicitation": 1, "SessionStart": 2, "additionalContext": 1, "hookEventName": 1, "hookSpecificOutput": 1, "hooks.json": 1, "isMeta": 2, "session_id": 1, "systemMessage": 2, "task-notification": 2, "tool_input": 9, "transcript_path": 2},
+ "agentweft/mcp/server.py": {"/tasks": 1, "Claude Code": 2, "Elicitation": 1},
+ "agentweft/runner/chain.py": {"Read": 12},
+ "agentweft/runner/cli.py": {"Claude Code": 3, "claude-code": 1},
+ "agentweft/runner/doctor.py": {"Claude Code": 11, "Elicitation": 3},
+ "agentweft/runner/doorcli.py": {"Claude Code": 1, "SessionStart": 1},
+ "agentweft/runner/handoff.py": {"Bash": 10, "Glob": 4, "Grep": 6, "Read": 15},
+ "agentweft/runner/init.py": {"Claude Code": 3},
+ "agentweft/runner/output.py": {"Claude Code": 1},
+ "agentweft/runner/result.py": {"Claude Code": 1, "Elicitation": 1},
+ "agentweft/runner/retro.py": {"Edit": 1, "MultiEdit": 1, "NotebookEdit": 1, "Write": 2}
+}
