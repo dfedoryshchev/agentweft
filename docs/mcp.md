@@ -97,7 +97,8 @@ structured half as JSON in place of the text wherever a result carries one,
 so for `claude-code` that half holds only what the session acts on: none
 while the run works, so the box shows the one line; the run, its state and
 the question's id beside `ask` while it waits on a question asked with the
-picker (`said` and the question objects for one asked without it); the run,
+picker (the question objects and `show`, the run's words for it fenced, for
+one asked without it); the run,
 its state and `show` once it ended. a question and an end still fill the box
 with what the session then prints, since the box shows what the model
 reads. `content` is one

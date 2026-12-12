@@ -109,7 +109,9 @@ def test_over_stdio_the_question_and_the_end_come_in_the_runs_words(home):
     assert "written by the session's model (test-client)" in done["said"]
 
 
-def test_the_skill_hands_on_said_as_it_is():
-    text = (REPO / "agentweft" / "integrations" / "claude-code" / "skills"
-            / "agentweft" / "SKILL.md").read_text(encoding="utf-8")
-    assert "`said`" in text
+def test_the_skill_hands_on_the_run_s_words_as_they_are():
+    text = " ".join((REPO / "agentweft" / "integrations" / "claude-code"
+                     / "skills" / "agentweft" / "SKILL.md").read_text(
+        encoding="utf-8").split())
+    assert text.count("print `show` as it is") == 2
+    assert "Print `ask.show` as it is" in text

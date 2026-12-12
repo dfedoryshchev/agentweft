@@ -139,6 +139,27 @@ def test_said_names_only_the_ways_the_client_has_to_answer(monkeypatch):
         " answer f-1" in plain
 
 
+def test_a_question_without_the_picker_comes_with_show_too(monkeypatch):
+    from agentweft.runner import question, stops
+
+    q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
+                         role="b", leads=True,
+                         question="NEEDS: which one?\n```\nx\n```")
+    q["options"] = [dict(q["options"][0], id="o%d" % i, label="pick %d" % i)
+                    for i in range(5)]
+    asked_record(monkeypatch, q)
+    found = {"run": "f-1", "leg": "f-2", "status": "input_required",
+             "questions": [q], "flow": "f"}
+    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    assert "ask" not in got
+    said = server.result_of(found, ClaudeCode())["said"]
+    assert got["show"] == "````\n" + said + "\n````"
+    monkeypatch.setattr(server, "policed", lambda found: True)
+    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    assert got["show"].startswith(police.UNTRUSTED)
+    assert "<untrusted-data-" not in got["show"]
+
+
 def test_no_client_is_told_of_a_screen_it_does_not_have():
     from agentweft.runner import question, stops
 

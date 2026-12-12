@@ -244,6 +244,14 @@ def test_the_skill_never_guesses_where_uncommitted_changes_came_from():
     assert "the start notice says they exist" in four
 
 
+def test_a_question_without_ask_is_printed_from_show_too():
+    seven = " ".join(item(7).split())
+    assert "A question with no `ask`" in seven
+    tail = seven[seven.index("A question with no `ask`"):]
+    assert "print `show` as it is" in tail
+    assert "fenced" not in seven and "backtick" not in seven
+
+
 def test_the_end_is_printed_from_show_with_no_fence_rule_of_its_own():
     eight = " ".join(item(8).split())
     assert "print `show` as it is" in eight

@@ -71,9 +71,9 @@ a command, never from your own reading of the code.
    nothing was picked, say in one line that the run keeps waiting. When it
    refuses the answer, say why in one line and ask the same `ask.picker`
    again. A question the client shows as a dialog: say one line and stop.
-   A question with no `ask` (status `input_required` as data): print `said`
-   as it is, every line, inside one fenced code block, and say the operator
-   answers it at their own terminal. Never answer a run's question yourself,
+   A question with no `ask` (status `input_required` as data): print `show`
+   as it is, every line, changing nothing, and say the operator answers it
+   at their own terminal. Never answer a run's question yourself,
    never pick "you decide" or the `override` option for the operator, and
    never type an `override:` the operator did not write: relay only what the
    operator chose. With no lead, say there is no automation in this

@@ -37,12 +37,21 @@ def ended(result):
     return "\n".join(out)
 
 
+def waiting(result):
+    """-> `show` for a question asked without the picker: `said`, the
+    question as the run wrote it with its answers, fenced; the data line
+    above it for a policed run."""
+    said = result.get("said") or ""
+    out = [data_line(result.get("run"))] if result.get("data_marked") else []
+    return "\n".join(out + ([fenced(said)] if said else []))
+
+
 def render(result):
     """-> the Rendered for a Result. Claude Code hands its model, and shows
     in the tool's box, the structured half as JSON in place of the text, so
     that half holds only what the session acts on: none for a working run
     (its one line says it all), the question's id beside the picker for a
-    question asked with one, the question objects and `said` for one that
+    question asked with one, the question objects and `show` for one that
     is not, and `show` for an end, the head in it once."""
     seen = result["view"]
     kind = result.get("kind")
@@ -57,7 +66,8 @@ def render(result):
         if (result.get("ask") or {}).get("route") == "picker":
             out["question"] = asks[0].get("id")
         else:
-            out.update(said=seen.get("said"), questions=seen.get("questions"))
+            show = waiting(result)
+            out.update(questions=seen.get("questions"), show=show)
     else:
         show = ended(result)
         out["show"] = show
