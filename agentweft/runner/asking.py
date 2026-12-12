@@ -1225,18 +1225,23 @@ def no_lead_question(run, step, out, hold):
     return ""
 
 
-def no_lead_asks(run, route, step, out, hold, run_dir=None):
+def no_lead_asks(run, route, step, out, hold, run_dir=None, lap=None):
     """-> (the question the run parks on, or "", what `check_step` said of
     the answer, None when the gates were not run), for a step's HANDOFF
     question in a flow with no lead (`no_lead_question`). it holds only a
     step whose gates passed with nothing held for a ruling, the run that
     would have gone on past it; a step whose gates failed is judged by them
     as before. under OBSERVE that hold is kept (`no_lead_seen`) and the
-    run goes on."""
+    run goes on. the gates' upkeep is booked to the leg's `lap` as checks,
+    and the asks phase taken up again after them."""
     asked = no_lead_question(run, step, out, hold)
     if not asked:
         return "", None
+    if lap is not None:
+        lap.to("checks")
     checked = check_step(run, route, step, out, run_dir=run_dir)
+    if lap is not None:
+        lap.to("asks")
     clean = not checked[0] and not checked[1] \
         and not any(k in out.meta for k in HELD)
     if clean and hold == OBSERVE:

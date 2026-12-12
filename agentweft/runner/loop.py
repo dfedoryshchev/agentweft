@@ -783,7 +783,8 @@ def go(leg):
             checked = None
             if honest and not said:
                 unled_asks, checked = no_lead_asks(run, route, step, out,
-                                                   unled, run_dir=step_dir)
+                                                   unled, run_dir=step_dir,
+                                                   lap=lap)
                 said = (ruling.ASKED, unled_asks) if unled_asks else None
             if said and said[0] == ruling.DECLINED:
                 print("refused at " + step + ": " + said[1])

@@ -148,6 +148,28 @@ def test_a_question_in_a_flow_that_writes_no_product_does_not_stop_it(
         "needs the operator"), head.split(NL)[0]
 
 
+def test_the_gates_a_no_lead_question_runs_are_booked_to_the_checks_lap(
+        monkeypatch):
+    from types import SimpleNamespace
+
+    from agentweft.runner.laps import Laps
+
+    lap = Laps(0.0, "asks")
+    seen = []
+
+    def gates(run, route, step, out, run_dir=None):
+        seen.append(lap.now)
+        return [], []
+    monkeypatch.setattr(asking, "no_lead_question",
+                        lambda run, step, out, hold: "NEEDS: which one?")
+    monkeypatch.setattr(asking, "check_step", gates)
+    got = asking.no_lead_asks(None, None, "worker.md",
+                              SimpleNamespace(meta={}), asking.PARK, lap=lap)
+    assert got == ("NEEDS: which one?", ([], []))
+    assert seen == ["checks"]
+    assert lap.now == "asks"
+
+
 class Writes(object):
     steps = [{"role": "worker", "writes": "tests"},
              {"role": "patcher", "writes": "product"}]
