@@ -80,7 +80,8 @@ VERDICT = shape("verdict", ["exit", "stdout", "stderr"], {
 RESULT = shape("result", ["v", "kind", "run", "status", "line", "view"], {
     "v": V, "kind": {"enum": ["working", "asks", "ended"]}, "run": {},
     "status": {}, "said": {}, "head": {}, "handoff": {}, "progress": {},
-    "asking": {}, "line": ANY_TEXT, "view": {"type": "object"}},
+    "asking": {}, "line": ANY_TEXT, "view": {"type": "object"},
+    "data_marked": {"type": "boolean"}},
     "is not a key of a Result")
 
 RENDERED = shape("rendered", ["text", "structured"], {

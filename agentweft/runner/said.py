@@ -3,7 +3,7 @@ one-line status, so a session hands the operator the run's words and never
 a paraphrase of them."""
 import datetime
 
-from . import door, events, question, taskstate
+from . import door, events, question, stops, taskstate
 
 
 def task_by(run):
@@ -50,7 +50,17 @@ def words_of(run, seq):
 
 def ended_line(run, state, reason, outcome):
     """-> the one line an end is said in: the run, its state, why, and its
-    outcome. the head and the handoff's path travel beside it, once."""
+    outcome. the head and the handoff's path travel beside it, once. a
+    cancelled run is said cancelled: its one reason, and the outcome its
+    leg saved as interrupted, say nothing more."""
+    if state == taskstate.CANCELLED:
+        first = str(outcome or "").split("\n")[0]
+        line = "run " + str(run) + " " + state
+        if first == stops.outcome(stops.INTERRUPT) or first == state:
+            return line
+        if first.startswith(state + " "):
+            return line + first[len(state):]
+        return line + (": " + first if first else "")
     return ("run " + str(run) + " " + str(state)
             + (" (" + str(reason) + ")" if reason else "") + ": "
             + str(outcome or "").split("\n")[0])

@@ -33,10 +33,17 @@ def fenced(text):
 def show(asking):
     """-> what the session prints before the picker: the question alone,
     then the rest as the run wrote it and the server's notes, fenced, then
-    how to answer later."""
+    how to answer later. for a run marked as data, the data line comes
+    first and the question with the rest in one fence."""
     detail = "\n".join(p for p in [asking.get("body") or ""]
                        + list(asking.get("notes") or []) if p).strip("\n")
-    out = [asking["title"]] + ([fenced(detail)] if detail else [])
+    if asking.get("data_marked"):
+        from .render import data_line
+
+        out = [data_line(asking.get("run")), fenced(
+            asking["title"] + ("\n" + detail if detail else ""))]
+    else:
+        out = [asking["title"]] + ([fenced(detail)] if detail else [])
     if asking.get("later"):
         out.append("to answer later: " + asking["later"])
     return "\n".join(out)

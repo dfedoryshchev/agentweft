@@ -11,6 +11,7 @@ import pytest
 from agentweft.clients import schema
 from agentweft.clients.claude_code import ClaudeCode
 from agentweft.clients.plain import Plain
+from agentweft.guardrails import police
 from agentweft.mcp import server
 from agentweft.runner import question, ruling, stops
 
@@ -255,7 +256,7 @@ def test_a_policed_run_s_ask_is_marked_as_data(monkeypatch):
     got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
                         False)
     ask = got["structuredContent"]["ask"]
-    assert "untrusted-data-" in ask["show"]
+    assert ask["show"].startswith(police.UNTRUSTED)
     assert "untrusted-data-" in ask["picker"]["question"]
 
 

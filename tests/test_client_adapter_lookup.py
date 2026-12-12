@@ -1,8 +1,9 @@
 """the server shows each request's results through a client adapter: the
 operator's `mcp: client:` first, else the one whose names hold the
 request's clientInfo name, else the plain one. both of core's adapters give
-the same bytes for every result but a question, which claude-code asks with
-its picker (`test_client_ask.py`)."""
+the same bytes for a working run; claude-code asks a question with its
+picker (`test_client_ask.py`) and hands an end's head over in `show`
+(`test_client_render.py`)."""
 import io
 
 import pytest
@@ -65,14 +66,28 @@ FOUNDS = [
      "questions": [QUESTION]}]
 
 
-@pytest.mark.parametrize("found", FOUNDS[:2])
-def test_both_adapters_render_the_same_bytes(tmp_path, monkeypatch, found):
+def test_both_adapters_render_the_same_bytes(tmp_path, monkeypatch):
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    found = FOUNDS[0]
     mine = [server.parked(found, params(n), False)
             for n in ("claude-code", "some-client", None)]
     assert mine[0] == mine[1] == mine[2]
     assert server.called(found, client=ClaudeCode()) == \
         server.called(found, client=Plain())
+
+
+def test_an_end_differs_only_by_show_in_place_of_the_head(tmp_path,
+                                                         monkeypatch):
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    found = FOUNDS[1]
+    mine = [server.parked(found, params(n), False)
+            for n in ("claude-code", "some-client", None)]
+    assert mine[1] == mine[2] and mine[0]["content"] == mine[1]["content"]
+    shown = mine[0]["structuredContent"]
+    assert "```\nthe head\n```" in shown.pop("show")
+    plain = mine[1]["structuredContent"]
+    plain.pop("head"), plain.pop("said")
+    assert shown == plain
 
 
 def test_a_question_differs_only_by_the_picker_s_ask(tmp_path, monkeypatch):

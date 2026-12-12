@@ -297,12 +297,17 @@ def view(found):
             out[k] = found[k]
     out["said"] = words(found) or found.get("carrying")
     for k in ("head", "said"):
-        if out.get(k) and len(out[k]) > MOST:
-            out[k] = out[k][:MOST] + "\n[cut: the rest is in the handoff" \
-                " file]"
+        out[k] = cut(out.get(k))
     if policed(found):
         out = data_marked(out, "run " + str(found.get("run")))
     return out
+
+
+def cut(text):
+    """-> `text` within MOST, saying where the rest is."""
+    if text and len(text) > MOST:
+        return text[:MOST] + "\n[cut: the rest is in the handoff file]"
+    return text
 
 
 def words(found):
@@ -367,6 +372,10 @@ def shown(found):
             found["questions"][0]).split("\n")[0]
     else:
         end = str(found.get("outcome") or found.get("head") or "")
+        title = str(found.get("head") or "").split("\n")[0]
+        if status == taskstate.CANCELLED and end == stops.outcome(
+                stops.INTERRUPT) and title.startswith("# ") and ": " in title:
+            end = title.partition(": ")[2]
         if isinstance(found.get("refused"), str):
             end = end.split("\n")[0] + " " + found["refused"].split("\n")[0]
         text = said_.ended_line(run, status, found.get("reason"), end)
@@ -378,37 +387,48 @@ def shown(found):
 def result_of(found):
     """-> the Result core hands a client adapter to render (`clients/
     schema.py`): what kind of result it is, the run's facts, the one line
-    for the operator and the full view."""
+    for the operator and the full view. `said` and `head` are the run's
+    words unmarked, for what the operator reads; the view carries them
+    marked as data for a policed run (`data_marked`)."""
     seen = view(found)
     status = found.get("status")
     return {"v": 1, "kind": "working" if status == taskstate.WORKING
             else "asks" if status == taskstate.INPUT else "ended",
             "run": found.get("run"), "status": status,
-            "said": seen.get("said"), "head": seen.get("head"),
+            "said": cut(words(found) or found.get("carrying")),
+            "head": cut(found.get("head")) if status in ENDED else None,
             "handoff": seen.get("handoff"), "progress": seen.get("progress"),
-            "asking": None, "line": shown(found), "view": seen}
+            "asking": None, "line": shown(found), "view": seen,
+            "data_marked": policed(found)}
 
 
 def called(found, error=False, client=None, ask=None):
     """-> a tool's result for the run `found`, rendered by `client` (a
     client adapter; the plain one when None). a run waiting on a question
     the adapter asks with its picker carries `ask` in the structured half:
-    the picker and `show`, marked as data for a policed run. `ask` is the
-    Ask already taken for it (`asked_as`), taken here when None."""
+    the picker, its question marked as data for a policed run, and `show`,
+    which the adapter marks for such a run (`Asking.data_marked`). `ask` is
+    the Ask already taken for it (`asked_as`), taken here when None."""
     if client is None:
         from agentweft import clients
 
         client = clients.found(clients.PLAIN)()
     shown_ = client.render(result_of(found))
     structured = shown_["structured"]
+    show = structured.get("show")
+    if isinstance(show, str) and show and policed(found) and \
+            not show.startswith(police.UNTRUSTED):
+        structured = dict(structured, show=police.untrusted(
+            show, "run " + str(found.get("run"))))
     ask = asked_as(found, client, False) if ask is None else ask
     if ask and ask.get("route") == "picker":
         block = {"picker": dict(ask["picker"]), "show": ask.get("show") or ""}
         if policed(found):
             source = "run " + str(found.get("run"))
-            block["show"] = police.untrusted(block["show"], source)
             block["picker"]["question"] = police.untrusted(
                 block["picker"]["question"], source)
+            if not block["show"].startswith(police.UNTRUSTED):
+                block["show"] = police.untrusted(block["show"], source)
         structured = dict(structured, ask=block)
     return {"content": [{"type": "text", "text": shown_["text"]}],
             "structuredContent": structured,

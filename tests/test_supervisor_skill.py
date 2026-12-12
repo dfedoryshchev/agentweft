@@ -135,18 +135,13 @@ ITEMS = (
     "the question is theirs alone. Answer only through `run_answer`. Never"
     " type `agentweft answer`, `--answer` or `agentweft mcp` in a shell: the"
     " guard refuses any shell line holding those words, in any folder.",
-    "8. At the end (`completed`, `failed`, `cancelled`): print `said` as it"
-    " is, as plain lines, then the head exactly as returned, every line,"
-    " inside one fenced code block, then the handoff's path. The block is a"
-    " line holding only three backticks, the head's lines, and a line"
-    " holding only three backticks (four where the head holds a line of"
-    " three), so the head shows as text and never renders as markdown."
-    " Nothing comes before `said`: no lead-in or summary line of your own."
-    " Add nothing of your own: no summary, no reading of how it went, no"
-    " verdict, no list of what to do next other than item 11's one line."
-    " Only an end carries the head, and `said` never repeats it. Print the"
-    " head once: the tool's result carries it to you as data, and your"
-    " block is the operator's copy, so never print it again, whole or in"
+    "8. At the end (`completed`, `failed`, `cancelled`): print `show` as it"
+    " is, every line, changing nothing: it already holds the end's own"
+    " words, the head in its block and the handoff's path. Nothing comes"
+    " before it: no lead-in or summary line of your own. Add nothing of your"
+    " own: no summary, no reading of how it went, no verdict, no list of"
+    " what to do next other than item 11's one line. Print the head once:"
+    " `show` is the operator's copy, so never print it again, whole or in"
     " part. The run's work is the run's: never call it yours (\"my fix\","
     " \"my change\"). For detail while a run works, `agentweft events <run>"
     " --since <n>` prints its events.",
@@ -194,6 +189,12 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     for label in labels + list(ask.THEN.values()):
         assert label not in seven, label
     assert "first line of `said`" not in seven
+
+
+def test_the_end_is_printed_from_show_with_no_fence_rule_of_its_own():
+    eight = " ".join(item(8).split())
+    assert "print `show` as it is" in eight
+    assert "backtick" not in eight and "fenced" not in eight
 
 
 def test_every_start_goes_through_the_picker_with_the_exact_task():

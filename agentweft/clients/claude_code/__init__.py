@@ -35,6 +35,11 @@ class ClaudeCode(Client):
 
         return ask.answer_of(asking, said)
 
+    def render(self, result):
+        from . import render
+
+        return render.render(result)
+
     def hook(self, verb):
         if verb == "guard":
             return guard.main

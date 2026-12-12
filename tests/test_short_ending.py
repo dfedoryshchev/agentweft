@@ -110,8 +110,7 @@ def test_run_cancel_shows_one_line_and_carries_the_head_as_data(monkeypatch):
     cancelled_run(monkeypatch)
     out = server.run_cancel({"run": "f-1"}, {}, False)
     [block] = out["content"]
-    assert block["text"] == "run f-1 cancelled (interrupted): cancelled by" \
-        " relayed:x", block["text"]
+    assert block["text"] == "run f-1 cancelled by relayed:x", block["text"]
     assert out["isError"] is False
     data = out["structuredContent"]
     assert data["head"] == HEAD

@@ -96,7 +96,9 @@ Claude Code hands the model that object and not the text. `content` is one
 text block for the operator, one line of where the run is: `progress` while
 it works, `run <id> waits on the operator: <the question's first line>`
 while it waits, or the end's state and outcome (`run <id> completed:
-<outcome>`), so the head and the question show once, in the session's own
+<outcome>`; a cancelled run `run <id> cancelled`, with the step and who
+cancelled it where its head says, never the `stopped: interrupted` its leg
+saved), so the head and the question show once, in the session's own
 block, and not again in the tool's result. a policed run's line is marked as
 data, as every field of words in the object is. a call that could not be
 made at all (no such run, a bad argument) carries its reason as the text
@@ -382,7 +384,19 @@ goes to the form where the request takes one, else to data, never a picker
 with a default. `ask.show` is what the session prints first: the question
 alone, then the rest as the run wrote it (its cites, its recommendation and
 size), with the notes the form carries, in a fence, then the command that
-answers it later. a policed run's `show` and question are marked as data.
+answers it later. a policed run's picker question is marked as data, and
+its `show` opens with the line that says the text is data, then the
+question and the rest in one fence: the fence is one backtick longer than
+the longest run of them in the text, so the text cannot close it, and no
+tag stands in what the operator reads, where a markdown view would turn the
+run's own `->` into `-&gt;`.
+
+an end comes to `claude-code` with `show` in place of the head and `said`:
+`said`, then the head in a fence built the same way, then `handoff: <path>`
+(for a policed run the data line, then `said` and the head in one fence),
+so the head shows as text, once, and the session prints `show` as it is.
+the plain adapter keeps the head and `said` as fields, marked as data for a
+policed run.
 the answer comes back through `run_answer`'s `picked` and `words` and is
 recorded `relayed:claude-code`, as every answer a session relays is: a run
 started in the session no longer records its answers as

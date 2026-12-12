@@ -1,0 +1,103 @@
+"""a result as the claude-code adapter renders it: an end comes with `show`,
+built by a program, which the session prints as it is: `said`, then the
+head in a fence one backtick longer than the longest run of them in it, then
+the handoff's path. the head is in what the model reads once. a policed
+run's words stay marked as data for the model, and what the operator reads
+holds no tag a markdown view would turn into "&gt;". a cancelled run's one
+line says cancelled."""
+import json
+
+import pytest
+
+from agentweft.clients.claude_code import ClaudeCode
+from agentweft.clients.plain import Plain
+from agentweft.guardrails import police
+from agentweft.mcp import server
+from agentweft.runner import taskstate
+
+HEAD = ("# f f-1: done\nworker.md -> patcher.md\n```\nprint(1)\n```\n"
+        "the gates: 3 passed")
+
+
+@pytest.fixture(autouse=True)
+def no_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "policed", lambda found: False)
+    monkeypatch.setattr(server, "words", lambda found: "run f-1 completed:"
+                        " done")
+
+
+def ended(head=HEAD, status=taskstate.COMPLETED, **more):
+    found = {"run": "f-1", "leg": "f-1", "flow": "f", "status": status,
+             "reason": None, "exit": 0, "outcome": "done", "head": head,
+             "handoff": {"md": "runs/f-1/handoff.md", "json": None},
+             "questions": [], "decided_for_you": [], "cost": None}
+    found.update(more)
+    return found
+
+
+def test_the_end_s_show_fences_the_head_one_backtick_past_its_longest_run():
+    got = server.called(ended(), client=ClaudeCode())["structuredContent"]
+    show = got["show"]
+    assert show.split("\n")[0] == "run f-1 completed: done"
+    assert "````\n" + HEAD + "\n````" in show
+    assert show.endswith("handoff: runs/f-1/handoff.md")
+
+
+def test_the_head_is_in_what_the_model_reads_once():
+    got = server.called(ended(), client=ClaudeCode())
+    text = json.dumps(got["structuredContent"])
+    assert text.count(json.dumps("worker.md -> patcher.md")[1:-1]) == 1
+    assert "head" not in got["structuredContent"]
+
+
+def test_a_policed_end_is_marked_for_the_model_and_plain_for_the_operator(
+        monkeypatch):
+    monkeypatch.setattr(server, "policed", lambda found: True)
+    show = server.called(ended(), client=ClaudeCode())[
+        "structuredContent"]["show"]
+    assert show.startswith(police.UNTRUSTED)
+    assert "<untrusted-data-" not in show and "&gt;" not in show
+    assert "worker.md -> patcher.md" in show
+    fence = "````"
+    assert show.index(fence) < show.index("run f-1 completed") < \
+        show.rindex(fence)
+    plain = server.called(ended(), client=Plain())["structuredContent"]
+    assert "<untrusted-data-" in plain["head"]
+
+
+def test_a_head_past_the_most_a_result_carries_is_still_cut():
+    long = "x" * (server.MOST + 50)
+    show = server.called(ended(head=long), client=ClaudeCode())[
+        "structuredContent"]["show"]
+    assert "[cut: the rest is in the handoff file]" in show
+    assert long not in show
+
+
+def test_a_cancelled_run_s_line_says_cancelled_not_interrupted():
+    found = ended(head="# f f-1: cancelled at worker.md by relayed:x\nx",
+                  status=taskstate.CANCELLED, reason=taskstate.INTERRUPTED,
+                  outcome="stopped: interrupted")
+    line = server.called(found)["content"][0]["text"]
+    assert line == "run f-1 cancelled at worker.md by relayed:x", line
+    from agentweft.runner import said
+
+    assert said.ended_line("f-1", taskstate.CANCELLED,
+                           taskstate.INTERRUPTED, "stopped: interrupted") \
+        == "run f-1 cancelled"
+
+
+def test_a_policed_question_s_show_carries_no_tag(monkeypatch):
+    from agentweft.runner import question, stops
+
+    q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
+                         role="b", leads=True,
+                         question="NEEDS: a.md -> b.md, or not?")
+    monkeypatch.setattr(server, "policed", lambda found: True)
+    found = {"run": "f-1", "leg": "f-2", "status": "input_required",
+             "questions": [q], "flow": "f"}
+    ask = server.called(found, client=ClaudeCode())["structuredContent"]["ask"]
+    assert ask["show"].startswith(police.UNTRUSTED)
+    assert "<untrusted-data-" not in ask["show"]
+    assert "a.md -> b.md, or not?" in ask["show"]

@@ -77,20 +77,15 @@ a command, never from your own reading of the code.
    flow and the question is theirs alone. Answer only through `run_answer`.
    Never type `agentweft answer`, `--answer` or `agentweft mcp` in a shell:
    the guard refuses any shell line holding those words, in any folder.
-8. At the end (`completed`, `failed`, `cancelled`): print `said` as it is,
-   as plain lines, then the head exactly as returned, every line, inside one
-   fenced code block, then the handoff's path. The block is a line holding
-   only three backticks, the head's lines, and a line holding only three
-   backticks (four where the head holds a line of three), so the head shows
-   as text and never renders as markdown. Nothing comes before `said`: no
+8. At the end (`completed`, `failed`, `cancelled`): print `show` as it is,
+   every line, changing nothing: it already holds the end's own words, the
+   head in its block and the handoff's path. Nothing comes before it: no
    lead-in or summary line of your own. Add nothing of your own: no summary,
    no reading of how it went, no verdict, no list of what to do next other
-   than item 11's one line. Only an end carries the head, and `said` never
-   repeats it. Print the head once: the tool's result carries it to you as
-   data, and your block is the operator's copy, so never print it again,
-   whole or in part. The run's work is the run's: never call it yours ("my
-   fix", "my change"). For detail while a run works,
-   `agentweft events <run> --since <n>` prints its events.
+   than item 11's one line. Print the head once: `show` is the operator's
+   copy, so never print it again, whole or in part. The run's work is the
+   run's: never call it yours ("my fix", "my change"). For detail while a
+   run works, `agentweft events <run> --since <n>` prints its events.
 9. While a run works or waits in a folder, the guard refuses every edit and
    shell line there except these, typed exactly, one per call, no pipe, no
    quotes, nothing added: `agentweft status <run>`,
