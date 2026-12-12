@@ -15,6 +15,7 @@ from agentweft.guardrails import police
 from agentweft.mcp import server
 from agentweft.runner import taskstate
 
+WORDS = server.words
 HEAD = ("# f f-1: done\nworker.md -> patcher.md\n```\nprint(1)\n```\n"
         "the gates: 3 passed")
 
@@ -24,8 +25,8 @@ def no_file(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "operator_mcp", lambda: {})
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
     monkeypatch.setattr(server, "policed", lambda found: False)
-    monkeypatch.setattr(server, "words", lambda found: "run f-1 completed:"
-                        " done")
+    monkeypatch.setattr(server, "words", lambda found, client=None:
+                        "run f-1 completed: done")
 
 
 def ended(head=HEAD, status=taskstate.COMPLETED, **more):
@@ -112,6 +113,41 @@ def test_a_claude_code_question_carries_the_picker_and_its_id_alone():
     got = server.called(found, client=ClaudeCode())["structuredContent"]
     assert set(got) == {"run", "status", "question", "ask"}
     assert got["question"] == q["id"]
+
+
+def asked_record(monkeypatch, q):
+    from agentweft.runner import door, events
+
+    monkeypatch.setattr(door, "of_events", lambda run, since=0: [
+        {"seq": 1, "type": events.QUESTION_ASKED, "data": {"question": q}}])
+    monkeypatch.setattr(server, "words", WORDS)
+
+
+def test_said_names_only_the_ways_the_client_has_to_answer(monkeypatch):
+    from agentweft.runner import question, stops
+
+    q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
+                         role="b", leads=True, question="NEEDS: which one?")
+    asked_record(monkeypatch, q)
+    found = {"run": "f-1", "leg": "f-2", "status": "input_required",
+             "questions": [q], "flow": "f"}
+    mine = server.result_of(found, ClaudeCode())["said"]
+    assert "answer through the session, or with agentweft answer f-1" in mine
+    assert "dialog" not in mine
+    plain = server.result_of(found, Plain())["said"]
+    assert "answer in the dialog, through the session, or with agentweft" \
+        " answer f-1" in plain
+
+
+def test_no_client_is_told_of_a_screen_it_does_not_have():
+    from agentweft.runner import question, stops
+
+    q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
+                         role="b", leads=True, question="NEEDS: which one?")
+    for client in (Plain(), ClaudeCode()):
+        message = server.asking(q, client=client)["params"]["message"]
+        assert "/tasks" not in message
+        assert "answer it later with agentweft answer" in message
 
 
 def test_a_policed_question_s_show_carries_no_tag(monkeypatch):

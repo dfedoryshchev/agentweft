@@ -1,6 +1,5 @@
 {
  "agentweft/clients/__init__.py": {"claude-code": 1},
- "agentweft/clients/plain.py": {"/tasks": 1},
  "agentweft/mcp/server.py": {"Claude Code": 1, "Elicitation": 1},
  "agentweft/runner/chain.py": {"Read": 12},
  "agentweft/runner/cli.py": {"Claude Code": 3, "claude-code": 1},

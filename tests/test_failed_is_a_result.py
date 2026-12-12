@@ -18,7 +18,7 @@ def failed(run="f-1"):
 
 def quiet(monkeypatch):
     monkeypatch.setattr(server, "policed", lambda found: False)
-    monkeypatch.setattr(server, "words", lambda found: None)
+    monkeypatch.setattr(server, "words", lambda found, client=None: None)
 
 
 def test_run_wait_returns_a_failed_run_as_a_result(monkeypatch):

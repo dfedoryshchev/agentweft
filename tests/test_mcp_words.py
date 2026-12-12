@@ -38,7 +38,7 @@ def test_the_dialog_says_decline_leaves_the_run_parked(tmp_path):
     q = asked(tmp_path)
     message = server.asking(q)["params"]["message"]
     assert "Decline" in message and "parked" in message
-    assert "/tasks" in message
+    assert "/tasks" not in message
     assert "agentweft answer " + q["id"] in message
 
 

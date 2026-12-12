@@ -279,11 +279,12 @@ def tools(params=None):
                          "required": ["run"], "properties": {"run": run}}}]
 
 
-def view(found):
+def view(found, client=None):
     """-> what a tool's result says of a run: its state, the open
     questions, the paths, and the head once the run has ended (completed,
     failed, cancelled), never while it works or waits; never the handoff's
-    text. a leg an answer just started is said as carrying the run on."""
+    text. a leg an answer just started is said as carrying the run on.
+    `said` names the ways to answer that `client` has."""
     keep = ("run", "leg", "flow", "status", "reason", "exit", "outcome",
             "head", "handoff", "questions", "decided_for_you", "relayed",
             "cost")
@@ -295,7 +296,7 @@ def view(found):
     for k in ("stopping", "proof", "place"):
         if found.get(k):
             out[k] = found[k]
-    out["said"] = words(found) or found.get("carrying")
+    out["said"] = words(found, client) or found.get("carrying")
     for k in ("head", "said"):
         out[k] = cut(out.get(k))
     if policed(found):
@@ -310,14 +311,15 @@ def cut(text):
     return text
 
 
-def words(found):
+def words(found, client=None):
     """-> the run's own words for its open question or its end
-    (`said.of_result`), None when the record cannot be read: they are
+    (`said.of_result`), the ways to answer named as `client` (a client
+    adapter) has them; None when the record cannot be read: they are
     carried as they are, and a result never fails for want of them."""
     from agentweft.runner import said as said_
 
     try:
-        return said_.of_result(found)
+        return said_.of_result(found, getattr(client, "answers", None))
     except Exception:
         return None
 
@@ -384,18 +386,18 @@ def shown(found):
     return text
 
 
-def result_of(found):
-    """-> the Result core hands a client adapter to render (`clients/
-    schema.py`): what kind of result it is, the run's facts, the one line
-    for the operator and the full view. `said` and `head` are the run's
-    words unmarked, for what the operator reads; the view carries them
+def result_of(found, client=None):
+    """-> the Result core hands the client adapter `client` to render
+    (`clients/schema.py`): what kind of result it is, the run's facts, the
+    one line for the operator and the full view. `said` and `head` are the
+    run's words unmarked, for what the operator reads; the view carries them
     marked as data for a policed run (`data_marked`)."""
-    seen = view(found)
+    seen = view(found, client)
     status = found.get("status")
     return {"v": 1, "kind": "working" if status == taskstate.WORKING
             else "asks" if status == taskstate.INPUT else "ended",
             "run": found.get("run"), "status": status,
-            "said": cut(words(found) or found.get("carrying")),
+            "said": cut(words(found, client) or found.get("carrying")),
             "head": cut(found.get("head")) if status in ENDED else None,
             "handoff": seen.get("handoff"), "progress": seen.get("progress"),
             "asking": None, "line": shown(found), "view": seen,
@@ -415,7 +417,7 @@ def called(found, error=False, client=None, ask=None):
 
         client = clients.found(clients.PLAIN)()
     ask = asked_as(found, client, False) if ask is None else ask
-    shown_ = client.render(dict(result_of(found), ask=ask))
+    shown_ = client.render(dict(result_of(found, client), ask=ask))
     structured = shown_["structured"]
     show = (structured or {}).get("show")
     if isinstance(show, str) and show and policed(found) and \

@@ -9,6 +9,3 @@ from .base import Client
 class Plain(Client):
     client = "mcp"
     display = "the MCP client"
-    # the form's last line has named this screen to every client since
-    # before the adapters; kept so a plain client's form reads as it did
-    later = "from /tasks, or "

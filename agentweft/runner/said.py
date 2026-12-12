@@ -13,9 +13,14 @@ def task_by(run):
     return None
 
 
-def words_of(run, seq):
+ANSWERS = "answer in the dialog, through the session, or with"
+
+
+def words_of(run, seq, answers=None):
     """-> the words event `seq` of `run` stands for, read from the run's
-    record; None when the run has no such event."""
+    record; None when the run has no such event. a question ends on the
+    ways to answer it, `answers` (a client adapter's) before the terminal's
+    command, ANSWERS when None."""
     hit = [e for e in door.of_events(run) if e.get("seq") == seq]
     if not hit:
         return None
@@ -32,8 +37,7 @@ def words_of(run, seq):
         lines.extend("  " + str(o.get("id")) + " - " + str(o.get("label"))
                      + ": " + str(o.get("effect") or "")
                      for o in q.get("options") or [])
-        lines.append("answer in the dialog, through the session, or with"
-                     " agentweft answer " + run)
+        lines.append((answers or ANSWERS) + " agentweft answer " + run)
     elif e.get("type") == events.RUN_ENDED:
         lines.append(ended_line(run, data.get("state"), data.get("reason"),
                                 data.get("outcome")))
@@ -154,11 +158,11 @@ def progress(found, now=None):
     return line + "; run_wait " + run + " picks it up"
 
 
-def of_result(found):
+def of_result(found, answers=None):
     """-> the run's own words for what the result object `found` reports:
-    its open question or its end, read from the event that recorded it;
-    None for a run still working, or one whose record holds no such
-    event."""
+    its open question (`answers` as `words_of` takes it) or its end, read
+    from the event that recorded it; None for a run still working, or one
+    whose record holds no such event."""
     run = found.get("run")
     if not run:
         return None
@@ -176,7 +180,7 @@ def of_result(found):
                if e.get("type") == events.RUN_ENDED]
     else:
         return None
-    return words_of(run, hit[-1]["seq"]) if hit else None
+    return words_of(run, hit[-1]["seq"], answers) if hit else None
 
 
 def status_line(run, found=None):

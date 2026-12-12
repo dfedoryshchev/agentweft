@@ -38,6 +38,9 @@ class Client(object):
     # where, besides the terminal, the client shows a waiting question again,
     # as the form's last line words it ("from <screen>, or "); "" for none
     later = ""
+    # the ways to answer a waiting question `said` names before the
+    # terminal's command; None for core's own (`said.ANSWERS`)
+    answers = None
 
     @classmethod
     def capabilities(cls):

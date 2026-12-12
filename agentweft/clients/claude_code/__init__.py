@@ -10,7 +10,7 @@ class ClaudeCode(Client):
     names = ("claude-code",)
     display = "Claude Code"
     reads = guard.WORDS_READ
-    later = "from /tasks, or "
+    answers = "answer through the session, or with"
     # past Claude Code's auto-background threshold (CLAUDE_CODE_MCP_AUTO_
     # BACKGROUND_MS, 120 s by default) a waiting call moves to a background
     # task and the session is free; under its 30 min idle limit for a stdio

@@ -374,7 +374,10 @@ the one whose names hold the request's clientInfo name, else `mcp`:
       client: claude-code
 
 a name no adapter has stops the server at its start, naming the ones there
-are. a client's own hooks call its adapter as `agentweft client <name>
+are. a question's `said` ends on the ways to answer it that the client has
+(`claude-code`: through the session, or at a terminal; the plain one: in the
+dialog, through the session, or at a terminal), and no form names a screen
+of one client to another. a client's own hooks call its adapter as `agentweft client <name>
 guard|ready|hello|starting`.
 
 a run's question is asked the way the adapter says. `claude-code` asks it
