@@ -18,6 +18,7 @@ transcript shows it.
 this is the one writer of handoff.md. `orchestrate/park.py` contributes the
 "needs the operator" section when the run is waiting for someone.
 """
+import hashlib
 import json
 import os
 import re
@@ -207,7 +208,7 @@ class Tree(object):
     """the state of the place when the run started, kept to tell what the
     run changed from what was already there."""
 
-    __slots__ = ("place", "git", "root", "start", "dirty")
+    __slots__ = ("place", "git", "root", "start", "dirty", "was")
 
     def __init__(self, place):
         self.place = Path(place)
@@ -215,6 +216,7 @@ class Tree(object):
         self.root = None
         self.start = None
         self.dirty = set()
+        self.was = {}
         top = _git(place, "rev-parse", "--show-toplevel")
         if top is None:
             return
@@ -223,6 +225,20 @@ class Tree(object):
         head = _git(place, "rev-parse", "--verify", "--quiet", "HEAD")
         self.start = head.strip() if head else None
         self.dirty = set(p for _, p in _porcelain(place))
+        self.was = dict((p, self.bytes_of(p)) for p in self.dirty)
+
+    def bytes_of(self, path):
+        """-> the hash of the file's bytes now, None when it cannot be read
+        (gone, a folder)."""
+        try:
+            return hashlib.sha256((self.root / path).read_bytes()).hexdigest()
+        except OSError:
+            return None
+
+    def edited(self, path):
+        """-> True when a file dirty at the run's start holds other bytes
+        now: the run's own change on top of what was there."""
+        return path in self.was and self.bytes_of(path) != self.was[path]
 
     def changes(self):
         """-> what is different now, from git: commits since the start, each
@@ -298,7 +314,8 @@ class Tree(object):
             for path, a, d in found:
                 how = kind
                 if kind != "committed" and path in self.dirty:
-                    how = kind + ", " + BEFORE_RUN
+                    how = kind + ", " + (BY_RUN + ", " if self.edited(path)
+                                         else "") + BEFORE_RUN
                 out["files"].append((path, a, d, how))
                 if kind == "untracked":
                     continue
@@ -980,19 +997,22 @@ TITLE_MOST = 3
 
 
 BEFORE_RUN = "already modified before the run"
+BY_RUN = "changed by the run"
 
 
 def run_files(changes):
     """-> (the files git shows the run changed, by name, first seen first,
-    how many of git's files were changed before the run). the runner's own
-    records in the place (`decisions.md`, the facts) and a file dirty or
-    untracked before the run are not the run's change."""
+    how many of git's files were changed before the run and not since). the
+    runner's own records in the place (`decisions.md`, the facts) are not
+    the run's change, nor a file dirty or untracked before the run whose
+    bytes the run left as they were."""
     ours, before = [], set()
     for f in changes.get("files") or []:
         path = f[0].replace("\\", "/")
         if is_runners(path):
             continue
-        if len(f) > 3 and BEFORE_RUN in (f[3] or ""):
+        how = (f[3] or "") if len(f) > 3 else ""
+        if BEFORE_RUN in how and BY_RUN not in how:
             before.add(path)
         elif path not in ours:
             ours.append(path)

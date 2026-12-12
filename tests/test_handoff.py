@@ -1402,6 +1402,26 @@ def test_changed_files_commits_and_edited_tests_come_from_git(tmp_path):
     assert ("TASK.md", 1, 1) in got["spec_changed"]
 
 
+def test_a_run_s_edit_to_a_file_dirty_at_its_start_is_the_run_s_change(
+        tmp_path):
+    place = a_repo(tmp_path / "repo")
+    (place / "calc.py").write_text("def add(a, b):\n    return a - b  # x\n",
+                                   encoding="utf-8")
+    (place / "TASK.md").write_text("# task\n\nadd adds, mostly.\n",
+                                   encoding="utf-8")
+    (place / "notes.txt").write_text("mine\n", encoding="utf-8")
+    start = summary.tree(place)
+    (place / "calc.py").write_text(
+        "def add(a, b):\n    if a is None:\n        raise TypeError\n"
+        "    return a - b  # x\n", encoding="utf-8")
+    got = start.changes()
+    assert summary.run_files(got) == (["calc.py"], 2)
+    assert summary.files_said(got) == \
+        "1 file (calc.py) (and 2 changed before the run)"
+    (place / "notes.txt").unlink()
+    assert summary.run_files(start.changes())[0] == ["calc.py"]
+
+
 PARAMETRIZED = ("import pytest\nfrom calc import add\n\n\n"
                 "@pytest.mark.parametrize(\"a, b, want\", [\n"
                 "    (1, 2, -1),\n])\ndef test_add(a, b, want):\n"
