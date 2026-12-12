@@ -132,14 +132,48 @@ def test_a_question_after_the_product_changed_is_observed_only(tmp_path,
     assert asking.NO_LEAD_WOULD.format(step="patcher.md") in head
 
 
+def test_a_question_in_a_flow_that_writes_no_product_does_not_stop_it(
+        tmp_path, monkeypatch):
+    a_bug(tmp_path)
+    said = {"worker.md": ["- calc.py:2 subtracts" + NL
+                          + block(did="read the diff")],
+            "reviewer.md": ["VERDICT: ok" + NL
+                            + block(QUESTION, "reviewed the diff")]}
+    asked, _, code = go(tmp_path, monkeypatch, "code-review", plain(said),
+                        lambda step, n: None, "--task", "review calc.py")
+    assert code != stops.EXIT_STOP
+    assert "reviewer.md" in asked
+    head = (folders(tmp_path)[-1] / "handoff.md").read_text(encoding="utf-8")
+    assert not head.split(NL)[0].split(": ", 1)[1].startswith(
+        "needs the operator"), head.split(NL)[0]
+
+
+class Writes(object):
+    steps = [{"role": "worker", "writes": "tests"},
+             {"role": "patcher", "writes": "product"}]
+
+
 def test_a_flow_with_a_lead_is_not_held_by_the_rule():
     class Run(object):
         lead = "planner.md"
+        fm = Writes()
+        start = None
     assert asking.no_lead_hold(Run()) is None
 
 
 def test_a_run_with_no_snapshot_only_observes():
     class Run(object):
         lead = None
+        fm = Writes()
         start = None
     assert asking.no_lead_hold(Run()) == asking.OBSERVE
+
+
+def test_a_flow_with_no_product_step_is_not_held_by_the_rule():
+    class Run(object):
+        lead = None
+        fm = type("Fm", (object,), {"steps": [{"role": "worker"},
+                                              {"role": "reviewer",
+                                               "writes": "none"}]})()
+        start = None
+    assert asking.no_lead_hold(Run()) is None

@@ -1178,14 +1178,22 @@ def no_lead_hold(run):
     operator, and no product file differs from the start, so no built tree
     is held; OBSERVE when the product changed or the run keeps no snapshot
     to tell, where the park is only said (`no_lead_seen`); None in a flow
-    with a lead."""
-    if getattr(run, "lead", None) is not None:
+    with a lead, and in one with no step that says `writes: product`, where
+    "before the product changes" is every moment of the run."""
+    if getattr(run, "lead", None) is not None or not writes_product(run):
         return None
     start = getattr(run, "start", None)
     if start is None or not getattr(start, "hashed", False) \
             or start.product_changed():
         return OBSERVE
     return PARK
+
+
+def writes_product(run):
+    """whether a step of the run's flow says `writes: product`."""
+    steps = getattr(getattr(run, "fm", None), "steps", None) or ()
+    return any(isinstance(s, dict) and s.get("writes") == "product"
+               for s in steps)
 
 
 def no_lead_seen(run, step):
