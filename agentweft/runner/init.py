@@ -487,7 +487,7 @@ def held(made, sign):
     from agentweft.providers import connectors, schema
 
     if sign not in schema.AUTH_KINDS:
-        return True
+        sign = connectors.KEY
     auth = dict(made.auth, kind=sign)
     if sign == connectors.KEY:
         auth["file"] = str(Path.home() / "key")

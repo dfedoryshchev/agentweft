@@ -355,6 +355,18 @@ def test_codex_on_a_local_server_takes_no_credential_and_offers_its_url(
     assert connectors.check_file(data) == []
 
 
+def test_an_auth_plug_is_offered_only_where_the_rules_take_a_key(
+        place, monkeypatch, capsys, quiet):
+    an_auth_plug(monkeypatch)
+    answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert "how it signs in: none, the one that fits" in \
+        capsys.readouterr().out
+    data = written()
+    assert data["connectors"]["local"]["auth"] == {"kind": "none"}
+    assert connectors.check_file(data) == []
+
+
 def test_a_runner_on_bedrock_asks_a_model_per_tier_standard_needed(
         place, monkeypatch, quiet):
     asked = answering(monkeypatch, "", "", "3", "eu-west-1", "dev", "", "",
