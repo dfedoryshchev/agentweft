@@ -226,6 +226,6 @@ def test_a_policed_question_s_picker_is_marked_and_nothing_beside_it(
     found = {"run": "f-1", "leg": "f-2", "status": "input_required",
              "questions": [q], "flow": "f"}
     ask = seen(server.called(found, client=ClaudeCode()))["ask"]
-    assert set(ask) == {"picker"}
-    assert "<untrusted-data-" in ask["picker"]["question"]
-    assert "a.md -> b.md, or not?" in ask["picker"]["question"]
+    [(key, asked)] = ask.items()
+    assert "<untrusted-data-" in asked["question"]
+    assert "a.md -> b.md, or not?" in asked["question"]

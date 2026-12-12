@@ -504,7 +504,8 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     assert got.get("resultType") != "input_required", got
     view = data(got)
     assert view["status"] == "input_required"
-    assert view["ask"]["picker"]["question"] == "which colour?"
+    assert view["ask"]["words"] == {"question": "which colour?",
+                                    "answers": []}
     said.write_text("done b" + NL, encoding="utf-8")
     sent = c.call("run_answer", run=view["run"], question=view["question"],
                   picked="green")
@@ -530,7 +531,7 @@ def test_claude_code_s_task_ends_at_the_question_and_the_answer_opens_another(
     asked = c.poll(run, ("completed", "failed", "input_required"))
     assert asked["status"] == "completed", asked
     view = data(asked["result"])
-    assert view["ask"]["picker"]["question"] == "which colour?"
+    assert view["ask"]["words"]["question"] == "which colour?"
     said.write_text("done b" + NL, encoding="utf-8")
     sent = c.call("run_answer", run=run, question=view["question"],
                   picked="green")

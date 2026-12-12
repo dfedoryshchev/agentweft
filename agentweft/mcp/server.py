@@ -71,8 +71,8 @@ WAIT_TOOL_S = 90
 MOST = 20000
 ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
 # what stands between the one line and the data below it in a folded result
-# (`Client.folds`): Claude Code's box shows a text result's first three
-# lines, so two blank ones leave the line alone above its fold
+# (`Client.folds`): a client whose box shows a text result's first three
+# lines then shows the line alone above its fold
 FOLD = "\n\n\n"
 
 
@@ -442,10 +442,11 @@ def called(found, error=False, client=None, ask=None):
         structured = dict(structured, show=police.untrusted(
             show, "run " + str(found.get("run"))))
     if ask and ask.get("route") == "picker":
-        block = {"picker": dict(ask["picker"])}
+        key = "picker" if isinstance(ask.get("picker"), dict) else "words"
+        block = {key: dict(ask[key])}
         if policed(found):
-            block["picker"]["question"] = police.untrusted(
-                block["picker"]["question"], "run " + str(found.get("run")))
+            block[key]["question"] = police.untrusted(
+                block[key]["question"], "run " + str(found.get("run")))
         structured = dict(structured or {}, ask=block)
     text = shown_["text"]
     if structured is not None and getattr(client, "folds", False):
@@ -504,7 +505,8 @@ def asked_as(found, client, can_form):
         route = got.get("route")
     except Exception:
         got, route = {}, None
-    if route == "picker" and isinstance(got.get("picker"), dict):
+    if route == "picker" and (isinstance(got.get("picker"), dict)
+                              or isinstance(got.get("words"), dict)):
         return got
     return {"route": "form" if can_form and route == "form" else "data"}
 

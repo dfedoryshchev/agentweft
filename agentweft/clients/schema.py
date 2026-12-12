@@ -38,7 +38,13 @@ ASKING = shape("asking", [
     "options": {"type": "array", "items": OPTION},
     "free_text": {"type": "boolean"}, "recommended": {},
     "cites": {"type": "array"}, "notes": WORDS, "later": ANY_TEXT,
-    "data_marked": {"type": "boolean"}}, "is not a key of an Asking")
+    "data_marked": {"type": "boolean"},
+    "named": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False,
+        "x-unknown": "is not a key of a named answer",
+        "required": ["text", "recommended"],
+        "properties": {"text": TEXT, "recommended": {"type": "boolean"}}}}},
+    "is not a key of an Asking")
 
 PICKER = {"type": "object", "additionalProperties": False,
           "x-unknown": "is not a key of a picker",
@@ -55,9 +61,14 @@ PICKER = {"type": "object", "additionalProperties": False,
               "then_words": {"type": "object",
                              "additionalProperties": ANY_TEXT}}}
 
+WORDS_ASKED = {"type": "object", "additionalProperties": False,
+               "x-unknown": "is not a key of a question asked in words",
+               "required": ["question", "answers"],
+               "properties": {"question": TEXT, "answers": WORDS}}
+
 ASK = shape("ask", ["route"], {
     "route": {"enum": list(CAPABILITIES["ask"])}, "picker": PICKER,
-    "show": ANY_TEXT}, "is not a key of an Ask")
+    "words": WORDS_ASKED, "show": ANY_TEXT}, "is not a key of an Ask")
 
 NOTICE_FACTS = shape("notice-facts", ["v", "kind"], {
     "v": V, "kind": {"enum": ["start", "hello"]}, "flow": {}, "task": {},

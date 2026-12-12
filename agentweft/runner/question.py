@@ -279,12 +279,31 @@ def titled(q):
     return kept[0].strip(), "\n".join(lines[at + 1:]).strip("\n")
 
 
+def named(q):
+    """-> the answers the run named for `q` that its words answer takes, as
+    [{"text", "recommended"}]: the RECOMMEND line's answer first (the
+    OPTIONS item it opens with, else its words), then each other OPTIONS
+    item; [] for a question words do not answer, or one whose RECOMMEND
+    names another of its answers."""
+    if ANSWER not in ids_of(q) or q.get("recommended"):
+        return []
+    said = verbs.parse(q.get("text") or "")
+    items = [i.strip() for i in said.options if i.strip()]
+    rec = (said.recommend or "").strip()
+    first = next((i for i in items
+                  if re.match(re.escape(i) + r"(\W|$)", rec)), rec) or None
+    out = [{"text": first, "recommended": True}] if first else []
+    return out + [{"text": i, "recommended": False} for i in items
+                  if i != first]
+
+
 def asking(q, run):
     """-> the Asking a client adapter asks `q` of the run `run` with
     (`agentweft/clients/schema.py`): the question alone as its title, the
     rest as its body, each answer with its effect and whether it takes
-    words, the recommended one as a field. the server adds the notes, the
-    later command and the data mark."""
+    words, the recommended one as a field, and the answers the run named
+    (`named`). the server adds the notes, the later command and the data
+    mark."""
     title, body = titled(q)
     ids = ids_of(q)
     names = dict((o["id"], o) for o in q["options"])
@@ -299,7 +318,7 @@ def asking(q, run):
             "recommended": q.get("recommended")
             if q.get("recommended") in ids else None,
             "cites": list(q.get("cites") or []), "notes": [], "later": "",
-            "data_marked": False}
+            "data_marked": False, "named": named(q)}
 
 
 def decidable(q):

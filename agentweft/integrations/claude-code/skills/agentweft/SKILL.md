@@ -73,7 +73,11 @@ a command, never from your own reading of the code.
    arrives the same way as item 5's. When it says
    nothing was picked, say in one line that the run keeps waiting. When it
    refuses the answer, say why in one line and ask the same `ask.picker`
-   again. A question the client shows as a dialog: say one line and stop.
+   again. An `ask` that carries `words` in place of `picker` is a question
+   with fewer than two answers to pick: print `ask.words.question` as one
+   line, then, when `ask.words.answers` is not empty, one line of those
+   answers as given, and end your turn; send the operator's next message
+   as `picked`. A question the client shows as a dialog: say one line and stop.
    A question with no `ask` (status `input_required` as data): print `show`
    as it is, every line, changing nothing, and say the operator answers it
    at their own terminal. Never answer a run's question yourself,

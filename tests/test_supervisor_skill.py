@@ -185,7 +185,7 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
         assert name in seven, name
     assert "ask.show" not in seven
     labels = [label for label, _ in question.LABELS.values()
-              if " " in label] + [ruling.CLOSE, ask.LEAVE[0]]
+              if " " in label] + [ruling.CLOSE] + list(ask.PLAIN.values())
     for label in labels + list(ask.THEN.values()):
         assert label not in seven, label
     assert "first line of `said`" not in seven

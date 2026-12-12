@@ -81,7 +81,7 @@ run another one started, and a run goes on with its server gone.
   (the label picked, or the operator's typed words) and `words` their words
   to the follow-up line the picker names for that label; the client
   adapter maps them to the option and text (`answer_of`), and nothing
-  picked, or `leave it waiting`, answers nothing and the run keeps waiting.
+  picked answers nothing and the run keeps waiting.
   for a client followed a task a leg it returns the new leg's task.
 - `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
   it asks the run to stop and waits up to 2 seconds. a run closed by then
@@ -430,15 +430,24 @@ session's model can call, so the question travels as data: a park inside
 structured half, never as `input_required`, even where the request takes
 form elicitation. `ask.picker` is the picker as the session sends it: the
 question alone as its text (no "asks:", no NEEDS line, nothing the run
-cites or recommends before it), one option per answer with what it does as
-its description, the recommended one first and saying the run recommends
-it, the picker's own free text beside them, and `then_words`, the one
-follow-up line for an option that needs words (override, request, a reply,
-a raise). the picker takes 2 to 4 options: a question with one answer (a
-pause, a raised cap, a reply in words) gets `leave it waiting` beside it,
-and one it cannot hold (more than four, or a question that cannot be read)
-goes to the form where the request takes one, else to data, never a picker
-with a default. the picker is all the session shows of the question: `ask`
+cites or recommends before it), and real answers only: the recommended one
+first, its label ending ` (recommended)`, then the other answers the run
+named under its OPTIONS (each sent as the words of the question's reply, so
+the recorded answer is the reply option as before), then the question's
+other answers with what each does as its description, in plain words (the
+close is `end with no change`, the override of a step that could not make a
+test fail `make a change anyway`). the reply in words is the picker's own
+free text, and leaving the question is its Esc, so neither is an option;
+`then_words` names the one follow-up line for an answer that needs words
+(override, request, a raise). the picker takes 2 to 4 options: past four the
+named answers that are not recommended are left to the free text; a
+question with fewer than two answers to offer (a pause, a raised cap, a
+reply with nothing named) comes as `ask.words` instead, the question and the
+answers it takes, which the session asks in a plain turn; one it cannot hold
+at all (a question that cannot be read) goes to the form where the request
+takes one, else to data, never a picker with a default. the answer's label
+maps back to the answer's id and words (`answer_of`), so the record is
+unchanged. the picker is all the session shows of the question: `ask`
 carries nothing to print beside it, so the question shows once, in the
 picker; the rest as the run wrote it is `agentweft questions <run>`. a
 policed run's picker question is marked as data. a question asked without

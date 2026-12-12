@@ -70,9 +70,11 @@ def test_every_shape_goes_round_the_picker(name):
     ask = ClaudeCode().ask(asking, True)
     assert ask["route"] == "picker", name
     assert schema.check("ask", ask) == []
-    picker = ask["picker"]
-    labels = [o["label"] for o in picker["options"]]
-    assert 2 <= len(labels) <= 4 and len(set(labels)) == len(labels)
+    picker = ask.get("picker") or ask["words"]
+    labels = [o["label"] for o in picker["options"]] if "picker" in ask \
+        else picker["answers"]
+    assert (2 <= len(labels) <= 4) == ("picker" in ask), name
+    assert len(set(labels)) == len(labels)
     assert picker["question"] == asking["title"]
     assert "show" not in ask
     reached = set()
@@ -95,13 +97,71 @@ def test_every_shape_goes_round_the_picker(name):
         assert ClaudeCode().answer_of(asking, nothing) is None
 
 
-def test_a_one_answer_question_gets_a_second_option_that_declines():
+NAMED_Q = ("NEEDS: what should an empty list total?\nOPTIONS:\n- 0\n- None\n"
+           "- raise ValueError\nRECOMMEND: 0")
+META = ("reply in words", "leave it waiting", ruling.CLOSE,
+        "insist on a change")
+
+
+def labels_of(asking):
+    return [o["label"] for o in ClaudeCode().ask(asking, False)["picker"][
+        "options"]]
+
+
+def test_the_picker_holds_the_answers_the_run_named_recommended_first():
+    q = of({"cause": stops.PARKED, "step": "b.md"}, leads=False, q=NAMED_Q)
+    asking = question.asking(q, "b-1")
+    assert labels_of(asking) == ["0 (recommended)", "None",
+                                 "raise ValueError"]
+    mine = ClaudeCode()
+    assert mine.answer_of(asking, {"picked": "0 (recommended)"}) == (
+        question.ANSWER, "0")
+    assert mine.answer_of(asking, {"picked": "raise ValueError"}) == (
+        question.ANSWER, "raise ValueError")
+    assert mine.answer_of(asking, {"picked": "1"}) == (question.ANSWER, "1")
+    assert question.resume_args(q, question.ANSWER, "0") == ["--answer", "0"]
+
+
+def test_no_picker_offers_a_meta_option():
+    for name, q in SHAPES.items():
+        ask = ClaudeCode().ask(question.asking(q, "b-1"), False)
+        for o in (ask.get("picker") or {}).get("options") or []:
+            assert o["label"] not in META, (name, o["label"])
+            assert "recommends it" not in o["description"], name
+
+
+def test_close_and_insist_are_said_in_plain_words_and_map_back():
+    asking = question.asking(SHAPES["close pick"], "b-1")
+    labels = labels_of(asking)
+    assert not set(labels) & set(META)
+    ids = [ClaudeCode().answer_of(asking, {"picked": l, "words": ""})[0]
+           for l in labels]
+    assert question.CLOSE in ids and question.OVERRIDE in ids
+
+
+def test_the_recommended_protocol_answer_is_first_and_marked():
+    asking = question.asking(SHAPES["conflict, a lead"], "b-1")
+    labels = labels_of(asking)
+    assert labels[0] == question.LABELS[question.OVERRIDE][0] + \
+        " (recommended)"
+    assert sum("(recommended)" in l for l in labels) == 1
+
+
+def test_a_question_with_fewer_than_two_answers_is_asked_in_words():
     for name in ("pause", "budget", "words only"):
         asking = question.asking(SHAPES[name], "b-1")
-        picker = ClaudeCode().ask(asking, False)["picker"]
-        assert len(picker["options"]) == 2
-        leave = picker["options"][-1]["label"]
-        assert ClaudeCode().answer_of(asking, {"picked": leave}) is None
+        ask = ClaudeCode().ask(asking, False)
+        assert "picker" not in ask and ask["route"] == "picker", name
+        assert ask["words"]["question"] == asking["title"]
+        assert not set(ask["words"]["answers"]) & set(META), name
+    asking = question.asking(SHAPES["pause"], "b-1")
+    assert ClaudeCode().ask(asking, False)["words"]["answers"] == [
+        "carry on (recommended)"]
+    assert ClaudeCode().answer_of(asking, {"picked": "carry on"}) == (
+        question.GO, "")
+    got = server.parked(waiting(SHAPES["pause"]), params("claude-code"),
+                        False)
+    assert set(server.unfolded(got)["ask"]) == {"words"}
 
 
 def test_typed_words_answer_a_words_question_and_a_raise():
@@ -120,8 +180,11 @@ def test_an_option_that_needs_words_names_its_follow_up_line():
     asking = question.asking(SHAPES["conflict, a lead"], "b-1")
     picker = ClaudeCode().ask(asking, False)["picker"]
     labels = dict((o["id"], o["label"]) for o in asking["options"])
-    assert set(picker["then_words"]) == {labels[question.OVERRIDE],
-                                         labels[question.REQUEST]}
+    assert set(picker["then_words"]) == {
+        labels[question.OVERRIDE] + " (recommended)",
+        labels[question.REQUEST]}
+    assert set(picker["then_words"]) <= set(o["label"]
+                                            for o in picker["options"])
     assert labels[question.YOU_DECIDE] not in picker["then_words"]
 
 
@@ -148,14 +211,9 @@ def test_recommend_is_a_field_marked_on_its_option_never_a_line():
     q = SHAPES["conflict, a lead"]
     asking = question.asking(q, "b-1")
     assert asking["recommended"] == question.OVERRIDE
-    picker = ClaudeCode().ask(asking, False)["picker"]
-    marked = [o for o in picker["options"] if "recommends" in o["description"]]
-    assert [o["label"] for o in marked] == [
-        question.LABELS[question.OVERRIDE][0]]
     asking = question.asking(SHAPES["none again"], "b-1")
-    picker = ClaudeCode().ask(asking, False)["picker"]
-    assert not [o for o in picker["options"]
-                if "recommends" in o["description"]]
+    assert asking["recommended"] is None
+    assert not [l for l in labels_of(asking) if "(recommended)" in l]
 
 
 def test_no_asking_or_an_unreadable_one_is_never_a_picker():
@@ -200,10 +258,10 @@ def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
     assert got.get("resultType") != "input_required"
     ask = server.unfolded(got)["ask"]
     assert ask["picker"]["question"] == "which colour should the button be?"
-    effects = dict((o["label"], o["description"])
-                   for o in ask["picker"]["options"])
-    for o in SHAPES["plain needs"]["options"]:
-        assert effects[o["label"]].startswith(o["effect"])
+    assert [(o["label"], o["description"]) for o in ask["picker"][
+        "options"]] == [("blue, it matches the header (recommended)",
+                         "the step runs again with this answer"),
+                        question.LABELS[question.YOU_DECIDE]]
     assert ask["picker"]["other"] is True
     plain = server.parked(waiting(SHAPES["plain needs"]),
                           params("some-client"), False)
@@ -365,7 +423,7 @@ def test_run_answer_maps_a_pick_and_records_it_relayed(monkeypatch):
     assert kw["by"] == "relayed:claude-code"
     calls[:] = []
     got = server.run_answer({"run": "b-1", "question": "b-2",
-                             "picked": "leave it waiting"},
+                             "picked": "[No preference]"},
                             params("claude-code"), False)
     assert calls == [] and not got["isError"]
     assert "keeps waiting" in got["content"][0]["text"]
