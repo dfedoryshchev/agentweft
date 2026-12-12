@@ -282,16 +282,16 @@ def titled(q):
 def named(q):
     """-> the answers the run named for `q` that its words answer takes, as
     [{"text", "recommended"}]: the RECOMMEND line's answer first (the
-    OPTIONS item it opens with, else its words), then each other OPTIONS
-    item; [] for a question words do not answer, or one whose RECOMMEND
-    names another of its answers."""
+    longest OPTIONS item it opens with, else its words), then each other
+    OPTIONS item; [] for a question words do not answer, or one whose
+    RECOMMEND names another of its answers."""
     if ANSWER not in ids_of(q) or q.get("recommended"):
         return []
     said = verbs.parse(q.get("text") or "")
     items = [i.strip() for i in said.options if i.strip()]
     rec = (said.recommend or "").strip()
-    first = next((i for i in items
-                  if re.match(re.escape(i) + r"(\W|$)", rec)), rec) or None
+    opens = [i for i in items if re.match(re.escape(i) + r"(\W|$)", rec)]
+    first = (max(opens, key=len) if opens else rec) or None
     out = [{"text": first, "recommended": True}] if first else []
     return out + [{"text": i, "recommended": False} for i in items
                   if i != first]

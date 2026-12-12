@@ -122,6 +122,23 @@ def test_the_picker_holds_the_answers_the_run_named_recommended_first():
     assert question.resume_args(q, question.ANSWER, "0") == ["--answer", "0"]
 
 
+@pytest.mark.parametrize("options, recommend, marked", [
+    (["0", "0.0"], "0.0", "0.0"),
+    (["None", "None of these"], "None of these, since x", "None of these"),
+    (["None of these", "None"], "None, as the spec says", "None")])
+def test_the_recommended_answer_is_the_longest_named_one_it_opens_with(
+        options, recommend, marked):
+    text = ("NEEDS: which?\nOPTIONS:\n" + "".join("- " + o + "\n"
+                                                  for o in options)
+            + "RECOMMEND: " + recommend)
+    q = of({"cause": stops.PARKED, "step": "b.md"}, leads=False, q=text)
+    asking = question.asking(q, "b-1")
+    assert [n["text"] for n in asking["named"] if n["recommended"]] == [
+        marked]
+    assert labels_of(asking)[0] == marked + " (recommended)"
+    assert sum("(recommended)" in l for l in labels_of(asking)) == 1
+
+
 def test_no_picker_offers_a_meta_option():
     for name, q in SHAPES.items():
         ask = ClaudeCode().ask(question.asking(q, "b-1"), False)
