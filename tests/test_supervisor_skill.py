@@ -191,6 +191,17 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     assert "first line of `said`" not in seven
 
 
+def test_while_the_picker_is_open_the_session_says_nothing_beyond_it():
+    seven = " ".join(item(7).split())
+    picker = seven[:seven.index("A question with no `ask`")]
+    assert "While the picker is open, say nothing beyond it: no lean toward" \
+        " an answer, no reading of the question, and no other way to answer" \
+        " it." in picker
+    for pointer in ("agentweft answer", "terminal", "--text", "--option"):
+        assert pointer not in picker.replace(
+            "Never type `agentweft answer`", ""), pointer
+
+
 def test_the_supervisor_s_own_json_stays_out_of_the_session():
     for n, command in ((1, "`agentweft doctor --brief`"),
                        (2, "`agentweft list --brief`")):

@@ -60,7 +60,9 @@ a command, never from your own reading of the code.
    once, with one question built from `ask.picker` exactly: its `question`,
    `header` and `options` (each label and description) as given,
    multiSelect false; nothing added, removed, reworded or reordered. Print
-   nothing beside the picker: the question shows once, in the picker. If
+   nothing beside the picker: the question shows once, in the picker.
+   While the picker is open, say nothing beyond it: no lean toward an
+   answer, no reading of the question, and no other way to answer it. If
    the label that comes back is a
    key of `ask.picker.then_words`, ask that line in a plain turn and take
    the operator's next message as their words. Send what came back with
