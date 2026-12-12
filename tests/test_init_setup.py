@@ -297,6 +297,25 @@ def test_an_installed_adapter_is_offered_and_its_own_choices_asked(
     assert connectors.check_file(data) == []
 
 
+class Nowhere(Acme):
+    name = adapter = "nowhere"
+    plain = "Nowhere wire"
+    endpoints = ()
+
+
+def test_an_installed_adapter_with_no_endpoint_kind_is_left_out_saying_why(
+        place, monkeypatch, capsys, quiet):
+    monkeypatch.setattr(init, "plugged_adapters",
+                        lambda: [("nowhere", Nowhere)])
+    asked = answering(monkeypatch, "", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    out = capsys.readouterr().out
+    assert "Nowhere wire" not in blocks(out)[0][1][-2]
+    assert init.NO_ENDPOINT.format(adapter="Nowhere wire") in out
+    assert asked[0] == "[" + CLAUDE_CODE + "]: "
+    assert written() == {"version": 1, "select": {"default": "claude-sub"}}
+
+
 AGAIN = ["  1. keep as is (default)",
          "  2. set up again: ",
          "  3. custom: "]

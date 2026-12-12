@@ -116,12 +116,24 @@ def auth_plugs():
                   if p.name not in schema.AUTH_KINDS)
 
 
+NO_ENDPOINT = ("{adapter} is not offered: it declares no endpoint kind"
+               " (`endpoints`), and a connector needs one; custom takes a"
+               " connectors file for it")
+
+
 def adapters():
-    """-> [(name, class)] init offers: core's, then the installed ones."""
+    """-> [(name, class)] init offers: core's, then the installed ones that
+    declare an endpoint kind, each one left out said."""
     from agentweft.providers import connectors
 
-    return [(n, connectors.ADAPTERS[n]) for n in WORDS
-            if n in connectors.ADAPTERS] + plugged_adapters()
+    out = [(n, connectors.ADAPTERS[n]) for n in WORDS
+           if n in connectors.ADAPTERS]
+    for name, cls in plugged_adapters():
+        if endpoints_of(name, cls):
+            out.append((name, cls))
+        else:
+            print(NO_ENDPOINT.format(adapter=plain_of(name, cls)))
+    return out
 
 
 def plain_of(name, cls=None):
