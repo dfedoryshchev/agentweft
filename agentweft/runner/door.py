@@ -24,6 +24,7 @@ import contextlib
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -1163,6 +1164,10 @@ def closed_on(folder, said):
     if place:
         said["place"] = place
     was, _ = taskstate.of_record(record)
+    try:
+        asked = question.of_record(record)
+    except Exception:
+        asked = None
     lost_end = record.data.get("state") == manifest.RUNNING
     why = "cancelled by " + said["by"]
     at = (record.data.get("stopped") or {}).get("step") or next(
@@ -1177,10 +1182,9 @@ def closed_on(folder, said):
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
-    uncarried(folder)
-    if was in (taskstate.INPUT, taskstate.FAILED):
-        retitled(folder, record.data["outcome"] + (" at " + at if at else "")
-                 + " - " + stops.flat(why))
+    uncarried(folder, asked)
+    retitled(folder, CANCELLED + (" at " + at if at else "") + " by "
+             + stops.flat(said["by"]))
     on_head(folder, NO_NEXT_LEG)
     if place:
         on_head(folder, "the place: " + place + ".")
@@ -1220,16 +1224,71 @@ NO_CARRY = "  recommendation: none: " + NO_NEXT_LEG
 
 
 RUN_AGAIN = "to run again from there"
+CANCELLED = "cancelled"
+WAITED = ("the run was cancelled while it waited on the operator's answer;"
+          " the question is under the one decision, unanswered.")
+ASKED_RULING = ("asked for a ruling instead of doing the work:",
+                "did the work, then asked for a ruling:")
+RULING_LEADS = ("the run did the work, then ",)
 
 
-def uncarried(folder):
+def asked_line(line):
+    """whether `line` is the needs section's opening of a ruling a step asked
+    for (`park.ruling`), which a cancelled run no longer waits on."""
+    return line.endswith(ASKED_RULING) or line.startswith(RULING_LEADS) \
+        or " did the work, then the run stopped for a ruling: " in line
+
+
+def protocol(asked, line):
+    """whether `line`, a line of the head quoting the open question, is one
+    `question.hidden` keeps from the operator."""
+    if asked is None:
+        return False
+    for lead in ("  option: ", "  ", ""):
+        rest = line[len(lead):]
+        if line.startswith(lead) and (question.hidden(asked, rest)
+                                      or question.hidden(asked, "- " + rest)):
+            return True
+    return False
+
+
+ALSO_OPEN = "  also open:"
+ASKS = re.compile(r"^- \S+ asks(?: \d+)?: ")
+ALSO = re.compile(r"^  - (.+) \([^()]*; recommendation")
+
+
+def once(lines):
+    """-> `lines` with each `also open` entry under the one decision that
+    repeats the question its first item already says taken out, and the
+    `also open` line with them when none is left."""
+    out, first, at = [], None, None
+    for line in lines:
+        if line.startswith("## "):
+            at, first = line.strip(), None
+        elif at == "## the one decision" and line.startswith("- ") \
+                and first is None:
+            first = line[2:]
+        elif at == "## the one decision" and first and ALSO.match(line) \
+                and ALSO.match(line).group(1).strip() in first:
+            continue
+        out.append(line)
+    return [l for n, l in enumerate(out) if l != ALSO_OPEN or (
+        n + 1 < len(out) and out[n + 1].startswith("  - "))]
+
+
+def uncarried(folder, asked=None):
     """take every line that carries the run on out of the leg's handoff.md,
     written before the run was cancelled: each `to carry on` block and each
     command or recommendation that names `--resume`, the decision's pointer
     to the command under needs the operator, the not-done line's words that
     the stopped step runs again, and what the needs section says after the
     steps left to run: how carrying on goes, which a cancelled run has
-    none of."""
+    none of. the needs section no longer says the run waits for the
+    operator: `waiting for` goes, and a step's ask for a ruling with the
+    question quoted under it is one line saying the run was cancelled while
+    it waited, the question being under the one decision. the lines of the
+    open question `asked` that the operator is not shown (`question.hidden`)
+    go wherever the head quotes it."""
     from . import front, summary
 
     path = Path(folder) / summary.FILE
@@ -1238,7 +1297,26 @@ def uncarried(folder):
     except OSError:
         return
     out, block, needs, after_left = [], False, False, False
+    quoted, decided = False, "\n".join(section_of(lines,
+                                                  "## the one decision"))
     for line in lines:
+        if protocol(asked, line):
+            continue
+        if quoted:
+            if not line.strip() or line.startswith("  "):
+                continue
+            quoted = False
+        if needs and line.startswith("waiting for "):
+            continue
+        if needs and ASKS.match(line) and \
+                line[ASKS.match(line).end():] in decided:
+            quoted = True
+            continue
+        if needs and asked_line(line):
+            out.append(WAITED)
+            out.append("")
+            quoted = True
+            continue
         if line.startswith("## "):
             needs = line.strip() in (summary.NEEDS, summary.WAS_NEEDS)
             after_left = False
@@ -1267,14 +1345,27 @@ def uncarried(folder):
                 out.append(NO_CARRY)
             continue
         out.append(line)
+    out = once(out)
     if out != lines:
         path.write_text("\n".join(out), encoding="utf-8")
 
 
+def section_of(lines, head):
+    """-> the lines of the first section `head` opens, [] for none."""
+    if head not in lines:
+        return []
+    out = []
+    for line in lines[lines.index(head) + 1:]:
+        if line.startswith("## "):
+            break
+        out.append(line)
+    return out
+
+
 def retitled(folder, said):
     """give the title of the leg's handoff.md, `# <flow> <run>: <outcome>`,
-    the outcome `said` in place of the one the leg wrote: a run cancelled
-    while it waited or after it failed ends cancelled, as its record says."""
+    the outcome `said` in place of the one the leg wrote: a cancelled run's
+    title says cancelled, whatever outcome its record keeps."""
     from . import summary
 
     path = Path(folder) / summary.FILE

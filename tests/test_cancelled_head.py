@@ -94,10 +94,60 @@ def test_a_run_cancelled_while_it_waits_names_no_resume(stop_legs,
     said = stops.outcome(stops.INTERRUPT)
     assert record.data["outcome"] == said
     assert titled(found["head"]).startswith(
-        said + " at b.md - cancelled by "), found["head"][:200]
+        door.CANCELLED + " at b.md by "), found["head"][:200]
     md = (tmp_path / "runs" / got["run"] / "handoff.md").read_text(
         encoding="utf-8")
     assert titled(md) == titled(found["head"])
+
+
+def test_a_run_cancelled_while_it_waits_reads_cancelled_once(stop_legs,
+                                                             monkeypatch):
+    tmp_path, watched = stop_legs
+    asks_then_answers(tmp_path, monkeypatch)
+    place = tmp_path / "place"
+    place.mkdir()
+    got = door.start("f", place=place)
+    found = door.cancel(got["run"])
+    head = found["head"]
+    assert titled(head).startswith("cancelled at b.md by "), head[:200]
+    assert stops.outcome(stops.INTERRUPT) not in head.split("\n")[0]
+    assert "waiting for the operator" not in head
+    assert "asked for a ruling" not in head
+    record = manifest.load(tmp_path / "runs" / got["run"])
+    assert record.data["outcome"] == stops.outcome(stops.INTERRUPT)
+
+
+def no_red_head():
+    import json
+    from pathlib import Path
+
+    golden = json.loads(Path("tests/golden/fix-with-test/no-red-asks.json")
+                        .read_text(encoding="utf-8"))
+    return golden["handoff"]
+
+
+def test_a_cancelled_no_red_park_shows_the_question_once_as_shown(tmp_path):
+    from agentweft.runner import question, ruling
+
+    lines = no_red_head()
+    [at] = [n for n, l in enumerate(lines) if l.startswith("  NEEDS: ")]
+    end = next(n for n in range(at, len(lines))
+               if not lines[n].startswith("  "))
+    text = "\n".join(l[2:] for l in lines[at:end])
+    asked = question.shaped("r", question.NEEDS, "worker", "worker.md", text,
+                            [question.ANSWER, question.CLOSE,
+                             question.OVERRIDE], None)
+    (tmp_path / summary.FILE).write_text("\n".join(lines), encoding="utf-8")
+    door.uncarried(tmp_path, asked)
+    head = (tmp_path / summary.FILE).read_text(encoding="utf-8")
+    asks = head.partition("\n")[2].count("was the report about another"
+                                         " input?")
+    assert asks == 1, head
+    assert "waiting for" not in head and "asked for a ruling" not in head
+    assert ruling.LEAD_TOLD not in head and ruling.RED_NOTE_A not in head
+    assert door.WAITED in head
+    shown = question.shown(asked)
+    assert ruling.LEAD_TOLD not in shown and ruling.RED_NOTE_A not in shown
 
 
 def titled(head):
