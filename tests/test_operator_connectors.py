@@ -340,6 +340,9 @@ def test_the_check_reads_every_keyword_the_schema_uses():
 
 VENDOR = ("is_claude(", "ANTHROPIC_", "CLAUDE_", "sk-ant-", "PreToolUse")
 ADAPTER_HOME = "agentweft/providers/cli_provider.py"
+# the client adapter for Claude Code speaks its client's own hook events and
+# settings (PreToolUse, CLAUDE_CODE_*), which is what a client adapter is for
+CLIENT_HOME = "agentweft/clients/claude_code/"
 # the modules outside the claude adapter that still name the vendor. a line
 # goes when its module stops; the list never grows
 FIT_ALLOWED = {"agentweft/guardrails/gates/base.py",
@@ -353,7 +356,7 @@ def offenders():
     out = set()
     for path in sorted(Path("agentweft").rglob("*.py")):
         name = path.as_posix()
-        if name == ADAPTER_HOME:
+        if name == ADAPTER_HOME or name.startswith(CLIENT_HOME):
             continue
         text = path.read_text(encoding="utf-8")
         if any(word in text for word in VENDOR):
