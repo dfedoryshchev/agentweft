@@ -259,8 +259,10 @@ two more hooks carry words and decide nothing; each exits 0 on anything it
 cannot read. `agentweft client claude-code starting`, a `PreToolUse` hook on `run_start`
 (the matcher `mcp__.*agentweft.*__run_start`, so the plugin's own server name
 and a server named `agentweft` both match), shows the operator the task the
-session's model wrote beside their own last three typed lines from the
-transcript (a `<task-notification>` Claude Code puts in the operator's turn,
+session's model wrote beside their own last three typed lines or picker
+answers from the transcript (`picked "<answer>" for: <the question's first
+line>`; a picker that resolved itself while the operator was away carries
+no answer of theirs and is left out; a `<task-notification>` Claude Code puts in the operator's turn,
 and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
 are left out; a CRLF is one line break) and the uncommitted changes `git
 status` lists in the folder, which the run starts on top of (the first

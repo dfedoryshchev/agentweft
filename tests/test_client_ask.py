@@ -264,3 +264,34 @@ def test_run_answer_maps_a_pick_and_records_it_relayed(monkeypatch):
 def test_run_answer_lists_picked_and_words():
     [answer] = [t for t in server.tools() if t["name"] == "run_answer"]
     assert {"picked", "words"} <= set(answer["inputSchema"]["properties"])
+
+
+def answered_line(question_text, answer, idle=False):
+    result = {"questions": [{"question": question_text, "header": "agentweft",
+                             "options": []}],
+              "answers": {question_text: answer}, "annotations": {}}
+    if idle:
+        result["afkTimeoutMs"] = 60000
+    return {"type": "user", "toolUseResult": result,
+            "message": {"role": "user", "content": [
+                {"type": "tool_result", "tool_use_id": "t1",
+                 "content": "The user answered"}]}}
+
+
+def test_the_start_notice_keeps_the_operator_s_picker_answers(tmp_path):
+    from agentweft.clients.claude_code import notice
+
+    path = tmp_path / "t.jsonl"
+    lines = [{"type": "user", "message": {"role": "user",
+                                          "content": "fix the total"}},
+             answered_line("Start f in /p on this task?\nfix the total",
+                           "start it"),
+             answered_line("which?", "x", idle=True)]
+    path.write_text("\n".join(json.dumps(l) for l in lines), encoding="utf-8")
+    assert notice.last_typed(str(path)) == [
+        "fix the total",
+        "picked \"start it\" for: Start f in /p on this task?"]
+    said = notice.shown_task({"tool_input": {"flow": "f", "task": "x",
+                                             "place": str(tmp_path)},
+                              "transcript_path": str(path)})[0]
+    assert "picked \"start it\" for: Start f in /p" in said

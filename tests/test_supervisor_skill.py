@@ -196,6 +196,13 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     assert "first line of `said`" not in seven
 
 
+def test_every_start_goes_through_the_picker_with_the_exact_task():
+    four = " ".join(item(4).split())
+    assert "AskUserQuestion, every time, before every start" in four
+    assert "the exact task text you will send, whole" in four
+    assert "Start only once they pick `start it`." in four
+
+
 def test_the_skill_holds_the_end_and_hands_off_items_word_for_word():
     flat = " ".join(skill().split())
     for item in ITEMS:

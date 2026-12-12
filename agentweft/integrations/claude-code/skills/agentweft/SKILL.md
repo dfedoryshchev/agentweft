@@ -26,12 +26,18 @@ a command, never from your own reading of the code.
    cancelled or earlier run may have left, and that the run starts on top of
    them; the start notice names them again. Say in one line which flow and
    why: the size line, the promise that fits the task, and the budget slot in
-   words (a small fix, a feature, a read-only report), never a number. Show
-   the operator the exact task text you will send. The task may restate the
+   words (a small fix, a feature, a read-only report), never a number. The
+   task may restate the
    operator's words but settles nothing they left open: a value, a behaviour
    or a case the operator never ruled stays open in the task for the run to
    ask about, never filled in by you from a guess or from an earlier line that
-   was not their ruling. Start only once they agree.
+   was not their ruling. Then ask with AskUserQuestion, every time, before
+   every start: its question is `Start <flow> in <place> on this task?`, a
+   line break, and the exact task text you will send, whole; its two options
+   are `start it` (run_start with exactly this task) and `do not start`
+   (nothing starts). Words typed under Other are the operator's changes:
+   write the task again with them and ask again. Start only once they pick
+   `start it`.
 5. Start with `run_start(flow, task, place)` (or `task_file` for a long task):
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a

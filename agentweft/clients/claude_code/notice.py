@@ -72,9 +72,33 @@ def typed(entry):
     return content.replace("\r\n", "\n")
 
 
+PICKED_MOST = 80
+
+
+def picked(entry):
+    """-> the operator's answers to the picker a transcript line holds, one
+    `picked "<answer>" for: <the question's first line>` each; [] for any
+    other line, and for a picker that resolved itself while the operator
+    was away (`afkTimeoutMs`), which carries no answer of theirs."""
+    if not isinstance(entry, dict) or entry.get("type") != "user":
+        return []
+    result = entry.get("toolUseResult")
+    if not isinstance(result, dict) or "afkTimeoutMs" in result or \
+            not isinstance(result.get("answers"), dict):
+        return []
+    out = []
+    for asked, answer in result["answers"].items():
+        if not isinstance(answer, str) or not answer.strip():
+            continue
+        first = str(asked).replace("\r\n", "\n").split("\n")[0]
+        out.append("picked \"" + answer.strip() + "\" for: "
+                   + first[:PICKED_MOST])
+    return out
+
+
 def last_typed(path, most=LAST):
-    """-> the operator's last `most` typed lines in the transcript at
-    `path`, oldest first; [] when it cannot be read."""
+    """-> the operator's last `most` typed lines and picker answers in the
+    transcript at `path`, oldest first; [] when it cannot be read."""
     try:
         raw = Path(path).read_bytes().decode("utf-8", "replace")
     except (OSError, TypeError):
@@ -82,11 +106,14 @@ def last_typed(path, most=LAST):
     out = []
     for line in raw.split("\n"):
         try:
-            said = typed(json.loads(line))
+            entry = json.loads(line)
         except ValueError:
             continue
+        said = typed(entry)
         if said is not None:
             out.append(said)
+        else:
+            out.extend(picked(entry))
     return out[-most:]
 
 
