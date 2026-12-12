@@ -18,7 +18,10 @@ to pass. exit 1 is a failure and exit 0 a pass; exit 2, a check that did not
 collect, is red only on the start commit, where a check of a name the request
 adds cannot import it; any other code is a check that could not run. an item
 is met only by a check red there and green here, and the line says n of m,
-arithmetic.
+arithmetic. where the run started over uncommitted work, each check also runs
+on the place as the run found it (that work laid over the start commit): a
+check green there is said as already held at the run's start, never met, so
+the run is not credited with what was there before it.
 
 it is observed, as the retro is apart: its own line in steps.jsonl carries the
 count, and a run with an item not met says on its head only what it would
@@ -49,6 +52,7 @@ LISTED = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(\S.*?)\s*$")
 FILE = "test_acceptance_item_{}.py"
 DONE_IN_PART = "would end the run done in part: "
 COLLECT = "red, did not collect (exit 2)"
+HELD = "already held at the run's start"
 REQUEST_HEAD = "the request, as the run was given it:"
 
 
@@ -190,15 +194,15 @@ def lay_now(place, there):
             target.unlink()
 
 
-def side(start, cmd, taken, now, timeout):
-    """-> [the outcome of each check] in a checkout of the start commit, or,
-    with `now`, the place as it is now laid over it. the start commit, not
-    the place as the run found it: uncommitted work there that already
-    holds the fix would make a correct check green before the run and the
-    item read as not met."""
+def side(start, cmd, taken, now, timeout, found=False):
+    """-> [the outcome of each check] in a checkout of the start commit; with
+    `found`, the place as the run found it (its uncommitted work laid over
+    the commit); with `now`, the place as it is now laid over it."""
     from agentweft.guardrails import worktree
 
     with worktree.temporary(start.root, start.start) as tree:
+        if found:
+            start.lay_out(tree, [])
         there = start.place_in(tree)
         if now:
             lay_now(start.place, there)
@@ -227,11 +231,19 @@ def check(run, fm, page, timeout=120):
     try:
         before = side(start, cmd, taken, False, timeout) if taken else []
         after_ = side(start, cmd, taken, True, timeout) if taken else []
+        flipped = [b in ("red", COLLECT) and a == "green"
+                   for b, a in zip(before, after_)]
+        found = side(start, cmd, taken, False, timeout, found=True) \
+            if any(flipped) and getattr(start, "loose", None) \
+            else [None] * len(taken)
     except Exception as e:
         return not_run(type(e).__name__ + ": " + str(e).split("\n")[0])
-    met, missed = [], []
-    for (quote, _), b, a in zip(taken, before, after_):
-        if b in ("red", COLLECT) and a == "green":
+    met, held, missed = [], [], []
+    for (quote, _), b, a, f, up in zip(taken, before, after_, found,
+                                       flipped):
+        if up and f == "green":
+            held.append(quote)
+        elif up:
             met.append(quote)
         else:
             missed.append('"' + quote + '" (start ' + b + ", now " + a + ")")
@@ -240,6 +252,9 @@ def check(run, fm, page, timeout=120):
     parts = [said]
     if met:
         parts.append("met: " + "; ".join('"' + q + '"' for q in met))
+    if held:
+        parts.append(HELD + ": " + "; ".join('"' + q + '"' for q in held)
+                     + " (green on the place as the run found it)")
     if missed:
         parts.append("not met: " + "; ".join(missed))
     if left:
@@ -248,7 +263,7 @@ def check(run, fm, page, timeout=120):
         parts.append("ITEM lines not taken: " + "; ".join(
             '"' + q + '" (' + why + ")" for q, why in refused))
     out = Result(GATE, True, ". ".join(parts))
-    if len(met) < total:
+    if len(met) + len(held) < total:
         out.would = [GATE + ": " + DONE_IN_PART + str(len(met)) + " of "
                      + str(total) + " requested items met"]
     return out

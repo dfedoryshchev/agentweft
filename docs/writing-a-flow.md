@@ -755,9 +755,11 @@ plus each numbered or bulleted request line no ITEM quotes, said as not
 claimed), then runs each check with the flow's red-test command in two
 checkouts no step saw: the start commit, where it has to fail (exit 1, or
 exit 2 for a check that cannot import a name the request adds), and the
-place as it is now, where it has to pass (exit 0). an item is met only so,
-and the call's own line in `steps.jsonl` says `<n> of <m> requested items
-met`. it is observed: an item not met is said on the head as what the run
+place as it is now, where it has to pass (exit 0). where the run started over
+uncommitted work, a check that flips so is run once more on the place as the
+run found it (that work laid over the start commit); green there, it is said
+as `already held at the run's start`, never met. an item is met only so, and
+the call's own line in `steps.jsonl` says `<n> of <m> requested items met`. it is observed: an item not met is said on the head as what the run
 would have ended as, and the outcome and the exit code are never changed
 for it. a count it could not make (no start commit, no red-test command,
 the call cap reached, a failed call, an empty answer, nothing counted, an

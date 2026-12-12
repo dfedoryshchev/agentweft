@@ -123,24 +123,41 @@ GUARDED = tl.AFTER.replace("    return a * b", "    if a is None:" + NL
                            + "    return a * b")
 
 
-@pytest.fixture
-def leftover(tmp_path):
+def left_over(tmp_path, calc):
     where = tmp_path / "place"
     where.mkdir()
     (where / "calc.py").write_text(tl.BEFORE, encoding="utf-8")
     git(where, "init", "-q")
     git(where, "add", "-A")
     git(where, "commit", "-q", "-m", "start")
-    (where / "calc.py").write_text(tl.AFTER, encoding="utf-8")
+    (where / "calc.py").write_text(calc, encoding="utf-8")
     (where / "stray.py").write_text("x = 1" + NL, encoding="utf-8")
     start = snapshot.take(where)
     return Run(workdir=str(where), start=start, task_text=REQUEST)
 
 
-def test_a_correct_fix_over_a_leftover_that_already_held_it_is_met(leftover):
-    (leftover.start.place / "calc.py").write_text(GUARDED, encoding="utf-8")
-    r = acceptance.check(leftover, FLOW, item("mul(2, 3) returns 6"))
+@pytest.fixture
+def leftover(tmp_path):
+    return left_over(tmp_path, tl.AFTER)
+
+
+@pytest.fixture
+def unheld(tmp_path):
+    return left_over(tmp_path, tl.BEFORE + NL + "SCALE = 1" + NL)
+
+
+def test_a_correct_fix_over_a_leftover_that_did_not_hold_it_is_met(unheld):
+    (unheld.start.place / "calc.py").write_text(GUARDED, encoding="utf-8")
+    r = acceptance.check(unheld, FLOW, item("mul(2, 3) returns 6"))
     assert r.detail.startswith("1 of 2 requested items met"), r.detail
+
+
+@pytest.mark.parametrize("calc", [GUARDED, tl.AFTER])
+def test_an_item_the_leftover_already_held_is_never_met(leftover, calc):
+    (leftover.start.place / "calc.py").write_text(calc, encoding="utf-8")
+    r = acceptance.check(leftover, FLOW, item("mul(2, 3) returns 6"))
+    assert r.detail.startswith("0 of 2 requested items met"), r.detail
+    assert acceptance.HELD + ': "mul(2, 3) returns 6"' in r.detail
 
 
 def test_a_wrong_fix_over_a_leftover_is_still_not_met(leftover):
