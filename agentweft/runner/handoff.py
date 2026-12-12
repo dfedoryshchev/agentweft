@@ -56,7 +56,9 @@ KEYS = dict((head, key) for head, key in SECTIONS)
 KNOWN = set(KEYS.values())
 # an open question in the block and what it carries, each on a line of its
 # own; from any step but the flow's lead it never stops the run the way a
-# NEEDS line does
+# NEEDS line does, except in a flow with no lead and a step that writes
+# product, where it waits for the operator until the product changes
+# (`asking.no_lead_hold`)
 ASKING = {"QUESTION": "question", "RECOMMEND": "recommend", "SIZE": "size",
           "SETTLED BY": "settled", "SPLIT": "split", "CONSULT": "consult"}
 
