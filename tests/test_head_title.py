@@ -206,6 +206,24 @@ def test_the_second_line_names_three_files_and_counts_the_rest():
         (accented, 1, 0, "committed")]}) == "1 file (" + accented + ")"
 
 
+@pytest.mark.parametrize("rel", [
+    "pkg/__pycache__/x.cpython-314.pyc", "calc.pyo", ".coverage",
+    ".pytest_cache/v/cache/lastfailed"])
+def test_what_a_test_run_writes_on_its_own_is_never_the_run_s_change(
+        tmp_path, rel):
+    a_repo(tmp_path)
+    tree = summary.Tree(tmp_path)
+    (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / rel).write_bytes(b"\0data")
+    (tmp_path / "pkg").mkdir(exist_ok=True)
+    (tmp_path / "pkg" / "mul.py").write_text("x = 1" + NL, encoding="utf-8")
+    changes = tree.changes()
+    assert [f[0] for f in changes["files"]] == ["pkg/mul.py"]
+    assert summary.files_said(changes) == "1 file (pkg/mul.py)"
+    assert not any(rel in k[0] for k in changes["ranges"])
+    assert rel not in changes["names"]
+
+
 def test_files_dirty_before_the_run_and_the_runner_s_records_are_left_out():
     before = summary.BEFORE_RUN
     files = [("README.md", 1, 0, "uncommitted, " + before),

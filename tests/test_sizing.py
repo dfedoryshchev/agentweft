@@ -171,6 +171,18 @@ def test_a_new_untracked_file_is_sized_whatever_its_name(tmp_path, name):
     assert got["logic_lines"] == 30
 
 
+def test_size_leaves_out_what_a_test_run_writes_on_its_own(tmp_path):
+    from agentweft.runner import sizing
+
+    repo = a_repo(tmp_path, {"calc.py": "x = 1" + NL})
+    for rel in ("pkg/__pycache__/x.cpython-314.pyc", ".coverage",
+                ".pytest_cache/v/cache/lastfailed"):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_bytes(b"\0def f():" + NL.encode())
+    (repo / "pkg" / "mul.py").write_text("y = 2" + NL, encoding="utf-8")
+    assert [p for p, _, _ in sizing.changed(repo)] == ["pkg/mul.py"]
+
+
 @pytest.mark.parametrize("name", ["caf" + E + ".py", "two words.py"])
 def test_a_changed_tracked_file_is_sized_whatever_its_name(tmp_path, name):
     repo = a_repo(tmp_path, {name: "x = 1" + NL})

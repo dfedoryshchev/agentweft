@@ -274,7 +274,9 @@ class Tree(object):
         commit did not hold; whether a start test changed is the test-edits
         check's to say (`testedits.verdicts`), never read here.
         `tests_changed` holds only test files the start commit held: one the
-        run wrote and committed is none the run started with."""
+        run wrote and committed is none the run started with. an untracked
+        file a test run writes on its own (`snapshot.is_litter`) is no change
+        of the run's; `status` still prints it as git does."""
         out = {"git": self.git, "start": self.start, "commits": [],
                "files": [], "tests_changed": [], "spec_changed": [],
                "test_ids": {}, "tests_new": [], "ranges": {}, "names": {},
@@ -316,7 +318,7 @@ class Tree(object):
         held = set(_lines(listed)) if listed is not None else None
         untracked = []
         for code, path in _porcelain(self.place):
-            if code != "??":
+            if code != "??" or snapshot.is_litter(path):
                 continue
             try:
                 body = (self.root / path).read_bytes()

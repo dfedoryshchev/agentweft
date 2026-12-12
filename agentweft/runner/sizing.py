@@ -21,8 +21,11 @@ USAGE = ("agentweft size [<path> ...] [--workdir <dir>] [--since <commit>]"
 def changed(place, since="HEAD", paths=()):
     """-> [(path from the top of the repo, [lines added], lines taken out)]
     for the change in `place` since `since` over `paths` (all of it when
-    none are named), each named path with no change as one with no lines;
-    None outside a git work tree that has `since`."""
+    none are named), each named path with no change as one with no lines,
+    never an untracked file a test run writes on its own
+    (`snapshot.is_litter`); None outside a git work tree that has `since`."""
+    from agentweft.guardrails.snapshot import is_litter
+
     from .gating import diffed
     from .summary import _git, _porcelain
 
@@ -42,7 +45,7 @@ def changed(place, since="HEAD", paths=()):
                         "--unified=0", "--no-color", "--no-ext-diff",
                         "--no-renames", str(since), "--", "."))
     for code, rel in _porcelain(place):
-        if code == "??" and (top / rel).is_file():
+        if code == "??" and not is_litter(rel) and (top / rel).is_file():
             text = (top / rel).read_text(encoding="utf-8", errors="replace")
             files[rel] = [list(enumerate(text.splitlines(), 1)), 0]
 
