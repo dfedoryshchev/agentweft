@@ -5,6 +5,7 @@ wait, and the answer the picker gives is mapped back by a program
 (`answer_of`) and recorded relayed:<client>. the plain client keeps the
 form. every shape `of_stop` makes goes round the trip."""
 import json
+from pathlib import Path
 
 import pytest
 
@@ -277,6 +278,7 @@ def params(name, elicit=True):
 def no_file(monkeypatch, tmp_path):
     monkeypatch.setattr(server, "operator_mcp", lambda: {})
     monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "FOLLOWED", set(), raising=False)
 
 
 def waiting(q):
@@ -368,6 +370,27 @@ def test_a_claude_code_wait_on_a_working_run_is_a_task_on_its_leg(
     assert task["statusMessage"].startswith("agentweft | b-1")
     assert server.task_get(dict(tasked("claude-code"), taskId="b-1"))[
         "status"] == "completed"
+
+
+def test_a_wait_on_a_leg_this_session_already_follows_is_one_line(
+        monkeypatch):
+    working = {"run": "b-1", "leg": "b-1", "status": "working",
+               "questions": [], "flow": "f"}
+    monkeypatch.setattr(server, "placed", lambda place: Path("."))
+    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server.door, "start", lambda *a, **k: {"run": "b-1"})
+    monkeypatch.setattr(server, "now_of", lambda run: dict(working))
+    monkeypatch.setattr(server, "waited", lambda *a: pytest.fail("held"))
+    monkeypatch.setattr(server, "status_said", lambda found: "agentweft | b-1"
+                        " working | at b.md | $0.12")
+    start = server.run_start({"flow": "fix-with-test", "task": "x",
+                              "place": "."}, tasked("claude-code"), False)
+    assert start["resultType"] == "task" and start["taskId"] == "b-1"
+    got = server.run_wait({"run": "b-1"}, tasked("claude-code"), False)
+    assert got.get("resultType") != "task", got
+    [block] = got["content"]
+    assert "\n" not in block["text"].strip()
+    assert "b-1" in block["text"] and not got["isError"]
 
 
 def test_a_claude_code_wait_on_a_waiting_run_answers_at_once(monkeypatch):

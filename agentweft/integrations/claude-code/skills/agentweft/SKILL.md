@@ -56,7 +56,10 @@ a command, never from your own reading of the code.
 6. Call `run_wait(run)` only when the operator asks after a run, or to take
    up a run a session before this one started. A run still working comes
    back as a background task, as in item 5: say so once and end your turn. A
-   run that waits or ended comes back at once (item 7 or item 8).
+   run still working that this session already follows comes back as one
+   line saying it works: say that line and end your turn; its question or
+   its end still comes back by itself. A run that waits or ended comes back
+   at once (item 7 or item 8).
 7. A result that carries `ask` is a run's question. Call AskUserQuestion
    once, with one question built from `ask.picker` exactly: its `question`,
    `header` and `options` (each label and description) as given,

@@ -745,7 +745,16 @@ def task_made(run, leg, client, carrying):
     `run` (`resultType` task), its status line said from the first poll."""
     found = {"run": run, "leg": leg, "status": taskstate.WORKING,
              "outcome": carrying}
+    with FOLLOWING:
+        FOLLOWED.add(leg)
     return dict(task_of(found, leg, client), resultType="task")
+
+
+# the legs this server has handed its client a task for: one process serves
+# one client session, and a client may register every task a call returns,
+# so a second task on a leg would deliver its question twice
+FOLLOWED = set()
+FOLLOWING = threading.Lock()
 
 
 def legs_tasked(params, legacy):
@@ -956,6 +965,10 @@ def run_wait(args, params, legacy):
             return no_run(run)
         if found["status"] == taskstate.WORKING:
             leg = working_leg(found)
+            with FOLLOWING:
+                if leg in FOLLOWED:
+                    return called(found, client=client)
+                FOLLOWED.add(leg)
             return dict(task_of(found, leg, client), resultType="task")
         return called(found, error=unstarted(found), client=client)
     found = waited(run, time.monotonic() + wait_of(params))

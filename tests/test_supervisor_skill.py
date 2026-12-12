@@ -175,6 +175,13 @@ ITEMS = (
     " operator a run's question before the run asks it.")
 
 
+def test_item_6_says_a_followed_run_comes_back_as_one_line():
+    six = " ".join(item(6).split())
+    assert ("A run still working that this session already follows comes"
+            " back as one line saying it works: say that line and end your"
+            " turn; its question or its end still comes back by itself.") in six
+
+
 def test_item_7_asks_a_refused_words_question_again_in_words():
     seven = " ".join(item(7).split())
     assert ("When it refuses an answer to an `ask.words`, say why in one line"
