@@ -201,7 +201,7 @@ def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
     got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
                         False)
     assert got.get("resultType") != "input_required"
-    ask = got["structuredContent"]["ask"]
+    ask = server.unfolded(got)["ask"]
     assert ask["picker"]["question"] == "which colour should the button be?"
     effects = dict((o["label"], o["description"])
                    for o in ask["picker"]["options"])
@@ -240,7 +240,7 @@ def test_a_claude_code_start_with_tasks_is_a_task_whose_question_ends_it(
     task = server.task_get(dict(p, taskId="b-1"))
     assert task["status"] == "completed", task
     assert "inputRequests" not in task
-    assert task["result"]["structuredContent"]["ask"]["picker"][
+    assert server.unfolded(task["result"])["ask"]["picker"][
         "question"] == "which colour should the button be?"
 
 
@@ -255,7 +255,7 @@ def test_a_claude_code_start_without_tasks_keeps_the_bounded_wait(
                             "place": str(tmp_path)}, params("claude-code"),
                            False)
     assert got.get("resultType") != "task"
-    assert got["structuredContent"]["ask"]["picker"]["question"] == \
+    assert server.unfolded(got)["ask"]["picker"]["question"] == \
         "which colour should the button be?"
 
 
@@ -289,7 +289,7 @@ def test_a_claude_code_wait_on_a_waiting_run_answers_at_once(monkeypatch):
     monkeypatch.setattr(server, "waited", lambda *a: pytest.fail("held"))
     got = server.run_wait({"run": "b-1"}, tasked("claude-code"), False)
     assert got.get("resultType") != "task"
-    assert got["structuredContent"]["ask"]["picker"]["question"] == \
+    assert server.unfolded(got)["ask"]["picker"]["question"] == \
         "which colour should the button be?"
 
 
@@ -337,7 +337,7 @@ def test_a_policed_run_s_ask_is_marked_as_data(monkeypatch):
     monkeypatch.setattr(server, "policed", lambda found: True)
     got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
                         False)
-    ask = got["structuredContent"]["ask"]
+    ask = server.unfolded(got)["ask"]
     assert ask["show"].startswith(police.UNTRUSTED)
     assert "untrusted-data-" in ask["picker"]["question"]
 

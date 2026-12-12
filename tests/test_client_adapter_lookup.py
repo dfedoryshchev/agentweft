@@ -72,7 +72,8 @@ def test_both_adapters_say_the_same_line(tmp_path, monkeypatch, found):
     mine = [server.parked(found, params(n), False)
             for n in ("claude-code", "some-client", None)]
     assert mine[1] == mine[2]
-    assert mine[0]["content"] == mine[1]["content"]
+    line = mine[1]["content"][0]["text"]
+    assert mine[0]["content"][0]["text"].split(server.FOLD)[0] == line
     assert mine[0]["isError"] == mine[1]["isError"]
     assert mine[1]["structuredContent"] == server.view(found)
 
@@ -83,12 +84,12 @@ def test_claude_code_s_structured_half_is_what_the_session_acts_on(
     working, ended, asks = [server.parked(f, params("claude-code"), False)
                             for f in FOUNDS]
     assert "structuredContent" not in working
-    assert set(ended["structuredContent"]) == {"run", "status", "show"}
-    assert "```\nthe head\n```" in ended["structuredContent"]["show"]
-    assert set(asks["structuredContent"]) == {"run", "status", "question",
-                                              "ask"}
-    assert asks["structuredContent"]["ask"]["picker"]["question"] == \
-        "which colour?"
+    assert server.unfolded(working) is None
+    ended, asks = server.unfolded(ended), server.unfolded(asks)
+    assert set(ended) == {"run", "status", "show"}
+    assert "the head" not in ended["show"]
+    assert set(asks) == {"run", "status", "question", "ask"}
+    assert asks["ask"]["picker"]["question"] == "which colour?"
     plain = server.parked(FOUNDS[2], params("some-client"), False)
     assert plain["resultType"] == "input_required"
 

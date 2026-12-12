@@ -136,13 +136,15 @@ ITEMS = (
     " type `agentweft answer`, `--answer` or `agentweft mcp` in a shell: the"
     " guard refuses any shell line holding those words, in any folder.",
     "8. At the end (`completed`, `failed`, `cancelled`): print `show` as it"
-    " is, every line, changing nothing: it already holds the end's own"
-    " words, the head in its block and the handoff's path. Nothing comes"
+    " is, every line, changing nothing: the outcome line, what waits on the"
+    " operator, what they must know, and the handoff's path. Nothing comes"
     " before it: no lead-in or summary line of your own. Add nothing of your"
     " own: no summary, no reading of how it went, no verdict, no list of"
-    " what to do next other than item 11's one line. Print the head once:"
-    " `show` is the operator's copy, so never print it again, whole or in"
-    " part. The run's work is the run's: never call it yours (\"my fix\","
+    " what to do next other than item 11's one line. The head and the"
+    " handoff are for agents: never print either, whole or in part, unless"
+    " the operator asks for details; then Read the handoff file at the path"
+    " `show` names and answer from it. The run's work is the run's: never"
+    " call it yours (\"my fix\","
     " \"my change\"). For detail while a run works, `agentweft events <run>"
     " --since <n>` prints its events.",
     "9. While a run works or waits in a folder, the guard refuses every edit"
@@ -157,8 +159,8 @@ ITEMS = (
     " returned. When the guard refuses an edit, say so in one line, and"
     " never offer to cancel the run so that you can make the edit yourself.",
     "11. After a run ends, never offer to change the code yourself, even when"
-    " the folder is free. If the head leaves work undone (left undone, tests"
-    " left red, a nice-to-do), offer the flow that fits it, sized as in steps"
+    " the folder is free. If `show` names work left undone (left undone,"
+    " tests left red), offer the flow that fits it, sized as in steps"
     " 3-4, in one line with nothing after it, and start nothing until the"
     " operator agrees.",
     "Uncommitted changes already in the folder are the start notice's to"

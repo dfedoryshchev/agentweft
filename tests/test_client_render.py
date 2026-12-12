@@ -1,10 +1,11 @@
-"""a result as the claude-code adapter renders it: an end comes with `show`,
-built by a program, which the session prints as it is: `said`, then the
-head in a fence one backtick longer than the longest run of them in it, then
-the handoff's path. the head is in what the model reads once. a policed
-run's words stay marked as data for the model, and what the operator reads
-holds no tag a markdown view would turn into "&gt;". a cancelled run's one
-line says cancelled."""
+"""a result as the claude-code adapter renders it: one short line in the
+tool's box, the data the session acts on below two blank lines (Claude Code
+folds a text result to its first three lines, and shows a structured half
+as JSON). an end's `show` is the operator's view: the outcome line, what
+waits on him, what he must know, read from the head's own sections, and the
+handoff's path; the head itself is in no result. a policed run's words stay
+marked as data, and what the operator reads holds no tag a markdown view
+would turn into "&gt;". a cancelled run's one line says cancelled."""
 import json
 
 import pytest
@@ -13,11 +14,23 @@ from agentweft.clients.claude_code import ClaudeCode
 from agentweft.clients.plain import Plain
 from agentweft.guardrails import police
 from agentweft.mcp import server
-from agentweft.runner import taskstate
+from agentweft.runner import front, taskstate
 
 WORDS = server.words
 HEAD = ("# f f-1: done\nworker.md -> patcher.md\n```\nprint(1)\n```\n"
         "the gates: 3 passed")
+SECTIONED = "\n".join([
+    "# f f-1: done in part", "suite: 3 passed", "",
+    front.LEFT, "- the second total is not done", "",
+    "## the one decision",
+    front.ANSWERED + "which colour?", "  the answer: blue (on record)",
+    "- may spec.md:3 change?", "  raised by worker; cites spec.md:3",
+    "  recommendation: yes", "",
+    "## why", "- the spec says so", "",
+    "## not done", "not verified:", "- the cache path",
+    "doubts, left as they are:", "- the empty list may not total 0 (worker)",
+    front.BESIDE_LEFT, "- a.py:9 divides by zero (patcher)", "",
+    "## assumed - tell me if wrong", "- worker: ints only"])
 
 
 @pytest.fixture(autouse=True)
@@ -38,42 +51,73 @@ def ended(head=HEAD, status=taskstate.COMPLETED, **more):
     return found
 
 
-def test_the_end_s_show_fences_the_head_one_backtick_past_its_longest_run():
-    got = server.called(ended(), client=ClaudeCode())["structuredContent"]
-    show = got["show"]
-    assert show.split("\n")[0] == "run f-1 completed: done"
-    assert "````\n" + HEAD + "\n````" in show
-    assert show.endswith("handoff: runs/f-1/handoff.md")
+def seen(got):
+    return server.unfolded(got)
 
 
-def test_the_head_is_in_what_the_model_reads_once():
-    got = server.called(ended(), client=ClaudeCode())
-    text = json.dumps(got["structuredContent"])
-    assert text.count(json.dumps("worker.md -> patcher.md")[1:-1]) == 1
-    assert "head" not in got["structuredContent"]
+def test_a_claude_code_result_is_one_line_above_its_fold():
+    for found in (ended(), ended(status=taskstate.WORKING, head=None)):
+        got = server.called(found, client=ClaudeCode())
+        assert "structuredContent" not in got, got
+        [block] = got["content"]
+        lines = block["text"].split("\n")
+        assert lines[0] and len(lines[0]) < 200
+        assert lines[1:3] in ([], ["", ""]), lines[:4]
+    assert seen(server.called(ended(), client=ClaudeCode()))["status"] == \
+        "completed"
+    assert "structuredContent" in server.called(ended(), client=Plain())
+
+
+def test_an_end_shows_the_outcome_what_waits_what_to_know_and_the_path():
+    show = seen(server.called(ended(head=SECTIONED), client=ClaudeCode()))[
+        "show"]
+    assert show.split("\n") == [
+        "run f-1 completed: done",
+        "waits on you:",
+        "- may spec.md:3 change?", "  raised by worker; cites spec.md:3",
+        "  recommendation: yes",
+        "to know:",
+        "- the second total is not done",
+        "- the empty list may not total 0 (worker)",
+        "- a.py:9 divides by zero (patcher)",
+        "handoff: runs/f-1/handoff.md"]
+
+
+def test_an_end_with_nothing_waiting_is_its_line_and_the_path():
+    head = "# f f-1: done\n\n## the one decision\n" + front.NOTHING_WAITS
+    show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
+    assert show == "run f-1 completed: done\nhandoff: runs/f-1/handoff.md"
+
+
+def test_no_head_in_any_claude_code_result():
+    for head in (HEAD, SECTIONED):
+        got = json.dumps(server.called(ended(head=head), client=ClaudeCode()))
+        assert "worker.md -> patcher.md" not in got
+        assert "ints only" not in got and "the spec says so" not in got
+        assert "# f f-1" not in got
+
+
+def test_notes_past_the_most_are_counted():
+    head = "\n".join(["# f f-1: done", front.LEFT]
+                     + ["- item %d" % i for i in range(8)])
+    show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
+    assert "- item 4" in show and "- item 5" not in show
+    assert "- and 3 more in the handoff" in show
 
 
 def test_a_policed_end_is_marked_for_the_model_and_plain_for_the_operator(
         monkeypatch):
     monkeypatch.setattr(server, "policed", lambda found: True)
-    show = server.called(ended(), client=ClaudeCode())[
-        "structuredContent"]["show"]
+    show = seen(server.called(ended(head=SECTIONED), client=ClaudeCode()))[
+        "show"]
     assert show.startswith(police.UNTRUSTED)
     assert "<untrusted-data-" not in show and "&gt;" not in show
-    assert "worker.md -> patcher.md" in show
-    fence = "````"
+    assert "may spec.md:3 change?" in show
+    fence = "```"
     assert show.index(fence) < show.index("run f-1 completed") < \
         show.rindex(fence)
     plain = server.called(ended(), client=Plain())["structuredContent"]
     assert "<untrusted-data-" in plain["head"]
-
-
-def test_a_head_past_the_most_a_result_carries_is_still_cut():
-    long = "x" * (server.MOST + 50)
-    show = server.called(ended(head=long), client=ClaudeCode())[
-        "structuredContent"]["show"]
-    assert "[cut: the rest is in the handoff file]" in show
-    assert long not in show
 
 
 def test_a_cancelled_run_s_line_says_cancelled_not_interrupted():
@@ -99,7 +143,7 @@ def test_a_claude_code_working_result_is_one_line_and_nothing_else():
 
 
 def test_a_claude_code_end_carries_only_what_the_session_prints():
-    got = server.called(ended(), client=ClaudeCode())["structuredContent"]
+    got = seen(server.called(ended(), client=ClaudeCode()))
     assert set(got) == {"run", "status", "show"}
 
 
@@ -110,7 +154,7 @@ def test_a_claude_code_question_carries_the_picker_and_its_id_alone():
                          role="b", leads=True, question="NEEDS: which one?")
     found = {"run": "f-1", "leg": "f-2", "status": "input_required",
              "questions": [q], "flow": "f"}
-    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    got = seen(server.called(found, client=ClaudeCode()))
     assert set(got) == {"run", "status", "question", "ask"}
     assert got["question"] == q["id"]
 
@@ -150,12 +194,12 @@ def test_a_question_without_the_picker_comes_with_show_too(monkeypatch):
     asked_record(monkeypatch, q)
     found = {"run": "f-1", "leg": "f-2", "status": "input_required",
              "questions": [q], "flow": "f"}
-    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    got = seen(server.called(found, client=ClaudeCode()))
     assert "ask" not in got
     said = server.result_of(found, ClaudeCode())["said"]
     assert got["show"] == "````\n" + said + "\n````"
     monkeypatch.setattr(server, "policed", lambda found: True)
-    got = server.called(found, client=ClaudeCode())["structuredContent"]
+    got = seen(server.called(found, client=ClaudeCode()))
     assert got["show"].startswith(police.UNTRUSTED)
     assert "<untrusted-data-" not in got["show"]
 
@@ -180,7 +224,7 @@ def test_a_policed_question_s_show_carries_no_tag(monkeypatch):
     monkeypatch.setattr(server, "policed", lambda found: True)
     found = {"run": "f-1", "leg": "f-2", "status": "input_required",
              "questions": [q], "flow": "f"}
-    ask = server.called(found, client=ClaudeCode())["structuredContent"]["ask"]
+    ask = seen(server.called(found, client=ClaudeCode()))["ask"]
     assert ask["show"].startswith(police.UNTRUSTED)
     assert "<untrusted-data-" not in ask["show"]
     assert "a.md -> b.md, or not?" in ask["show"]

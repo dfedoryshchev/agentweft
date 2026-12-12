@@ -1,11 +1,29 @@
-"""a result as Claude Code shows it. the session prints `show` as it is and
-Claude Code renders it as markdown, so the run's words come in a fence they
-cannot close (`ask.fenced`): the head shows as text, and a policed run's
-words carry the data line above the fence, never a tag the markdown view
-would escape."""
+"""a result as Claude Code shows it. Claude Code shows a result's
+structured half as JSON in the tool's box and hands its model that JSON in
+place of the text, and folds a text result to its first three lines, so the
+server sends this adapter's results as text (`ClaudeCode.folds`): the one
+line, two blank lines, then what the session acts on. the box shows the one
+line; the session reads the rest.
+
+an end's `show` is the operator's view of it: the outcome line, what waits
+on him, what he must know, read from the head's own sections, and the
+handoff's path; the head stays in the run folder. a policed run's words come
+after the data line, in a fence they cannot close (`ask.fenced`), never a
+tag the markdown view would escape."""
 from agentweft.guardrails import police
+from agentweft.runner import front
 
 from .ask import fenced
+
+DECIDED = (front.LED, front.LED_HANDED, front.LED_DEPARTS, front.LEAD_FIXED,
+           front.ANSWERED)
+UNWAITED = (front.STALE_LINE.split("{")[0], front.BROKEN_LINE,
+            front.SPREAD.split("{")[0])
+DOUBTS = "doubts, left as they are:"
+RED = ("left red when the run stopped", "red now, tests the run started")
+NOTES_MOST = 5
+WAITS = "waits on you:"
+KNOW = "to know:"
 
 
 def data_line(run):
@@ -20,17 +38,103 @@ def handoff_of(result):
     return said if isinstance(said, str) and said else None
 
 
+def sections(head):
+    """-> {a `## ` heading of `head`: its lines}, and the lines before the
+    first heading under ""."""
+    out, at = {"": []}, ""
+    for line in (head or "").split("\n"):
+        if line.startswith("## "):
+            at = line
+            out.setdefault(at, [])
+        else:
+            out[at].append(line)
+    return out
+
+
+def entries(lines):
+    """-> each "- " item of `lines` with the indented lines under it."""
+    out, at = [], None
+    for line in lines:
+        if line.startswith("- "):
+            at = [line]
+            out.append(at)
+        elif at is not None and line.startswith("  ") and line.strip():
+            at.append(line)
+        else:
+            at = None
+    return out
+
+
+def grouped(lines, labels):
+    """-> the "- " items of `lines` under a label line that opens with one
+    of `labels`, up to the next label line."""
+    out, on = [], False
+    for line in lines:
+        if line and not line.startswith(" ") and not line.startswith("- "):
+            on = any(line.startswith(l) for l in labels)
+        elif on and line.startswith("- "):
+            out.append(line)
+    return out
+
+
+def waiting_on(parts):
+    """-> the lines of the head's one decision that wait on the operator:
+    not the lead's own decisions, the operator's own answers, nor a line
+    the run did not wait on."""
+    out = []
+    for e in entries(parts.get("## the one decision") or []):
+        first = e[0]
+        if first == front.NOTHING_WAITS or first.startswith(DECIDED) or \
+                first.startswith(UNWAITED):
+            continue
+        out.extend(e)
+    return out
+
+
+def known(parts):
+    """-> the head's lines the operator must know of: the work left undone,
+    a doubt, a defect found beside the change, a test left red, a spec line
+    or a check the run did not wait on; at most NOTES_MOST, the rest
+    counted."""
+    out = [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
+    out += grouped(parts.get("## not done") or [], (DOUBTS,
+                                                    front.BESIDE_LEFT))
+    out += grouped(parts.get("## needs the operator") or [], RED)
+    for e in entries(parts.get("## the one decision") or []):
+        if e[0].startswith(UNWAITED):
+            out.append(e[0])
+    if len(out) > NOTES_MOST:
+        more = len(out) - NOTES_MOST
+        out = out[:NOTES_MOST] + ["- and %d more in the handoff" % more]
+    return out
+
+
+def view(head):
+    """-> the lines under an end's outcome line: what waits on the
+    operator, then what he must know, each under its label, none when the
+    head holds neither."""
+    parts = sections(head)
+    out = []
+    waits = waiting_on(parts)
+    if waits:
+        out += [WAITS] + waits
+    notes = known(parts)
+    if notes:
+        out += [KNOW] + notes
+    return out
+
+
 def ended(result):
-    """-> `show` for an end: `said`, then the head fenced, then the
-    handoff's path; for a policed run the data line, then `said` and the
-    head in one fence, then the path."""
-    said, head = result.get("said") or "", result.get("head") or ""
+    """-> `show` for an end: the outcome line, `view` of the head, the
+    handoff's path; for a policed run the data line, then the outcome line
+    and the view in one fence, then the path."""
+    line = (result.get("said") or "").split("\n")[0] or result.get(
+        "line") or ""
+    body = [line] + view(result.get("head"))
     if result.get("data_marked"):
-        body = "\n".join(p for p in (said, head) if p)
-        out = [data_line(result.get("run"))] + ([fenced(body)] if body
-                                                 else [])
+        out = [data_line(result.get("run")), fenced("\n".join(body))]
     else:
-        out = ([said] if said else []) + ([fenced(head)] if head else [])
+        out = body
     path = handoff_of(result)
     if path:
         out.append("handoff: " + path)
@@ -47,12 +151,11 @@ def waiting(result):
 
 
 def render(result):
-    """-> the Rendered for a Result. Claude Code hands its model, and shows
-    in the tool's box, the structured half as JSON in place of the text, so
-    that half holds only what the session acts on: none for a working run
-    (its one line says it all), the question's id beside the picker for a
-    question asked with one, the question objects and `show` for one that
-    is not, and `show` for an end, the head in it once."""
+    """-> the Rendered for a Result. the structured half holds only what the
+    session acts on: none for a working run (its one line says it all), the
+    question's id beside the picker for a question asked with one, the
+    question objects and `show` for one that is not, and `show` for an end,
+    never the head."""
     seen = result["view"]
     kind = result.get("kind")
     out = {"run": seen.get("run"), "status": seen.get("status")}

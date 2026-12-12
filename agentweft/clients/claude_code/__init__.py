@@ -23,6 +23,9 @@ class ClaudeCode(Client):
     # Claude Code serves a task's input_required as its form dialog, never
     # the session's picker
     task_input = False
+    # Claude Code shows structuredContent as JSON in the tool's box and folds
+    # a text result to its first three lines
+    folds = True
 
     @classmethod
     def capabilities(cls):

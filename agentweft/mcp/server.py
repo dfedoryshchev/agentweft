@@ -70,6 +70,10 @@ WAIT_TOOL_S = 90
 # what one result may carry: the head and the paths, never a handoff
 MOST = 20000
 ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
+# what stands between the one line and the data below it in a folded result
+# (`Client.folds`): Claude Code's box shows a text result's first three
+# lines, so two blank ones leave the line alone above its fold
+FOLD = "\n\n\n"
 
 
 class Refused(Exception):
@@ -447,11 +451,26 @@ def called(found, error=False, client=None, ask=None):
             if not block["show"].startswith(police.UNTRUSTED):
                 block["show"] = police.untrusted(block["show"], source)
         structured = dict(structured or {}, ask=block)
-    out = {"content": [{"type": "text", "text": shown_["text"]}]}
+    text = shown_["text"]
+    if structured is not None and getattr(client, "folds", False):
+        text = text + FOLD + json.dumps(structured)
+        structured = None
+    out = {"content": [{"type": "text", "text": text}]}
     if structured is not None:
         out["structuredContent"] = structured
     out["isError"] = bool(error)
     return out
+
+
+def unfolded(result):
+    """-> the data a tool's result carries: its structured half, else what a
+    folded result (`FOLD`) carries below its line; None for neither."""
+    if "structuredContent" in result:
+        return result["structuredContent"]
+    text = ((result.get("content") or [{}])[0] or {}).get("text") or ""
+    if FOLD not in text:
+        return None
+    return json.loads(text.split(FOLD, 1)[1])
 
 
 def asking_of(found, q):

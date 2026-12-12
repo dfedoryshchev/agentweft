@@ -37,6 +37,10 @@ class Client(object):
     # ends the task at the question, its result carrying what `ask` gives,
     # and the answer carries the run on as a new task, one per leg
     task_input = True
+    # whether the structured half travels as text below the one line
+    # (`server.FOLD`), for a client that shows a structured half as JSON in
+    # place of the line
+    folds = False
     # the words a guard's refusal names for reading files meanwhile
     reads = "a tool that only reads"
     # where, besides the terminal, the client shows a waiting question again,

@@ -97,14 +97,14 @@ state, `said`, the open questions, the head once the run has ended, the
 handoff's path, `progress` and the rest named above, what a session's model
 reads. Claude Code hands its model, and shows in the tool's box, the
 structured half as JSON in place of the text wherever a result carries one,
-so for `claude-code` that half holds only what the session acts on: none
-while the run works, so the box shows the one line; the run, its state and
-the question's id beside `ask` while it waits on a question asked with the
-picker (the question objects and `show`, the run's words for it fenced, for
-one asked without it); the run,
-its state and `show` once it ended. a question and an end still fill the box
-with what the session then prints, since the box shows what the model
-reads. `content` is one
+and folds a text result in the box to its first three lines ("+N lines").
+so a `claude-code` result has no structured half: its one text block is the
+one line, two blank lines (the box then shows the line alone), and the JSON
+of only what the session acts on: nothing while the run works; the run, its
+state and the question's id beside `ask` while it waits on a question asked
+with the picker (the question objects and `show`, the run's words for it
+fenced, for one asked without it); the run, its state and `show` once it
+ended, never the head. `content` is one
 text block for the operator, one line of where the run is: `progress` while
 it works, `run <id> waits on the operator: <the question's first line>`
 while it waits, or the end's state and outcome (`run <id> completed:
@@ -449,9 +449,16 @@ tag stands in what the operator reads, where a markdown view would turn the
 run's own `->` into `-&gt;`.
 
 an end comes to `claude-code` with `show` in place of the head and `said`:
-`said`, then the head in a fence built the same way, then `handoff: <path>`
-(for a policed run the data line, then `said` and the head in one fence),
-so the head shows as text, once, and the session prints `show` as it is.
+the operator's view of the end, built by a program from the head's own
+sections, never worded by a model: the outcome line; under `waits on you:`
+what in the head's one decision waits on the operator (not the lead's own
+decisions, nor the operator's answers); under `to know:` the work left
+undone, the doubts, a defect found beside the change, a test left red, a
+spec line or a check the run did not wait on, five at most and the rest
+counted; then `handoff: <path>`. a policed run's data line comes first, the
+outcome line and the rest in one fence built the same way. the head and the
+handoff stay in the run's folder, for agents; the session reads the handoff
+when the operator asks for details.
 the plain adapter keeps the head and `said` as fields, marked as data for a
 policed run.
 the answer comes back through `run_answer`'s `picked` and `words` and is

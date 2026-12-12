@@ -146,6 +146,14 @@ def home(tmp_path, monkeypatch):
         c.close()
 
 
+def data(got):
+    """-> what a result carries for the session: a claude-code result
+    carries it as text below its one line."""
+    from agentweft.mcp import server
+
+    return server.unfolded(got)
+
+
 def events_of(home, run):
     from agentweft.runner import door
 
@@ -494,7 +502,7 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     got = c.call("run_start", flow="f", task="paint it",
                  place=str(tmp_path / "place"))
     assert got.get("resultType") != "input_required", got
-    view = got["structuredContent"]
+    view = data(got)
     assert view["status"] == "input_required"
     assert view["ask"]["picker"]["question"] == "which colour?"
     said.write_text("done b" + NL, encoding="utf-8")
@@ -502,7 +510,7 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
                   picked="green")
     assert not sent["isError"], sent
     done = c.call("run_wait", run=view["run"])
-    assert done["structuredContent"]["status"] == "completed", done
+    assert data(done)["status"] == "completed", done
     assert decisions.read(tmp_path / "place")[-1].decided == \
         "ruling for b.md: green"
     [answered] = [e for e in events_of(tmp_path, view["run"])
@@ -521,22 +529,21 @@ def test_claude_code_s_task_ends_at_the_question_and_the_answer_opens_another(
     assert run in got["statusMessage"]
     asked = c.poll(run, ("completed", "failed", "input_required"))
     assert asked["status"] == "completed", asked
-    view = asked["result"]
-    assert view["structuredContent"]["ask"]["picker"]["question"] == \
-        "which colour?"
+    view = data(asked["result"])
+    assert view["ask"]["picker"]["question"] == "which colour?"
     said.write_text("done b" + NL, encoding="utf-8")
-    sent = c.call("run_answer", run=run, question=view["structuredContent"][
-        "question"], picked="green")
+    sent = c.call("run_answer", run=run, question=view["question"],
+                  picked="green")
     assert sent["resultType"] == "task", sent
     leg = sent["taskId"]
     assert leg != run and run in sent["statusMessage"]
     assert c.ok("tasks/get", {"taskId": run})["status"] == "completed"
     done = c.poll(leg, ("completed", "failed", "cancelled"))
     assert done["status"] == "completed", done
-    assert done["result"]["structuredContent"]["status"] == "completed"
+    assert data(done["result"])["status"] == "completed"
     again = c.call("run_wait", run=run)
     assert again.get("resultType") != "task"
-    assert again["structuredContent"]["status"] == "completed"
+    assert data(again)["status"] == "completed"
     [answered] = [e for e in events_of(tmp_path, run)
                   if e["type"] == "question.answered"]
     assert answered["data"]["by"] == "relayed:claude-code"
@@ -555,7 +562,7 @@ def test_claude_code_s_wait_on_a_working_run_is_a_task_a_later_session_takes(
     if got.get("resultType") == "task":
         assert got["taskId"] == run
         got = later.poll(run, ("completed",))["result"]
-    assert got["structuredContent"]["status"] == "input_required", got
+    assert data(got)["status"] == "input_required", got
 
 
 def test_a_call_that_waits_never_holds_the_others_and_ends_when_cancelled(
