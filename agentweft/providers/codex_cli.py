@@ -133,10 +133,9 @@ class CodexCli(Provider):
     auth_kinds = ("login", "key", "none")
     first_party = (LOGIN_HOST, KEY_HOST)
     schemes = ("bearer",)
-    model_routes = (("openai", "OpenAI, through a ChatGPT sign-in or an API"
-                               " key"),
+    model_routes = (("openai", "OpenAI"),
                     ("local", "a local Ollama server, through Codex's own"
-                              " local route"))
+                              " local route", "http://localhost:11434/v1"))
     # no floor is held: a codex that lacks a flag a step carries refuses the
     # call itself, before any model is asked
     floor = None

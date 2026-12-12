@@ -197,6 +197,31 @@ def prices_named():
         return ""
 
 
+UNPRICED = (", unpriced: the price table in force ({table}) lists none of"
+            " its models")
+
+
+def priced(p):
+    """-> whether the price table in force prices `p`'s calls: one of the
+    models its connector maps is in the table; for a connector that maps
+    none, whether its endpoint kind is the one the shipped table copies
+    (`tiers.PRICED`). a provider on no endpoint is held priced, as the
+    table is the one its lines cite."""
+    from agentweft import tiers
+    from agentweft.guardrails import prices
+
+    models = [r.get("model") for r in (getattr(p, "models", None) or {})
+              .values() if isinstance(r, dict)]
+    if models:
+        try:
+            table = prices.load()
+        except (OSError, ValueError):
+            return True
+        return any(table.rates(m) for m in models)
+    kind = (getattr(p, "endpoint", None) or {}).get("kind")
+    return kind is None or kind in tiers.PRICED
+
+
 def tier_lines(p, named):
     """-> one Line per tier `p`'s connector maps, the price table's name
     left out (`provider_lines` says it once)."""
@@ -318,9 +343,12 @@ def provider_lines(names):
             cited = named and " (" + named + ")" in detail
             if named:
                 detail = detail.replace(" (" + named + ")", "")
-            if (rows or cited) and named and not source:
-                source.append(named)
-                detail = detail + ", prices from " + named
+            if (rows or cited) and named:
+                if not priced(p):
+                    detail = detail + UNPRICED.format(table=named)
+                elif not source:
+                    source.append(named)
+                    detail = detail + ", prices from " + named
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
                     if p.connector else p.name + (" " + tier if tier else ""))
             out.append(Line(OK if ok else FAIL, what, detail))

@@ -346,3 +346,50 @@ def test_init_ends_by_checking_the_setup(bare, monkeypatch, capsys):
     agentweft(monkeypatch, "doctor", "--brief")
     counted = capsys.readouterr().out.splitlines()[-1]
     assert counted.startswith("doctor: ") and counted in out
+
+
+class Served(object):
+    """a connector's provider as `provider_lines` reads it."""
+
+    def __init__(self, connector, endpoint, models):
+        self.name, self.connector, self.auth = "p", connector, "key"
+        self.key_file, self.opts = None, {"connector": connector}
+        self.endpoint, self.models = {"kind": endpoint}, models
+
+    def check(self):
+        return True, "ready"
+
+
+def lines_for(monkeypatch, served):
+    monkeypatch.setattr(doctor, "routes_of",
+                        lambda name: [(served, "light")])
+    monkeypatch.setattr(doctor, "tier_texts", lambda p: [])
+    monkeypatch.setattr(doctor, "tier_lines", lambda p, named: [
+        doctor.Line(doctor.WARN, p.connector + " tier light", "said")])
+    return doctor.provider_lines(["f"])
+
+
+@pytest.mark.parametrize("endpoint, models", [
+    ("openai", {"light": {"model": "gpt-6-luna"}}),
+    ("openai", None),
+    ("bedrock", {"standard": {"model": "m"}})])
+def test_a_provider_the_price_table_does_not_price_is_said_unpriced(
+        monkeypatch, endpoint, models):
+    from agentweft.guardrails import prices
+
+    named = prices.load().named
+    line = lines_for(monkeypatch, Served("x", endpoint, models))[0]
+    assert "prices from" not in line.detail
+    assert named not in line.detail.replace(
+        doctor.UNPRICED.format(table=named), "")
+    assert line.detail.endswith(doctor.UNPRICED.format(table=named))
+
+
+def test_a_provider_the_price_table_prices_names_it(monkeypatch):
+    from agentweft import tiers
+    from agentweft.guardrails import prices
+
+    shipped = tiers.load()["connectors"]["claude-sub"]["models"]
+    line = lines_for(monkeypatch, Served("claude-sub", "anthropic",
+                                         shipped))[0]
+    assert line.detail.endswith(", prices from " + prices.load().named)

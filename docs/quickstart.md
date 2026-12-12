@@ -40,7 +40,8 @@ a runner then asks which runner (Claude Code, the default, or Codex; said,
 not asked, when one is installed), and where its model comes from, offering
 only the routes that runner takes: for Claude Code, Anthropic (the default),
 a gateway (its URL asked next) or Bedrock (its region and AWS profile); for
-Codex, OpenAI (the default) or a local server (its URL asked next). an API
+Codex, OpenAI (the default) or a local Ollama server (its URL asked next,
+`http://localhost:11434/v1` offered). an API
 asks which provider: the ones the installed API adapters speak to
 (Anthropic, OpenAI, OpenRouter, Azure OpenAI, Ollama, vLLM), or a URL, which
 asks its address and then the format it speaks (the Anthropic Messages API
@@ -170,7 +171,9 @@ print the flows and what one promises. every command reads `--flows`, and
 checks the setup without spending anything (init ends by running it): the
 flows it finds on its own, whether each configured provider is usable, the
 model a step asks for and whether the price table lists it (one line per tier
-a connector maps, the price table named once), whether a gateway's or local
+a connector maps, the price table named once where it prices the
+connector's models, and a connector it prices none of said unpriced),
+whether a gateway's or local
 server's host and port take a TCP connect (nothing is sent on it: no model
 call, no credential), the Claude Code
 a session drives runs from, and which `python` the coding flows' gates start

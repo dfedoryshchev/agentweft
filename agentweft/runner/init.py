@@ -311,7 +311,8 @@ def default_setup():
     kind = block["endpoint"]["kind"]
     return Setup(block["adapter"], dict(block["endpoint"]),
                  dict(block["auth"]), plain=plain_of(block["adapter"], cls),
-                 where=dict(routes_of(block["adapter"], cls)).get(kind, kind))
+                 where=dict(r[:2] for r in routes_of(block["adapter"], cls))
+                 .get(kind, kind))
 
 
 def connector(yes, there=None):
@@ -360,12 +361,15 @@ def wires_of(apis):
 
 
 def routes_of(name, cls):
-    """-> [(endpoint kind, display)] a runner's model may come from: what
-    its `model_routes` declares among the kinds it reaches, else each kind
-    as named."""
+    """-> [(endpoint kind, display, default URL)] a runner's model may come
+    from: what its `model_routes` declares among the kinds it reaches (a
+    route's URL, its optional third field, "" when it gives none), else
+    each kind as named."""
     reach = endpoints_of(name, cls)
-    return [(k, d) for k, d in (getattr(cls, "model_routes", ()) or ())
-            if k in reach] or [(k, k) for k in reach]
+    said = [tuple(r[:3]) + ("",) * (3 - len(r[:3]))
+            for r in (getattr(cls, "model_routes", ()) or ())]
+    return [r for r in said if r[0] in reach] \
+        or [(k, k, "") for k in reach]
 
 
 def setup():
@@ -406,9 +410,9 @@ def on_runner(runners):
     plain = plain_of(name, cls)
     routes = routes_of(name, cls)
     said = ask("where " + plain + "'s model comes from",
-               [(d, NOTES.get(k, "")) for k, d in routes])
-    kind, where = next((k, d) for k, d in routes if d == said)
-    endpoint, auth = reached(kind)
+               [(d, NOTES.get(k, "")) for k, d, _ in routes])
+    kind, where, url = next(r for r in routes if r[1] == said)
+    endpoint, auth = reached(kind, url)
     own = kind not in OPEN and kind != CLOUD
     return signed(Setup(name, endpoint, auth, called=kind, plain=plain,
                         where=where), cls, own, own)
@@ -454,15 +458,17 @@ def on_api(provided, wires):
                   cls, False, False)
 
 
-def reached(kind):
+def reached(kind, url=""):
     """-> (the endpoint, the auth keys it brings) of endpoint kind `kind`,
-    asking what it needs: a URL, or a region and a profile."""
+    asking what it needs: a URL (`url` offered when given), or a region and
+    a profile."""
     endpoint, auth = {"kind": kind}, {}
     if kind == "gateway":
-        endpoint["base_url"] = text("the gateway's URL", check=url_refused,
+        endpoint["base_url"] = text("the gateway's URL", url,
+                                    check=url_refused,
                                     needed="a URL the calls go to")
     elif kind == "local":
-        endpoint["base_url"] = text("the server's URL", LOCAL_URL,
+        endpoint["base_url"] = text("the server's URL", url or LOCAL_URL,
                                     check=url_refused)
     elif kind == CLOUD:
         endpoint["region"] = text("the Bedrock region", REGION)

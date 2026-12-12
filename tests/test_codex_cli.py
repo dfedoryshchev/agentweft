@@ -309,7 +309,8 @@ def test_the_init_contract_is_declared():
     assert cls.auth_kinds == ("login", "key", "none")
     assert cls.first_party == ("chatgpt.com", "api.openai.com")
     assert [r[0] for r in cls.model_routes] == ["openai", "local"]
-    assert all(len(r) == 2 for r in cls.model_routes)
+    assert all(len(r) in (2, 3) for r in cls.model_routes)
+    assert cls.model_routes[1][2] == "http://localhost:11434/v1"
 
 
 def test_the_conformance_check_passes_at_level_text():

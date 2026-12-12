@@ -296,6 +296,7 @@ def test_azure_has_no_default_url_so_its_url_is_asked(place, monkeypatch,
     assert block["adapter"] == "openai-chat"
     assert block["endpoint"] == {"kind": "gateway", "base_url": url}
     assert block["auth"]["kind"] == "key"
+    assert block["auth"]["scheme"] == "api-key"
     assert block["models"] == {"standard": {"model": "m"}}
     assert connectors.check_file(data) == []
 
@@ -322,12 +323,13 @@ def test_codex_is_a_runner_signing_in_with_its_own_login_or_a_key(
         place, monkeypatch, capsys, quiet):
     asked = answering(monkeypatch, "", "2", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    got = dict(blocks(capsys.readouterr().out))
-    assert words(got["where Codex's model comes from"])[0].startswith(
-        "OpenAI")
+    out = capsys.readouterr().out
+    got = dict(blocks(out))
+    assert words(got["where Codex's model comes from"])[0] == "OpenAI"
     assert words(got["how it signs in"]) == ["login", "key"]
-    assert asked[2] == choose(2, words(got["where Codex's model comes"
-                                           " from"])[0])
+    assert asked[2] == choose(2, "OpenAI")
+    assert ("the connector: openai (Codex, OpenAI, login) (adapter:"
+            " codex-cli)") in out.splitlines()
     data = written()
     block = data["connectors"]["openai"]
     assert block["adapter"] == "codex-cli"
@@ -336,15 +338,19 @@ def test_codex_is_a_runner_signing_in_with_its_own_login_or_a_key(
     assert connectors.check_file(data) == []
 
 
-def test_codex_on_a_local_server_takes_no_credential(place, monkeypatch,
-                                                     capsys, quiet):
-    answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
+def test_codex_on_a_local_server_takes_no_credential_and_offers_its_url(
+        place, monkeypatch, capsys, quiet):
+    asked = answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "how it signs in: none, the one that fits" in \
         capsys.readouterr().out
+    assert asked[3] == ("type the server's URL, or Enter for"
+                        " http://localhost:11434/v1: ")
     data = written()
     block = data["connectors"]["local"]
     assert block["adapter"] == "codex-cli"
+    assert block["endpoint"] == {"kind": "local",
+                                 "base_url": "http://localhost:11434/v1"}
     assert block["auth"] == {"kind": "none"}
     assert connectors.check_file(data) == []
 

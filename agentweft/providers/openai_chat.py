@@ -102,6 +102,7 @@ class OpenAIChat(Provider):
     provider_endpoints = {"openai": "openai", "openrouter": "gateway",
                           "azure": "gateway", "ollama": "local",
                           "vllm": "local"}
+    provider_schemes = {"azure": API_KEY_HEADER}
     # the provider whose fourth field is True takes this map; the other
     # servers list their own models. no frontier rung: OpenAI lists none
     # above its flagship, so a frontier ask falls to strong, said

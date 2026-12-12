@@ -39,7 +39,7 @@ says nothing:
 | `provider_endpoints` | the endpoint kind each provider id is reached on (else the id itself when it is a kind the adapter reaches, else `gateway`) |
 | `provider_schemes` | how a key goes to a provider id that takes another than the adapter's default (`api-key`) |
 | `wire` | the format a URL can speak, offered when a URL is picked |
-| `model_routes` | for a runner, `(endpoint kind, display)` its model may come from |
+| `model_routes` | for a runner, `(endpoint kind, display)` its model may come from, with an optional third field, the route's default URL, offered at its URL question |
 | `tier_table` / `default_models` | its default map: the shipped tier table's entry, or the map itself |
 | `gateway_scheme` | how a key goes to a gateway (`bearer`) |
 
