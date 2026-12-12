@@ -183,8 +183,8 @@ a full path to a folder stops the server at its start.
 `size`, show the task, start it, wait, relay the operator's answer as given,
 hand back the head and the handoff's path; `docs/workflows.md`),
 `/agentweft:run <flow> <task>` starts one in the
-session's folder, and one `PreToolUse` hook on every tool, `agentweft mcp
-guard`. while a run works in a folder, and while it waits there on the
+session's folder, and one `PreToolUse` hook on every tool, `agentweft client
+claude-code guard`. while a run works in a folder, and while it waits there on the
 operator's answer (it carries on from the files as it left them), it
 refuses any tool of the session but the ones that only read, Claude Code's
 task controls (`TaskStop`, `TaskOutput`), its tools that touch the session
@@ -231,8 +231,8 @@ script, alias or function, and a program shadowing `agentweft` on the PATH;
 the list of passing lines is not open to these, the answer check is. it fails
 closed for a tool that may write: a guard that raises or passes its own
 20 s deadline refuses it, and a second entry on the built-in tools that
-write (`Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit`, `agentweft mcp
-ready || ...`) refuses them, saying why, when `agentweft` cannot start or
+write (`Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit`, `agentweft client
+claude-code ready || ...`) refuses them, saying why, when `agentweft` cannot start or
 import. a tool that only reads, and agentweft's own, are never refused for
 the guard's own failure, so a session with no `agentweft` on its PATH keeps
 them. left open: another server's tool while `agentweft` cannot start, and
@@ -248,7 +248,7 @@ session, never the run: with hooks off the run's gates hold as before. load
 it for one session with `claude --plugin-dir <that folder>`.
 
 two more hooks carry words and decide nothing; each exits 0 on anything it
-cannot read. `agentweft mcp starting`, a `PreToolUse` hook on `run_start`
+cannot read. `agentweft client claude-code starting`, a `PreToolUse` hook on `run_start`
 (the matcher `mcp__.*agentweft.*__run_start`, so the plugin's own server name
 and a server named `agentweft` both match), shows the operator the task the
 session's model wrote beside their own last three typed lines from the
@@ -273,7 +273,7 @@ could not be read; the client alone, and `why`, with no stamp). it is a
 raw source for what reads runs later, never the record: the transcript's
 text is never read into the run, and the pointer stays in the local
 `manifest.json` and `events.jsonl`, never on the head, `handoff.md` or
-`decisions.md`; a key in it is redacted as in every run record. `agentweft mcp hello`,
+`decisions.md`; a key in it is redacted as in every run record. `agentweft client claude-code hello`,
 on `SessionStart`, names the run that holds the session's folder by the id
 `run_start` returned: one working, or one waiting on a question, with the
 question's first line (a run stopped at its spend cap is named as waiting on
@@ -313,6 +313,37 @@ no answer from a session at all: `tasks/update` and `run_answer` are
 refused, the question's dialog says so, and the operator answers with
 `agentweft answer <run>`. managed settings are not read. `agentweft doctor`
 and the opening line say the same.
+
+the four hooks were spelled `agentweft mcp guard|ready|hello|starting` before
+the client adapters; those spellings still run the same hooks, so a hooks file
+written then keeps working.
+
+## client adapters
+
+what is particular to one client (its tool names and hook payloads for the
+guard, its notices' envelopes and transcript, its settings for the
+unattended-answer check, its doctor lines, how its form is worded and how long
+a call waits) lives in a client adapter, `agentweft/clients/`, apart from the
+model adapters of `docs/adapters.md`. core says what: ask the operator this,
+show this notice, guard this folder, render this result; the adapter says how.
+an adapter chooses presentation and never trust: it records no `by`, widens no
+flow or place, and the unattended-answer check asks every adapter core has,
+since a folder's own hook runs in whichever client the operator opens there.
+
+core's two are `claude-code` and `mcp`, the plain one, which is every MCP
+client no other adapter answers to and behaves as the server always has. an
+installed package adds one under the `agentweft.clients` entry points, name =
+`module:Class`, as `agentweft.adapters` does for a model adapter; the entry
+points are read only for a name core does not have, never on the guard's
+path. a request is shown through the adapter the operator's file names, else
+the one whose names hold the request's clientInfo name, else `mcp`:
+
+    mcp:
+      client: claude-code
+
+a name no adapter has stops the server at its start, naming the ones there
+are. a client's own hooks call its adapter as `agentweft client <name>
+guard|ready|hello|starting`.
 
 ## the resources
 

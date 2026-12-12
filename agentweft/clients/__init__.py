@@ -1,4 +1,4 @@
-"""client adapters: one per program a person drives runs from (`base.py`).
+"""client adapters: one per program the operator drives runs from (`base.py`).
 
 core's own are in CORE, declared under the `agentweft.clients` entry points
 the same way an installed package declares one: name = `module:Class`. the

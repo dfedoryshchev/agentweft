@@ -31,6 +31,9 @@ class Client(object):
     wait_s = None
     # the words a guard's refusal names for reading files meanwhile
     reads = "a tool that only reads"
+    # where, besides the terminal, the client shows a waiting question again,
+    # as the form's last line words it ("from <screen>, or "); "" for none
+    later = ""
 
     @classmethod
     def capabilities(cls):
@@ -42,6 +45,11 @@ class Client(object):
         ready, hello, starting), -> an exit code; None for a hook the
         client does not have."""
         return None
+
+    def asks(self, who, step, first):
+        """-> the first line of a question asked as a form: who asks, at
+        which step, and the question's own first line."""
+        return who + " at " + step + " asks: " + first
 
     def ask(self, asking, can_form):
         """-> the Ask for `asking`: the form where the request can show one,

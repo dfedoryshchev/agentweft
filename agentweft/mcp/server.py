@@ -61,10 +61,8 @@ CANCEL_WAIT = 2
 FLOWS = ("fix-with-test", "build-feature", "weekly-digest", "ops-check",
          "summarise-and-check")
 POLL_MS = 2000
-# Claude Code moves an MCP call still running at 120 s to a background task
-# (its own setting, 120 s by default), so a call that
-# waits comes back before that with the run's progress, and the session
-# calls run_wait again
+# how long a waiting call holds for a client adapter that names no bound of
+# its own (`Client.wait_s`) before it comes back with the run's progress
 WAIT_TOOL_S = 90
 # what one result may carry: the head and the paths, never a handoff
 MOST = 20000
@@ -154,8 +152,8 @@ def placed(place):
 
 def client_of(params):
     """-> the client's name as the record keeps it: `relayed:<it>` and
-    `agent:<it>`. self-reported and for the record only: it decides
-    nothing."""
+    `agent:<it>`. self-reported: it decides how a result is shown
+    (`client_adapter`), and nothing else."""
     said = ((params.get("_meta") or {}).get(META_CLIENT) or {})
     name = said.get("name") if isinstance(said, dict) else None
     return named(name) or "mcp-client"
@@ -165,6 +163,36 @@ def named(name):
     """-> a client's name as the record keeps it, "" for none: no `:` in
     it, so it can never read as another source."""
     return re.sub(r"[^A-Za-z0-9._-]+", "-", str(name or "")).strip("-")[:64]
+
+
+def operator_client():
+    """-> the client adapter class the operator's `mcp: client:` names, None
+    when it names none. raises ValueError for a name no adapter has."""
+    from agentweft import clients
+
+    name = operator_mcp().get("client")
+    return None if name is None else clients.found(name)
+
+
+def client_adapter(params):
+    """-> the client adapter a request's results are shown through: the
+    operator's `mcp: client:`, else the one whose names hold the request's
+    clientInfo name, else the plain one. the name is the client's own say,
+    which is safe only because an adapter chooses presentation, never
+    trust."""
+    from agentweft import clients
+
+    try:
+        cls = operator_client()
+    except ValueError as e:
+        raise Refused(INVALID, "mcp: client: " + str(e))
+    return (cls or clients.answering(client_of(params)))()
+
+
+def wait_of(params):
+    """-> how long a call of the request `params` waits on a run."""
+    said = client_adapter(params).wait_s
+    return WAIT_TOOL_S if said is None else said
 
 
 def caps_of(params):
@@ -182,8 +210,9 @@ def elicits(params, legacy):
     return not said or "form" in said
 
 
-def tools():
+def tools(params=None):
     flows = allowed()
+    wait = str(wait_of(params or {}))
     run = {"type": "string", "description": "the run's id, as run_start"
            " returned it"}
     return [
@@ -191,7 +220,7 @@ def tools():
          "description": "start an agentweft run of one allowed flow on a task,"
          " in a folder. returns the run's id at once as a task where the"
          " client takes tasks; else it waits until the run asks a question"
-         " or ends, at most " + str(WAIT_TOOL_S) + " seconds, and a run"
+         " or ends, at most " + wait + " seconds, and a run"
          " still working comes back with its id and progress: call run_wait."
          " give it nothing but these three.",
          "inputSchema": {
@@ -207,7 +236,7 @@ def tools():
                            " of the folder the run works in"}}}},
         {"name": "run_wait",
          "description": "wait until the run asks a question or ends, at most"
-         " " + str(WAIT_TOOL_S) + " seconds, then return its state, its open"
+         " " + wait + " seconds, then return its state, its open"
          " question and the handoff's path; a run still working comes back"
          " with its progress: call run_wait again. call nothing else while"
          " waiting.",
@@ -333,9 +362,31 @@ def shown(found):
     return text
 
 
-def called(found, error=False):
-    return {"content": [{"type": "text", "text": shown(found)}],
-            "structuredContent": view(found), "isError": bool(error)}
+def result_of(found):
+    """-> the Result core hands a client adapter to render (`clients/
+    schema.py`): what kind of result it is, the run's facts, the one line
+    for the operator and the full view."""
+    seen = view(found)
+    status = found.get("status")
+    return {"v": 1, "kind": "working" if status == taskstate.WORKING
+            else "asks" if status == taskstate.INPUT else "ended",
+            "run": found.get("run"), "status": status,
+            "said": seen.get("said"), "head": seen.get("head"),
+            "handoff": seen.get("handoff"), "progress": seen.get("progress"),
+            "asking": None, "line": shown(found), "view": seen}
+
+
+def called(found, error=False, client=None):
+    """-> a tool's result for the run `found`, rendered by `client` (a
+    client adapter; the plain one when None)."""
+    if client is None:
+        from agentweft import clients
+
+        client = clients.found(clients.PLAIN)()
+    shown_ = client.render(result_of(found))
+    return {"content": [{"type": "text", "text": shown_["text"]}],
+            "structuredContent": shown_["structured"],
+            "isError": bool(error)}
 
 
 def said(text, error=True):
@@ -398,7 +449,7 @@ NO_YOU_DECIDE = {
 NAMED = re.compile(r"[\w./\\-]+\.\w+:\d+")
 
 
-def asking(q, source=None):
+def asking(q, source=None, client=None):
     """-> the elicitation that asks `q` of a person: its first line who
     asks, at which step, and the question's own first line, since a client
     may show no more than that line; then the rest of its words as the run
@@ -409,7 +460,12 @@ def asking(q, source=None):
     the text alone when the one answer is words. it says that a decline leaves the run parked and
     how to answer later, and, in a flow with no lead, why there is no "you
     decide". `source` names a policed run: the words are then marked as
-    data."""
+    data. `client` (a client adapter, the plain one when None) words the
+    first line and where the client shows a waiting question later."""
+    if client is None:
+        from agentweft import clients
+
+        client = clients.found(clients.PLAIN)()
     form = question.form(q)
     choice = form["properties"]["option"]
     titled = [{"const": i, "title": t}
@@ -417,8 +473,8 @@ def asking(q, source=None):
     does = dict((o["id"], o["label"] + ": " + o["effect"])
                 for o in q.get("options") or [])
     first, _, rest = question.shown(q).partition("\n")
-    words = str(q.get("from")) + " at " + str(q.get("step")) + " asks: " \
-        + first + ("\n" + rest if rest else "")
+    words = client.asks(str(q.get("from")), str(q.get("step")), first) \
+        + ("\n" + rest if rest else "")
     if source:
         words = police.untrusted(words, source)
     if not words.endswith("\n"):
@@ -437,7 +493,7 @@ def asking(q, source=None):
             " decide\": only the operator's answer carries the run on"
     ids = choice["enum"]
     words = words + "\nDecline or Esc leaves the run parked; answer it later" \
-        " from /tasks, or with agentweft answer " + str(q.get("id")) \
+        " " + client.later + "with agentweft answer " + str(q.get("id")) \
         + " --option " + (ids[0] if len(ids) == 1 else "<one of: "
                           + ", ".join(ids) + ">") + " --text \"...\""
     if question.words_only(q):
@@ -604,7 +660,15 @@ def run_start(args, params, legacy):
         return dict(task_of({"run": run, "status": taskstate.WORKING,
                              "outcome": "leg 1 running", "leg": run}),
                     resultType="task")
-    return parked(waited(run), params, legacy)
+    return parked(held_for(run, params), params, legacy)
+
+
+def held_for(run, params):
+    """-> `waited` on `run` for as long as the request's client adapter
+    says (`Client.wait_s`), the server's own bound when it says none."""
+    limit = client_adapter(params).wait_s
+    return waited(run) if limit is None else \
+        waited(run, time.monotonic() + limit)
 
 
 def parked(found, params, legacy):
@@ -612,14 +676,15 @@ def parked(found, params, legacy):
     client that asks a person, else the run's state as data."""
     if found is None:
         return said("no such run")
+    client = client_adapter(params)
     if found["status"] == taskstate.INPUT and found["questions"] and \
             elicits(params, legacy):
         q = found["questions"][0]
         return {"resultType": "input_required",
-                "inputRequests": {q["id"]: asked(q, found)},
+                "inputRequests": {q["id"]: asked(q, found, client)},
                 "requestState": json.dumps({"run": found["run"],
                                             "question": q["id"]})}
-    return called(found, error=unstarted(found))
+    return called(found, error=unstarted(found), client=client)
 
 
 def unstarted(found):
@@ -663,8 +728,8 @@ def retried(args, params, legacy):
     except ValueError as e:
         return said(str(e))
     if done is None:
-        return called(found)
-    return parked(waited(run), params, legacy)
+        return called(found, client=client_adapter(params))
+    return parked(held_for(run, params), params, legacy)
 
 
 def no_run(run):
@@ -687,10 +752,11 @@ def no_run(run):
 
 def run_wait(args, params, legacy):
     run = str(args.get("run") or "")
-    found = waited(run, time.monotonic() + WAIT_TOOL_S)
+    found = waited(run, time.monotonic() + wait_of(params))
     if found is None:
         return no_run(run)
-    return called(found, error=unstarted(found))
+    return called(found, error=unstarted(found),
+                  client=client_adapter(params))
 
 
 def unattended(place=None, run=None, options=(), user=True):
@@ -735,7 +801,7 @@ def run_answer(args, params, legacy):
     if landed(got["leg"]) is False:
         found = door.status(got["run"])
         if found is not None and found.get("refused"):
-            return called(found, error=True)
+            return called(found, error=True, client=client_adapter(params))
         return said("the answer did not carry " + got["run"] + " on: leg "
                     + got["leg"] + " ended before it wrote anything. "
                     + (door.printed(got["leg"]) or "it printed nothing"))
@@ -743,30 +809,32 @@ def run_answer(args, params, legacy):
                 + " on. run_wait for what comes next", error=False)
 
 
-def cancelled(run, by):
+def cancelled(run, by, client=None):
     """-> a tool's result for a cancel of `run`: the run's state once it is
     closed, or still working and asked to stop when it has not stopped
     within CANCEL_WAIT (run_wait or a later cancel reads it closed); an
     error carrying the pids when it still runs after its legs were ended
-    from outside; the run as it ended when it already had."""
+    from outside; the run as it ended when it already had. rendered by
+    `client`, the plain adapter when None."""
     if door.status(run) is None:
         return no_run(run)
     try:
         found = door.cancel(run, by=by, wait=CANCEL_WAIT)
     except door.Ended as e:
-        return called(e.found) if e.found else said(str(e), error=False)
+        return called(e.found, client=client) if e.found \
+            else said(str(e), error=False)
     except door.StillRuns as e:
         out = said(str(e))
         out["structuredContent"] = {"run": run, "pids": e.pids}
         return out
     except ValueError as e:
         return said(str(e))
-    return called(found)
+    return called(found, client=client)
 
 
 def run_cancel(args, params, legacy):
     return cancelled(str(args.get("run") or ""),
-                     "relayed:" + client_of(params))
+                     "relayed:" + client_of(params), client_adapter(params))
 
 
 TOOLS = {"run_start": run_start, "run_wait": run_wait,
@@ -787,11 +855,11 @@ def dialog_by(place=None, found=None):
     return "operator:dialog-hooked" if hooked else "operator:dialog"
 
 
-def asked(q, found):
-    """-> the elicitation for `q` of the run `found`, saying so when the
-    run's folder refuses an answer from a session."""
+def asked(q, found, client=None):
+    """-> the elicitation for `q` of the run `found`, worded by `client`,
+    saying so when the run's folder refuses an answer from a session."""
     source = ("run " + str(found["run"])) if policed(found) else None
-    out = asking(q, source)
+    out = asking(q, source, client)
     refused = unattended(found["place"], found.get("run"),
                          [o.get("id") for o in q.get("options") or []],
                          user=False)[0] if found.get("place") else ""
@@ -917,7 +985,7 @@ class Server(object):
         if method == "ping":
             return {}
         if method == "tools/list":
-            return {"tools": tools()}
+            return {"tools": tools(params)}
         if method == "tools/call":
             return tool_call(params, self.legacy)
         if method == "resources/list":
@@ -1037,6 +1105,18 @@ APART = ("tools/call", "tasks/cancel")
 def serve(stdin=None, stdout=None):
     from agentweft.runner import prompts
 
+    try:
+        named = operator_mcp().get("client")
+    except ValueError:
+        named = None
+    if named is not None:
+        from agentweft import clients
+
+        try:
+            clients.found(named)
+        except ValueError as e:
+            sys.stderr.write("mcp: client: " + str(e) + "\n")
+            return 1
     was = prompts.FLOW_ROOT[0]
     if was == "flows":
         try:

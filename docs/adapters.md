@@ -7,6 +7,10 @@ and a model per tier (`providers.md`, `connectors.md`). an adapter written
 outside this repo plugs in the same way core's do, and the conformance check
 proves it fits before any operator runs it.
 
+these are model adapters. what is particular to the program the operator
+drives runs from (a session's client) is a client adapter, found the same way under
+`agentweft.clients`: `mcp.md`, "client adapters".
+
 ## what an adapter is
 
 a class that subclasses `agentweft.providers.base.Provider` and says:

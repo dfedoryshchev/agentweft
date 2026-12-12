@@ -58,7 +58,8 @@ SCHEMA = {
             "properties": {
                 "flows": {"type": "array", "minItems": 1, "items": TEXT},
                 "places": {"type": "array", "minItems": 1, "items": TEXT},
-                "flows_root": TEXT}},
+                "flows_root": TEXT,
+                "client": TEXT}},
     },
     "$defs": {
         "names": {"type": ["string", "array"], "minLength": 1, "minItems": 1,

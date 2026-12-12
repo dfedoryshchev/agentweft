@@ -51,7 +51,7 @@ def started(at, monkeypatch):
         return {"run": "r-1", "pid": 1}
 
     monkeypatch.setattr(door, "start", start)
-    monkeypatch.setattr(server, "waited", lambda run: None)
+    monkeypatch.setattr(server, "waited", lambda run, until=None: None)
     return calls
 
 
