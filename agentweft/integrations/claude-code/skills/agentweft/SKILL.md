@@ -22,8 +22,9 @@ a command, never from your own reading of the code.
    whether it takes a task. Pick only among those. A flow with no lead has
    no automation: every question it asks goes to the operator. Name only
    the flow you pick and why.
-3. Size the work with `agentweft size <path> ... --workdir <place> --json`,
-   naming the files the task is about. Quote its `line`; never size by eye.
+3. Size the work with `agentweft size <path> ... --workdir <place> --brief`,
+   naming the files the task is about. Quote the line it prints; never size
+   by eye.
 4. Uncommitted changes already in the folder are the start notice's to
    name: the start notice says they exist and that the run starts on top of
    them. Never say where they came from. Say in one line which flow and
@@ -36,7 +37,7 @@ a command, never from your own reading of the code.
    was not their ruling. Then ask with AskUserQuestion, every time, before
    every start: its question is `Start <flow> in <place> on this task?`, a
    line break, and the exact task text you will send, whole; its two options
-   are `start it` (run_start with exactly this task) and `do not start`
+   are `start it` (start the run with exactly this task) and `do not start`
    (nothing starts). Words typed under Other are the operator's changes:
    write the task again with them and ask again. Start only once they pick
    `start it`.

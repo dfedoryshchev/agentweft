@@ -191,6 +191,27 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     assert "first line of `said`" not in seven
 
 
+TOOL_NAMES = ("run_start", "run_wait", "run_answer", "run_cancel",
+              "AskUserQuestion")
+
+
+def test_no_tool_name_in_what_the_operator_reads():
+    four = " ".join(item(4).split())
+    assert "`start it` (start the run with exactly this task)" in four
+    said = re.findall(r"`[^`]*` \(([^()]*)\)", four)
+    said += re.findall(r"question is `([^`]*)`", four)
+    assert len(said) >= 3, said
+    for words in said:
+        for name in TOOL_NAMES:
+            assert name not in words, words
+
+
+def test_sizing_reads_the_brief_line():
+    three = " ".join(item(3).split())
+    assert "`agentweft size <path> ... --workdir <place> --brief`" in three
+    assert "Quote the line it prints; never size by eye." in three
+
+
 def test_while_the_picker_is_open_the_session_says_nothing_beyond_it():
     seven = " ".join(item(7).split())
     picker = seven[:seven.index("A question with no `ask`")]
