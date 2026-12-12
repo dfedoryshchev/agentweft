@@ -102,6 +102,15 @@ an adapter answers a prompt; that is the whole interface the runner calls:
   the messages live as long as the process. a 200 whose body is not json is
   no answer: its status and the body's first characters are the reason. a
   redirect is never followed, so no credential reaches the host it names.
+- **openai-chat** (provider `openai`) - plain http, no sdk, the Chat
+  Completions wire: OpenAI itself, OpenRouter, Azure's v1 door, Ollama, vLLM
+  and any server that speaks it. a text adapter like anthropic-messages: it
+  sends the step's messages and reads one choice's text back, and runs only
+  on a connector ("OpenAI-compatible servers and Codex" below).
+- **codex-cli** (provider `codex`) - OpenAI's Codex CLI, `codex exec
+  --json`, started in the run's place with the prompt on stdin, so it reads
+  and edits files there. its JSONL events are read for the final message and
+  the usage (same section).
 - **stub** (provider `fake`) - replays canned text. see below.
 
 ## what an answer carries
@@ -592,6 +601,156 @@ the values are the ones the cli prints today (2.1.323: `claude.ai`,
 `api_key`, `api_key_helper`, `oauth_token`, `third_party`, `none`); a value
 a later cli adds is refused until this list names it.
 
+### OpenAI-compatible servers and Codex
+
+two adapters reach models outside the claude family, one on each side: an
+http api (`openai-chat`) and a runner that edits files (`codex-cli`).
+
+**openai-chat** takes endpoint kind `openai` (OpenAI's own door,
+`https://api.openai.com/v1`, no `base_url`), `gateway` or `local` (with a
+`base_url` that ends where the wire's paths start; the request goes to
+`<base_url>/chat/completions`), and auth `key` or `none`, never a login. a key
+goes as `Authorization: Bearer` (the default, `scheme: bearer`) or, with
+`scheme: api-key`, in Azure's `api-key` header; `x-api-key` is refused at
+load. it goes only to its own connector's host, like every key:
+
+    connectors:
+      openai:
+        adapter: openai-chat
+        endpoint: {kind: openai}
+        auth: {kind: key, file: ~/.config/agentweft/openai-key}
+        models:
+          standard: {model: <an OpenAI model id>}
+          strong:   {model: <an OpenAI model id>, effort: high}
+      openrouter:
+        adapter: openai-chat
+        endpoint: {kind: gateway, base_url: https://openrouter.ai/api/v1}
+        auth: {kind: key, file: ~/.config/agentweft/openrouter-key}
+        models:
+          standard: {model: <a vendor/model id OpenRouter lists>}
+      azure:
+        adapter: openai-chat
+        endpoint: {kind: gateway, base_url: https://<resource>.openai.azure.com/openai/v1}
+        auth: {kind: key, scheme: api-key, file: ~/.config/agentweft/azure-key}
+        models:
+          standard: {model: <the deployment name>}
+      ollama:
+        adapter: openai-chat
+        endpoint: {kind: local, base_url: http://localhost:11434/v1}
+        auth: {kind: none}
+        models:
+          standard: {model: <a model the server has pulled>}
+      vllm:
+        adapter: openai-chat
+        endpoint: {kind: local, base_url: http://localhost:8000/v1}
+        auth: {kind: none}
+        models:
+          standard: {model: <the model the server serves>}
+
+Azure is reached through its v1 door (`/openai/v1`, no `api-version`); the
+older door with a deployment in the path and a dated `api-version` is not
+built. what each call carries and what comes back:
+
+- the model is the connector's map. for OpenAI itself `agentweft init`
+  writes the ladder the adapter declares (`default_models`: light
+  `gpt-6-luna`, standard `gpt-6.2-sol`, strong `gpt-6.3-astra`, from OpenAI's
+  models page; no frontier rung, as OpenAI lists nothing above its flagship,
+  so a frontier ask runs on strong and says so); every other server maps its
+  own (`agentweft doctor` says a tier a connector lacks).
+- an effort reaches the wire as `reasoning_effort` with the step's own word
+  (`low` to `max`, the levels OpenAI's reference lists). a model that takes
+  none answers with an error, which is the step's error; a server that
+  ignores the field is not caught from here.
+- no token cap is sent unless the connector sets `max_tokens` or the step is
+  terse: a model's own limit may be below any figure chosen here. the cap
+  goes as `max_completion_tokens`.
+- `finish_reason: length` is cut, `content_filter` and a message's `refusal`
+  are refused, never an answer. a reply that asks for a tool
+  (`tool_calls`) is no answer: this adapter sends no tools, images or
+  streaming, and a step that needs tools runs on a runner adapter.
+- usage: the wire's `prompt_tokens` holds its cached tokens, so the cached
+  share is counted a cache read inside the input total; `reasoning_tokens`
+  are the reasoning output. the block as sent is kept under `usage.raw.wire`.
+- cost: none is reported and the shipped price table lists no model here, so
+  every call runs unpriced and says so, never as free.
+- the answering `model` is judged against the one asked: a dated snapshot of
+  it (`<id>-2026-01-02`) is the same model, any other is a route.
+- a 429 whose error is a billing one (`insufficient_quota`, or the codes
+  `credit_balance_exhausted` and the spend and usage limits OpenAI's error
+  guide lists) parks the run as a provider outage; a plain rate limit is worth
+  going again.
+- a step that carries its session on is sent its earlier turns, kept in the
+  process's memory, as on anthropic-messages.
+
+**codex-cli** starts the `codex` program (`binary:` names its file, as on
+claude-cli) once a call:
+
+    codex exec --json --skip-git-repo-check --ephemeral --ignore-user-config
+      --sandbox <mode> -c approval_policy=never -c web_search=<mode>
+      [--model <id>] [-c model_reasoning_effort=<level>]
+      [--oss --local-provider ollama] -
+
+with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
+`login` (Codex's own ChatGPT sign-in, `codex login`) or `key`, and kind
+`local` with auth `none` (an Ollama server, through Codex's own local route):
+
+    connectors:
+      codex:
+        adapter: codex-cli
+        endpoint: {kind: openai}
+        auth: {kind: login}
+        models:
+          standard: {model: <a model id Codex takes>}
+      codex-key:
+        adapter: codex-cli
+        endpoint: {kind: openai}
+        auth: {kind: key, file: ~/.config/agentweft/openai-key}
+      codex-local:
+        adapter: codex-cli
+        endpoint: {kind: local, base_url: http://localhost:11434/v1}
+        auth: {kind: none}
+        models:
+          standard: {model: <a model the Ollama server has>}
+
+- **the route.** no `config.toml` of the operator's is loaded
+  (`--ignore-user-config`), so nothing there moves a call or adds a server;
+  a repository's own `.codex/config.toml` may not name a base url or a
+  provider (Codex refuses those keys from a project's file). a `login` keeps
+  the operator's `CODEX_HOME` and is handed no key; it runs only when `codex
+  login status` says `Logged in using ChatGPT`, and its calls go to
+  chatgpt.com. a `key` is handed as `CODEX_API_KEY`, which `codex exec` ranks
+  above any stored login, with `CODEX_HOME` set to a folder of its own; its
+  calls go to api.openai.com. `local` sets `CODEX_OSS_BASE_URL` to the
+  `base_url`. `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the other names Codex
+  reads a credential or a route from are taken out of every step's process.
+- **the grant.** Codex's fences are its sandbox and its web search, and it
+  always has a shell: a step that may write (`write` or `edit`) runs in
+  `workspace-write` and must be granted `shell` too, or it is refused before
+  any call; every other grant runs `read-only`, where a command can read and
+  cannot write. `browser` turns web search on (`live`), else it is off.
+  a step with no grant runs `workspace-write` with web search on. approvals
+  are off: `codex exec` rejects every request for one anyway, and the
+  command's failure goes back to the model.
+- **what comes back.** the last `agent_message` of the turn is the answer;
+  `turn.completed`'s usage is read with the cached input inside the input
+  total. `turn.failed` is an error with Codex's words, and an account limit
+  in them (a usage limit, no credits left, a spend cap) parks the run as an
+  outage, with the time Codex says it resets. output with no
+  completed turn is never an answer.
+- **not reported.** Codex's events name no answering model, so none is
+  claimed (`served_model: none`); a reroute Codex announces (`model
+  rerouted: a -> b`) is said as the provider's own switch. no cost is
+  reported, so calls run unpriced. no refusal is told apart from an answer.
+- **not built yet.** sessions (`codex exec resume` and `fork` exist; a step
+  on codex-cli starts fresh and keeps none, `--ephemeral`), a turn or token
+  cap (`max_turns` and `max_tokens` are refused at load), a gateway endpoint.
+- **the local route pulls.** on `local`, Codex asks Ollama for the model and
+  pulls it when the server lacks it, before the step's first token.
+- **no version floor** is held: a `codex` that lacks a flag or a config key a
+  step carries refuses the call itself, so the step fails, never runs
+  unfenced. the flags and events are the ones Codex's source names; they were
+  not seen on an installed `codex` here.
+
 ### on an api key
 
 three more things hold whichever connector a step runs on, and matter most
@@ -626,11 +785,13 @@ a carried-on step's prompt with the hour lifetime itself (above).
 
 ### what is not supported yet
 
-- other provider families. every connector today reaches one family: the
-  `claude` cli on a login or a key, the http api, or the stub. a step cannot
-  yet pick a model of another family. each adapter declares its capabilities
-  (`edits_files`, `grants`, `sessions`, `effort`, `usage`, `cost`,
-  `served_model`), and a step is not yet checked against them before it runs.
+- shipped tiers for other families. OpenAI's models are reached through
+  `openai-chat` and `codex-cli` (above), and their connectors map their own
+  models (`agentweft init` writes OpenAI's ladder): the shipped tier table
+  and price table hold the claude family only, so those calls run unpriced.
+  each adapter declares its capabilities (`edits_files`, `grants`,
+  `sessions`, `effort`, `usage`, `cost`, `served_model`), and a step is not
+  yet checked against them before it runs.
 - taking a key helper out. `login` takes the key and token
   variables out of the environment, but an `apiKeyHelper`, an `env` block in
   the operator's own settings file (which every step but one that only looks

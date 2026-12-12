@@ -1,8 +1,8 @@
 # adapters, auth plugs and the conformance check
 
-an adapter is the wire a call is made on: `claude-cli` (a program started
-with an argument list), `anthropic-messages` (http, agentweft's own client),
-`stub` (canned replies). a connector names one, with an endpoint, an auth
+an adapter is the wire a call is made on: `claude-cli` and `codex-cli` (a
+program started with an argument list), `anthropic-messages` and
+`openai-chat` (http, agentweft's own client), `stub` (canned replies). a connector names one, with an endpoint, an auth
 and a model per tier (`providers.md`, `connectors.md`). an adapter written
 outside this repo plugs in the same way core's do, and the conformance check
 proves it fits before any operator runs it.
@@ -20,13 +20,25 @@ a class that subclasses `agentweft.providers.base.Provider` and says:
 | `name` | the provider name an inline block may use |
 | `adapter` | the name a connector's `adapter:` gives; the entry-point name |
 | `capabilities()` | `edits_files` (true / false), `grants` (enforced / none), `sessions` (fork / in_memory / none), `effort` (true / false), `usage` (reported / none), `cost` (reported / priced / unknown), `served_model` (reported / none) |
-| `endpoints` | the endpoint kinds it takes (`anthropic`, `gateway`, `local`, `bedrock`); core's own are listed in `providers/connectors.py` |
+| `endpoints` | the endpoint kinds it takes (`anthropic`, `openai`, `gateway`, `local`, `bedrock`); claude-cli's and anthropic-messages' are listed in `providers/connectors.py` |
 | `first_party` | the hosts a login may go to; empty for an adapter with no login |
+| `schemes` | the ways it sends a key (`x-api-key`, `bearer`, `api-key`); `x-api-key` and `bearer` when it says none |
 | `transport_kind` | `process` (it starts a program) or `http`; None for one that calls nothing |
 | `binary` | for a process adapter, the program a credential may be handed to |
 | `ask(prompt, timeout)` | one call, a `Reply`: the text, or none with the reason; `usage`, `cost` and `model` None when the wire did not say |
 | `served(reply, records)` | the (asked, answered) pairs of the call, judged by `providers/served.py` |
 | `check()` | `(ok, detail)` at no cost, what `agentweft doctor` prints |
+
+what `agentweft init` builds its questions from, read off the class:
+
+| member | what it says |
+|---|---|
+| `kind` | `runner` (a program that edits files) or `api` (http, text) |
+| `plain` | the name the operator is shown, such as `Codex` |
+| `wire` | the wire it speaks, such as `openai-chat` |
+| `auth_kinds` | the sign-in kinds it takes, the default first |
+| `providers` | an api adapter's providers, in order: `(id, display, default base URL, whether a model per tier ships for it)`; `provider_endpoints` maps each id to its endpoint kind |
+| `model_routes` | a runner's routes to a model, in order: `(endpoint kind, display)` |
 
 a process adapter makes every start of its program through its transport
 when one is set (`self.transport(argv, stdin, env) -> (exit, stdout,
@@ -75,8 +87,8 @@ auth: {kind: vault, path: team, scheme: bearer}
 ```
 
 a plug's key is held where a key is held: it goes only to the host of the
-connector that declares it, in the `scheme` the block says (`x-api-key` or
-`bearer`), is read at each call and kept nowhere but the process's memory,
+connector that declares it, in the `scheme` the block says (`x-api-key`,
+`bearer` or `api-key`, one the adapter takes), is read at each call and kept nowhere but the process's memory,
 where the redaction finds it, and is refused when it is shorter than a key
 can be. a plug is loaded only when a connector's `auth:` names its kind.
 
@@ -136,9 +148,11 @@ process; `status` and `body` for http), what the wire must and must not get
 (`wire_gets`), the reply the adapter must make of it (`expect`: its kind,
 text, answering model, usage, served kind, session), the capabilities it
 exercises, and where it came from (`source`). the shipped sets cover the
-wires core speaks, under `agentweft/conformance/fixtures/claude-cli` and
-`fixtures/anthropic-messages`; each says whether it is a recorded page,
-scrubbed, or derived from the published wire with no record behind it. an
+wires core speaks, under `agentweft/conformance/fixtures/claude-cli`,
+`fixtures/anthropic-messages`, `fixtures/openai-chat` and
+`fixtures/codex-cli`; each says whether it is a recorded page, scrubbed,
+derived from the published wire with no record behind it, or (codex-cli)
+recorded-shape, derived from the program's own source with no run of it. an
 adapter for another wire brings its own folder in the same format, through
 `--fixtures`.
 
