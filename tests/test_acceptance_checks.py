@@ -118,6 +118,48 @@ def test_only_red_then_green_meets_an_item(place, body, why):
     assert why in r.detail
 
 
+GUARDED = tl.AFTER.replace("    return a * b", "    if a is None:" + NL
+                           + "        raise TypeError" + NL
+                           + "    return a * b")
+
+
+@pytest.fixture
+def leftover(tmp_path):
+    where = tmp_path / "place"
+    where.mkdir()
+    (where / "calc.py").write_text(tl.BEFORE, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    (where / "calc.py").write_text(tl.AFTER, encoding="utf-8")
+    (where / "stray.py").write_text("x = 1" + NL, encoding="utf-8")
+    start = snapshot.take(where)
+    return Run(workdir=str(where), start=start, task_text=REQUEST)
+
+
+def test_a_correct_fix_over_a_leftover_that_already_held_it_is_met(leftover):
+    (leftover.start.place / "calc.py").write_text(GUARDED, encoding="utf-8")
+    r = acceptance.check(leftover, FLOW, item("mul(2, 3) returns 6"))
+    assert r.detail.startswith("1 of 2 requested items met"), r.detail
+
+
+def test_a_wrong_fix_over_a_leftover_is_still_not_met(leftover):
+    (leftover.start.place / "calc.py").write_text(
+        tl.AFTER.replace("a * b", "a + b"), encoding="utf-8")
+    r = acceptance.check(leftover, FLOW, item("mul(2, 3) returns 6"))
+    assert r.detail.startswith("0 of 2"), r.detail
+    assert "now red" in r.detail
+
+
+def test_a_file_the_run_deleted_is_gone_where_the_check_runs_now(leftover):
+    (leftover.start.place / "stray.py").unlink()
+    gone = ("import os" + NL + NL + "def test_gone():" + NL
+            + "    assert not os.path.exists('stray.py')" + NL)
+    cmd = FLOW.steps[0]["gates"][0]["command"]
+    assert acceptance.side(leftover.start, cmd, [("q", gone)], True,
+                           120) == ["green"]
+
+
 def test_nothing_counted_is_not_run_never_met(place):
     place.task_text = "calc gets mul(a, b)"
     r = acceptance.check(place, FLOW, "no items here")

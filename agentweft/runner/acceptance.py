@@ -191,12 +191,14 @@ def lay_now(place, there):
 
 
 def side(start, cmd, taken, now, timeout):
-    """-> [the outcome of each check] in a checkout of the start commit, with
-    the place's start state, or, with `now`, the place as it is now."""
+    """-> [the outcome of each check] in a checkout of the start commit, or,
+    with `now`, the place as it is now laid over it. the start commit, not
+    the place as the run found it: uncommitted work there that already
+    holds the fix would make a correct check green before the run and the
+    item read as not met."""
     from agentweft.guardrails import worktree
 
     with worktree.temporary(start.root, start.start) as tree:
-        start.lay_out(tree, [])
         there = start.place_in(tree)
         if now:
             lay_now(start.place, there)
