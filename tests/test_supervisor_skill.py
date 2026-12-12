@@ -191,6 +191,13 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     assert "first line of `said`" not in seven
 
 
+def test_the_supervisor_s_own_json_stays_out_of_the_session():
+    for n in (1, 2):
+        said = " ".join(item(n).split())
+        assert said.startswith(str(n) + ". Once per session"), said
+        assert "Print none of its JSON" in said, said
+
+
 def test_the_end_is_printed_from_show_with_no_fence_rule_of_its_own():
     eight = " ".join(item(8).split())
     assert "print `show` as it is" in eight

@@ -12,12 +12,17 @@ and pick the flow by calling agentweft, start the run, wait, and carry questions
 and answers between the run and the operator. Every judgement on size comes from
 a command, never from your own reading of the code.
 
-1. Once per session, run `agentweft doctor --json`. If `ok` is false, show the
-   operator the failing checks as printed and start nothing until they say.
-2. Run `agentweft list --json` for the flows. Pick only among those with
-   `startable: true`; each carries its `promises` (inputs, outputs, invariants),
-   whether it `takes_task`, and its `lead`. A flow with `automation: false`
-   names no lead: every question it asks goes to the operator.
+1. Once per session, run `agentweft doctor --json`. Print none of its JSON:
+   it is for you. If `ok` is false, show the operator only the failing
+   checks, each its name and its first line as printed, and start nothing
+   until they say; if it is true, say nothing of it.
+2. Once per session, run `agentweft list --json` for the flows, and read it
+   again only when the operator asks for a flow it did not list. Print none
+   of its JSON: name only the flow you pick and the promise that fits.
+   Pick only among those with `startable: true`; each carries its `promises`
+   (inputs, outputs, invariants), whether it `takes_task`, and its `lead`. A
+   flow with `automation: false` names no lead: every question it asks goes
+   to the operator.
 3. Size the work with `agentweft size <path> ... --workdir <place> --json`,
    naming the files the task is about. Quote its `line`; never size by eye.
 4. Before you show a task, run `git -C <place> status --short` once: the
