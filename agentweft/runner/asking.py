@@ -1166,6 +1166,77 @@ def rides(step, out):
     return doubt
 
 
+PARK, OBSERVE = "park", "observe"
+NO_LEAD_WOULD = ("{step} asked in a flow with no lead, where every question"
+                 " waits for the operator; the product had changed, so the"
+                 " run went on past it")
+
+
+def no_lead_hold(run):
+    """-> PARK when a step's question the run would carry on past waits for
+    the operator instead: the flow names no lead, so nothing decides for the
+    operator, and no product file differs from the start, so no built tree
+    is held; OBSERVE when the product changed or the run keeps no snapshot
+    to tell, where the park is only said (`no_lead_seen`); None in a flow
+    with a lead."""
+    if getattr(run, "lead", None) is not None:
+        return None
+    start = getattr(run, "start", None)
+    if start is None or not getattr(start, "hashed", False) \
+            or start.product_changed():
+        return OBSERVE
+    return PARK
+
+
+def no_lead_seen(run, step):
+    """keep, observed only, that `step`'s question would have stopped a flow
+    with no lead had the product not changed (`seen_only`)."""
+    seen_only(run, NO_LEAD_WOULD.format(step=step))
+
+
+def no_lead_question(run, step, out, hold):
+    """-> the first QUESTION of `step`'s HANDOFF block as a NEEDS, its
+    RECOMMEND and SIZE under it, in a flow with no lead (`hold`, from
+    `no_lead_hold`, not None); "" when the block asks none or the operator
+    already answered that question in this run (`answered_here`)."""
+    block = getattr(out, "block", None)
+    if hold is None or not isinstance(block, dict) \
+            or block.get("state") not in (PRESENT, PARTIAL):
+        return ""
+    asked = set(lead.key(lines[0]) for lines in answered_here(run))
+    for q in block.get("questions") or []:
+        text = ruling.flat(q.get("question") or "")
+        if not text or ruling.says_none(text) \
+                or lead.key("NEEDS: " + text) in asked:
+            continue
+        lines = ["NEEDS: " + text]
+        for key in ("recommend", "size"):
+            if q.get(key):
+                lines.append(key.upper() + ": " + ruling.flat(q[key]))
+        return "\n".join(lines)
+    return ""
+
+
+def no_lead_asks(run, route, step, out, hold, run_dir=None):
+    """-> (the question the run parks on, or "", what `check_step` said of
+    the answer, None when the gates were not run), for a step's HANDOFF
+    question in a flow with no lead (`no_lead_question`). it holds only a
+    step whose gates passed with nothing held for a ruling, the run that
+    would have gone on past it; a step whose gates failed is judged by them
+    as before. under OBSERVE that hold is kept (`no_lead_seen`) and the
+    run goes on."""
+    asked = no_lead_question(run, step, out, hold)
+    if not asked:
+        return "", None
+    checked = check_step(run, route, step, out, run_dir=run_dir)
+    clean = not checked[0] and not checked[1] \
+        and not any(k in out.meta for k in HELD)
+    if clean and hold == OBSERVE:
+        no_lead_seen(run, step)
+        return "", checked
+    return (asked if clean else ""), checked
+
+
 def given_answers(run):
     """-> the digests of the decisions.md entries --answer wrote in this run
     or a leg it carries on from."""

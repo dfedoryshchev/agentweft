@@ -335,7 +335,7 @@
   ],
   "fix-with-test/question-rides": [
     "patcher.md go 1 a9a95be4cf05bd7e38d19e0cbe6be4473a480031e5508bcdd300ba33538e5ea5",
-    "retro.md go 1 487cf49f4b64d22bcdb2d27c4355e21b11e8ada760865b711689e914af237eb9",
+    "retro.md go 1 7e9ac342da3b44f099b0196b571da6b0e83d61d6996b33c5b75a23367d2991ab",
     "worker.md go 1 739bab48504688ad7915aff3cc2fddcb2b36f24558a16bb21ed09e911dfc70af"
   ],
   "fix-with-test/refused": [

@@ -1,0 +1,145 @@
+"""a flow with no lead has no automation: a step's question waits for the
+operator.
+
+a step of such a flow that asks (a HANDOFF `QUESTION:`, or a `NEEDS:` the
+run would otherwise take as the step's call or carry on past) parks the run
+there for the operator, while nothing of the product has changed since the
+run started, so no built tree is held; the next step never runs. the
+operator's task asking to be asked is no signal: the same answer parks with
+any task. once the product has changed, the park is observed only: the run
+goes on as before and the head says it would have stopped.
+
+the flow is the shipped fix-with-test, on fake answers and a real git place.
+"""
+import json
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.runner import asking, stops
+from test_spec_conflict import a_place, end, folders, go, plain
+
+NL = chr(10)
+BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
+FIXED = "def add(a, b):" + NL + "    return a + b" + NL
+RED = ("from calc import add" + NL + NL + NL + "def test_add():" + NL
+       + "    assert add(1, 2) == 3" + NL)
+TASKS = ("add(1, 2) returns -1. ask if it is needed.",
+         "add(1, 2) returns -1.")
+QUESTION = ("QUESTION: calc.py:2 subtracts; should add also reject a"
+            " string argument?" + NL
+            + "SETTLED BY: none" + NL
+            + "RECOMMEND: 0. leave strings as they are" + NL
+            + "SIZE: one line in calc.py" + NL)
+AT_WORKER = stops.PARKED + " at worker.md"
+
+
+def block(asks="QUESTION: none" + NL, did="wrote a failing test for add"):
+    return (NL + "HANDOFF" + NL + "DID:" + NL + "- " + did + NL
+            + "DOUBTS:" + NL + "- none" + NL + asks + "END HANDOFF" + NL)
+
+
+WORKER = ("FAILS: assert -1 == 3" + NL + "TEST: tests/test_calc.py" + NL
+          + NL + RED)
+ASKS = WORKER + block(QUESTION)
+RIDES = (WORKER + NL + "NEEDS: should add(-1, 1) get a case of its own?" + NL
+         + "RECOMMEND: leave it to the one case" + NL
+         + "SIZE: zero code lines" + NL + block())
+PATCHER = ("TEST: tests/test_calc.py" + NL + NL + "-    return a - b" + NL
+           + "+    return a + b" + NL)
+
+
+def a_bug(tmp_path):
+    return a_place(tmp_path / "project", {"calc.py": BUGGY,
+                                          "conftest.py": ""})
+
+
+def writes(tmp_path):
+    place = tmp_path / "project"
+
+    def edits(step, n):
+        if step == "worker.md":
+            (place / "tests").mkdir(exist_ok=True)
+            (place / "tests" / "test_calc.py").write_text(RED,
+                                                          encoding="utf-8")
+        if step == "patcher.md":
+            (place / "calc.py").write_text(FIXED, encoding="utf-8")
+    return edits
+
+
+def held(folder):
+    lines = [json.loads(l) for l in (folder / "steps.jsonl").read_text(
+        encoding="utf-8").splitlines() if l.strip()]
+    return [stops.park_of(l) for l in lines if stops.park_of(l)]
+
+
+@pytest.mark.parametrize("task", TASKS)
+def test_a_worker_s_question_parks_a_flow_with_no_lead(tmp_path, monkeypatch,
+                                                       task):
+    a_bug(tmp_path)
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [ASKS]}), writes(tmp_path),
+                        "--task", task)
+    assert code == stops.EXIT_STOP
+    assert "patcher.md" not in asked
+    assert end(tmp_path).status == AT_WORKER
+    found = folders(tmp_path)[-1]
+    assert "should add also reject a string argument" in (
+        found / "question.md").read_text(encoding="utf-8")
+    assert held(found)[-1][0] == stops.BY_NO_LEAD
+
+
+def test_a_question_the_operator_answered_is_not_held_on_again(tmp_path,
+                                                               monkeypatch):
+    a_bug(tmp_path)
+    go(tmp_path, monkeypatch, "fix-with-test", plain({"worker.md": [ASKS]}),
+       writes(tmp_path), "--task", TASKS[1])
+    first = folders(tmp_path)[-1]
+    said = {"worker.md": [ASKS],
+            "patcher.md": [PATCHER + block(did="add returns a + b")]}
+    asked, _, _ = go(tmp_path, monkeypatch, "fix-with-test", plain(said),
+                     writes(tmp_path), "--resume", first.name, "--answer",
+                     "leave strings as they are")
+    assert asked[:2] == ["worker.md", "patcher.md"]
+    assert end(tmp_path).status != AT_WORKER
+
+
+def test_a_no_code_needs_is_not_the_step_s_call_with_no_lead(tmp_path,
+                                                             monkeypatch):
+    a_bug(tmp_path)
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [RIDES]}), writes(tmp_path),
+                        "--task", TASKS[1])
+    assert code == stops.EXIT_STOP
+    assert "patcher.md" not in asked
+    assert end(tmp_path).status == AT_WORKER
+    found = folders(tmp_path)[-1]
+    assert "get a case of its own" in (found / "question.md").read_text(
+        encoding="utf-8")
+    assert held(found)[-1][0] == stops.BY_NO_LEAD
+
+
+def test_a_question_after_the_product_changed_is_observed_only(tmp_path,
+                                                                monkeypatch):
+    a_bug(tmp_path)
+    said = {"worker.md": [WORKER + block()],
+            "patcher.md": [PATCHER + block(QUESTION, "add returns a + b")]}
+    go(tmp_path, monkeypatch, "fix-with-test", plain(said), writes(tmp_path),
+       "--task", TASKS[1])
+    assert not end(tmp_path).status.startswith(stops.PARKED)
+    head = (folders(tmp_path)[-1] / "handoff.md").read_text(encoding="utf-8")
+    assert asking.NO_LEAD_WOULD.format(step="patcher.md") in head
+
+
+def test_a_flow_with_a_lead_is_not_held_by_the_rule():
+    class Run(object):
+        lead = "planner.md"
+    assert asking.no_lead_hold(Run()) is None
+
+
+def test_a_run_with_no_snapshot_only_observes():
+    class Run(object):
+        lead = None
+        start = None
+    assert asking.no_lead_hold(Run()) == asking.OBSERVE

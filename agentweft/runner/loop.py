@@ -25,11 +25,12 @@ from . import trace
 from . import worktrees
 from . import (acceptance, front, mutation, selection, undone, wouldpass,
                wrongtest)
-from .asking import (CAP_AGAIN, CAP_THROUGH, RUNNER, asked_file,
-                     assumed_answer, cap_given, cap_once, cap_pass,
-                     finding_pass,
+from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
+                     asked_file, assumed_answer, cap_given, cap_once,
+                     cap_pass, finding_pass,
                      findings, goes_on, keep_state, lead_decides, lead_parks,
-                     lead_pass, placed_findings, red_first_held,
+                     lead_pass, no_lead_asks, no_lead_hold, no_lead_seen,
+                     placed_findings, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
                      test_writer, to_lead, touched_cites, worked_then_asked)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
@@ -745,7 +746,10 @@ def go(leg):
                             hold=stops.park_by(stops.BY_WRONG_TEST))
 
             raw = out.output
-            if honest and rides(step, out):
+            unled = no_lead_hold(run) if honest else None
+            if honest and unled != PARK and rides(step, out):
+                if unled == OBSERVE:
+                    no_lead_seen(run, step)
                 entry.handoff = out.block
                 (step_dir / step).write_text(out.output, encoding="utf-8")
                 (step_dir / asked_file(step)).write_text(raw,
@@ -777,6 +781,10 @@ def go(leg):
             if own:
                 said = (ruling.ASKED, own)
             checked = None
+            if honest and not said:
+                unled_asks, checked = no_lead_asks(run, route, step, out,
+                                                   unled, run_dir=step_dir)
+                said = (ruling.ASKED, unled_asks) if unled_asks else None
             if said and said[0] == ruling.DECLINED:
                 print("refused at " + step + ": " + said[1])
                 return stop(stops.DECLINED, said[1], "refused", entry)
@@ -834,8 +842,11 @@ def go(leg):
                     run.ruled[step] = decided
                     out = handed
                     continue
-                checked, went_on = goes_on(run, route, step, out,
-                                           run_dir=step_dir)
+                if unled != PARK:
+                    checked, went_on = goes_on(run, route, step, out,
+                                               run_dir=step_dir)
+                if went_on and unled == OBSERVE:
+                    no_lead_seen(run, step)
                 if went_on:
                     entry.went_on = said[1].split(NEWLINE)[0]
                     print(step + " did the work with every gate green and"
@@ -863,7 +874,7 @@ def go(leg):
                                 stops.BY_NO_LEAD))
 
             lap.to("checks")
-            failed, blocked = checked if went_on else check_step(
+            failed, blocked = checked if checked is not None else check_step(
                 run, route, step, out, run_dir=step_dir)
             lap.to("after")
             entry.gates = out.meta.get("gates", [])
