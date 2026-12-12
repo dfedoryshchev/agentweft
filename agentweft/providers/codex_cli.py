@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 
 from .base import (Provider, Reply, Usage, count, effort_said, model_for,
                    model_said, no_work, register, unsent)
@@ -43,6 +44,8 @@ LOGIN_METHODS = (("Logged in using ChatGPT", "chatgpt"),
                  ("API key configured", "api_key"),
                  ("Logged in using access token", "access_token"),
                  ("Logged in using personal access token", "access_token"))
+SHELL_HELD = ("not granted, and codex has one anyway: it runs commands inside"
+              " its {} sandbox")
 NO_SHELL = ("codex-cli always has a shell, and a step it may write in runs"
             " it with the workspace writable: a grant of {} without shell"
             " cannot be held. grant shell too, or run the step on claude-cli")
@@ -151,7 +154,8 @@ class CodexCli(Provider):
 
     def __init__(self, **opts):
         Provider.__init__(self, **opts)
-        self.made = {}
+        self.made = set()
+        self.lock = threading.Lock()
 
     @property
     def command(self):
@@ -218,14 +222,22 @@ class CodexCli(Provider):
         return Provider.refuses(self) or self.grant_refused()
 
     def granted(self):
+        """-> what codex holds a step's grant to: its sandbox and its web
+        search. a grant with no shell is held only in part, as codex always
+        has one, inside that sandbox."""
         if self.grant is None:
             return None
-        mode, _ = self.sandbox()
-        return {"tools": list(self.grant), "enforced": True,
-                "argv": self.argv("")[0][1:],
-                "cli_version": ".".join(map(str, self.seen_version))
-                if self.seen_version else None,
-                "shell_writes": "refused" if mode == READ_ONLY else None}
+        mode, web = self.sandbox()
+        out = {"tools": list(self.grant), "enforced": True,
+               "sandbox": mode, "web_search": web,
+               "argv": self.argv("")[0][1:],
+               "cli_version": ".".join(map(str, self.seen_version))
+               if self.seen_version else None,
+               "shell_writes": "refused" if mode == READ_ONLY else None}
+        if "shell" not in self.grant:
+            out["enforced"] = "in part"
+            out["shell"] = SHELL_HELD.format(mode)
+        return out
 
     def hooked(self):
         return []
@@ -264,19 +276,32 @@ class CodexCli(Provider):
 
     def login_free(self):
         """-> the Codex home a call on a route that takes no login starts
-        in: one made for this provider, so no stored login of the
-        operator's is read."""
+        in: a new one made for that call (`dropped` removes it), so no stored
+        login of the operator's is read."""
         import tempfile
 
-        if "home" not in self.made:
-            self.made["home"] = tempfile.mkdtemp(prefix="agentweft-codex-")
-        return self.made["home"]
+        home = tempfile.mkdtemp(prefix="agentweft-codex-")
+        with self.lock:
+            self.made.add(home)
+        return home
 
-    def child_env(self):
+    def dropped(self, env):
+        """removes the Codex home `login_free` made for the call `env` was
+        built for; the operator's own home is never one."""
+        import shutil
+
+        home = (env or {}).get(HOME_VAR)
+        with self.lock:
+            ours = home in self.made
+            self.made.discard(home)
+        if ours:
+            shutil.rmtree(home, ignore_errors=True)
+
+    def child_env(self, keyed=True):
         """-> the environment codex starts with: what any process needs,
         the names the provider's `env` and the operator's list name, and the
-        connector's own route and credential; no other key, token or base
-        url the run holds."""
+        connector's own route and credential (the key only when `keyed`); no
+        other key, token or base url the run holds."""
         from . import connectors, egress
         from .cli_provider import BASE, operator_listed
 
@@ -304,7 +329,7 @@ class CodexCli(Provider):
                 out[HOME_VAR] = os.environ[HOME_VAR]
         else:
             out[HOME_VAR] = self.login_free()
-        if self.auth == connectors.KEY:
+        if self.auth == connectors.KEY and keyed:
             out[KEY_VAR] = connectors.key_of(self)
         return out
 
@@ -314,23 +339,30 @@ class CodexCli(Provider):
         s = copy.copy(self)
         s.grant = grant
         env = s.child_env()
+        self.dropped(env)
         return ({k: v for k, v in env.items()
                  if k.upper().startswith(OWN)}, {})
 
     def aside(self, argv):
         """-> (exit, stdout, stderr) of a question to codex that is no model
-        call (its version, its login), started outside the place."""
+        call (its version, its login), started outside the place, with no
+        key."""
         import tempfile
 
         from agentweft.runner import tree
 
-        if self.transport is not None:
-            return self.transport(argv, None, self.child_env())
-        with tempfile.TemporaryDirectory(prefix="agentweft-codex-") as away:
-            r = tree.ran(argv, subprocess.run, capture_output=True,
-                         encoding="utf-8", errors="replace", timeout=30,
-                         cwd=away, env=self.child_env())
-        return r.returncode, r.stdout or "", r.stderr or ""
+        env = self.child_env(keyed=False)
+        try:
+            if self.transport is not None:
+                return self.transport(argv, None, env)
+            with tempfile.TemporaryDirectory(prefix="agentweft-codex-") as \
+                    away:
+                r = tree.ran(argv, subprocess.run, capture_output=True,
+                             encoding="utf-8", errors="replace", timeout=30,
+                             cwd=away, env=env)
+            return r.returncode, r.stdout or "", r.stderr or ""
+        finally:
+            self.dropped(env)
 
     def version(self):
         from .cli_provider import version_of
@@ -395,6 +427,14 @@ class CodexCli(Provider):
             env = self.child_env()
         except NoKey as e:
             return unsent(str(e))
+        try:
+            return self.asked(env, prompt, timeout)
+        finally:
+            self.dropped(env)
+
+    def asked(self, env, prompt, timeout):
+        from . import launcher
+
         argv, stdin = self.argv(prompt)
         try:
             argv = self.launched(argv)

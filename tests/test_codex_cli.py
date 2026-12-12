@@ -4,13 +4,14 @@ name and config key is the one Codex's own source names; the event lines
 played back are recorded-shape, derived from that source, and no codex is
 started."""
 import json
+from pathlib import Path
 
 import pytest
 import yaml
 
 from agentweft import providers
 from agentweft.conformance import checks
-from agentweft.providers import base, connectors
+from agentweft.providers import base, codex_cli, connectors
 
 KEY = "decoy-codex-key-000000000000000000001"
 APOS = chr(0x2019)
@@ -137,7 +138,36 @@ def test_a_grant_reaches_codex_as_its_sandbox_and_web_search(
     assert "web_search=" + web in pair(codex.argv(), "-c")
     if grant is not None:
         held = p.granted()
-        assert held["enforced"] is True and held["tools"] == grant
+        assert held["tools"] == grant
+        assert held["sandbox"] == sandbox and held["web_search"] == web
+        if "shell" in grant:
+            assert held["enforced"] is True and "shell" not in held
+        else:
+            assert held["enforced"] == "in part"
+            assert held["shell"] == codex_cli.SHELL_HELD.format(sandbox)
+
+
+def test_codex_leaves_no_home_of_its_own_behind(tmp_path, monkeypatch):
+    for block in (OPENAI_KEY, LOCAL):
+        p, codex, reply = ask(tmp_path, monkeypatch, block)
+        home = Path(codex.env()["CODEX_HOME"])
+        assert reply.text == "ok"
+        assert not home.exists(), home
+        p.transport = Codex(stdout="codex-cli 0.9.1\n")
+        assert p.version() == (0, 9, 1)
+        assert not Path(p.transport.env()["CODEX_HOME"]).exists()
+
+
+def test_the_version_check_hands_codex_no_key(tmp_path, monkeypatch):
+    p = build(tmp_path, monkeypatch, OPENAI_KEY)
+    p.transport = Codex(stdout="codex-cli 0.9.1\n")
+    assert p.version() == (0, 9, 1)
+    env = p.transport.env()
+    assert "CODEX_API_KEY" not in env and KEY not in env.values()
+    (tmp_path / "keys" / "codex.txt").unlink()
+    p = build(tmp_path, monkeypatch, OPENAI_KEY)
+    p.transport = Codex(stdout="codex-cli 0.9.1\n")
+    assert p.version() == (0, 9, 1)
 
 
 @pytest.mark.parametrize("grant", [["read", "edit"], ["write"],
