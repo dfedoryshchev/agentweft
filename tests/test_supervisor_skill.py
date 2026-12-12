@@ -429,6 +429,27 @@ def test_size_finds_a_flow_in_the_operators_flows_root_as_run_start_does(
     assert got["ranking"] == "mine has no context server to rank the files"
 
 
+def test_size_brief_is_one_line_of_the_headline(monkeypatch, repo):
+    (repo / "calc.py").write_text(
+        "def total(xs):\n    if not xs:\n        return 0\n"
+        "    return sum(xs)\n", encoding="utf-8")
+    code, out = ran(["agentweft", "size", "--workdir", str(repo), "--brief"],
+                    monkeypatch)
+    assert code == 0
+    assert out == "not small, unknown blast, 2 logic lines, 1 file\n", out
+    usage = ran(["agentweft", "--help"], monkeypatch)[1]
+    assert wrong_commands("`agentweft size calc.py --workdir . --brief`",
+                          usage) == []
+
+
+def test_size_brief_outside_git_says_why_in_one_line(monkeypatch, tmp_path):
+    code, out = ran(["agentweft", "size", "--workdir", str(tmp_path),
+                     "--brief"], monkeypatch)
+    assert code == 1
+    assert out.count("\n") == 1 and out.startswith("not sized: "), out
+    assert "not a git work tree" in out
+
+
 def test_size_with_a_flag_missing_its_value_says_so(monkeypatch, repo):
     code, out = ran(["agentweft", "size", "--workdir"], monkeypatch)
     assert code == 1 and "--workdir needs a value" in out

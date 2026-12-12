@@ -28,7 +28,8 @@ none, so every question goes to the operator, and whether it takes a task;
 `--json` of either carries the whole record for a program), and `agentweft size <path> ...
 --workdir <place> --json` (the change in the place since a commit, the named
 paths counted in, judged small or not and high, low or unknown blast, one
-reason a line; a risk map from `--ranking <file>` or a flow's `context:`
+reason a line; `--brief` says it in one line: small or not, the blast, the
+logic lines and the files; a risk map from `--ranking <file>` or a flow's `context:`
 server with `--flow <flow>`, found where `run_start` reads the flows, the
 operator's `mcp: flows_root:` else the ones beside this install, then a
 `flows` folder where it is started). it says in one line which flow and why, shows

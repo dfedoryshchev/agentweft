@@ -15,7 +15,7 @@ from pathlib import Path
 from agentweft.mcp import preflight
 
 USAGE = ("agentweft size [<path> ...] [--workdir <dir>] [--since <commit>]"
-         " [--ranking <file> | --flow <flow>] [--json]")
+         " [--ranking <file> | --flow <flow>] [--json | --brief]")
 
 
 def changed(place, since="HEAD", paths=()):
@@ -140,6 +140,17 @@ def sized(argv):
     return out
 
 
+def brief(out):
+    """-> the size in one short line: small or not, the blast, the logic
+    lines and the files; why it could not be read when it could not."""
+    if not out["read"]:
+        return "not sized: " + "; ".join(out["why"])
+    lines, files = out["logic_lines"], out["files"]
+    return (out["size"] + ", " + out["blast"] + " blast, " + str(lines)
+            + " logic line" + ("" if lines == 1 else "s") + ", " + str(files)
+            + " file" + ("" if files == 1 else "s"))
+
+
 def cmd_size(argv=None):
     argv = sys.argv if argv is None else argv
     from .doorcli import value
@@ -155,6 +166,8 @@ def cmd_size(argv=None):
         return 1
     if "--json" in argv:
         print(json.dumps(out, ensure_ascii=False))
+    elif "--brief" in argv:
+        print(brief(out))
     else:
         print(out["line"])
         for p in out["paths"]:

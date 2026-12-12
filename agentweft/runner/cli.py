@@ -300,9 +300,10 @@ def cmd_help():
                                   the flows the MCP server starts; --brief
                                   the startable ones, one line each
   agentweft size [<path> ...] [--workdir <dir>] [--since <commit>]
-                   [--ranking <file> | --flow <flow>] [--json]
+                   [--ranking <file> | --flow <flow>] [--json | --brief]
                                   how big and how risky the change in the
-                                  place is, the named paths counted in
+                                  place is, the named paths counted in;
+                                  --brief in one line
   agentweft show <flow> [--resolved [flags]]   what one promises; with
                                   --resolved, who serves each call and what
                                   it asks, at $0
