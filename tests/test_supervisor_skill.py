@@ -127,8 +127,8 @@ def test_every_shell_line_item_9_teaches_passes_the_guard_s_lane():
 
 
 ITEMS = (
-    "the run's own words, as it is, never a summary. Add nothing of your own:"
-    " no comment, no recommendation of an option.",
+    "Print nothing beside the picker: the question shows once, in the"
+    " picker.",
     "Never answer a run's question yourself, never pick \"you decide\" or the"
     " `override` option for the operator, and never type an `override:` the"
     " operator did not write: relay only what the operator chose.",
@@ -170,7 +170,6 @@ ITEMS = (
     " open: a value, a behaviour or a case the operator never ruled stays"
     " open in the task for the run to ask about, never filled in by you from"
     " a guess or from an earlier line that was not their ruling.",
-    "The question shows once in your turn: `ask.show`, then the picker.",
     "12. The `by` on an answer is the run's record of how the answer came, not"
     " a finding: never tell the operator a hook answered, and never ask the"
     " operator a run's question before the run asks it.")
@@ -181,9 +180,10 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     from agentweft.runner import question, ruling
 
     seven = " ".join(item(7).split())
-    for name in ("`ask.show`", "`ask.picker`", "`ask.picker.then_words`",
+    for name in ("`ask.picker`", "`ask.picker.then_words`",
                  "`run_answer(run, question, picked, words)`"):
         assert name in seven, name
+    assert "ask.show" not in seven
     labels = [label for label, _ in question.LABELS.values()
               if " " in label] + [ruling.CLOSE, ask.LEAVE[0]]
     for label in labels + list(ask.THEN.values()):

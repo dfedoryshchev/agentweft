@@ -56,14 +56,12 @@ a command, never from your own reading of the code.
    up a run a session before this one started. A run still working comes
    back as a background task, as in item 5: say so once and end your turn. A
    run that waits or ended comes back at once (item 7 or item 8).
-7. A result that carries `ask` is a run's question. Print `ask.show` as it
-   is, every line: the run's own
-   words, as it is, never a summary. Add nothing of your own: no comment, no
-   recommendation of an option. Then call AskUserQuestion once, with one
-   question built from `ask.picker` exactly: its `question`, `header` and
-   `options` (each label and description) as given, multiSelect false;
-   nothing added, removed, reworded or reordered. The question shows once in
-   your turn: `ask.show`, then the picker. If the label that comes back is a
+7. A result that carries `ask` is a run's question. Call AskUserQuestion
+   once, with one question built from `ask.picker` exactly: its `question`,
+   `header` and `options` (each label and description) as given,
+   multiSelect false; nothing added, removed, reworded or reordered. Print
+   nothing beside the picker: the question shows once, in the picker. If
+   the label that comes back is a
    key of `ask.picker.then_words`, ask that line in a plain turn and take
    the operator's next message as their words. Send what came back with
    `run_answer(run, question, picked, words)`: `question` the id the result

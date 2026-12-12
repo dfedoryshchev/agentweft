@@ -74,7 +74,7 @@ def test_every_shape_goes_round_the_picker(name):
     labels = [o["label"] for o in picker["options"]]
     assert 2 <= len(labels) <= 4 and len(set(labels)) == len(labels)
     assert picker["question"] == asking["title"]
-    assert ask["show"].split("\n")[0] == asking["title"]
+    assert "show" not in ask
     reached = set()
     for option in asking["options"]:
         said = {"picked": option["label"],
@@ -140,11 +140,8 @@ def test_cites_recommend_and_size_come_after_the_question_never_before():
     asking = question.asking(SHAPES["plain needs"], "b-1")
     assert asking["title"] == "which colour should the button be?"
     ask = ClaudeCode().ask(asking, False)
-    show = ask["show"].split("\n")
-    assert show[0] == asking["title"]
     for word in ("CITES:", "RECOMMEND:", "SIZE:"):
         assert word not in ask["picker"]["question"]
-        assert any(word in line for line in show[1:]), word
 
 
 def test_recommend_is_a_field_marked_on_its_option_never_a_line():
@@ -338,8 +335,16 @@ def test_a_policed_run_s_ask_is_marked_as_data(monkeypatch):
     got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
                         False)
     ask = server.unfolded(got)["ask"]
-    assert ask["show"].startswith(police.UNTRUSTED)
+    assert set(ask) == {"picker"}
     assert "untrusted-data-" in ask["picker"]["question"]
+
+
+def test_on_pick_up_the_question_is_in_the_picker_alone():
+    got = server.parked(waiting(SHAPES["plain needs"]), params("claude-code"),
+                        False)
+    text = got["content"][0]["text"]
+    assert text.count("which colour should the button be?") == 2
+    assert set(server.unfolded(got)["ask"]) == {"picker"}
 
 
 def test_run_answer_maps_a_pick_and_records_it_relayed(monkeypatch):

@@ -215,7 +215,8 @@ def test_no_client_is_told_of_a_screen_it_does_not_have():
         assert "answer it later with agentweft answer" in message
 
 
-def test_a_policed_question_s_show_carries_no_tag(monkeypatch):
+def test_a_policed_question_s_picker_is_marked_and_nothing_beside_it(
+        monkeypatch):
     from agentweft.runner import question, stops
 
     q = question.of_stop({"cause": stops.PARKED, "step": "b.md"}, "f-2",
@@ -225,6 +226,6 @@ def test_a_policed_question_s_show_carries_no_tag(monkeypatch):
     found = {"run": "f-1", "leg": "f-2", "status": "input_required",
              "questions": [q], "flow": "f"}
     ask = seen(server.called(found, client=ClaudeCode()))["ask"]
-    assert ask["show"].startswith(police.UNTRUSTED)
-    assert "<untrusted-data-" not in ask["show"]
-    assert "a.md -> b.md, or not?" in ask["show"]
+    assert set(ask) == {"picker"}
+    assert "<untrusted-data-" in ask["picker"]["question"]
+    assert "a.md -> b.md, or not?" in ask["picker"]["question"]

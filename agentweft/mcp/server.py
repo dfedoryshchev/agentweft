@@ -427,8 +427,7 @@ def called(found, error=False, client=None, ask=None):
     client adapter; the plain one when None), with no structured half where
     the adapter renders none. a run waiting on a question
     the adapter asks with its picker carries `ask` in the structured half:
-    the picker, its question marked as data for a policed run, and `show`,
-    which the adapter marks for such a run (`Asking.data_marked`). `ask` is
+    the picker alone, its question marked as data for a policed run. `ask` is
     the Ask already taken for it (`asked_as`), taken here when None."""
     if client is None:
         from agentweft import clients
@@ -443,13 +442,10 @@ def called(found, error=False, client=None, ask=None):
         structured = dict(structured, show=police.untrusted(
             show, "run " + str(found.get("run"))))
     if ask and ask.get("route") == "picker":
-        block = {"picker": dict(ask["picker"]), "show": ask.get("show") or ""}
+        block = {"picker": dict(ask["picker"])}
         if policed(found):
-            source = "run " + str(found.get("run"))
             block["picker"]["question"] = police.untrusted(
-                block["picker"]["question"], source)
-            if not block["show"].startswith(police.UNTRUSTED):
-                block["show"] = police.untrusted(block["show"], source)
+                block["picker"]["question"], "run " + str(found.get("run")))
         structured = dict(structured or {}, ask=block)
     text = shown_["text"]
     if structured is not None and getattr(client, "folds", False):

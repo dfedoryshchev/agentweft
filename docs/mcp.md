@@ -438,14 +438,14 @@ a raise). the picker takes 2 to 4 options: a question with one answer (a
 pause, a raised cap, a reply in words) gets `leave it waiting` beside it,
 and one it cannot hold (more than four, or a question that cannot be read)
 goes to the form where the request takes one, else to data, never a picker
-with a default. `ask.show` is what the session prints first: the question
-alone, then the rest as the run wrote it (its cites, its recommendation and
-size), with the notes the form carries, in a fence, then the command that
-answers it later. a policed run's picker question is marked as data, and
-its `show` opens with the line that says the text is data, then the
-question and the rest in one fence: the fence is one backtick longer than
-the longest run of them in the text, so the text cannot close it, and no
-tag stands in what the operator reads, where a markdown view would turn the
+with a default. the picker is all the session shows of the question: `ask`
+carries nothing to print beside it, so the question shows once, in the
+picker; the rest as the run wrote it is `agentweft questions <run>`. a
+policed run's picker question is marked as data. a question asked without
+the picker comes with `show`: the line that says the text is data for a
+policed run, then the run's words in a fence one backtick longer than the
+longest run of them in the text, so the text cannot close it, and no tag
+stands in what the operator reads, where a markdown view would turn the
 run's own `->` into `-&gt;`.
 
 an end comes to `claude-code` with `show` in place of the head and `said`:

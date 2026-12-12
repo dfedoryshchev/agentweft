@@ -273,9 +273,8 @@ def test_agentweft_questions_prints_the_record_whole(monkeypatch, capsys):
                if any(p.fullmatch(l) for p in question.PROTOCOL)) == 2
 
 
-def test_skill_item_7_prints_said_in_one_fenced_block():
+def test_skill_item_7_prints_a_question_with_no_picker_as_show_gives_it():
     text = SKILL.read_bytes().decode("utf-8")
     item = text[text.index(NL + "7. "):text.index(NL + "8. ")]
     flat = " ".join(item.split())
-    assert "print `said` as it is, every line, inside one fenced code block" \
-        in flat
+    assert "print `show` as it is, every line, changing nothing" in flat

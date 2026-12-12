@@ -30,25 +30,6 @@ def fenced(text):
     return fence + "\n" + text + "\n" + fence
 
 
-def show(asking):
-    """-> what the session prints before the picker: the question alone,
-    then the rest as the run wrote it and the server's notes, fenced, then
-    how to answer later. for a run marked as data, the data line comes
-    first and the question with the rest in one fence."""
-    detail = "\n".join(p for p in [asking.get("body") or ""]
-                       + list(asking.get("notes") or []) if p).strip("\n")
-    if asking.get("data_marked"):
-        from .render import data_line
-
-        out = [data_line(asking.get("run")), fenced(
-            asking["title"] + ("\n" + detail if detail else ""))]
-    else:
-        out = [asking["title"]] + ([fenced(detail)] if detail else [])
-    if asking.get("later"):
-        out.append("to answer later: " + asking["later"])
-    return "\n".join(out)
-
-
 def picker(asking):
     """-> the picker for `asking`, None where it cannot hold it."""
     options = list(asking.get("options") or [])
@@ -80,13 +61,14 @@ def picker(asking):
 def ask(asking, can_form):
     """-> the Ask for `asking`: the picker where it holds the question, else
     the form where the request can show one, else data. no Asking, or one
-    that cannot be read, is never a picker."""
+    that cannot be read, is never a picker. the picker is all the session
+    shows of the question: nothing is printed beside it."""
     fallback = {"route": "form"} if can_form else {"route": "data"}
     try:
         shaped = picker(asking) if isinstance(asking, dict) else None
         if shaped is None:
             return fallback
-        return {"route": "picker", "picker": shaped, "show": show(asking)}
+        return {"route": "picker", "picker": shaped}
     except (KeyError, TypeError, AttributeError):
         return fallback
 
