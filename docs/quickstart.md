@@ -27,37 +27,43 @@ the first is how steps run, and the path of a connectors file typed there is
 taken as custom with that file:
 
     how steps run
-      1. runner (default): e.g. Claude Code; a program on this machine runs each step and edits the files
-      2. API: e.g. Anthropic; agentweft calls the model over http, for text steps, no file edits
+      1. runner (default): e.g. Claude Code, Codex; a program on this machine runs each step and edits the files
+      2. API: e.g. Anthropic, OpenAI, OpenRouter; agentweft calls the model over http, for text steps, no file edits
       3. custom: a connectors file you wrote, for anything these questions do not ask
     choose 1-3, or Enter for runner:
 
 the names after "e.g." are the installed adapters' own (`plain` on each
-class), so an adapter an installed package declares shows up there too.
-custom is only here, and skips every question after it.
+class, the first three), so an adapter an installed package declares shows
+up there too. custom is only here, and skips every question after it.
 
-a runner then asks which runner (said, not asked, when one is installed),
-and where its model comes from, offering only the routes that runner takes:
-for Claude Code, Anthropic (the default), a gateway (its URL asked next) or
-Bedrock (its region and AWS profile). an API asks which provider: the ones
-the installed API adapters speak to (Anthropic, with core alone), or a URL,
-which asks its address and then the format it speaks (asked only when more
-than one is installed); an address on this machine or a private network is a
-local server, anything else a gateway.
+a runner then asks which runner (Claude Code, the default, or Codex; said,
+not asked, when one is installed), and where its model comes from, offering
+only the routes that runner takes: for Claude Code, Anthropic (the default),
+a gateway (its URL asked next) or Bedrock (its region and AWS profile); for
+Codex, OpenAI (the default) or a local server (its URL asked next). an API
+asks which provider: the ones the installed API adapters speak to
+(Anthropic, OpenAI, OpenRouter, Azure OpenAI, Ollama, vLLM), or a URL, which
+asks its address and then the format it speaks (the Anthropic Messages API
+or the OpenAI-compatible chat API); an address on this machine or a private
+network is a local server, anything else a gateway. a provider with no
+default address (Azure OpenAI) asks it; a local one (Ollama, vLLM) offers its
+usual address, which Enter takes.
 
 then how it signs in, offering only what fits: `login` (the runner's own
 login) only to the runner's own hosts, `key` (read from a file at each call;
 for Claude Code direct to Anthropic it is the file `AGENTWEFT_KEY_FILE`
 names, and to a gateway it goes as a bearer token), a cloud chain only on
-Bedrock, no credential only to a URL (the default for a local server), and
-any kind an installed package declares under `agentweft.auth` wherever a key
-fits. a question with one answer that fits is said, not asked.
+Bedrock, no credential only to a local server or a URL (the default for a
+local server; Codex on a local server takes nothing else), and any kind an
+installed package declares under `agentweft.auth` wherever a key fits. a
+question with one answer that fits is said, not asked.
 
 last, a model per tier, only where the provider has no default map: Bedrock
-always, a gateway (Enter takes Anthropic's ids where the wire is Anthropic's)
-and a local server (`standard`, which a step that asks no tier runs on,
-needs a name; a tier left blank stays unmapped). Anthropic brings its own
-map, written without a question. a runner on Anthropic writes the built-in
+always, a gateway (Enter takes the wire's own ids on a URL or a runner's
+gateway), OpenRouter, Azure OpenAI and a local server (`standard`, which a
+step that asks no tier runs on, needs a name; a tier left blank stays
+unmapped). Anthropic and OpenAI bring their own map, written without a
+question. a runner on Anthropic writes the built-in
 `claude-sub` (login) or `claude-api` (key); anything else writes a connector
 of its own, and what init writes always passes the connectors schema. the
 closing summary names the connector, the runner or provider, where it

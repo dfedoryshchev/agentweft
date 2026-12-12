@@ -37,6 +37,7 @@ CLOUD = "bedrock"
 NOTES = {"gateway": "its URL asked next",
          "local": "its URL asked next",
          CLOUD: "its region and AWS profile asked next"}
+EXAMPLES = 3
 RUNNER_SAID = "a program on this machine runs each step and edits the files"
 API_SAID = "agentweft calls the model over http, for text steps, no file edits"
 URL_SAID = ("a gateway or a server of your own; its address and the format"
@@ -377,10 +378,12 @@ def setup():
     options = []
     if runners:
         options.append((RUNNER, "e.g. " + ", ".join(
-            plain_of(n, c) for n, c in runners) + "; " + RUNNER_SAID))
+            [plain_of(n, c) for n, c in runners][:EXAMPLES]) + "; "
+            + RUNNER_SAID))
     if provided or wires:
         options.append(("API", "e.g. " + ", ".join(
-            [p[1] for p in provided] or [URL]) + "; " + API_SAID))
+            ([p[1] for p in provided] or [URL])[:EXAMPLES]) + "; "
+            + API_SAID))
     got = ask("how steps run", options + [(CUSTOM, CUSTOM_SAID)], files=True)
     if isinstance(got, Path):
         return got
@@ -411,20 +414,34 @@ def on_runner(runners):
                         where=where), cls, own, own)
 
 
+def provider_kind(pid, name, cls):
+    """-> the endpoint kind provider `pid` is reached on: the one the
+    adapter's `provider_endpoints` names, else `pid` itself when it is a
+    kind the adapter reaches, else a gateway."""
+    said = (getattr(cls, "provider_endpoints", None) or {}).get(pid)
+    if said:
+        return said
+    return pid if pid in endpoints_of(name, cls) else "gateway"
+
+
 def on_api(provided, wires):
-    got = ask("which provider", [(p[1], NOTES.get(p[0]) or "at " + p[2])
-                                 for p in provided]
+    got = ask("which provider", [(p[1], NOTES.get(p[0]) or (
+        "at " + p[2] if p[2] else "its URL asked next")) for p in provided]
               + ([(URL, URL_SAID)] if wires else []))
     if got != URL:
         pid, display, base, has_default, name, cls = next(
             p for p in provided if p[1] == got)
-        if pid in endpoints_of(name, cls):
-            endpoint, auth = reached(pid)
+        kind = provider_kind(pid, name, cls)
+        if kind in OPEN:
+            if not base or kind == "local":
+                base = text(display + "'s URL", base, check=url_refused,
+                            needed="the address the calls go to")
+            endpoint, auth = {"kind": kind, "base_url": base}, {}
         else:
-            endpoint, auth = {"kind": "gateway", "base_url": base}, {}
+            endpoint, auth = reached(kind)
         return signed(Setup(name, endpoint, auth, called=pid,
                             plain=plain_of(name, cls), where=display),
-                      cls, True, bool(has_default))
+                      cls, kind != "local", bool(has_default), offer=False)
     address = text("its URL", check=url_refused,
                    needed="the address the calls go to")
     name, cls = one_of("the format it speaks", wires)
@@ -456,10 +473,29 @@ def reached(kind):
     return endpoint, auth
 
 
-def signed(made, cls, own, has_default):
-    """-> `made` with its sign-in asked (the kinds that fit, `signs_in`),
-    its key file when it reads one, and its models: the provider's default
-    map where it has one, else a model per tier."""
+def held(made, sign):
+    """-> whether the connectors file's rules take auth kind `sign` for
+    `made`'s adapter and endpoint: an adapter may hold rules of its own
+    there (a sign-in it takes on one endpoint and not another). a kind an
+    auth plug hands is held as a key is."""
+    from agentweft.providers import connectors, schema
+
+    if sign not in schema.AUTH_KINDS:
+        return True
+    auth = dict(made.auth, kind=sign)
+    if sign == connectors.KEY:
+        auth["file"] = str(Path.home() / "key")
+    block = {"adapter": made.adapter, "endpoint": made.endpoint,
+             "auth": auth}
+    return not any(c.startswith("auth:") for c in connectors.rules(block))
+
+
+def signed(made, cls, own, has_default, offer=True):
+    """-> `made` with its sign-in asked (the kinds that fit, `signs_in`,
+    and that the connectors file's rules take), its key file when it reads
+    one, and its models: the provider's default map where it has one, else
+    a model per tier, the adapter's map offered as each default with
+    `offer`."""
     from agentweft.providers import connectors
 
     kind = made.endpoint["kind"]
@@ -474,7 +510,8 @@ def signed(made, cls, own, has_default):
             return GATEWAY_KEY
         return SIGNS.get(k, "handed by the installed auth plug " + k)
     signs = ask("how it signs in", [(k, said(k))
-                                    for k in signs_in(cls, kind, own)])
+                                    for k in signs_in(cls, kind, own)
+                                    if held(made, k)])
     made.auth = dict({"kind": signs}, **made.auth)
     if made.built_in():
         return made
@@ -482,14 +519,16 @@ def signed(made, cls, own, has_default):
         made.auth["file"] = text("the key file", str(
             settings.operator_home() / (made.name() + "-key")),
             check=full_refused)
-        if bearer:
-            made.auth["scheme"] = connectors.BEARER
+        scheme = connectors.BEARER if bearer else (getattr(
+            cls, "provider_schemes", None) or {}).get(made.called)
+        if scheme:
+            made.auth["scheme"] = scheme
     shipped = default_map(cls)
     if has_default:
         made.models = dict((t, dict(r)) for t, r in shipped.items()) or None
     else:
-        made.models = models_of(shipped if kind not in ("local", CLOUD)
-                                else {})
+        made.models = models_of(shipped if offer and kind not in (
+            "local", CLOUD) else {})
     return made
 
 

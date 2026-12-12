@@ -148,7 +148,7 @@ def test_init_writes_the_operator_s_connectors_file(place, monkeypatch,
 
 
 def test_init_takes_the_connector_it_is_told(place, monkeypatch):
-    left = ["runner", "anthropic", "key"]
+    left = ["runner", "claude code", "anthropic", "key"]
     monkeypatch.setattr("builtins.input", lambda prompt="": left.pop(0))
     assert agentweft(monkeypatch, "init") == 0
     data = yaml.safe_load((settings.operator_home() / "connectors.yml")

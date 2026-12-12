@@ -83,6 +83,7 @@ def choose(count, default):
 
 
 FIRST = choose(3, "runner")
+WHICH = choose(2, "Claude Code")
 ROUTE = choose(3, "Anthropic")
 SIGN = choose(2, "login")
 KEEP = choose(2, "keep as is")
@@ -90,9 +91,9 @@ KEEP = choose(2, "keep as is")
 
 def test_init_asks_the_provider_then_how_it_is_reached(place, monkeypatch,
                                                        capsys):
-    asked = answers(monkeypatch, "", "", "often", "2")
+    asked = answers(monkeypatch, "", "", "", "often", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == [FIRST, ROUTE, SIGN, SIGN]
+    assert asked == [FIRST, WHICH, ROUTE, SIGN, SIGN]
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-api\n")
     out = capsys.readouterr().out
@@ -132,9 +133,9 @@ def test_init_again_asks_whether_to_keep_the_connectors_file_and_keeps_it(
 def test_init_set_up_again_replaces_the_file_and_keeps_the_earlier(
         place, monkeypatch, capsys):
     an_earlier_file(OWN)
-    asked = answers(monkeypatch, "2", "", "", "2")
+    asked = answers(monkeypatch, "2", "", "", "", "2")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == [KEEP, FIRST, ROUTE, SIGN]
+    assert asked == [KEEP, FIRST, WHICH, ROUTE, SIGN]
     assert connectors_file().read_text(encoding="utf-8").endswith(
         "default: claude-api\n")
     old = connectors_file().with_name("connectors.yml.old")
@@ -348,7 +349,7 @@ def test_init_leaves_a_projects_own_files_byte_identical(place, monkeypatch,
     a_host_project(place)
     (place / ".env").write_text("API_KEY=mine\n", encoding="utf-8")
     before = hashes(place)
-    answers(monkeypatch, "", "", "")
+    answers(monkeypatch, "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert hashes(place) == before
     answers(monkeypatch, "", "", "")
@@ -454,17 +455,18 @@ def test_init_stopped_at_a_question_exits_clean_and_writes_nothing(
 
 def provider_step():
     return ["how steps run",
-            "  1. runner (default): e.g. Claude Code; " + init.RUNNER_SAID,
-            "  2. API: e.g. Anthropic; " + init.API_SAID,
+            "  1. runner (default): e.g. Claude Code, Codex; "
+            + init.RUNNER_SAID,
+            "  2. API: e.g. Anthropic, OpenAI, OpenRouter; " + init.API_SAID,
             "  3. custom: " + init.CUSTOM_SAID]
 
 
 @pytest.mark.parametrize("said", ["", "1", "runner", "RUNNER"])
 def test_the_first_step_always_shows_and_takes_the_runner(
         place, monkeypatch, capsys, said):
-    asked = answers(monkeypatch, said, "", "")
+    asked = answers(monkeypatch, said, "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == [FIRST, ROUTE, SIGN]
+    assert asked == [FIRST, WHICH, ROUTE, SIGN]
     lines = capsys.readouterr().out.splitlines()
     step = provider_step()
     at = lines.index(step[0])
@@ -542,9 +544,9 @@ def test_a_file_path_at_the_provider_question_is_taken_as_custom(
 
 def test_a_path_to_no_file_at_the_provider_question_is_asked_again(
         place, monkeypatch, capsys, tmp_path):
-    asked = answers(monkeypatch, str(tmp_path / "none.yml"), "", "", "")
+    asked = answers(monkeypatch, str(tmp_path / "none.yml"), "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == [FIRST, FIRST, ROUTE, SIGN]
+    assert asked == [FIRST, FIRST, WHICH, ROUTE, SIGN]
     out = capsys.readouterr().out
     assert "the path of a connectors file" in out
 

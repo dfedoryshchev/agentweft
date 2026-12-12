@@ -35,11 +35,16 @@ says nothing:
 | `endpoints` | the endpoint kinds it reaches |
 | `auth_kinds` | the sign-in kinds, in default order (else `login`, `key`, `none`) |
 | `first_party` | the hosts a login may go to; a login is offered only with them |
-| `providers` | for an api adapter, the providers it speaks to: `(id, display, default base URL, has default tiers)` |
+| `providers` | for an api adapter, the providers it speaks to: `(id, display, default base URL, has default tiers)`; an empty URL is asked, a local server's is offered |
+| `provider_endpoints` | the endpoint kind each provider id is reached on (else the id itself when it is a kind the adapter reaches, else `gateway`) |
+| `provider_schemes` | how a key goes to a provider id that takes another than the adapter's default (`api-key`) |
 | `wire` | the format a URL can speak, offered when a URL is picked |
 | `model_routes` | for a runner, `(endpoint kind, display)` its model may come from |
 | `tier_table` / `default_models` | its default map: the shipped tier table's entry, or the map itself |
 | `gateway_scheme` | how a key goes to a gateway (`bearer`) |
+
+a sign-in kind the connectors file's own rules refuse for the adapter and
+endpoint picked (Codex on a local server takes no key) is not offered.
 
 ## a gateway in front of the claude cli
 

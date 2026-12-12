@@ -60,43 +60,61 @@ def blocks(out):
     return got
 
 
+def words(opts):
+    return [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
+            for l in opts]
+
+
 def choose(count, default):
     return "choose 1-" + str(count) + ", or Enter for " + default + ": "
 
 
+def adapter_of(name):
+    return connectors.ADAPTERS[name]
+
+
 FIRST = choose(3, "runner")
+WHICH = choose(2, "Claude Code")
 ROUTE = choose(3, "Anthropic")
 SIGN = choose(2, "login")
 SHIPPED = tiers.load()["connectors"]["claude-sub"]["models"]
+# the providers question with core's two API adapters installed: Anthropic,
+# OpenAI, OpenRouter, Azure OpenAI, Ollama, vLLM, then a URL
+OPENAI, AZURE, OLLAMA, A_URL = "2", "4", "5", "7"
+GW = "https://gw.example/v1"
 
 
 def test_the_first_question_is_how_steps_run_by_kind(place, monkeypatch,
                                                      capsys, quiet):
-    asked = answering(monkeypatch, "", "", "")
+    asked = answering(monkeypatch, "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
-    assert asked == [FIRST, ROUTE, SIGN]
+    assert asked == [FIRST, WHICH, ROUTE, SIGN]
     out = capsys.readouterr().out
-    [(q1, how), (q3, routes), (q4, signs)] = blocks(out)
+    [(q1, how), (q2, runners), (q3, routes), (q4, signs)] = blocks(out)
     assert q1 == "how steps run"
-    assert how[0].startswith("  1. runner (default): e.g. Claude Code")
-    assert how[1].startswith("  2. API: e.g. Anthropic")
+    assert how[0].startswith("  1. runner (default): e.g. Claude Code, Codex;")
+    assert how[1].startswith("  2. API: e.g. Anthropic, OpenAI, OpenRouter;")
     assert how[2] == "  3. custom: " + init.CUSTOM_SAID
-    assert "which runner: Claude Code, the one that fits" in out.splitlines()
+    assert (q2, words(runners)) == ("which runner", ["Claude Code", "Codex"])
     assert q3 == "where Claude Code's model comes from"
-    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
-            for l in routes] == ["Anthropic", "a gateway", "Bedrock"]
+    assert words(routes) == ["Anthropic", "a gateway", "Bedrock"]
     assert q4 == "how it signs in"
     assert written() == {"version": 1, "select": {"default": "claude-sub"}}
 
 
 ALL_PATHS = [
-    ["", "", ""],
-    ["", "", "2"],
-    ["", "2", "https://gw.example/v1", "", "", "", "", ""],
-    ["", "3", "", "", "", "m-standard", "", ""],
+    ["", "", "", ""],
+    ["", "", "", "2"],
+    ["", "", "2", GW, "", "", "", "", ""],
+    ["", "", "3", "", "", "", "m-standard", "", ""],
     ["2", "1", ""],
-    ["2", "2", "https://gw.example/v1", "2", "", "", "", ""],
-    ["2", "2", "http://127.0.0.1:4000", "", "", "m", "", ""],
+    ["2", A_URL, GW, "", "2", "", "", "", ""],
+    ["2", A_URL, "http://127.0.0.1:4000", "", "", "", "m", "", ""],
+    ["2", OPENAI, ""],
+    ["2", AZURE, "https://acme.openai.azure.com/openai/v1", "", "", "m", "",
+     ""],
+    ["2", OLLAMA, "", "", "", "m", "", ""],
+    ["", "2", "", ""],
 ]
 
 
@@ -127,8 +145,7 @@ def test_every_prompt_says_what_to_do(place, monkeypatch, capsys, quiet,
     choices = [a for a in asked if a.startswith("choose ")]
     assert len(choices) == len(got)
     for prompt, (_, opts) in zip(choices, got):
-        first = opts[0].split(". ", 1)[1].split(" (default)")[0]
-        assert prompt == choose(len(opts), first), (prompt, opts)
+        assert prompt == choose(len(opts), words(opts)[0]), (prompt, opts)
     for prompt in asked:
         assert "[" not in prompt, prompt
         assert re.search(r", or Enter for .+: $|\(needed: .+\): $",
@@ -159,20 +176,23 @@ def test_the_e_g_names_and_the_runners_come_from_the_installed_adapters(
     assert agentweft(monkeypatch, "init") == 0
     got = blocks(capsys.readouterr().out)
     assert got[0][1][0].startswith(
-        "  1. runner (default): e.g. Claude Code, Acme Runner")
+        "  1. runner (default): e.g. Claude Code, Codex, Acme Runner;")
     assert got[1][0] == "which runner"
-    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
-            for l in got[1][1]] == ["Claude Code", "Acme Runner"]
-    assert asked[1] == choose(2, "Claude Code")
+    assert words(got[1][1]) == ["Claude Code", "Codex", "Acme Runner"]
+    assert asked[1] == choose(3, "Claude Code")
 
 
 @pytest.mark.parametrize("said, offered", [
-    (["", "1"], ["login", "key"]),
-    (["", "2", "https://gw.example/v1"], ["key"]),
-    (["", "3", "", ""], ["cloud-chain"]),
+    (["", "", "1"], ["login", "key"]),
+    (["", "", "2", GW], ["key"]),
+    (["", "", "3", "", ""], ["cloud-chain"]),
     (["2", "1"], ["key"]),
-    (["2", "2", "https://gw.example/v1"], ["key", "none"]),
-    (["2", "2", "http://127.0.0.1:8080"], ["none", "key"]),
+    (["2", A_URL, GW, ""], ["key", "none"]),
+    (["2", A_URL, "http://127.0.0.1:8080", ""], ["none", "key"]),
+    (["2", OPENAI], ["key"]),
+    (["2", OLLAMA, ""], ["none", "key"]),
+    (["", "2", "1"], ["login", "key"]),
+    (["", "2", "2", ""], ["none"]),
 ])
 def test_only_the_sign_in_kinds_that_fit_are_offered(place, monkeypatch,
                                                      said, offered):
@@ -212,8 +232,7 @@ def an_auth_plug(monkeypatch):
 def test_an_installed_auth_plug_is_offered_where_a_key_fits(
         place, monkeypatch, capsys, quiet):
     an_auth_plug(monkeypatch)
-    answering(monkeypatch, "", "2", "https://gw.example/v1", "keyring", "",
-              "", "", "")
+    answering(monkeypatch, "", "", "2", GW, "keyring", "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     signs = [o for q, o in blocks(capsys.readouterr().out)
              if q == "how it signs in"][0]
@@ -228,7 +247,7 @@ def test_an_installed_auth_plug_is_offered_where_a_key_fits(
 def test_no_auth_plug_is_offered_on_bedrock(place, monkeypatch, capsys,
                                             quiet):
     an_auth_plug(monkeypatch)
-    answering(monkeypatch, "", "3", "", "", "", "m", "", "")
+    answering(monkeypatch, "", "", "3", "", "", "", "m", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "how it signs in: cloud-chain, the one that fits" in \
         capsys.readouterr().out
@@ -250,10 +269,90 @@ def test_anthropic_brings_its_own_models_so_none_is_asked(place,
     assert block["auth"]["file"].endswith("anthropic-key")
 
 
+def test_openai_brings_its_own_models_so_none_is_asked(place, monkeypatch,
+                                                       quiet):
+    asked = answering(monkeypatch, "2", OPENAI, "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert not any(" model" in a for a in asked), asked
+    data = written()
+    block = data["connectors"]["openai"]
+    assert block["adapter"] == "openai-chat"
+    assert block["endpoint"] == {"kind": "openai"}
+    assert block["models"] == adapter_of("openai-chat").default_models
+    assert block["auth"]["kind"] == "key"
+    assert block["auth"]["file"].endswith("openai-key")
+    assert connectors.check_file(data) == []
+
+
+def test_azure_has_no_default_url_so_its_url_is_asked(place, monkeypatch,
+                                                      quiet):
+    url = "https://acme.openai.azure.com/openai/v1"
+    asked = answering(monkeypatch, "2", AZURE, "", url, "", "", "m", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    urls = [a for a in asked if "URL" in a]
+    assert len(urls) == 2 and "needed" in urls[0], asked
+    data = written()
+    block = data["connectors"]["azure"]
+    assert block["adapter"] == "openai-chat"
+    assert block["endpoint"] == {"kind": "gateway", "base_url": url}
+    assert block["auth"]["kind"] == "key"
+    assert block["models"] == {"standard": {"model": "m"}}
+    assert connectors.check_file(data) == []
+
+
+def test_ollama_is_a_local_server_its_url_offered_and_no_credential_first(
+        place, monkeypatch, capsys, quiet):
+    asked = answering(monkeypatch, "2", OLLAMA, "", "", "", "m", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert "type Ollama's URL, or Enter for http://localhost:11434/v1: " \
+        in asked
+    signs = [o for q, o in blocks(capsys.readouterr().out)
+             if q == "how it signs in"][0]
+    assert words(signs) == ["none", "key"]
+    data = written()
+    block = data["connectors"]["ollama"]
+    assert block["endpoint"] == {"kind": "local",
+                                 "base_url": "http://localhost:11434/v1"}
+    assert block["auth"] == {"kind": "none"}
+    assert block["models"] == {"standard": {"model": "m"}}
+    assert connectors.check_file(data) == []
+
+
+def test_codex_is_a_runner_signing_in_with_its_own_login_or_a_key(
+        place, monkeypatch, capsys, quiet):
+    asked = answering(monkeypatch, "", "2", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    got = dict(blocks(capsys.readouterr().out))
+    assert words(got["where Codex's model comes from"])[0].startswith(
+        "OpenAI")
+    assert words(got["how it signs in"]) == ["login", "key"]
+    assert asked[2] == choose(2, words(got["where Codex's model comes"
+                                           " from"])[0])
+    data = written()
+    block = data["connectors"]["openai"]
+    assert block["adapter"] == "codex-cli"
+    assert block["endpoint"] == {"kind": "openai"}
+    assert block["auth"] == {"kind": "login"}
+    assert connectors.check_file(data) == []
+
+
+def test_codex_on_a_local_server_takes_no_credential(place, monkeypatch,
+                                                     capsys, quiet):
+    answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert "how it signs in: none, the one that fits" in \
+        capsys.readouterr().out
+    data = written()
+    block = data["connectors"]["local"]
+    assert block["adapter"] == "codex-cli"
+    assert block["auth"] == {"kind": "none"}
+    assert connectors.check_file(data) == []
+
+
 def test_a_runner_on_bedrock_asks_a_model_per_tier_standard_needed(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "", "3", "eu-west-1", "dev", "", "", "m",
-                      "", "")
+    asked = answering(monkeypatch, "", "", "3", "eu-west-1", "dev", "", "",
+                      "m", "", "")
     assert agentweft(monkeypatch, "init") == 0
     tiered = [a for a in asked if " model" in a]
     assert len(tiered) == 5
@@ -268,8 +367,7 @@ def test_a_runner_on_bedrock_asks_a_model_per_tier_standard_needed(
 
 def test_a_runner_on_a_gateway_offers_the_shipped_models_and_a_bearer_key(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "", "2", "https://gw.example/v1", "", "",
-                      "", "", "")
+    asked = answering(monkeypatch, "", "", "2", GW, "", "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     tiered = [a for a in asked if " model" in a]
     for tier, prompt in zip(init.TIERS, tiered):
@@ -284,18 +382,18 @@ def test_a_runner_on_a_gateway_offers_the_shipped_models_and_a_bearer_key(
 
 def test_a_url_needs_its_address_and_one_with_no_host_is_asked_again(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "2", "2", "", "not a url",
-                      "https://gw.example/v1", "", "", "", "", "", "")
+    asked = answering(monkeypatch, "2", A_URL, "", "not a url", GW, "", "",
+                      "", "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert len([a for a in asked if "URL" in a]) == 3
     assert written()["connectors"]["gateway"]["endpoint"] == {
-        "kind": "gateway", "base_url": "https://gw.example/v1"}
+        "kind": "gateway", "base_url": GW}
 
 
 def test_a_url_on_this_machine_needs_a_standard_model_and_no_credential(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "2", "2", "http://127.0.0.1:8080", "", "",
-                      "", "my-model", "", "")
+    asked = answering(monkeypatch, "2", A_URL, "http://127.0.0.1:8080", "",
+                      "", "", "", "my-model", "", "")
     assert agentweft(monkeypatch, "init") == 0
     standard = [a for a in asked if "standard" in a]
     assert standard[0] == standard[1] and "needed" in standard[0]
@@ -308,10 +406,14 @@ def test_a_url_on_this_machine_needs_a_standard_model_and_no_credential(
 
 
 PATHS = ALL_PATHS + [
-    ["", "2", "https://gw.example/v1", "~/keys/gw", "", "", "", ""],
-    ["", "3", "eu-west-1", "dev", "", "m", "", ""],
-    ["2", "2", "https://gw.example/v1", "1", "", "", "", "", ""],
-    ["2", "2", "http://127.0.0.1:4000", "2", "", "", "m", "m2", "m3"],
+    ["", "", "2", GW, "~/keys/gw", "", "", "", ""],
+    ["", "", "3", "eu-west-1", "dev", "", "m", "", ""],
+    ["2", A_URL, GW, "", "1", "", "", "", "", ""],
+    ["2", A_URL, "http://127.0.0.1:4000", "", "2", "", "", "m", "m2", "m3"],
+    ["2", A_URL, GW, "2", "1", "", "", "m", "", ""],
+    ["2", "3", "", "", "m", "", ""],
+    ["2", "6", "", "", "", "m", "", ""],
+    ["", "2", "2", "", "", "m", "", ""],
 ]
 
 
@@ -354,15 +456,15 @@ def test_a_url_asks_the_format_it_speaks_among_the_installed_wires(
     monkeypatch.setitem(connectors.ADAPTERS, "acme", Acme)
     monkeypatch.setitem(base.registry, "acme", Acme)
     monkeypatch.setattr(init, "plugged_adapters", lambda: [("acme", Acme)])
-    asked = answering(monkeypatch, "2", "2", "http://127.0.0.1:9000", "2",
+    asked = answering(monkeypatch, "2", A_URL, "http://127.0.0.1:9000", "3",
                       "", "acme-small", "", "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
     wire = [o for q, o in blocks(out) if q == "the format it speaks"][0]
-    assert [l.split(". ", 1)[1].split(" (default)")[0].split(":")[0]
-            for l in wire] == ["Anthropic Messages API", "Acme wire"]
+    assert words(wire) == ["Anthropic Messages API",
+                           "OpenAI-compatible chat API", "Acme wire"]
     assert "how it signs in: none, the one that fits" in out
-    assert asked[3] == choose(2, "Anthropic Messages API")
+    assert asked[3] == choose(3, "Anthropic Messages API")
     data = written()
     block = data["connectors"]["local"]
     assert block["adapter"] == "acme"
@@ -381,7 +483,7 @@ def test_an_installed_adapter_with_no_kind_is_left_out_saying_why(
         place, monkeypatch, capsys, quiet):
     monkeypatch.setattr(init, "plugged_adapters",
                         lambda: [("kindless", Kindless)])
-    asked = answering(monkeypatch, "", "", "")
+    asked = answering(monkeypatch, "", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
     assert "Kindless wire" not in blocks(out)[0][1][0]
@@ -393,10 +495,10 @@ def test_an_installed_adapter_with_no_kind_is_left_out_saying_why(
 def test_the_re_init_menu_is_keep_or_set_up_again_only(
         place, monkeypatch, capsys, quiet):
     an_earlier_file()
-    asked = answering(monkeypatch, "3", "2", "", "", "2")
+    asked = answering(monkeypatch, "3", "2", "", "", "", "2")
     assert agentweft(monkeypatch, "init") == 0
     assert asked == [choose(2, "keep as is"), choose(2, "keep as is"), FIRST,
-                     ROUTE, SIGN]
+                     WHICH, ROUTE, SIGN]
     [(q, opts)] = blocks(capsys.readouterr().out)[:1]
     assert [l.split(":")[0] for l in opts] == ["  1. keep as is (default)",
                                                "  2. set up again"]
@@ -412,8 +514,8 @@ def test_yes_takes_every_default(place, monkeypatch, quiet):
 
 
 @pytest.mark.parametrize("stop", [KeyboardInterrupt, EOFError])
-@pytest.mark.parametrize("before", [["2"], ["2", "2"], ["2", "2", "x"],
-                                    ["", "2"], ["", "3", ""]])
+@pytest.mark.parametrize("before", [["2"], ["2", A_URL], ["2", A_URL, "x"],
+                                    ["", "", "2"], ["", "", "3", ""]])
 def test_a_stop_at_any_new_question_writes_nothing(place, monkeypatch,
                                                    capsys, stop, before):
     left = list(before)
