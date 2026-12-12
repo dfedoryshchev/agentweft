@@ -1422,6 +1422,33 @@ def test_a_run_s_edit_to_a_file_dirty_at_its_start_is_the_run_s_change(
     assert summary.run_files(start.changes())[0] == ["calc.py"]
 
 
+def test_a_picked_up_run_counts_its_first_leg_s_files_as_its_own(
+        tmp_path, monkeypatch):
+    sys.path.insert(0, "tests")
+    import test_lead as tl
+
+    answers = {"planner.md": [tl.PLAN, "ESCALATE: the operator's call\n",
+                              tl.PLAN],
+               "tester.md": [tl.NEEDS, tl.TESTER], "worker.md": [tl.WORKER],
+               "reviewer.md": [tl.OK], "reviewer-runs.md": [tl.OK]}
+    writes = {"tester.md": [("tests/test_mul.py", tl.TEST)],
+              "worker.md": [("calc.py", tl.AFTER)]}
+    _, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch, "build-feature",
+                                      answers, writes)
+    assert code == stops.EXIT_STOP
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "build-feature", "--force", "--flows", str(tl.FLOWS),
+        "--workdir", "project", "--resume", folder.name, "--answer",
+        "mul only"])
+    engine.main()
+    [leg] = [p for p in (tmp_path / "runs").iterdir()
+             if p.is_dir() and p != folder]
+    [line] = [l for l in (leg / "handoff.md").read_text(
+        encoding="utf-8").split("\n") if l.startswith("changed: ")]
+    assert "tests/test_mul.py" in line, line
+    assert "before the run" not in line, line
+
+
 PARAMETRIZED = ("import pytest\nfrom calc import add\n\n\n"
                 "@pytest.mark.parametrize(\"a, b, want\", [\n"
                 "    (1, 2, -1),\n])\ndef test_add(a, b, want):\n"

@@ -204,6 +204,9 @@ def _porcelain(place):
     return out
 
 
+NOT_DIRTY = "clean when the run started"
+
+
 class Tree(object):
     """the state of the place when the run started, kept to tell what the
     run changed from what was already there."""
@@ -234,6 +237,24 @@ class Tree(object):
             return hashlib.sha256((self.root / path).read_bytes()).hexdigest()
         except OSError:
             return None
+
+    def seed(self, shot):
+        """take a picked-up run's start from its first leg's snapshot `shot`:
+        a file dirty now that the run started with clean is the run's
+        change, one dirty then is the run's when its bytes moved since, and
+        one the runner wrote for an earlier leg's retro (`shot.runner`) is
+        the run's when it holds other bytes than those. a snapshot that kept
+        no start state (`why`) leaves this leg's own."""
+        loose = getattr(shot, "loose", None)
+        if not self.git or shot is None or getattr(shot, "why", "") or \
+                not isinstance(loose, dict):
+            return
+        runner = getattr(shot, "runner", None) or {}
+        for path in self.dirty:
+            self.was[path] = (
+                runner[path] if path in runner else NOT_DIRTY
+                if path not in loose else None if loose[path] is None
+                else hashlib.sha256(loose[path]).hexdigest())
 
     def edited(self, path):
         """-> True when a file dirty at the run's start holds other bytes

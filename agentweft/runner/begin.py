@@ -656,6 +656,7 @@ def begin(unrecorded):
             applied.update(factsguard.store_files(run.facts.root))
             if run.start is not None:
                 run.start.kept_out(applied)
+            run.tree.seed(run.start)
             if run.fence is not None:
                 run.fence.kept_out(applied)
         if pick_up and fm.get("conformance") == "fail":
