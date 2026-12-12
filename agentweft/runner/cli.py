@@ -289,9 +289,11 @@ def cmd_help():
   agentweft cancel|resume <run>   close it, or start its next leg
   agentweft report <run> --json   handoff.json
   agentweft mcp                   the MCP server on stdio, as the
-                                  plugin's .mcp.json starts it; `mcp
-                                  guard`, `ready`, `hello` and `starting`
-                                  are used by the plugin
+                                  plugin's .mcp.json starts it
+  agentweft client <name> guard|ready|hello|starting
+                                  a client adapter's hooks, as its
+                                  plugin calls them (`mcp <hook>` is the
+                                  older spelling)
   agentweft bench <set> [--k <n>] [--live]   score a flow on tasks
   agentweft bench --compare [--base <sha>]   this commit's scores
                                   against an earlier one's; `agentweft
@@ -699,4 +701,4 @@ COMMANDS = {"init": cmd_init, "list": cmd_list, "show": cmd_show,
 COMMANDS.update(doorcli.COMMANDS)
 RESERVED = ("status", "events", "questions", "answer", "cancel", "resume",
             "report", "capabilities", "doctor", "check", "provider", "mcp",
-            "acp", "settings", "size")
+            "acp", "settings", "size", "client")

@@ -37,6 +37,12 @@ class Client(object):
         return {"ask": "data", "notice": "none", "guard": "none",
                 "session": "none"}
 
+    def hook(self, verb):
+        """-> the callable behind `agentweft client <name> <verb>` (guard,
+        ready, hello, starting), -> an exit code; None for a hook the
+        client does not have."""
+        return None
+
     def ask(self, asking, can_form):
         """-> the Ask for `asking`: the form where the request can show one,
         else the question objects as data."""

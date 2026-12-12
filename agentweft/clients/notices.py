@@ -1,0 +1,205 @@
+"""the facts behind a client's two notices, and the stamp a start notice
+leaves. the start notice shows the operator the task the session's model
+wrote, the operator's own last lines (which only the client can read) and
+the uncommitted changes already in the folder; the opening notice names the
+run in progress in the folder, or says agentweft is ready when there is
+none. a client adapter writes them in its own envelope.
+
+display only: neither decides on anything, and on any failure each shows
+less, or nothing. the stamp, keyed by the task's digest, says the start
+notice was shown and to which session.
+"""
+import datetime
+import hashlib
+import json
+import time
+from pathlib import Path
+
+from agentweft.runner import state
+
+SHOWN = ".shown"
+SHOWN_MOST = 4000
+# a stamp older than this is a notice for another start
+FRESH_S = 120
+SAID = {"\r": "\\r", "\t": "\\t"}
+
+
+def plain(text):
+    """-> `text` with every control character written out (`\\x1b`), so a
+    line cannot move the cursor or wipe what the notice shows."""
+    return "".join(
+        c if 32 <= ord(c) < 127 or ord(c) >= 160
+        else SAID.get(c, "\\x%02x" % ord(c)) for c in text)
+
+
+def digest(text):
+    return hashlib.sha256(text.encode("utf-8", "surrogatepass")).hexdigest()
+
+
+def task_in(args):
+    """-> the task text a run_start call's arguments carry, read from
+    `task_file` when they name one; None when there is neither."""
+    task = args.get("task")
+    if isinstance(task, str):
+        return task
+    named = args.get("task_file")
+    if isinstance(named, str):
+        try:
+            return Path(named).read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            return None
+    return None
+
+
+def stamp_path(task):
+    return Path(state.RUNS) / SHOWN / (digest(task) + ".json")
+
+
+def stamp(task, session=None, transcript=None):
+    """leave the stamp for `task`: the session that was shown it and the
+    path of that session's transcript, as the client names them."""
+    path = stamp_path(task)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "t": time.time(), "session": session,
+        "transcript": transcript,
+        "at": datetime.datetime.now(datetime.timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ")}), encoding="utf-8")
+
+
+def stamped(task, now=None):
+    """-> the stamp the start notice left for `task` within FRESH_S, None
+    when there is none: then the task was not shown before the start."""
+    if not isinstance(task, str):
+        return None
+    try:
+        data = json.loads(stamp_path(task).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    t = data.get("t") if isinstance(data, dict) else None
+    now = time.time() if now is None else now
+    if not isinstance(t, (int, float)) or not 0 <= now - t <= FRESH_S:
+        return None
+    return data
+
+
+def take(task, now=None):
+    """-> the stamp `stamped` reads for `task`, removed as it is read: one
+    notice proves one start, so a second start on the same text, from this
+    session or another, finds none. every call re-runs the hook, so a start
+    that is refused and tried again gets a fresh stamp."""
+    got = stamped(task, now)
+    if isinstance(task, str):
+        try:
+            stamp_path(task).unlink()
+        except OSError:
+            pass
+    return got
+
+
+def at_start(task, now=None):
+    """-> what a run started now on `task` keeps of its start notice
+    (`kept`), the notice's stamp taken."""
+    return kept(take(task if task is not None else "", now), task)
+
+
+def kept(got, task):
+    """-> `task_shown`, whether the notice showed the operator this task, and
+    `guard`, whether the client's hooks (the guard among them) ran in the
+    session that started it, which the stamp `got` proves. a start with no
+    task has nothing to show, so it keeps the guard alone."""
+    out = {"guard": GUARD_LOADED if got else GUARD_UNSEEN}
+    if task is not None:
+        out["task_shown"] = got is not None
+    return out
+
+
+GUARD_LOADED, GUARD_UNSEEN = "loaded", "not seen"
+
+
+CHANGED_MOST = 8
+
+
+def changed_in(place):
+    """-> the paths `git status` lists as uncommitted in `place`, [] when
+    there are none or the folder cannot be read as a git work tree."""
+    from agentweft.runner import summary
+
+    if not isinstance(place, str) or not place:
+        return []
+    try:
+        return sorted(set(p for _, p in summary._porcelain(place)))
+    except Exception:
+        return []
+
+
+def changed_line(place):
+    """-> the notice's line naming the changes already in `place`, which a
+    run started there takes as its starting point; None when there are
+    none."""
+    left = changed_in(place)
+    if not left:
+        return None
+    more = len(left) - CHANGED_MOST
+    return ("the folder already holds uncommitted changes, which the run"
+            " starts on top of: " + ", ".join(plain(p) for p in
+                                              left[:CHANGED_MOST])
+            + (", and %d more" % more if more > 0 else ""))
+
+
+def start_text(flow, task, mine, place):
+    """-> the start notice's words: the task, the operator's last lines
+    `mine` (oldest first, [] when the client cannot read them), the changes
+    already in `place`, cut at SHOWN_MOST."""
+    lines = ["agentweft will start " + str(flow)
+             + " on this task, written by the session's model:"]
+    lines.extend("    " + plain(l) for l in task.replace("\r\n", "\n").split(
+        "\n"))
+    if mine:
+        lines.append("the operator's last lines:")
+        for said in mine:
+            lines.extend("    " + plain(l) for l in said.split("\n"))
+    left = changed_line(place)
+    if left:
+        lines.append(left)
+    lines.append("if that is not the task, say so: the run can be cancelled")
+    said = "\n".join(lines)
+    if len(said) > SHOWN_MOST:
+        said = said[:SHOWN_MOST] + "\n[cut: the whole task is in the run's" \
+            " task file]"
+    return said
+
+
+QUESTION_MOST = 200
+RUN_LINE = "agentweft: run "
+READY = "agentweft ready"
+
+
+def held_lines(place):
+    """-> (the lines a session opening in `place` is told of the run that
+    holds it: working, or waiting on a question, named with the question's
+    first line; that run's id or None)."""
+    from agentweft.runner import door, taskstate
+
+    from .guard import waits_on
+
+    lines = []
+    run, held_as = (door.holds().get(Path(place).resolve()) if place
+                    else None) or (None, None)
+    if run and held_as == taskstate.INPUT:
+        found = door.status(run) or {}
+        asks = found.get("questions") or [{}]
+        first = str(asks[0].get("text") or "").replace("\r\n", "\n").split(
+            "\n")[0]
+        lines.append(RUN_LINE + run + " is waiting on "
+                     + waits_on(asks[0]) + " in this folder"
+                     + (": " + plain(first[:QUESTION_MOST])
+                        if first.strip() else "")
+                     + "; run_wait " + run + " shows it whole, run_answer"
+                     " answers it")
+    elif run:
+        found = door.status(run) or {}
+        lines.append(RUN_LINE + run + " is "
+                     + str(found.get("status") or "working").replace("_", " ")
+                     + " in this folder; run_wait " + run + " picks it up")
+    return lines, run

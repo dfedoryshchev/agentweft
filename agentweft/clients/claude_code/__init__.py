@@ -16,6 +16,17 @@ class ClaudeCode(Client):
         return {"ask": "form", "notice": "hooks", "guard": "enforced",
                 "session": "pointer"}
 
+    def hook(self, verb):
+        if verb == "guard":
+            return guard.main
+        if verb == "ready":
+            return guard.ready
+        if verb in ("hello", "starting"):
+            from . import notice
+
+            return getattr(notice, verb)
+        return None
+
     def call_of(self, raw):
         return guard.call_of(raw)
 

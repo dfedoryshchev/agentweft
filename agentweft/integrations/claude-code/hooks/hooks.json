@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agentweft mcp guard",
+            "command": "agentweft client claude-code guard",
             "timeout": 30
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agentweft mcp ready || (echo agentweft did not start here, so its guard refuses a tool that may write: put agentweft on the PATH or leave the plugin out 1>&2 && exit 2)",
+            "command": "agentweft client claude-code ready || (echo agentweft did not start here, so its guard refuses a tool that may write: put agentweft on the PATH or leave the plugin out 1>&2 && exit 2)",
             "timeout": 30
           }
         ]
@@ -26,7 +26,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agentweft mcp starting || exit 0",
+            "command": "agentweft client claude-code starting || exit 0",
             "timeout": 10
           }
         ]
@@ -37,7 +37,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "agentweft mcp hello || exit 0",
+            "command": "agentweft client claude-code hello || exit 0",
             "timeout": 10
           }
         ]

@@ -1,0 +1,164 @@
+"""the Claude Code plugin's two notices, wired in its hooks.json: `agentweft
+client claude-code starting` (also `agentweft mcp starting`), the hook
+before a run_start call, and `agentweft client claude-code hello` (also
+`agentweft mcp hello`), the hook as a session opens. the facts are core's
+(`agentweft.clients.notices`); the hook's JSON in and out, the transcript
+reader and the words on the dialog hook are Claude Code's.
+
+on any failure each shows less, or nothing, and exits 0.
+"""
+import json
+import sys
+from pathlib import Path
+
+from agentweft.clients import notices
+from agentweft.clients.notices import (CHANGED_MOST, FRESH_S, GUARD_LOADED,
+                                       GUARD_UNSEEN, QUESTION_MOST, READY,
+                                       RUN_LINE, SHOWN, SHOWN_MOST,
+                                       at_start, changed_in, changed_line,
+                                       digest, kept, plain, stamp_path,
+                                       stamped, take, task_in)
+
+__all__ = ["CHANGED_MOST", "FRESH_S", "GUARD_LOADED", "GUARD_UNSEEN",
+           "QUESTION_MOST", "READY", "RUN_LINE", "SHOWN", "SHOWN_MOST",
+           "at_start", "changed_in", "changed_line", "digest", "kept",
+           "plain", "stamp_path", "stamped", "take", "task_in", "LAST",
+           "NOTIFICATION", "hook_input", "emit", "typed", "last_typed",
+           "stamp", "shown_task", "starting", "hello_lines", "hello"]
+
+LAST = 3
+NOTIFICATION = "<task-notification>"
+
+
+def hook_input(stdin):
+    raw = (stdin or sys.stdin.buffer).read()
+    if isinstance(raw, str):
+        raw = raw.encode("utf-8", "surrogatepass")
+    data = json.loads(raw.decode("utf-8", "surrogatepass"))
+    return data if isinstance(data, dict) else {}
+
+
+def emit(stdout, data):
+    """write a hook's answer as ASCII JSON: no console code page can break
+    it."""
+    stream = stdout or sys.stdout.buffer
+    stream.write((json.dumps(data, ensure_ascii=True) + "\n").encode("ascii"))
+    stream.flush()
+
+
+def typed(entry):
+    """-> the text the operator typed that a transcript line holds, CRLF read
+    as one line break; None for any other line: a tool's result, the
+    model's turn, an entry Claude Code marks `isMeta` (a loaded skill's
+    body, put in the operator's turn), or a notice Claude Code put there
+    (`<task-notification>`)."""
+    if not isinstance(entry, dict) or entry.get("type") != "user" or \
+            entry.get("isMeta") is True:
+        return None
+    message = entry.get("message") or {}
+    if not isinstance(message, dict) or message.get("role") != "user":
+        return None
+    content = message.get("content")
+    if isinstance(content, list):
+        if any(isinstance(b, dict) and b.get("type") != "text"
+               for b in content):
+            return None
+        content = "\n".join(b.get("text") or "" for b in content
+                            if isinstance(b, dict))
+    if not isinstance(content, str) or not content.strip():
+        return None
+    if content.lstrip().startswith(NOTIFICATION):
+        return None
+    return content.replace("\r\n", "\n")
+
+
+def last_typed(path, most=LAST):
+    """-> the operator's last `most` typed lines in the transcript at
+    `path`, oldest first; [] when it cannot be read."""
+    try:
+        raw = Path(path).read_bytes().decode("utf-8", "replace")
+    except (OSError, TypeError):
+        return []
+    out = []
+    for line in raw.split("\n"):
+        try:
+            said = typed(json.loads(line))
+        except ValueError:
+            continue
+        if said is not None:
+            out.append(said)
+    return out[-most:]
+
+
+def stamp(task, data):
+    """leave core's stamp for `task`, naming the session and transcript the
+    hook payload `data` gives."""
+    notices.stamp(task, data.get("session_id"), data.get("transcript_path"))
+
+
+def shown_task(data):
+    """-> (the notice's words for a run_start hook input `data`, the task),
+    (None, None) when the call carries no task to show."""
+    tool_input = data.get("tool_input") or {}
+    task = task_in(tool_input) if isinstance(tool_input, dict) else None
+    if task is None:
+        return None, None
+    return notices.start_text(tool_input.get("flow"), task,
+                              last_typed(data.get("transcript_path")),
+                              tool_input.get("place")), task
+
+
+def starting(argv=(), stdin=None, stdout=None):
+    """the hook before a run_start call: show the task and the operator's
+    last lines, and leave the stamp; a call with no task is stamped under
+    the empty text, which says the plugin's hooks ran. never blocks the
+    call."""
+    try:
+        data = hook_input(stdin)
+        said, task = shown_task(data)
+        if said is not None:
+            emit(stdout, {"systemMessage": said})
+        stamp(task if task is not None else "", data)
+    except Exception:
+        return 0
+    return 0
+
+
+def hello_lines(place):
+    """-> the lines a session opening in `place` is told: the run that holds
+    it (`notices.held_lines`), and whether a hook could answer a run's
+    dialog."""
+    from agentweft.mcp import hooked
+
+    lines, run = notices.held_lines(place)
+    if place and hooked.in_folder(place):
+        lines.append("agentweft: " + hooked.refused(run))
+    elif hooked.dialog_hooked():
+        lines.append("agentweft: an Elicitation hook in Claude Code's user"
+                     " settings, or in an installed plugin they enable,"
+                     " could answer a run's dialog; such an answer is recorded as"
+                     " operator:dialog-hooked (managed settings are not read)")
+    return lines
+
+
+def hello(argv=(), stdin=None, stdout=None):
+    """SessionStart: name the run in progress in the session's folder, or,
+    with none, show the operator that the plugin loaded (`READY`, never put
+    in the model's context, and not again after a compaction). quiet when
+    agentweft cannot read the folder."""
+    try:
+        data = hook_input(stdin)
+        lines = hello_lines(data.get("cwd"))
+        held = bool(lines) and lines[0].startswith(RUN_LINE)
+        shown = lines if held or data.get("source") == "compact" \
+            else [READY] + lines
+        if not shown:
+            return 0
+        out = {"systemMessage": " | ".join(shown)}
+        if lines:
+            out["hookSpecificOutput"] = {"hookEventName": "SessionStart",
+                                         "additionalContext": "\n".join(lines)}
+        emit(stdout, out)
+    except Exception:
+        return 0
+    return 0

@@ -188,18 +188,8 @@ def cmd_mcp():
     `mcp ready`: exits 0 once the guard could judge a call here; `mcp
     hello` and `mcp starting`: the plugin's two notices."""
     rest = sys.argv[2:]
-    if rest == ["guard"]:
-        from agentweft.mcp import guard
-
-        return guard.main()
-    if rest == ["ready"]:
-        from agentweft.mcp import guard
-
-        return guard.ready()
-    if rest in (["hello"], ["starting"]):
-        from agentweft.mcp import notice
-
-        return getattr(notice, rest[0])()
+    if len(rest) == 1 and rest[0] in HOOKS:
+        return hooked_by(hooks_of_old(), rest[0])
     if rest:
         print("usage: agentweft mcp           the MCP server, on stdio")
         print("       agentweft mcp guard     the Claude Code plugin's hook")
@@ -214,7 +204,50 @@ def cmd_mcp():
     return server.serve()
 
 
+HOOKS = ("guard", "ready", "hello", "starting")
+
+
+def hooks_of_old():
+    """-> the name of core's one adapter whose guard is enforced: the hooks
+    `agentweft mcp <verb>` ran before the client spelling."""
+    from agentweft import clients
+
+    [cls] = [c for c in clients.core()
+             if c.capabilities()["guard"] == "enforced"]
+    return cls.client
+
+
+def hooked_by(name, verb):
+    """-> the exit code of client adapter `name`'s hook `verb`."""
+    from agentweft import clients
+
+    run = clients.found(name)().hook(verb)
+    if run is None:
+        raise ValueError(name + " has no " + verb + " hook")
+    return run()
+
+
+def cmd_client():
+    """`client <name> guard|ready|hello|starting`: a client adapter's hook,
+    as its own plugin files name it."""
+    rest = sys.argv[2:]
+    if len(rest) == 2 and rest[1] in HOOKS:
+        try:
+            return hooked_by(rest[0], rest[1])
+        except ValueError as e:
+            print(str(e))
+            return 1
+    print("usage: agentweft client <name> guard     the adapter's guard hook")
+    print("       agentweft client <name> ready     exits 0 when the guard"
+          " can run")
+    print("       agentweft client <name> hello     the notice as a session"
+          " opens")
+    print("       agentweft client <name> starting  the notice before"
+          " run_start")
+    return 1
+
+
 COMMANDS = {"status": cmd_status, "events": cmd_events,
             "questions": cmd_questions, "answer": cmd_answer,
             "cancel": cmd_cancel, "resume": cmd_resume, "report": cmd_report,
-            "mcp": cmd_mcp}
+            "mcp": cmd_mcp, "client": cmd_client}

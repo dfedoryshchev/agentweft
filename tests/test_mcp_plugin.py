@@ -47,10 +47,11 @@ def test_the_manifest_the_server_and_the_hook_entries():
     entry = json.loads(read(".mcp.json"))["mcpServers"]["agentweft"]
     assert (entry["command"], entry["args"]) == ("agentweft", ["mcp"])
     [run] = guard_entry()["hooks"]
-    assert (run["type"], run["command"]) == ("command", "agentweft mcp guard")
+    assert (run["type"], run["command"]) == (
+        "command", "agentweft client claude-code guard")
     assert "args" not in run and run["timeout"] > guard.DEADLINE_S
     [run] = writes_entry()["hooks"]
-    assert run["command"].startswith("agentweft mcp ready || ")
+    assert run["command"].startswith("agentweft client claude-code ready || ")
 
 
 def entries():

@@ -28,11 +28,12 @@ import threading
 import time
 from pathlib import Path
 
+from agentweft.clients import notices
 from agentweft.guardrails import police
 from agentweft.runner import (door, question, state, stopping, stops,
                               taskstate)
 
-from . import hooked, notice, transport
+from . import hooked, transport
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -527,13 +528,13 @@ def waited(run, until=None):
 
 def at_start(task, params=None):
     """-> what the run keeps of its start: the start notice for `task`
-    (`notice.kept`) and `supervisor`, the pointer to the session that
+    (`notices.kept`) and `supervisor`, the pointer to the session that
     started it (`pointer`), both off the one stamp the start takes; {} when
     the stamp cannot be read, since a notice is display only and never
     holds a start back."""
     try:
-        got = notice.take(task if task is not None else "")
-        out = notice.kept(got, task)
+        got = notices.take(task if task is not None else "")
+        out = notices.kept(got, task)
         out["supervisor"] = pointer(client_of(params or {}), got)
         return out
     except Exception:

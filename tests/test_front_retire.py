@@ -249,7 +249,8 @@ def test_the_plugin_runs_both_notices():
     data = json.loads((PLUGIN / "hooks" / "hooks.json").read_text(
         encoding="utf-8"))["hooks"]
     start = [g for g in data["PreToolUse"]
-             if "agentweft mcp starting" in g["hooks"][0]["command"]]
+             if "agentweft client claude-code starting"
+             in g["hooks"][0]["command"]]
     assert len(start) == 1
     plugin = json.loads((PLUGIN / ".claude-plugin" / "plugin.json").read_text(
         encoding="utf-8"))["name"]
@@ -263,4 +264,4 @@ def test_the_plugin_runs_both_notices():
     for name in (shipped + "run_wait", "mcp__agentweft__run_wait"):
         assert not re.fullmatch(start[0]["matcher"], name)
     assert data["SessionStart"][0]["hooks"][0]["command"].startswith(
-        "agentweft mcp hello")
+        "agentweft client claude-code hello")

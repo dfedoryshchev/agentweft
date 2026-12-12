@@ -92,7 +92,9 @@ def test_a_notice_that_cannot_be_read_never_refuses_the_start(
     def broken(task, now=None):
         raise OSError("no")
 
-    monkeypatch.setattr(notice, "stamped", broken)
+    from agentweft.clients import notices
+
+    monkeypatch.setattr(notices, "stamped", broken)
     got = server.run_start({"flow": "fix-with-test", "task": "x",
                             "place": str(at.place)}, {}, False)
     assert started and started[0]["start"] == {}
