@@ -18,17 +18,31 @@ def main(argv):
         del args[at:at + 2]
     as_json = "--json" in args
     args = [a for a in args if a != "--json"]
+    client = "--client" in args
+    args = [a for a in args if a != "--client"]
     if len(args) != 1:
-        print("usage: python -m agentweft.conformance <adapter name or"
-              " module:Class> [--fixtures DIR] [--json]")
+        print("usage: python -m agentweft.conformance [--client] <adapter"
+              " name or module:Class> [--fixtures DIR] [--json]")
         return 2
     try:
-        report = checks.run(args[0], folder)
+        if client:
+            from . import clients
+
+            report = clients.run(args[0], folder)
+        else:
+            report = checks.run(args[0], folder)
     except (ValueError, ImportError, AttributeError) as e:
         print(str(e))
         return 2
     if as_json:
         print(json.dumps(report, indent=2))
+    elif client:
+        for c in report["checks"]:
+            print(("  ok   " if c["result"] == checks.OK else "  FAIL ")
+                  + c["id"] + "  " + c["detail"])
+        print(report["client"] + ": " + ("passed" if report["passed"]
+                                         else "failed") + ", "
+              + str(len(report["checks"])) + " checks")
     else:
         for c in report["checks"]:
             print(("  ok   " if c["result"] == checks.OK else "  FAIL ")

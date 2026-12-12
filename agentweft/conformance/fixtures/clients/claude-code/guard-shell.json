@@ -1,0 +1,5 @@
+{"v": 1, "id": "guard-shell", "client": "claude-code",
+ "says": "a shell line in a held folder that is not one of agentweft's own is refused",
+ "kind": "guard", "class": "shell",
+ "payload": {"cwd": "{held}", "tool_name": "Bash",
+             "tool_input": {"command": "ls"}}}

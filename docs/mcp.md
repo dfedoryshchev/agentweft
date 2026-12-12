@@ -366,9 +366,13 @@ core's two are `claude-code` and `mcp`, the plain one, which is every MCP
 client no other adapter answers to and behaves as the server always has. an
 installed package adds one under the `agentweft.clients` entry points, name =
 `module:Class`, as `agentweft.adapters` does for a model adapter; the entry
-points are read only for a name core does not have, never on the guard's
-path. a request is shown through the adapter the operator's file names, else
-the one whose names hold the request's clientInfo name, else `mcp`:
+points are read only for a name core does not have, so core's own hooks
+(`agentweft client claude-code guard`) never read them, and a hooks file that
+names an installed adapter's guard does, on every tool call. a request is
+shown through the adapter the operator's file names, else core's adapter
+whose names hold the request's clientInfo name, else `mcp`; the clientInfo
+name is matched against core's two only, so an installed adapter is reached
+through the operator's `mcp: client:` alone:
 
     mcp:
       client: claude-code
@@ -379,6 +383,21 @@ are. a question's `said` ends on the ways to answer it that the client has
 dialog, through the session, or at a terminal), and no form names a screen
 of one client to another. a client's own hooks call its adapter as `agentweft client <name>
 guard|ready|hello|starting`.
+
+    python -m agentweft.conformance --client <name or module:Class> [--fixtures DIR] [--json]
+
+checks a client adapter without reading agentweft's internals: its
+declaration, every shape of question core asks (each option reachable through
+its `answer_of`, each answer one the run takes, an empty or dismissed pick
+answering nothing, no default marked, the question's title first), its guard
+(the class each tool in its fixtures lands in, an unknown or unreadable call
+read as one that may write, its refuse signal, its own tools passing in a held
+folder and a write refused there), its notices (exit 0 on anything, ASCII, the
+task and the stamp), how it renders a result (one line, the head once, the
+fence), that nothing it returns carries a `by`, a flow or a place, and that
+every capability it declares is exercised. the hook payloads only its client
+knows are its fixtures: `agentweft/conformance/fixtures/clients/<client>/`
+for core's, a folder of its own through `--fixtures`.
 
 a run's question is asked the way the adapter says. `claude-code` asks it
 with Claude Code's picker (its `AskUserQuestion` tool), which only the

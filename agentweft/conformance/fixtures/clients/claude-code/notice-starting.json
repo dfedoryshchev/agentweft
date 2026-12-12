@@ -1,0 +1,9 @@
+{"v": 1, "id": "notice-starting", "client": "claude-code",
+ "says": "the hook before run_start shows the task and leaves the stamp",
+ "kind": "notice", "verb": "starting",
+ "task": "fix the empty list case in calc.py",
+ "payload": {"session_id": "00000000-0000-4000-8000-000000000001",
+             "cwd": "{held}", "tool_name": "mcp__agentweft__run_start",
+             "tool_input": {"flow": "fix-with-test",
+                            "task": "fix the empty list case in calc.py",
+                            "place": "{held}"}}}

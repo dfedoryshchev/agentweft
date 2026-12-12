@@ -985,8 +985,8 @@ TOOLS = {"run_start": run_start, "run_wait": run_wait,
 
 
 def dialog_by(place=None, found=None):
-    """-> how an answer through a dialog came: where an Elicitation hook in
-    the operator's user settings could answer it with no person (read again
+    """-> how an answer through a dialog came: where a hook in the
+    operator's user settings could answer it with no person (read again
     at each answer: a hook added mid-session runs too), it is marked so.
     raises ValueError when the run's folder carries such a hook in its own
     settings: then no answer from a session is taken there."""
@@ -1177,7 +1177,7 @@ def child(argv, timeout):
     """a python process of this repo's, both ends of its pipe in utf-8: left
     to the platform, each end picks the locale's, which cannot hold every
     character a model or a flow name has. on a console no window shows: a
-    server Claude Code starts may have none, and a console program started
+    server a client starts may have none, and a console program started
     from a process with none opens a window of its own."""
     from agentweft.runner import tree
 

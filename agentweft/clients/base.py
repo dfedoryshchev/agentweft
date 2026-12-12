@@ -50,7 +50,8 @@ class Client(object):
     def hook(self, verb):
         """-> the callable behind `agentweft client <name> <verb>` (guard,
         ready, hello, starting), -> an exit code; None for a hook the
-        client does not have."""
+        client does not have. a notice hook (hello, starting) takes
+        `stdin` and `stdout`, byte streams, the process's own by default."""
         return None
 
     def asks(self, who, step, first):

@@ -1,12 +1,5 @@
 {
- "agentweft/clients/__init__.py": {"claude-code": 1},
- "agentweft/mcp/server.py": {"Claude Code": 1, "Elicitation": 1},
- "agentweft/runner/chain.py": {"Read": 12},
- "agentweft/runner/cli.py": {"Claude Code": 3, "claude-code": 1},
+ "agentweft/runner/cli.py": {"Claude Code": 2, "claude-code": 1},
  "agentweft/runner/doorcli.py": {"Claude Code": 1, "SessionStart": 1},
- "agentweft/runner/handoff.py": {"Bash": 10, "Glob": 4, "Grep": 6, "Read": 15},
- "agentweft/runner/init.py": {"Claude Code": 3},
- "agentweft/runner/output.py": {"Claude Code": 1},
- "agentweft/runner/result.py": {"Claude Code": 1, "Elicitation": 1},
- "agentweft/runner/retro.py": {"Edit": 1, "MultiEdit": 1, "NotebookEdit": 1, "Write": 2}
+ "agentweft/runner/result.py": {"Claude Code": 1, "Elicitation": 1}
 }

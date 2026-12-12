@@ -1,0 +1,5 @@
+{"v": 1, "id": "guard-unknown", "client": "claude-code",
+ "says": "a tool the adapter does not list may write, and is refused in a held folder",
+ "kind": "guard", "class": "other",
+ "payload": {"cwd": "{held}", "tool_name": "conformance-kit-unknown-tool",
+             "tool_input": {}}}

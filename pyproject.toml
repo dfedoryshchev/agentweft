@@ -37,6 +37,7 @@ include = ["agentweft*"]
 agentweft = ["fragments/*.md", "roles/library/*.md", "skills/*/SKILL.md",
              "guardrails/prices.yaml", "providers/tiers.yaml",
              "conformance/fixtures/*/*.json",
+             "conformance/fixtures/clients/*/*.json",
              "integrations/claude-code/.claude-plugin/plugin.json",
              "integrations/claude-code/.mcp.json",
              "integrations/claude-code/hooks/hooks.json",

@@ -1,0 +1,5 @@
+{"v": 1, "id": "notice-hello", "client": "claude-code",
+ "says": "the session-start hook in a folder no run holds says agentweft is ready",
+ "kind": "notice", "verb": "hello",
+ "payload": {"session_id": "00000000-0000-4000-8000-000000000001",
+             "cwd": "{held}", "source": "startup"}}

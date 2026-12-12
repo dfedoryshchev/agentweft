@@ -92,7 +92,9 @@ skip. no network, no model call, nothing written outside a temp folder of
 its own. exit 0 when every check passes, 1 when one fails, 2 when the
 command line names no adapter it can load; `--json` prints the report, held
 by the schema in `agentweft/conformance/schema.py` (`python -m
-agentweft.conformance.schema` prints it with the fixture schema).
+agentweft.conformance.schema` prints it with the fixture schema). the same
+command with `--client` checks a client adapter instead (`mcp.md`, "client
+adapters").
 
 the invariants:
 

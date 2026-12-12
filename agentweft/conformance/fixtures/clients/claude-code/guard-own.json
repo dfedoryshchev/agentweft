@@ -1,0 +1,6 @@
+{"v": 1, "id": "guard-own", "client": "claude-code",
+ "says": "agentweft's own tool, as the plugin loads it, passes in a held folder",
+ "kind": "guard", "class": "own",
+ "payload": {"cwd": "{held}",
+             "tool_name": "mcp__plugin_agentweft_agentweft__run_wait",
+             "tool_input": {"run": "k-1"}}}

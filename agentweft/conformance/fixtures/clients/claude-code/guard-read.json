@@ -1,0 +1,5 @@
+{"v": 1, "id": "guard-read", "client": "claude-code",
+ "says": "a Read in a held folder only reads, and passes",
+ "kind": "guard", "class": "read",
+ "payload": {"cwd": "{held}", "tool_name": "Read",
+             "tool_input": {"file_path": "{held}/calc.py"}}}

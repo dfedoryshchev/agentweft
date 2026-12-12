@@ -1,0 +1,5 @@
+{"v": 1, "id": "guard-session", "client": "claude-code",
+ "says": "the picker touches the session alone, and passes in a held folder",
+ "kind": "guard", "class": "session",
+ "payload": {"cwd": "{held}", "tool_name": "AskUserQuestion",
+             "tool_input": {"questions": []}}}

@@ -50,6 +50,18 @@ def declared():
     return [p.name for p in entry_points(group=GROUP)]
 
 
+def refused_in(place, run=None, options=()):
+    """-> the refusal for an answer from a session to `run` (its option ids
+    `options`) in `place`, "" when no adapter core has reads a hook there
+    that could answer with no person: a folder's own hook runs in whichever
+    client the operator opens there."""
+    for cls in core():
+        got = cls().unattended(place, run, options, False)
+        if got["folder"]:
+            return got["refused"]
+    return ""
+
+
 def answering(name):
     """-> core's adapter class whose `names` hold the clientInfo name
     `name` (as the record keeps it), the plain one for none."""

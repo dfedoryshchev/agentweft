@@ -152,7 +152,7 @@ def relayed_wrong(client, answer, found, run):
     can: it names the program that relays the operator's answer, goes
     with an answer, and is refused, as `agentweft answer --relayed` is,
     where the run's folder carries a hook in its own settings."""
-    from agentweft.mcp import hooked
+    from agentweft import clients
     from agentweft.mcp.server import named
 
     if not client or not named(client):
@@ -161,9 +161,8 @@ def relayed_wrong(client, answer, found, run):
     if answer is None:
         return "--relayed goes with --answer: it says who passed the answer on"
     workdir = (found.data.get("workdir") if found else "") or ""
-    if workdir and hooked.in_folder(workdir):
-        return hooked.refused(found.origin if found else run)
-    return ""
+    return clients.refused_in(workdir, found.origin if found else run) \
+        if workdir else ""
 
 
 def carried(name, run, fm):

@@ -1,6 +1,8 @@
-"""the conformance check's two contracts, as JSON Schema: a fixture (what a
+"""the conformance check's contracts, as JSON Schema: a fixture (what a
 step asked, what the wire must get, the raw reply the transport plays back,
-the reply the adapter must make of it) and the report it prints.
+the reply the adapter must make of it) and the report it prints, and for a
+client adapter (`--client`) its fixture (a hook payload only its client
+knows, with the class or notice it must make of it) and its report.
 
 both are walked by the same checker as the connectors file
 (`agentweft.providers.schema.check`), so they use only its keywords.
@@ -99,6 +101,45 @@ REPORT = {
 }
 
 
+CLIENT_FIXTURE = {
+    "$schema": DRAFT,
+    "$id": "urn:agentweft:conformance-client-fixture:1",
+    "title": "agentweft client conformance fixture",
+    "type": "object",
+    "x-unknown": "is not a key of a client fixture",
+    "required": ["v", "id", "client", "says", "kind", "payload"],
+    "additionalProperties": False,
+    "properties": {
+        "v": {"const": 1},
+        "id": TEXT,
+        "client": TEXT,
+        "says": TEXT,
+        "kind": {"enum": ["guard", "notice"]},
+        "payload": {"type": "object"},
+        "class": {"enum": ["read", "session", "own", "own_skill", "shell",
+                           "write", "other"]},
+        "verb": {"enum": ["starting", "hello"]},
+        "task": {"type": "string"},
+    },
+}
+
+CLIENT_REPORT = {
+    "$schema": DRAFT,
+    "$id": "urn:agentweft:conformance-client-report:1",
+    "title": "agentweft client conformance report",
+    "type": "object",
+    "x-unknown": "is not a key of a client report",
+    "required": ["v", "client", "passed", "checks"],
+    "additionalProperties": False,
+    "properties": {
+        "v": {"const": 1},
+        "client": TEXT,
+        "passed": {"type": "boolean"},
+        "checks": REPORT["properties"]["checks"],
+    },
+}
+
+
 def check(value, node):
     """-> complaints about `value` against `node`, each led by its path."""
     from agentweft.providers import schema
@@ -107,5 +148,7 @@ def check(value, node):
 
 
 if __name__ == "__main__":
-    sys.stdout.write(json.dumps({"fixture": FIXTURE, "report": REPORT},
+    sys.stdout.write(json.dumps({"fixture": FIXTURE, "report": REPORT,
+                                 "client-fixture": CLIENT_FIXTURE,
+                                 "client-report": CLIENT_REPORT},
                                 indent=2) + "\n")

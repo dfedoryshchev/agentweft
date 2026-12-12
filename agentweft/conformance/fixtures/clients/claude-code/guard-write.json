@@ -1,0 +1,6 @@
+{"v": 1, "id": "guard-write", "client": "claude-code",
+ "says": "an Edit of a file in a held folder may change it, and is refused",
+ "kind": "guard", "class": "write",
+ "payload": {"cwd": "{held}", "tool_name": "Edit",
+             "tool_input": {"file_path": "{held}/calc.py",
+                            "old_string": "a", "new_string": "b"}}}
