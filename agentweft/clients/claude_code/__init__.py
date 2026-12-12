@@ -11,11 +11,11 @@ class ClaudeCode(Client):
     display = "Claude Code"
     reads = guard.WORDS_READ
     later = "from /tasks, or "
-    # Claude Code moves an MCP call still running at 120 s to a background
-    # task (its own setting, 120 s by default), so a call that waits comes
-    # back before that with the run's progress, and the session calls
-    # run_wait again
-    wait_s = 90
+    # past Claude Code's auto-background threshold (CLAUDE_CODE_MCP_AUTO_
+    # BACKGROUND_MS, 120 s by default) a waiting call moves to a background
+    # task and the session is free; under its 30 min idle limit for a stdio
+    # call that sends nothing
+    wait_s = 600
 
     @classmethod
     def capabilities(cls):

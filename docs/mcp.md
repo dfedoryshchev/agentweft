@@ -20,21 +20,27 @@ run another one started, and a run goes on with its server gone.
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused. a client
   that takes tasks gets the run's id at once, as a task; any other call waits
-  as `run_wait` does, at most 90 seconds, and a run still working comes back
+  as `run_wait` does, as long as its client adapter says, and a run still
+  working comes back
   with its id and `progress`, so a question it asks later reaches the
   operator through `run_wait`'s `said`. the same holds for the plain call
   that carries a dialog's answer back. the run's gates take their python
   from the server's environment, which is that of the shell that started
   Claude Code (`docs/quickstart.md`), and its result says which file they
   start (`gates_python`).
-- `run_wait {run}` - returns once the run asks a question or ends, or after
-  90 seconds still working, with `progress`: one line of the step it is at
+- `run_wait {run}` - returns once the run asks a question or ends, or, still
+  working, once the client adapter's bound passes (90 seconds; 10 minutes
+  for `claude-code`), with `progress`: one line of the step it is at
   and how long it has worked, the time it waited on the operator (a
   question asked to the leg its answer started) not counted, and the
-  session calls it again (Claude Code
-  moves an MCP call still running at 120 seconds to a background task,
-  `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`; a client polling a task is not held
-  to it). it carries its state, the open question objects and the
+  session calls it again. Claude Code moves an MCP call still running at 2
+  minutes to a background task (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, 0
+  turns it off), so with a bound past that the session is free while the
+  run works and the call's result reaches it when the run asks or ends; 10
+  minutes stays under the 30 minutes Claude Code gives a stdio call that
+  sends nothing. a session where it moves nothing (a subagent, a
+  non-interactive one) is held for up to that bound. a client polling a
+  task is not held at all. it carries its state, the open question objects and the
   handoff's path, never the handoff's text, and the head only once the run
   has ended (completed, failed, cancelled), never while it works or waits.
   a run that ended failed is an ordinary result with status `failed`, as
@@ -139,8 +145,9 @@ is the same view of the run.
 the server's own child processes (the rollup) start on a console no window
 shows, since a server a client starts may have no console of its own.
 
-without the extension the call waits for the leg to park or end, at most 90
-seconds; a run still working then comes back as data with its id and
+without the extension the call waits for the leg to park or end, at most the
+client adapter's bound (`run_wait`); a run still working then comes back as
+data with its id and
 `progress`, and what it does next is read with `run_wait`, a question as
 `said`. a client whose adapter asks with a picker gets the park as data
 carrying `ask` (below), form elicitation or not. any other client that

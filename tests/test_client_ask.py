@@ -295,3 +295,8 @@ def test_the_start_notice_keeps_the_operator_s_picker_answers(tmp_path):
                                              "place": str(tmp_path)},
                               "transcript_path": str(path)})[0]
     assert "picked \"start it\" for: Start f in /p" in said
+
+
+def test_a_claude_code_wait_is_past_its_background_threshold():
+    assert ClaudeCode.wait_s > 120
+    assert ClaudeCode.wait_s < 30 * 60
