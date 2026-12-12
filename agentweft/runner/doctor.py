@@ -504,7 +504,7 @@ def checked(argv, pythons=None):
 
 
 def cmd_doctor():
-    """agentweft doctor [--flows <dir>] [--json]"""
+    """agentweft doctor [--flows <dir>] [--json | --brief]"""
     pythons = []
     lines, found = checked(sys.argv, pythons)
     failed = any(l.level == FAIL for l in lines)
@@ -512,12 +512,26 @@ def cmd_doctor():
         print(json.dumps({"ok": not failed, "flows": found,
                           "checks": [l.data() for l in lines],
                           "gates_python": pythons}))
+    elif "--brief" in sys.argv:
+        print("\n".join(brief(lines)))
     else:
         for line in lines:
             print(line.text())
         print()
         print(closing(lines))
     return 1 if failed else 0
+
+
+def brief(lines):
+    """-> `--brief`: one line per FAIL and warn check, its detail on the
+    same line, then the count of checks, FAILs and warns."""
+    out = [l.level + " " + l.what + (": " + " ".join(l.detail.split())
+                                     if l.detail else "")
+           for l in lines if l.level != OK]
+    count = dict((k, sum(1 for l in lines if l.level == k))
+                 for k in (FAIL, WARN))
+    return out + ["doctor: %d checked, %d %s, %d %s" % (
+        len(lines), count[FAIL], FAIL, count[WARN], WARN)]
 
 
 NEXT = ("next: agentweft show <flow> --resolved says each step's connector"

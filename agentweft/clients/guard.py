@@ -59,8 +59,8 @@ LANE = tuple(re.compile(p) for p in (
     "agentweft questions " + RUN_ID,
     "agentweft events " + RUN_ID,
     "agentweft events " + RUN_ID + " --since " + NUMBER,
-    "agentweft list", "agentweft list --json",
-    "agentweft doctor", "agentweft doctor --json",
+    "agentweft list", "agentweft list --json", "agentweft list --brief",
+    "agentweft doctor", "agentweft doctor --json", "agentweft doctor --brief",
     "agentweft cancel " + RUN_ID)) + (RELAYED,)
 DROPPED = re.compile("[^a-z0-9 _./-]")
 BLANKS = re.compile("[\t\r\n]")

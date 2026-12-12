@@ -115,32 +115,67 @@ def runner_steps(spec):
     return out
 
 
-def list_json(argv):
-    import json
-
+def listed_flows(argv):
+    """-> (the root read, the flows the server starts, each flow's entry)
+    as `list --json` and `list --brief` say them; raises ValueError for a
+    root or an `mcp:` block that cannot be read."""
     from agentweft.mcp import server
 
-    try:
-        root = listed_root(argv)
-        starts = server.allowed()
-    except ValueError as e:
-        print(json.dumps({"error": str(e)}))
-        return 1
+    root = listed_root(argv)
+    starts = server.allowed()
     was = FLOW_ROOT[0]
     FLOW_ROOT[0] = str(root)
     try:
-        names = flows()
-        listed = [dict(flow_entry(n), startable=n in starts) for n in names]
+        listed = [dict(flow_entry(n), startable=n in starts)
+                  for n in flows()]
     finally:
         FLOW_ROOT[0] = was
+    return root, starts, listed
+
+
+def list_json(argv):
+    import json
+
+    try:
+        root, starts, listed = listed_flows(argv)
+    except ValueError as e:
+        print(json.dumps({"error": str(e)}))
+        return 1
     print(json.dumps({"root": str(root), "starts": starts, "flows": listed},
                      ensure_ascii=False))
-    return 0 if names else 1
+    return 0 if listed else 1
+
+
+def brief_of(f):
+    """-> one flow of `list --brief` in one line: what it takes and gives,
+    its lead, and that it takes no task where it does not."""
+    p = f["promises"]
+    lead = ("lead " + str(f["lead"])) if f.get("automation") else \
+        "no lead: every question goes to the operator"
+    return (f["name"] + ": takes " + " ".join(p["inputs"].split())
+            + "; gives " + " ".join(p["outputs"].split()) + "; " + lead
+            + ("" if f.get("takes_task") else "; takes no task"))
+
+
+def list_brief(argv):
+    """`list --brief`: the flows `list --json` names startable, one line
+    each (`brief_of`)."""
+    try:
+        _, _, listed = listed_flows(argv)
+    except ValueError as e:
+        print("error: " + str(e))
+        return 1
+    shown = [f for f in listed if f.get("startable") and "promises" in f]
+    for f in shown:
+        print(brief_of(f))
+    return 0 if shown else 1
 
 
 def cmd_list():
     if "--json" in sys.argv:
         return list_json(sys.argv)
+    if "--brief" in sys.argv:
+        return list_brief(sys.argv)
     if not flows():
         print(missing())
         return 1
@@ -260,9 +295,10 @@ def cmd_help():
                    [--on-stop keep|revert-tests] [--keep-warm]
                    [--target <branch>]
                    [--output-format text|json|stream-json]
-  agentweft list [--json]         what flows there are; --json gives each
-                                  one's promises and lead, read from the
-                                  flows the MCP server starts
+  agentweft list [--json | --brief]   what flows there are; --json gives
+                                  each one's promises and lead, read from
+                                  the flows the MCP server starts; --brief
+                                  the startable ones, one line each
   agentweft size [<path> ...] [--workdir <dir>] [--since <commit>]
                    [--ranking <file> | --flow <flow>] [--json]
                                   how big and how risky the change in the
@@ -271,9 +307,11 @@ def cmd_help():
                                   --resolved, who serves each call and what
                                   it asks, at $0
   agentweft spend                 what the last runs cost
-  agentweft doctor|check [--json]   is this machine set up to run a flow:
-                                  the flows it finds, each provider, Claude
-                                  Code, the gates' python
+  agentweft doctor|check [--json | --brief]   is this machine set up to
+                                  run a flow: the flows it finds, each
+                                  provider, each client, the gates' python;
+                                  --brief only what fails or warns, and a
+                                  count
   agentweft settings              every setting in plain words, its default
                                   and where to change it (docs/settings.md)
   agentweft step <flow> <role-or-step> [--workdir <dir>]

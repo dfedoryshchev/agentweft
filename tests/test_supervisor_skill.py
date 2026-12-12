@@ -190,10 +190,52 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
 
 
 def test_the_supervisor_s_own_json_stays_out_of_the_session():
-    for n in (1, 2):
+    for n, command in ((1, "`agentweft doctor --brief`"),
+                       (2, "`agentweft list --brief`")):
         said = " ".join(item(n).split())
         assert said.startswith(str(n) + ". Once per session"), said
-        assert "Print none of its JSON" in said, said
+        assert command in said and "--json" not in said, said
+
+
+def test_list_brief_is_one_line_per_startable_flow(monkeypatch):
+    whole = listed(monkeypatch, "--flows", str(REPO / "flows"))
+    code, out = ran(["agentweft", "list", "--brief", "--flows",
+                     str(REPO / "flows")], monkeypatch)
+    assert code == 0, out
+    lines = out.rstrip("\n").split("\n")
+    startable = [f for f in whole["flows"] if f.get("startable")]
+    assert len(lines) == len(startable)
+    for line, f in zip(lines, startable):
+        assert line.startswith(f["name"] + ": "), line
+        assert f["promises"]["inputs"] in line
+        assert ("lead " + f["lead"]) in line if f["automation"] else \
+            "no lead: every question goes to the operator" in line
+    assert any(not f["automation"] and f["lead"] for f in startable), \
+        "a flow that says `lead: none` reads as no lead"
+
+
+def test_doctor_brief_says_only_what_is_wrong_and_a_count(monkeypatch):
+    from agentweft.runner import doctor
+
+    lines = [doctor.Line(doctor.OK, "flows", "8 in flows"),
+             doctor.Line(doctor.WARN, "gates", "pytest is old"),
+             doctor.Line(doctor.FAIL, "connectors", "no such file\nat all")]
+    monkeypatch.setattr(doctor, "checked", lambda argv, pythons=None: (
+        lines, []))
+    monkeypatch.setattr(sys, "argv", ["agentweft", "doctor", "--brief"])
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = doctor.cmd_doctor()
+    assert code == 1
+    assert out.getvalue().split("\n") == [
+        "warn gates: pytest is old", "FAIL connectors: no such file at all",
+        "doctor: 3 checked, 1 FAIL, 1 warn", ""]
+    monkeypatch.setattr(doctor, "checked", lambda argv, pythons=None: (
+        lines[:1], []))
+    out = io.StringIO()
+    with redirect_stdout(out):
+        code = doctor.cmd_doctor()
+    assert code == 0 and out.getvalue() == "doctor: 1 checked, 0 FAIL, 0 warn\n"
 
 
 def test_the_skill_never_guesses_where_uncommitted_changes_came_from():

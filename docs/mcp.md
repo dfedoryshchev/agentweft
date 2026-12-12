@@ -206,8 +206,8 @@ a full path to a folder stops the server at its start.
 
 `agentweft/integrations/claude-code/` is a plugin folder: `.mcp.json` names
 `agentweft mcp`, the `agentweft` skill tells a session how to supervise a run
-(size and pick the flow through `agentweft doctor --json`, `list --json` and
-`size`, show the task, start it, wait, relay the operator's answer as given,
+(size and pick the flow through `agentweft doctor --brief`, `list --brief`
+and `size`, show the task, start it, wait, relay the operator's answer as given,
 hand back the head and the handoff's path; `docs/workflows.md`),
 `/agentweft:run <flow> <task>` starts one in the
 session's folder, and one `PreToolUse` hook on every tool, `agentweft client
@@ -229,8 +229,9 @@ character, one of these, `<run>` a run id and `<n>` a number: `agentweft
 --help`, `agentweft -h`, `agentweft status`, `agentweft status --json`,
 `agentweft status <run>`, `agentweft status <run> --json`, `agentweft
 questions <run>`, `agentweft events <run>`, `agentweft events <run> --since
-<n>`, `agentweft list`, `agentweft list --json`, `agentweft doctor`,
-`agentweft doctor --json`, `agentweft cancel <run>`, and the relayed answer
+<n>`, `agentweft list`, `agentweft list --json`, `agentweft list --brief`,
+`agentweft doctor`, `agentweft doctor --json`, `agentweft doctor --brief`,
+`agentweft cancel <run>`, and the relayed answer
 `agentweft answer <run> --option <id> --relayed <client>`. single spaces, no
 pipe, no quotes, nothing before or after; nothing in a line is parsed, as
 the hook is not told which shell will read it and bash, PowerShell and a

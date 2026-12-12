@@ -21,10 +21,11 @@ apart from the session, so closing the session leaves the run going.
 
 the plugin's `agentweft` skill is thin text over three commands, so the
 session sizes and picks by calling programs, never by its own reading:
-`agentweft doctor --json` once a session (is the setup whole),
-`agentweft list --json` (the flows the server starts, each with its promises,
-whether it takes a task, and the lead it names: `automation: false` means
-every question goes to the operator), and `agentweft size <path> ...
+`agentweft doctor --brief` once a session (one line per check that fails or
+warns, then a count), `agentweft list --brief` (the flows the server starts,
+one line each: what it takes and gives, the lead it names or that there is
+none, so every question goes to the operator, and whether it takes a task;
+`--json` of either carries the whole record for a program), and `agentweft size <path> ...
 --workdir <place> --json` (the change in the place since a commit, the named
 paths counted in, judged small or not and high, low or unknown blast, one
 reason a line; a risk map from `--ranking <file>` or a flow's `context:`
