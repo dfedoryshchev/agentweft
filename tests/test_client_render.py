@@ -105,6 +105,15 @@ def test_notes_past_the_most_are_counted():
     assert "- and 3 more in the handoff" in show
 
 
+def test_a_count_of_more_points_at_the_handoff_not_the_record_below():
+    head = "\n".join(["# f f-1: done", "", "## not done",
+                      "doubts, left as they are:", "- a doubt (worker)",
+                      "- (+4 " + front.MORE + ")"])
+    show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
+    assert front.MORE not in show and "below" not in show
+    assert "- (+4 more in the handoff)" in show.split("\n")
+
+
 def test_a_policed_end_is_marked_for_the_model_and_plain_for_the_operator(
         monkeypatch):
     monkeypatch.setattr(server, "policed", lambda found: True)

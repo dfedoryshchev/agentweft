@@ -24,6 +24,7 @@ RED = ("left red when the run stopped", "red now, tests the run started")
 NOTES_MOST = 5
 WAITS = "waits on you:"
 KNOW = "to know:"
+IN_HANDOFF = "more in the handoff"
 
 
 def data_line(run):
@@ -103,9 +104,10 @@ def known(parts):
     for e in entries(parts.get("## the one decision") or []):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
+    out = [l.replace(front.MORE, IN_HANDOFF) for l in out]
     if len(out) > NOTES_MOST:
         more = len(out) - NOTES_MOST
-        out = out[:NOTES_MOST] + ["- and %d more in the handoff" % more]
+        out = out[:NOTES_MOST] + ["- and %d %s" % (more, IN_HANDOFF)]
     return out
 
 
