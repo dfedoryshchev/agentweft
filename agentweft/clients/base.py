@@ -31,8 +31,12 @@ class Client(object):
     wait_s = None
     # whether a run started from this client comes back as an MCP task where
     # the request declares the tasks extension; False keeps the bounded
-    # plain wait, so the run's question reaches `ask`
+    # plain wait
     tasks = True
+    # whether a task asks the run's question through `input_required`; False
+    # ends the task at the question, its result carrying what `ask` gives,
+    # and the answer carries the run on as a new task, one per leg
+    task_input = True
     # the words a guard's refusal names for reading files meanwhile
     reads = "a tool that only reads"
     # where, besides the terminal, the client shows a waiting question again,

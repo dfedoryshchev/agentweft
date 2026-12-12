@@ -11,7 +11,9 @@ tools then answer with data.
 a run is an MCP task when the request that starts it carries the tasks
 extension (`io.modelcontextprotocol/tasks`); its id is the run's. a parked
 run is `input_required`, its question asked as a form, and the answer comes
-back through `tasks/update`. without the extension the call waits for the
+back through `tasks/update`; for a client adapter whose task asks nothing
+the task follows one leg and completes at the question, and the answer
+starts the next leg's task (`leg_task`). without the extension the call waits for the
 leg to park or end; a park then comes back as an `input_required` result
 the client answers by calling again, or, to a client that asks no person,
 as the question objects for `run_answer` to relay; a client adapter that
@@ -214,18 +216,33 @@ def elicits(params, legacy):
 def tools(params=None):
     flows = allowed()
     wait = str(wait_of(params or {}))
+    legs = legs_tasked(params or {}, False) is not None
     tasked = " returns the run's id at once as a task where the client" \
         " takes tasks; else it" if client_adapter(params or {}).tasks \
         else " it"
     run = {"type": "string", "description": "the run's id, as run_start"
            " returned it"}
+    starts = (" it returns at once as a task, its id the run's, that"
+              " completes when the run asks a question or ends, its result"
+              " the question or the end." if legs else tasked
+              + " waits until the run asks a question or ends, at most "
+              + wait + " seconds, and a run still working comes back with its"
+              " id and progress: call run_wait.")
+    waits = ("a run still working comes back at once as a task that"
+             " completes when the run asks a question or ends; a run that"
+             " waits or ended answers at once with its state, its open"
+             " question and the handoff's path." if legs else
+             "wait until the run asks a question or ends, at most " + wait
+             + " seconds, then return its state, its open question and the"
+             " handoff's path; a run still working comes back with its"
+             " progress: call run_wait again. call nothing else while"
+             " waiting.")
+    carries = (" the run then carries on as a new task that completes at"
+               " its next question or its end." if legs else "")
     return [
         {"name": "run_start",
          "description": "start an agentweft run of one allowed flow on a task,"
-         " in a folder." + tasked + " waits until the run asks a question"
-         " or ends, at most " + wait + " seconds, and a run"
-         " still working comes back with its id and progress: call run_wait."
-         " give it nothing but these three.",
+         " in a folder." + starts + " give it nothing but these three.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
              "required": ["flow", "place"],
@@ -238,11 +255,7 @@ def tools(params=None):
                  "place": {"type": "string", "description": "the full path"
                            " of the folder the run works in"}}}},
         {"name": "run_wait",
-         "description": "wait until the run asks a question or ends, at most"
-         " " + wait + " seconds, then return its state, its open"
-         " question and the handoff's path; a run still working comes back"
-         " with its progress: call run_wait again. call nothing else while"
-         " waiting.",
+         "description": waits,
          "inputSchema": {"type": "object", "additionalProperties": False,
                          "required": ["run"], "properties": {"run": run}}},
         {"name": "run_answer",
@@ -251,7 +264,8 @@ def tools(params=None):
          " words, or their words alone when they picked none; or, for a"
          " question that came with `ask`, what the picker gave back as"
          " picked, and the follow-up line's words as words. it is"
-         " recorded as relayed by this client. never answer for them.",
+         " recorded as relayed by this client." + carries
+         + " never answer for them.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
              "required": ["run", "question"],
@@ -506,7 +520,8 @@ def now_of(run):
             return again
         found = dict(found, status=taskstate.WORKING, reason=None,
                      exit=None, questions=[], head=CARRYING % leg,
-                     outcome=CARRYING % leg, carrying=CARRYING % leg)
+                     outcome=CARRYING % leg, carrying=CARRYING % leg,
+                     next_leg=leg)
     return found
 
 
@@ -649,8 +664,12 @@ def status_said(found):
         return found.get("outcome") or found["status"]
 
 
-def task_of(found):
-    """-> the task object of a run (`tasks/get`'s result)."""
+def task_of(found, task=None, client=None):
+    """-> the task object of a run (`tasks/get`'s result), `task` its id,
+    the run's by default. for a client adapter whose task asks nothing
+    (`Client.task_input` False) it is a leg's task (`leg_task`)."""
+    if client is not None and not client.task_input:
+        return leg_task(found, task or found["run"], client)
     run = found["run"]
     folder = Path(state.RUNS) / run
     out = {"taskId": run, "status": found["status"],
@@ -669,6 +688,57 @@ def task_of(found):
                         "message": "the run failed: " + str(found["reason"]),
                         "data": view(found)}
     return out
+
+
+def working_leg(found):
+    """-> the id of the leg that works for the working run `found`: the one
+    an answer just started, else its newest."""
+    return found.get("next_leg") or found.get("leg") or found["run"]
+
+
+def leg_task(found, task, client):
+    """-> the task `task` of the run `found`, for a client whose task asks
+    nothing: a task follows one leg, working while that leg works, and
+    completes once the run waits on a question or ends, its result the
+    tool's result for the run then (`called`); a task whose leg an answer
+    has carried on past is completed too. a cancelled run's task is
+    cancelled."""
+    run = found["run"]
+    status = found["status"]
+    if status == taskstate.WORKING and working_leg(found) == task:
+        state_ = taskstate.WORKING
+    elif status == taskstate.CANCELLED:
+        state_ = taskstate.CANCELLED
+    else:
+        state_ = taskstate.COMPLETED
+    out = {"taskId": task, "status": state_,
+           "statusMessage": stop_said(found) if found.get("stopping")
+           else status_said(found),
+           "createdAt": stamp(Path(state.RUNS) / task),
+           "lastUpdatedAt": stamp(Path(state.RUNS) / (
+               found.get("leg") or run) / "manifest.json"),
+           "ttlMs": None, "pollIntervalMs": POLL_MS}
+    if state_ == taskstate.COMPLETED:
+        out["result"] = called(found, error=unstarted(found), client=client)
+    return out
+
+
+def task_made(run, leg, client, carrying):
+    """-> a tool's result that hands back the task following leg `leg` of
+    `run` (`resultType` task), its status line said from the first poll."""
+    found = {"run": run, "leg": leg, "status": taskstate.WORKING,
+             "outcome": carrying}
+    return dict(task_of(found, leg, client), resultType="task")
+
+
+def legs_tasked(params, legacy):
+    """-> the request's client adapter when a run is followed as one task a
+    leg for it (`Client.task_input` False, the tasks extension declared),
+    else None."""
+    client = client_adapter(params)
+    if tasks_on(params, legacy) and client.tasks and not client.task_input:
+        return client
+    return None
 
 
 ASKED = threading.local()
@@ -763,6 +833,9 @@ def run_start(args, params, legacy):
     except ValueError as e:
         return said(str(e))
     run = got["run"]
+    client = legs_tasked(params, legacy)
+    if client is not None:
+        return task_made(run, run, client, "leg 1 running")
     if tasks_on(params, legacy) and client_adapter(params).tasks:
         return dict(task_of({"run": run, "status": taskstate.WORKING,
                              "outcome": "leg 1 running", "leg": run}),
@@ -859,6 +932,15 @@ def no_run(run):
 
 def run_wait(args, params, legacy):
     run = str(args.get("run") or "")
+    client = legs_tasked(params, legacy)
+    if client is not None:
+        found = now_of(run)
+        if found is None:
+            return no_run(run)
+        if found["status"] == taskstate.WORKING:
+            leg = working_leg(found)
+            return dict(task_of(found, leg, client), resultType="task")
+        return called(found, error=unstarted(found), client=client)
     found = waited(run, time.monotonic() + wait_of(params))
     if found is None:
         return no_run(run)
@@ -948,6 +1030,10 @@ def run_answer(args, params, legacy):
         return said("the answer did not carry " + got["run"] + " on: leg "
                     + got["leg"] + " ended before it wrote anything. "
                     + (door.printed(got["leg"]) or "it printed nothing"))
+    client = legs_tasked(params, legacy)
+    if client is not None:
+        return task_made(got["run"], got["leg"], client,
+                         "carries on with the operator's answer")
     return said("answered; " + got["leg"] + " carries " + got["run"]
                 + " on. run_wait for what comes next", error=False)
 
@@ -1023,11 +1109,22 @@ def tool_call(params, legacy):
     return TOOLS[name](args, params, legacy)
 
 
+def run_named(task):
+    """-> the run a task id names: the run of the leg it is, the id itself
+    when it is no plain folder name."""
+    if not task or Path(task).name != task or task.startswith("."):
+        return task
+    return door.run_of(task)
+
+
 def task_get(params):
-    found = now_of(str(params.get("taskId") or ""))
+    """-> the task object for `taskId`: a run's id, or, for a client whose
+    task follows one leg (`legs_tasked`), the id of any leg of a run."""
+    task = str(params.get("taskId") or "")
+    found = now_of(run_named(task))
     if found is None:
         raise Refused(INVALID, "unknown task id")
-    return task_of(found)
+    return task_of(found, task, client_adapter(params))
 
 
 def task_update(params):
@@ -1047,7 +1144,7 @@ def task_cancel(params):
     cancel: the run is asked to stop and given CANCEL_WAIT, and what is true
     of it then (cancelled, still asked to stop, ended before, or still
     running with its pids) is said by tasks/get alone."""
-    run = str(params.get("taskId") or "")
+    run = run_named(str(params.get("taskId") or ""))
     if door.status(run) is None:
         raise Refused(INVALID, "unknown task id")
     try:

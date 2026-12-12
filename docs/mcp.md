@@ -19,9 +19,9 @@ run another one started, and a run goes on with its server gone.
   flow in `place`, the full path of a folder under the allowed places. the
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused. a client
-  that takes tasks gets the run's id at once, as a task, unless its client
-  adapter keeps the plain wait (`claude-code` does: a task's question would
-  come as the form, never its picker); any other call waits
+  that takes tasks gets the run's id at once, as a task (`claude-code`'s
+  task ends at the run's question, below: "a task a leg"); any other call
+  waits
   as `run_wait` does, as long as its client adapter says, and a run still
   working comes back
   with its id and `progress`, so a question it asks later reaches the
@@ -42,7 +42,9 @@ run another one started, and a run goes on with its server gone.
   minutes stays under the 30 minutes Claude Code gives a stdio call that
   sends nothing. a session where it moves nothing (a subagent, a
   non-interactive one) is held for up to that bound. a client polling a
-  task is not held at all. it carries its state, the open question objects and the
+  task is not held at all, and a `claude-code` request that declares the
+  tasks extension gets a run still working as a task on its working leg,
+  and a run that waits or ended at once ("a task a leg"). it carries its state, the open question objects and the
   handoff's path, never the handoff's text, and the head only once the run
   has ended (completed, failed, cancelled), never while it works or waits.
   a run that ended failed is an ordinary result with status `failed`, as
@@ -80,6 +82,7 @@ run another one started, and a run goes on with its server gone.
   to the follow-up line the picker names for that label; the client
   adapter maps them to the option and text (`answer_of`), and nothing
   picked, or `leave it waiting`, answers nothing and the run keeps waiting.
+  for a client followed a task a leg it returns the new leg's task.
 - `run_cancel {run}` - cancels the run (`cancel` in `docs/front-door.md`):
   it asks the run to stop and waits up to 2 seconds. a run closed by then
   comes back `cancelled` with its `proof`; one not yet shown stopped comes
@@ -157,6 +160,25 @@ client capabilities do not declare the tasks extension are refused with
 is the same view of the run.
 the server's own child processes (the rollup) start on a console no window
 shows, since a server a client starts may have no console of its own.
+
+### a task a leg
+
+a client adapter whose task asks nothing (`task_input` false; `claude-code`,
+whose client serves a task's `input_required` as its form dialog, never the
+session's picker) has a run followed as one task a leg. `run_start` returns
+the task at once, its id the run's; its `statusMessage` is the line above
+from the first poll. it is never `input_required`: it completes once the run
+waits on a question or ends, its `result` the tool result `run_wait` would
+give then (the question with `ask`, or the end). the session asks the
+question and calls `run_answer`, which starts the next leg and returns a new
+task whose id is that leg's, carrying the run on to its next question or
+end. `run_wait` on a run still working returns the task of its working leg;
+on a run that waits or ended it answers at once. a task whose leg an answer
+has carried on past reads `completed`; a cancelled run's task reads
+`cancelled`. `tasks/get` and `tasks/cancel` take any leg's id. Claude Code
+keeps a task it polls across a restart of the session; a later session
+takes up a run by `run_wait` with its id, since the run's legs never
+depended on the session.
 
 without the extension the call waits for the leg to park or end, at most the
 client adapter's bound (`run_wait`); a run still working then comes back as
@@ -437,8 +459,8 @@ recorded `relayed:claude-code`, as every answer a session relays is: a run
 started in the session no longer records its answers as
 `operator:dialog`. the form stays for a client whose adapter asks with it
 (the plain one) and for a run as a task (`inputRequests`); a `claude-code`
-request that declares the tasks extension still gets the plain wait, so a
-run it starts is asked through the picker too.
+request that declares the tasks extension gets a task a leg, which ends at
+the question, so a run it starts is asked through the picker too.
 
 ## the resources
 

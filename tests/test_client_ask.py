@@ -230,12 +230,94 @@ def started(monkeypatch, tmp_path, name):
                              "place": str(tmp_path)}, p, False)
 
 
-def test_a_claude_code_start_with_tasks_still_waits_and_asks_with_the_picker(
+def test_a_claude_code_start_with_tasks_is_a_task_whose_question_ends_it(
         monkeypatch, tmp_path):
     got = started(monkeypatch, tmp_path, "claude-code")
+    assert got["resultType"] == "task" and got["taskId"] == "b-1"
+    assert got["status"] == "working" and "b-1" in got["statusMessage"]
+    p = params("claude-code")
+    p["_meta"][server.META_CAPS]["extensions"] = {server.TASKS: {}}
+    task = server.task_get(dict(p, taskId="b-1"))
+    assert task["status"] == "completed", task
+    assert "inputRequests" not in task
+    assert task["result"]["structuredContent"]["ask"]["picker"][
+        "question"] == "which colour should the button be?"
+
+
+def test_a_claude_code_start_without_tasks_keeps_the_bounded_wait(
+        monkeypatch, tmp_path):
+    q = SHAPES["plain needs"]
+    monkeypatch.setattr(server, "placed", lambda place: tmp_path)
+    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server.door, "start", lambda *a, **k: {"run": "b-1"})
+    monkeypatch.setattr(server, "now_of", lambda run: waiting(q))
+    got = server.run_start({"flow": "fix-with-test", "task": "x",
+                            "place": str(tmp_path)}, params("claude-code"),
+                           False)
     assert got.get("resultType") != "task"
     assert got["structuredContent"]["ask"]["picker"]["question"] == \
         "which colour should the button be?"
+
+
+def tasked(name):
+    p = params(name)
+    p["_meta"][server.META_CAPS]["extensions"] = {server.TASKS: {}}
+    return p
+
+
+def test_a_claude_code_wait_on_a_working_run_is_a_task_on_its_leg(
+        monkeypatch):
+    working = {"run": "b-1", "leg": "b-2", "status": "working",
+               "questions": [], "flow": "f"}
+    monkeypatch.setattr(server, "now_of", lambda run: dict(working))
+    monkeypatch.setattr(server, "waited", lambda *a: pytest.fail("held"))
+    monkeypatch.setattr(server, "status_said", lambda found: "agentweft | b-1"
+                        " working | at b.md | $0.12")
+    got = server.run_wait({"run": "b-1"}, tasked("claude-code"), False)
+    assert got["resultType"] == "task" and got["taskId"] == "b-2"
+    assert got["statusMessage"] == "agentweft | b-1 working | at b.md | $0.12"
+    task = server.task_get(dict(tasked("claude-code"), taskId="b-2"))
+    assert task["status"] == "working"
+    assert task["statusMessage"].startswith("agentweft | b-1")
+    assert server.task_get(dict(tasked("claude-code"), taskId="b-1"))[
+        "status"] == "completed"
+
+
+def test_a_claude_code_wait_on_a_waiting_run_answers_at_once(monkeypatch):
+    q = SHAPES["plain needs"]
+    monkeypatch.setattr(server, "now_of", lambda run: waiting(q))
+    monkeypatch.setattr(server, "waited", lambda *a: pytest.fail("held"))
+    got = server.run_wait({"run": "b-1"}, tasked("claude-code"), False)
+    assert got.get("resultType") != "task"
+    assert got["structuredContent"]["ask"]["picker"]["question"] == \
+        "which colour should the button be?"
+
+
+def test_a_claude_code_answer_carries_the_run_on_as_a_new_task(monkeypatch):
+    q = SHAPES["conflict, a lead"]
+    monkeypatch.setattr(server.door, "status", lambda run: waiting(q))
+    monkeypatch.setattr(server, "held_here", lambda found: "")
+    monkeypatch.setattr(server.door, "answer",
+                        lambda *a, **k: {"run": "b-1", "leg": "b-3"})
+    monkeypatch.setattr(server, "landed", lambda leg: True)
+    label = question.LABELS[question.REQUEST][0]
+    got = server.run_answer({"run": "b-1", "question": "b-2", "picked": label,
+                             "words": "keep it red"}, tasked("claude-code"),
+                            False)
+    assert got["resultType"] == "task" and got["taskId"] == "b-3", got
+    assert "b-1" in got["statusMessage"]
+    plain = server.run_answer({"run": "b-1", "question": "b-2",
+                               "option": question.REQUEST,
+                               "text": "keep it red"}, tasked("x"), False)
+    assert plain.get("resultType") != "task"
+
+
+def test_a_plain_client_s_task_still_asks_through_input_required(
+        monkeypatch):
+    q = SHAPES["plain needs"]
+    monkeypatch.setattr(server, "now_of", lambda run: waiting(q))
+    task = server.task_get(dict(tasked("some-client"), taskId="b-1"))
+    assert task["status"] == "input_required" and task["inputRequests"]
 
 
 def test_a_plain_client_with_tasks_keeps_the_task(monkeypatch, tmp_path):

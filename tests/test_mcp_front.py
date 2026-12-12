@@ -510,6 +510,54 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     assert answered["data"]["by"] == "relayed:claude-code"
 
 
+def test_claude_code_s_task_ends_at_the_question_and_the_answer_opens_another(
+        home):
+    tmp_path, said, open_ = home
+    c = open_(name="claude-code")
+    got = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))
+    assert got["resultType"] == "task" and got["status"] == "working", got
+    run = got["taskId"]
+    assert run in got["statusMessage"]
+    asked = c.poll(run, ("completed", "failed", "input_required"))
+    assert asked["status"] == "completed", asked
+    view = asked["result"]
+    assert view["structuredContent"]["ask"]["picker"]["question"] == \
+        "which colour?"
+    said.write_text("done b" + NL, encoding="utf-8")
+    sent = c.call("run_answer", run=run, question=view["structuredContent"][
+        "question"], picked="green")
+    assert sent["resultType"] == "task", sent
+    leg = sent["taskId"]
+    assert leg != run and run in sent["statusMessage"]
+    assert c.ok("tasks/get", {"taskId": run})["status"] == "completed"
+    done = c.poll(leg, ("completed", "failed", "cancelled"))
+    assert done["status"] == "completed", done
+    assert done["result"]["structuredContent"]["status"] == "completed"
+    again = c.call("run_wait", run=run)
+    assert again.get("resultType") != "task"
+    assert again["structuredContent"]["status"] == "completed"
+    [answered] = [e for e in events_of(tmp_path, run)
+                  if e["type"] == "question.answered"]
+    assert answered["data"]["by"] == "relayed:claude-code"
+
+
+def test_claude_code_s_wait_on_a_working_run_is_a_task_a_later_session_takes(
+        home):
+    tmp_path, _, open_ = home
+    c = open_(name="claude-code")
+    run = c.call("run_start", flow="g", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    c.proc.kill()
+    c.proc.wait(20)
+    later = open_(name="claude-code")
+    got = later.call("run_wait", run=run)
+    if got.get("resultType") == "task":
+        assert got["taskId"] == run
+        got = later.poll(run, ("completed",))["result"]
+    assert got["structuredContent"]["status"] == "input_required", got
+
+
 def test_a_call_that_waits_never_holds_the_others_and_ends_when_cancelled(
         home):
     import queue

@@ -44,15 +44,18 @@ a command, never from your own reading of the code.
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a
    second start in a folder a run works in is refused; say so and wait for the
-   first. The call holds until the run asks or ends, at most 10 minutes. Past 2 minutes Claude Code moves it to a background
-   task and you are free: say once, in one line, that the run works and its
-   question or its end comes back here by itself, then end your turn. It
-   comes back as a question (item 7), an end (item 8), or the run still
-   working with its id: keep that id and go on with item 6.
-6. Call `run_wait(run)`. It holds as run_start does (item 5) and
-   moves to the background the same way: say so once and end your turn. A
-   run still working comes back as one line (the step, the time run); call
-   `run_wait(run)` again at once, saying at most that line.
+   first. It returns at once as a background task whose id is the run's id:
+   keep that id. Say once, in one line, that the run works and its question
+   or its end comes back here by itself, then end your turn. The task's
+   result arrives as a task notification: a question (item 7) or an end
+   (item 8). Without a task the call holds until the run asks or ends, at
+   most 10 minutes, and past 2 minutes Claude Code moves it to the
+   background the same way; a run still working comes back with its id: go
+   on with item 6.
+6. Call `run_wait(run)` only when the operator asks after a run, or to take
+   up a run a session before this one started. A run still working comes
+   back as a background task, as in item 5: say so once and end your turn. A
+   run that waits or ended comes back at once (item 7 or item 8).
 7. A result that carries `ask` is a run's question. Print `ask.show` as it
    is, every line: the run's own
    words, as it is, never a summary. Add nothing of your own: no comment, no
@@ -67,7 +70,9 @@ a command, never from your own reading of the code.
    carries beside `ask`, `picked` the answer string
    the picker gave, the label or what the operator typed under Other, and
    `words` their words to that line; the server maps it to the run's answer
-   and records it as relayed by this client, as their answer. When it says
+   and records it as relayed by this client, as their answer. It returns a
+   new background task that carries the run on: end your turn; its result
+   arrives the same way as item 5's. When it says
    nothing was picked, say in one line that the run keeps waiting. When it
    refuses the answer, say why in one line and ask the same `ask.picker`
    again. A question the client shows as a dialog: say one line and stop.
