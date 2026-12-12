@@ -19,7 +19,9 @@ run another one started, and a run goes on with its server gone.
   flow in `place`, the full path of a folder under the allowed places. the
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused. a client
-  that takes tasks gets the run's id at once, as a task; any other call waits
+  that takes tasks gets the run's id at once, as a task, unless its client
+  adapter keeps the plain wait (`claude-code` does: a task's question would
+  come as the form, never its picker); any other call waits
   as `run_wait` does, as long as its client adapter says, and a run still
   working comes back
   with its id and `progress`, so a question it asks later reaches the
@@ -385,7 +387,9 @@ the answer comes back through `run_answer`'s `picked` and `words` and is
 recorded `relayed:claude-code`, as every answer a session relays is: a run
 started in the session no longer records its answers as
 `operator:dialog`. the form stays for a client whose adapter asks with it
-(the plain one) and for a run as a task (`inputRequests`).
+(the plain one) and for a run as a task (`inputRequests`); a `claude-code`
+request that declares the tasks extension still gets the plain wait, so a
+run it starts is asked through the picker too.
 
 ## the resources
 

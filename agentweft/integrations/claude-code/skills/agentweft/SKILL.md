@@ -42,15 +42,12 @@ a command, never from your own reading of the code.
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a
    second start in a folder a run works in is refused; say so and wait for the
-   first. Where the call returns no task it holds until the run asks or ends,
-   at most 10 minutes. Past 2 minutes Claude Code moves it to a background
+   first. The call holds until the run asks or ends, at most 10 minutes. Past 2 minutes Claude Code moves it to a background
    task and you are free: say once, in one line, that the run works and its
    question or its end comes back here by itself, then end your turn. It
    comes back as a question (item 7), an end (item 8), or the run still
    working with its id: keep that id and go on with item 6.
-6. Where the call returns a task, the client polls it, its status line says
-   where the run is, and a question comes as a dialog: say one line and stop.
-   Otherwise call `run_wait(run)`. It holds as run_start does (item 5) and
+6. Call `run_wait(run)`. It holds as run_start does (item 5) and
    moves to the background the same way: say so once and end your turn. A
    run still `working` comes back with `progress`, one line (the step, the
    time run); call `run_wait(run)` again at once, saying at most that line.

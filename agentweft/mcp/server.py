@@ -214,13 +214,15 @@ def elicits(params, legacy):
 def tools(params=None):
     flows = allowed()
     wait = str(wait_of(params or {}))
+    tasked = " returns the run's id at once as a task where the client" \
+        " takes tasks; else it" if client_adapter(params or {}).tasks \
+        else " it"
     run = {"type": "string", "description": "the run's id, as run_start"
            " returned it"}
     return [
         {"name": "run_start",
          "description": "start an agentweft run of one allowed flow on a task,"
-         " in a folder. returns the run's id at once as a task where the"
-         " client takes tasks; else it waits until the run asks a question"
+         " in a folder." + tasked + " waits until the run asks a question"
          " or ends, at most " + wait + " seconds, and a run"
          " still working comes back with its id and progress: call run_wait."
          " give it nothing but these three.",
@@ -736,7 +738,7 @@ def run_start(args, params, legacy):
     except ValueError as e:
         return said(str(e))
     run = got["run"]
-    if tasks_on(params, legacy):
+    if tasks_on(params, legacy) and client_adapter(params).tasks:
         return dict(task_of({"run": run, "status": taskstate.WORKING,
                              "outcome": "leg 1 running", "leg": run}),
                     resultType="task")

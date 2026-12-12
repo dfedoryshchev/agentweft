@@ -213,6 +213,35 @@ def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
     assert "ask" not in json.dumps(plain.get("structuredContent") or {})
 
 
+def started(monkeypatch, tmp_path, name):
+    """-> run_start's result for a request declaring the tasks extension and
+    form elicitation from client `name`, the run waiting on a question."""
+    q = SHAPES["plain needs"]
+    monkeypatch.setattr(server, "placed", lambda place: tmp_path)
+    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server.door, "start",
+                        lambda *a, **k: {"run": "b-1"})
+    monkeypatch.setattr(server.door, "status", lambda run: waiting(q))
+    monkeypatch.setattr(server, "now_of", lambda run: waiting(q))
+    p = params(name)
+    p["_meta"][server.META_CAPS]["extensions"] = {server.TASKS: {}}
+    return server.run_start({"flow": "fix-with-test", "task": "x",
+                             "place": str(tmp_path)}, p, False)
+
+
+def test_a_claude_code_start_with_tasks_still_waits_and_asks_with_the_picker(
+        monkeypatch, tmp_path):
+    got = started(monkeypatch, tmp_path, "claude-code")
+    assert got.get("resultType") != "task"
+    assert got["structuredContent"]["ask"]["picker"]["question"] == \
+        "which colour should the button be?"
+
+
+def test_a_plain_client_with_tasks_keeps_the_task(monkeypatch, tmp_path):
+    got = started(monkeypatch, tmp_path, "some-client")
+    assert got["resultType"] == "task" and got["taskId"] == "b-1"
+
+
 def test_the_plain_client_s_data_result_is_unchanged():
     q = SHAPES["plain needs"]
     assert server.parked(waiting(q), params("x", elicit=False), False) == \

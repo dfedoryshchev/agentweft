@@ -16,6 +16,9 @@ class ClaudeCode(Client):
     # task and the session is free; under its 30 min idle limit for a stdio
     # call that sends nothing
     wait_s = 600
+    # a task's question is asked through tasks/get as the form, which would
+    # keep the picker from a run started in the session
+    tasks = False
 
     @classmethod
     def capabilities(cls):

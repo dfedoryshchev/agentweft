@@ -29,6 +29,10 @@ class Client(object):
     # how long a waiting call holds before it answers "still working"; None
     # for the transport's own bound
     wait_s = None
+    # whether a run started from this client comes back as an MCP task where
+    # the request declares the tasks extension; False keeps the bounded
+    # plain wait, so the run's question reaches `ask`
+    tasks = True
     # the words a guard's refusal names for reading files meanwhile
     reads = "a tool that only reads"
     # where, besides the terminal, the client shows a waiting question again,
