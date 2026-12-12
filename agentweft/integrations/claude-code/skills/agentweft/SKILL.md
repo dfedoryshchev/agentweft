@@ -25,11 +25,9 @@ a command, never from your own reading of the code.
    to the operator.
 3. Size the work with `agentweft size <path> ... --workdir <place> --json`,
    naming the files the task is about. Quote its `line`; never size by eye.
-4. Before you show a task, run `git -C <place> status --short` once: the
-   guard lets it through while no run holds the folder. If it lists changes,
-   say in one line that the folder already holds uncommitted changes, which a
-   cancelled or earlier run may have left, and that the run starts on top of
-   them; the start notice names them again. Say in one line which flow and
+4. Uncommitted changes already in the folder are the start notice's to
+   name: the start notice says they exist and that the run starts on top of
+   them. Never say where they came from. Say in one line which flow and
    why: the size line, the promise that fits the task, and the budget slot in
    words (a small fix, a feature, a read-only report), never a number. The
    task may restate the

@@ -121,16 +121,39 @@ CHANGED_MOST = 8
 
 
 def changed_in(place):
-    """-> the paths `git status` lists as uncommitted in `place`, [] when
-    there are none or the folder cannot be read as a git work tree."""
+    """-> the operator's paths `git status` lists as uncommitted in `place`,
+    [] when there are none or the folder cannot be read as a git work tree:
+    never python's compiled files, nor what agentweft keeps there itself
+    (`own`)."""
     from agentweft.runner import summary
 
     if not isinstance(place, str) or not place:
         return []
     try:
-        return sorted(set(p for _, p in summary._porcelain(place)))
+        listed = set(p for _, p in summary._porcelain(place))
+        top = state.root_of(place)
+        return sorted(p for p in listed if not compiled(p)
+                      and not own(top / p, place))
     except Exception:
         return []
+
+
+def compiled(path):
+    parts = path.replace("\\", "/").split("/")
+    return "__pycache__" in parts or parts[-1].endswith((".pyc", ".pyo"))
+
+
+def own(path, place):
+    """whether `path` is agentweft's own: its facts under the place
+    (`facts.folder`) or a run's record (`state.RUNS`)."""
+    from agentweft.orchestrate import facts
+
+    full = Path(path).resolve()
+    for mine in (facts.folder(place), Path(state.RUNS)):
+        mine = Path(mine).resolve()
+        if full == mine or mine in full.parents:
+            return True
+    return False
 
 
 def changed_line(place):

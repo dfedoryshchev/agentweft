@@ -283,9 +283,12 @@ answers from the transcript (`picked "<answer>" for: <the question's first
 line>`; a picker that resolved itself while the operator was away carries
 no answer of theirs and is left out; a `<task-notification>` Claude Code puts in the operator's turn,
 and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
-are left out; a CRLF is one line break) and the uncommitted changes `git
-status` lists in the folder, which the run starts on top of (the first
-eight paths, then how many more), and leaves a stamp under `runs/.shown/`
+are left out; a CRLF is one line break) and the operator's uncommitted
+changes `git status` lists in the folder, which the run starts on top of
+(the first eight paths, then how many more; python's compiled files,
+`__pycache__/`, and what agentweft keeps there itself, the place's
+`facts/` and the runs folder, are not listed), saying that they exist and
+nothing of where they came from, and leaves a stamp under `runs/.shown/`
 keyed by the task's sha256 (a call with no task is stamped too). at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one

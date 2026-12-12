@@ -203,6 +203,25 @@ def test_the_start_notice_names_changes_already_in_the_folder(place):
                          " cancelled")
 
 
+def test_the_start_notice_lists_only_the_operator_s_files(place,
+                                                         monkeypatch):
+    git(place, "init", "-q")
+    (place / "calc.py").write_text("x = 1\n", encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    (place / "calc.py").write_text("x = 2\n", encoding="utf-8")
+    for name in ("__pycache__/calc.cpython-314.pyc", "sub/__pycache__/a.pyc",
+                 "old.pyc", "facts/F-1.md", "facts/INDEX.md",
+                 "runs/r-1/manifest.json"):
+        path = place / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("x\n", encoding="utf-8")
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "fix-with-test", "task": "t", "place": str(place)}})
+    assert "starts on top of: calc.py\n" in said, said
+
+
 def test_the_start_notice_cuts_a_long_list_of_changes(place):
     git(place, "init", "-q")
     for i in range(notice.CHANGED_MOST + 2):

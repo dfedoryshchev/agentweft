@@ -161,11 +161,9 @@ ITEMS = (
     " left red, a nice-to-do), offer the flow that fits it, sized as in steps"
     " 3-4, in one line with nothing after it, and start nothing until the"
     " operator agrees.",
-    "Before you show a task, run `git -C <place> status --short` once: the"
-    " guard lets it through while no run holds the folder. If it lists"
-    " changes, say in one line that the folder already holds uncommitted"
-    " changes, which a cancelled or earlier run may have left, and that the"
-    " run starts on top of them; the start notice names them again.",
+    "Uncommitted changes already in the folder are the start notice's to"
+    " name: the start notice says they exist and that the run starts on top"
+    " of them. Never say where they came from.",
     "The task may restate the operator's words but settles nothing they left"
     " open: a value, a behaviour or a case the operator never ruled stays"
     " open in the task for the run to ask about, never filled in by you from"
@@ -196,6 +194,12 @@ def test_the_supervisor_s_own_json_stays_out_of_the_session():
         said = " ".join(item(n).split())
         assert said.startswith(str(n) + ". Once per session"), said
         assert "Print none of its JSON" in said, said
+
+
+def test_the_skill_never_guesses_where_uncommitted_changes_came_from():
+    four = " ".join(item(4).split())
+    assert "git" not in four and "may have left" not in four
+    assert "the start notice says they exist" in four
 
 
 def test_the_end_is_printed_from_show_with_no_fence_rule_of_its_own():
@@ -378,20 +382,6 @@ def test_size_finds_a_flow_in_the_operators_flows_root_as_run_start_does(
 def test_size_with_a_flag_missing_its_value_says_so(monkeypatch, repo):
     code, out = ran(["agentweft", "size", "--workdir"], monkeypatch)
     assert code == 1 and "--workdir needs a value" in out
-
-
-def test_the_leftover_check_the_skill_teaches_passes_only_before_a_run(
-        monkeypatch, tmp_path):
-    [line] = re.findall(r"`(git -C <place> status --short)`", item(4))
-    call = {"tool_name": "Bash", "cwd": str(tmp_path),
-            "tool_input": {"command": line.replace("<place>",
-                                                   str(tmp_path))}}
-    monkeypatch.setattr(door, "holds", lambda: {})
-    monkeypatch.setattr(door, "holder_run", lambda p: None)
-    assert guard.judged(call) == ""
-    monkeypatch.setattr(door, "holds",
-                        lambda: {tmp_path.resolve(): ("r-1", "working")})
-    assert "run r-1 is working" in guard.judged(call)
 
 
 def test_one_run_per_place_a_second_start_is_refused(monkeypatch, tmp_path):
