@@ -4,10 +4,10 @@ checked without a model call and without spending anything.
 it finds the flows itself: the folder `--flows` names, else the flows that
 ship beside this install, then a `flows` folder where it is started. each
 call of each flow is checked on the route a run of it would take
-(`selection.routes`), once per distinct provider. then the Claude Code a
-session drives runs from (its version against what MCP tasks and their
-dialogs need), whether an Elicitation hook could answer a run's dialog with
-no person, and which python the gates start (`gates/interpreter.py`) and
+(`selection.routes`), once per distinct provider. then each client
+adapter's own lines (`clients/base.py` doctor: the program a session drives
+runs from, whether a hook could answer a run's dialog with no person), and
+which python the gates start (`gates/interpreter.py`) and
 whether it can start pytest: read from the environment doctor runs in,
 which a run a session starts may not share (the run records its own). a
 connector's tiers get a line each, the price table named once; a gateway or
@@ -18,9 +18,6 @@ FAIL line, else at `show <flow> --resolved`; `--json` prints the same checks
 for a program.
 """
 import json
-import os
-import re
-import shutil
 import socket
 import sys
 import textwrap
@@ -30,10 +27,6 @@ from . import prompts, state
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 WIDTH = 78
-# MCP tasks need 2.1.304, answering a task's dialog later 2.1.324, tasks
-# where feature flags are not fetched 2.1.317
-FLOOR = (2, 1, 324)
-VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
 class Line(object):
@@ -117,88 +110,14 @@ def reserved(name):
     return kept(name)
 
 
-def claude_cmd(environ=None, platform=None, which=shutil.which):
-    """-> the Claude Code program to start, as a list. on Windows a `.bat`
-    or `.cmd` is refused: cmd.exe parses the arguments again, and an empty
-    `--tools ""` or a path with a space would arrive changed."""
-    environ = os.environ if environ is None else environ
-    platform = platform or sys.platform
-    named = (environ.get("AGENTWEFT_CLAUDE") or "").strip()
-    if platform == "win32":
-        found = named or which("claude.exe")
-        if not found:
-            home = environ.get("USERPROFILE") or ""
-            local = Path(home) / ".local" / "bin" / "claude.exe"
-            found = str(local) if home and local.is_file() else None
-        if not found:
-            raise ValueError("claude.exe was not found on PATH; set"
-                             " AGENTWEFT_CLAUDE to its full path")
-        if Path(found).suffix.lower() in (".bat", ".cmd"):
-            raise ValueError(found + " is a .bat or .cmd wrapper, which"
-                             " parses the arguments again; set"
-                             " AGENTWEFT_CLAUDE to claude.exe itself")
-        return [found]
-    found = named or which("claude")
-    if not found:
-        raise ValueError("claude was not found on PATH; set AGENTWEFT_CLAUDE"
-                         " to its full path")
-    return [found]
+def clients_lines():
+    """-> the Lines each client adapter core has gives doctor, in core's
+    order."""
+    from agentweft import clients
+
+    return [Line(*said) for cls in clients.core() for said in cls().doctor()]
 
 
-def version_of(cmd):
-    """-> the version Claude Code reports, as text, None when it cannot be
-    read."""
-    from . import tree
-
-    try:
-        r = tree.run(list(cmd) + ["--version"], timeout=60)
-    except OSError:
-        return None
-    m = VERSION.search(r.stdout or "")
-    return m.group(0) if m and r.returncode == 0 and not r.timed_out \
-        else None
-
-
-def front_door():
-    """-> the Line for the Claude Code a session drives runs from."""
-    floor = ".".join(str(n) for n in FLOOR)
-    try:
-        cmd = claude_cmd()
-    except ValueError as e:
-        return Line(WARN, "claude code", str(e) + "; a session drives runs"
-                    " over MCP from Claude Code " + floor + " or later")
-    version = version_of(cmd)
-    if version is None:
-        return Line(WARN, "claude code", cmd[0] + " did not say its version;"
-                    " MCP tasks and their dialogs need " + floor
-                    + " or later")
-    have = tuple(int(n) for n in VERSION.search(version).groups())
-    if have < FLOOR:
-        return Line(WARN, "claude code", version + " is older than " + floor
-                    + ", which MCP tasks and their dialogs need: update it,"
-                    " or drive runs from a terminal")
-    return Line(OK, "claude code", version + " (MCP tasks need " + floor
-                + ")")
-
-
-def dialogs():
-    """-> the Line for whether a hook could answer a run's dialog."""
-    from agentweft.mcp import hooked
-
-    held = hooked.in_folder(".")
-    if held:
-        return Line(WARN, "dialogs", ", ".join(held) + ": "
-                    + hooked.refused())
-    if hooked.dialog_hooked():
-        return Line(WARN, "dialogs", "an Elicitation hook in Claude Code's"
-                    " user settings, or in an installed plugin they enable,"
-                    " could answer a run's dialog with no person; such an"
-                    " answer is recorded"
-                    " as operator:dialog-hooked. managed settings are not"
-                    " read")
-    return Line(OK, "dialogs", "no Elicitation hook in Claude Code's user"
-                " settings could answer a run's dialog (managed settings are"
-                " not read)")
 
 
 def connectors_line():
@@ -579,8 +498,7 @@ def checked(argv, pythons=None):
                 out.extend(python_lines(python, pytest, pythons))
     finally:
         prompts.FLOW_ROOT[0] = was
-    out.append(front_door())
-    out.append(dialogs())
+    out.extend(clients_lines())
     return out, found
 
 

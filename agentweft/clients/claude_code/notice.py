@@ -128,7 +128,7 @@ def hello_lines(place):
     """-> the lines a session opening in `place` is told: the run that holds
     it (`notices.held_lines`), and whether a hook could answer a run's
     dialog."""
-    from agentweft.mcp import hooked
+    from . import unattended as hooked
 
     lines, run = notices.held_lines(place)
     if place and hooked.in_folder(place):

@@ -75,11 +75,12 @@ class Client(object):
         operator, the full view for the model."""
         return {"text": result["line"], "structured": result["view"]}
 
-    def unattended(self, place, run=None, options=()):
+    def unattended(self, place, run=None, options=(), user=True):
         """-> what could answer a run's question with no person: the files
-        under `place` that carry such a hook, whether the operator's own
-        settings do, and the refusal said for `run` (its option ids
-        `options`) when the folder does."""
+        under `place` (None for none) that carry such a hook, and the
+        refusal said for `run` (its option ids `options`) when they do;
+        else whether the operator's own settings do, read only when `user`.
+        """
         return {"folder": [], "user": False, "refused": ""}
 
     def doctor(self):

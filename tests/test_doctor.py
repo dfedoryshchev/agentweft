@@ -8,13 +8,14 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, ".")
+from agentweft.clients.claude_code import doctor as client_doctor
 from agentweft.mcp import hooked
 from agentweft.providers import cli_provider
 from agentweft.runner import cli, doctor, prompts, settings
 
 REPO = Path(__file__).resolve().parent.parent
 # taken before the session's stand-in replaces it
-CLAUDE_CMD = doctor.claude_cmd
+CLAUDE_CMD = client_doctor.claude_cmd
 
 
 @pytest.fixture
@@ -303,15 +304,15 @@ def test_a_place_env_doctor_refuses_is_said_and_fails(bare, monkeypatch,
                                             ("2.1.337", "ok"),
                                             (None, "warn")])
 def test_the_claude_code_floor_for_mcp_tasks(monkeypatch, version, level):
-    monkeypatch.setattr(doctor, "claude_cmd", lambda: ["claude"])
-    monkeypatch.setattr(doctor, "version_of", lambda cmd: version)
-    line = doctor.front_door()
+    monkeypatch.setattr(client_doctor, "claude_cmd", lambda: ["claude"])
+    monkeypatch.setattr(client_doctor, "version_of", lambda cmd: version)
+    line = doctor.Line(*client_doctor.front_door())
     assert line.level == level and line.what == "claude code"
     assert "2.1.324" in line.detail
 
 
 def test_no_claude_code_is_a_warning_not_a_failure():
-    line = doctor.front_door()
+    line = doctor.Line(*client_doctor.front_door())
     assert line.level == "warn"
 
 
@@ -332,7 +333,7 @@ def test_the_claude_program_is_found_and_a_bat_is_refused(tmp_path):
 
 def test_an_elicitation_hook_in_the_user_settings_is_a_warning(monkeypatch):
     monkeypatch.setattr(hooked, "dialog_hooked", lambda data=None: True)
-    line = doctor.dialogs()
+    line = doctor.Line(*client_doctor.dialogs())
     assert line.level == "warn"
     assert "operator:dialog-hooked" in line.detail
     assert "managed settings are not read" in line.detail

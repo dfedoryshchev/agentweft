@@ -27,6 +27,21 @@ class ClaudeCode(Client):
             return getattr(notice, verb)
         return None
 
+    def unattended(self, place, run=None, options=(), user=True):
+        from . import unattended
+
+        folder = unattended.in_folder(place) if place else []
+        if folder:
+            return {"folder": folder, "user": False,
+                    "refused": unattended.refused(run, options)}
+        return {"folder": [], "refused": "",
+                "user": bool(user and unattended.dialog_hooked())}
+
+    def doctor(self):
+        from . import doctor
+
+        return doctor.lines()
+
     def call_of(self, raw):
         return guard.call_of(raw)
 

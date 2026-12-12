@@ -202,7 +202,7 @@ def test_local_settings_win_over_the_project_s(root, tmp_path):
 
 
 def test_agentweft_s_own_plugin_reads_clean_by_its_own_hooks(root, tmp_path):
-    shipped = Path(hooked.__file__).resolve().parents[1] / "integrations" / \
+    shipped = Path(server.__file__).resolve().parents[1] / "integrations" / \
         "claude-code"
     at = install(root, "agentweft@mk",
                  hooks=(shipped / "hooks" / "hooks.json").read_text(

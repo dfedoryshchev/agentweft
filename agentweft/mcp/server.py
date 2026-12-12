@@ -33,7 +33,7 @@ from agentweft.guardrails import police
 from agentweft.runner import (door, question, state, stopping, stops,
                               taskstate)
 
-from . import hooked, transport
+from . import transport
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -693,14 +693,32 @@ def run_wait(args, params, legacy):
     return called(found, error=unstarted(found))
 
 
+def unattended(place=None, run=None, options=(), user=True):
+    """-> (the refusal for an answer from a session to `run` in `place`, ""
+    for none; whether a hook in the operator's own settings could answer,
+    read only when `user`), over every client adapter core has: a folder's
+    own hook runs in whichever client the operator opens there, not only
+    the one asking."""
+    from agentweft import clients
+
+    seen = False
+    for cls in clients.core():
+        got = cls().unattended(place, run, options, user)
+        if got["folder"]:
+            return got["refused"], False
+        seen = seen or got["user"]
+    return "", seen
+
+
 def held_here(found):
     """-> the refusal for an answer from a session to the run `found`, ""
     when its folder's own settings carry no hook."""
-    if not (found and found.get("place") and hooked.in_folder(found["place"])):
+    if not (found and found.get("place")):
         return ""
     q = (found.get("questions") or [{}])[0]
-    return hooked.refused(found.get("run"),
-                          [o.get("id") for o in q.get("options") or []])
+    return unattended(found["place"], found.get("run"),
+                      [o.get("id") for o in q.get("options") or []],
+                      user=False)[0]
 
 
 def run_answer(args, params, legacy):
@@ -763,10 +781,10 @@ def dialog_by(place=None, found=None):
     settings: then no answer from a session is taken there."""
     if found is not None and held_here(found):
         raise ValueError(held_here(found))
-    if place and hooked.in_folder(place):
-        raise ValueError(hooked.refused())
-    return "operator:dialog-hooked" if hooked.dialog_hooked() \
-        else "operator:dialog"
+    refused, hooked = unattended(place or None)
+    if refused:
+        raise ValueError(refused)
+    return "operator:dialog-hooked" if hooked else "operator:dialog"
 
 
 def asked(q, found):
@@ -774,9 +792,11 @@ def asked(q, found):
     run's folder refuses an answer from a session."""
     source = ("run " + str(found["run"])) if policed(found) else None
     out = asking(q, source)
-    if found.get("place") and hooked.in_folder(found["place"]):
-        out["params"]["message"] += "\n" + hooked.refused(
-            found.get("run"), [o.get("id") for o in q.get("options") or []])
+    refused = unattended(found["place"], found.get("run"),
+                         [o.get("id") for o in q.get("options") or []],
+                         user=False)[0] if found.get("place") else ""
+    if refused:
+        out["params"]["message"] += "\n" + refused
     return out
 
 

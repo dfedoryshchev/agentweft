@@ -11,6 +11,7 @@ import httpx
 import pytest
 
 sys.path.insert(0, ".")
+from agentweft.clients.claude_code import doctor as client_doctor
 from agentweft.guardrails import redact
 from agentweft.providers import cli_provider, connectors, launcher
 from agentweft.runner import doctor, handoff, settings, state
@@ -135,7 +136,7 @@ def no_real_provider():
         # test makes (`test_launcher.py` searches a PATH of its own)
         mp.setattr(launcher, "search", found)
         # nor the machine's own Claude Code, which `doctor` asks its version
-        mp.setattr(doctor, "claude_cmd", no_claude)
+        mp.setattr(client_doctor, "claude_cmd", no_claude)
         yield
 
 
