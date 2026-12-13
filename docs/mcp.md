@@ -458,7 +458,7 @@ question with fewer than two answers to offer (a pause, a raised cap, a
 reply with nothing named) comes as `ask.words` instead, the question and the
 answers it takes, and `say`, the lines the session prints as they are: the
 question, those answers, the run's RECOMMEND as `the run recommends: <its
-words>`, never as the session's own, and `your next message is the answer`
+words>`, never as the session's own, and a line telling the operator the next message is the answer
 (a policed run's lines after the data line, fenced). a question of several
 parts (several NEEDS lines, which the run numbers `NEEDS: 1. `, or one NEEDS
 line that numbers its own parts `(1)` to `(n)`) shows every part: where each
