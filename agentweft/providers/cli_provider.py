@@ -74,6 +74,9 @@ OWN = ("ANTHROPIC_", "CLAUDE_")
 # the cli ranks this beside `--effort` without saying which wins, so a call
 # that names a level does not take it along
 EFFORT_VAR = "CLAUDE_CODE_EFFORT_LEVEL"
+# set, the cli no longer fails a call whose action auto mode could not check;
+# it reads the name from its starting environment only, never a settings file
+UNCHECKED_VAR = "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR"
 # the cli has no flag for its answer's token cap, only this
 CAP_VAR = "CLAUDE_CODE_MAX_OUTPUT_TOKENS"
 
@@ -1095,11 +1098,12 @@ class CliProvider(Provider):
         keep.update(str(name).upper() for name in listed)
         keep.update(operator_listed())
         own = OWN if is_claude(self.command) else ()
-        drop = EFFORT_VAR if self.chooses_effort() and self.asks_effort() \
-            else None
+        drop = {UNCHECKED_VAR}
+        if self.chooses_effort() and self.asks_effort():
+            drop.add(EFFORT_VAR)
         out = {k: v for k, v in os.environ.items()
                if (k.upper() in keep or k.upper().startswith(own))
-               and k.upper() != drop}
+               and k.upper() not in drop}
         route = routes(os.environ) if own else {}
         out.update(route)
         limit = self.output_limit()

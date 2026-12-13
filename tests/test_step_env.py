@@ -433,6 +433,25 @@ def test_an_operator_listed_name_does_not_bring_a_stripped_credential_back(
         assert name not in sub, name
 
 
+UNCHECKED = "CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR"
+
+
+@pytest.mark.parametrize("how", ["shell", "provider", "operator", "login",
+                                 "other command"])
+def test_no_step_can_turn_off_the_stop_on_an_unchecked_action(
+        child_env, monkeypatch, how):
+    monkeypatch.setenv(UNCHECKED, "1")
+    if how == "operator":
+        monkeypatch.setenv("AGENTWEFT_PROVIDER_ENV", UNCHECKED)
+    seen = child_env(**{"shell": {}, "operator": {},
+                        "provider": {"env": [UNCHECKED.lower()]},
+                        "login": {"auth": "login", "env": [UNCHECKED]},
+                        "other command": {"command": "sometool",
+                                          "env": [UNCHECKED]}}[how])
+    assert UNCHECKED not in seen
+    assert seen.get("PATH")
+
+
 def test_one_name_given_alone_is_one_name(child_env, monkeypatch):
     monkeypatch.setenv("AWS_PROFILE", "decoy-profile")
     monkeypatch.setenv("A", "decoy-letter")

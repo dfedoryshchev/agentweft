@@ -92,6 +92,21 @@ def test_a_step_with_no_grant_loads_only_the_persons_settings(fake_cli,
         assert flag(argv, "--setting-sources") == "user"
 
 
+@pytest.mark.parametrize("grant", [["read"], ["read", "shell"], []])
+def test_a_carried_on_call_is_fenced_ahead_of_its_session_flags(fake_cli,
+                                                                grant):
+    cli_ = fake_cli(answer("ok\n"))
+    p = claude(grant=grant)
+    p.carry = {"from": "11111111-1111-1111-1111-111111111111"}
+    p.ask("again")
+    argv = cli_.calls[-1]["argv"]
+    assert "--resume" in argv and "--fork-session" in argv
+    for name in ("--tools", "--permission-mode", "--strict-mcp-config",
+                 "--disallowedTools", "--disable-slash-commands"):
+        assert name in argv, name
+        assert argv.index(name) < argv.index("--resume"), name
+
+
 def test_the_model_flag_stays_last(fake_cli):
     cli_ = fake_cli(answer("ok\n"))
     claude(grant=["read"], model="m").ask("x")

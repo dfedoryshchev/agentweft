@@ -1480,6 +1480,13 @@ working. any other command gets none of those: its login is not ours to
 guess. the same environment answers `--version` and `claude auth status`, so
 the check says what a step will see.
 
+one `CLAUDE_` name never reaches any command, whoever lists it:
+`CLAUDE_CODE_DISABLE_UNCHECKED_ACTIONS_ERROR`. from `claude` 2.1.337 a `-p`
+call in auto mode that could not check an action ends with `is_error` and
+exit 1, and that name turns the stop off. the cli takes it
+only from the environment it starts with, never from a settings file, so
+taking it out of the process is all a step needs.
+
 `claude` on a cloud route also gets the names that route finds its login
 and region by, as the cli's own page for each route names them, and only
 while the route's switch is on (the cli reads a switch as on for `1`,
