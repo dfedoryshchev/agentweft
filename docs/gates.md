@@ -333,11 +333,14 @@ provider's `API_KEY`, the secrets a cloud route logs in with
 `AWS_BEARER_TOKEN_BEDROCK`, `AZURE_CLIENT_SECRET`,
 `AZURE_CLIENT_CERTIFICATE_PASSWORD`), codex's and openai's keys
 (`CODEX_API_KEY`, `OPENAI_API_KEY`, `CODEX_ACCESS_TOKEN`), the name that
-points at a connector's key file (`AGENTWEFT_KEY_FILE`), and every name
-`AGENTWEFT_PROVIDER_ENV` lists for the model steps. a name that only says
-where a login lives (`AWS_PROFILE`, a region) passes, as it does to a model
-step. the
-command is the project's and the tests are a model's, so a test that prints
+points at a connector's key file (`AGENTWEFT_KEY_FILE`), and each name
+`AGENTWEFT_PROVIDER_ENV` lists for the model steps that is shaped as a
+secret: a part of it, split on `_`, is or ends in `KEY`, `TOKEN`, `SECRET`,
+`PASSWORD`, `PASSWD` or `CREDENTIAL` (or their plurals). a listed name that
+only says where a login lives (`AWS_PROFILE`, a region, a route's other
+names), a proxy, `PATH` or any other name every process gets passes, as it
+does to a model step, and so does a secret-shaped name the operator did not
+list. the command is the project's and the tests are a model's, so a test that prints
 its environment, or a git config that names a command of its own, never
 sees a key or a login token. every other name passes as before; a test that
 needs a provider credential of its own cannot have it from the run. the

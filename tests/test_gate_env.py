@@ -89,6 +89,42 @@ def test_an_empty_or_odd_operator_list_strips_no_ordinary_name(monkeypatch,
         assert env["AWS_REGION"] == "eu-west-2"
 
 
+WHERE = {"AWS_PROFILE": "where", "AWS_REGION": "eu-west-2",
+         "AWS_DEFAULT_REGION": "eu-west-1", "HTTPS_PROXY": "http://p:8080",
+         "HTTP_PROXY": "http://p:8080", "NO_PROXY": "localhost",
+         "PATH": "/usr/bin", "FORCE_PROMPT_CACHING_5M": "1",
+         "AZURE_FEDERATED_TOKEN_FILE": "/var/run/token",
+         "AWS_SHARED_CREDENTIALS_FILE": "creds/aws-credentials",
+         "JAVA_HOME": "/opt/java"}
+SECRET_SHAPED = ("MY_ROUTE_KEY", "PROXY_TOKEN", "GATEWAY_APIKEY",
+                 "DB_PASSWORD", "SERVICE_SECRET", "SVC_CREDENTIALS",
+                 "SVC_CREDENTIAL", "LDAP_PASSWD", "proxy_access_token")
+
+
+def test_an_operator_listed_name_that_only_says_where_reaches_the_gate(
+        monkeypatch):
+    monkeypatch.setenv("AGENTWEFT_PROVIDER_ENV", ",".join(WHERE))
+    with base.fresh_python(dict(WHERE, PLAIN_VALUE="kept")) as env:
+        for name, value in WHERE.items():
+            assert env.get(name) == value, name
+
+
+@pytest.mark.parametrize("name", SECRET_SHAPED)
+def test_an_operator_listed_name_shaped_as_a_secret_is_taken(monkeypatch,
+                                                             name):
+    monkeypatch.setenv("AGENTWEFT_PROVIDER_ENV", "AWS_REGION," + name)
+    with base.fresh_python({name: "decoy", "AWS_REGION": "eu-west-2",
+                            "PLAIN_VALUE": "kept"}) as env:
+        assert name.upper() not in {k.upper() for k in env}, name
+        assert env["AWS_REGION"] == "eu-west-2"
+
+
+def test_a_secret_shaped_name_the_operator_did_not_list_passes():
+    with base.fresh_python({"DB_PASSWORD": "project", "PLAIN_VALUE": "kept"}) \
+            as env:
+        assert env["DB_PASSWORD"] == "project"
+
+
 def test_a_command_gate_s_child_sees_no_credential(tmp_path):
     r = gates.build({"gate": "command",
                      "command": [sys.executable, "-c", CHECK]},

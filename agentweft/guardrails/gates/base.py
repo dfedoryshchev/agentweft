@@ -88,18 +88,34 @@ def not_found(program, e):
 CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_OAUTH_",
                        "CLAUDE_CODE_GATEWAY_TOKEN")
 CREDENTIALS = ("API_KEY",)
+# a part of a name, split on `_`, that says the value is a secret, alone or
+# at the end of the part (`APIKEY`, `ACCESSTOKEN`)
+SECRET_WORDS = ("KEY", "KEYS", "TOKEN", "TOKENS", "SECRET", "SECRETS",
+                "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS")
+
+
+def secret_shaped(name):
+    """whether the name `name` says it holds a secret (SECRET_WORDS)."""
+    return any(part.endswith(SECRET_WORDS)
+               for part in name.upper().split("_") if part)
 
 
 def credentials():
     """-> every name the run may hold a provider credential under, upper
     case: the api provider's key, the secrets a cloud route logs in with,
-    codex's and openai's keys, the name of a connector's key file, and every
-    name the operator lists for the model steps (`OPERATOR_ENV`)."""
+    codex's and openai's keys, the name of a connector's key file, and the
+    names the operator lists for the model steps (`OPERATOR_ENV`) that are
+    shaped as a secret (`secret_shaped`); a listed name that only says where
+    a login, a region, a proxy or a program is (a route's names, the names
+    every process gets) stays."""
     from agentweft.providers import cli_provider, codex_cli, connectors
 
+    where = set(cli_provider.ROUTE_NAMES) | set(cli_provider.BASE)
+    listed = {n for n in cli_provider.operator_listed()
+              if secret_shaped(n) and n not in where}
     return set(CREDENTIALS) | set(cli_provider.ROUTE_SECRETS) \
         | {codex_cli.KEY_VAR, "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN",
-           connectors.key_var().upper()} | cli_provider.operator_listed()
+           connectors.key_var().upper()} | listed
 
 
 def stripped(env=None):
