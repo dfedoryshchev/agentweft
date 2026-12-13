@@ -135,11 +135,16 @@ def orphaner(notes):
     return [sys.executable, "-c", code]
 
 
-def wait_for(notes, word, n=1):
-    """wait until `notes` holds `n` lines of `word`, with no deadline: the
-    test's own wait on this leg is the deadline, and a wait here that gave
-    up first would end a ready thread with no word to the test."""
-    while True:
+WAIT_LIMIT = 600
+
+
+def wait_for(notes, word, n=1, secs=WAIT_LIMIT):
+    """wait until `notes` holds `n` lines of `word`. past `secs`, far beyond
+    any test's own wait on a leg, the stub notes `never <word>`, says so on
+    stderr and ends its whole process with exit 3, from any thread: a ready
+    thread that only raised would die with no word to the test."""
+    end = time.monotonic() + secs
+    while time.monotonic() < end:
         try:
             lines = Path(notes).read_text(encoding="utf-8").split("\n")
         except OSError:
@@ -147,6 +152,13 @@ def wait_for(notes, word, n=1):
         if len([x for x in lines if x.startswith(word + " ")]) >= n:
             return
         time.sleep(0.05)
+    said = "never " + word + " " + str(n) + " after " + str(secs) + "s\n"
+    try:
+        put(notes, said)
+    finally:
+        sys.stderr.write("leg_stub: " + said)
+        sys.stderr.flush()
+        os._exit(3)
 
 
 def main():
@@ -161,7 +173,8 @@ def main():
     if "nudge" in what:
         return nudged_in_the_last_act(leg, notes)
     if "plain-orphan" in what:
-        subprocess.run(orphaner(notes), creationflags=NO_WINDOW)
+        subprocess.run(orphaner(notes), creationflags=NO_WINDOW,
+                       timeout=WAIT_LIMIT)
         wait_for(notes, "window")
     if "called-orphan" in what:
         from agentweft.providers import cli_provider
@@ -233,10 +246,11 @@ def worker_with_orphan(notes):
              " %% (p.pid, born(p.pid) or ''))\n"
              % (SLEEPER, NO_WINDOW, notes))
     code = (BORN + "import os, subprocess, time\n"
-            "subprocess.run([sys.executable, '-c', %r], creationflags=%d)\n"
+            "subprocess.run([sys.executable, '-c', %r], creationflags=%d,"
+            " timeout=%d)\n"
             "put(%r, 'worker %%d %%s\\n'"
             " %% (os.getpid(), born(os.getpid()) or ''))\n"
-            "time.sleep(120)\n" % (child, NO_WINDOW, notes))
+            "time.sleep(120)\n" % (child, NO_WINDOW, WAIT_LIMIT, notes))
     return [sys.executable, "-c", code]
 
 
