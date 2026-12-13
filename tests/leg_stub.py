@@ -12,23 +12,62 @@ from pathlib import Path
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 SLEEPER = "import time; time.sleep(120)"
-# code that names `born(pid)`: the start time a noted pid is written with
+# code that names `born(pid)`, the start time a noted pid is written with,
+# and `put(path, line)`, the one way a stub process appends a note
 BORN = ("import sys\n"
         "sys.path.insert(0, %r)\n"
+        "sys.path.insert(0, %r)\n"
+        "from leg_stub import put\n"
         "try:\n"
         "    from agentweft.runner.tree import born\n"
         "except Exception:\n"
         "    born = lambda pid: None\n"
-        % str(Path(__file__).resolve().parents[1]))
+        % (str(Path(__file__).resolve().parents[1]),
+           str(Path(__file__).resolve().parent)))
+
+
+def put(path, line):
+    """append `line` to `path` so that no other process appending at the
+    same moment can overwrite it."""
+    data = line.encode("utf-8")
+    if sys.platform != "win32":
+        with open(path, "ab") as f:
+            f.write(data)
+        return
+    # a python append on windows seeks to the end and then writes, so two
+    # processes appending at once can land on one offset and one line is
+    # lost; a handle opened for FILE_APPEND_DATA alone has every write put
+    # at the end by the system
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32", use_last_error=True)
+    k.CreateFileW.restype = wintypes.HANDLE
+    k.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD,
+                              wintypes.DWORD, ctypes.c_void_p,
+                              wintypes.DWORD, wintypes.DWORD,
+                              wintypes.HANDLE]
+    k.WriteFile.argtypes = [wintypes.HANDLE, ctypes.c_char_p, wintypes.DWORD,
+                            ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+    k.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = k.CreateFileW(str(path), 0x0004, 0x0007, None, 4, 0x80, None)
+    if handle is None or handle == wintypes.HANDLE(-1).value:
+        raise OSError(ctypes.get_last_error(), "cannot open " + str(path))
+    try:
+        wrote = wintypes.DWORD(0)
+        if not k.WriteFile(handle, data, len(data), ctypes.byref(wrote),
+                           None) or wrote.value != len(data):
+            raise OSError(ctypes.get_last_error(),
+                          "cannot append to " + str(path))
+    finally:
+        k.CloseHandle(handle)
 
 
 def note(notes, what, pid):
     from agentweft.runner import tree
 
     when = tree.born(pid) if pid > 0 else None
-    with open(notes, "a", encoding="utf-8") as f:
-        f.write(what + " " + str(pid) + (" " + when if when else "") + "\n")
-        f.flush()
+    put(notes, what + " " + str(pid) + (" " + when if when else "") + "\n")
 
 
 def noted(text, words=("leg", "orphan", "worker"), word=None):
@@ -60,7 +99,7 @@ def noting_gate(notes):
     """-> the code of a gate command that notes `gate <pid> <born>` in
     `notes` and sleeps."""
     return (BORN + "import os, time\n"
-            "open(%r, 'a').write('gate %%d %%s\\n'"
+            "put(%r, 'gate %%d %%s\\n'"
             " %% (os.getpid(), born(os.getpid()) or ''))\n"
             "time.sleep(120)\n" % str(notes))
 
@@ -72,7 +111,7 @@ def spawner(notes, sleepers):
             "for i in range(%d):\n"
             "    p = subprocess.Popen([sys.executable, '-c', %r],"
             " creationflags=%d)\n"
-            "    open(%r, 'a').write('worker %%d %%s\\n'"
+            "    put(%r, 'worker %%d %%s\\n'"
             " %% (p.pid, born(p.pid) or ''))\n"
             "time.sleep(120)\n" % (sleepers, SLEEPER, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
@@ -82,23 +121,25 @@ def orphaner(notes):
     """-> argv of a python that starts a sleeping grandchild, notes it with
     whether it has a console window, and exits, so the grandchild is an
     orphan."""
-    grand = ("import ctypes, sys, time\n"
+    grand = (BORN + "import ctypes, time\n"
              "w = ctypes.windll.kernel32.GetConsoleWindow()"
              " if sys.platform == 'win32' else 0\n"
-             "open(%r, 'a').write('window ' + str(w) + '\\n')\n"
+             "put(%r, 'window ' + str(w) + '\\n')\n"
              "time.sleep(120)\n" % notes)
     code = (BORN + "import subprocess\n"
             "p = subprocess.Popen([sys.executable, '-c', %r],"
             " creationflags=%d)\n"
-            "open(%r, 'a').write('orphan %%d %%s\\n'"
+            "put(%r, 'orphan %%d %%s\\n'"
             " %% (p.pid, born(p.pid) or ''))\n"
             % (grand, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
 
 
-def wait_for(notes, word, n=1, secs=20):
-    end = time.monotonic() + secs
-    while time.monotonic() < end:
+def wait_for(notes, word, n=1):
+    """wait until `notes` holds `n` lines of `word`, with no deadline: the
+    test's own wait on this leg is the deadline, and a wait here that gave
+    up first would end a ready thread with no word to the test."""
+    while True:
         try:
             lines = Path(notes).read_text(encoding="utf-8").split("\n")
         except OSError:
@@ -106,7 +147,6 @@ def wait_for(notes, word, n=1, secs=20):
         if len([x for x in lines if x.startswith(word + " ")]) >= n:
             return
         time.sleep(0.05)
-    raise SystemExit("never saw " + word)
 
 
 def main():
@@ -121,7 +161,7 @@ def main():
     if "nudge" in what:
         return nudged_in_the_last_act(leg, notes)
     if "plain-orphan" in what:
-        subprocess.run(orphaner(notes), creationflags=NO_WINDOW, timeout=30)
+        subprocess.run(orphaner(notes), creationflags=NO_WINDOW)
         wait_for(notes, "window")
     if "called-orphan" in what:
         from agentweft.providers import cli_provider
@@ -189,13 +229,12 @@ def worker_with_orphan(notes):
     child = (BORN + "import subprocess\n"
              "p = subprocess.Popen([sys.executable, '-c', %r],"
              " creationflags=%d)\n"
-             "open(%r, 'a').write('orphan %%d %%s\\n'"
+             "put(%r, 'orphan %%d %%s\\n'"
              " %% (p.pid, born(p.pid) or ''))\n"
              % (SLEEPER, NO_WINDOW, notes))
     code = (BORN + "import os, subprocess, time\n"
-            "subprocess.run([sys.executable, '-c', %r], creationflags=%d,"
-            " timeout=30)\n"
-            "open(%r, 'a').write('worker %%d %%s\\n'"
+            "subprocess.run([sys.executable, '-c', %r], creationflags=%d)\n"
+            "put(%r, 'worker %%d %%s\\n'"
             " %% (os.getpid(), born(os.getpid()) or ''))\n"
             "time.sleep(120)\n" % (child, NO_WINDOW, notes))
     return [sys.executable, "-c", code]
