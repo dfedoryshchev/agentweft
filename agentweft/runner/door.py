@@ -27,6 +27,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -96,6 +97,7 @@ def up(leg):
     """-> whether the leg named `leg` runs: read off what the leg itself
     registered (its own pid and birth: the pid a verb kept may be a
     launcher's), else off the pid a verb kept; None when neither tells."""
+    reap()
     said = tree.registered(leg)
     if said is not None:
         return tree.alive(said["pid"], said.get("born"))
@@ -620,9 +622,32 @@ def spawn(argv, run_id, env, detached):
             p = subprocess.Popen(full, start_new_session=True, **kw)
     finally:
         out.close()
+    if sys.platform != "win32":
+        with REAPING:
+            STARTED.append(p)
     write_leg(run_id, {"pid": p.pid, "born": tree.born(p.pid), "apart": apart,
                        "argv": list(argv)})
     return p.pid
+
+
+# elsewhere than Windows a child that ended stays in the process table, and
+# reads as running, until its parent reads its exit
+STARTED = []
+REAPING = threading.Lock()
+
+
+def reap():
+    """read the exit of every leg this process started apart from itself
+    that has ended. -> their pids."""
+    if sys.platform == "win32":
+        return []
+    out = []
+    with REAPING:
+        for p in list(STARTED):
+            if p.poll() is not None:
+                STARTED.remove(p)
+                out.append(p.pid)
+    return out
 
 
 def flow_args():

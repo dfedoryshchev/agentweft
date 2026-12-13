@@ -1225,6 +1225,7 @@ class Server(object):
         self.legacy = False
 
     def handle(self, msg):
+        door.reap()
         method = msg.get("method")
         params = msg.get("params") or {}
         if not isinstance(params, dict):
