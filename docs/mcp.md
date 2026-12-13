@@ -231,7 +231,9 @@ a full path to a folder stops the server at its start.
 `agentweft mcp`, the `agentweft` skill tells a session how to supervise a run
 (size and pick the flow through `agentweft doctor --brief`, `list --brief`
 and `size`, show the task, start it, wait, relay the operator's answer as given,
-hand back the head and the handoff's path; `docs/workflows.md`),
+hand back the end's `show` once; every line a command or tool prints that it
+passes on is quoted as printed, never reworded into another claim;
+`docs/workflows.md`),
 `/agentweft:run <flow> <task>` starts one in the
 session's folder, and one `PreToolUse` hook on every tool, `agentweft client
 claude-code guard`. while a run works in a folder, and while it waits there on the

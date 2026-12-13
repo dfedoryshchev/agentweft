@@ -24,7 +24,9 @@ a command, never from your own reading of the code.
    the flow you pick and why.
 3. Size the work with `agentweft size <path> ... --workdir <place> --brief`,
    naming the files the task is about. Quote the line it prints; never size
-   by eye.
+   by eye. Whatever a command or a tool prints that you pass on, quote as
+   printed, never reworded into another claim: `unknown blast` stays
+   `unknown blast`, never "no blast radius".
 4. Uncommitted changes already in the folder are the start notice's to
    name: the start notice says they exist and that the run starts on top of
    them. Never say where they came from. Say in one line which flow and

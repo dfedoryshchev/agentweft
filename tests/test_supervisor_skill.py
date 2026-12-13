@@ -239,6 +239,16 @@ def test_no_tool_name_in_what_the_operator_reads():
             assert name not in words, words
 
 
+def test_tool_output_is_quoted_never_reworded():
+    three = " ".join(item(3).split())
+    assert "Whatever a command or a tool prints that you pass on, quote as" \
+        " printed, never reworded into another claim: `unknown blast` stays" \
+        " `unknown blast`, never \"no blast radius\"." in three
+    flat = " ".join(skill().split())
+    assert "no blast radius" not in flat.replace(
+        "never \"no blast radius\"", "")
+
+
 def test_sizing_reads_the_brief_line():
     three = " ".join(item(3).split())
     assert "`agentweft size <path> ... --workdir <place> --brief`" in three
