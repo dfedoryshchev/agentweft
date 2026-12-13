@@ -656,7 +656,11 @@ built. what each call carries and what comes back:
   `gpt-6-luna`, standard `gpt-6.2-sol`, strong `gpt-6.3-astra`, from OpenAI's
   models page; no frontier rung, as OpenAI lists nothing above its flagship,
   so a frontier ask runs on strong and says so); every other server maps its
-  own (`agentweft doctor` says a tier a connector lacks).
+  own (`agentweft doctor` says a tier a connector lacks). the three ids are
+  OpenAI's published model ids as read on 2026-12-12 at
+  https://developers.openai.com/api/docs/models, and their prices are the
+  ones the shipped table copied from https://developers.openai.com/api/docs/pricing
+  that day; neither was checked by a live call.
 - an effort reaches the wire as `reasoning_effort` with the step's own word
   (`low` to `max`, the levels OpenAI's reference lists). a model that takes
   none answers with an error, which is the step's error; a server that
