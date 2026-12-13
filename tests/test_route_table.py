@@ -645,7 +645,8 @@ def test_a_name_that_only_starts_like_a_model_is_not_told_so():
 
 
 TABLE_READERS = ("agentweft/providers/preflight.py",
-                 "agentweft/providers/served.py")
+                 "agentweft/providers/served.py",
+                 "agentweft/runner/doctor.py")
 
 
 def table_reads(path, tree):
