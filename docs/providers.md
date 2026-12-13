@@ -1276,10 +1276,10 @@ with neither reads none. a call no journal line or refusal accounts for is a
 write the hook never saw, put back by the fence (`guardrails.md`).
 
 a `claude` step in a place with facts (`journal.md`, "what is known about a
-file") is also handed a PostToolUse hook on Read, Edit and Grep, beside the
-other hooks in the same `--settings`:
+file") is also handed a PostToolUse hook on Read, Edit, Grep, Write, Bash
+and PowerShell, beside the other hooks in the same `--settings`:
 
-    {"hooks": {"PostToolUse": [{"matcher": "Read|Edit|Grep",
+    {"hooks": {"PostToolUse": [{"matcher": "Read|Edit|Grep|Write|Bash|PowerShell",
       "hooks": [{"type": "command", "command": "<python>",
                  "args": ["-I", "<agentweft>/guardrails/factsread.py",
                           "<place>", "runs/<run-id>/facts-index.json",
@@ -1294,8 +1294,18 @@ characters, once a file a session, never one the step's brief handed
 (`--handed`) or one handed on an earlier file, never a project-wide one, each
 without its anchored lines (the step has the file open). each lookup is a
 line in `facts-read.jsonl` (session, file, ids), and the ids handed join the
-brief's on the step's `facts_attached`. a call the hook cannot read hands
-nothing and stops nothing. a `--restricted` call loads `--settings` too
+brief's on the step's `facts_attached`. a shell call opens the files its
+readers read, by the same shapes the shell-write check matches (above), so a
+`cat -n pkg/a.py` hands what a Read of `pkg/a.py` would, and a file read by
+the shell and then by Read is handed once; a redirect target is written,
+never opened. a shell call the hook cannot read (a quote left open, a file
+named by a variable) hands nothing and is a line with `unparsed: true`; an
+index whose `shell` key is false hands nothing on a shell call. a Write hands
+nothing: its line has `write: true` and the ids its file holds (`held`), and
+a line whose facts the 1500 characters cut names them (`cut`), so the facts
+no call handed can be counted by cause (`factsread.causes`: through a Write
+only, cut by the cap, behind an unread shell call). a call the hook cannot
+read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
 (`claude --help`), so a step that only looks gets the hook as well; a call
 that keeps a cache warm, and the retro, get none.
 

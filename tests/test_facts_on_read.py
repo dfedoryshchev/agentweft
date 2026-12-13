@@ -143,7 +143,7 @@ def test_the_hook_goes_out_in_the_settings_only_for_a_go_of_a_step(
     hooks = settings_of(p.argv("x")[0])["hooks"]
     assert "PreToolUse" in hooks
     [post] = hooks["PostToolUse"]
-    assert post["matcher"] == "Read|Edit|Grep"
+    assert post["matcher"] == "Read|Edit|Grep|Write|Bash|PowerShell"
     [hook] = post["hooks"]
     assert hook["args"][:2] == ["-I", Path(factsread.__file__).as_posix()]
     assert hook["args"][2:] == [str(tmp_path), "i.json", "l.jsonl",

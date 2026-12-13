@@ -3,17 +3,29 @@
 the brief hands a step the facts of the files named before its prompt is
 written: the task's, the spec's, the ones the steps before it named. a file
 nobody named, opened halfway through the step, came with nothing. so `claude`
-is handed this module as a PostToolUse hook on Read, Edit and Grep
-(`providers/cli_provider.py`), in the run's own `--settings`. after such a
-call on one file of the place, the hook looks the file up in the index of the
-place's facts the runner wrote when the run's folder was made (`INDEX`), and
-returns the ones that hold for it, nearest first, as the call's
-`additionalContext`, which the cli hands the model with the call's result.
+is handed this module as a PostToolUse hook on TOOLS
+(`providers/cli_provider.py`), in the run's own `--settings`. after a Read,
+Edit or Grep call on one file of the place, the hook looks the file up in
+the index of the place's facts the runner wrote when the run's folder was
+made (`INDEX`), and returns the ones that hold for it, nearest first, as the
+call's `additionalContext`, which the cli hands the model with the call's
+result.
 each file is looked up once a session; a fact the brief handed, or one handed
 on an earlier file of the session, is not handed again, and a project-wide
 fact is the brief's alone. every lookup is one json line in the run's
 `FILE`: the session, the file, the ids handed. the runner reads the lines of
 a step's sessions into its line's `facts_attached`.
+
+a step may also read a file through the shell, so the hook stands on Bash
+and PowerShell too: the files a call's readers read (`cat`, `head`, `sed`,
+`grep`, ...), by the shapes of the shell-write check
+(`guardrails/shellwrite.py`, loaded by its path), are opened as a Read
+opens them, once a file a session; a redirect target is written, never
+opened. an index whose `shell` key is false hands nothing on a shell call.
+a Write is noted with the ids its file holds (`held`) and hands none, and a
+line names the ids the cap cut (`cut`), so `causes` can count the facts no
+call handed: through a Write only, cut by the cap, or behind a shell call
+the hook could not read (`unparsed`).
 
 a call the hook cannot read, or an error of its own, hands nothing and stops
 nothing: the hook adds what a step reads, it checks nothing.
@@ -32,7 +44,10 @@ from pathlib import Path
 
 INDEX = "facts-index.json"
 FILE = "facts-read.jsonl"
-TOOLS = ("Read", "Edit", "Grep")
+SHELLS = ("Bash", "PowerShell")
+TOOLS = ("Read", "Edit", "Grep", "Write") + SHELLS
+# an index holding this key as false hands nothing on a shell call
+SHELL_KEY = "shell"
 HANDED = "--handed"
 # about 400 tokens a file: the step has the file itself open already
 CAP = 1500
@@ -55,12 +70,34 @@ def arguments(argv):
     return out[0], out[1], out[2], handed
 
 
-def scope_rules():
-    path = Path(__file__).resolve().parents[1] / "orchestrate" / "facts.py"
-    spec = importlib.util.spec_from_file_location("_scope_rules", str(path))
+def by_path(name, file):
+    path = Path(__file__).resolve().parents[1] / file
+    spec = importlib.util.spec_from_file_location(name, str(path))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def scope_rules():
+    return by_path("_scope_rules", "orchestrate/facts.py")
+
+
+def shell_rules():
+    """-> the shell-write check's module, whose reader shapes say which
+    files a shell call reads (`shellwrite.shell_reads`)."""
+    return by_path("_shell_rules", "guardrails/shellwrite.py")
+
+
+def below(full, place):
+    """-> `full`, a path, from the place when it is a file inside it, ""
+    otherwise."""
+    full = Path(os.path.realpath(full))
+    if not full.is_file():
+        return ""
+    try:
+        return full.relative_to(Path(os.path.realpath(place))).as_posix()
+    except ValueError:
+        return ""
 
 
 def target(data, place):
@@ -72,37 +109,60 @@ def target(data, place):
     if not isinstance(raw, str) or not raw:
         return ""
     cwd = data.get("cwd") or os.getcwd()
-    full = Path(os.path.realpath(os.path.join(cwd, raw)))
-    if not full.is_file():
-        return ""
+    return below(os.path.join(cwd, raw), place)
+
+
+def opened(data, place):
+    """-> ([the paths from the place of the files the call opened], whether
+    it is a shell call the hook could not read). a shell call opens the
+    files its readers read, by the shell-write check's shapes; a redirect
+    target is written, never opened."""
+    if data.get("tool_name") not in SHELLS:
+        rel = target(data, place)
+        return ([rel] if rel else []), False
+    command = (data.get("tool_input") or {}).get("command")
+    if not isinstance(command, str):
+        return [], True
     try:
-        return full.relative_to(Path(os.path.realpath(place))).as_posix()
+        found, lost = shell_rules().shell_reads(
+            command, data.get("cwd") or os.getcwd())
     except ValueError:
-        return ""
+        return [], True
+    rels = [below(p, place) for _, paths in found for p in paths]
+    return list(dict.fromkeys(r for r in rels if r)), lost
 
 
 def seen(log, session):
-    """-> (the files looked up in `session`, the ids handed in it)."""
+    """-> (the files looked up in `session`, the ids handed in it). a
+    Write's line looks nothing up."""
     files, ids = set(), set()
+    for data in lines(log, {session}):
+        if not data.get("write") and data.get("path"):
+            files.add(data.get("path"))
+        ids.update(data.get("facts") or [])
+    return files, ids
+
+
+def lines(log, sessions):
+    """-> every line of the log from these sessions."""
     try:
         raw = Path(log).read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return files, ids
+        return []
+    out = []
     for line in raw.split("\n"):
         try:
             data = json.loads(line)
         except ValueError:
             continue
-        if isinstance(data, dict) and data.get("session") == session:
-            files.add(data.get("path"))
-            ids.update(data.get("facts") or [])
-    return files, ids
+        if isinstance(data, dict) and data.get("session") in sessions:
+            out.append(data)
+    return out
 
 
-def picked(index, rel, skip, rules):
-    """-> the index's entries that hold for `rel` and are not in `skip`:
-    live before stale, nearest first, `important` first within one rank,
-    under CAP characters."""
+def holding(index, rel, skip, rules):
+    """-> every index entry that holds for `rel` and is not in `skip`: live
+    before stale, nearest first, `important` first within one rank."""
     found = []
     for entry in index.get("facts") or []:
         if entry.get("id") in skip or entry.get("project_wide"):
@@ -114,47 +174,92 @@ def picked(index, rel, skip, rules):
             found.append(((not entry.get("live"), min(ranks),
                            not entry.get("important")), entry))
     found.sort(key=lambda p: p[0])
-    out, used = [], 0
-    for _, entry in found:
+    return [entry for _, entry in found]
+
+
+def capped(found):
+    """-> (the entries of `found`, in order, under CAP characters, the ones
+    the cap cut)."""
+    out, cut, used = [], [], 0
+    for entry in found:
         size = len(entry.get("text") or "") + 1
         if used + size > CAP:
+            cut.append(entry)
             continue
         out.append(entry)
         used = used + size
-    return out
+    return out, cut
 
 
-def note(log, session, rel, tool, ids):
+def note(log, session, rel, tool, ids, more=None):
+    line = {"time": datetime.datetime.now().isoformat(timespec="seconds"),
+            "session": session, "path": rel, "tool": tool, "facts": ids}
+    line.update(more or {})
     with open(log, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"time": datetime.datetime.now().isoformat(
-            timespec="seconds"), "session": session, "path": rel,
-            "tool": tool, "facts": ids}) + "\n")
+        f.write(json.dumps(line) + "\n")
 
 
 def decide(argv, raw):
     """-> what to print on stdout for one PostToolUse call, "" for
-    nothing."""
+    nothing. a Write is noted with the ids its file holds (`held`), and
+    hands none."""
     place, index_path, log, handed = arguments(argv)
     data = json.loads(raw)
     tool = data.get("tool_name")
     if tool not in TOOLS or not (place and index_path and log):
         return ""
-    rel = target(data, place)
-    if not rel:
-        return ""
+    rels, lost = opened(data, place)
     session = data.get("session_id") or ""
+    if lost:
+        note(log, session, None, tool, [], {"unparsed": True})
     files, ids = seen(log, session)
-    if rel in files:
+    rels = [r for r in rels if r not in files]
+    if not rels:
         return ""
     index = json.loads(Path(index_path).read_text(encoding="utf-8"))
-    entries = picked(index, rel, set(handed) | ids, scope_rules())
-    note(log, session, rel, tool, [e["id"] for e in entries])
-    if not entries:
+    if tool in SHELLS and index.get(SHELL_KEY) is False:
+        return ""
+    rules = scope_rules()
+    skip = set(handed) | ids
+    if tool == "Write":
+        for rel in rels:
+            note(log, session, rel, tool, [], {"write": True, "held": [
+                e["id"] for e in holding(index, rel, skip, rules)]})
+        return ""
+    said = []
+    for rel in rels:
+        entries, cut = capped(holding(index, rel, skip, rules))
+        note(log, session, rel, tool, [e["id"] for e in entries],
+             {"cut": [e["id"] for e in cut]} if cut else None)
+        skip.update(e["id"] for e in entries)
+        if entries:
+            said.extend([HEAD.format(path=rel)] + [e["text"]
+                                                   for e in entries])
+    if not said:
         return ""
     return json.dumps({"hookSpecificOutput": {
         "hookEventName": "PostToolUse",
-        "additionalContext": "\n".join([HEAD.format(path=rel)]
-                                       + [e["text"] for e in entries])}})
+        "additionalContext": "\n".join(said)}})
+
+
+def causes(folder, sessions):
+    """-> what the log says of these sessions' facts that were not handed:
+    {"bash": the ids handed on a shell call, "write_only": the ids a
+    Write's file held that no call handed, "cut_by_cap": the ids the cap
+    cut that no call handed, "unparsed": the shell calls the hook could not
+    read}."""
+    found = lines(Path(folder) / FILE, sessions)
+    handed = set(i for d in found for i in d.get("facts") or [])
+    bash = []
+    for d in found:
+        if d.get("tool") in SHELLS:
+            bash.extend(i for i in d.get("facts") or [] if i not in bash)
+    held = set(i for d in found if d.get("write") for i in d.get("held")
+               or [])
+    cut = set(i for d in found for i in d.get("cut") or [])
+    return {"bash": bash, "write_only": sorted(held - handed),
+            "cut_by_cap": sorted(cut - handed),
+            "unparsed": sum(1 for d in found if d.get("unparsed"))}
 
 
 def attached(folder, sessions):
