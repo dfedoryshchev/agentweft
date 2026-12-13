@@ -185,7 +185,15 @@ def test_item_6_says_a_followed_run_comes_back_as_one_line():
 def test_item_7_asks_a_refused_words_question_again_in_words():
     seven = " ".join(item(7).split())
     assert ("When it refuses an answer to an `ask.words`, say why in one line"
-            " and print the same `ask.words` again.") in seven
+            " and print the same `ask.words.say` again.") in seven
+
+
+def test_item_7_prints_a_words_question_as_given_and_never_owns_its_lean():
+    seven = " ".join(item(7).split())
+    assert "print `ask.words.say` as it is, every line, and end your turn;" \
+        " send the operator's next message as `picked`." in seven
+    assert "never recommend an answer as your own" in seven
+    assert "ask.words.question` as one line" not in seven
 
 
 def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():

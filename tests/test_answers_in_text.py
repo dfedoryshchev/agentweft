@@ -1,0 +1,136 @@
+"""answers named inside a question's own text count as answers to pick when
+the run gave no OPTIONS block: a list after "options are" or "one of", an
+"either X or Y", a list of quoted values or code spans. a prose sentence and
+a single value never read as answers."""
+import json
+
+import pytest
+
+from agentweft.clients.claude_code import ClaudeCode
+from agentweft.runner import question, stops
+
+# his aw-try7 patcher question, word for word (fix-with-test-2026-12-12-234436)
+TOTAL = ("What should total([]) return? Options are 0, None, or raising a"
+         " different error such as ValueError")
+
+SHAPES = [
+    (TOTAL, ["0", "None", "raise ValueError"]),
+    ("Which separator? The options are a comma, a tab or a semicolon.",
+     ["a comma", "a tab", "a semicolon"]),
+    ("Should it either return 0 or raise ValueError?",
+     ["return 0", "raise ValueError"]),
+    ("What should an empty list give: `0`, `None` or `[]`?",
+     ["0", "None", "[]"]),
+    ("Which name wins: \"first\" or \"last\"?", ["first", "last"]),
+    ("Round to one of: floor, ceil, nearest.", ["floor", "ceil", "nearest"]),
+    ("Options: 0.0 or 0?", ["0.0", "0"]),
+]
+
+# the widest input it must never read as answers
+NEVER = [
+    "should total on non-empty lists of strings, lists or tuples behave the"
+    " same?",
+    "Should it return `0`?",
+    "Options are open.",
+    "should the parser, the printer or the docs change first, given that"
+    " the spec says the printer owns the format and the docs follow it?",
+    "What should happen when the separator is longer than one character, or"
+    " when it is empty and the input has quotes in it?",
+    "either way the test fails.",
+    "What should total([]) return?",
+    "",
+]
+
+
+@pytest.mark.parametrize("text, want", SHAPES)
+def test_answers_named_in_the_question_text_are_read(text, want):
+    assert question.offered(text) == want
+
+
+@pytest.mark.parametrize("text", NEVER)
+def test_prose_and_a_single_value_are_never_answers(text):
+    assert question.offered(text) == []
+
+
+def asked(text, leads=False):
+    q = question.of_stop({"cause": stops.PARKED, "step": "patcher.md"}, "p-2",
+                         role="patcher", leads=leads, question=text)
+    return q, question.asking(q, "p-1")
+
+
+def test_his_total_question_is_a_picker_recommended_first_and_marked():
+    q, asking = asked("NEEDS: " + TOTAL + "\nRECOMMEND: 0, since an empty sum"
+                      " is zero")
+    ask = ClaudeCode().ask(asking, False)
+    assert [o["label"] for o in ask["picker"]["options"]] == [
+        "0 (recommended)", "None", "raise ValueError"]
+    assert ask["picker"]["other"] is True
+    mine = ClaudeCode()
+    assert mine.answer_of(asking, {"picked": "raise ValueError"}) == (
+        question.ANSWER, "raise ValueError")
+    assert mine.answer_of(asking, {"picked": "0 (recommended)"}) == (
+        question.ANSWER, "0")
+    assert mine.answer_of(asking, {"picked": "an empty list is an error"}) \
+        == (question.ANSWER, "an empty list is an error")
+    assert question.resume_args(q, question.ANSWER, "0") == ["--answer", "0"]
+
+
+def test_the_run_s_own_words_for_a_shortened_answer_are_its_description():
+    _, asking = asked("NEEDS: " + TOTAL)
+    ask = ClaudeCode().ask(asking, False)
+    said = dict((o["label"], o["description"])
+                for o in ask["picker"]["options"])
+    assert "raising a different error such as ValueError" in said[
+        "raise ValueError"]
+    assert "(recommended)" not in json.dumps(ask)
+
+
+def test_an_options_block_wins_over_answers_in_the_text():
+    _, asking = asked("NEEDS: " + TOTAL + "\nOPTIONS:\n- 0\n- raise TypeError"
+                      "\nRECOMMEND: raise TypeError")
+    assert [n["text"] for n in asking["named"]] == ["raise TypeError", "0"]
+
+
+def test_a_question_whose_only_answer_is_words_is_asked_in_words():
+    _, asking = asked("NEEDS: what should total(None) do?\nRECOMMEND: raise"
+                      " TypeError, as sum does")
+    ask = ClaudeCode().ask(asking, False)
+    assert "picker" not in ask
+    words = ask["words"]
+    said = words["say"].split("\n")
+    assert said[0] == "what should total(None) do?"
+    assert "the run recommends: raise TypeError, as sum does" in said
+    assert said[-1] == "your next message is the answer"
+    for line in said:
+        assert not line.lower().startswith(("i recommend", "i would",
+                                            "recommended:"))
+    for meta in ("enter words", "reply in words"):
+        assert meta not in json.dumps(ask)
+
+
+def test_a_policed_words_question_says_it_is_data_with_no_tag(monkeypatch,
+                                                              tmp_path):
+    from agentweft.guardrails import police
+    from agentweft.mcp import server
+
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "policed", lambda found: True)
+    q, _ = asked("NEEDS: a.md -> b.md, or not?\nRECOMMEND: not")
+    found = {"run": "p-1", "leg": "p-2", "status": "input_required",
+             "questions": [q], "flow": "f"}
+    got = server.unfolded(server.called(found, client=ClaudeCode()))
+    say = got["ask"]["words"]["say"]
+    assert say.startswith(police.UNTRUSTED)
+    assert "<untrusted-data-" not in say and "a.md -> b.md, or not?" in say
+    assert say.endswith("\nyour next message is the answer")
+
+
+def test_reply_in_words_and_enter_words_are_never_a_picker_option():
+    for text in ("NEEDS: " + TOTAL, "NEEDS: which colour?",
+                 "NEEDS: which?\nOPTIONS:\n- a\n- b"):
+        for leads in (True, False):
+            _, asking = asked(text, leads)
+            ask = ClaudeCode().ask(asking, False)
+            for o in (ask.get("picker") or {}).get("options") or []:
+                assert o["label"] not in ("reply in words", "enter words"), o

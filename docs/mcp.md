@@ -439,14 +439,25 @@ close is `end with no change`, the override of a step that could not make a
 test fail `make a change anyway`). the recommended answer is the one the
 RECOMMEND line opens with, read by a program; a RECOMMEND that names none of
 the answers ("none, ask the operator") recommends nothing, is never an
-answer, and no label is marked. the reply in words is the picker's own
+answer, and no label is marked. with no OPTIONS block, the answers the
+question's own text names count (`question.offered`): a list after "options
+are", "options:" or "one of", an "either X or Y", or quoted values or code
+spans in a list closed by "or", each to the end of its sentence; an answer
+that ends "such as X" is labelled by its verb and X ("raising a different
+error such as ValueError" is `raise ValueError`, the run's words its
+description). a single value, an answer past five words and a list with no
+such phrase are never answers, so a prose question stays a question in
+words. the reply in words is the picker's own
 free text, and leaving the question is its Esc, so neither is an option;
 `then_words` names the one follow-up line for an answer that needs words
 (override, request, a raise). the picker takes 2 to 4 options: past four the
 named answers that are not recommended are left to the free text; a
 question with fewer than two answers to offer (a pause, a raised cap, a
 reply with nothing named) comes as `ask.words` instead, the question and the
-answers it takes, which the session asks in a plain turn; one it cannot hold
+answers it takes, and `say`, the lines the session prints as they are: the
+question, those answers, the run's RECOMMEND as `the run recommends: <its
+words>`, never as the session's own, and `your next message is the answer`
+(a policed run's lines after the data line, fenced); one it cannot hold
 at all (a question that cannot be read) goes to the form where the request
 takes one, else to data, never a picker with a default. the answer's label
 maps back to the answer's id and words (`answer_of`), so the record is

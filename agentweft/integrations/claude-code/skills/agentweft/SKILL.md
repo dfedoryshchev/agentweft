@@ -80,11 +80,12 @@ a command, never from your own reading of the code.
    nothing was picked, say in one line that the run keeps waiting. When it
    refuses the answer, say why in one line and ask the same `ask.picker`
    again. An `ask` that carries `words` in place of `picker` is a question
-   with fewer than two answers to pick: print `ask.words.question` as one
-   line, then, when `ask.words.answers` is not empty, one line of those
-   answers as given, and end your turn; send the operator's next message
-   as `picked`. When it refuses an answer to an `ask.words`, say why in one
-   line and print the same `ask.words` again. A question the client shows as
+   whose answer is the operator's own words: print `ask.words.say` as it
+   is, every line, and end your turn; send the operator's next message as
+   `picked`. Its recommendation is the run's, said as the run's: never
+   recommend an answer as your own. When it refuses an answer to an
+   `ask.words`, say why in one line and print the same `ask.words.say`
+   again. A question the client shows as
    a dialog: say one line and stop.
    A question with no `ask` (status `input_required` as data): print `show`
    as it is, every line, changing nothing, and say the operator answers it

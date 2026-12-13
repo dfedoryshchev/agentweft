@@ -20,6 +20,9 @@ HEADER = "agentweft"
 MOST = 4
 RECOMMENDED = " (recommended)"
 NAMED = "the step runs again with this answer"
+RUN_SAID = " (the run's words: %s)"
+RECOMMENDS = "the run recommends: "
+NEXT = "your next message is the answer"
 # protocol words a label would otherwise show the operator
 PLAIN = {question.LABELS[question.CLOSE][0]: "end with no change",
          question.NO_RED_STANDS[0]: "make a change anyway"}
@@ -52,7 +55,8 @@ def answers(asking):
     out = []
     for n in asking.get("named") or []:
         out.append((n["text"] + (RECOMMENDED if n["recommended"] else ""),
-                    NAMED, question.ANSWER, n["text"], n["recommended"]))
+                    NAMED + (RUN_SAID % n["words"] if n.get("words") else ""),
+                    question.ANSWER, n["text"], n["recommended"]))
     for o in asking["options"]:
         if o["id"] == question.ANSWER:
             continue
@@ -79,6 +83,26 @@ def typed(asking, answer):
     return re.sub(re.escape(RECOMMENDED) + "$", "", label)
 
 
+def worded(asking, answers):
+    """-> the question asked in words: its title, the answers it takes, and
+    `say`, the lines the session prints as they are: the question, those
+    answers, the run's RECOMMEND as the run's, and that the operator's next
+    message is the answer."""
+    say = [asking["title"]]
+    if answers:
+        say.append(" / ".join(answers))
+    if asking.get("recommends"):
+        say.append(RECOMMENDS + asking["recommends"])
+    said = "\n".join(say)
+    if asking.get("data_marked"):
+        from agentweft.guardrails import police
+
+        said = police.UNTRUSTED + " from run " + str(asking.get("run")) \
+            + "\n" + fenced(said)
+    return {"question": asking["title"], "answers": answers,
+            "say": said + "\n" + NEXT}
+
+
 def picker(asking):
     """-> ("picker", the picker) for `asking`, ("words", the question in
     words) for one with fewer than two answers to offer, None where neither
@@ -91,8 +115,7 @@ def picker(asking):
             not all(labels):
         return None
     if len(got) < 2:
-        return "words", {"question": asking["title"],
-                         "answers": [typed(asking, a) for a in got]}
+        return "words", worded(asking, [typed(asking, a) for a in got])
     then = dict((PLAIN.get(o["label"], o["label"])
                  + (RECOMMENDED if o["id"] == asking.get("recommended")
                     else ""), THEN.get(o["id"], "type the words for: "

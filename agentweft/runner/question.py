@@ -289,19 +289,94 @@ def named(q):
     if ANSWER not in ids_of(q) or q.get("recommended"):
         return []
     said = verbs.parse(q.get("text") or "")
-    items = [i.strip() for i in said.options if i.strip()]
+    items = [(i.strip(), i.strip()) for i in said.options if i.strip()] \
+        or offered_said(said.needs or said.conflict or said.refused)
     first = recommended_in(items, said.recommend)
-    out = [{"text": first, "recommended": True}] if first else []
-    return out + [{"text": i, "recommended": False} for i in items
-                  if i != first]
+    out = []
+    for label, words in sorted(items, key=lambda i: i[0] != first):
+        n = {"text": label, "recommended": label == first}
+        if words != label:
+            n["words"] = words
+        out.append(n)
+    return out
 
 
 def recommended_in(items, recommend):
-    """-> the longest of `items` the RECOMMEND words open with, None for
-    none."""
+    """-> the label of the longest of `items`, (label, the run's words),
+    the RECOMMEND words open with, by either; None for none."""
     rec = (recommend or "").strip()
-    opens = [i for i in items if re.match(re.escape(i) + r"(\W|$)", rec)]
-    return max(opens, key=len) if opens else None
+    opens = [(len(said), label) for label, words in items
+             for said in (label, words)
+             if re.match(re.escape(said) + r"(\W|$)", rec)]
+    return max(opens)[1] if opens else None
+
+
+# a phrase that opens a list of answers inside a question's text
+LISTS = re.compile(r"\b(?:the\s+)?(?:options|choices)\s*(?:are\b|:)\s*"
+                   r"|\bone of\b\s*:?\s*|\beither\s+", re.I)
+ENDS = re.compile(r"[?!;]|\.(?=\s|$)")
+SPLIT = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+")
+QUOTED = r"(?:`[^`]+`|\"[^\"]+\")"
+# quoted values or code spans in a list closed by "or", with no phrase before
+BARE = re.compile(QUOTED + r"(?:\s*,\s*" + QUOTED + r")*\s*,?\s+or\s+"
+                  + QUOTED)
+EXAMPLE = re.compile(r"^(\w+)\b.*?\bsuch as\s+(\S+)$", re.I)
+# the base form a step's "<doing> a ... such as X" answer is said with
+BASE = {"raising": "raise", "returning": "return", "throwing": "throw",
+        "using": "use", "keeping": "keep", "leaving": "leave",
+        "ignoring": "ignore", "rejecting": "reject", "accepting": "accept",
+        "skipping": "skip", "treating": "treat", "logging": "log"}
+# the most words an answer named in the text may take (a picker's label)
+MOST_WORDS = 5
+
+
+def offered(text):
+    """-> the answers a question's own words name (`offered_said`), as the
+    picker labels them."""
+    return [label for label, _ in offered_said(text)]
+
+
+def offered_said(text):
+    """-> [(label, the run's words)] of the answers a question's words name:
+    a list after "options are", "options:" or "one of", "either X or Y" to
+    the end of its sentence, or a list of quoted values or code spans closed
+    by "or". an answer that ends "such as X" is labelled by its verb and X.
+    [] for a single value, an answer past MOST_WORDS words, or a list with
+    no such phrase: prose is never read as answers."""
+    text = " ".join((text or "").split())
+    for m in LISTS.finditer(text):
+        rest = text[m.end():]
+        end = ENDS.search(rest)
+        either = m.group().strip().lower().startswith("either")
+        got = listed(rest[:end.start()] if end else rest, either)
+        if got:
+            return got
+    for m in BARE.finditer(text):
+        got = listed(m.group(), False)
+        if got:
+            return got
+    return []
+
+
+def listed(part, either):
+    said = re.split(r"\s+or\s+", part) if either else SPLIT.split(part)
+    out = []
+    for words in said:
+        words = words.strip().rstrip(".:;").strip()
+        if len(words) > 1 and words[0] == words[-1] and words[0] in "`\"":
+            words = words[1:-1].strip()
+        if not words:
+            return []
+        m = EXAMPLE.match(words)
+        label = (BASE.get(m.group(1).lower(), m.group(1)) + " "
+                 + m.group(2).strip("`\"'.,")) if m else words
+        if len(label.split()) > MOST_WORDS:
+            return []
+        out.append((label, words))
+    labels = [l for l, _ in out]
+    if len(out) < 2 or len(set(labels)) != len(labels):
+        return []
+    return out
 
 
 def asking(q, run):
@@ -325,7 +400,9 @@ def asking(q, run):
             "recommended": q.get("recommended")
             if q.get("recommended") in ids else None,
             "cites": list(q.get("cites") or []), "notes": [], "later": "",
-            "data_marked": False, "named": named(q)}
+            "data_marked": False, "named": named(q),
+            "recommends": (verbs.parse(q.get("text") or "").recommend
+                           or "").strip()}
 
 
 def decidable(q):

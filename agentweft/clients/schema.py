@@ -43,7 +43,9 @@ ASKING = shape("asking", [
         "type": "object", "additionalProperties": False,
         "x-unknown": "is not a key of a named answer",
         "required": ["text", "recommended"],
-        "properties": {"text": TEXT, "recommended": {"type": "boolean"}}}}},
+        "properties": {"text": TEXT, "recommended": {"type": "boolean"},
+                       "words": TEXT}}},
+    "recommends": ANY_TEXT},
     "is not a key of an Asking")
 
 PICKER = {"type": "object", "additionalProperties": False,
@@ -64,7 +66,8 @@ PICKER = {"type": "object", "additionalProperties": False,
 WORDS_ASKED = {"type": "object", "additionalProperties": False,
                "x-unknown": "is not a key of a question asked in words",
                "required": ["question", "answers"],
-               "properties": {"question": TEXT, "answers": WORDS}}
+               "properties": {"question": TEXT, "answers": WORDS,
+                              "say": TEXT}}
 
 ASK = shape("ask", ["route"], {
     "route": {"enum": list(CAPABILITIES["ask"])}, "picker": PICKER,
