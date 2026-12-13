@@ -3,6 +3,7 @@ gateway (OpenRouter, Azure's v1 API) or a local server (Ollama, vLLM). the
 replies played back are shaped from OpenAI's published reference (the
 openai-python types generated from it, and the error-codes guide); no network
 is reached."""
+import copy
 import json
 
 import httpx
@@ -20,6 +21,7 @@ def operator(tmp_path, monkeypatch, declared):
     key = tmp_path / "keys" / "openai.txt"
     key.parent.mkdir(parents=True, exist_ok=True)
     key.write_text(KEY, encoding="utf-8")
+    declared = copy.deepcopy(declared)
     for block in declared.values():
         auth = block.get("auth") or {}
         if auth.get("kind") == "key" and "file" not in auth:
