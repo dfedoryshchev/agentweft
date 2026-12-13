@@ -281,20 +281,27 @@ def titled(q):
 
 def named(q):
     """-> the answers the run named for `q` that its words answer takes, as
-    [{"text", "recommended"}]: the RECOMMEND line's answer first (the
-    longest OPTIONS item it opens with, else its words), then each other
-    OPTIONS item; [] for a question words do not answer, or one whose
+    [{"text", "recommended"}]: the one the RECOMMEND line names first and
+    marked (the longest OPTIONS item it opens with), then each other OPTIONS
+    item. a RECOMMEND that opens with none of them recommends nothing and is
+    never an answer. [] for a question words do not answer, or one whose
     RECOMMEND names another of its answers."""
     if ANSWER not in ids_of(q) or q.get("recommended"):
         return []
     said = verbs.parse(q.get("text") or "")
     items = [i.strip() for i in said.options if i.strip()]
-    rec = (said.recommend or "").strip()
-    opens = [i for i in items if re.match(re.escape(i) + r"(\W|$)", rec)]
-    first = (max(opens, key=len) if opens else rec) or None
+    first = recommended_in(items, said.recommend)
     out = [{"text": first, "recommended": True}] if first else []
     return out + [{"text": i, "recommended": False} for i in items
                   if i != first]
+
+
+def recommended_in(items, recommend):
+    """-> the longest of `items` the RECOMMEND words open with, None for
+    none."""
+    rec = (recommend or "").strip()
+    opens = [i for i in items if re.match(re.escape(i) + r"(\W|$)", rec)]
+    return max(opens, key=len) if opens else None
 
 
 def asking(q, run):

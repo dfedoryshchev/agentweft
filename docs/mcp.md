@@ -436,7 +436,10 @@ named under its OPTIONS (each sent as the words of the question's reply, so
 the recorded answer is the reply option as before), then the question's
 other answers with what each does as its description, in plain words (the
 close is `end with no change`, the override of a step that could not make a
-test fail `make a change anyway`). the reply in words is the picker's own
+test fail `make a change anyway`). the recommended answer is the one the
+RECOMMEND line opens with, read by a program; a RECOMMEND that names none of
+the answers ("none, ask the operator") recommends nothing, is never an
+answer, and no label is marked. the reply in words is the picker's own
 free text, and leaving the question is its Esc, so neither is an option;
 `then_words` names the one follow-up line for an answer that needs words
 (override, request, a raise). the picker takes 2 to 4 options: past four the

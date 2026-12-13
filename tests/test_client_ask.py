@@ -19,6 +19,7 @@ from agentweft.runner import question, ruling, stops
 NO_RED_Q = "NEEDS: b.md" + ruling.NO_RED + "should an empty list total 0?"
 NEEDS_Q = ("NEEDS: which colour should the button be?\n"
            "CITES: spec.md:3 \"the button is visible\"\n"
+           "OPTIONS:\n- blue\n- red\n"
            "RECOMMEND: blue, it matches the header\n"
            "SIZE: one line")
 
@@ -140,6 +141,30 @@ def test_the_recommended_answer_is_the_longest_named_one_it_opens_with(
     assert sum("(recommended)" in l for l in labels_of(asking)) == 1
 
 
+ASK_THE_OPERATOR = ("RECOMMEND: none. The request says the behaviour \"is not"
+                    " yet decided - ask the operator\", so only the operator"
+                    " holds the answer")
+
+
+@pytest.mark.parametrize("text", [
+    "NEEDS: what should total(None) do?\n" + ASK_THE_OPERATOR,
+    "NEEDS: what should total(None) do?\nOPTIONS:\n- 0\n- None\n"
+    + ASK_THE_OPERATOR,
+    "NEEDS: which colour?\nRECOMMEND: blue"])
+def test_a_recommend_that_names_no_answer_is_no_answer(text):
+    for leads in (True, False):
+        q = of({"cause": stops.PARKED, "step": "b.md"}, leads=leads, q=text)
+        asking = question.asking(q, "b-1")
+        assert not any(n["recommended"] for n in asking["named"])
+        assert [n["text"] for n in asking["named"]] == [
+            i for i in ("0", "None") if "OPTIONS" in text]
+        ask = ClaudeCode().ask(asking, False)
+        shown = json.dumps(ask)
+        assert "(recommended)" not in shown, (leads, ask)
+        for o in (ask.get("picker") or {}).get("options") or []:
+            assert not o["label"].lower().startswith(("none.", "blue")), o
+
+
 def test_no_picker_offers_a_meta_option():
     for name, q in SHAPES.items():
         ask = ClaudeCode().ask(question.asking(q, "b-1"), False)
@@ -190,7 +215,7 @@ def test_a_words_question_whose_answer_needs_words_says_what_to_type():
         got = ClaudeCode().answer_of(asking, {"picked": typed})
         assert question.resume_args(SHAPES["budget"], *got)
     one = of({"cause": stops.PARKED, "step": "b.md"}, leads=False,
-             q="NEEDS: which colour?\nRECOMMEND: blue")
+             q="NEEDS: which colour?\nOPTIONS:\n- blue\nRECOMMEND: blue")
     asking = question.asking(one, "b-1")
     assert ClaudeCode().ask(asking, False)["words"]["answers"] == ["blue"]
     assert ClaudeCode().answer_of(asking, {"picked": "blue"}) == (
@@ -293,8 +318,9 @@ def test_a_claude_code_park_with_elicitation_is_data_with_an_ask_block():
     ask = server.unfolded(got)["ask"]
     assert ask["picker"]["question"] == "which colour should the button be?"
     assert [(o["label"], o["description"]) for o in ask["picker"][
-        "options"]] == [("blue, it matches the header (recommended)",
+        "options"]] == [("blue (recommended)",
                          "the step runs again with this answer"),
+                        ("red", "the step runs again with this answer"),
                         question.LABELS[question.YOU_DECIDE]]
     assert ask["picker"]["other"] is True
     plain = server.parked(waiting(SHAPES["plain needs"]),
