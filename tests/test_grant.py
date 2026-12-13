@@ -165,9 +165,9 @@ def test_another_command_gets_no_fence_and_no_version_call(fake_cli):
     cli_ = fake_cli((0, b"-p hi\n", b""))
     p = providers.build({"provider": "cli", "command": "echo"},
                         grant=["read"])
-    p.ask("hi")
-    assert cli_.calls[0]["argv"] == [found("echo"), "-p", "hi"]
-    assert cli_.asides == []
+    assert not p.ask("hi")
+    assert p.argv("hi")[0] == ["echo", "-p", "hi"]
+    assert cli_.calls == [] and cli_.asides == []
     assert p.granted() == {"tools": ["read"], "enforced": False,
                            "argv": None, "cli_version": None,
                            "shell_writes": None}

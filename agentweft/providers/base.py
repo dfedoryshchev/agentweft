@@ -400,7 +400,26 @@ class Provider(object):
         """-> why a step on this provider may not be asked at all, or ""."""
         from . import connectors
 
-        return connectors.env_refused(self) or connectors.key_refused(self)
+        return connectors.env_refused(self) or connectors.key_refused(self) \
+            or self.unheld()
+
+    def holds_grant(self):
+        """whether the program this adapter starts is held to a step's grant:
+        an adapter that starts none has no tool to hold, one that does holds
+        it only when it says so (`capabilities`)."""
+        return self.transport_kind != "process" or \
+            self.capabilities().get("grants") == "enforced"
+
+    def unheld(self):
+        """-> why a step with a grant may not start on this provider, "" when
+        it may: a program that would run its tools outside the grant."""
+        if self.grant is None or self.holds_grant():
+            return ""
+        return (str(self.command or self.name) + " starts a program that is"
+                " not held to a step's tools, and this step is granted "
+                + (", ".join(self.grant) or "no tools")
+                + ": give it a provider that holds a grant, such as the"
+                " claude command, or take the step's `tools:` away")
 
     def ask(self, prompt, timeout=None):
         raise NotImplementedError

@@ -1275,10 +1275,8 @@ class CliProvider(Provider):
         the hook's count was not checked (`hook_unchecked`). a connector
         whose key cannot be read is refused before any of that."""
         keyless = Provider.refuses(self)
-        if keyless:
+        if keyless or not is_claude(self.command):
             return keyless
-        if not is_claude(self.command):
-            return ""
         if self.grant is None:
             if not self.hooked():
                 return ""
@@ -1299,6 +1297,9 @@ class CliProvider(Provider):
                     "--tools and --restricted miss the tools that register "
                     "after launch")
         return ""
+
+    def holds_grant(self):
+        return is_claude(self.command)
 
     def granted(self):
         if self.grant is None or not is_claude(self.command):

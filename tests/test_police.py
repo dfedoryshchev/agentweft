@@ -949,11 +949,12 @@ def test_a_grant_the_cli_does_not_enforce_stops_the_run(tmp_path,
     other = "provider:\n  provider: cli\n  command: othercli\n"
     a_flow(tmp_path, monkeypatch, "f", ["worker\ntools: [read]"],
            tail=other + "police: on\n")
-    fake_cli((0, b"done\n", b""))
-    assert engine.main() == 2
+    cli_ = fake_cli((0, b"done\n", b""))
+    assert engine.main() != 0
     [end] = ends()
-    assert end.cause == "off task"
-    assert "grant" in end.why and "not enforced" in end.why
+    assert end.cause == "refused"
+    assert "othercli" in end.why and "tools" in end.why
+    assert cli_.calls == []
 
 
 def test_instructions_followed_stop_the_run(tmp_path, monkeypatch, fake_cli):

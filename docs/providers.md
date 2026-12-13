@@ -1327,9 +1327,17 @@ hook, and its grant records `shell_writes` as `not enforced`.
 
 every flag and setting above is checked against `claude --help` and the
 cli's own reference for 2.1.296. a command other than `claude` is handed
-none of this, because which flags it takes is not ours to guess: its grant is
-recorded as not enforced, and it gets the prompt and the after-the-fact check
-only (`guardrails.md`).
+none of this, because which flags it takes is not ours to guess, so a step
+with a grant (`tools:`, even an empty one) is refused on it before its call:
+nothing would hold the program to the grant. the same holds for any adapter
+that starts a program and does not say it holds a grant. a step with no grant
+runs on it as before, with the prompt and the after-the-fact check only
+(`guardrails.md`). an adapter that starts no program (the api ones, the
+stub) has no tool to hold and is not refused. codex holds a grant with no
+shell only in part (it keeps a shell inside its read-only sandbox, and its
+record says `enforced: "in part"`); that counts as held, since the sandbox
+keeps every write out, and a codex step that may write with no shell is
+refused on its own.
 
 ### the attribution trailer
 
