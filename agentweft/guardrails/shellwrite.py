@@ -29,6 +29,14 @@ call or an error of its own, is refused too, and its line in the denials file
 says `unread` with the error's kind: a check that crashes and lets the call
 through is no check, and a refusal nobody can count is no record.
 
+a call that writes nothing is read for a shell reader (`cat`, `head`,
+`sed`, `grep`, `rg`, `Get-Content`, ...: READ_SHAPES) on a file of the
+place, each simple command matched whole against its reader's shape. such a
+call is one json line in the run's `shell-reads.jsonl`, beside the denials
+file: let through and marked `observed`, or, handed `--deny-reads`, refused
+with a reason naming Read and Grep. a file git ignores, the run's tmp and a
+command's own output stay the shell's.
+
 a write into the system's temp folder (`/tmp`, which Git Bash maps onto
 the user's temp folder, `$TMPDIR`, `$TEMP`, or the folder by its path) is
 outside the place like any other: refused, the reason naming the run's own
@@ -185,6 +193,13 @@ SPELT = ("refused: `{0}` spells a name this call already wrote as `{1}` in"
 UNREAD = ("refused: the shell-write check could not read this call ({0}), so"
           " it is not let through. create or change files with the Write or"
           " Edit tool.")
+READS_FILE = "shell-reads.jsonl"
+DENY_READS = "--deny-reads"
+READ_SAID = ("refused: `{0}` reads `{1}`, a file of the place, from the shell."
+             " open a file with the Read tool and search the place with Grep;"
+             " change a file with Edit and create one with Write. a command's"
+             " own output, a file git ignores (a log) and the run's tmp stay"
+             " open to the shell.")
 
 
 def heredocs(command):
@@ -643,6 +658,229 @@ def writes(command, cwd=None, scratch=None, temps=None):
         if hit:
             return hit
     return ""
+
+
+# each reader: (its options that take the next word as their value, the
+# options that hand it its script or pattern, whether its first operand is
+# the script or pattern when none of those is given)
+GREP_VALUED = ("-e", "-f", "-m", "-A", "-B", "-C", "-d", "-D", "--regexp",
+               "--file", "--max-count", "--after-context", "--before-context",
+               "--context", "--label", "--binary-files", "--devices",
+               "--directories")
+RG_VALUED = GREP_VALUED + ("-g", "-t", "-T", "-M", "-j", "-E", "-r", "--glob",
+                           "--iglob", "--type", "--type-not", "--max-columns",
+                           "--threads", "--sort", "--sortr", "--max-depth",
+                           "--encoding", "--replace", "--type-add")
+SED_VALUED = ("-e", "-f", "-l", "--expression", "--file", "--line-length")
+AWK_VALUED = ("-f", "-v", "-F", "--file", "--assign", "--field-separator")
+GC_VALUED = ("-totalcount", "-head", "-tail", "-first", "-last", "-encoding",
+             "-delimiter", "-readcount")
+READ_SHAPES = {
+    "cat": ((), (), False), "tac": ((), (), False),
+    "less": ((), (), False), "more": ((), (), False),
+    "nl": (("-b", "-d", "-f", "-h", "-i", "-l", "-n", "-s", "-v", "-w"), (),
+           False),
+    "head": (("-n", "-c", "--lines", "--bytes"), (), False),
+    "tail": (("-n", "-c", "--lines", "--bytes", "-s", "--sleep-interval",
+              "--pid"), (), False),
+    "sed": (SED_VALUED, ("-e", "-f", "--expression", "--file"), True),
+    "awk": (AWK_VALUED, ("-f", "--file"), True),
+    "gawk": (AWK_VALUED, ("-f", "--file"), True),
+    "grep": (GREP_VALUED, ("-e", "-f", "--regexp", "--file"), True),
+    "egrep": (GREP_VALUED, ("-e", "-f", "--regexp", "--file"), True),
+    "fgrep": (GREP_VALUED, ("-e", "-f", "--regexp", "--file"), True),
+    "rg": (RG_VALUED, ("-e", "-f", "--regexp", "--file"), True),
+    "get-content": (GC_VALUED, (), False), "gc": (GC_VALUED, (), False),
+    "select-string": (("-pattern", "-encoding", "-context", "-include",
+                       "-exclude"), ("-pattern",), True),
+}
+# the readers a folder is an operand of, read file by file
+SEARCHERS = {"grep", "egrep", "fgrep", "rg", "select-string"}
+# powershell's options name the file outright, in any case
+PS_PATHS = ("-path", "-literalpath")
+DYNAMIC = re.compile(r"[$`]")
+GLOB = re.compile(r"[*?[]")
+
+
+class Unparsed(Exception):
+    """a reader's operand the check cannot name a file for."""
+
+
+def operand(word, cwd, ps=False):
+    """-> [the paths, whole and with `/`, the shell word `word` names], [] for
+    `-` (the input); raises Unparsed for a word the shell fills in (a
+    variable, a substitution) or a relative one with no known folder.
+    powershell, `ps`, takes a backslash as a separator, never an escape."""
+    if DYNAMIC.search(word) and not word.startswith("'"):
+        raise Unparsed(word)
+    said = bare(word) if ps else unquoted(word)
+    if said == "-":
+        return []
+    if said.startswith("~"):
+        said = os.path.expanduser(said)
+    if cwd is None and not (said.startswith(("/", "\\"))
+                            or DRIVE.match(said.replace("\\", "/"))):
+        raise Unparsed(word)
+    whole = posixpath.normpath(as_written(said, cwd or ""))
+    if GLOB.search(said) and word == said:
+        import glob
+
+        return sorted(p.replace("\\", "/") for p in glob.glob(whole))
+    return [whole]
+
+
+def reader_operands(name, args, cwd):
+    """-> [the paths a reader named `name` reads] of its arguments `args`,
+    matched whole: each word an option, an option's value, the script or
+    pattern, or a file. a `<` hands its file to the reader; an output
+    redirect and its target are the shell-write check's."""
+    valued, scripted, leading = READ_SHAPES[name]
+    ps = name in ("get-content", "gc", "select-string")
+    files, given, rest = [], False, []
+    k, ended = 0, False
+    while k < len(args):
+        w = args[k]
+        flag = bare(w) if ps else unquoted(w)
+        low = flag.lower() if ps else flag
+        if is_redirect(w):
+            if w == "<" and k + 1 < len(args):
+                files.extend(operand(args[k + 1], cwd, ps))
+            k = k + 2
+            continue
+        if w.isdigit() and k + 1 < len(args) and is_redirect(args[k + 1]):
+            k = k + 1
+            continue
+        if not ended and name in ("head", "tail") and re.match(r"^-\d+$",
+                                                               flag):
+            k = k + 1
+            continue
+        if ended or not flag.startswith("-") or flag == "-":
+            rest.append(w)
+            k = k + 1
+            continue
+        if flag == "--":
+            ended = True
+            k = k + 1
+            continue
+        if ps and low in PS_PATHS:
+            if k + 1 < len(args):
+                files.extend(operand(args[k + 1], cwd, ps))
+            k = k + 2
+            continue
+        key = low.split("=", 1)[0]
+        if key in scripted:
+            given = True
+        if low.startswith("--") or ps:
+            k = k + (2 if key in valued and "=" not in low else 1)
+            continue
+        took = 1
+        for i in range(1, len(flag)):
+            if "-" + flag[i] in valued:
+                if "-" + flag[i] in scripted:
+                    given = True
+                if i == len(flag) - 1:
+                    took = 2
+                break
+        k = k + took
+    if leading and not given and rest:
+        rest = rest[1:]
+    for w in rest:
+        files.extend(operand(w, cwd, ps))
+    return files
+
+
+def shell_reads(command, cwd):
+    """-> ([(the reader's words, [the paths it reads])], whether a reader
+    names a file the check cannot) for every simple command of `command`
+    whose program is a reader (READ_SHAPES), those a shell runs by `-c` or a
+    heredoc too. a `cd` to a folder it can name moves the folder later
+    commands are read from. raises ValueError when the command cannot be
+    read."""
+    found, bodies = segments(command)
+    out, unparsed = [], False
+    for words in found:
+        name, args = program([w for w in words])
+        if name in ("cd", "pushd"):
+            plain = [a for a in args if not unquoted(a).startswith("-")]
+            try:
+                named = operand(plain[0], cwd) if len(plain) == 1 else []
+            except Unparsed:
+                named = []
+            cwd = named[0] if len(named) == 1 else None
+            continue
+        if name in SHELLS:
+            plain = [unquoted(a) for a in args]
+            code = [unquoted(args[k + 1]) for k, a in enumerate(plain)
+                    if SHELL_C.match(a) and k + 1 < len(args)]
+            if not code and "<<" in words:
+                code = list(bodies)
+            for text in code:
+                more, lost = shell_reads(text, cwd)
+                out.extend(more)
+                unparsed = unparsed or lost
+            continue
+        if name not in READ_SHAPES:
+            continue
+        try:
+            paths = reader_operands(name, args, cwd)
+        except Unparsed:
+            unparsed = True
+            continue
+        if paths:
+            out.append((words, paths))
+    return out, unparsed
+
+
+def ignored_of(top, rels):
+    """-> the ones of `rels` git ignores under `top`. raises GitUnread when
+    git cannot say."""
+    if not rels:
+        return set()
+    try:
+        done = subprocess.run(own_git("-C", str(top), "check-ignore", "-z",
+                                      "--stdin"),
+                              input="\0".join(rels).encode("utf-8"),
+                              capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise GitUnread(type(e).__name__)
+    if done.returncode not in (0, 1):
+        raise GitUnread("exit " + str(done.returncode))
+    return set(p.decode("utf-8", errors="replace").replace("\\", "/")
+               for p in done.stdout.split(b"\0") if p)
+
+
+def read_in_place(command, cwd, places, scratch):
+    """-> (the words of the first reader in `command` (`shell_reads`) on a
+    file of the place, or on a folder of it for a searcher, [the paths below
+    the place every reader reads, in order]); (None, []) for none. a file
+    git ignores, one in `.git` or in the run's tmp (`scratch`) is no file
+    of the place; a place git cannot read keeps every file."""
+    found, _ = shell_reads(command, cwd)
+    hits = []
+    for words, paths in found:
+        name = program(words)[0]
+        for path in paths:
+            root, rel = within(path, places)
+            if root is None or rel.split("/")[0].lower() == ".git":
+                continue
+            if scratch and not outside(path, scratch, cwd):
+                continue
+            if not (os.path.isfile(path) or name in SEARCHERS
+                    and os.path.isdir(path)):
+                continue
+            hits.append((words, root, rel or "."))
+    skip = set()
+    for root in dict.fromkeys(r for _, r, _ in hits):
+        try:
+            skip.update((root, rel) for rel in ignored_of(
+                root, [rel for _, r, rel in hits if r == root and rel != "."]))
+        except (GitUnread, OSError):
+            pass
+    kept = [(words, rel) for words, root, rel in hits
+            if (root, rel) not in skip]
+    if not kept:
+        return None, []
+    return kept[0][0], list(dict.fromkeys(rel for _, rel in kept))
 
 
 UNDO = ("refused: `{0}` throws away or hides work in the place's tree (git"
@@ -1146,7 +1384,9 @@ def journal(folder, data, places):
 def decide(argv, raw):
     """-> (exit code, what to print on stderr) for one PreToolUse call. 0 lets
     it run, 2 refuses it."""
-    denials, kept, places, whole, retro, copies = arguments(argv)
+    deny = DENY_READS in argv
+    denials, kept, places, whole, retro, copies = arguments(
+        [a for a in argv if a != DENY_READS])
     scratch = scratch_of(denials)
     more = None
     data = None
@@ -1213,6 +1453,8 @@ def decide(argv, raw):
         except Exception:
             pass
         return 2, UNREAD.format(type(e).__name__)
+    if not hit and tool in TOOLS:
+        return read_decided(data, command, places, scratch, denials, deny)
     if not hit:
         return 0, ""
     try:
@@ -1222,6 +1464,37 @@ def decide(argv, raw):
     return 2, said
 
 
+def read_decided(data, command, places, scratch, denials, deny):
+    """-> (exit code, what to print) for a shell call that writes nothing:
+    a reader on a file of the place (`read_in_place`) is noted in the run's
+    READS_FILE, and refused only when `deny`. with no place handed, the
+    folder the call runs in is the place. an error of the check's own is
+    noted as `unread`, and refuses the call only when `deny`."""
+    cwd = data.get("cwd") or os.getcwd()
+    reads = os.path.join(os.path.dirname(os.path.abspath(denials)),
+                         READS_FILE) if denials else None
+    try:
+        words, rels = read_in_place(command, cwd, places or [cwd], scratch)
+    except Exception as e:
+        try:
+            note(reads, data, "", {"unread": type(e).__name__,
+                                   "observed": not deny})
+        except Exception:
+            pass
+        return (2, UNREAD.format(type(e).__name__)) if deny else (0, "")
+    if not rels:
+        return 0, ""
+    hit = " ".join(words)
+    try:
+        note(reads, data, hit, {"path": rels[0], "paths": rels,
+                                "observed": not deny})
+    except OSError:
+        pass
+    if not deny:
+        return 0, ""
+    return 2, READ_SAID.format(snippet(hit), path_snippet(rels[0]))
+
+
 def refusals(folder, sessions):
     """-> every line of the run folder's denials file from these sessions."""
     path = folder / FILE
@@ -1229,6 +1502,26 @@ def refusals(folder, sessions):
         return []
     out = []
     for raw in path.read_text(encoding="utf-8", errors="replace").split("\n"):
+        try:
+            data = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and data.get("session") in sessions:
+            out.append(data)
+    return out
+
+
+def read_refusals(folder, sessions):
+    """-> every line of the run folder's READS_FILE from these sessions: a
+    shell reader on a file of the place, refused or, `observed`, let
+    through."""
+    path = os.path.join(str(folder), READS_FILE)
+    if not os.path.isfile(path):
+        return []
+    out = []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        text = f.read()
+    for raw in text.split("\n"):
         try:
             data = json.loads(raw)
         except ValueError:

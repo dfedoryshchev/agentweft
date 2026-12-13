@@ -1206,6 +1206,29 @@ why line names it as a write refused outside the place. the step's line in
 `shell_trap_recoveries` the model's messages in its transcript that name one
 of the three traps above (`journal.md`).
 
+the same hook reads a call that writes nothing for a shell reader on a file of
+the place: `cat`, `tac`, `nl`, `head`, `tail`, `less`, `more`, `sed`, `awk`,
+`grep`, `egrep`, `fgrep`, `rg`, and PowerShell's `Get-Content` and
+`Select-String`, in each command, a substitution, or a shell handed one by
+`-c` or a heredoc, and a `cd` before it moves the folder its paths are read
+from. each such command is matched whole against its shape: its options and
+their values, its script or pattern (the first operand, unless `-e` or `-f`
+names it), its files and a `<` into it; a file named by a variable or a
+substitution is not read. a file of the place is one inside the place (the
+folder the call runs in when the hook is handed no `--place`), outside its
+`.git` and the run's own `runs/<run-id>/tmp/`, that git does not ignore; a
+folder counts for `grep`, `rg` and `Select-String`. a log git ignores, a
+command's own output, `git show` / `git diff`, and a place git cannot read
+(every file of it counts) are what the rule leaves to the shell. each such
+call is one json line in `runs/<run-id>/shell-reads.jsonl` with the session,
+the command, the reader, the first `path` and every one of them (`paths`).
+the hook lets the call run and marks the line `observed: true`; handed
+`--deny-reads`, it refuses the call instead, with a reason naming Read, Grep,
+Edit and Write, and marks it `observed: false`. an error of the read check's
+own is a line with `unread`, and refuses the call only with `--deny-reads`.
+the lines are not refusals of a write, so `shell_writes_denied` does not
+count them.
+
 a `claude` step in a place granted `write` or `edit`, or granted nothing
 (which has every tool), gets the same hook on Write, Edit, MultiEdit (an
 older name the cli still maps onto Edit) and NotebookEdit, added to the
