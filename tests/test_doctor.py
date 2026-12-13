@@ -91,13 +91,15 @@ def test_doctor_says_each_tier_of_a_connector_once_on_its_own_line(
     assert len(sub) == 1, sub
     assert all(c["detail"].startswith("claude 2.1.337, logged in") for c in sub)
     assert not any(" claude-" in c["detail"] for c in sub)
-    named = prices.load().named
+    table = prices.load()
+    page = table.source + " (" + table.checked + ")"
     for tier in ("light", "standard", "strong", "frontier"):
         lines = [c for c in got if c["what"] == "claude-sub tier " + tier]
         assert len(lines) == 1, (tier, got)
         assert lines[0]["detail"].startswith("claude-")
-        assert named not in lines[0]["detail"]
-    assert sum(c["detail"].count(named) for c in got) == 1
+        assert table.source not in lines[0]["detail"]
+    assert sum(c["detail"].count(page) for c in got) == 1
+    assert not any("developers.openai.com" in c["detail"] for c in got)
 
 
 TIERS = ("light", "standard", "strong", "frontier")
@@ -369,27 +371,38 @@ def lines_for(monkeypatch, served):
     return doctor.provider_lines(["f"])
 
 
-@pytest.mark.parametrize("endpoint, models", [
-    ("openai", {"light": {"model": "gpt-6-luna"}}),
-    ("openai", None),
-    ("bedrock", {"standard": {"model": "m"}})])
-def test_a_provider_the_price_table_does_not_price_is_said_unpriced(
-        monkeypatch, endpoint, models):
-    from agentweft.guardrails import prices
+PAGES = ("platform.claude.com", "developers.openai.com")
 
-    named = prices.load().named
+
+@pytest.mark.parametrize("endpoint, models, said", [
+    ("openai", {"light": {"model": "gpt-foo"}}, doctor.NONE_LISTED),
+    ("openai", None, doctor.NONE_LISTED),
+    ("bedrock", {"standard": {"model": "m"}}, doctor.NO_TABLE),
+    ("gateway", {"standard": {"model": "gpt-6-lunar"}}, doctor.NO_TABLE)])
+def test_a_provider_the_price_table_does_not_price_names_no_page(
+        monkeypatch, endpoint, models, said):
     line = lines_for(monkeypatch, Served("x", endpoint, models))[0]
     assert "prices from" not in line.detail
-    assert named not in line.detail.replace(
-        doctor.UNPRICED.format(table=named), "")
-    assert line.detail.endswith(doctor.UNPRICED.format(table=named))
+    assert not any(page in line.detail for page in PAGES), line.detail
+    assert line.detail.endswith(", " + said.format(provider="x"))
 
 
-def test_a_provider_the_price_table_prices_names_it(monkeypatch):
+@pytest.mark.parametrize("connector, endpoint, page", [
+    ("claude-sub", "anthropic", "https://platform.claude.com/"),
+    ("openai", "openai", "https://developers.openai.com/")])
+def test_a_provider_the_price_table_prices_names_its_own_page(
+        monkeypatch, connector, endpoint, page):
     from agentweft import tiers
     from agentweft.guardrails import prices
 
-    shipped = tiers.load()["connectors"]["claude-sub"]["models"]
-    line = lines_for(monkeypatch, Served("claude-sub", "anthropic",
-                                         shipped))[0]
-    assert line.detail.endswith(", prices from " + prices.load().named)
+    shipped = (tiers.load()["connectors"]["claude-sub"]["models"]
+               if endpoint == "anthropic" else
+               {"standard": {"model": "gpt-6.2-sol-2026-11-01"}})
+    line = lines_for(monkeypatch, Served(connector, endpoint, shipped))[0]
+    source = prices.load().source_of(next(iter(shipped.values()))["model"])
+    page_of, _, day = source.partition(", checked ")
+    assert page_of.startswith(page)
+    assert line.detail.endswith(", prices from " + page_of + " (" + day
+                                + ")")
+    assert not any(p in line.detail for p in PAGES if not page.endswith(
+        p + "/"))

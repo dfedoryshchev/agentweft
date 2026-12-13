@@ -10,7 +10,8 @@ runs from, whether a hook could answer a run's dialog with no person), and
 which python the gates start (`gates/interpreter.py`) and
 whether it can start pytest: read from the environment doctor runs in,
 which a run a session starts may not share (the run records its own). a
-connector's tiers get a line each, the price table named once; a gateway or
+connector's tiers get a line each, and its provider's price page once (or
+why its calls run unpriced, never another provider's page); a gateway or
 local `base_url` gets a bare TCP connect, nothing sent on it. a tier is said
 once per connector, and a route refused for one cause in several flows once,
 naming them. each line is short, and the text ends pointing at the first
@@ -197,29 +198,57 @@ def prices_named():
         return ""
 
 
-UNPRICED = (", unpriced: the price table in force ({table}) lists none of"
-            " its models")
+NO_TABLE = "unpriced: no price table for {provider}"
+NONE_LISTED = "unpriced: the price table for {provider} lists none of its models"
 
 
-def priced(p):
-    """-> whether the price table in force prices `p`'s calls: one of the
-    models its connector maps is in the table; for a connector that maps
-    none, whether its endpoint kind is the one the shipped table copies
-    (`tiers.PRICED`). a provider on no endpoint is held priced, as the
-    table is the one its lines cite."""
-    from agentweft import tiers
-    from agentweft.guardrails import prices
+def shown_source(source):
+    """-> a table section's "<page>, checked <day>" as "<page> (<day>)"."""
+    page, _, day = source.partition(", checked ")
+    return page + " (" + day + ")" if day else page
 
-    models = [r.get("model") for r in (getattr(p, "models", None) or {})
-              .values() if isinstance(r, dict)]
-    if models:
+
+def mapped_models(p):
+    """-> every model id `p`'s connector maps, with the ids each answers
+    as: the shipped tier table's entry under the connector's own map."""
+    from agentweft.providers import route, served
+
+    mapping = {}
+    if p.connector:
         try:
-            table = prices.load()
-        except (OSError, ValueError):
-            return True
-        return any(table.rates(m) for m in models)
+            mapping = dict(route.tier_table(p.connector))
+        except ValueError:
+            mapping = {}
+    mapping.update(getattr(p, "models", None) or {})
+    out = []
+    for rung in mapping.values():
+        if isinstance(rung, dict) and rung.get("model"):
+            out.extend([rung["model"]]
+                       + served.names(rung.get("answers_as")))
+    return out
+
+
+def price_said(p, table):
+    """-> how `p`'s line says what prices its calls: the page and day its
+    own provider's prices were copied from, or why they run unpriced, never
+    another provider's page. a provider on no endpoint, or on the first-party
+    kind with no model mapped, is priced by the table's own page."""
+    from agentweft import tiers
+    from agentweft.providers import connectors
+
+    for model in mapped_models(p):
+        source = table.source_of(model)
+        if source:
+            return "prices from " + shown_source(source)
     kind = (getattr(p, "endpoint", None) or {}).get("kind")
-    return kind is None or kind in tiers.PRICED
+    provider = p.connector or p.name
+    if kind is None or (kind == connectors.FIRST_PARTY["kind"]
+                        and not mapped_models(p)):
+        return "prices from " + shown_source(table.source + ", checked "
+                                             + table.checked)
+    if kind in tiers.PRICED:
+        return NONE_LISTED.format(provider=provider)
+    return NO_TABLE.format(provider=provider)
 
 
 def tier_lines(p, named):
@@ -308,11 +337,13 @@ def tier_failed(out, p, tier, detail):
 def provider_lines(names):
     """-> one Line per distinct provider the flows `names` would ask (a
     connector once, whatever tier its steps ask), then one per tier its
-    connector maps, and the price table named once; a gateway or local
+    connector maps, and each provider's price page once; a gateway or local
     endpoint's reach once per host and port. a route refused for the same
     cause in several flows is one line naming them."""
+    from agentweft.guardrails import prices
+
     seen, told, reached, out = set(), {}, set(), []
-    named, source = prices_named(), []
+    named, sources = prices_named(), set()
     refusals = {}
     for name in names:
         for got in routes_of(name):
@@ -344,11 +375,10 @@ def provider_lines(names):
             if named:
                 detail = detail.replace(" (" + named + ")", "")
             if (rows or cited) and named:
-                if not priced(p):
-                    detail = detail + UNPRICED.format(table=named)
-                elif not source:
-                    source.append(named)
-                    detail = detail + ", prices from " + named
+                cost = price_said(p, prices.load())
+                if cost.startswith("unpriced") or cost not in sources:
+                    sources.add(cost)
+                    detail = detail + ", " + cost
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
                     if p.connector else p.name + (" " + tier if tier else ""))
             out.append(Line(OK if ok else FAIL, what, detail))

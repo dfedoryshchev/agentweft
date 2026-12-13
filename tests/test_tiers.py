@@ -227,10 +227,12 @@ def test_the_provider_check_asks_about_each_tier_it_finds(tmp_path, capsys, monk
     lines = doctor_lines(tmp_path)
     from agentweft.guardrails import prices
 
-    named = prices.load().named
-    model = base.model_said("the-only-one").replace(" (" + named + ")", "")
+    table = prices.load()
+    model = base.model_said("the-only-one").replace(" (" + table.named + ")",
+                                                    "")
     assert lines == ["  ok   api standard  " + model
-                     + ", effort provider default, prices from " + named,
+                     + ", effort provider default, prices from "
+                     + table.source + " (" + table.checked + ")",
                      "  ok   api strong  " + model + ", effort provider default"]
 
 

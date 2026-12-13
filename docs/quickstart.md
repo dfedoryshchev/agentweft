@@ -171,8 +171,11 @@ print the flows and what one promises. every command reads `--flows`, and
 checks the setup without spending anything (init ends by running it): the
 flows it finds on its own, whether each configured provider is usable, the
 model a step asks for and whether the price table lists it (one line per tier
-a connector maps, the price table named once where it prices the
-connector's models, and a connector it prices none of said unpriced),
+a connector maps; the page and day its own provider's prices were copied
+from, once, as `prices from <page> (<day>)`; a connector whose provider has
+no section in the table said `unpriced: no price table for <connector>`, and
+one whose models its provider's section lacks said unpriced too, neither
+naming another provider's page),
 whether a gateway's or local
 server's host and port take a TCP connect (nothing is sent on it: no model
 call, no credential), the Claude Code

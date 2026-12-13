@@ -591,6 +591,60 @@ def test_the_closing_check_is_the_brief_line_and_only_what_is_not_ok(
     assert not any("fine and long" in l for l in out)
 
 
+PRICE_PAGES = ("platform.claude.com", "developers.openai.com")
+
+
+def shown_source(model):
+    from agentweft.guardrails import prices
+
+    page, _, day = prices.load().source_of(model).partition(", checked ")
+    return page + " (" + day + ")"
+
+
+def test_the_openai_setup_names_openai_s_price_page_and_no_other(
+        place, monkeypatch, capsys):
+    answering(monkeypatch, "2", OPENAI, "")
+    assert agentweft(monkeypatch, "init") == 0
+    screen = capsys.readouterr().out
+    agentweft(monkeypatch, "doctor")
+    standard = adapter_of("openai-chat").default_models["standard"]["model"]
+    said = shown_source(standard)
+    assert said.startswith("https://developers.openai.com/api/docs/pricing (")
+    for out in (screen, capsys.readouterr().out):
+        flat = " ".join(out.split())
+        assert flat.count("prices from " + said) == 1, out
+        assert "platform.claude.com" not in out, out
+        assert "the price table in force (" not in flat, out
+
+
+def standard_when_needed(monkeypatch, *said):
+    left = list(said)
+
+    def fake_input(prompt=""):
+        if not left and "needed" in prompt:
+            return "m"
+        return left.pop(0) if left else ""
+    monkeypatch.setattr(builtins, "input", fake_input)
+
+
+@pytest.mark.parametrize("said, provider", [
+    (["2", AZURE, "https://acme.openai.azure.com/openai/v1"], "azure"),
+    (["2", OLLAMA], "ollama"),
+    (["2", A_URL, "http://127.0.0.1:4000"], "local"),
+])
+def test_a_provider_with_no_price_table_names_no_other_provider_s_page(
+        place, monkeypatch, capsys, said, provider):
+    monkeypatch.setattr(doctor, "reach", lambda p: None)
+    standard_when_needed(monkeypatch, *said)
+    assert agentweft(monkeypatch, "init") == 0
+    agentweft(monkeypatch, "doctor")
+    out = capsys.readouterr().out
+    assert "unpriced: no price table for " + provider in " ".join(
+        out.split()), out
+    for page in PRICE_PAGES:
+        assert page not in out, out
+
+
 def test_the_adapters_declare_the_kinds_init_reads():
     assert (cli_provider.CliProvider.kind,
             cli_provider.CliProvider.plain) == ("runner", "Claude Code")
