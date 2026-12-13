@@ -622,6 +622,9 @@ def begin(unrecorded):
             inside, made = worktrees.make(fm, named, run_id, tree_base)
             unrecorded.append(made)
             named = str(inside)
+        from agentweft.guardrails import owngit
+
+        owngit.check(where(fm, started_in or named))
         if pick_up:
             from .asking import restore_kept
 

@@ -61,8 +61,12 @@ def _git(where, *args, given=None):
         r = subprocess.run(owngit.argv("-C", str(where), *args),
                            input=given, capture_output=True,
                            encoding="utf-8", errors="replace")
-    except (FileNotFoundError, OSError):
+    except owngit.Refused as e:
+        return 127, "", "agentweft's own git refused: " + str(e)
+    except FileNotFoundError:
         return 127, "", "git is not on PATH"
+    except OSError as e:
+        return 127, "", "git did not start: " + str(e)
     return r.returncode, r.stdout, r.stderr
 
 

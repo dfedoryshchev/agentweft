@@ -90,8 +90,14 @@ def committed(place):
         try:
             r = subprocess.run(owngit.argv("-C", str(place), *(who + args)),
                                capture_output=True, encoding="utf-8")
+        except owngit.Refused as e:
+            return ("agentweft's own git refused in the case's place: "
+                    + str(e))
         except FileNotFoundError:
             return "a case with a place needs git, and git is not on PATH"
+        except OSError as e:
+            return "a case with a place needs git, and git did not start: " \
+                + str(e)
         if r.returncode != 0:
             return "git " + args[0] + " failed in its place: " + (
                 r.stderr or r.stdout).strip()

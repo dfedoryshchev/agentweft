@@ -36,8 +36,14 @@ def _git(place, *args):
     try:
         r = subprocess.run(owngit.argv("-C", str(place), *args),
                            capture_output=True, encoding="utf-8")
+    except owngit.Refused as e:
+        raise ValueError("a fence needs git in " + str(place) + ", and"
+                         " agentweft's own git refused there: " + str(e))
     except FileNotFoundError:
         raise ValueError("a fence needs git, and git is not on PATH")
+    except OSError as e:
+        raise ValueError("a fence needs git, and git did not start: "
+                         + str(e))
     if r.returncode != 0:
         raise ValueError(str(place) + " is not in a git work tree, so nothing "
                          "tells a file git can restore from one it cannot")

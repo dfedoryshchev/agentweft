@@ -115,3 +115,21 @@ def argv(*args):
                           "launcher puts git's full path, up to "
                           + str(LAUNCHER) + " characters more, in front")
     return full
+
+
+def check(place):
+    """refuse a run on `place` before its first step when agentweft's own
+    git would refuse there: raises ValueError naming why. a git that does
+    not start, or a folder that is not there, is left to the calls that
+    need them."""
+    if not os.path.isdir(str(place)):
+        return
+    try:
+        argv("-C", str(place), "status")
+    except Refused as e:
+        raise ValueError("agentweft runs git in " + str(place) + " only with"
+                         " every hook its config declares switched off, and"
+                         " it cannot here: " + str(e) + ". fix that config,"
+                         " then start the run again")
+    except OSError:
+        return
