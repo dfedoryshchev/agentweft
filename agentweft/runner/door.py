@@ -988,9 +988,10 @@ def resume(run, args=(), detached=False):
                          " agentweft answer " + str(run) + " --option go")
     if waits.get("kind") == question.BUDGET:
         raise ValueError(str(run) + " is waiting at its cap, and a resume"
-                         " would lift it with no answer recorded: agentweft"
-                         " answer " + str(run) + " --option raise --text"
-                         " <the new cap>")
+                         " with a higher cap would lift it as a decision"
+                         " stamped operator:cli, not as the answer to its"
+                         " question: agentweft answer " + str(run)
+                         + " --option raise --text <the new cap>")
     return next_leg(run, found, list(args), {}, detached)
 
 

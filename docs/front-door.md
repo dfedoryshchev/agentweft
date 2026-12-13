@@ -115,7 +115,11 @@ start, an answer or a resume there is refused meanwhile, for as long as the
 leg it names runs by what that leg registered, its pid named on the hold or
 not. a hold whose leg died without letting it go is taken over once nothing
 that leg started still runs. `answer` and `resume` start the next leg; `cancel` closes the
-run, and nothing carries a cancelled run on.
+run, and nothing carries a cancelled run on. `resume` never stands in for an
+answer: a run paused for the operator's go is carried on by
+`agentweft answer <run> --option go`, and a run waiting at its cap by
+`agentweft answer <run> --option raise --text <the new cap>`; `resume`
+refuses both, whatever flags it is given, and starts no leg.
 
 every leg owns its process tree from its first moment, before it starts
 anything: on Windows a job object that ends every process in it when the
