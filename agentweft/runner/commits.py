@@ -139,12 +139,16 @@ class Committer(object):
         self.folder = None
         self.unsquashed = None
         self.retro_sha = None
+        self.unasked = []
+        self.seen = None
         if prior and prior.get("mode") and prior["mode"] != how:
             raise ValueError("the run committed as commits: " + prior["mode"]
                              + ", and this one would as commits: " + how
                              + ". a run carries on with the commit mode it"
                              " started with")
         if how == NONE:
+            if start is not None and getattr(start, "ingit", False):
+                self.seen = self.head()
             return
         said = "commits: " + how
         if start is None or not start.ingit:
@@ -288,8 +292,16 @@ class Committer(object):
         return self.head()
 
     def step(self, name, flow):
-        """commit what `name` changed. -> the sha, or None when nothing."""
+        """commit what `name` changed. -> the sha, or None when nothing.
+        under `none` the run commits nothing, so a HEAD that moved during
+        `name` is a commit of the step's own: it is noted for the record,
+        and nothing else changes."""
         if self.how == NONE:
+            if self.seen:
+                now = self.head()
+                if now and now != self.seen:
+                    self.unasked.append((name, now))
+                    self.seen = now
             return None
         paths = self.pending()
         if not paths:
@@ -420,7 +432,13 @@ class Committer(object):
             return False
 
     def said(self):
-        """-> the handoff's line on the commits, "" under `none`."""
+        """-> the handoff's line on the commits, "" under `none` unless a
+        step committed on its own."""
+        if self.how == NONE and self.unasked:
+            return ("none asked, yet a step committed on its own: "
+                    + ", ".join(step + " " + sha[:12]
+                                for step, sha in self.unasked)
+                    + "; the run itself made no commit")
         if self.how == NONE or not self.branch:
             return ""
         order = self.order if self.order is not None else self.evidence()

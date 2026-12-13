@@ -967,7 +967,8 @@ def next_leg(run, found, more, env, detached):
 
 def resume(run, args=(), detached=False):
     """-> {"run", "leg", "exit" or "pid"}: start the next leg of a run that
-    died or was left parked."""
+    died or was left waiting. raises ValueError for a run paused for its go
+    or waiting at its cap: only an answer carries those on."""
     found = result.of_run(run)
     if found is None:
         raise ValueError("no run called " + str(run))
@@ -979,6 +980,17 @@ def resume(run, args=(), detached=False):
     if any(str(a).startswith("--answer") for a in args):
         raise ValueError("a resume carries no answer: answer the run's"
                          " question with answer, which records how it came")
+    waits = (found.get("questions") or [{}])[0] \
+        if found["status"] == taskstate.INPUT else {}
+    if waits.get("kind") == question.PAUSE:
+        raise ValueError(str(run) + " is paused for the operator's go, and a"
+                         " resume would pass for it with no answer recorded:"
+                         " agentweft answer " + str(run) + " --option go")
+    if waits.get("kind") == question.BUDGET:
+        raise ValueError(str(run) + " is waiting at its cap, and a resume"
+                         " would lift it with no answer recorded: agentweft"
+                         " answer " + str(run) + " --option raise --text"
+                         " <the new cap>")
     return next_leg(run, found, list(args), {}, detached)
 
 
