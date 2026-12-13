@@ -81,6 +81,12 @@ def save_state(flow, entry, place, task=None):
     p = _path(flow, place, task)
     p.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=str(p.parent), suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(entry, f, indent=2)
-    os.replace(tmp, p)
+    from .manifest import replaced
+
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(entry, f, indent=2)
+        replaced(tmp, p)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)

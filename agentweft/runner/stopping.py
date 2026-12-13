@@ -160,9 +160,12 @@ def held(run):
     """-> the ask standing for `run` ({by, at}, and `cancelled` once a run
     that never wrote a record was closed on it), None when none does. one
     that cannot be read still stands, stamped by its file."""
+    from .manifest import opened_shared
+
     p = run_path(run)
     try:
-        raw = p.read_text(encoding="utf-8")
+        with opened_shared(p) as f:
+            raw = f.read().decode("utf-8")
         stamp = p.stat().st_mtime
     except OSError:
         return None
@@ -186,11 +189,17 @@ def closed(run, said):
     asked = held(run)
     if asked is None:
         return
+    from .manifest import replaced, writer_tmp
+
     p = run_path(run)
-    fresh = p.with_name(p.name + ".new")
-    fresh.write_text(json.dumps({"by": asked["by"], "at": asked["at"],
-                                 "cancelled": said}), encoding="utf-8")
-    os.replace(str(fresh), str(p))
+    fresh = writer_tmp(p)
+    try:
+        fresh.write_text(json.dumps({"by": asked["by"], "at": asked["at"],
+                                     "cancelled": said}), encoding="utf-8")
+        replaced(fresh, p)
+    finally:
+        if fresh.exists():
+            fresh.unlink()
 
 
 def asked_at(leg, run):
