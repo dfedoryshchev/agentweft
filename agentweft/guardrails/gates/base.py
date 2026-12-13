@@ -85,14 +85,28 @@ def not_found(program, e):
 
 # the provider credentials the run may hold: a gate runs the project's
 # commands and tests a model wrote, and neither is handed them
-CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_OAUTH_")
+CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_OAUTH_",
+                       "CLAUDE_CODE_GATEWAY_TOKEN")
 CREDENTIALS = ("API_KEY",)
+
+
+def credentials():
+    """-> every name the run may hold a provider credential under, upper
+    case: the api provider's key, the secrets a cloud route logs in with,
+    codex's and openai's keys, the name of a connector's key file, and every
+    name the operator lists for the model steps (`OPERATOR_ENV`)."""
+    from agentweft.providers import cli_provider, codex_cli, connectors
+
+    return set(CREDENTIALS) | set(cli_provider.ROUTE_SECRETS) \
+        | {codex_cli.KEY_VAR, "OPENAI_API_KEY", "CODEX_ACCESS_TOKEN",
+           connectors.key_var().upper()} | cli_provider.operator_listed()
 
 
 def stripped(env=None):
     """-> `env` (or this process's) without the provider credentials."""
+    gone = credentials()
     return {k: v for k, v in (os.environ if env is None else env).items()
-            if k.upper() not in CREDENTIALS
+            if k.upper() not in gone
             and not k.upper().startswith(CREDENTIAL_PREFIXES)}
 
 

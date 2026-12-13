@@ -327,7 +327,16 @@ otherwise run the old code.
 the same gates, the run of the start tests, the sign-off's git, the bench's
 hidden suite and an MCP server a flow reads from start without the provider
 credentials the run may hold: every name under
-`ANTHROPIC_` and `CLAUDE_CODE_OAUTH_`, and the api provider's `API_KEY`. the
+`ANTHROPIC_`, `CLAUDE_CODE_OAUTH_` and `CLAUDE_CODE_GATEWAY_TOKEN`, the api
+provider's `API_KEY`, the secrets a cloud route logs in with
+(`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`,
+`AWS_BEARER_TOKEN_BEDROCK`, `AZURE_CLIENT_SECRET`,
+`AZURE_CLIENT_CERTIFICATE_PASSWORD`), codex's and openai's keys
+(`CODEX_API_KEY`, `OPENAI_API_KEY`, `CODEX_ACCESS_TOKEN`), the name that
+points at a connector's key file (`AGENTWEFT_KEY_FILE`), and every name
+`AGENTWEFT_PROVIDER_ENV` lists for the model steps. a name that only says
+where a login lives (`AWS_PROFILE`, a region) passes, as it does to a model
+step. the
 command is the project's and the tests are a model's, so a test that prints
 its environment, or a git config that names a command of its own, never
 sees a key or a login token. every other name passes as before; a test that

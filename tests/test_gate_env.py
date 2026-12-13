@@ -13,7 +13,21 @@ from agentweft.guardrails.gates import base, redfirst_gate, redtest_gate
 DECOYS = {"ANTHROPIC_API_KEY": "decoy-key", "ANTHROPIC_AUTH_TOKEN":
            "decoy-token", "CLAUDE_CODE_OAUTH_TOKEN": "decoy-oauth",
            "CLAUDE_CODE_OAUTH_REFRESH_TOKEN": "decoy-refresh",
-           "API_KEY": "decoy-api", "anthropic_base_url": "decoy-url"}
+           "API_KEY": "decoy-api", "anthropic_base_url": "decoy-url",
+           "AWS_ACCESS_KEY_ID": "decoy-aws-id",
+           "AWS_SECRET_ACCESS_KEY": "decoy-aws-secret",
+           "AWS_SESSION_TOKEN": "decoy-aws-session",
+           "AWS_BEARER_TOKEN_BEDROCK": "decoy-bedrock",
+           "AZURE_CLIENT_SECRET": "decoy-azure",
+           "AZURE_CLIENT_CERTIFICATE_PASSWORD": "decoy-azure-cert",
+           "CLAUDE_CODE_GATEWAY_TOKEN": "decoy-gateway",
+           "CLAUDE_CODE_GATEWAY_TOKEN_FILE_DESCRIPTOR": "9",
+           "OPENAI_API_KEY": "decoy-openai", "codex_api_key": "decoy-codex",
+           "CODEX_ACCESS_TOKEN": "decoy-codex-token",
+           "AGENTWEFT_KEY_FILE": "decoy-key-file",
+           "ROUTE_SECRET": "decoy-listed"}
+# the operator lists names for every model step; a gate is handed none of them
+LISTED = " route_secret ,,"
 # exits 3 when any decoy name reached it, 4 when an ordinary one did not
 CHECK = ("import os, sys; names = {k.upper() for k in os.environ}; "
          "sys.exit(3 if names & set(" + repr(sorted(n.upper() for n in DECOYS))
@@ -24,6 +38,7 @@ CHECK = ("import os, sys; names = {k.upper() for k in os.environ}; "
 def decoys(monkeypatch):
     for name, value in DECOYS.items():
         monkeypatch.setenv(name, value)
+    monkeypatch.setenv("AGENTWEFT_PROVIDER_ENV", LISTED)
     monkeypatch.setenv("PLAIN_VALUE", "kept")
 
 
@@ -53,6 +68,25 @@ def test_the_python_a_gate_starts_holds_no_credential():
         assert held(env)
     with base.fresh_python(dict(DECOYS, PLAIN_VALUE="kept")) as env:
         assert held(env)
+
+
+@pytest.mark.parametrize("name", sorted(DECOYS))
+def test_each_credential_class_is_taken_from_a_gate(name):
+    with base.fresh_python({name: "decoy-one", "PLAIN_VALUE": "kept"}) as env:
+        assert name.upper() not in {k.upper() for k in env}, name
+
+
+@pytest.mark.parametrize("listed", [None, "", " , ,", "PATH_LIKE_NOT_SET"])
+def test_an_empty_or_odd_operator_list_strips_no_ordinary_name(monkeypatch,
+                                                               listed):
+    if listed is None:
+        monkeypatch.delenv("AGENTWEFT_PROVIDER_ENV")
+    else:
+        monkeypatch.setenv("AGENTWEFT_PROVIDER_ENV", listed)
+    with base.fresh_python({"PLAIN_VALUE": "kept", "AWS_PROFILE": "where",
+                            "AWS_REGION": "eu-west-2"}) as env:
+        assert env["PLAIN_VALUE"] == "kept" and env["AWS_PROFILE"] == "where"
+        assert env["AWS_REGION"] == "eu-west-2"
 
 
 def test_a_command_gate_s_child_sees_no_credential(tmp_path):
