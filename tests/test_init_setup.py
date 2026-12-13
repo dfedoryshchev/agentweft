@@ -4,6 +4,7 @@ runner's model comes from, how it signs in, and a model per tier only where
 the provider has no default map; what it writes passes the connectors
 schema."""
 import builtins
+import os
 import re
 import sys
 from pathlib import Path
@@ -524,6 +525,25 @@ def test_the_re_init_menu_is_keep_or_set_up_again_only(
     assert connectors_file().with_name("connectors.yml.old").is_file()
 
 
+REINIT_SCREEN = [
+    "<home>/connectors.yml is already there; what init does with it",
+    "  1. keep as is (default): leave it byte for byte",
+    "  2. set up again: answer the questions below and write a new one, or"
+    " take a connectors file you wrote",
+    "  one of: keep as is, set up again, or its number"]
+
+
+def test_the_re_init_screen_with_3_refused_is_held_whole(
+        place, monkeypatch, capsys, quiet):
+    an_earlier_file()
+    answering(monkeypatch, "3", "2", "", "", "", "2")
+    assert agentweft(monkeypatch, "init") == 0
+    home = str(connectors_file().parent) + os.sep
+    out = [l.replace(home, "<home>/") for l in
+           capsys.readouterr().out.splitlines()]
+    assert out[:out.index("how steps run")] == REINIT_SCREEN
+
+
 def test_yes_takes_every_default(place, monkeypatch, quiet):
     asked = answering(monkeypatch)
     assert agentweft(monkeypatch, "init", "--yes") == 0
@@ -591,6 +611,124 @@ def test_the_closing_check_is_the_brief_line_and_only_what_is_not_ok(
     assert not any("fine and long" in l for l in out)
 
 
+STANDARD_FIRST = [
+    "type the standard model (needed: a step that asks no tier runs on it): ",
+    "type the light model, or Enter for none: ",
+    "type the strong model, or Enter for none: ",
+    "type the frontier model, or Enter for none: "]
+VLLM = "6"
+API_HEAD = [
+    "how steps run",
+    "  1. runner (default): e.g. Claude Code, Codex; a program on this"
+    " machine runs each step and edits the files",
+    "  2. API: e.g. Anthropic, OpenAI, OpenRouter; agentweft calls the model"
+    " over http, for text steps, no file edits",
+    "  3. custom: a connectors file you wrote, for anything these questions"
+    " do not ask",
+    "which provider",
+    "  1. Anthropic (default): at https://api.anthropic.com",
+    "  2. OpenAI: at https://api.openai.com/v1",
+    "  3. OpenRouter: at https://openrouter.ai/api/v1",
+    "  4. Azure OpenAI: its URL asked next",
+    "  5. Ollama: at http://localhost:11434/v1",
+    "  6. vLLM: at http://localhost:8000/v1",
+    "  7. a URL: a gateway or a server of your own; its address and the"
+    " format it speaks asked next"]
+API_ASKED = [FIRST, choose(7, "Anthropic")]
+KEYED = ["how it signs in: key, the one that fits"]
+NONE_OR_KEY = ["how it signs in", "  1. none (default): no credential",
+               "  2. key: an API key, read from a file at each call"]
+
+
+def key_file(name):
+    return "type the key file, or Enter for <home>/" + name + "-key: "
+
+
+# each API screen the operator confirmed by hand, whole: (answers, the
+# prompts, the lines after the provider list up to the written file, the
+# summary line)
+API_SCREENS = {
+    "anthropic": (["2", "1", ""], [key_file("anthropic")], KEYED,
+                  "the connector: anthropic (Anthropic Messages API,"
+                  " Anthropic, key) (adapter: anthropic-messages)"),
+    "openai": (["2", OPENAI, ""], [key_file("openai")], KEYED,
+               "the connector: openai (OpenAI-compatible chat API, OpenAI,"
+               " key) (adapter: openai-chat)"),
+    "openrouter": (["2", "3", "", "m", "", "", ""],
+                   [key_file("openrouter")] + STANDARD_FIRST, KEYED,
+                   "the connector: openrouter (OpenAI-compatible chat API,"
+                   " OpenRouter, key) (adapter: openai-chat)"),
+    "azure": (["2", AZURE, "https://acme.openai.azure.com/openai/v1", "",
+               "m", "", "", ""],
+              ["type Azure OpenAI's URL (needed: the address the calls go"
+               " to): ", key_file("azure")] + STANDARD_FIRST, KEYED,
+              "the connector: azure (OpenAI-compatible chat API, Azure"
+              " OpenAI, key) (adapter: openai-chat)"),
+    "ollama": (["2", OLLAMA, "", "", "m", "", "", ""],
+               ["type Ollama's URL, or Enter for http://localhost:11434/v1: ",
+                choose(2, "none")] + STANDARD_FIRST, NONE_OR_KEY,
+               "the connector: ollama (OpenAI-compatible chat API, Ollama,"
+               " none) (adapter: openai-chat)"),
+    "vllm": (["2", VLLM, "", "", "m", "", "", ""],
+             ["type vLLM's URL, or Enter for http://localhost:8000/v1: ",
+              choose(2, "none")] + STANDARD_FIRST, NONE_OR_KEY,
+             "the connector: vllm (OpenAI-compatible chat API, vLLM, none)"
+             " (adapter: openai-chat)"),
+    "a URL": (["2", A_URL, "http://127.0.0.1:4000", "", "", "m", "", "", ""],
+              ["type its URL (needed: the address the calls go to): ",
+               choose(2, "Anthropic Messages API"), choose(2, "none")]
+              + STANDARD_FIRST,
+              ["the format it speaks", "  1. Anthropic Messages API (default)",
+               "  2. OpenAI-compatible chat API"] + NONE_OR_KEY,
+              "the connector: local (Anthropic Messages API, a URL, none)"
+              " (adapter: anthropic-messages)"),
+}
+
+
+RUNNER_SCREEN = API_HEAD[:4] + [
+    "which runner",
+    "  1. Claude Code (default)",
+    "  2. Codex",
+    "where Claude Code's model comes from",
+    "  1. Anthropic (default)",
+    "  2. a gateway: its URL asked next",
+    "  3. Bedrock: its region and AWS profile asked next",
+    "how it signs in",
+    "  1. login (default): the runner's own login (a subscription or a"
+    " console login), nothing to hand it",
+    "  2. key: an API key, read at each call from the file AGENTWEFT_KEY_FILE"
+    " names",
+    "wrote <home>/connectors.yml",
+    "the connector: claude-sub (Claude Code, Anthropic, login) (adapter:"
+    " claude-cli)"]
+
+
+def test_the_runner_screen_by_kind_is_held_whole(place, monkeypatch, capsys,
+                                                  quiet):
+    asked = answering(monkeypatch, "", "", "", "")
+    assert agentweft(monkeypatch, "init") == 0
+    assert asked == [FIRST, WHICH, ROUTE, SIGN]
+    home = str(connectors_file().parent) + os.sep
+    out = [l.replace(home, "<home>/") for l in
+           capsys.readouterr().out.splitlines()]
+    end = [n for n, l in enumerate(out) if l.startswith("the connector: ")][0]
+    assert out[:end + 1] == RUNNER_SCREEN
+
+
+@pytest.mark.parametrize("name", list(API_SCREENS))
+def test_each_api_screen_the_operator_confirmed_is_held_whole(
+        place, monkeypatch, capsys, quiet, name):
+    said, prompts, after, summary = API_SCREENS[name]
+    asked = answering(monkeypatch, *said)
+    assert agentweft(monkeypatch, "init") == 0
+    home = str(connectors_file().parent) + os.sep
+    out = [l.replace(home, "<home>/") for l in
+           capsys.readouterr().out.splitlines()]
+    assert [a.replace(home, "<home>/") for a in asked] == API_ASKED + prompts
+    assert out[:out.index("wrote <home>/connectors.yml")] == API_HEAD + after
+    assert out[out.index("wrote <home>/connectors.yml") + 1] == summary
+
+
 PRICE_PAGES = ("platform.claude.com", "developers.openai.com")
 
 
@@ -643,14 +781,6 @@ def test_a_provider_with_no_price_table_names_no_other_provider_s_page(
         out.split()), out
     for page in PRICE_PAGES:
         assert page not in out, out
-
-
-STANDARD_FIRST = [
-    "type the standard model (needed: a step that asks no tier runs on it): ",
-    "type the light model, or Enter for none: ",
-    "type the strong model, or Enter for none: ",
-    "type the frontier model, or Enter for none: "]
-VLLM = "6"
 
 
 @pytest.mark.parametrize("said, name", [
