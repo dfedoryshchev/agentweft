@@ -1240,7 +1240,11 @@ the hook lets the call run and marks the line `observed: true`; handed
 Edit and Write, and marks it `observed: false`. an error of the read check's
 own is a line with `unread`, and refuses the call only with `--deny-reads`.
 the lines are not refusals of a write, so `shell_writes_denied` does not
-count them.
+count them; a step's line carries its own as `shell_reads` (how many were
+observed, refused and unparsed), and the on-read hook's facts no call
+handed as `facts_unhanded` (by cause, `factsread.causes`), each only when it
+holds any. nothing yet hands `--deny-reads` to a step, and nothing writes the
+index's `shell` key: both wait on a setting.
 
 a `claude` step in a place granted `write` or `edit`, or granted nothing
 (which has every tool), gets the same hook on Write, Edit, MultiEdit (an

@@ -945,15 +945,16 @@ def test_the_network_key_lets_an_install_through(tmp_path, monkeypatch,
 
 def test_a_grant_the_cli_does_not_enforce_stops_the_run(tmp_path,
                                                         monkeypatch,
-                                                        fake_cli):
+                                                        fake_cli, capsys):
     other = "provider:\n  provider: cli\n  command: othercli\n"
     a_flow(tmp_path, monkeypatch, "f", ["worker\ntools: [read]"],
            tail=other + "police: on\n")
     cli_ = fake_cli((0, b"done\n", b""))
     assert engine.main() != 0
-    [end] = ends()
-    assert end.cause == "refused"
-    assert "othercli" in end.why and "tools" in end.why
+    said = capsys.readouterr().out
+    assert "refused before any step" in said
+    assert "othercli" in said and "tools" in said
+    assert ends() == []
     assert cli_.calls == []
 
 

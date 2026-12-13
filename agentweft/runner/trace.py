@@ -761,6 +761,38 @@ def shell_writes_denied(p, attempts, folder):
     return shellwrite.denied(folder, seen)
 
 
+def shell_reads_seen(attempts, folder):
+    """-> {"observed", "refused", "unparsed": counts} of this step's shell
+    reads of the place's files, from the run folder's shell-reads file;
+    None when there are none or no session says which are its own."""
+    from agentweft.guardrails import shellwrite
+
+    seen = sessions(attempts)
+    if folder is None or not seen:
+        return None
+    lines = shellwrite.read_refusals(folder, seen)
+    if not lines:
+        return None
+    return {"observed": sum(1 for l in lines if l.get("observed")),
+            "refused": sum(1 for l in lines if l.get("observed") is False),
+            "unparsed": sum(1 for l in lines
+                            if l.get("unparsed") or l.get("unread"))}
+
+
+def facts_unhanded(attempts, folder):
+    """-> the on-read hook's count of this step's facts by how they were or
+    were not handed (`factsread.causes`), only the causes that hold any;
+    None when none does."""
+    from agentweft.guardrails import factsread
+
+    seen = sessions(attempts)
+    if folder is None or not seen:
+        return None
+    said = factsread.causes(folder, seen)
+    out = dict((k, v) for k, v in said.items() if v)
+    return out or None
+
+
 def fenced_why(attempts, folder, why):
     """-> the step's why with the writes the hook refused outside the place
     said on it, `why` itself when there were none."""
@@ -1096,6 +1128,10 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
                       if i not in handed)
     if handed:
         out["facts_attached"] = handed
+    for key, said in (("shell_reads", shell_reads_seen(attempts, folder)),
+                      ("facts_unhanded", facts_unhanded(attempts, folder))):
+        if said:
+            out[key] = said
     docs = []
     for a in attempts:
         docs.extend(d for d in getattr(a, "docs", None) or [] if d not in docs)
