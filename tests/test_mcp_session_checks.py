@@ -1,0 +1,132 @@
+"""every behaviour the operator checked by hand in a Claude Code session is
+held here end to end, through the stdio server as the claude-code client
+drives it: each result a one-line box with the data under the fold;
+run_start and run_answer handed back at once as background tasks whose
+status line names the run; "how's it going" on a run the session follows
+answered in one line; the end view's shape; a later session taking a run
+up and its task completing into the question; a run that ends failed
+handed back as a result, never as an error."""
+import sys
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+from test_door import NL
+from test_mcp_front import data, gate_pids, gated, home, put_down  # noqa: F401
+
+from agentweft.mcp import server
+
+
+def boxed(got):
+    """the box Claude Code shows folds a text result to three lines: the
+    line, then the two blank lines before the data."""
+    assert "structuredContent" not in got, got
+    [block] = got["content"]
+    lines = block["text"].split("\n")
+    assert lines[0] and "{" not in lines[0]
+    assert lines[1:3] in ([], ["", ""]), lines[:4]
+    return lines[0]
+
+
+def test_a_session_s_run_start_answer_and_end_through_the_stdio_server(home):
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: which colour? Options are blue, red" + NL,
+                    encoding="utf-8")
+    c = open_(name="claude-code")
+    got = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))
+    assert got["resultType"] == "task" and got["status"] == "working", got
+    run = got["taskId"]
+    assert got["statusMessage"].startswith("agentweft | " + run + " working")
+    asked = c.poll(run, ("completed", "failed", "input_required"))
+    assert asked["status"] == "completed", asked
+    boxed(asked["result"])
+    view = data(asked["result"])
+    assert [o["label"] for o in view["ask"]["picker"]["options"]] == [
+        "blue", "red"]
+    said.write_text("done b" + NL, encoding="utf-8")
+    sent = c.call("run_answer", run=run, question=view["question"],
+                  picked="red")
+    assert sent["resultType"] == "task", sent
+    assert sent["statusMessage"].startswith("agentweft | " + run), sent
+    done = c.poll(sent["taskId"], ("completed", "failed", "cancelled"))
+    line = boxed(done["result"])
+    assert line.startswith("run " + run + " completed")
+    end = data(done["result"])
+    assert set(end) == {"run", "status", "show"}
+    shown = end["show"].split("\n")
+    assert shown[0] == line or shown[0].startswith("run " + run)
+    assert shown[-1].startswith("handoff: ") and shown[-2] == ""
+    assert "waits on you:" not in shown
+    assert not done["result"]["isError"]
+
+
+def test_how_is_it_going_on_a_run_the_session_follows_is_one_line(home):
+    tmp_path, _, open_ = home
+    notes = gated(tmp_path)
+    c = open_(name="claude-code")
+    run = c.call("run_start", flow="h", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    try:
+        import time
+
+        end = time.monotonic() + 60
+        while not gate_pids(notes):
+            assert time.monotonic() < end
+            time.sleep(0.1)
+        got = c.call("run_wait", run=run)
+        assert got.get("resultType") != "task", got
+        line = boxed(got)
+        assert run in line and "\n" not in got["content"][0]["text"].strip()
+        assert not got["isError"]
+    finally:
+        put_down(run, notes)
+
+
+def test_a_later_session_takes_the_run_up_and_its_task_completes_into_the_ask(
+        home):
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: which colour? Options are blue, red" + NL,
+                    encoding="utf-8")
+    c = open_(name="claude-code")
+    run = c.call("run_start", flow="g", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    c.proc.kill()
+    c.proc.wait(20)
+    later = open_(name="claude-code")
+    got = later.call("run_wait", run=run)
+    if got.get("resultType") == "task":
+        assert got["taskId"] == run
+        got = later.poll(run, ("completed",))["result"]
+    boxed(got)
+    view = data(got)
+    assert view["status"] == "input_required", view
+    assert [o["label"] for o in view["ask"]["picker"]["options"]] == [
+        "blue", "red"]
+
+
+def test_a_run_that_ended_failed_is_a_result_in_the_session_s_view(
+        monkeypatch, tmp_path):
+    from agentweft.clients.claude_code import ClaudeCode
+    from agentweft.runner import taskstate
+
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "policed", lambda found: False)
+    monkeypatch.setattr(server, "words", lambda found, client=None: None)
+    failed = {"run": "f-1", "leg": "f-2", "flow": "f",
+              "status": taskstate.FAILED, "reason": "gate_failed", "exit": 1,
+              "outcome": "failed at patcher", "head": "# f f-1: failed",
+              "handoff": {"md": "runs/f-1/handoff.md", "json": None},
+              "questions": [], "decided_for_you": [], "cost": None}
+    task = server.leg_task(failed, "f-2", ClaudeCode())
+    assert task["status"] == "completed", task
+    assert task["result"]["isError"] is False
+    assert "error" not in task
+    view = data(task["result"])
+    assert view["status"] == taskstate.FAILED
+    assert view["show"].split("\n")[0].startswith("run f-1 failed")
+    monkeypatch.setattr(server, "now_of", lambda run: failed)
+    p = {"_meta": {server.META_CLIENT: {"name": "claude-code", "version": "1"},
+                   server.META_CAPS: {"extensions": {server.TASKS: {}}}}}
+    got = server.run_wait({"run": "f-1"}, p, False)
+    assert got["isError"] is False and data(got)["status"] == taskstate.FAILED
