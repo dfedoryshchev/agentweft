@@ -113,3 +113,67 @@ models:
     cache_write_1h: 2
     cache_read: 0.10
     output: 5
+
+# another endpoint kind's list prices, each with its own page and day. the
+# openai ones are the standard tier: no batch, flex or priority rate, no
+# regional processing uplift. openai bills cache writes by its own two
+# lifetimes, 30m and 12h. a dated snapshot of an id listed here
+# (`<id>-YYYY-MM-DD`) is priced as that id. `over` is the short context
+# line, 272K input tokens.
+endpoints:
+  openai:
+    source: https://developers.openai.com/api/docs/pricing
+    checked: 2026-12-12
+    models:
+      gpt-6.3-astra:
+        input: 8
+        cache_write_30m: 10
+        cache_write_12h: 20
+        cache_read: 0.40
+        output: 40
+        over: 272000
+        above:
+          input: 16
+          cache_write_30m: 20
+          cache_write_12h: 40
+          cache_read: 0.80
+          output: 60
+      gpt-6.2-sol:
+        input: 2
+        cache_write_30m: 2.50
+        cache_write_12h: 5
+        cache_read: 0.10
+        output: 10
+        over: 272000
+        above:
+          input: 4
+          cache_write_30m: 5
+          cache_write_12h: 10
+          cache_read: 0.20
+          output: 15
+      gpt-6.1-terra:
+        input: 1
+        cache_write_30m: 1.25
+        cache_write_12h: 2.50
+        cache_read: 0.05
+        output: 5
+        over: 272000
+        above:
+          input: 2
+          cache_write_30m: 2.50
+          cache_write_12h: 5
+          cache_read: 0.10
+          output: 7.50
+      gpt-6-luna:
+        input: 0.10
+        cache_write_30m: 0.125
+        cache_write_12h: 0.25
+        cache_read: 0.01
+        output: 0.50
+        over: 272000
+        above:
+          input: 0.20
+          cache_write_30m: 0.25
+          cache_write_12h: 0.50
+          cache_read: 0.02
+          output: 0.75

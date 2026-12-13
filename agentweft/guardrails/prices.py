@@ -17,9 +17,12 @@ import yaml
 
 SHIPPED = Path(__file__).with_name("prices.yaml")
 RATES = ("input", "cache_write_5m", "cache_write_1h", "cache_read", "output")
+LIFETIMES = ("5m", "1h", "30m", "12h")
+WRITES = tuple("cache_write_" + life for life in LIFETIMES)
 MILLION = Decimal(1000000)
 NO_MODEL = "no model named"
 NOT_LISTED = None
+NO_WRITE_PRICE = "cache writes, which the table does not price for it"
 
 
 def label(model, why=NOT_LISTED):
@@ -44,26 +47,30 @@ def amount(value, where):
 class Rates(object):
     """USD per million tokens, one model, one prompt length band."""
 
-    __slots__ = RATES + ("over", "above")
+    __slots__ = tuple(dict.fromkeys(RATES + WRITES)) + ("over", "above")
 
-    def __init__(self, block, where):
+    def __init__(self, block, where, writes=True):
         if not isinstance(block, dict):
             raise ValueError(where + ": not a table of rates")
-        lacks = [k for k in RATES if k not in block]
+        lacks = [k for k in RATES if k not in block
+                 and (writes or k not in WRITES)]
         if lacks:
             raise ValueError(where + " has no " + ", ".join(lacks))
-        for k in RATES:
-            setattr(self, k, amount(block[k], where + "." + k))
+        for k in dict.fromkeys(RATES + WRITES):
+            setattr(self, k, amount(block[k], where + "." + k)
+                    if k in block else None)
         self.over = None
         self.above = None
         if block.get("over") is not None:
             self.over = int(amount(block["over"], where + ".over"))
-            self.above = Rates(block.get("above"), where + ".above")
+            self.above = Rates(block.get("above"), where + ".above", writes)
 
-    def cost(self, plain, read, write_5m, write_1h, out):
+    def cost(self, plain, read, writes, out):
+        """`writes` is {lifetime: tokens}; a lifetime with tokens has a
+        rate, which `Table.price` has made sure of."""
         return (plain * self.input + read * self.cache_read
-                + write_5m * self.cache_write_5m
-                + write_1h * self.cache_write_1h
+                + sum((n * getattr(self, "cache_write_" + life)
+                       for life, n in writes.items() if n), Decimal(0))
                 + out * self.output) / MILLION
 
 
@@ -85,20 +92,27 @@ class Priced(object):
 
 
 def split_writes(usage):
-    """-> (5m, 1h) cache writes, or None when the provider did not say which
-    lifetime they were written for."""
+    """-> {lifetime: tokens} of the cache writes, or None when the provider
+    did not say which lifetime they were written for, or its split does not
+    add up to them."""
     total = usage.cache_creation_input_tokens
     if not total:
-        return 0, 0
+        return {}
     said = (usage.raw or {}).get("cache_creation")
     if not isinstance(said, dict):
         return None
-    five = said.get("ephemeral_5m_input_tokens")
-    hour = said.get("ephemeral_1h_input_tokens")
-    if not all(isinstance(n, int) and not isinstance(n, bool) and n >= 0
-               for n in (five, hour)):
+    out = {}
+    for life in LIFETIMES:
+        key = "ephemeral_" + life + "_input_tokens"
+        if key not in said:
+            continue
+        n = said[key]
+        if not isinstance(n, int) or isinstance(n, bool) or n < 0:
+            return None
+        out[life] = n
+    if not ({"5m", "1h"} <= set(out) or {"30m"} <= set(out)):
         return None
-    return (five, hour) if five + hour == total else None
+    return out if sum(out.values()) == total else None
 
 
 class Table(object):
@@ -113,13 +127,69 @@ class Table(object):
             self.web_search = amount(data["web_search_per_1000"],
                                      where + ".web_search_per_1000") / 1000
         self.models = {}
-        for name, block in data["models"].items():
-            rates = Rates(block, where + ": " + str(name))
+        self.sources = {}
+        self.snapshotted = set()
+        self.add(data["models"], where, self.source + ", checked "
+                 + self.checked, writes=True)
+        endpoints = data.get("endpoints") or {}
+        if not isinstance(endpoints, dict):
+            raise ValueError(where + ".endpoints: not a table of endpoint"
+                             " kinds")
+        for kind, section in endpoints.items():
+            at = where + ".endpoints." + str(kind)
+            if not isinstance(section, dict) or not isinstance(
+                    section.get("models"), dict):
+                raise ValueError(at + ": no models")
+            if not section.get("source") or not section.get("checked"):
+                raise ValueError(at + ": says no source and checked day")
+            self.add(section["models"], at, str(section["source"])
+                     + ", checked " + str(section["checked"]), writes=False)
+
+    def add(self, models, where, named, writes):
+        """the top-level models are the claude api's, which bills both of
+        its write lifetimes, so both are required there; an endpoint
+        section names the lifetimes its provider bills. an endpoint section's
+        ids are priced for their dated snapshots too, the way OpenAI lists
+        a price by its undated id."""
+        for name, block in models.items():
+            rates = Rates(block, where + ": " + str(name), writes)
             for alias in [name] + list((block or {}).get("ids") or []):
+                if str(alias) in self.models:
+                    raise ValueError(where + ": " + str(alias)
+                                     + " is priced twice")
                 self.models[str(alias)] = rates
+                self.sources[str(alias)] = named
+                if not writes:
+                    self.snapshotted.add(str(alias))
+
+    def listed(self, model):
+        """-> the name `model` is listed under: itself, or for a dated
+        snapshot of an id an endpoint section lists, the one `served` judges
+        the same model as that id, that id; None for a model the table does
+        not list. an id in another scheme (a vendor or region in front) is
+        not the one the list prices."""
+        from agentweft.providers import served
+
+        if not model:
+            return None
+        if model in self.models:
+            return model
+        if served.plain(model) != model:
+            return None
+        undated = served.DATED.sub("", model)
+        if undated in self.snapshotted and served.same(undated, model):
+            return undated
+        return None
 
     def rates(self, model):
-        return self.models.get(model) if model else None
+        name = self.listed(model)
+        return self.models[name] if name else None
+
+    def source_of(self, model):
+        """-> the page and day `model`'s price was copied from, None for a
+        model the table does not list."""
+        name = self.listed(model)
+        return self.sources[name] if name else None
 
     def price(self, model, usage, one_request=False):
         """-> Priced for one usage block the provider counted."""
@@ -133,18 +203,22 @@ class Table(object):
             return Priced(None, [label(model, "US-only inference")])
         writes = split_writes(usage)
         if writes is None:
-            return Priced(None, [label(model, "cache writes with no 5m / 1h"
-                                              " split")])
+            pair = "5m / 1h" if rates.cache_write_5m is not None \
+                else "30m / 12h"
+            return Priced(None, [label(model, "cache writes with no " + pair
+                                       + " split")])
         if rates.over is not None and usage.input_tokens > rates.over:
             if not one_request:
                 return Priced(None, [label(model, "over " + str(rates.over)
                                            + " input tokens, summed over"
                                              " requests")])
             rates = rates.above
+        if any(n and getattr(rates, "cache_write_" + life) is None
+               for life, n in writes.items()):
+            return Priced(None, [label(model, NO_WRITE_PRICE)])
         read = usage.cache_read_input_tokens
-        plain = usage.input_tokens - read - sum(writes)
-        usd = rates.cost(plain, read, writes[0], writes[1],
-                         usage.output_tokens)
+        plain = usage.input_tokens - read - sum(writes.values())
+        usd = rates.cost(plain, read, writes, usage.output_tokens)
         searches = (raw.get("server_tool_use") or {}).get("web_search_requests")
         if isinstance(searches, int) and searches > 0:
             if self.web_search is None:
@@ -159,11 +233,15 @@ class Table(object):
             return Priced(None, [label(model)])
         if rates.over is not None and input_tokens > rates.over:
             rates = rates.above
-        return Priced(rates.cost(input_tokens, 0, 0, 0, output_tokens))
+        return Priced(rates.cost(input_tokens, 0, {}, output_tokens))
 
     @property
     def named(self):
-        return self.source + ", checked " + self.checked
+        out = [self.source + ", checked " + self.checked]
+        for said in self.sources.values():
+            if said not in out:
+                out.append(said)
+        return "; ".join(out)
 
 
 def of_reply(table, reply, asked=None):

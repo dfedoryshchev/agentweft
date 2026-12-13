@@ -668,11 +668,16 @@ built. what each call carries and what comes back:
   are refused, never an answer. a reply that asks for a tool
   (`tool_calls`) is no answer: this adapter sends no tools, images or
   streaming, and a step that needs tools runs on a runner adapter.
-- usage: the wire's `prompt_tokens` holds its cached tokens, so the cached
-  share is counted a cache read inside the input total; `reasoning_tokens`
-  are the reasoning output. the block as sent is kept under `usage.raw.wire`.
-- cost: none is reported and the shipped price table lists no model here, so
-  every call runs unpriced and says so, never as free.
+- usage: the wire's `prompt_tokens` holds its cached reads and its cache
+  writes (`cached_tokens`, `cache_write_tokens`), so each is counted apart
+  inside the input total, the writes on the 30-minute lifetime unless the
+  wire splits them; `reasoning_tokens` are the reasoning output. the block as
+  sent is kept under `usage.raw.wire`.
+- cost: none is reported. the shipped price table holds OpenAI's list prices
+  for gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra and gpt-6-luna
+  (`guardrails.md`, "what it cost in money"), their dated snapshots priced
+  as the listed id; a call answered by any other id runs unpriced and says
+  so, never as free.
 - the answering `model` is judged against the one asked: a dated snapshot of
   it (`<id>-2026-01-02`) is the same model, any other is a route.
 - a 429 whose error is a billing one (`insufficient_quota`, or the codes
@@ -740,7 +745,9 @@ with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
 - **not reported.** Codex's events name no answering model, so none is
   claimed (`served_model: none`); a reroute Codex announces (`model
   rerouted: a -> b`) is said as the provider's own switch. no cost is
-  reported, so calls run unpriced. no refusal is told apart from an answer.
+  reported: a call is priced by the model id it asked for when the price
+  table lists it, and runs unpriced when it asked for none or its usage
+  holds cache writes. no refusal is told apart from an answer.
 - **not built yet.** sessions (`codex exec resume` and `fork` exist; a step
   on codex-cli starts fresh and keeps none, `--ephemeral`), a turn or token
   cap (`max_turns` and `max_tokens` are refused at load), a gateway endpoint.
@@ -788,7 +795,8 @@ a carried-on step's prompt with the hour lifetime itself (above).
 - shipped tiers for other families. OpenAI's models are reached through
   `openai-chat` and `codex-cli` (above), and their connectors map their own
   models (`agentweft init` writes OpenAI's ladder): the shipped tier table
-  and price table hold the claude family only, so those calls run unpriced.
+  holds the claude family only; the price table holds OpenAI's four list
+  prices above too.
   each adapter declares its capabilities (`edits_files`, `grants`,
   `sessions`, `effort`, `usage`, `cost`, `served_model`), and a step is not
   yet checked against them before it runs.

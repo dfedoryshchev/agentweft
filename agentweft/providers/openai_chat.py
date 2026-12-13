@@ -40,19 +40,30 @@ def said(role, text):
 
 def usage_of(raw):
     """-> Usage of a Chat Completions usage block, None for none. the wire's
-    `prompt_tokens` holds its cached tokens, so the cached share is taken out
-    of the plain input and counted as a cache read; the block as sent is
-    kept under `wire`."""
+    `prompt_tokens` holds its cached reads and its cache writes, so both are
+    taken out of the plain input; the writes go under `cache_creation` by
+    lifetime, all on the 30m one unless the wire splits them. the block as
+    sent is kept under `wire`."""
     if not isinstance(raw, dict):
         return None
     prompt = count(raw.get("prompt_tokens"))
-    cached = min(count((raw.get("prompt_tokens_details") or {}).get(
-        "cached_tokens")), prompt)
-    block = {"input_tokens": prompt - cached,
+    details = raw.get("prompt_tokens_details")
+    details = details if isinstance(details, dict) else {}
+    cached = min(count(details.get("cached_tokens")), prompt)
+    written = min(count(details.get("cache_write_tokens")), prompt - cached)
+    block = {"input_tokens": prompt - cached - written,
              "cache_read_input_tokens": cached,
-             "cache_creation_input_tokens": 0,
+             "cache_creation_input_tokens": written,
              "output_tokens": count(raw.get("completion_tokens")),
              "wire": dict(raw)}
+    if written:
+        split = details.get("cache_write_tokens_details")
+        if isinstance(split, dict):
+            block["cache_creation"] = {
+                "ephemeral_30m_input_tokens": split.get("ttl_30m_tokens"),
+                "ephemeral_12h_input_tokens": split.get("ttl_12h_tokens")}
+        else:
+            block["cache_creation"] = {"ephemeral_30m_input_tokens": written}
     reasoning = (raw.get("completion_tokens_details") or {}).get(
         "reasoning_tokens")
     if isinstance(reasoning, int) and not isinstance(reasoning, bool):

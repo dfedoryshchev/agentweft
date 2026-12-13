@@ -322,10 +322,35 @@ output each have their own rate; reasoning is part of output and paid once.
 `over` and `above` price a model whose rate depends on how long a request's
 prompt is, and web searches are priced per search.
 
+another endpoint kind's prices sit under `endpoints:`, each kind with its own
+`source` and `checked`, and `agentweft doctor` names every page and day the
+table holds. the shipped table carries OpenAI's standard-tier list prices
+under `openai` (gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna, long
+context past 272000 prompt tokens). a model priced in two places is refused.
+an endpoint section names the cache write lifetimes its provider bills:
+OpenAI's are `cache_write_30m` and `cache_write_12h`, and a chat completions
+call's `cache_write_tokens` are priced on the 30m rate unless the wire splits
+them by lifetime. a dated snapshot of an id a section lists
+(`gpt-6.2-sol-2026-11-04`), the shape a reply is judged the model asked by,
+is priced as that id.
+
+    endpoints:
+      openai:
+        source: https://developers.openai.com/api/docs/pricing
+        checked: 2026-12-12
+        models:
+          gpt-6.2-sol:
+            input: 2
+            cache_write_30m: 2.50
+            cache_write_12h: 5
+            cache_read: 0.10
+            output: 10
+
 a call is left unpriced, with the reason, never priced at zero:
 
 - the model is not in the table (or no model was named at all)
-- cache writes came without their five-minute / one-hour split
+- cache writes came without their lifetime split, a split that does not add
+  up, or a lifetime the model's rates do not name
 - fast mode, or US-only inference, which the table has no rates for
 - a tiered model whose usage is a sum of requests past the threshold: the
   `claude` cli reports one block per session, and the threshold is per request

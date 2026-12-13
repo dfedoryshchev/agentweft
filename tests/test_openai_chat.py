@@ -104,6 +104,29 @@ def test_usage_counts_the_cached_prompt_tokens_inside_the_input(tmp_path,
     assert reply.cost is None
 
 
+def test_usage_counts_the_cache_writes_apart_from_the_plain_input():
+    from agentweft.providers.openai_chat import usage_of
+
+    u = usage_of({"prompt_tokens": 5000, "completion_tokens": 1,
+                  "prompt_tokens_details": {"cached_tokens": 1000,
+                                            "cache_write_tokens": 3000}})
+    assert (u.input_tokens, u.cache_read_input_tokens,
+            u.cache_creation_input_tokens) == (5000, 1000, 3000)
+    assert u.raw["cache_creation"] == {"ephemeral_30m_input_tokens": 3000}
+
+
+def test_usage_keeps_the_write_lifetimes_the_wire_splits_out():
+    from agentweft.providers.openai_chat import usage_of
+
+    u = usage_of({"prompt_tokens": 5000, "completion_tokens": 1,
+                  "prompt_tokens_details": {
+                      "cached_tokens": 0, "cache_write_tokens": 3000,
+                      "cache_write_tokens_details": {"ttl_30m_tokens": 1000,
+                                                     "ttl_12h_tokens": 2000}}})
+    assert u.raw["cache_creation"] == {"ephemeral_30m_input_tokens": 1000,
+                                       "ephemeral_12h_input_tokens": 2000}
+
+
 def test_a_reply_with_no_usage_block_counts_none(tmp_path, monkeypatch):
     body = answer()
     del body["usage"]

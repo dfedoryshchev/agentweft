@@ -76,9 +76,11 @@ SCHEMA = {
                 "properties": {}}}},
     },
 }
-# the shipped price table copies one endpoint kind's list prices; a gateway,
-# a cloud or a local server charges its own, which no shipped table knows
-PRICED = {connectors.FIRST_PARTY["kind"]: "the shipped price table"}
+# the shipped price table copies the first-party kinds' list prices; a
+# gateway, a cloud or a local server charges its own, which no shipped table
+# knows
+PRICED = {connectors.FIRST_PARTY["kind"]: "the shipped price table",
+          "openai": "the shipped price table"}
 
 
 def load(path=None):
