@@ -19,6 +19,7 @@ FAIL line, else at `show <flow> --resolved`; `--json` prints the same checks
 for a program.
 """
 import json
+import os
 import socket
 import sys
 import textwrap
@@ -117,6 +118,55 @@ def clients_lines():
     from agentweft import clients
 
     return [Line(*said) for cls in clients.core() for said in cls().doctor()]
+
+
+def shell_name(environ):
+    """-> the shell doctor was started from, as an operator names it."""
+    if environ.get("MSYSTEM"):
+        return "Git Bash"
+    if sys.platform == "win32":
+        return "PowerShell or cmd"
+    return Path(environ.get("SHELL") or "this shell").name
+
+
+def _same(a, b):
+    return os.path.normcase(str(Path(a).resolve())) == \
+        os.path.normcase(str(Path(b).resolve()))
+
+
+def shell_line(environ=None, scripts=None, executable=None):
+    """-> the Line naming the agentweft and the python a Claude Code session
+    started from this shell finds on its PATH: a warn when that agentweft is
+    none, or another install's than this one (`scripts`, where this
+    install's commands are)."""
+    import shutil
+    import sysconfig
+
+    environ = os.environ if environ is None else environ
+    scripts = Path(scripts or sysconfig.get_path("scripts"))
+    executable = Path(executable or sys.executable)
+    path = environ.get("PATH", "")
+    found = shutil.which("agentweft", path=path)
+    python = shutil.which("python", path=path) or (
+        None if sys.platform == "win32" else shutil.which("python3",
+                                                          path=path))
+    said = "a session started from this shell (" + shell_name(environ) + ")"
+    pythons = (" and python " + python if python else " and no python")
+    if not _same(python or executable, executable) or not python:
+        pythons = pythons + " on PATH; agentweft itself runs on " \
+            + str(executable)
+    if found is None:
+        return Line(WARN, "shell", said + " finds no agentweft on PATH"
+                    + pythons + ". put " + str(scripts) + " on PATH, or"
+                    " activate the environment it is in, in the shell that"
+                    " starts claude")
+    if not _same(Path(found).parent, scripts):
+        return Line(WARN, "shell", said + " runs agentweft " + found
+                    + ", another install than this one (" + str(scripts)
+                    + ")" + pythons + ". start claude from the shell where"
+                    " this install is first on PATH")
+    return Line(OK, "shell", said + " runs this agentweft, " + found
+                + pythons)
 
 
 
@@ -558,6 +608,7 @@ def checked(argv, pythons=None):
     finally:
         prompts.FLOW_ROOT[0] = was
     out.extend(clients_lines())
+    out.append(shell_line())
     return out, found
 
 

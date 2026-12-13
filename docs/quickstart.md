@@ -209,7 +209,12 @@ still count, since a step sent back can run their gates again.
 doctor answers for the shell it is run in. a run a Claude Code session starts
 reads the environment of the shell that started Claude Code, so start it from
 the shell where the project's environment is active, or set
-`AGENTWEFT_PYTHON`. every run records which file its gates start
+`AGENTWEFT_PYTHON`. doctor's `shell` line names that shell and the
+`agentweft` and `python` a session started from it finds on `PATH`, and
+warns when that `agentweft` is missing or another install's. on Windows, Git
+Bash and PowerShell keep `PATH` apart: an environment activated in one is not
+active in the other, so start `claude` from the shell where `agentweft
+doctor` says ok on that line. every run records which file its gates start
 (`gate_python` on its manifest and start events, `gates_python` on its result
 object), and a leg whose python carries a note (another file first on
 `PATH`, agentweft running in an environment that is not active) says it in one

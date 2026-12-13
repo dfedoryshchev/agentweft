@@ -1,0 +1,96 @@
+"""doctor names the agentweft and the python a Claude Code session started
+from this shell finds on its PATH, and which shell that is: Git Bash and
+PowerShell keep PATH apart, so an environment active in one is not in the
+other."""
+import os
+import stat
+import sys
+from pathlib import Path
+
+sys.path.insert(0, ".")
+from agentweft.runner import doctor
+
+EXE = ".exe" if sys.platform == "win32" else ""
+
+
+def program(folder, name):
+    folder.mkdir(parents=True, exist_ok=True)
+    p = folder / (name + EXE)
+    p.write_text("", encoding="utf-8")
+    p.chmod(p.stat().st_mode | stat.S_IEXEC)
+    return p
+
+
+def environ(*folders, **more):
+    out = {"PATH": os.pathsep.join(str(f) for f in folders)}
+    if sys.platform == "win32":
+        out["PATHEXT"] = os.environ.get("PATHEXT", ".EXE")
+    out.update(more)
+    return out
+
+
+def names(line, *paths):
+    """whether `line` names each of `paths`, as the OS compares names (on
+    Windows the extension comes back in PATHEXT's case)."""
+    said = os.path.normcase(line.detail)
+    return all(os.path.normcase(str(p)) in said for p in paths)
+
+
+def test_this_install_on_path_is_ok_and_named_with_the_shell(tmp_path):
+    scripts = tmp_path / "venv" / "Scripts"
+    found = program(scripts, "agentweft")
+    py = program(scripts, "python")
+    line = doctor.shell_line(environ(scripts, MSYSTEM="MINGW64"),
+                             scripts=scripts, executable=py)
+    assert line.level == doctor.OK and line.what == "shell"
+    assert "Git Bash" in line.detail
+    assert names(line, found, py)
+
+
+def test_no_agentweft_on_path_warns_and_says_what_to_put_there(tmp_path):
+    scripts = tmp_path / "venv" / "Scripts"
+    program(scripts, "agentweft")
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    line = doctor.shell_line(environ(empty), scripts=scripts,
+                             executable=scripts / ("python" + EXE))
+    assert line.level == doctor.WARN
+    assert "no agentweft" in line.detail
+    assert names(line, scripts)
+
+
+def test_another_install_first_on_path_warns_naming_both(tmp_path):
+    scripts = tmp_path / "venv" / "Scripts"
+    program(scripts, "agentweft")
+    other = program(tmp_path / "other", "agentweft")
+    line = doctor.shell_line(environ(other.parent, scripts),
+                             scripts=scripts,
+                             executable=scripts / ("python" + EXE))
+    assert line.level == doctor.WARN
+    assert names(line, other, scripts)
+
+
+def test_a_python_on_path_other_than_agentweft_s_own_is_named(tmp_path):
+    scripts = tmp_path / "venv" / "Scripts"
+    program(scripts, "agentweft")
+    system = program(tmp_path / "system", "python")
+    line = doctor.shell_line(environ(system.parent, scripts),
+                             scripts=scripts,
+                             executable=scripts / ("python" + EXE))
+    assert names(line, system, scripts / ("python" + EXE))
+
+
+def test_on_windows_without_git_bash_the_shell_is_powershell_or_cmd(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(doctor.sys, "platform", "win32")
+    assert "PowerShell" in doctor.shell_name({"PATH": ""})
+    assert doctor.shell_name({"MSYSTEM": "MINGW64"}) == "Git Bash"
+
+
+def test_the_shell_line_is_one_of_doctor_s_checks(monkeypatch):
+    seen = []
+    monkeypatch.setattr(doctor, "shell_line",
+                        lambda *a, **k: seen.append(1) or doctor.Line(
+                            doctor.OK, "shell", "x"))
+    lines, _ = doctor.checked(["agentweft", "doctor"])
+    assert seen and any(l.what == "shell" for l in lines)
