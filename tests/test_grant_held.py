@@ -63,6 +63,33 @@ def test_no_grant_is_never_refused_for_its_holding(command):
                            ).unheld() == ""
 
 
+SOMETOOL = "provider:\n  provider: cli\n  command: sometool\n"
+
+
+@pytest.mark.parametrize("steps", [
+    ["planner", "worker\ntools: [read]"],
+    ["planner", "reviewer", "worker\ntools: []"],
+])
+def test_a_run_with_any_unheld_granted_step_is_refused_before_its_first_step(
+        tmp_path, monkeypatch, fake_cli, capsys, steps):
+    a_flow(tmp_path, monkeypatch, "late", steps, tail=SOMETOOL)
+    cli_ = fake_cli(answer("did it\n"))
+    assert engine.main() == 1
+    assert cli_.calls == [] and cli_.asides == []
+    out = capsys.readouterr().out
+    assert "refused before any step" in out and "sometool" in out
+    assert "worker.md" in out
+
+
+def test_a_run_with_no_grant_on_another_command_starts(tmp_path, monkeypatch,
+                                                       fake_cli):
+    a_flow(tmp_path, monkeypatch, "plain", ["planner", "reviewer"],
+           tail=SOMETOOL)
+    cli_ = fake_cli(answer("did it\n"))
+    engine.main()
+    assert len(cli_.calls) >= 1
+
+
 def test_a_run_whose_granted_step_has_another_command_stops_before_it(
         tmp_path, monkeypatch, fake_cli):
     a_flow(tmp_path, monkeypatch, "loose",

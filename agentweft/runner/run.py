@@ -1495,6 +1495,18 @@ class Run(object):
     def provider_for(self, step):
         return self.by_step.get(step, self.provider)
 
+    def unheld_calls(self):
+        """-> [(step id, why)] for every step and every call the runner makes
+        itself whose provider would run a granted call outside its grant
+        (`Provider.unheld`), in the flow's order: the run is refused on them
+        before its first leg."""
+        out = []
+        for sid, used in self.by_step.items():
+            why = used.unheld()
+            if why:
+                out.append((sid, why))
+        return out
+
     def read_auth(self, used):
         """puts on `used` how its provider says it logs in, asked once per
         connector a run, by the first step on it. a block written inline is

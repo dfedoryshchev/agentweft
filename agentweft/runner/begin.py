@@ -645,6 +645,10 @@ def begin(unrecorded):
                   held=project.kept(state.RUNS / pick_up, started_in)
                   if pick_up else None)
         run.goal = aim
+        unheld = run.unheld_calls()
+        if unheld:
+            raise ValueError("refused before any step: " + "; ".join(
+                sid + ": " + why for sid, why in unheld))
         if pick_up and run.start is not None:
             # a snapshot taken now would count the tests the first run wrote
             # as already there
