@@ -289,16 +289,68 @@ def named(q):
     if ANSWER not in ids_of(q) or q.get("recommended"):
         return []
     said = verbs.parse(q.get("text") or "")
-    items = [(i.strip(), i.strip()) for i in said.options if i.strip()] \
-        or offered_said(said.needs or said.conflict or said.refused)
-    first = recommended_in(items, said.recommend)
+    return named_of(said.options, said.needs or said.conflict or said.refused,
+                    said.recommend)
+
+
+INLINE = re.compile(r"\((\d+)\)\s+")
+NUMBER = re.compile(r"^\d+\.\s+")
+
+
+def parts_of(q):
+    """-> [{"title", "named", "recommends"}] of each part of `q` when it
+    asks more than one thing: each `NEEDS: <n>. ` of a numbered ask, or
+    each of `(1)` to `(n)` in one NEEDS line; `named` as `named` reads it,
+    off the part's own OPTIONS, RECOMMEND and words. [] for a question of
+    one part, or one words do not answer."""
+    from . import lead
+
+    if ANSWER not in ids_of(q) or q.get("recommended"):
+        return []
+    text = q.get("text") or ""
+    if lead.numbers(text):
+        said = [verbs.parse(p) for _, p in sorted(lead.parts(text).items())]
+        asks = [(NUMBER.sub("", v.needs or ""), v.options, v.recommend)
+                for v in said]
+    else:
+        v = verbs.parse(text)
+        titles, recs = inline(v.needs), inline(v.recommend)
+        if len(recs) != len(titles):
+            recs = [None] * len(titles)
+        asks = [(t, [], r) for t, r in zip(titles, recs)]
+    if len(asks) < 2 or not all(t for t, _, _ in asks):
+        return []
+    return [{"title": title, "named": named_of(options, title, rec),
+             "recommends": (rec or "").strip()}
+            for title, options, rec in asks]
+
+
+def named_of(options, words, recommend):
+    """-> [{"text", "recommended", "words"?}] of the answers OPTIONS items
+    `options` name, else the answers `words` name (`offered_said`), the one
+    `recommend` opens with first and marked."""
+    items = [(i.strip(), i.strip()) for i in options if i.strip()] \
+        or offered_said(words)
+    first = recommended_in(items, recommend)
     out = []
-    for label, words in sorted(items, key=lambda i: i[0] != first):
+    for label, said in sorted(items, key=lambda i: i[0] != first):
         n = {"text": label, "recommended": label == first}
-        if words != label:
-            n["words"] = words
+        if said != label:
+            n["words"] = said
         out.append(n)
     return out
+
+
+def inline(text):
+    """-> the parts `(1) ... (2) ...` of one line, numbered from 1 with no
+    gap, the words before `(1)` left out; [] for a line with fewer than
+    two."""
+    marks = list(INLINE.finditer(text or ""))
+    numbers = [int(m.group(1)) for m in marks]
+    if len(marks) < 2 or numbers != list(range(1, len(marks) + 1)):
+        return []
+    ends = [m.start() for m in marks[1:]] + [len(text)]
+    return [text[m.end():e].strip() for m, e in zip(marks, ends)]
 
 
 def recommended_in(items, recommend):
@@ -402,7 +454,7 @@ def asking(q, run):
             "cites": list(q.get("cites") or []), "notes": [], "later": "",
             "data_marked": False, "named": named(q),
             "recommends": (verbs.parse(q.get("text") or "").recommend
-                           or "").strip()}
+                           or "").strip(), "parts": parts_of(q)}
 
 
 def decidable(q):

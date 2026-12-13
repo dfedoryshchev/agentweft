@@ -79,8 +79,14 @@ a command, never from your own reading of the code.
    arrives the same way as item 5's. When it says
    nothing was picked, say in one line that the run keeps waiting. When it
    refuses the answer, say why in one line and ask the same `ask.picker`
-   again. An `ask` that carries `words` in place of `picker` is a question
-   whose answer is the operator's own words: print `ask.words.say` as it
+   again. An `ask` that carries `pickers` in place of `picker` is a question
+   of several parts: call AskUserQuestion once, with one question per entry
+   of `ask.pickers`, in their order, each built as above; never cut it to
+   the first part. Send every part's answer in one call,
+   `run_answer(run, question, parts)`: `parts` one `{picked, words}` per
+   picker, in the same order. When it refuses them, say why in one line and
+   ask the same `ask.pickers` again. An `ask` that carries `words` in place
+   of `picker` is a question whose answer is the operator's own words: print `ask.words.say` as it
    is, every line, and end your turn; send the operator's next message as
    `picked`. Its recommendation is the run's, said as the run's: never
    recommend an answer as your own. When it refuses an answer to an

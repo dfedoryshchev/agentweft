@@ -520,6 +520,32 @@ def test_claude_code_gets_a_park_inside_the_start_s_wait_as_a_picker(home):
     assert answered["data"]["by"] == "relayed:claude-code"
 
 
+def test_claude_code_asks_every_part_and_sends_their_answers_as_one(home):
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: is it red? Options are yes, no" + NL + NL
+                    + "NEEDS: is it round? Options are yes, no" + NL,
+                    encoding="utf-8")
+    c = open_(tasks=False, name="claude-code")
+    got = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))
+    view = data(got)
+    pickers = view["ask"]["pickers"]
+    assert [p["question"] for p in pickers] == [
+        "1. is it red? Options are yes, no",
+        "2. is it round? Options are yes, no"], view
+    assert [[o["label"] for o in p["options"]] for p in pickers] == [
+        ["yes", "no"], ["yes", "no"]]
+    said.write_text("done b" + NL, encoding="utf-8")
+    sent = c.call("run_answer", run=view["run"], question=view["question"],
+                  parts=[{"picked": "yes"}, {"picked": "no"}])
+    assert not sent["isError"], sent
+    done = c.call("run_wait", run=view["run"])
+    assert data(done)["status"] == "completed", done
+    ruled = decisions.read(tmp_path / "place")[-1]
+    assert ruled.decided == "ruling for b.md: 1. yes"
+    assert "1. yes\n2. no" in ruled.why
+
+
 def test_claude_code_s_task_ends_at_the_question_and_the_answer_opens_another(
         home):
     tmp_path, said, open_ = home

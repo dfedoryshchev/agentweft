@@ -188,6 +188,14 @@ def test_item_7_asks_a_refused_words_question_again_in_words():
             " and print the same `ask.words.say` again.") in seven
 
 
+def test_item_7_asks_every_part_in_one_call_and_answers_them_in_one():
+    seven = " ".join(item(7).split())
+    assert "call AskUserQuestion once, with one question per entry of" \
+        " `ask.pickers`, in their order, each built as above; never cut it" \
+        " to the first part." in seven
+    assert "`run_answer(run, question, parts)`" in seven
+
+
 def test_item_7_prints_a_words_question_as_given_and_never_owns_its_lean():
     seven = " ".join(item(7).split())
     assert "print `ask.words.say` as it is, every line, and end your turn;" \

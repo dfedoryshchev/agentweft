@@ -457,7 +457,20 @@ reply with nothing named) comes as `ask.words` instead, the question and the
 answers it takes, and `say`, the lines the session prints as they are: the
 question, those answers, the run's RECOMMEND as `the run recommends: <its
 words>`, never as the session's own, and `your next message is the answer`
-(a policed run's lines after the data line, fenced); one it cannot hold
+(a policed run's lines after the data line, fenced). a question of several
+parts (several NEEDS lines, which the run numbers `NEEDS: 1. `, or one NEEDS
+line that numbers its own parts `(1)` to `(n)`) shows every part: where each
+part has answers to pick and there are at most four (AskUserQuestion takes 1
+to 4 questions of 2 to 4 options each), `ask.pickers` holds one picker per
+part, `<n>. <the part>` its question, and the session asks them all in one
+call and sends what each gave back as `run_answer`'s `parts`, in order; the
+server records them as one answer, one line a part, `1. <answer>` to `<n>.
+<answer>`, which the step that runs again reads under the question it asked.
+"the lead decides", where the flow has a lead, is on every part and hands
+the whole question over only when picked on every part. a part with nothing
+to pick, or more than four parts, makes the whole question `ask.words`: the
+parts as a numbered list, each with the answers it names and the run's
+recommendation for it, answered by number in one message. one it cannot hold
 at all (a question that cannot be read) goes to the form where the request
 takes one, else to data, never a picker with a default. the answer's label
 maps back to the answer's id and words (`answer_of`), so the record is

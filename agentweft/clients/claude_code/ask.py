@@ -23,6 +23,11 @@ NAMED = "the step runs again with this answer"
 RUN_SAID = " (the run's words: %s)"
 RECOMMENDS = "the run recommends: "
 NEXT = "your next message is the answer"
+# how many questions one AskUserQuestion call takes; a header is at most 12
+# characters
+QUESTIONS = 4
+HEADED = "part %d of %d"
+PARTS = "this question has %d parts; answer each by its number:"
 # protocol words a label would otherwise show the operator
 PLAIN = {question.LABELS[question.CLOSE][0]: "end with no change",
          question.NO_RED_STANDS[0]: "make a change anyway"}
@@ -93,14 +98,63 @@ def worded(asking, answers):
         say.append(" / ".join(answers))
     if asking.get("recommends"):
         say.append(RECOMMENDS + asking["recommends"])
+    return said_as(asking, asking["title"], answers, say)
+
+
+def numbered(asking):
+    """-> the question of several parts asked in words: every part on a
+    line of its own, numbered as the run numbered them, with the answers it
+    names and the run's recommendation for it, and the operator answers
+    each by its number in one message."""
+    parts = asking["parts"]
+    say = [PARTS % len(parts)]
+    for n, part in enumerate(parts, 1):
+        named = [p["text"] for p in part["named"]]
+        say.append("%d. %s" % (n, part["title"]) + (
+            " (" + " / ".join(named) + ")" if named else "") + (
+            "; " + RECOMMENDS + part["recommends"]
+            if part["recommends"] else ""))
+    if asking.get("recommends") and not any(p["recommends"] for p in parts):
+        say.append(RECOMMENDS + asking["recommends"])
+    return said_as(asking, asking["title"], [], say)
+
+
+def said_as(asking, title, answers, say):
     said = "\n".join(say)
     if asking.get("data_marked"):
         from agentweft.guardrails import police
 
         said = police.UNTRUSTED + " from run " + str(asking.get("run")) \
             + "\n" + fenced(said)
-    return {"question": asking["title"], "answers": answers,
-            "say": said + "\n" + NEXT}
+    return {"question": title, "answers": answers, "say": said + "\n" + NEXT}
+
+
+def parted(asking):
+    """-> ("pickers", one picker per part) for a question of several parts
+    that each have answers to pick, as many as one AskUserQuestion call
+    holds; else ("words", the parts as a numbered list). "the lead decides",
+    where the question offers it, is an answer on every part."""
+    parts = asking["parts"]
+    lead = [(o["label"], o["effect"]) for o in asking["options"]
+            if o["id"] == question.YOU_DECIDE]
+    out = []
+    for n, part in enumerate(parts, 1):
+        got = [(p["text"] + (RECOMMENDED if p["recommended"] else ""),
+                NAMED + (RUN_SAID % p["words"] if p.get("words") else ""),
+                p["recommended"]) for p in part["named"]]
+        while len(got) + len(lead) > MOST and any(not g[2] for g in got):
+            got.remove([g for g in got if not g[2]][-1])
+        got = [g[:2] for g in got] + lead
+        labels = [g[0] for g in got]
+        if len(got) < 2 or len(got) > MOST or len(set(labels)) != len(labels):
+            return "words", numbered(asking)
+        out.append({"question": "%d. %s" % (n, part["title"]),
+                    "header": HEADED % (n, len(parts)),
+                    "options": [{"label": l, "description": d}
+                                for l, d in got], "other": True})
+    if len(out) > QUESTIONS:
+        return "words", numbered(asking)
+    return "pickers", out
 
 
 def picker(asking):
@@ -109,6 +163,8 @@ def picker(asking):
     holds it."""
     if not asking.get("options"):
         return None
+    if asking.get("parts"):
+        return parted(asking)
     got = answers(asking)
     labels = [a[0] for a in got]
     if len(got) > MOST or len(set(labels)) != len(labels) or \
@@ -146,6 +202,50 @@ def ask(asking, can_form):
         return fallback
 
 
+def parts_answer(asking, said):
+    """-> (option id, text) for what each picker of `parted` gave back,
+    `said` [{"picked", "words"}] in the parts' order: the answers numbered
+    as the question numbered its parts, one line each, as the run's one
+    words answer; "the lead decides" on every part hands the question to
+    the lead. None when no part was answered. raises ValueError for a part
+    left unanswered beside others, a count that is not the parts', or "the
+    lead decides" beside an answer."""
+    parts = asking.get("parts") or []
+    if not parts:
+        raise ValueError("this question has no parts: give picked")
+    if not isinstance(said, list) or len(said) != len(parts):
+        raise ValueError("answer every part: the question has %d" %
+                         len(parts))
+    lead = [o["label"] for o in asking["options"]
+            if o["id"] == question.YOU_DECIDE]
+    got = []
+    for part, s in zip(parts, said):
+        s = s if isinstance(s, dict) else {}
+        picked = str(s.get("picked") or "").strip()
+        words = str(s.get("words") or "").strip()
+        if picked in UNPICKED:
+            got.append(None)
+        elif picked in lead:
+            got.append(question.YOU_DECIDE)
+        else:
+            got.append(next((p["text"] for p in part["named"] if picked in (
+                p["text"], p["text"] + RECOMMENDED)), " ".join(
+                    (picked + " " + words).split())))
+    if all(g is None for g in got):
+        return None
+    left = [str(n) for n, g in enumerate(got, 1) if g is None]
+    if left:
+        raise ValueError("part " + ", ".join(left) + " has no answer: answer"
+                         " every part, or none to leave the run waiting")
+    if question.YOU_DECIDE in got:
+        if all(g == question.YOU_DECIDE for g in got):
+            return question.YOU_DECIDE, ""
+        raise ValueError(lead[0] + " answers the whole question: pick it on"
+                         " every part or on none")
+    return question.ANSWER, "\n".join("%d. %s" % (n, g)
+                                      for n, g in enumerate(got, 1))
+
+
 def answer_of(asking, said):
     """-> (option id or None, text) for what the picker gave back, `said`
     {"picked": the answer string, "words": the follow-up line's words};
@@ -157,6 +257,8 @@ def answer_of(asking, said):
     if not isinstance(asking, dict) or not asking.get("options"):
         raise ValueError("no open question to map the answer onto")
     said = said if isinstance(said, dict) else {}
+    if said.get("parts") is not None:
+        return parts_answer(asking, said["parts"])
     picked = str(said.get("picked") or "").strip()
     words = str(said.get("words") or "").strip()
     if picked in UNPICKED:

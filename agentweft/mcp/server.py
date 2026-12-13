@@ -267,7 +267,8 @@ def tools(params=None):
          " question, as they gave it: the option id they picked and their"
          " words, or their words alone when they picked none; or, for a"
          " question that came with `ask`, what the picker gave back as"
-         " picked, and the follow-up line's words as words. it is"
+         " picked, and the follow-up line's words as words, or what each"
+         " of `ask.pickers` gave back as parts. it is"
          " recorded as relayed by this client." + carries
          + " never answer for them.",
          "inputSchema": {
@@ -289,7 +290,15 @@ def tools(params=None):
                  "words": {"type": "string", "description": "the"
                            " operator's words to the follow-up line"
                            " `ask.picker.then_words` names for the label"
-                           " picked"}}}},
+                           " picked"},
+                 "parts": {"type": "array", "description": "for an"
+                           " `ask.pickers`: what each picker gave back, in"
+                           " the pickers' order, instead of picked",
+                           "items": {"type": "object",
+                                     "additionalProperties": False,
+                                     "properties": {
+                                         "picked": {"type": "string"},
+                                         "words": {"type": "string"}}}}}}},
         {"name": "run_cancel",
          "description": "cancel the run: its leg is stopped and the run"
          " closed",
@@ -442,11 +451,14 @@ def called(found, error=False, client=None, ask=None):
         structured = dict(structured, show=police.untrusted(
             show, "run " + str(found.get("run"))))
     if ask and ask.get("route") == "picker":
-        key = "picker" if isinstance(ask.get("picker"), dict) else "words"
-        block = {key: dict(ask[key])}
+        key = next(k for k in ("picker", "pickers", "words") if k in ask)
+        asked_ = [dict(p) for p in ask[key]] if key == "pickers" \
+            else [dict(ask[key])]
         if policed(found):
-            block[key]["question"] = police.untrusted(
-                block[key]["question"], "run " + str(found.get("run")))
+            for p in asked_:
+                p["question"] = police.untrusted(
+                    p["question"], "run " + str(found.get("run")))
+        block = {key: asked_ if key == "pickers" else asked_[0]}
         structured = dict(structured or {}, ask=block)
     text = shown_["text"]
     if structured is not None and getattr(client, "folds", False):
@@ -506,6 +518,7 @@ def asked_as(found, client, can_form):
     except Exception:
         got, route = {}, None
     if route == "picker" and (isinstance(got.get("picker"), dict)
+                              or isinstance(got.get("pickers"), list)
                               or isinstance(got.get("words"), dict)):
         return got
     return {"route": "form" if can_form and route == "form" else "data"}
@@ -1017,6 +1030,9 @@ def picked_answer(found, args, client):
                     " none: give option and text")
     if args.get("option") is not None or args.get("text") is not None:
         return said("give picked and words, or option and text, not both")
+    if args.get("parts") is not None and (args.get("picked") is not None
+                                          or args.get("words") is not None):
+        return said("give parts, or picked and words, not both")
     run = str(args.get("run") or "")
     if not found or found.get("status") != taskstate.INPUT or \
             not found.get("questions"):
@@ -1028,7 +1044,8 @@ def picked_answer(found, args, client):
     try:
         got = client.answer_of(asking_of(found, q),
                                {"picked": args.get("picked"),
-                                "words": args.get("words")})
+                                "words": args.get("words"),
+                                "parts": args.get("parts")})
     except ValueError as e:
         return said(str(e))
     if got is None:
@@ -1042,7 +1059,7 @@ def run_answer(args, params, legacy):
     if held_here(found):
         return said(held_here(found))
     option, text = args.get("option"), args.get("text") or ""
-    if args.get("picked") is not None or args.get("words") is not None:
+    if any(args.get(k) is not None for k in ("picked", "words", "parts")):
         got = picked_answer(found, args, client_adapter(params))
         if isinstance(got, dict):
             return got

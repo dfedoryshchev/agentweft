@@ -29,6 +29,13 @@ OPTION = {"type": "object", "additionalProperties": False,
           "properties": {"id": TEXT, "label": ANY_TEXT, "effect": ANY_TEXT,
                          "words": {"enum": ["none", "may", "must"]}}}
 
+NAMED = {"type": "array", "items": {
+    "type": "object", "additionalProperties": False,
+    "x-unknown": "is not a key of a named answer",
+    "required": ["text", "recommended"],
+    "properties": {"text": TEXT, "recommended": {"type": "boolean"},
+                   "words": TEXT}}}
+
 ASKING = shape("asking", [
     "v", "run", "question", "kind", "from", "step", "title", "body",
     "options", "free_text", "recommended", "cites", "notes", "later",
@@ -39,13 +46,14 @@ ASKING = shape("asking", [
     "free_text": {"type": "boolean"}, "recommended": {},
     "cites": {"type": "array"}, "notes": WORDS, "later": ANY_TEXT,
     "data_marked": {"type": "boolean"},
-    "named": {"type": "array", "items": {
+    "named": NAMED,
+    "recommends": ANY_TEXT,
+    "parts": {"type": "array", "items": {
         "type": "object", "additionalProperties": False,
-        "x-unknown": "is not a key of a named answer",
-        "required": ["text", "recommended"],
-        "properties": {"text": TEXT, "recommended": {"type": "boolean"},
-                       "words": TEXT}}},
-    "recommends": ANY_TEXT},
+        "x-unknown": "is not a key of a question's part",
+        "required": ["title", "named", "recommends"],
+        "properties": {"title": TEXT, "named": NAMED,
+                       "recommends": ANY_TEXT}}}},
     "is not a key of an Asking")
 
 PICKER = {"type": "object", "additionalProperties": False,
@@ -71,6 +79,7 @@ WORDS_ASKED = {"type": "object", "additionalProperties": False,
 
 ASK = shape("ask", ["route"], {
     "route": {"enum": list(CAPABILITIES["ask"])}, "picker": PICKER,
+    "pickers": {"type": "array", "minItems": 2, "items": PICKER},
     "words": WORDS_ASKED, "show": ANY_TEXT}, "is not a key of an Ask")
 
 NOTICE_FACTS = shape("notice-facts", ["v", "kind"], {
