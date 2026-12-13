@@ -148,6 +148,64 @@ def test_a_question_in_a_flow_that_writes_no_product_does_not_stop_it(
         "needs the operator"), head.split(NL)[0]
 
 
+SECOND = ("QUESTION: should add also take a list of numbers?" + NL
+          + "SETTLED BY: none" + NL
+          + "RECOMMEND: no, two numbers only" + NL
+          + "SIZE: three lines in calc.py" + NL)
+TWO = WORKER + block(QUESTION + SECOND)
+
+
+def test_a_step_s_questions_reach_the_operator_at_once_and_one_answer_answers_them(
+        tmp_path, monkeypatch):
+    a_bug(tmp_path)
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [TWO]}), writes(tmp_path),
+                        "--task", TASKS[1])
+    assert code == stops.EXIT_STOP
+    first = folders(tmp_path)[-1]
+    shown = (first / "question.md").read_text(encoding="utf-8")
+    assert ("NEEDS: 1. calc.py:2 subtracts; should add also reject a string"
+            " argument?" + NL + "RECOMMEND: 0. leave strings as they are"
+            ) in shown
+    assert ("NEEDS: 2. should add also take a list of numbers?" + NL
+            + "RECOMMEND: no, two numbers only") in shown
+    said = {"worker.md": [TWO],
+            "patcher.md": [PATCHER + block(did="add returns a + b")]}
+    answer = "1. leave strings as they are" + NL + "2. no lists"
+    asked, sent, _ = go(tmp_path, monkeypatch, "fix-with-test", plain(said),
+                        writes(tmp_path), "--resume", first.name, "--answer",
+                        answer)
+    assert asked[:2] == ["worker.md", "patcher.md"]
+    assert not end(tmp_path).status.startswith(stops.PARKED)
+    told = sent[0]
+    assert "should add also reject a string argument?" in told
+    assert "should add also take a list of numbers?" in told
+    assert answer in told
+
+
+def test_a_no_lead_step_s_questions_are_one_picker_each_in_one_form():
+    from types import SimpleNamespace
+
+    from agentweft.clients.claude_code import ClaudeCode
+    from agentweft.runner import question
+
+    first = ("should total on non-empty lists of strings behave as sum does?"
+             " Options are concatenate, raise TypeError")
+    second = ("what should total(None) do? Options are raise TypeError,"
+              " return 0")
+    out = SimpleNamespace(block={"state": asking.PRESENT, "questions": [
+        {"question": first, "recommend": "raise TypeError"},
+        {"question": second, "recommend": "return 0"}]})
+    text = asking.no_lead_question(None, "patcher.md", out, asking.PARK)
+    q = question.of_stop({"cause": stops.PARKED, "step": "patcher.md"}, "p-2",
+                         role="patcher", leads=False, question=text)
+    pickers = ClaudeCode().ask(question.asking(q, "p-1"), False)["pickers"]
+    assert [p["question"] for p in pickers] == ["1. " + first, "2. " + second]
+    assert [[o["label"] for o in p["options"]] for p in pickers] == [
+        ["raise TypeError (recommended)", "concatenate"],
+        ["return 0 (recommended)", "raise TypeError"]]
+
+
 def test_the_gates_a_no_lead_question_runs_are_booked_to_the_checks_lap(
         monkeypatch):
     from types import SimpleNamespace

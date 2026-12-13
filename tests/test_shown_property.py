@@ -324,6 +324,17 @@ def writers(tmp_path, monkeypatch):
                 "size": "small"}]}), object())
     assert no_lead.split(NL)[0] == "NEEDS: which total?"
     add("W21 no lead", stop(no_lead))
+    no_lead = asking.no_lead_question(
+        a_run(tmp_path), "worker.md", types.SimpleNamespace(block={
+            "state": asking.PRESENT, "questions": [
+                {"question": "which total?", "recommend": "the running one",
+                 "size": "small"},
+                {"question": "which size?", "recommend": "the small one"}]}),
+        object())
+    assert no_lead.split(NL) == [
+        "NEEDS: 1. which total?", "RECOMMEND: the running one", "SIZE: small",
+        "NEEDS: 2. which size?", "RECOMMEND: the small one"]
+    add("W21 no lead parts", stop(no_lead))
     add("pause", stop("the operator paused the run before tester.md"))
     add("budget", stop("max_calls 4 reached", cause=stops.BUDGET))
     add("takeover", question.of_stop({

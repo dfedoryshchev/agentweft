@@ -1203,26 +1203,33 @@ def no_lead_seen(run, step):
 
 
 def no_lead_question(run, step, out, hold):
-    """-> the first QUESTION of `step`'s HANDOFF block as a NEEDS, its
-    RECOMMEND and SIZE under it, in a flow with no lead (`hold`, from
-    `no_lead_hold`, not None); "" when the block asks none or the operator
-    already answered that question in this run (`answered_here`)."""
+    """-> every QUESTION of `step`'s HANDOFF block the operator has not
+    answered in this run (`answered_here`) as a NEEDS, its RECOMMEND and
+    SIZE under it, in a flow with no lead (`hold`, from `no_lead_hold`, not
+    None); more than one is numbered the way `ruling.asked_of` numbers
+    NEEDS lines, so they are asked and answered as one. "" when none is
+    left."""
     block = getattr(out, "block", None)
     if hold is None or not isinstance(block, dict) \
             or block.get("state") not in (PRESENT, PARTIAL):
         return ""
-    asked = set(lead.key(lines[0]) for lines in answered_here(run))
+    asked = set()
+    for lines in answered_here(run):
+        asked |= set(lead.key(ASKED_LINE.sub("NEEDS: ", line, count=1))
+                     for line in lines if ASKED_LINE.match(line))
+    left = []
     for q in block.get("questions") or []:
         text = ruling.flat(q.get("question") or "")
         if not text or ruling.says_none(text) \
-                or lead.key("NEEDS: " + text) in asked:
+                or lead.key("NEEDS: " + text) in asked \
+                or text in [t for t, _ in left]:
             continue
-        lines = ["NEEDS: " + text]
-        for key in ("recommend", "size"):
-            if q.get(key):
-                lines.append(key.upper() + ": " + ruling.flat(q[key]))
-        return "\n".join(lines)
-    return ""
+        left.append((text, [key.upper() + ": " + ruling.flat(q[key])
+                            for key in ("recommend", "size") if q.get(key)]))
+    number = len(left) > 1
+    return "\n".join("\n".join(["NEEDS: " + (str(n) + ". " if number else "")
+                                + text] + under)
+                     for n, (text, under) in enumerate(left, 1))
 
 
 def no_lead_asks(run, route, step, out, hold, run_dir=None, lap=None):
