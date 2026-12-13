@@ -120,6 +120,9 @@ ASKED_WAIT = wait_of("AGENTWEFT_ASKED_WAIT", 30)
 KILLED_WAIT = wait_of("AGENTWEFT_KILLED_WAIT", 10)
 
 
+HELD_TRIES = 25
+
+
 def run_path(run):
     """the ask that stops every leg of the run named by its first leg's id,
     and keeps any more from starting."""
@@ -159,16 +162,29 @@ def withdrawn(run):
 def held(run):
     """-> the ask standing for `run` ({by, at}, and `cancelled` once a run
     that never wrote a record was closed on it), None when none does. one
-    that cannot be read still stands, stamped by its file."""
-    from .manifest import opened_shared
+    that cannot be read still stands, stamped by its file: a file another
+    program holds is tried again for a moment first."""
+    from . import manifest
 
     p = run_path(run)
+    raw = ""
+    for tries in range(HELD_TRIES):
+        try:
+            with manifest.opened_shared(p) as f:
+                raw = f.read().decode("utf-8", errors="replace")
+            break
+        except FileNotFoundError:
+            return None
+        except PermissionError:
+            time.sleep(0.02)
+        except OSError:
+            break
     try:
-        with opened_shared(p) as f:
-            raw = f.read().decode("utf-8")
         stamp = p.stat().st_mtime
-    except OSError:
+    except FileNotFoundError:
         return None
+    except OSError:
+        stamp = time.time()
     try:
         data = json.loads(raw)
     except ValueError:
