@@ -72,21 +72,21 @@ def test_an_end_shows_the_outcome_what_waits_what_to_know_and_the_path():
     show = seen(server.called(ended(head=SECTIONED), client=ClaudeCode()))[
         "show"]
     assert show.split("\n") == [
-        "run f-1 completed: done",
+        "run f-1 completed: done", "",
         "waits on you:",
         "- may spec.md:3 change?", "  raised by worker; cites spec.md:3",
-        "  recommendation: yes",
+        "  recommendation: yes", "",
         "to know:",
         "- the second total is not done",
         "- the empty list may not total 0 (worker)",
-        "- a.py:9 divides by zero (patcher)",
+        "- a.py:9 divides by zero (patcher)", "",
         "handoff: runs/f-1/handoff.md"]
 
 
 def test_an_end_with_nothing_waiting_is_its_line_and_the_path():
     head = "# f f-1: done\n\n## the one decision\n" + front.NOTHING_WAITS
     show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
-    assert show == "run f-1 completed: done\nhandoff: runs/f-1/handoff.md"
+    assert show == "run f-1 completed: done\n\nhandoff: runs/f-1/handoff.md"
 
 
 def test_no_head_in_any_claude_code_result():
@@ -121,8 +121,9 @@ def test_the_view_reads_the_head_by_the_words_that_write_it(monkeypatch):
         "still red (run once after the stop):", "- t.py::a: changed"])
     show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
     assert show.split("\n")[1:-1] == [
-        "waits on you:", "- may spec.md:3 change?", "  recommendation: yes",
-        "to know:", "- the empty list (worker)", "- t.py::a: changed"]
+        "", "waits on you:", "- may spec.md:3 change?",
+        "  recommendation: yes", "", "to know:", "- the empty list (worker)",
+        "- t.py::a: changed", ""]
 
 
 def test_a_count_of_more_points_at_the_handoff_not_the_record_below():
@@ -131,7 +132,7 @@ def test_a_count_of_more_points_at_the_handoff_not_the_record_below():
                       "- (+4 " + front.MORE + ")"])
     show = seen(server.called(ended(head=head), client=ClaudeCode()))["show"]
     assert front.MORE not in show and "below" not in show
-    assert "- (+4 more in the handoff)" in show.split("\n")
+    assert "- and 4 more in the handoff" in show.split("\n")
 
 
 def test_a_policed_end_is_marked_for_the_model_and_plain_for_the_operator(

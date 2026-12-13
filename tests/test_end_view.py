@@ -1,0 +1,119 @@
+"""the end view his aw-try7 round read wrong: a run cancelled while it waited
+waits on nothing, so its view has no "waits on you:" and says the question
+went unanswered under "to know:"; the count of what is left out comes after
+the last item, once; each block stands apart by a blank line, so a markdown
+view never folds "to know:" or "handoff:" into the item above it; and the
+session prints `show` once, never the data under the result's first line."""
+import json
+import re
+import sys
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+import pytest
+
+from agentweft.clients.claude_code import ClaudeCode
+from agentweft.mcp import server
+from agentweft.runner import front, taskstate
+
+WAITING = "- should total on non-empty lists of non-numbers raise TypeError?"
+CANCELLED_HEAD = "\n".join([
+    "# fix-with-test f-1: cancelled at patcher.md by relayed:claude-code",
+    "", "## the one decision", WAITING, "  raised by patcher",
+    "  recommendation: raise TypeError", "",
+    "## not done", "doubts, left as they are:",
+    "- total(None) is untested (patcher)"])
+
+
+@pytest.fixture(autouse=True)
+def no_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    monkeypatch.setattr("agentweft.runner.state.RUNS", tmp_path / "runs")
+    monkeypatch.setattr(server, "policed", lambda found: False)
+    monkeypatch.setattr(server, "words", lambda found, client=None: None)
+
+
+def ended(head, status=taskstate.COMPLETED, **more):
+    found = {"run": "f-1", "leg": "f-2", "flow": "fix-with-test",
+             "status": status, "reason": None, "exit": 0, "outcome": "done",
+             "head": head, "handoff": {"md": "runs/f-1/handoff.md",
+                                       "json": None},
+             "questions": [], "decided_for_you": [], "cost": None}
+    found.update(more)
+    return found
+
+
+def show_of(found):
+    return server.unfolded(server.called(found, client=ClaudeCode()))["show"]
+
+
+def test_a_cancelled_run_waits_on_nothing_and_names_its_unanswered_question():
+    show = show_of(ended(CANCELLED_HEAD, status=taskstate.CANCELLED,
+                         reason=taskstate.INTERRUPTED,
+                         outcome="stopped: interrupted"))
+    assert "waits on you:" not in show
+    lines = show.split("\n")
+    know = lines.index("to know:")
+    assert lines[know + 1] == "- unanswered when cancelled: " + WAITING[2:]
+    assert "- total(None) is untested (patcher)" in lines[know:]
+    assert "recommendation: raise TypeError" not in show
+
+
+def test_a_completed_run_still_says_what_waits_on_the_operator():
+    head = CANCELLED_HEAD.replace("cancelled at patcher.md by relayed:"
+                                  "claude-code", "done")
+    show = show_of(ended(head))
+    assert "waits on you:" in show.split("\n")
+    assert "unanswered when cancelled" not in show
+
+
+def test_the_count_of_more_comes_after_the_last_item_once():
+    head = "\n".join(["# f f-1: done", "", front.LEFT, "- left a", "",
+                      "## not done", "doubts, left as they are:",
+                      "- doubt a (worker)", "- (+3 " + front.MORE + ")",
+                      front.BESIDE_LEFT, "- a.py:9 divides by zero (patcher)"])
+    lines = show_of(ended(head)).split("\n")
+    know = lines[lines.index("to know:") + 1:]
+    know = know[:know.index("")] if "" in know else know
+    assert know == ["- left a", "- doubt a (worker)",
+                    "- a.py:9 divides by zero (patcher)",
+                    "- and 3 more in the handoff"], lines
+    assert sum("more in the handoff" in l for l in lines) == 1
+
+
+def test_past_the_most_the_count_adds_what_the_head_already_counted():
+    head = "\n".join(["# f f-1: done", "", front.LEFT]
+                     + ["- item %d" % i for i in range(6)]
+                     + ["- (+2 " + front.MORE + ")"])
+    lines = show_of(ended(head)).split("\n")
+    assert "- and 3 more in the handoff" in lines
+    assert lines[lines.index("- and 3 more in the handoff") - 1] == "- item 4"
+
+
+def test_every_block_stands_apart_so_markdown_folds_none_into_an_item():
+    lines = show_of(ended(CANCELLED_HEAD.replace(
+        "cancelled at patcher.md by relayed:claude-code", "done"))).split("\n")
+    for label in ("waits on you:", "to know:"):
+        assert lines[lines.index(label) - 1] == "", lines
+    handoff = [i for i, l in enumerate(lines) if l.startswith("handoff: ")]
+    assert handoff and lines[handoff[0] - 1] == "", lines
+    for line in lines:
+        assert line == "" or re.match(r"^(?:  )?\S", line), line
+
+
+def test_the_skill_prints_show_once_and_never_the_data_block():
+    from test_supervisor_skill import item
+
+    eight = " ".join(item(8).split())
+    assert "print `show` once, as it is" in eight
+    assert "Never print the data under the result's first line (the JSON" \
+        " with `run` and `show`), and never print `show` a second time." \
+        in eight
+
+
+def test_the_box_shows_the_line_alone_and_the_data_is_below_the_fold():
+    got = server.called(ended(CANCELLED_HEAD), client=ClaudeCode())
+    text = got["content"][0]["text"]
+    first = text.split("\n")[:3]
+    assert "{" not in "".join(first) and first[1:] == ["", ""]
+    assert json.loads(text.split(server.FOLD, 1)[1])["show"]

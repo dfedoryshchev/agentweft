@@ -113,6 +113,7 @@ def test_the_skill_hands_on_the_run_s_words_as_they_are():
     text = " ".join((REPO / "agentweft" / "integrations" / "claude-code"
                      / "skills" / "agentweft" / "SKILL.md").read_text(
         encoding="utf-8").split())
-    assert text.count("print `show` as it is") == 2
+    assert text.count("print `show` as it is") == 1
+    assert text.count("print `show` once, as it is") == 1
     assert "ask.show" not in text
     assert "Print nothing beside the picker" in text

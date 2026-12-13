@@ -10,8 +10,10 @@ on him, what he must know, read from the head's own sections, and the
 handoff's path; the head stays in the run folder. a policed run's words come
 after the data line, in a fence they cannot close (`ask.fenced`), never a
 tag the markdown view would escape."""
+import re
+
 from agentweft.guardrails import police
-from agentweft.runner import front
+from agentweft.runner import front, taskstate
 
 from .ask import fenced
 
@@ -23,6 +25,7 @@ NOTES_MOST = 5
 WAITS = "waits on you:"
 KNOW = "to know:"
 IN_HANDOFF = "more in the handoff"
+UNANSWERED = "- unanswered when cancelled: "
 
 
 def data_line(run):
@@ -77,27 +80,32 @@ def grouped(lines, labels):
 
 
 def waiting_on(parts):
-    """-> the lines of the head's one decision that wait on the operator:
-    not the lead's own decisions, the operator's own answers, nor a line
-    the run did not wait on."""
+    """-> the entries of the head's one decision that wait on the operator,
+    each its lines: not the lead's own decisions, the operator's own
+    answers, nor a line the run did not wait on."""
     out = []
     for e in entries(parts.get(front.OPEN[0]) or []):
         first = e[0]
         if first == front.NOTHING_WAITS or first.startswith(DECIDED) or \
                 first.startswith(UNWAITED):
             continue
-        out.extend(e)
+        out.append(e)
     return out
 
 
-def known(parts):
-    """-> the head's lines the operator must know of: the work left undone,
-    a doubt, a defect found beside the change, a test left red, a spec line
-    or a check the run did not wait on; at most NOTES_MOST, the rest
-    counted."""
+COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
+
+
+def known(parts, first=()):
+    """-> the head's lines the operator must know of, `first` before them:
+    the work left undone, a doubt, a defect found beside the change, a test
+    left red, a spec line or a check the run did not wait on; at most
+    NOTES_MOST, then one line after the last counting the rest, the head's
+    own counts of what it left out added in."""
     from agentweft.runner import leftred, summary
 
-    out = [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
+    out = list(first)
+    out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
     out += grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
                                                      front.BESIDE_LEFT))
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
@@ -105,43 +113,53 @@ def known(parts):
     for e in entries(parts.get(front.OPEN[0]) or []):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
-    out = [l.replace(front.MORE, IN_HANDOFF) for l in out]
+    more = sum(int(COUNTED.match(l).group(1)) for l in out
+               if COUNTED.match(l))
+    out = [l.replace(front.MORE, IN_HANDOFF) for l in out
+           if not COUNTED.match(l)]
     if len(out) > NOTES_MOST:
-        more = len(out) - NOTES_MOST
-        out = out[:NOTES_MOST] + ["- and %d %s" % (more, IN_HANDOFF)]
-    return out
+        more += len(out) - NOTES_MOST
+        out = out[:NOTES_MOST]
+    return out + (["- and %d %s" % (more, IN_HANDOFF)] if more else [])
 
 
-def view(head):
-    """-> the lines under an end's outcome line: what waits on the
-    operator, then what he must know, each under its label, none when the
-    head holds neither."""
+def view(head, status=None):
+    """-> the blocks under an end's outcome line: what waits on the
+    operator, then what he must know, each its label and its lines, none
+    when the head holds neither. a cancelled run waits on nothing: what it
+    waited on is said unanswered, first under what he must know."""
     parts = sections(head)
     out = []
     waits = waiting_on(parts)
-    if waits:
-        out += [WAITS] + waits
-    notes = known(parts)
+    if status == taskstate.CANCELLED:
+        notes = known(parts, [UNANSWERED + e[0][2:] for e in waits])
+    else:
+        if waits:
+            out.append([WAITS] + [l for e in waits for l in e])
+        notes = known(parts)
     if notes:
-        out += [KNOW] + notes
+        out.append([KNOW] + notes)
     return out
 
 
 def ended(result):
     """-> `show` for an end: the outcome line, `view` of the head, the
-    handoff's path; for a policed run the data line, then the outcome line
-    and the view in one fence, then the path."""
+    handoff's path, each block apart by a blank line, so a markdown view
+    never reads a label as part of the item above it; for a policed run the
+    data line, then the outcome line and the view in one fence, then the
+    path."""
     line = (result.get("said") or "").split("\n")[0] or result.get(
         "line") or ""
-    body = [line] + view(result.get("head"))
+    blocks = [[line]] + view(result.get("head"), result.get("status"))
+    body = "\n\n".join("\n".join(b) for b in blocks)
     if result.get("data_marked"):
-        out = [data_line(result.get("run")), fenced("\n".join(body))]
+        out = [data_line(result.get("run")) + "\n" + fenced(body)]
     else:
-        out = body
+        out = [body]
     path = handoff_of(result)
     if path:
         out.append("handoff: " + path)
-    return "\n".join(out)
+    return "\n\n".join(out)
 
 
 def waiting(result):

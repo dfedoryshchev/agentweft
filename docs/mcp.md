@@ -490,8 +490,14 @@ sections, never worded by a model: the outcome line; under `waits on you:`
 what in the head's one decision waits on the operator (not the lead's own
 decisions, nor the operator's answers); under `to know:` the work left
 undone, the doubts, a defect found beside the change, a test left red, a
-spec line or a check the run did not wait on, five at most and the rest
-counted; then `handoff: <path>`. a policed run's data line comes first, the
+spec line or a check the run did not wait on, five at most, then one line
+after the last, `- and <n> more in the handoff`, counting the rest and what
+the head itself left out; then `handoff: <path>`. a cancelled run waits on
+nothing: it has no `waits on you:`, and what it waited on is the first line
+under `to know:`, `- unanswered when cancelled: <the question>`. each block
+stands apart by a blank line, so a markdown view never folds a label into
+the list item above it, and the session prints `show` once and never the
+data the result carries under its first line. a policed run's data line comes first, the
 outcome line and the rest in one fence built the same way. the head and the
 handoff stay in the run's folder, for agents; the session reads the handoff
 when the operator asks for details.
