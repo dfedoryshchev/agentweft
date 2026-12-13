@@ -106,14 +106,14 @@ ALL_PATHS = [
     ["", "", "", ""],
     ["", "", "", "2"],
     ["", "", "2", GW, "", "", "", "", ""],
-    ["", "", "3", "", "", "", "m-standard", "", ""],
+    ["", "", "3", "", "", "m-standard", "", "", ""],
     ["2", "1", ""],
     ["2", A_URL, GW, "", "2", "", "", "", ""],
-    ["2", A_URL, "http://127.0.0.1:4000", "", "", "", "m", "", ""],
+    ["2", A_URL, "http://127.0.0.1:4000", "", "", "m", "", "", ""],
     ["2", OPENAI, ""],
-    ["2", AZURE, "https://acme.openai.azure.com/openai/v1", "", "", "m", "",
+    ["2", AZURE, "https://acme.openai.azure.com/openai/v1", "", "m", "", "",
      ""],
-    ["2", OLLAMA, "", "", "", "m", "", ""],
+    ["2", OLLAMA, "", "", "m", "", "", ""],
     ["", "2", "", ""],
 ]
 
@@ -247,7 +247,7 @@ def test_an_installed_auth_plug_is_offered_where_a_key_fits(
 def test_no_auth_plug_is_offered_on_bedrock(place, monkeypatch, capsys,
                                             quiet):
     an_auth_plug(monkeypatch)
-    answering(monkeypatch, "", "", "3", "", "", "", "m", "", "")
+    answering(monkeypatch, "", "", "3", "", "", "m", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "how it signs in: cloud-chain, the one that fits" in \
         capsys.readouterr().out
@@ -287,7 +287,7 @@ def test_openai_brings_its_own_models_so_none_is_asked(place, monkeypatch,
 def test_azure_has_no_default_url_so_its_url_is_asked(place, monkeypatch,
                                                       quiet):
     url = "https://acme.openai.azure.com/openai/v1"
-    asked = answering(monkeypatch, "2", AZURE, "", url, "", "", "m", "", "")
+    asked = answering(monkeypatch, "2", AZURE, "", url, "", "m", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     urls = [a for a in asked if "URL" in a]
     assert len(urls) == 2 and "needed" in urls[0], asked
@@ -303,7 +303,7 @@ def test_azure_has_no_default_url_so_its_url_is_asked(place, monkeypatch,
 
 def test_ollama_is_a_local_server_its_url_offered_and_no_credential_first(
         place, monkeypatch, capsys, quiet):
-    asked = answering(monkeypatch, "2", OLLAMA, "", "", "", "m", "", "")
+    asked = answering(monkeypatch, "2", OLLAMA, "", "", "m", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "type Ollama's URL, or Enter for http://localhost:11434/v1: " \
         in asked
@@ -340,7 +340,7 @@ def test_codex_is_a_runner_signing_in_with_its_own_login_or_a_key(
 
 def test_codex_on_a_local_server_takes_no_credential_and_offers_its_url(
         place, monkeypatch, capsys, quiet):
-    asked = answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
+    asked = answering(monkeypatch, "", "2", "2", "", "m", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "how it signs in: none, the one that fits" in \
         capsys.readouterr().out
@@ -358,7 +358,7 @@ def test_codex_on_a_local_server_takes_no_credential_and_offers_its_url(
 def test_an_auth_plug_is_offered_only_where_the_rules_take_a_key(
         place, monkeypatch, capsys, quiet):
     an_auth_plug(monkeypatch)
-    answering(monkeypatch, "", "2", "2", "", "", "m", "", "")
+    answering(monkeypatch, "", "2", "2", "", "m", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     assert "how it signs in: none, the one that fits" in \
         capsys.readouterr().out
@@ -369,12 +369,12 @@ def test_an_auth_plug_is_offered_only_where_the_rules_take_a_key(
 
 def test_a_runner_on_bedrock_asks_a_model_per_tier_standard_needed(
         place, monkeypatch, quiet):
-    asked = answering(monkeypatch, "", "", "3", "eu-west-1", "dev", "", "",
-                      "m", "", "")
+    asked = answering(monkeypatch, "", "", "3", "eu-west-1", "dev", "", "m",
+                      "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     tiered = [a for a in asked if " model" in a]
     assert len(tiered) == 5
-    assert "needed" in tiered[1] and tiered[1] == tiered[2]
+    assert "needed" in tiered[0] and tiered[0] == tiered[1]
     block = written()["connectors"]["bedrock"]
     assert block["adapter"] == "claude-cli"
     assert block["endpoint"] == {"kind": "bedrock", "region": "eu-west-1"}
@@ -411,7 +411,7 @@ def test_a_url_needs_its_address_and_one_with_no_host_is_asked_again(
 def test_a_url_on_this_machine_needs_a_standard_model_and_no_credential(
         place, monkeypatch, quiet):
     asked = answering(monkeypatch, "2", A_URL, "http://127.0.0.1:8080", "",
-                      "", "", "", "my-model", "", "")
+                      "", "", "my-model", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     standard = [a for a in asked if "standard" in a]
     assert standard[0] == standard[1] and "needed" in standard[0]
@@ -475,7 +475,7 @@ def test_a_url_asks_the_format_it_speaks_among_the_installed_wires(
     monkeypatch.setitem(base.registry, "acme", Acme)
     monkeypatch.setattr(init, "plugged_adapters", lambda: [("acme", Acme)])
     asked = answering(monkeypatch, "2", A_URL, "http://127.0.0.1:9000", "3",
-                      "", "acme-small", "", "")
+                      "acme-small", "", "", "")
     assert agentweft(monkeypatch, "init") == 0
     out = capsys.readouterr().out
     wire = [o for q, o in blocks(out) if q == "the format it speaks"][0]
@@ -643,6 +643,49 @@ def test_a_provider_with_no_price_table_names_no_other_provider_s_page(
         out.split()), out
     for page in PRICE_PAGES:
         assert page not in out, out
+
+
+STANDARD_FIRST = [
+    "type the standard model (needed: a step that asks no tier runs on it): ",
+    "type the light model, or Enter for none: ",
+    "type the strong model, or Enter for none: ",
+    "type the frontier model, or Enter for none: "]
+VLLM = "6"
+
+
+@pytest.mark.parametrize("said, name", [
+    (["2", AZURE, "https://acme.openai.azure.com/openai/v1", ""], "azure"),
+    (["2", OLLAMA, "", ""], "ollama"),
+    (["2", VLLM, "", ""], "vllm"),
+    (["2", A_URL, "http://127.0.0.1:4000", "", ""], "local"),
+    (["", "", "3", "eu-west-1", "dev"], "bedrock"),
+])
+def test_with_no_default_map_the_standard_model_is_asked_first(
+        place, monkeypatch, quiet, said, name):
+    left = list(said)
+    asked = []
+
+    def fake_input(prompt=""):
+        asked.append(prompt)
+        if left:
+            return left.pop(0)
+        return "m" if "standard" in prompt else ""
+    monkeypatch.setattr(builtins, "input", fake_input)
+    assert agentweft(monkeypatch, "init") == 0
+    assert [a for a in asked if " model" in a] == STANDARD_FIRST, asked
+    block = written()["connectors"][name]
+    assert block["models"] == {"standard": {"model": "m"}}
+    assert connectors.check_file(written()) == []
+
+
+def test_the_tiers_asked_after_standard_are_written_in_tier_order(
+        place, monkeypatch, quiet):
+    answering(monkeypatch, "2", OLLAMA, "", "", "m", "l", "", "f")
+    assert agentweft(monkeypatch, "init") == 0
+    models = written()["connectors"]["ollama"]["models"]
+    assert list(models) == ["light", "standard", "frontier"]
+    assert models == {"light": {"model": "l"}, "standard": {"model": "m"},
+                      "frontier": {"model": "f"}}
 
 
 def test_the_adapters_declare_the_kinds_init_reads():

@@ -558,17 +558,17 @@ def default_map(cls):
 
 
 def models_of(shipped):
-    """-> {tier: {model}} the operator maps: each tier asked, its default
-    the one `shipped` maps; a tier with no default and no answer stays
-    unmapped, but standard, which a step that asks no tier runs on."""
-    out = {}
-    for tier in TIERS:
-        said = text("the " + tier + " model", (shipped.get(tier) or {}).get(
-            "model", ""), needed="a step that asks no tier runs on it"
-            if tier == NEEDED else "")
-        if said:
-            out[tier] = {"model": said}
-    return out
+    """-> {tier: {model}} the operator maps, in tier order: each tier asked,
+    its default the one `shipped` maps; a tier with no default and no answer
+    stays unmapped, but standard, which a step that asks no tier runs on, so
+    with no default of its own it is asked first."""
+    said = {}
+    first = [] if (shipped.get(NEEDED) or {}).get("model") else [NEEDED]
+    for tier in first + [t for t in TIERS if t not in first]:
+        said[tier] = text("the " + tier + " model", (shipped.get(tier) or {})
+                          .get("model", ""), needed="a step that asks no tier"
+                          " runs on it" if tier == NEEDED else "")
+    return dict((t, {"model": said[t]}) for t in TIERS if said[t])
 
 
 def own_file(path):

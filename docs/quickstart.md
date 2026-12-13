@@ -62,8 +62,8 @@ question with one answer that fits is said, not asked.
 last, a model per tier, only where the provider has no default map: Bedrock
 always, a gateway (Enter takes the wire's own ids on a URL or a runner's
 gateway), OpenRouter, Azure OpenAI and a local server (`standard`, which a
-step that asks no tier runs on, needs a name; a tier left blank stays
-unmapped). Anthropic and OpenAI bring their own map, written without a
+step that asks no tier runs on, needs a name, so with no default it is asked
+first, then light, strong and frontier; a tier left blank stays unmapped). Anthropic and OpenAI bring their own map, written without a
 question. a runner on Anthropic writes the built-in
 `claude-sub` (login) or `claude-api` (key); anything else writes a connector
 of its own, and what init writes always passes the connectors schema. the
