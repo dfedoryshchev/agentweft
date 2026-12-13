@@ -1208,10 +1208,21 @@ of the three traps above (`journal.md`).
 
 the same hook reads a call that writes nothing for a shell reader on a file of
 the place: `cat`, `tac`, `nl`, `head`, `tail`, `less`, `more`, `sed`, `awk`,
-`grep`, `egrep`, `fgrep`, `rg`, and PowerShell's `Get-Content` and
+`grep`, `egrep`, `fgrep`, `rg`, `findstr`, and PowerShell's `Get-Content` and
 `Select-String`, in each command, a substitution, or a shell handed one by
 `-c` or a heredoc, and a `cd` before it moves the folder its paths are read
-from. each such command is matched whole against its shape: its options and
+from. on the PowerShell tool its own names count too (`cat`, `type`, `gc`,
+`more`, `sls`), a backslash is a separator, and `Set-Location` / `sl` move
+the folder. a reader a launcher runs (`timeout`, `nice`, `stdbuf`, ...) is
+read as if run alone; the code `pwsh -Command`, `powershell -c` and
+`cmd /c` run is read as PowerShell; an interpreter's inline code
+(`python -c`, `node -e`, `ruby -e`, `perl -e`) that opens a file it spells
+out reads that file; a `<` into any command reads its file; `rg` with no
+file, unless a pipe feeds it, and `grep -r` with none read the folder they
+run in. a reader handed files it does not show (`xargs`, `find -exec`,
+`parallel`) or inline code that opens a file it does not spell out is
+`unparsed`. counting and sorting commands (`wc`, `sort`, `cut`, `diff`,
+`od`) are not read. each such command is matched whole against its shape: its options and
 their values, its script or pattern (the first operand, unless `-e` or `-f`
 names it), its files and a `<` into it. a reader whose file the check
 cannot name (a variable, a substitution, a relative path after a `cd` it

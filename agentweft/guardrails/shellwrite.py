@@ -444,27 +444,36 @@ def tokens(text, inner):
     return out
 
 
-def segments(command):
+def segments(command, piped=None):
     """-> ([[word]] one list per simple command, those inside a `$(...)` or
     backquotes too, [heredoc bodies]). raises ValueError on a quote or a
-    substitution left open, which the shell could not run either."""
+    substitution left open, which the shell could not run either. a list
+    handed as `piped` gets, per simple command, whether a pipe feeds it."""
     body, bodies = heredocs(command.replace("\r\n", "\n"))
     inner = []
-    out, now = [], []
+    out, now, fed, last = [], [], [], None
     for token in tokens(body, inner):
         if token in SEPARATORS or (set(token) <= set(";&|()")
                                    and ">" not in token):
             if now:
                 out.append(now)
+                fed.append(last in ("|", "|&"))
             now = []
+            last = token
         else:
+            if not now and last not in ("|", "|&"):
+                last = None
             now.append(token)
     if now:
         out.append(now)
+        fed.append(last in ("|", "|&"))
     for text in inner:
         more, found = segments(text)
         out = out + more
+        fed = fed + [False] * len(more)
         bodies = bodies + found
+    if piped is not None:
+        piped.extend(fed)
     return out, bodies
 
 
@@ -699,7 +708,8 @@ READ_SHAPES = {
                        "-exclude"), ("-pattern",), True),
 }
 # the readers a folder is an operand of, read file by file
-SEARCHERS = {"grep", "egrep", "fgrep", "rg", "select-string"}
+SEARCHERS = {"grep", "egrep", "fgrep", "rg", "select-string", "sls",
+             "findstr"}
 # powershell's options name the file outright, in any case
 PS_PATHS = ("-path", "-literalpath")
 DYNAMIC = re.compile(r"[$`]")
@@ -735,13 +745,65 @@ def operand(word, cwd, ps=False):
     return [whole]
 
 
-def reader_operands(name, args, cwd):
+def findstr_operands(args, cwd):
+    """-> [the paths `findstr` reads] of its arguments: `/x` options, the
+    first operand its pattern unless `/c:` or `/g:` names it, the rest
+    files; `/s` with no file reads the folder."""
+    given, rest, deep = False, [], False
+    for w in args:
+        said = bare(w)
+        if re.match(r"^/[A-Za-z](:.*)?$", said) or re.match(
+                r"^/[A-Za-z]{2,4}$", said):
+            low = said.lower()
+            given = given or low.startswith(("/c:", "/g:"))
+            deep = deep or "s" in low[1:].split(":")[0]
+            continue
+        rest.append(w)
+    if not given and rest:
+        rest = rest[1:]
+    files = []
+    for w in rest:
+        files.extend(operand(w, cwd, True))
+    if not files and deep:
+        files = folder_of(cwd)
+    return files
+
+
+def folder_of(cwd):
+    """-> [the folder a reader with no file reads]; raises Unparsed when it
+    is not known."""
+    if cwd is None:
+        raise Unparsed(".")
+    return [posixpath.normpath(as_written(".", cwd))]
+
+
+def recursive(args):
+    """whether grep's arguments `args` ask it to read folders (`-r`, `-R`)."""
+    for w in args:
+        flag = unquoted(w)
+        if flag in ("--recursive", "--dereference-recursive"):
+            return True
+        if flag.startswith("-") and not flag.startswith("--"):
+            for c in flag[1:]:
+                if c in "rR":
+                    return True
+                if "-" + c in GREP_VALUED:
+                    break
+    return False
+
+
+def reader_operands(name, args, cwd, ps=False, piped=False):
     """-> [the paths a reader named `name` reads] of its arguments `args`,
     matched whole: each word an option, an option's value, the script or
     pattern, or a file. a `<` hands its file to the reader; an output
-    redirect and its target are the shell-write check's."""
+    redirect and its target are the shell-write check's. powershell (`ps`)
+    takes a backslash as a separator. a searcher handed no file reads the
+    folder it runs in when it reads folders (`rg` unless a pipe feeds it,
+    `grep -r`)."""
+    if name == "findstr":
+        return findstr_operands(args, cwd)
     valued, scripted, leading = READ_SHAPES[name]
-    ps = name in ("get-content", "gc", "select-string")
+    ps = ps or name in ("get-content", "gc", "select-string")
     files, given, rest = [], False, []
     k, ended = 0, False
     while k < len(args):
@@ -792,53 +854,192 @@ def reader_operands(name, args, cwd):
         rest = rest[1:]
     for w in rest:
         files.extend(operand(w, cwd, ps))
+    if not files and not ended and (
+            name == "rg" and not piped
+            or name in ("grep", "egrep", "fgrep") and recursive(args)):
+        files = folder_of(cwd)
     return files
 
 
-def shell_reads(command, cwd):
+# powershell's own names for a reader and a folder change, and cmd's
+PS_READERS = {"cat": "get-content", "type": "get-content",
+              "gc": "get-content", "get-content": "get-content",
+              "more": "get-content", "sls": "select-string",
+              "select-string": "select-string", "findstr": "findstr"}
+PS_CD = ("cd", "chdir", "sl", "set-location", "pushd", "push-location")
+POWERSHELLS = ("pwsh", "powershell")
+PS_COMMAND = ("-command", "-c", "-com")
+# code run inline: the option that hands it, and a call in it that reads a
+# file, whose path is read when it is spelt out
+INTERPRETERS = {"python": ("-c",), "python3": ("-c",), "py": ("-c",),
+                "node": ("-e", "-p", "--eval", "--print"),
+                "ruby": ("-e",), "perl": ("-e", "-E")}
+READ_CALL = re.compile(r"\bopen\s*\(|\bread_(text|bytes)\s*\(|\breadFileSync"
+                       r"\s*\(|\bcreateReadStream\s*\(|\bFile\.(read|open|"
+                       r"readlines|foreach)\b|\bIO\.read\b|\breadlines\s*\(")
+READ_LITERAL = re.compile(r"""(?:\bopen|\bPath|\breadFileSync|"""
+                          r"""\bcreateReadStream|\bFile\.(?:read|open|"""
+                          r"""readlines|foreach)|\bIO\.read)\s*\(\s*"""
+                          r"""[rbuRBU]{0,2}(['"])([^'"]+)\1""")
+
+
+def launched_reader(name, args):
+    """-> (the words a launcher runs, whether it may hand them operands it
+    does not show) for a launcher (`timeout`, `nice`, `xargs`, `find
+    -exec`, ...) that runs a reader, a shell or an interpreter, (None,
+    False) otherwise."""
+    if name not in LAUNCHERS:
+        return None, False
+    known = set(READ_SHAPES) | set(SHELLS) | set(INTERPRETERS) \
+        | set(POWERSHELLS) | {"findstr", "cmd"}
+    for k, word in enumerate(args):
+        base = os.path.basename(bare(word).replace("\\", "/")).lower()
+        if base.endswith(".exe"):
+            base = base[:-4]
+        if base in known:
+            rest = list(args[k + 1:])
+            fed = name in FEEDERS
+            if name == "find":
+                cut_at = [i for i, w in enumerate(rest)
+                          if unquoted(w) in (";", "+", "\\;")]
+                rest = rest[:cut_at[0]] if cut_at else rest
+                fed = fed or any(unquoted(w) == "{}" for w in rest)
+                rest = [w for w in rest if unquoted(w) != "{}"]
+            return [word] + rest, fed
+    return None, False
+
+
+def inline_reads(code, cwd):
+    """-> [the paths a reading call in inline code `code` spells out];
+    raises Unparsed when it reads a file it does not spell out."""
+    if not READ_CALL.search(code):
+        return []
+    named = [m.group(2) for m in READ_LITERAL.finditer(code)]
+    if not named:
+        raise Unparsed(code[:40])
+    out = []
+    for path in named:
+        out.extend(operand("'" + path.replace("'", "") + "'", cwd))
+    return out
+
+
+def shell_reads(command, cwd, ps=False):
     """-> ([(the reader's words, [the paths it reads])], whether a reader
     names a file the check cannot) for every simple command of `command`
-    whose program is a reader (READ_SHAPES), those a shell runs by `-c` or a
-    heredoc too. a `cd` to a folder it can name moves the folder later
-    commands are read from. raises ValueError when the command cannot be
-    read."""
-    found, bodies = segments(command)
+    whose program is a reader (READ_SHAPES; under powershell, `ps`, its own
+    names too: PS_READERS), one a launcher runs, the code a shell, a
+    powershell or cmd runs, an interpreter's inline code, and a `<` into any
+    command. a `cd` to a folder it can name moves the folder later commands
+    are read from. raises ValueError when the command cannot be read."""
+    piped = []
+    found, bodies = segments(command, piped)
     out, unparsed = [], False
-    for words in found:
-        k = 0
-        while k < len(words) - 1 and words[k] in KEYWORDS:
-            k = k + 1
-        words = words[k:]
-        name, args = program([w for w in words])
-        if name in ("cd", "pushd"):
-            plain = [a for a in args if not unquoted(a).startswith("-")]
-            try:
-                named = operand(plain[0], cwd) if len(plain) == 1 else []
-            except Unparsed:
-                named = []
-            cwd = named[0] if len(named) == 1 else None
-            continue
-        if name in SHELLS:
-            plain = [unquoted(a) for a in args]
-            code = [unquoted(args[k + 1]) for k, a in enumerate(plain)
-                    if SHELL_C.match(a) and k + 1 < len(args)]
-            if not code and "<<" in words:
-                code = list(bodies)
-            for text in code:
-                more, lost = shell_reads(text, cwd)
-                out.extend(more)
-                unparsed = unparsed or lost
-            continue
-        if name not in READ_SHAPES:
-            continue
-        try:
-            paths = reader_operands(name, args, cwd)
-        except Unparsed:
-            unparsed = True
-            continue
-        if paths:
-            out.append((words, paths))
+    for words, fed in zip(found, piped):
+        more, lost, cwd = command_reads(words, cwd, ps, bodies, fed)
+        out.extend(more)
+        unparsed = unparsed or lost
     return out, unparsed
+
+
+def command_reads(words, cwd, ps, bodies, piped=False):
+    """-> ([(words, paths)], whether a file could not be named, the folder
+    later commands run in) for one simple command `words`."""
+    k = 0
+    while k < len(words) - 1 and words[k] in KEYWORDS:
+        k = k + 1
+    words = words[k:]
+    out, lost = [], False
+    name, args = program([w for w in words])
+    if ps and name in PS_CD or not ps and name in ("cd", "pushd"):
+        plain, j = [], 0
+        while j < len(args):
+            said = bare(args[j]) if ps else unquoted(args[j])
+            if ps and said.lower() in PS_PATHS:
+                plain.extend(args[j + 1:j + 2])
+                j = j + 2
+                continue
+            if not said.startswith("-"):
+                plain.append(args[j])
+            j = j + 1
+        try:
+            named = operand(plain[0], cwd, ps) if len(plain) == 1 else []
+        except Unparsed:
+            named = []
+        return out, lost, (named[0] if len(named) == 1 else None)
+    reader = PS_READERS.get(name, name) if ps else name
+    if reader not in READ_SHAPES and reader != "findstr":
+        for i, w in enumerate(words[:-1]):
+            if w != "<":
+                continue
+            try:
+                paths = operand(words[i + 1], cwd, ps)
+            except Unparsed:
+                lost = True
+                continue
+            if paths:
+                out.append((words, paths))
+    run, fed = launched_reader(name, args)
+    if run is not None:
+        more, gone, _ = command_reads(run, cwd, ps, bodies, piped)
+        return out + more, lost or gone or (fed and _reads_any(run, ps)), \
+            cwd
+    if name in SHELLS:
+        plain = [unquoted(a) for a in args]
+        code = [unquoted(args[j + 1]) for j, a in enumerate(plain)
+                if SHELL_C.match(a) and j + 1 < len(args)]
+        if not code and "<<" in words:
+            code = list(bodies)
+        for text in code:
+            more, gone = shell_reads(text, cwd)
+            out.extend(more)
+            lost = lost or gone
+        return out, lost, cwd
+    if name in POWERSHELLS:
+        code = [bare(args[j + 1]) for j, a in enumerate(args)
+                if bare(a).lower() in PS_COMMAND and j + 1 < len(args)]
+        for text in code:
+            more, gone = shell_reads(text, cwd, ps=True)
+            out.extend(more)
+            lost = lost or gone
+        return out, lost, cwd
+    if name == "cmd":
+        at = [j for j, a in enumerate(args) if bare(a).lower() in ("/c", "/k")]
+        if at:
+            text = " ".join(bare(a) for a in args[at[0] + 1:])
+            more, gone = shell_reads(text, cwd, ps=True)
+            out.extend(more)
+            lost = lost or gone
+        return out, lost, cwd
+    if name in INTERPRETERS:
+        flags = INTERPRETERS[name]
+        for j, a in enumerate(args[:-1]):
+            if unquoted(a) in flags:
+                try:
+                    paths = inline_reads(unquoted(args[j + 1]), cwd)
+                except Unparsed:
+                    lost = True
+                    continue
+                if paths:
+                    out.append((words, paths))
+        return out, lost, cwd
+    if reader not in READ_SHAPES and reader != "findstr":
+        return out, lost, cwd
+    try:
+        paths = reader_operands(reader, args, cwd, ps, piped)
+    except Unparsed:
+        return out, True, cwd
+    if paths:
+        out.append((words, paths))
+    return out, lost, cwd
+
+
+def _reads_any(words, ps):
+    """whether `words`, run by a launcher that may add operands, run a
+    reader."""
+    name = program(words)[0]
+    if ps:
+        name = PS_READERS.get(name, name)
+    return name in READ_SHAPES or name == "findstr"
 
 
 def ignored_of(top, rels):
@@ -859,24 +1060,25 @@ def ignored_of(top, rels):
                for p in done.stdout.split(b"\0") if p)
 
 
-def read_in_place(command, cwd, places, scratch):
-    """-> (the words of the first reader in `command` (`shell_reads`) on a
-    file of the place, or on a folder of it for a searcher, [the paths below
-    the place every reader reads, in order], whether a reader names a file
-    the check cannot); (None, [], that) for none. a file git ignores, one in
-    `.git` or in the run's tmp (`scratch`) is no file of the place; a place
-    git cannot read keeps every file."""
-    found, lost = shell_reads(command, cwd)
+def read_in_place(command, cwd, places, scratch, ps=False):
+    """-> (the words of the first reader in `command` (`shell_reads`, `ps`
+    for powershell) on a file of the place, or on a folder of it for a
+    searcher, [the paths below the place every reader reads, in order],
+    whether a reader names a file the check cannot); (None, [], that) for
+    none. a file git ignores, one in `.git` or in the run's tmp (`scratch`)
+    is no file of the place; a place git cannot read keeps every file."""
+    found, lost = shell_reads(command, cwd, ps)
     hits = []
     for words, paths in found:
-        name = program(words)[0]
+        searches = any(os.path.basename(bare(w).replace("\\", "/")).lower()
+                       .replace(".exe", "") in SEARCHERS for w in words)
         for path in paths:
             root, rel = within(path, places)
             if root is None or rel.split("/")[0].lower() == ".git":
                 continue
             if scratch and not outside(path, scratch, cwd):
                 continue
-            if not (os.path.isfile(path) or name in SEARCHERS
+            if not (os.path.isfile(path) or searches
                     and os.path.isdir(path)):
                 continue
             hits.append((words, root, rel or "."))
@@ -1485,8 +1687,9 @@ def read_decided(data, command, places, scratch, denials, deny):
     reads = os.path.join(os.path.dirname(os.path.abspath(denials)),
                          READS_FILE) if denials else None
     try:
-        words, rels, lost = read_in_place(command, cwd, places or [cwd],
-                                          scratch)
+        words, rels, lost = read_in_place(
+            command, cwd, places or [cwd], scratch,
+            data.get("tool_name") == "PowerShell")
     except Exception as e:
         try:
             note(reads, data, "", {"unread": type(e).__name__,

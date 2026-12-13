@@ -158,6 +158,11 @@ def test_powershells_get_content_on_a_file_of_the_place_is_refused(tmp_path):
     "cat -",
     "type pkg\\repo.py",
     "python pkg/repo.py",
+    "git log --oneline | rg fix",
+    "python -c \"print(1)\"",
+    "timeout 5 ls pkg",
+    "node -e \"console.log(1)\"",
+    "cmd /c echo hi",
 ])
 def test_reads_of_logs_output_and_files_outside_the_place_pass(command,
                                                                tmp_path):
@@ -166,6 +171,74 @@ def test_reads_of_logs_output_and_files_outside_the_place_pass(command,
                             bash(command, place))
     assert got == (0, ""), command
     assert reads_of(denials) == [], command
+
+
+@pytest.mark.parametrize("command,rel", [
+    ("timeout 5 cat pkg/repo.py", "pkg/repo.py"),
+    ("nice -n 5 head -n 3 pkg/repo.py", "pkg/repo.py"),
+    ("stdbuf -oL grep def pkg/items.py", "pkg/items.py"),
+    ("python -c \"print(open('pkg/repo.py').read())\"", "pkg/repo.py"),
+    ("python3 -c \"from pathlib import Path; "
+     "print(Path('pkg/items.py').read_text())\"", "pkg/items.py"),
+    ("node -e \"console.log(require('fs').readFileSync('a.py','utf8'))\"",
+     "a.py"),
+    ("pwsh -Command \"Get-Content pkg\\repo.py\"", "pkg/repo.py"),
+    ("powershell -c 'gc a.py'", "a.py"),
+    ("cmd /c type pkg\\repo.py", "pkg/repo.py"),
+    ("findstr def pkg\\repo.py", "pkg/repo.py"),
+    ("findstr /s /i def pkg", "pkg"),
+    ("wc -l < pkg/repo.py", "pkg/repo.py"),
+    ("while read l; do echo $l; done < pkg/items.py", "pkg/items.py"),
+    ("grep -rn def", "."),
+    ("rg def", "."),
+    ("cd pkg && rg def", "pkg"),
+])
+def test_launchers_interpreters_and_other_shells_reading_the_place_are_read(
+        command, rel, tmp_path):
+    place, denials = a_place(tmp_path)
+    code, said = shellwrite.decide([str(denials), shellwrite.DENY_READS],
+                                   bash(command, place))
+    assert code == 2, command
+    assert "Read tool" in said, command
+    assert reads_of(denials)[-1]["path"] == rel, command
+
+
+@pytest.mark.parametrize("command,rel", [
+    ("cat .\\pkg\\repo.py", "pkg/repo.py"),
+    ("type pkg\\items.py", "pkg/items.py"),
+    ("more a.py", "a.py"),
+    ("sls def pkg\\repo.py", "pkg/repo.py"),
+    ("Select-String -Pattern def -Path .\\a.py", "a.py"),
+    ("Set-Location pkg; Get-Content repo.py", "pkg/repo.py"),
+    ("sl -Path pkg; cat .\\items.py", "pkg/items.py"),
+    ("cd pkg; type 'caf\xe9.py'", "pkg/caf\xe9.py"),
+    ("cmd /c type pkg\\repo.py", "pkg/repo.py"),
+])
+def test_powershell_s_own_names_and_its_separator_are_read(command, rel,
+                                                           tmp_path):
+    place, denials = a_place(tmp_path)
+    code, said = shellwrite.decide([str(denials), shellwrite.DENY_READS],
+                                   bash(command, place, tool="PowerShell"))
+    assert code == 2, command
+    assert reads_of(denials)[-1]["path"] == rel, command
+
+
+@pytest.mark.parametrize("command", [
+    "echo pkg/repo.py | xargs cat",
+    "find pkg -name '*.py' -exec cat {} \\;",
+    "ls pkg | parallel head -n 3",
+    "python -c \"import sys; print(open(sys.argv[1]).read())\" pkg/repo.py",
+    "node -e \"require('fs').readFileSync(process.argv[1])\"",
+    "Set-Location $env:P; cat a.py",
+])
+def test_a_reader_handed_files_it_does_not_show_is_never_a_pass(command,
+                                                                tmp_path):
+    place, denials = a_place(tmp_path)
+    tool = "PowerShell" if command.startswith("Set-Location") else "Bash"
+    code, said = shellwrite.decide([str(denials), shellwrite.DENY_READS],
+                                   bash(command, place, tool=tool))
+    assert code == 2, command
+    assert any(l.get("unparsed") for l in reads_of(denials)), command
 
 
 @pytest.mark.parametrize("command", [

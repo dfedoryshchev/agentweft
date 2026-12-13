@@ -139,7 +139,8 @@ def opened(data, place):
         return [], True
     try:
         found, lost = shell_rules().shell_reads(
-            command, data.get("cwd") or os.getcwd())
+            command, data.get("cwd") or os.getcwd(),
+            data.get("tool_name") == "PowerShell")
     except ValueError:
         return [], True
     rels = [below(p, place) for _, paths in found for p in paths]
