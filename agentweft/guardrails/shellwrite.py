@@ -200,6 +200,10 @@ READ_SAID = ("refused: `{0}` reads `{1}`, a file of the place, from the shell."
              " change a file with Edit and create one with Write. a command's"
              " own output, a file git ignores (a log) and the run's tmp stay"
              " open to the shell.")
+UNPARSED_SAID = ("refused: `{0}` runs a reader on a file this check cannot"
+                 " name (a variable, a substitution, a folder it cannot"
+                 " follow), so it is not let through. open a file with the"
+                 " Read tool and search the place with Grep.")
 
 
 def heredocs(command):
@@ -699,6 +703,8 @@ SEARCHERS = {"grep", "egrep", "fgrep", "rg", "select-string"}
 # powershell's options name the file outright, in any case
 PS_PATHS = ("-path", "-literalpath")
 DYNAMIC = re.compile(r"[$`]")
+# words that open a compound command ahead of the command it runs
+KEYWORDS = {"do", "then", "else", "elif", "if", "while", "until", "!"}
 GLOB = re.compile(r"[*?[]")
 
 
@@ -799,6 +805,10 @@ def shell_reads(command, cwd):
     found, bodies = segments(command)
     out, unparsed = [], False
     for words in found:
+        k = 0
+        while k < len(words) - 1 and words[k] in KEYWORDS:
+            k = k + 1
+        words = words[k:]
         name, args = program([w for w in words])
         if name in ("cd", "pushd"):
             plain = [a for a in args if not unquoted(a).startswith("-")]
@@ -852,10 +862,11 @@ def ignored_of(top, rels):
 def read_in_place(command, cwd, places, scratch):
     """-> (the words of the first reader in `command` (`shell_reads`) on a
     file of the place, or on a folder of it for a searcher, [the paths below
-    the place every reader reads, in order]); (None, []) for none. a file
-    git ignores, one in `.git` or in the run's tmp (`scratch`) is no file
-    of the place; a place git cannot read keeps every file."""
-    found, _ = shell_reads(command, cwd)
+    the place every reader reads, in order], whether a reader names a file
+    the check cannot); (None, [], that) for none. a file git ignores, one in
+    `.git` or in the run's tmp (`scratch`) is no file of the place; a place
+    git cannot read keeps every file."""
+    found, lost = shell_reads(command, cwd)
     hits = []
     for words, paths in found:
         name = program(words)[0]
@@ -879,8 +890,8 @@ def read_in_place(command, cwd, places, scratch):
     kept = [(words, rel) for words, root, rel in hits
             if (root, rel) not in skip]
     if not kept:
-        return None, []
-    return kept[0][0], list(dict.fromkeys(rel for _, rel in kept))
+        return None, [], lost
+    return kept[0][0], list(dict.fromkeys(rel for _, rel in kept)), lost
 
 
 UNDO = ("refused: `{0}` throws away or hides work in the place's tree (git"
@@ -1474,7 +1485,8 @@ def read_decided(data, command, places, scratch, denials, deny):
     reads = os.path.join(os.path.dirname(os.path.abspath(denials)),
                          READS_FILE) if denials else None
     try:
-        words, rels = read_in_place(command, cwd, places or [cwd], scratch)
+        words, rels, lost = read_in_place(command, cwd, places or [cwd],
+                                          scratch)
     except Exception as e:
         try:
             note(reads, data, "", {"unread": type(e).__name__,
@@ -1482,12 +1494,21 @@ def read_decided(data, command, places, scratch, denials, deny):
         except Exception:
             pass
         return (2, UNREAD.format(type(e).__name__)) if deny else (0, "")
-    if not rels:
+    if not rels and not lost:
         return 0, ""
+    if not rels:
+        try:
+            note(reads, data, "", {"unparsed": True, "observed": not deny})
+        except OSError:
+            pass
+        return (2, UNPARSED_SAID.format(snippet(command))) if deny \
+            else (0, "")
     hit = " ".join(words)
+    more = {"path": rels[0], "paths": rels, "observed": not deny}
+    if lost:
+        more["unparsed"] = True
     try:
-        note(reads, data, hit, {"path": rels[0], "paths": rels,
-                                "observed": not deny})
+        note(reads, data, hit, more)
     except OSError:
         pass
     if not deny:

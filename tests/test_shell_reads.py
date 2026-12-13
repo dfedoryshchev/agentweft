@@ -154,7 +154,6 @@ def test_powershells_get_content_on_a_file_of_the_place_is_refused(tmp_path):
     "echo hi | head -3",
     "git log --oneline | grep fix",
     "grep -c def",
-    "cat $FILE",
     "cat .git/HEAD",
     "cat -",
     "type pkg\\repo.py",
@@ -167,6 +166,31 @@ def test_reads_of_logs_output_and_files_outside_the_place_pass(command,
                             bash(command, place))
     assert got == (0, ""), command
     assert reads_of(denials) == [], command
+
+
+@pytest.mark.parametrize("command", [
+    "cat $FILE",
+    "cat \"$F\"",
+    "head -n 5 ${name}.py",
+    "cat $(ls pkg/*.py)",
+    "cd \"$D\" && cat repo.py",
+    "for f in pkg/*.py; do cat \"$f\"; done",
+])
+def test_a_reader_on_a_file_the_check_cannot_name_is_never_a_pass(command,
+                                                                  tmp_path):
+    place, denials = a_place(tmp_path)
+    code, said = shellwrite.decide([str(denials), shellwrite.DENY_READS],
+                                   bash(command, place))
+    assert code == 2, command
+    assert "Read tool" in said, command
+    lines = reads_of(denials)
+    assert lines and lines[-1]["observed"] is False, command
+    assert any(l.get("unparsed") for l in lines), command
+    assert shellwrite.decide([str(denials)],
+                             bash(command, place, session="s-2")) == (0, "")
+    observed = [l for l in reads_of(denials) if l["session"] == "s-2"]
+    assert observed and observed[-1]["observed"] is True, command
+    assert any(l.get("unparsed") for l in observed), command
 
 
 def test_a_file_outside_the_place_and_the_runs_tmp_pass(tmp_path):

@@ -1213,8 +1213,10 @@ the place: `cat`, `tac`, `nl`, `head`, `tail`, `less`, `more`, `sed`, `awk`,
 `-c` or a heredoc, and a `cd` before it moves the folder its paths are read
 from. each such command is matched whole against its shape: its options and
 their values, its script or pattern (the first operand, unless `-e` or `-f`
-names it), its files and a `<` into it; a file named by a variable or a
-substitution is not read. a file of the place is one inside the place (the
+names it), its files and a `<` into it. a reader whose file the check
+cannot name (a variable, a substitution, a relative path after a `cd` it
+cannot follow) is never a pass: it is a line with `unparsed: true`, let run
+when observing and refused with `--deny-reads`. a file of the place is one inside the place (the
 folder the call runs in when the hook is handed no `--place`), outside its
 `.git` and the run's own `runs/<run-id>/tmp/`, that git does not ignore; a
 folder counts for `grep`, `rg` and `Select-String`. a log git ignores, a
