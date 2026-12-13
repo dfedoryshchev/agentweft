@@ -27,6 +27,14 @@ line names the ids the cap cut (`cut`), so `causes` can count the facts no
 call handed: through a Write only, cut by the cap, or behind a shell call
 the hook could not read (`unparsed`).
 
+the runner heals the store once, when the run starts, so a fact the index
+calls live may be about lines a step of this run has since changed. before
+it hands a live fact, the hook hashes its anchored lines again in the place;
+lines no longer there, where they were or moved whole, hand the fact as
+stale, after the live ones, with a line saying they changed in this run and
+that the file as it is now is the truth (`changed` on its log line). a store
+it cannot read hands every live fact so marked, as not checked.
+
 a call the hook cannot read, or an error of its own, hands nothing and stops
 nothing: the hook adds what a step reads, it checks nothing.
 
@@ -53,6 +61,12 @@ HANDED = "--handed"
 CAP = 1500
 HEAD = ("facts kept by the runner across runs for {path}, the file you just"
         " opened, that your brief did not hand you:")
+CHANGED_SAID = ("  changed in this run: the lines this fact is anchored on"
+                " ({0}) are not as they were when the run began. the file as"
+                " it is now is the truth; the fact is what it said before.")
+UNCHECKED_SAID = ("  not checked in this run: the runner could not read the"
+                  " facts store to hash this fact's lines again. the file as"
+                  " it is now is the truth.")
 
 
 def arguments(argv):
@@ -177,6 +191,51 @@ def holding(index, rel, skip, rules):
     return [entry for _, entry in found]
 
 
+def unchanged(place, at, rules):
+    """whether the lines of the Anchor `at` are in the place's file as they
+    were hashed: where they were, or moved whole to one other place."""
+    if rules.escapes(place, at.path):
+        return False
+    path = Path(place) / at.path
+    if not path.is_file():
+        return False
+    found = rules.text_lines(path)
+    n = at.last - at.first + 1
+    if at.last <= len(found) and rules.digest(
+            found[at.first - 1:at.last]) == at.sha:
+        return True
+    return sum(1 for i in range(len(found) - n + 1)
+               if rules.digest(found[i:i + n]) == at.sha) == 1
+
+
+def refreshed(place, found, rules):
+    """-> (`found` with each live entry whose anchored lines are no longer
+    as heal left them at the run's start handed stale, saying so, after the
+    live ones; [the ids so marked]). a store that cannot be read marks every
+    live entry unchecked."""
+    if not any(e.get("live") for e in found):
+        return found, []
+    try:
+        anchors = dict((f.id, rules.anchor_of(f))
+                       for f in rules.read(place))
+        said = None
+    except (OSError, ValueError):
+        anchors, said = {}, UNCHECKED_SAID
+    out, marked = [], []
+    for entry in found:
+        at = anchors.get(entry.get("id"))
+        if entry.get("live") and (said or at is not None and at.sha
+                                  and not unchanged(place, at, rules)):
+            entry = dict(entry, live=False, text=(entry.get("text") or "")
+                         + "\n" + (said or CHANGED_SAID.format(
+                             at.path + ":" + str(at.first) + "-"
+                             + str(at.last))))
+            marked.append(entry["id"])
+        out.append(entry)
+    out.sort(key=lambda e: not e.get("live"))
+    return out, marked
+
+
 def capped(found):
     """-> (the entries of `found`, in order, under CAP characters, the ones
     the cap cut)."""
@@ -228,9 +287,16 @@ def decide(argv, raw):
         return ""
     said = []
     for rel in rels:
-        entries, cut = capped(holding(index, rel, skip, rules))
-        note(log, session, rel, tool, [e["id"] for e in entries],
-             {"cut": [e["id"] for e in cut]} if cut else None)
+        found, marked = refreshed(place, holding(index, rel, skip, rules),
+                                  rules)
+        entries, cut = capped(found)
+        more = {}
+        if cut:
+            more["cut"] = [e["id"] for e in cut]
+        changed = [e["id"] for e in entries if e["id"] in marked]
+        if changed:
+            more["changed"] = changed
+        note(log, session, rel, tool, [e["id"] for e in entries], more)
         skip.update(e["id"] for e in entries)
         if entries:
             said.extend([HEAD.format(path=rel)] + [e["text"]

@@ -1304,8 +1304,13 @@ index whose `shell` key is false hands nothing on a shell call. a Write hands
 nothing: its line has `write: true` and the ids its file holds (`held`), and
 a line whose facts the 1500 characters cut names them (`cut`), so the facts
 no call handed can be counted by cause (`factsread.causes`: through a Write
-only, cut by the cap, behind an unread shell call). a call the hook cannot
-read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
+only, cut by the cap, behind an unread shell call). the store is healed once,
+when the run starts, so before it hands a live fact the hook hashes its
+anchored lines again in the place: lines no longer there, where they were or
+moved whole, hand the fact as stale, after the live ones, with a line that
+they changed in this run and that the file as it is now is the truth
+(`changed` on the log line); a store it cannot read hands every live fact
+as not checked. a call the hook cannot read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
 (`claude --help`), so a step that only looks gets the hook as well; a call
 that keeps a cache warm, and the retro, get none.
 
