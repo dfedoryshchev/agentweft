@@ -94,6 +94,11 @@ def waiting_on(parts):
 
 
 COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
+# the line forms a step writes for the runner: a line naming one is about
+# the protocol, not the work, and stays in the handoff
+PROTOCOL = re.compile(r"\b(?:QUESTION|NEEDS|HANDOFF|RECOMMEND|OPTIONS|DOUBTS"
+                      r"|ASSUMED|CITES|SIZE|DECIDED|ESCALATE|CONFLICT|REFUSED"
+                      r"|SETTLED BY|VERDICT|FAILS)\b")
 
 
 def known(parts, first=()):
@@ -115,8 +120,10 @@ def known(parts, first=()):
             out.append(e[0])
     more = sum(int(COUNTED.match(l).group(1)) for l in out
                if COUNTED.match(l))
+    said = [l for l in out[len(first):] if PROTOCOL.search(l)]
+    more += len(said)
     out = [l.replace(front.MORE, IN_HANDOFF) for l in out
-           if not COUNTED.match(l)]
+           if not COUNTED.match(l) and l not in said]
     if len(out) > NOTES_MOST:
         more += len(out) - NOTES_MOST
         out = out[:NOTES_MOST]

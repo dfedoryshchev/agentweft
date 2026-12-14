@@ -81,6 +81,34 @@ def test_the_count_of_more_comes_after_the_last_item_once():
     assert sum("more in the handoff" in l for l in lines) == 1
 
 
+@pytest.mark.parametrize("line", [
+    "- It is folded into the QUESTION. (planner)",
+    "- the NEEDS line above carries it (worker)",
+    "- left to the HANDOFF block (tester)",
+    "- RECOMMEND and SIZE were not given (patcher)",
+    "- ASSUMED: the parser owns it (planner)",
+])
+def test_a_line_that_only_speaks_the_protocol_never_reaches_the_view(line):
+    head = "\n".join(["# f f-1: done", "", "## not done",
+                      "doubts, left as they are:",
+                      "- bool counts as numeric? (planner)", line])
+    lines = show_of(ended(head)).split("\n")
+    assert line not in lines, lines
+    assert "- bool counts as numeric? (planner)" in lines
+    assert "- and 1 more in the handoff" in lines, lines
+
+
+def test_a_lowercase_word_that_names_no_protocol_stays():
+    head = "\n".join(["# f f-1: done", "", "## not done",
+                      "doubts, left as they are:",
+                      "- the question of bool stays open (planner)",
+                      "- sizes over 2 GB are untested (tester)"])
+    lines = show_of(ended(head)).split("\n")
+    assert "- the question of bool stays open (planner)" in lines
+    assert "- sizes over 2 GB are untested (tester)" in lines
+    assert not any("more in the handoff" in l for l in lines), lines
+
+
 def test_past_the_most_the_count_adds_what_the_head_already_counted():
     head = "\n".join(["# f f-1: done", "", front.LEFT]
                      + ["- item %d" % i for i in range(6)]
