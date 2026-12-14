@@ -129,6 +129,42 @@ class EditsThenReads(FakeCli):
         return FakeCli.run(self, argv, **kw)
 
 
+class EditsFirst(FakeCli):
+    """the first call edits the lines a fact is anchored on, as a step
+    would."""
+
+    def __init__(self, place, *answers):
+        FakeCli.__init__(self, *answers)
+        self.place, self.made = place, 0
+
+    def run(self, argv, **kw):
+        if "-p" in argv:
+            self.made = self.made + 1
+            if self.made == 1:
+                put(self.place, "pkg/parse.py", CODE.replace(
+                    "raise ParseError('empty')", "return []"))
+        return FakeCli.run(self, argv, **kw)
+
+
+def test_a_later_step_s_brief_hands_the_changed_fact_stale_never_live(
+        tmp_path, monkeypatch):
+    a_place(tmp_path)
+    fake = a_run(tmp_path, monkeypatch,
+                 lambda *a: EditsFirst(tmp_path, *a).install(monkeypatch),
+                 ["planner", "worker"], answer("done" + NL),
+                 answer("done" + NL), task="make pkg/parse.py stricter")
+    engine.main()
+    sent = [c["stdin"].decode("utf-8") for c in fake.calls]
+    assert len(sent) == 2, sent
+    first, later = sent
+    assert "F-0001 pkg/parse.py" in first and CHANGED not in first
+    assert "5:         raise ParseError('empty')" in first
+    assert "F-0001 pkg/parse.py" in later
+    assert factsread.CHANGED_SAID.format("pkg/parse.py:3-5").strip() in later
+    assert "5:         return []" not in later
+    assert later.index("F-0002") < later.index("F-0001")
+
+
 def test_a_later_step_of_the_run_is_not_handed_the_fact_as_live(
         tmp_path, monkeypatch):
     a_place(tmp_path)

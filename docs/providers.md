@@ -1326,8 +1326,9 @@ when the run starts, so before it hands a live fact the hook hashes its
 anchored lines again in the place: lines no longer there, where they were or
 moved whole, hand the fact as stale, after the live ones, with a line that
 they changed in this run and that the file as it is now is the truth
-(`changed` on the log line); a store it cannot read hands every live fact
-as not checked. a call the hook cannot read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
+(`changed` on the log line); the brief a later step is handed does the
+same, in the same words, and quotes no lines under it. a store it cannot
+read hands every live fact as not checked. a call the hook cannot read hands nothing and stops nothing. a `--restricted` call loads `--settings` too
 (`claude --help`), so a step that only looks gets the hook as well; a call
 that keeps a cache warm, and the retro, get none.
 

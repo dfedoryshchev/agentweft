@@ -61,6 +61,7 @@ TICKETS_HEAD = ("nice to do when you touch these files, kept by the runner"
 DOCS_HEAD = ("the project's docs for the files you are handed, quoted from the"
              " place as it is now:")
 FOLDED = "(folded into this run's plan)"
+CHANGED = "changed"
 FOLD = re.compile(r"^\s*fold\s*:\s*(.*?)\s*$", re.I)
 TICKET_ID = re.compile(r"\bF-(\d+)\b", re.I)
 COVERAGE = re.compile(r"^\s*coverage\s*:\s*(\S+?)\s*(?:\s-\s|:\s)\s*(.+?)\s*$",
@@ -399,7 +400,8 @@ class Brief(object):
         head = "- " + fact.id + (" " + FOLDED if fact.id in self.folded
                                  else "") + " " + ", ".join(fact.scopes) \
             + " (" + what + ")"
-        if fact.status == facts.STALE:
+        changed = fact.get(CHANGED)
+        if fact.status == facts.STALE and not changed:
             said = fact.get("stale").split(" ", 1)
             head = (head + ", possibly stale" + (", " + said[1] if len(said) > 1
                                                   else "")
@@ -412,6 +414,8 @@ class Brief(object):
         at = facts.anchor_of(fact)
         if at is not None and fact.status == facts.LIVE:
             out.extend(self.quote(at.path, at.first, at.last))
+        if changed:
+            out.append(changed)
         return "\n".join(out)
 
     def text(self, before=None, handed=(), docs=()):

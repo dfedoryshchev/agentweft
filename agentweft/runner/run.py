@@ -1895,7 +1895,9 @@ class Run(object):
 
     def facts_handed(self, step, task=None, extra=""):
         """-> the project's facts for the files `step` is handed, the ones
-        the runner has on record, in the order the brief shows them."""
+        the runner has on record, in the order the brief shows them. a live
+        fact whose anchored lines this run changed is handed stale, after
+        the live ones (`changed_in_run`)."""
         from agentweft.orchestrate import facts
 
         store = getattr(self, "facts", None)
@@ -1905,12 +1907,31 @@ class Run(object):
             found = store.read()
             if not found:
                 return []
-            return facts.handed(store.root, self.files_handed(step, task,
-                                                              extra), found)
+            return self.changed_in_run(facts.handed(
+                store.root, self.files_handed(step, task, extra), found))
         except (OSError, ValueError) as e:
             print("facts: not handed to " + step + ": " + type(e).__name__
                   + ": " + str(e))
             return []
+
+    def changed_in_run(self, handed):
+        """-> `handed` with each live fact whose anchored lines are no longer
+        as they were when the run began handed stale, saying so in the words
+        the on-read hook uses (`factsread.CHANGED_SAID`), after the live
+        ones. lines that only moved whole are unchanged."""
+        from agentweft.orchestrate import facts
+
+        out = []
+        for fact in handed:
+            at = facts.anchor_of(fact) if fact.status == facts.LIVE else None
+            if at is not None and at.sha and not factsread.unchanged(
+                    self.workdir, at, facts):
+                fact = facts.Fact(fact.id, facts.STALE, list(fact.fields) + [
+                    (kept.CHANGED, factsread.CHANGED_SAID.format(
+                        at.path + ":" + str(at.first) + "-" + str(at.last)))],
+                    fact.file)
+            out.append(fact)
+        return sorted(out, key=lambda f: f.status != facts.LIVE)
 
     def read_first(self, step):
         """-> (the line on the files project.yml says `step`'s role reads
