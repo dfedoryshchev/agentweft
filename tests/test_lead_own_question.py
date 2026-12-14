@@ -483,7 +483,9 @@ def test_the_handoff_question_carries_its_settling_line_and_what_it_costs(
             " which of its questions stop the run") in said
     assert "SETTLED BY line is the reason kept with it" in " ".join(
         said.split())
-    assert "for any other step it does not stop the work" in said
+    assert ("for any other step it goes to the flow's lead as soon as you"
+            " raise it, before the next step runs") in said
+    assert "for any other step it does not stop the work" not in said
     assert "none when you have none. it does not stop the work" not in said
     assert "you are this flow's lead" in said
 
