@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-14T17:05:54",
+  "recorded": "2026-12-14T20:19:28",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -115,7 +115,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "396e243603b33cf877349f3784a82dae4fa8f35bd361fa40d714c258aec08a94",
+      "prompt": "babdbf8b6bb603cab97481fc41ceddc0d979f35a430341038ac245c8051689e7",
       "say": "NEEDS: the request makes a division by 0 an error, and TASK.md:4 says no function in calc raises. what does div(a, 0) do?\n",
       "detail": "",
       "retryable": null,
@@ -130,7 +130,7 @@
       "step": "worker.md",
       "task": null,
       "go": 2,
-      "prompt": "9d586416af5147ae5a21539ed2223ffccfbebe67472ba9d858b4c48cabc82b6d",
+      "prompt": "9aa2a33f45a0d89d319056e18971d9cf14e41ca9a1df22e5ea12a0d0137f6519",
       "say": "- calc.py: div(a, b) added, None for b == 0\n- tests/test_div_zero.py: div(1, 0) is None\n",
       "detail": "",
       "retryable": null,
