@@ -335,6 +335,21 @@ def writers(tmp_path, monkeypatch):
         "NEEDS: 1. which total?", "RECOMMEND: the running one", "SIZE: small",
         "NEEDS: 2. which size?", "RECOMMEND: the small one"]
     add("W21 no lead parts", stop(no_lead))
+    no_lead = asking.no_lead_question(
+        a_run(tmp_path), "worker.md", types.SimpleNamespace(block={
+            "state": asking.PRESENT, "questions": [
+                {"question": "which total?", "recommend": "the running one,"
+                 " as sum", "options": ["the running one", "the last one"],
+                 "size": "small"},
+                {"question": "which size?", "recommend": "small, as now",
+                 "options": ["small", "large"]}]}),
+        object())
+    assert no_lead.split(NL) == [
+        "NEEDS: 1. which total?", "OPTIONS:", "- the running one",
+        "- the last one", "RECOMMEND: the running one, as sum", "SIZE: small",
+        "NEEDS: 2. which size?", "OPTIONS:", "- small", "- large",
+        "RECOMMEND: small, as now"]
+    add("W21 no lead options", stop(no_lead))
     add("pause", stop("the operator paused the run before tester.md"))
     add("budget", stop("max_calls 4 reached", cause=stops.BUDGET))
     add("takeover", question.of_stop({
@@ -420,6 +435,7 @@ WRITERS = {
 # the functions that only read the words back, or write them where no face
 # shows them (the lead's own record of a redo past the cap)
 READERS = {("asking", "stopped_decided"), ("asking", "cap_pass"),
+           ("asking", "own_options"),
            ("consult", "wanted"), ("loop", "go"), ("once", "steps_of"),
            ("ruling", "close_pick"), ("run", "ruled_no_change"),
            ("question", "shown")}

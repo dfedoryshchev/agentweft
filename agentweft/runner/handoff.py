@@ -155,8 +155,8 @@ def parse(text):
     it is bulleted ("- Read: the spec" under DID is an item); what follows on
     its line is its first item. items are bullets, a line that is neither
     joins the item above it, and `none` is an empty section rather than an
-    item. a heading in capitals this does not know (NEEDS, CITES, OPTIONS)
-    is kept under `other` as the step wrote it. under a VERIFIED `cmd:`, a
+    item. a heading in capitals this does not know (NEEDS, CITES, an
+    OPTIONS before any QUESTION) is kept under `other` as the step wrote it. under a VERIFIED `cmd:`, a
     line that reads `word: text` with the word in lower case and no name
     `verbs` or a question knows (`try: f()` in a `python -c` body, `read:
     true` in a heredoc) is the command's, not a heading (`_code_line`), and
@@ -167,8 +167,9 @@ def parse(text):
     BECAUSE item's `from:` and `led to:` lines; the
     older one-line form with `|` stays one line. `QUESTION:`
     opens an open question, and the `RECOMMEND:`, `SIZE:` and `SETTLED BY:`
-    lines after it are its own, under `questions`; `QUESTION: none` asks
-    nothing.
+    lines after it are its own, under `questions`, and so are the `- ` lines
+    under an `OPTIONS:` after it, as its `options`, each as written (a `None`
+    among them is an answer); `QUESTION: none` asks nothing.
     """
     shown = verbs.visible(text)
     found, why = bounds(shown)
@@ -176,6 +177,7 @@ def parse(text):
         return empty(UNREADABLE if why else MISSING, why)
     out = empty(PRESENT)
     items = None
+    listing = None
     known = False
     for _, line in shown[found[0] + 1:found[1]]:
         if items is out["verified"] and items and _labelled(line):
@@ -199,6 +201,17 @@ def parse(text):
                 items[-1] = items[-1] + " " + line.strip()
                 continue
         head = verbs.key_of(line)
+        if listing is not None and head is None and verbs.BULLET.match(line):
+            listing.append(verbs.BULLET.match(line).group(1).strip())
+            continue
+        listing = None
+        if head is not None and head[0] == "OPTIONS" and not head[2] \
+                and out["questions"]:
+            listing = out["questions"][-1].setdefault("options", [])
+            if head[1].lower() not in NONE_WORDS:
+                listing.append(head[1])
+            items = None
+            continue
         if head is not None and head[0] in ASKING and not head[2]:
             name, rest = head[0], head[1]
             asked = out["questions"]
@@ -244,6 +257,11 @@ def parse(text):
     # the RECOMMEND and SIZE lines under it
     out["questions"] = [q for q in out["questions"]
                         if q["question"].lower() not in NONE_WORDS]
+    for q in out["questions"]:
+        said = [o for o in q.pop("options", []) if o]
+        if said and not (len(said) == 1 and verbs.said_none("options",
+                                                            said[0])):
+            q["options"] = said
     return out
 
 

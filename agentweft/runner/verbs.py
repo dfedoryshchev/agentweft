@@ -16,8 +16,8 @@ line of its own, has each read apart by `every_needs`, with the lines under
 it.
 a question can carry `RECOMMEND:`, the answer the step would pick, and
 `SIZE:`, what that answer costs to do. they belong to the NEEDS, CONFLICT or
-REFUSED line they follow; under a HANDOFF block's `QUESTION:` they are that
-question's, and not read here.
+REFUSED line they follow; under a HANDOFF block's `QUESTION:` they and its
+`OPTIONS:` are that question's, and not read here.
 """
 import re
 
@@ -101,6 +101,13 @@ FIELD = {"NEEDS": "needs", "REFUSED": "refused", "CONFLICT": "conflict",
          "SIZE": "size"}
 
 
+def said_none(field, item):
+    """whether `item`, an OPTIONS key line's own words or a list's only
+    item, says it offers none; `None` among answers is an answer."""
+    return field == "options" and item.strip().strip(".`*").lower() in (
+        "none", "n/a")
+
+
 def parse(text, where=None):
     """-> Verbs read off `text`.
 
@@ -112,16 +119,22 @@ def parse(text, where=None):
     out = Verbs()
     gathering = None
     asking = False
+    questioned = False
     field = None
     seen = {} if where is None else where
     for i, line in visible(text):
         head = key_of(line)
         if head is not None and head[0] == "QUESTION":
             asking = False
+            questioned = True
         if head is not None and head[0] in FIELD:
             name, rest, _, _ = head
             if name in ASKS:
                 asking = True
+                questioned = False
+            if name == "OPTIONS" and questioned:
+                gathering = None
+                continue
             field = FIELD[name]
             if name in SINGLE:
                 gathering = None
@@ -134,7 +147,7 @@ def parse(text, where=None):
                 continue
             gathering = getattr(out, field)
             seen.setdefault(field, []).append(i)
-            if rest:
+            if rest and not said_none(field, rest):
                 gathering.append(rest)
             continue
         if gathering is None:
@@ -146,6 +159,8 @@ def parse(text, where=None):
                 gathering.append(m.group(1))
         elif line.strip():
             gathering = None
+    if len(out.options) == 1 and said_none("options", out.options[0]):
+        out.options = []
     return out
 
 

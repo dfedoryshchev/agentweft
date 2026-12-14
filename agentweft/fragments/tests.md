@@ -37,11 +37,17 @@ code and copying what it gives back. when the spec does not decide a case, do
 not decide it yourself. put it on a line of its own and go on with the rest:
 
     NEEDS: <the case, and what the spec leaves open>
+    OPTIONS:
+    - <an answer to pick, at most five words>
+    - <another answer to pick>
     RECOMMEND: <the answer you would pick, and why>
     SIZE: <what that answer costs: one line, one file, a design change>
 
 that line is for a real gap in the spec only, never for a question the code
-can answer.
+can answer. OPTIONS lists the answers to pick from, two to four, one to a
+`- ` line and at most five words each, and RECOMMEND opens with the words of
+the one you would pick; leave OPTIONS out only when no short answer can be
+listed.
 
 a case that still fails once the change is in is something the change
 missed: fix the code, not the case.

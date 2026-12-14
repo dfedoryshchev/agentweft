@@ -1260,12 +1260,29 @@ def no_lead_question(run, step, out, hold):
                 or lead.key("NEEDS: " + text) in asked \
                 or text in [t for t, _ in left]:
             continue
-        left.append((text, [key.upper() + ": " + ruling.flat(q[key])
-                            for key in ("recommend", "size") if q.get(key)]))
+        left.append((text, offered_lines(q) + [
+            key.upper() + ": " + ruling.flat(q[key])
+            for key in ("recommend", "size") if q.get(key)]))
     number = len(left) > 1
     return "\n".join("\n".join(["NEEDS: " + (str(n) + ". " if number else "")
                                 + text] + under)
                      for n, (text, under) in enumerate(left, 1))
+
+
+def offered_lines(q):
+    """-> the OPTIONS block of a HANDOFF question `q`, its lines as a NEEDS
+    question carries them; [] for a question that offers none."""
+    said = [ruling.flat(o) for o in q.get("options") or [] if o.strip()]
+    return ["OPTIONS:"] + ["- " + o for o in said] if said else []
+
+
+def own_options(out, asked):
+    """-> the OPTIONS block of the question of `out`'s HANDOFF block that
+    `asked`, a NEEDS line `lead_questions` made of it, came from."""
+    for q in (getattr(out, "block", None) or {}).get("questions") or []:
+        if "NEEDS: " + ruling.flat(q.get("question") or "") == asked:
+            return offered_lines(q)
+    return []
 
 
 def no_lead_asks(run, route, step, out, hold, run_dir=None, lap=None):
@@ -2806,7 +2823,8 @@ def lead_parks(run, step, out, consulting=()):
         asked, rec, cites, size, _, _ = questions[0]
         held_for(run, stops.BY_UNREAD if unread else stops.BY_MARK,
                  unread_said(unread[0]) if unread else marks[0])
-        return asked_as(asked, marks + unread + cites, rec, size), kept
+        return asked_as(asked, marks + unread + cites, rec, size,
+                        own_options(out, asked)), kept
     alone = [m for m in marks if not ruling.CONTRADICTS.match(m)] + unread
     if alone:
         held_for(run, stops.BY_UNREAD if unread else stops.BY_MARK,
@@ -2824,7 +2842,8 @@ def lead_parks(run, step, out, consulting=()):
                 return said
         asked, rec, cites, size = questions[0][:4] if questions else (
             BESIDE, "", [], "")
-        said = asked_as(asked, cites, rec, size).split("\n")
+        said = asked_as(asked, cites, rec, size,
+                        own_options(out, asked)).split("\n")
         said[1:1] = [split_line(run, s) for s in beside]
         held_for(run, stops.BY_SPLIT, beside[0])
         return "\n".join(said), None
@@ -2835,7 +2854,8 @@ def lead_parks(run, step, out, consulting=()):
             return said
         if no_recommendation(rec) and lead.key(asked) not in consulting:
             held_for(run, stops.BY_NO_RECOMMENDATION)
-            return asked_as(asked, cites, rec, size), None
+            return asked_as(asked, cites, rec, size,
+                            own_options(out, asked)), None
     for _, asked, _, now, why in departing(run, out):
         said = risk_of(run, step, asked, [], now, "", [now, why], "",
                        step + "'s new answer after the hand-back")
@@ -3070,10 +3090,11 @@ def no_test_seen(run, who, dropped):
         print(front.WOULD_HOLD + " " + line)
 
 
-def asked_as(asked, cites, rec, size):
+def asked_as(asked, cites, rec, size, options=()):
     said = [asked]
     if cites:
         said += ["CITES:"] + ["- " + c for c in cites]
+    said += list(options)
     if rec:
         said.append("RECOMMEND: " + rec)
     if size:
