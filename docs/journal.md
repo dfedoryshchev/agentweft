@@ -429,7 +429,9 @@ and `continued`
 - `session_advice` is only on the line of a step whose go kept a session:
   what its next go should do with it, `next` `resume` or `fresh` (fresh at or
   past the size line's edge), `why`, `context` (the tokens it holds, an
-  estimate from the go's usage and turns), `aim` and `edge` (the line, the
+  estimate from the go's usage and turns; `next` and `context` are null for
+  a carried-on go that made more than one request, since it does not say its
+  turns and its usage summed over them is not the session's size), `aim` and `edge` (the line, the
   flow's `session_size` or 400000 and 600000), `within` (its cache's
   lifetime in seconds, null when not known) and `measured: false`. it is
   observed only.

@@ -39,14 +39,25 @@ AIM = 400000
 EDGE = 600000
 
 
-def context_of(reply):
+UNKNOWN_SIZE = ("the size it holds is not known: a carried-on go does not say"
+                " its turns, and its usage, summed over them, is not the"
+                " session's size")
+
+
+def context_of(reply, carried=False):
     """-> about how many tokens the session a go left holds: its input is
     summed over its turns, so with a context growing by turn the last turn
-    read about twice the mean; None when the go said no usage."""
+    read about twice the mean; None when the go said no usage, or when it
+    carried a session on, made more than one request and said no turns."""
     usage = getattr(reply, "usage", None)
     if usage is None:
         return None
-    turns = getattr(reply, "turns", None) or 1
+    turns = getattr(reply, "turns", None)
+    if usage.requests == 1:
+        turns = 1
+    elif not turns and carried:
+        return None
+    turns = turns or 1
     taken = usage.input_tokens
     return int(min(taken, 2.0 * taken / max(turns, 1)) + usage.output_tokens)
 
@@ -54,9 +65,12 @@ def context_of(reply):
 def advice(context, lifetime, aim=AIM, edge=EDGE):
     """-> what a step's next go should do with the session this go left,
     read off the size it holds against the size line: carry it on, or start
-    fresh once it is at the edge. `within` is how long its cache lives, past
-    which carrying it on reads it whole again. observed only."""
-    if context >= edge:
+    fresh once it is at the edge; no advice when the size is not known.
+    `within` is how long its cache lives, past which carrying it on reads it
+    whole again. observed only."""
+    if context is None:
+        nxt, why = None, UNKNOWN_SIZE
+    elif context >= edge:
         nxt, why = "fresh", ("it holds about " + str(context) + " tokens, at"
                              " or past the edge of " + str(edge))
     elif context >= aim:

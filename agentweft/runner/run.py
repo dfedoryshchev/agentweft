@@ -1594,17 +1594,18 @@ class Run(object):
             self.record.data["sessions"] = self.sessions
             self.record.save(self.budget)
 
-    def advice_for(self, step, answer):
+    def advice_for(self, step, answer, carried=False):
         """-> what the step's next go should do with the session this go
         kept, read against the flow's `session_size` (`warm.advice`); None
-        when no session was kept or its size is not known."""
+        when no session was kept or the go said no usage."""
         with self.lock:
             kept = dict(self.sessions.get(step) or {})
         replies = [r for r in getattr(answer, "replies", ()) or ()
                    if r and getattr(r, "session", None) == kept.get("id")]
-        size = warm.context_of(replies[-1]) if replies else None
-        if not kept or size is None:
+        if not kept or not replies \
+                or getattr(replies[-1], "usage", None) is None:
             return None
+        size = warm.context_of(replies[-1], carried=carried)
         line = (self.fm.get("session_size") if self.fm is not None
                 else None) or {}
         return warm.advice(size, kept.get("lifetime"),
@@ -2253,7 +2254,8 @@ class Run(object):
             self.held_rulings(step)
         if carry:
             self.keep_session(step, used, held, answer, carry)
-            tried.advice = self.advice_for(step, answer)
+            tried.advice = self.advice_for(step, answer,
+                                           carried=bool(tried.continued))
         self.read_facts(tried, used)
         text, cached = answer
         self.produced[step] = text

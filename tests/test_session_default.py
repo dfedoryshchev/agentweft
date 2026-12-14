@@ -179,12 +179,42 @@ def test_the_retro_carries_no_step_s_session_on(reviewed):
 
 def test_each_kept_session_leaves_its_advice_on_the_step_line(reviewed):
     worker = [l for l in lines() if l["step"] == "worker.md"]
+    assert [bool(l.get("continued")) for l in worker] == [False, True]
     for line in worker:
         said = line["session_advice"]
-        assert said["next"] == "resume"
         assert said["measured"] is False
-        assert said["context"] > 0
         assert said["aim"] == warm.AIM and said["edge"] == warm.EDGE
+    fresh, carried = (l["session_advice"] for l in worker)
+    assert fresh["next"] == "resume" and fresh["context"] > 0
+    assert carried["next"] is None and carried["context"] is None
+    assert carried["why"] == warm.UNKNOWN_SIZE
+
+
+class Said(object):
+    def __init__(self, turns, requests=None):
+        from agentweft.providers.base import Usage
+
+        self.turns = turns
+        self.usage = Usage.of({"input_tokens": 2000,
+                               "cache_read_input_tokens": 1180000,
+                               "cache_creation_input_tokens": 18000,
+                               "output_tokens": 6000}, requests=requests)
+
+
+def test_a_go_s_size_is_read_off_its_known_turns():
+    assert warm.context_of(Said(20)) == 126000
+    assert warm.advice(warm.context_of(Said(20)), 300)["next"] == "resume"
+
+
+def test_a_carried_go_whose_turns_are_unknown_is_never_read_as_one_turn():
+    assert warm.context_of(Said(None), carried=True) is None
+    said = warm.advice(None, 300)
+    assert said["next"] is None and said["context"] is None
+    assert said["why"] == warm.UNKNOWN_SIZE
+
+
+def test_a_carried_go_that_made_one_request_is_read_off_that_request():
+    assert warm.context_of(Said(None, requests=1), carried=True) == 1206000
 
 
 @pytest.mark.parametrize("context,lifetime,want", (

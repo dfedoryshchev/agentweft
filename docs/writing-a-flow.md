@@ -311,7 +311,8 @@ session on.
 each go that kept a session leaves its advice for the next on its line in
 `steps.jsonl` (`session_advice`): `resume`, or `fresh` once the session
 holds the edge of the size line or more, with the tokens it holds (read off
-the go's usage and turns, an estimate), the line, and how long its cache
+the go's usage and turns, an estimate; not known, and no advice, for a
+carried-on go that does not say its turns), the line, and how long its cache
 lives. the line is 400000 tokens to aim under and 600000 for the edge, not
 measured; a flow sets its own:
 

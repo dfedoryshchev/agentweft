@@ -603,9 +603,9 @@
       },
       "continued": "worker-1",
       "session_advice": {
-        "next": "resume",
-        "why": "it holds about 120 tokens, under the aim of 400000",
-        "context": 120,
+        "next": null,
+        "why": "the size it holds is not known: a carried-on go does not say its turns, and its usage, summed over them, is not the session's size",
+        "context": null,
         "aim": 400000,
         "edge": 600000,
         "within": null,
