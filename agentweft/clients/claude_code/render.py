@@ -132,6 +132,43 @@ def waiting_on(parts):
     return out
 
 
+CUT = "..."
+ITEM = re.compile(r"^\s*(?:- )?")
+
+
+def clipped(line):
+    """-> `line`, cut short by the head (`...` at its end), cut back to the
+    last space outside a code span and a link, so no word, code span or
+    link is cut through; a line with no such space keeps its cut, a code
+    span it leaves open closed."""
+    if not line.endswith(CUT):
+        return line
+    body = line[:-len(CUT)]
+    spaces, code, link, i = [], 0, 0, ITEM.match(body).end()
+    while i < len(body):
+        c = body[i]
+        if c == "`":
+            j = i
+            while j < len(body) and body[j] == "`":
+                j += 1
+            code = 0 if code == j - i else code or j - i
+            i = j
+            continue
+        if not code:
+            if c == "[" and not link:
+                link = 1
+            elif c == "]" and link == 1:
+                link = 2 if body[i + 1:i + 2] == "(" else 0
+            elif c == ")" and link == 2:
+                link = 0
+            elif c.isspace() and not link:
+                spaces.append(i)
+        i += 1
+    if spaces:
+        return body[:spaces[-1]].rstrip() + CUT
+    return body + ("`" * code) + CUT
+
+
 COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
 # the line forms a step writes for the runner: a line naming one is about
 # the protocol, not the work, and stays in the handoff
@@ -185,7 +222,7 @@ def view(head, status=None):
         notes = known(parts)
     if notes:
         out.append([KNOW] + notes)
-    return out
+    return [[clipped(l) for l in block] for block in out]
 
 
 def ended(result):
