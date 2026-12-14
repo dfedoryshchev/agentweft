@@ -464,7 +464,7 @@ class CodexCli(Provider):
     def read(self, found, r):
         usage = model = None
         text = None
-        failed = None
+        failed = warned = None
         for event in found:
             kind = event["type"]
             item = event.get("item") if isinstance(event.get("item"),
@@ -481,14 +481,16 @@ class CodexCli(Provider):
             elif kind == "turn.failed":
                 failed = str((event.get("error") or {}).get("message")
                              or "turn failed")
-            elif kind == "error" and failed is None:
-                failed = str(event.get("message") or "error")
+            elif kind == "error" and warned is None:
+                warned = str(event.get("message") or "error")
+        done = any(e["type"] == "turn.completed" for e in found)
+        if failed is None and not done:
+            failed = warned
         got = dict(usage=usage, model=model, killed=r.killed)
         if failed is not None:
             outage = limit_of(failed)
             return Reply("", detail=failed[:200], outage=outage,
                          retryable=False if outage else None, **got)
-        done = any(e["type"] == "turn.completed" for e in found)
         if not done:
             said = (r.stderr or "").strip() or next(
                 (l.strip() for l in (r.stdout or "").splitlines()

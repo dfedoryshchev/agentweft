@@ -349,3 +349,13 @@ def test_the_conformance_check_passes_at_level_text():
                               for c in report["checks"]
                               if c["result"] != checks.OK]
     assert report["level"] == "text"
+
+
+def test_a_turn_that_completes_after_codex_retried_is_the_answer(
+        tmp_path, monkeypatch):
+    retried = line(type="error", message="Reconnecting... 1/5 (exceeded"
+                   " retry limit, last status: 429 Too Many Requests)")
+    _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(
+        stdout=events("The answer is 42.", extra=[retried])))
+    assert reply and reply.text == "The answer is 42."
+    assert reply.usage is not None
