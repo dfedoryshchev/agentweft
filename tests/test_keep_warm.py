@@ -297,7 +297,7 @@ def test_a_step_is_busy_while_its_call_runs_and_its_session_is_timed(
     monkeypatch.setattr(engine.Run, "ask", ask)
     replay(ANSWERS)
     assert busy[0] == ["worker.md"]
-    assert busy[1] == []
+    assert busy[1] == ["reviewer.md"]
     from test_continue import last_manifest
     kept = last_manifest()["sessions"]["worker.md"]
     assert kept["warmed"] == 0 and kept["at"] > 0

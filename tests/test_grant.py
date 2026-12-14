@@ -276,7 +276,9 @@ def test_the_run_record_keeps_the_grant_and_what_was_passed(
     assert flag(asked, "--tools") == "Read,Glob"
     assert "--tools" not in cli_.calls[1]["argv"]
     first, second = lines(folders(tmp_path)[0])
-    assert first["grant"]["argv"] == asked[1:]
+    # the grant is the step's; the session flags are the go's own
+    assert asked[-2] == "--session-id"
+    assert first["grant"]["argv"] == asked[1:-2]
     said = first["grant"]
     assert said["tools"] == ["read"] and said["enforced"] is True
     assert said["cli_version"] == "2.1.296"
@@ -318,8 +320,9 @@ def test_the_place_s_instruction_files_reach_every_step_as_text(
     worker, reviewer = (c["argv"] for c in cli_.calls)
     assert flag(worker, "--setting-sources") == "user"
     assert "--restricted" in reviewer
-    # the model flag stays last
-    assert worker[-2] == "--model"
+    # the model flag stays last of the step's own, before the go's session
+    assert worker[worker.index("--model") + 2:] == ["--session-id",
+                                                    worker[-1]]
 
 
 def test_a_place_with_no_instruction_files_is_handed_none(

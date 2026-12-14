@@ -272,12 +272,12 @@ def test_only_what_the_carried_on_call_added_is_charged(replay):
 def test_a_fresh_step_names_no_session(replay):
     cli = replay({"worker.md": [FIRST, NOTES],
                   "reviewer.md": [REDO, "VERDICT: ok\n\n" + NOTES]},
-                 worker_keys="")
-    for c in cli.calls:
+                 worker_keys="    continue: fresh\n")
+    for c in cli.of("worker.md"):
         assert "--session-id" not in c["argv"]
         assert "--resume" not in c["argv"]
     assert WORKER in cli.of("worker.md")[1]["stdin"]
-    assert "sessions" not in last_manifest()
+    assert "worker.md" not in last_manifest()["sessions"]
 
 
 # a run carried on in a new process

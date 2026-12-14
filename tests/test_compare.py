@@ -164,8 +164,11 @@ def test_the_sides_are_not_the_same_size():
     #
     # `retro_edits` is one more, one way: a phase writes no file after its
     # last step.
+    #
+    # the flow's `continue` and `session_size` are two more, one way: a phase
+    # has no going again to carry a session through, and no session to size.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 61
+    assert len(compare.flow_only()) == 63
     assert len(compare.phase_only()) == 7
 
 

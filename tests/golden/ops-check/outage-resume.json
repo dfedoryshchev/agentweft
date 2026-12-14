@@ -343,6 +343,15 @@
         "model": null,
         "effort": null
       },
+      "session_advice": {
+        "next": "resume",
+        "why": "it holds about 120 tokens, under the aim of 400000",
+        "context": 120,
+        "aim": 400000,
+        "edge": 600000,
+        "within": null,
+        "measured": false
+      },
       "changed": false,
       "chain": {
         "prev": null,
@@ -431,6 +440,15 @@
         "tier": null,
         "model": null,
         "effort": null
+      },
+      "session_advice": {
+        "next": "resume",
+        "why": "it holds about 120 tokens, under the aim of 400000",
+        "context": 120,
+        "aim": 400000,
+        "edge": 600000,
+        "within": null,
+        "measured": false
       },
       "changed": false,
       "chain": {
@@ -550,6 +568,15 @@
         "tier": null,
         "model": null,
         "effort": null
+      },
+      "session_advice": {
+        "next": "resume",
+        "why": "it holds about 120 tokens, under the aim of 400000",
+        "context": 120,
+        "aim": 400000,
+        "edge": 600000,
+        "within": null,
+        "measured": false
       },
       "changed": false,
       "chain": {

@@ -11,7 +11,7 @@ from agentweft.runner import chain, events, manifest, question, taskstate
 from test_golden import CASES, replay
 
 ENDS = ["pass", "ruling-resume", "conflict", "interrupted", "capped-resume",
-        "gate-fail", "provider-blocked", "resume-carried"]
+        "gate-fail", "provider-blocked", "fresh-asked"]
 WHICH = [(f, p) for f in ("fix-with-test", "build-feature") for p in ENDS
          if (f, p) in CASES]
 

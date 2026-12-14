@@ -95,7 +95,7 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retro_timeout",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
          "connectors", "consults", "red_proof", "presets", "acceptance",
-         "test_stops", "retro_edits")
+         "test_stops", "retro_edits", "continue", "session_size")
 # what the retro's edits do on a run it may edit (`runner/retro.py`): kept,
 # never made, or put back and kept as proposed; yaml reads a bare on or off
 # as true or false
@@ -186,11 +186,28 @@ GRANTS = ("read", "grep", "write", "edit", "shell", "browser")
 
 PREFLIGHT_MODES = ("flag", "refuse", "park")
 
-# `continue` on a step: `fresh` asks it with the whole prompt every time,
-# `resume` carries its own earlier session in the run on and sends only what
-# is new (`runner/run.py`, `Run.carry_for`).
+# `continue` on a step, or on the flow for every step: `fresh` asks it with
+# the whole prompt every time, `resume`, the default, carries its own earlier
+# session in the run on and sends only what is new (`runner/run.py`,
+# `Run.carry_for`).
 CONTINUE = ("fresh", "resume")
 RESUME = "resume"
+# the size line a carried session is read against, in tokens, by the advice
+# each go leaves for the next (`runner/warm.py`); not measured
+SESSION_SIZE_KNOWN = ("aim", "edge")
+
+
+def continues(step, raw=None):
+    """-> whether `step` carries its own session on: its own `continue:`,
+    else the flow's, else yes. a fanned-out step runs its tasks side by side
+    and never does."""
+    if step.get("fanout"):
+        return False
+    flow = raw.get("continue") if raw is not None else None
+    for said in (step.get("continue"), flow):
+        if said is not None:
+            return said == RESUME
+    return True
 
 
 def brief_on(step, raw):
@@ -742,6 +759,9 @@ def check(raw):
     if "conformance" in raw and raw["conformance"] not in CONFORMANCE:
         bad.append("conformance should be warn or fail")
     bad.extend(check_lead(raw))
+    if "continue" in raw and raw["continue"] not in CONTINUE:
+        bad.append("continue should be one of " + ", ".join(CONTINUE))
+    bad.extend(check_session_size(raw))
     if "on_stop" in raw and raw["on_stop"] not in ON_STOP:
         bad.append("on_stop should be one of " + ", ".join(ON_STOP))
     if "on_fallback" in raw and raw["on_fallback"] not in ON_FALLBACK:
@@ -902,6 +922,23 @@ def check_continue(step):
         return ["continue: resume on a fanned-out step, whose tasks run side"
                 " by side with no one session to carry on"]
     return []
+
+
+def check_session_size(raw):
+    said = raw.get("session_size")
+    if said is None:
+        return []
+    bad = block("session_size", said, SESSION_SIZE_KNOWN)
+    if bad:
+        return bad
+    for key in SESSION_SIZE_KNOWN:
+        if key in said and (not counts(said[key]) or not said[key]):
+            bad.append("session_size: " + key + " should be a whole number of"
+                       " tokens above 0")
+    if not bad and "aim" in said and "edge" in said \
+            and said["aim"] > said["edge"]:
+        bad.append("session_size: aim should be no more than edge")
+    return bad
 
 
 def check_consults(raw):

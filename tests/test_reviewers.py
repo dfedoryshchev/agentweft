@@ -123,10 +123,16 @@ def test_each_reviewer_is_told_its_lens_and_what_the_others_read_for(
 
 def test_a_redo_from_either_reviewer_sends_the_work_back_and_both_read_it_again(
         tmp_path, monkeypatch, fake_cli):
+    """each go reports a session of its own, as the cli does: the two
+    reviewers carry different sessions on, so neither is served the
+    other's answer."""
     a_pair(tmp_path, monkeypatch)
-    cli = fake_cli(answer("did it\n"), answer(OK),
-                   answer("VERDICT: redo\n\nmul(0, 3) raises\n"),
-                   answer("did it again\n"), answer(OK), answer(OK))
+    cli = fake_cli(answer("did it\n", session="w-1"),
+                   answer(OK, session="a-1"),
+                   answer("VERDICT: redo\n\nmul(0, 3) raises\n",
+                          session="b-1"),
+                   answer("did it again\n", session="w-2"),
+                   answer(OK, session="a-2"), answer(OK, session="b-2"))
     assert engine.main() == 0
     assert len(cli.calls) == 6
     lines = every_line(tmp_path)

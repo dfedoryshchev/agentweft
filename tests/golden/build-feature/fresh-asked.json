@@ -14,7 +14,7 @@
   ],
   "journal": [
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
-    "<time>  build-feature  ok, 1 promise(s) not checked  <secs>s  build-feature-<run>  build-feature-<day>-1.md  8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0600 (claude-sub:login x8)  build-feature-<run>/handoff.md"
+    "<time>  build-feature  ok, 1 promise(s) not checked  <secs>s  build-feature-<run>  build-feature-<day>-1.md  8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0800 (claude-sub:login x8)  build-feature-<run>/handoff.md"
   ],
   "index": [
     "build-feature-<day>-1.md  build-feature  5 steps"
@@ -76,26 +76,26 @@
     "- tester.md <secs>s ($0.0100), won proved: no events",
     "- worker.md <secs>s ($0.0100), won delivered: issue: red-first could not replay: the place is not in a git work tree",
     "- reviewer.md <secs>s ($0.0100), won caught: sent back",
-    "- worker.md <secs>s ($0.0000), won delivered: issue: red-first could not replay: the place is not in a git work tree",
-    "- reviewer.md <secs>s ($0.0000), won none, checked 0: no events",
+    "- worker.md <secs>s ($0.0100), won delivered: issue: red-first could not replay: the place is not in a git work tree",
+    "- reviewer.md <secs>s ($0.0100), won none, checked 0: no events",
     "- reviewer-runs.md <secs>s ($0.0100), won none, checked 0: no events",
     "- reviewer.md sent the work back: mul is not tried on a negative number",
     "- retro.md <secs>s ($0.0100), won none, checked 0: no events (after this handoff was written)",
     "- won caught: 1 pass, <secs>s, $0.0100",
-    "- won delivered: 2 passes, <secs>s, $0.0100",
+    "- won delivered: 2 passes, <secs>s, $0.0200",
     "- won proved: 1 pass, <secs>s, $0.0100",
-    "- won none: 5 passes, <secs>s, $0.0300",
-    "- USD on steps that won nothing and checked nothing: $0.0200 of $0.0600",
+    "- won none: 5 passes, <secs>s, $0.0400",
+    "- USD on steps that won nothing and checked nothing: $0.0300 of $0.0800",
     "- USD on steps checked only by their own word that found nothing: $0.0000",
     "- USD on the lead's plan, checked only by its own word: $0.0000",
     "- USD on steps that bought clarity, checked 0 and held 0: $0.0000",
     "- upkeep, not waste: the retro $0.0100",
-    "- total: 9 passes, <secs>s, $0.0600",
+    "- total: 9 passes, <secs>s, $0.0800",
     "- wall <secs>s: steps <secs>s, gates <secs>s, runner <secs>s",
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> tester.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> reviewer.md <secs>s -> reviewer-runs.md <secs>s",
-    "- spend: 8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0600 (claude-sub:login x8), the retro's call included",
+    "- spend: 8 calls, 960 tokens counted (input 800, output 160), $0.0020 priced + unpriced: model-in-replay x7, reported $0.0800 (claude-sub:login x8), the retro's call included",
     "- done",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 8 lines, head <hash> (agentweft verify build-feature-<run>)"
@@ -702,7 +702,7 @@
         "cache_read": 0,
         "cache_creation": 0
       },
-      "cost": 0.0,
+      "cost": 0.01,
       "priced": null,
       "cost_from": null,
       "cost_parts": null,
@@ -766,7 +766,6 @@
         "model": null,
         "effort": null
       },
-      "continued": "worker-1",
       "changed": true,
       "chain": {
         "prev": "<hash>",
@@ -834,7 +833,7 @@
         "cache_read": 0,
         "cache_creation": 0
       },
-      "cost": 0.0,
+      "cost": 0.01,
       "priced": null,
       "cost_from": null,
       "cost_parts": null,
@@ -886,7 +885,6 @@
         "model": null,
         "effort": null
       },
-      "continued": "reviewer-1",
       "changed": false,
       "chain": {
         "prev": "<hash>",

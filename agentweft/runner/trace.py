@@ -53,7 +53,7 @@ class Attempt(object):
 
     __slots__ = ("task", "began", "started", "seconds", "cached", "replies",
                  "retries", "effort", "verbosity", "continued", "lapsed",
-                 "facts", "docs", "folded", "fold_why", "coverage")
+                 "advice", "facts", "docs", "folded", "fold_why", "coverage")
 
     def __init__(self, task=None):
         self.task = task
@@ -74,6 +74,8 @@ class Attempt(object):
         # seconds that session had waited, when that was past its cache's
         # lifetime
         self.lapsed = None
+        # what its next go should do with the session it kept (`warm.advice`)
+        self.advice = None
         self.began = datetime.datetime.now()
         # not the wall clock: the laps and the gates' spans are measured
         # against this, and a clock set back mid-run would put them below zero
@@ -1122,6 +1124,9 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
     lapsed = [a.lapsed for a in attempts if getattr(a, "lapsed", None)]
     if lapsed:
         out["lapsed"] = lapsed[-1]
+    advised = [a.advice for a in attempts if getattr(a, "advice", None)]
+    if advised:
+        out["session_advice"] = advised[-1]
     handed = []
     for a in attempts:
         handed.extend(i for i in getattr(a, "facts", None) or []

@@ -95,12 +95,23 @@ def test_two_runs_on_the_same_provider_do_not_share_answers(
 
 def test_a_redo_inside_one_run_still_comes_from_the_cache(
         tmp_path, monkeypatch, fake_cli):
-    a_flow(tmp_path, monkeypatch, "again", ["worker"], tail=CLAUDE)
+    a_flow(tmp_path, monkeypatch, "again", ["worker"],
+           tail=CLAUDE + "continue: fresh\n")
     cli = fake_cli(answer("done\n"))
     run = run_for("again")
     run.step("worker.md")
     again = run.step("worker.md")
     assert again.meta["cached"] is True and len(cli.calls) == 1
+
+
+def test_a_go_that_carries_its_session_on_is_asked_again(
+        tmp_path, monkeypatch, fake_cli):
+    a_flow(tmp_path, monkeypatch, "again", ["worker"], tail=CLAUDE)
+    cli = fake_cli(answer("done\n"), answer("done\n"))
+    run = run_for("again")
+    run.step("worker.md")
+    again = run.step("worker.md")
+    assert not again.meta.get("cached") and len(cli.calls) == 2
 
 
 def test_the_same_prompt_to_two_providers_in_one_run_is_asked_of_both(

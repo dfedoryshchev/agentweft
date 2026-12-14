@@ -286,20 +286,38 @@ request is really a change to the spec gets one more line in its file:
 answered, it parks the run for a ruling with the judge's reason, the lines
 after the verdict, instead of sending anything back.
 
-## 7. let a step that goes again carry its own session on
+## 7. a step that goes again carries its own session on
 
-a step sent back starts from nothing by default: its whole prompt again, and
-every file it read, read again. `continue:` on a step says otherwise:
+a step that goes again (a send-back, a failed gate, the lead's question or
+decision, a carried-on run) carries its own session from its last call in
+the run on by default: the call after the first is sent only what is new
+since its last answer, and what it read before comes from the cache.
+`continue:` on a step, or on the flow for every step, says otherwise:
 
     - role: worker
       prompt: worker.md
-      continue: resume
+      continue: fresh  # <the measurement that showed fresh pays here>
 
-- `fresh` (the default) asks the step with its whole prompt every time.
-- `resume` carries the step's own session from its last call in the run on:
-  the call after the first is sent only what is new since its last answer
-  (the send-back, the failed gate, the lead's question or decision), and
-  what it read before comes from the cache.
+- `resume` (the default) carries the step's session on.
+- `fresh` asks the step with its whole prompt every time. a shipped flow
+  says it only with the measured reason in a comment beside it, and a test
+  holds that.
+
+sessions are kept per step, never per role: the two reviewers of a flow
+each carry their own on and never read the other's. a call the runner makes
+itself (a consult, the retro, the acceptance checks) carries no step's
+session on.
+
+each go that kept a session leaves its advice for the next on its line in
+`steps.jsonl` (`session_advice`): `resume`, or `fresh` once the session
+holds the edge of the size line or more, with the tokens it holds (read off
+the go's usage and turns, an estimate), the line, and how long its cache
+lives. the line is 400000 tokens to aim under and 600000 for the edge, not
+measured; a flow sets its own:
+
+    session_size: {aim: 300000, edge: 500000}
+
+the advice is observed only: no step is started fresh on it.
 
 each call is a copy of the session before it (`claude --resume <id>
 --fork-session`), never the session itself, so a call that fails goes again
@@ -320,8 +338,8 @@ session kept past its cache's lifetime but within the day still carries on;
 its line says `lapsed` (`journal.md`), since that call pays for the whole
 session again. a different effort, such as
 the level a send-back raises it to, carries on. a fanned-out step runs its
-tasks side by side and cannot say `resume`; it is refused when the flow
-loads. a provider that cannot carry a session on, such as `fake`, asks the
+tasks side by side and never carries a session on: its own `continue:
+resume` is refused when the flow loads, and the default leaves it fresh. a provider that cannot carry a session on, such as `fake`, asks the
 step fresh. an eval case records which sessions its steps went on from, and
 its replay sends the same carried-on prompts. the api provider keeps a step's
 messages for as long as the run runs and marks each prompt for the cache with the hour lifetime; a run

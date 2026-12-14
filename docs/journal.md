@@ -420,12 +420,19 @@ and `continued`
   `shell_writes_unchecked`, and `python run.py spend`, the token cap and the
   retro read it as nothing spent ("no call"), never as a step not counted.
 - `continued` is only on the line of a step that carried its own session on
-  (`continue: resume`, `writing-a-flow.md`): the id of the session it carried
-  on. its `tokens` and `cost` are what the call added, not the whole
+  (the default, `writing-a-flow.md` section 7): the id of the session it
+  carried on. its `tokens` and `cost` are what the call added, not the whole
   session's, and `session` is the copy the call wrote. `lapsed` follows it
   when that session had waited past its cache's lifetime: the seconds it
   waited. such a call writes the whole session to the cache again, so its
   cost is a cold re-entry, not a warm one.
+- `session_advice` is only on the line of a step whose go kept a session:
+  what its next go should do with it, `next` `resume` or `fresh` (fresh at or
+  past the size line's edge), `why`, `context` (the tokens it holds, an
+  estimate from the go's usage and turns), `aim` and `edge` (the line, the
+  flow's `session_size` or 400000 and 600000), `within` (its cache's
+  lifetime in seconds, null when not known) and `measured: false`. it is
+  observed only.
 - `turns` is only on the line of a step whose every go the provider said the
   turns of (`num_turns` in `claude`'s answer): their sum, the model's turns
   with the tool calls between them. a carried-on call's figure is not taken,

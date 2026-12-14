@@ -69,7 +69,8 @@ def test_a_two_step_run_takes_changed_from_git_read_from_the_transcript(
                   + " && sed -n '1,3p' TASK.md 2>&1 | head -5"})])
     monkeypatch.setattr(handoff, "PROJECTS", projects)
     a_flow(tmp_path, monkeypatch, "two", ["worker", "reviewer"],
-           tail="workdir: " + place.as_posix() + "\n" + CLAUDE)
+           tail="workdir: " + place.as_posix() + "\ncontinue: fresh\n"
+           + CLAUDE)
     fake_cli(answer(WORKER, session="w-1"), answer(REDO, session="r-1"),
              answer(WORKER.replace("fixed it", "fixed the notes too"),
                     session="w-2"),

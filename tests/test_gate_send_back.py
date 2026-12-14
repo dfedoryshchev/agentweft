@@ -4,6 +4,7 @@ import sys
 
 sys.path.insert(0, ".")
 from agentweft.runner import engine, router
+from agentweft.runner.prompts import CARRIED_ON
 from test_stops import a_flow, answer, ends, no_waiting, steps_of, the_folder
 
 SAYS_TWO = ("import sys; sys.exit('still broken' if 'two' in "
@@ -80,7 +81,8 @@ def test_a_patcher_that_answers_in_prose_is_sent_back_once_then_stops(
     assert engine.main() == 2
     prompts = sent(cli)
     assert len(prompts) == 3
-    assert "# patcher" in prompts[2] and "# worker" not in prompts[2]
+    assert prompts[2].startswith(CARRIED_ON) and "# worker" not in prompts[2]
+    assert "--resume" in cli.calls[2]["argv"]
     tail = prompts[2][prompts[2].rindex("red-test"):]
     assert "1 failed" in tail
     [end] = ends()

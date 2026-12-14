@@ -640,8 +640,8 @@ CASES = {
         "args": ["--task", FEATURE], "ends": ["parked"], "answers": {
             "planner.md": [MUL_PLAN, MUL_UP],
             "tester.md": [MUL_RED],
-            "worker.md": [say(MUL_BUILT, {"calc.py": WITH_MUL})] * 2,
-            "reviewer.md": [MUL_REDO]}},
+            "worker.md": [say(MUL_BUILT, {"calc.py": WITH_MUL})] * 3,
+            "reviewer.md": [MUL_REDO] * 3}},
     ("build-feature", "spec-rewrite"): {
         "place": {"calc.py": ADD_ONLY, "TASK.md": MUL_SPEC},
         "args": ["--task", FEATURE], "ends": ["parked"], "answers": {
@@ -747,12 +747,9 @@ CASES[("fix-with-test", "wrong-test")]["answers"]["retro.md"] = [FIX_RETRO]
 # the knobs a flow turns on that no shipped flow ships with: each case is a
 # pinned path with the shipped flow's file changed by `knobs` and nothing else
 KNOBBED = {
-    ("build-feature", "resume-carried"): (
-        "redo", {"steps": {"worker.md": {"continue": "resume"},
-                           "reviewer.md": {"continue": "resume"}}}, {}),
-    ("fix-with-test", "resume-carried"): (
-        "wrong-test", {"steps": {"worker.md": {"continue": "resume"},
-                                 "patcher.md": {"continue": "resume"}}}, {}),
+    ("build-feature", "fresh-asked"): ("redo", {"continue": "fresh"}, {}),
+    ("fix-with-test", "fresh-asked"): ("wrong-test", {"continue": "fresh"},
+                                       {}),
     ("build-feature", "terse-readers"): (
         "pass", {"steps": {"planner.md": {"verbosity": "terse"},
                            "reviewer.md": {"verbosity": "terse"},
@@ -1652,12 +1649,12 @@ def test_a_build_feature_run_of_twelve_step_calls_ends_on_its_retro(
 
 
 @pytest.mark.parametrize("flow, path, off, gone", [
-    ("build-feature", "resume-carried", no_carry, '"continued": "worker-1"'),
-    ("fix-with-test", "resume-carried", no_carry, '"continued": "patcher-1"'),
+    ("build-feature", "redo", no_carry, '"continued": "worker-1"'),
+    ("fix-with-test", "wrong-test", no_carry, '"continued": "patcher-1"'),
     ("build-feature", "terse-readers", no_terse, '"asked": "terse"'),
     ("build-feature", "redo", no_retro, '"step": "retro.md"'),
     ("fix-with-test", "wrong-test", no_retro, '"step": "retro.md"')],
-    ids=["build-feature/resume-carried", "fix-with-test/resume-carried",
+    ids=["build-feature/redo-carried", "fix-with-test/wrong-test-carried",
          "build-feature/terse-readers", "build-feature/redo",
          "fix-with-test/wrong-test"])
 def test_a_knob_golden_fails_with_its_mechanism_switched_off(

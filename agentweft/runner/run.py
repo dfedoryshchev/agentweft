@@ -8,8 +8,8 @@ from agentweft.roles import resolver
 
 from .config import asks_for_verdict, declared, fanout_step, verdict, where
 from agentweft import providers
-from agentweft.flow.spec import (MID_BUILD, RED_PROOF, RESUME, REVIEWER,
-                                 TEST_STOPS, brief_on,
+from agentweft.flow.spec import (MID_BUILD, RED_PROOF, REVIEWER,
+                                 TEST_STOPS, brief_on, continues,
                                  check_project_gates, grant_of, lead_of,
                                  off_lead, own_steps, step_id, step_name,
                                  steps_named)
@@ -1525,7 +1525,7 @@ class Run(object):
     def continues(self, step):
         for s in self.fm.steps:
             if step_id(s) == step:
-                return s.get("continue") == RESUME
+                return continues(s, self.fm)
         return False
 
     def carry_for(self, step, used, head):
@@ -1591,6 +1591,23 @@ class Run(object):
         if self.record is not None:
             self.record.data["sessions"] = self.sessions
             self.record.save(self.budget)
+
+    def advice_for(self, step, answer):
+        """-> what the step's next go should do with the session this go
+        kept, read against the flow's `session_size` (`warm.advice`); None
+        when no session was kept or its size is not known."""
+        with self.lock:
+            kept = dict(self.sessions.get(step) or {})
+        replies = [r for r in getattr(answer, "replies", ()) or ()
+                   if r and getattr(r, "session", None) == kept.get("id")]
+        size = warm.context_of(replies[-1]) if replies else None
+        if not kept or size is None:
+            return None
+        line = (self.fm.get("session_size") if self.fm is not None
+                else None) or {}
+        return warm.advice(size, kept.get("lifetime"),
+                           aim=line.get("aim", warm.AIM),
+                           edge=line.get("edge", warm.EDGE))
 
     def preflight_for(self, step):
         for s in self.fm.steps:
@@ -2203,12 +2220,17 @@ class Run(object):
             raise
         finally:
             used.facts_handed = None
+            # the provider object is shared: a call the runner makes on it
+            # after this one (a consult, the retro, the acceptance checks)
+            # would otherwise fork this step's session
+            used.carry = None
             if carry:
                 with self.lock:
                     self.busy.discard(step)
             self.held_rulings(step)
         if carry:
             self.keep_session(step, used, held, answer, carry)
+            tried.advice = self.advice_for(step, answer)
         self.read_facts(tried, used)
         text, cached = answer
         self.produced[step] = text

@@ -39,7 +39,12 @@ def api_flow(tmp_path, monkeypatch, steps):
 
 
 def asked(body):
-    return body["messages"][0]["content"]
+    """-> the text of the first message: a step that carries its session on
+    sends it as text blocks marked for the cache."""
+    content = body["messages"][0]["content"]
+    if isinstance(content, str):
+        return content
+    return "".join(b.get("text", "") for b in content)
 
 
 # what the flow may say

@@ -202,6 +202,14 @@ FLOW_ONLY = (
          "start commit and on the end state: n of m met, observed, never a "
          "stop. a phase's exit names its acceptance lines in words the "
          "operator reads."),
+    Pair("flow.continue", "",
+         "whether the flow's steps carry their own session on when they go "
+         "again, under a step's own `continue`. an agent is one session from "
+         "start to end, and a phase has no word for going again."),
+    Pair("flow.session_size", "",
+         "the session size a step that carries its session on aims under, "
+         "and the edge past which the next go is advised to start fresh. a "
+         "phase has no session to size."),
     Pair("flow.facts_per_run", "",
          "how many new facts one run's retro may have the runner write. a "
          "phase keeps no facts of its own, so it has nothing to cap."),

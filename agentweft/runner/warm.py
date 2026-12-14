@@ -33,6 +33,42 @@ TIMEOUT = 120
 
 STARTED = []
 
+# the size line a carried session is read against, in tokens: under AIM it
+# carries on, from EDGE on the advice is to start fresh. neither is measured
+AIM = 400000
+EDGE = 600000
+
+
+def context_of(reply):
+    """-> about how many tokens the session a go left holds: its input is
+    summed over its turns, so with a context growing by turn the last turn
+    read about twice the mean; None when the go said no usage."""
+    usage = getattr(reply, "usage", None)
+    if usage is None:
+        return None
+    turns = getattr(reply, "turns", None) or 1
+    taken = usage.input_tokens
+    return int(min(taken, 2.0 * taken / max(turns, 1)) + usage.output_tokens)
+
+
+def advice(context, lifetime, aim=AIM, edge=EDGE):
+    """-> what a step's next go should do with the session this go left,
+    read off the size it holds against the size line: carry it on, or start
+    fresh once it is at the edge. `within` is how long its cache lives, past
+    which carrying it on reads it whole again. observed only."""
+    if context >= edge:
+        nxt, why = "fresh", ("it holds about " + str(context) + " tokens, at"
+                             " or past the edge of " + str(edge))
+    elif context >= aim:
+        nxt, why = "resume", ("it holds about " + str(context) + " tokens,"
+                              " past the aim of " + str(aim) + " and short"
+                              " of the edge of " + str(edge))
+    else:
+        nxt, why = "resume", ("it holds about " + str(context) + " tokens,"
+                              " under the aim of " + str(aim))
+    return {"next": nxt, "why": why, "context": context, "aim": aim,
+            "edge": edge, "within": lifetime, "measured": False}
+
 
 def wanted(argv):
     return FLAG in argv

@@ -344,7 +344,8 @@ def test_a_run_over_two_kinds_of_provider_says_mixed_in_the_journal(
 
 
 def test_a_cached_answer_is_not_charged(tmp_path, monkeypatch, fake_cli):
-    a_flow(tmp_path, monkeypatch, "again", ["worker"])
+    a_flow(tmp_path, monkeypatch, "again", ["worker"],
+           tail=CLAUDE + "continue: fresh\n")
     fake_cli(answer("done\n", usage={"input_tokens": 5, "output_tokens": 1}))
     run = run_for("again")
     run.step("worker.md")
