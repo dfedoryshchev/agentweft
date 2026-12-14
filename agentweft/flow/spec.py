@@ -722,6 +722,8 @@ def check(raw):
         bad.append("send_backs should be a whole number, 0 or more")
     if "consults" in raw and not counts(raw["consults"]):
         bad.append("consults should be a whole number, 0 or more")
+    elif raw.get("consults"):
+        bad.extend(check_consults(raw))
     if "facts_per_run" in raw and not counts(raw["facts_per_run"]):
         bad.append("facts_per_run should be a whole number, 0 or more")
     if "tickets_per_run" in raw and not counts(raw["tickets_per_run"]):
@@ -900,6 +902,17 @@ def check_continue(step):
         return ["continue: resume on a fanned-out step, whose tasks run side"
                 " by side with no one session to carry on"]
     return []
+
+
+def check_consults(raw):
+    """a consult answers under its role's file (`architect.md`), so a step
+    of the route that plays that role holds the name a consult would."""
+    held = [s["role"] for s in raw.get("steps") or []
+            if isinstance(s, dict) and s.get("role") in OFF_ROUTE]
+    return ["consults: " + str(raw["consults"]) + " beside a " + role
+            + " step: a consult answers as " + role + ".md, the name that"
+            " step holds, so give consults: 0" for role in
+            sorted(set(held))]
 
 
 def lead_of(raw):

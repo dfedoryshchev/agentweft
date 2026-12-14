@@ -1,0 +1,74 @@
+name: preset
+retro: true
+retro_edits: observe
+acceptance: true
+lead: planner
+consults: 0
+steps:
+  - role: planner
+    prompt: planner.md
+    writes: none
+    tools: [read, grep, shell]
+  - role: ba
+    prompt: ba.md
+    writes: none
+    tools: [read, grep]
+    gates:
+      - gate: regex
+        pattern: "^REQUEST: one reading\\s*$"
+        present: true
+  - role: architect
+    prompt: architect.md
+    writes: none
+    tools: [read, grep]
+    gates:
+      - gate: regex
+        pattern: "^DESIGN: \\S+ owns \\S"
+        present: true
+  - role: tester
+    prompt: tester.md
+    writes: tests
+    must_produce: "FAILS:"
+    gates:
+      - gate: red-test
+        red: true
+        command: ["python", "-m", "pytest", "-q", "{test}"]
+  - role: worker
+    prompt: worker.md
+    writes: product
+    writes_tests: true
+    gates:
+      - gate: command
+        command: ["python", "-m", "pytest", "-q"]
+        expect: 0
+        timeout: 300
+      - gate: red-first
+        command: ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "--junitxml={results}", "{test}"]
+        results: junit
+  - role: reviewer
+    prompt: reviewer.md
+    writes: none
+    tools: [read, grep, shell]
+    on_redo: worker
+    on_missed: tester
+    lens: "the spec and the tests: each thing the spec asks for has code and a test that checks it, and nothing the feature does not need has changed"
+  - role: reviewer
+    prompt: reviewer-runs.md
+    writes: none
+    tools: [read, grep, shell]
+    on_redo: worker
+    lens: "what the tests do not run, and the project's own way: the new code run by hand on the boundaries, the bad input and the error paths the tests leave out, and the change held to the conventions the project's facts, its spec and its code already keep"
+reviewers: 2
+small_reviewers: 2
+promises:
+  inputs: a feature to build, and the spec it names
+  outputs: a plan held to the request and to the code, failing tests, then the code that turns them green, then the files it changed
+  invariants:
+    - every line names a file
+    - the plan is checked against the request and the code before a test is written
+    - the tests are written before the code, and fail without it
+    - the whole suite passes once the code is in
+spec_files: additions
+max_calls: 16
+timeout: 600
+retries: 2

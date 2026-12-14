@@ -633,7 +633,15 @@ many a run makes, one per question:
 
     consults: 2
 
-0, the default, turns it off, and no shipped flow turns it on. the two roles are
+0, the default, turns it off, and no shipped flow turns it on, and only the
+lead is taught the `CONSULT:` line, only when the cap is above 0. a consult
+answers under its role's file (`architect.md`), so `consults:` above 0 in a
+flow with a `ba` or `architect` step is refused when the flow loads. the
+preset in `flows/_preset` is such a flow: build-feature's work with a business
+analyst and an architect as steps after the planner, each ending on a typed
+line its regex gate reads (`REQUEST: one reading`, `DESIGN: <file> owns
+<what>`), with `consults: 0`; no list of the shipped flows names it, and it
+runs by its folder's name, `_preset`. the two roles are
 in no step of the route, read only, and decide nothing. the page is read for
 every risk above first, so a question that names a test the run started with,
 sits beside an unruled spec mark, carries a `SPLIT:` line or a line the runner

@@ -17,7 +17,7 @@
     "worker.md go 1 11ad043f064d9552e92eb3b51d989ab0dd51138cbe0abbb822fea76c9956fdf0"
   ],
   "build-feature/consult-cite": [
-    "architect.md go 1 2e4a316d9cd1e94d5e8714c0b063e4346b34771285743983a1931d691dc6308b",
+    "architect.md go 1 57958cf9e91deb0b53128a2a74184b54a936ed05a2eae4d6c2f5d107647999f3",
     "planner.md go 1 63b30c702a72254c64bec42f89371ecc0c188ab0ced037e94856423725e50404",
     "planner.md go 2 86262180da78f5487d613b05f3a6ebdbe97ac2b5fe14153bce3d37f3691c97e6",
     "retro.md go 1 af073dbef92f6fe024e2af72444483db0adbad238f2dfb5672711d62dcffd03a",
@@ -27,7 +27,7 @@
     "worker.md go 1 617b3b6f480582dbd884a59e5bc63cc397c229d8fb27c83592af72c01a692c55"
   ],
   "build-feature/consult-risk": [
-    "architect.md go 1 2e4a316d9cd1e94d5e8714c0b063e4346b34771285743983a1931d691dc6308b",
+    "architect.md go 1 57958cf9e91deb0b53128a2a74184b54a936ed05a2eae4d6c2f5d107647999f3",
     "planner.md go 1 63b30c702a72254c64bec42f89371ecc0c188ab0ced037e94856423725e50404"
   ],
   "build-feature/escalated-resume": [
