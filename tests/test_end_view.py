@@ -129,6 +129,56 @@ def test_every_block_stands_apart_so_markdown_folds_none_into_an_item():
         assert line == "" or re.match(r"^(?:  )?\S", line), line
 
 
+COMMAND = "agentweft fix-with-test --resume f-1"
+STOPPED = ("- stopped: gate failed at patcher.md - red-test: exit 1, wanted 0:"
+           " FAILED test_calc.py::test_total_empty_list")
+FAILED_HEAD = "\n".join([
+    "# fix-with-test f-1: failed at patcher.md", "", "## the one decision",
+    STOPPED, "  " + front.CARRY, "", "## not done",
+    "- not done: the run stopped at patcher.md, which runs again when carried"
+    " on; what carries it on is under needs the operator", "",
+    "## full record", "", "## needs the operator",
+    "- the red test still fails", "", "to carry on", "  " + COMMAND])
+
+
+def test_a_failed_run_s_view_never_points_at_a_section_it_does_not_show():
+    show = show_of(ended(FAILED_HEAD, status=taskstate.FAILED, exit=1,
+                         reason="gate_failed"))
+    lines = show.split("\n")
+    assert "needs the operator" not in show and "below" not in show, lines
+    waits = lines[lines.index("waits on you:") + 1:]
+    assert waits[:2] == [STOPPED, "  to carry on: " + COMMAND], lines
+
+
+def test_a_stop_whose_head_lost_its_command_names_the_handoff_for_it():
+    head = FAILED_HEAD.split("\n## full record")[0]
+    show = show_of(ended(head, status=taskstate.FAILED, exit=1))
+    lines = show.split("\n")
+    assert "needs the operator" not in show and "below" not in show, lines
+    waits = lines[lines.index("waits on you:") + 1:]
+    assert waits[:2] == [STOPPED, "  to carry on: the command is in the"
+                         " handoff"], lines
+
+
+def test_a_declined_run_s_view_says_nothing_carries_it_on_in_itself():
+    head = FAILED_HEAD.replace(front.CARRY, front.DECLINED)
+    show = show_of(ended(head, status=taskstate.COMPLETED))
+    lines = show.split("\n")
+    assert "needs the operator" not in show and "below" not in show, lines
+    waits = lines[lines.index("waits on you:") + 1:]
+    assert waits[:2] == [STOPPED, "  nothing carries it on."], lines
+
+
+def test_a_stop_whose_recommendation_holds_the_command_says_it_once():
+    head = FAILED_HEAD.replace(
+        "  " + front.CARRY, "  " + front.CARRY + "\n  recommendation: raise"
+        " the cap and carry on: " + COMMAND + " --max-usd 4")
+    lines = show_of(ended(head, status=taskstate.FAILED)).split("\n")
+    waits = lines[lines.index("waits on you:") + 1:]
+    assert waits[:2] == [STOPPED, "  recommendation: raise the cap and carry"
+                         " on: " + COMMAND + " --max-usd 4"], lines
+
+
 def test_the_skill_prints_show_once_and_never_the_data_block():
     from test_supervisor_skill import item
 

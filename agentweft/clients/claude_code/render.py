@@ -79,6 +79,45 @@ def grouped(lines, labels):
     return out
 
 
+CARRY = "  to carry on: "
+NO_CARRY = "  nothing carries it on."
+IN_THE_HANDOFF = "the command is in the handoff"
+
+
+def command_of(parts):
+    """-> the command the head's needs section carries the run on with, ""
+    when the head holds none (a head cut before that section)."""
+    from agentweft.runner import summary
+
+    lines = parts.get(summary.NEEDS) or []
+    if summary.CARRY_ON not in lines:
+        return ""
+    at = len(lines) - 1 - lines[::-1].index(summary.CARRY_ON)
+    said = [l.strip() for l in lines[at + 1:] if l.startswith("  ")
+            and l.strip()]
+    return said[0] if said else ""
+
+
+def carried(entry, parts):
+    """-> `entry` with the stop's pointer to a section the view does not
+    show said in the view itself: the command that carries the run on, once
+    (where the entry's own recommendation already holds it, nothing more),
+    or that nothing carries it on."""
+    out = []
+    command = command_of(parts)
+    for line in entry:
+        if line.strip() == front.DECLINED:
+            out.append(NO_CARRY)
+        elif line.strip() == front.CARRY:
+            if not command:
+                out.append(CARRY + IN_THE_HANDOFF)
+            elif not any(command in l for l in entry):
+                out.append(CARRY + command)
+        else:
+            out.append(line)
+    return out
+
+
 def waiting_on(parts):
     """-> the entries of the head's one decision that wait on the operator,
     each its lines: not the lead's own decisions, the operator's own
@@ -89,7 +128,7 @@ def waiting_on(parts):
         if first == front.NOTHING_WAITS or first.startswith(DECIDED) or \
                 first.startswith(UNWAITED):
             continue
-        out.append(e)
+        out.append(carried(e, parts))
     return out
 
 

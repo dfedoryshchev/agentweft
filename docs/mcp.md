@@ -505,7 +505,9 @@ an end comes to `claude-code` with `show` in place of the head and `said`:
 the operator's view of the end, built by a program from the head's own
 sections, never worded by a model: the outcome line; under `waits on you:`
 what in the head's one decision waits on the operator (not the lead's own
-decisions, nor the operator's answers); under `to know:` the work left
+decisions, nor the operator's answers), a stop saying in the view itself
+what carries it on (`to carry on: <the command>`, once, or `nothing carries
+it on.`), never pointing at a section the view does not show; under `to know:` the work left
 undone, the doubts, a defect found beside the change, a test left red, a
 spec line or a check the run did not wait on, five at most, then one line
 after the last, `- and <n> more in the handoff`, counting the rest and what
