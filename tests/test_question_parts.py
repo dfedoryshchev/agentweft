@@ -148,6 +148,19 @@ def test_one_needs_with_parts_1_to_4_shows_every_part_in_words():
                    said if line[:1].isdigit())
 
 
+def test_a_numbered_list_in_a_flow_with_a_lead_offers_the_lead_decides():
+    lead = question.LABELS[question.YOU_DECIDE][0]
+    _, asking = asked(FOUR, leads=True)
+    said = ClaudeCode().ask(asking, False)["words"]["say"].split("\n")
+    assert "or answer `" + lead + "` to hand the whole question to the lead" \
+        in said, said
+    assert said[-1] == "your next message is the answer"
+    assert ClaudeCode().answer_of(asking, {"picked": lead}) == (
+        question.YOU_DECIDE, "")
+    _, alone = asked(FOUR)
+    assert lead not in ClaudeCode().ask(alone, False)["words"]["say"]
+
+
 def test_more_parts_than_one_call_holds_are_asked_in_words():
     text = "\n\n".join("NEEDS: point %d? Options are yes, no" % n
                        for n in range(1, 6))

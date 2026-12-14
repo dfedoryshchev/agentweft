@@ -28,6 +28,7 @@ NEXT = "your next message is the answer"
 QUESTIONS = 4
 HEADED = "part %d of %d"
 PARTS = "this question has %d parts; answer each by its number:"
+HAND_OVER = "or answer `%s` to hand the whole question to the lead"
 # protocol words a label would otherwise show the operator
 PLAIN = {question.LABELS[question.CLOSE][0]: "end with no change",
          question.NO_RED_STANDS[0]: "make a change anyway"}
@@ -116,6 +117,9 @@ def numbered(asking):
             if part["recommends"] else ""))
     if asking.get("recommends") and not any(p["recommends"] for p in parts):
         say.append(RECOMMENDS + asking["recommends"])
+    for o in asking["options"]:
+        if o["id"] == question.YOU_DECIDE:
+            say.append(HAND_OVER % o["label"])
     return said_as(asking, asking["title"], [], say)
 
 
