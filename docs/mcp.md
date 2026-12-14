@@ -242,7 +242,9 @@ a full path to a folder stops the server at its start.
 `agentweft/integrations/claude-code/` is a plugin folder: `.mcp.json` names
 `agentweft mcp`, the `agentweft` skill tells a session how to supervise a run
 (size and pick the flow through `agentweft doctor --brief`, `list --brief`
-and `size`, show the task, start it, wait, relay the operator's answer as given,
+(each lead by its role's name, `business analyst` for `ba`; `--json` keeps
+the id, as does every flow file and the record; the end view names a role
+the same way where it says who raised or settled something) and `size`, show the task, start it, wait, relay the operator's answer as given,
 hand back the end's `show` once; every line a command or tool prints that it
 passes on is quoted as printed, never reworded into another claim;
 `docs/workflows.md`),

@@ -15,6 +15,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.mcp import guard, server
+from agentweft.roles import names
 from agentweft.runner import cli, door, prompts, sizing
 
 REPO = Path(__file__).resolve().parent.parent
@@ -301,7 +302,8 @@ def test_list_brief_is_one_line_per_startable_flow(monkeypatch):
     for line, f in zip(lines, startable):
         assert line.startswith(f["name"] + ": "), line
         assert f["promises"]["inputs"] in line
-        assert ("lead " + f["lead"]) in line if f["automation"] else \
+        assert ("lead " + names.name_of(f["lead"])) in line \
+            if f["automation"] else \
             "no lead: every question goes to the operator" in line
     assert all(f["automation"] for f in startable), \
         "every shipped flow names a lead"

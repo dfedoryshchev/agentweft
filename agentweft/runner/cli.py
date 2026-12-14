@@ -149,8 +149,10 @@ def list_json(argv):
 def brief_of(f):
     """-> one flow of `list --brief` in one line: what it takes and gives,
     its lead, and that it takes no task where it does not."""
+    from agentweft.roles.names import name_of
+
     p = f["promises"]
-    lead = ("lead " + str(f["lead"])) if f.get("automation") else \
+    lead = ("lead " + name_of(f["lead"])) if f.get("automation") else \
         "no lead: every question goes to the operator"
     return (f["name"] + ": takes " + " ".join(p["inputs"].split())
             + "; gives " + " ".join(p["outputs"].split()) + "; " + lead

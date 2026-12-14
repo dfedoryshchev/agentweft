@@ -222,7 +222,9 @@ def view(head, status=None):
         notes = known(parts)
     if notes:
         out.append([KNOW] + notes)
-    return [[clipped(l) for l in block] for block in out]
+    from agentweft.roles.names import named
+
+    return [[clipped(named(l)) for l in block] for block in out]
 
 
 def ended(result):
