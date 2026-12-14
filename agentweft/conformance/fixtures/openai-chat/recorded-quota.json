@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-recorded-quota",
+  "wire": "openai-chat",
+  "source": "recorded 2026-12-14 from a local stub over a socket (127.0.0.1, agentweft 051d98c5, httpx 0.29.0); the stub was scripted to OpenAI's published Chat Completions shapes, no model ran",
+  "says": "an insufficient_quota 429 is an outage",
+  "step": {"model": "case-quota"},
+  "reply": {"status": 429, "body": {"error": {"message": "You exceeded your current quota, please check your plan and billing details.", "type": "insufficient_quota", "param": null, "code": "insufficient_quota"}}},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\"", "\"model\""], "lacks": ["\"tools\"", "\"stream\"", "\"max_completion_tokens\"", "\"reasoning_effort\""]},
+  "expect": {"kind": "outage", "usage": "none"}
+}

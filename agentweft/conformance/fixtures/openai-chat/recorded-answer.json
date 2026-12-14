@@ -1,0 +1,12 @@
+{
+  "v": 1,
+  "id": "chat-recorded-answer",
+  "wire": "openai-chat",
+  "source": "recorded 2026-12-14 from a local stub over a socket (127.0.0.1, agentweft 051d98c5, httpx 0.29.0); the stub was scripted to OpenAI's published Chat Completions shapes, no model ran",
+  "says": "a whole answer over a socket, usage read, the asked model judged the same",
+  "exercises": ["usage", "served_model"],
+  "step": {"model": "case-answer"},
+  "reply": {"status": 200, "body": {"id": "chatcmpl-stub-case-answer", "object": "chat.completion", "created": 1765497600, "model": "case-answer", "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok", "refusal": null, "annotations": []}, "logprobs": null, "finish_reason": "stop"}], "usage": {"prompt_tokens": 20, "completion_tokens": 2, "total_tokens": 22, "prompt_tokens_details": {"cached_tokens": 0, "audio_tokens": 0}, "completion_tokens_details": {"reasoning_tokens": 0, "audio_tokens": 0, "accepted_prediction_tokens": 0, "rejected_prediction_tokens": 0}}, "service_tier": "default", "system_fingerprint": "fp_stub"}},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\"", "\"model\""], "lacks": ["\"tools\"", "\"stream\"", "\"max_completion_tokens\"", "\"reasoning_effort\""]},
+  "expect": {"kind": "answer", "text": "ok", "model": "case-answer", "served": "same", "usage": "some"}
+}

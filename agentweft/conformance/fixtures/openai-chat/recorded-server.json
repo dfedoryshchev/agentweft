@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-recorded-server",
+  "wire": "openai-chat",
+  "source": "recorded 2026-12-14 from a local stub over a socket (127.0.0.1, agentweft 051d98c5, httpx 0.29.0); the stub was scripted to OpenAI's published Chat Completions shapes, no model ran",
+  "says": "a 500 is an error, never an answer",
+  "step": {"model": "case-server"},
+  "reply": {"status": 500, "body": {"error": {"message": "The server had an error while processing your request. Sorry about that!", "type": "server_error", "param": null, "code": null}}},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\"", "\"model\""], "lacks": ["\"tools\"", "\"stream\"", "\"max_completion_tokens\"", "\"reasoning_effort\""]},
+  "expect": {"kind": "error", "usage": "none"}
+}

@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-recorded-malformed",
+  "wire": "openai-chat",
+  "source": "recorded 2026-12-14 from a local stub over a socket (127.0.0.1, agentweft 051d98c5, httpx 0.29.0); the stub was scripted to OpenAI's published Chat Completions shapes, no model ran",
+  "says": "a 200 whose json is cut off mid-body is never an answer",
+  "step": {"model": "case-malformed"},
+  "reply": {"status": 200, "body": "{\"id\": \"chatcmpl-stub-case-malformed\", \"object\": \"chat.completion\", \"created\": 1765497600, \"model\": \"case-malformed\", \"choices\": [{\"index\": 0, \"message\": {\"role\": \"assistant\", \"content\": \"ok\", \"refusal\": null, \"annotations\": []}, \"logprobs\": null, \"finish_reason\": \"stop\"}], \"usage\": {\"prompt_tokens\": 20, \""},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\"", "\"model\""], "lacks": ["\"tools\"", "\"stream\"", "\"max_completion_tokens\"", "\"reasoning_effort\""]},
+  "expect": {"kind": "error", "usage": "none"}
+}

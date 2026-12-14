@@ -1,0 +1,11 @@
+{
+  "v": 1,
+  "id": "chat-recorded-ratelimit",
+  "wire": "openai-chat",
+  "source": "recorded 2026-12-14 from a local stub over a socket (127.0.0.1, agentweft 051d98c5, httpx 0.29.0); the stub was scripted to OpenAI's published Chat Completions shapes, no model ran",
+  "says": "a rate-limit 429 is an error worth going again, never an outage (the stub's retry-after header is not kept here: a fixture reply holds no headers)",
+  "step": {"model": "case-ratelimit"},
+  "reply": {"status": 429, "body": {"error": {"message": "Rate limit reached for case-ratelimit in organization org-stub on requests per min (RPM): Limit 3, Used 3, Requested 1. Please try again in 20s.", "type": "requests", "param": null, "code": "rate_limit_exceeded"}}},
+  "wire_gets": {"has": ["/chat/completions", "\"messages\"", "\"model\""], "lacks": ["\"tools\"", "\"stream\"", "\"max_completion_tokens\"", "\"reasoning_effort\""]},
+  "expect": {"kind": "error", "usage": "none"}
+}
