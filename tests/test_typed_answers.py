@@ -51,7 +51,7 @@ RED = dict(GREEN, tests=[{"test": TEST, "before": "red", "after": "red"}])
 def test_the_items_handed_on_carry_their_ids():
     assert hasattr(handoff, "item_id"), "no handoff.item_id"
     h = types.SimpleNamespace(role="worker", block=handoff.parse(WORKER),
-                              carried=(), asked=(), meta={})
+                              carried=(), asked=(), answered=(), meta={})
     said = NL.join(handoff.brief(h))
     assert "- [worker.n1] " + ITEM in said
     assert "- [worker.d1] " + DOUBT in said
