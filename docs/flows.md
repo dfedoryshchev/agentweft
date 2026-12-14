@@ -245,7 +245,7 @@ own `brief:` wins over the flow's. on is the default, and the run keeps
 
 ## flow.yaml
 
-    name: weekly digest
+    name: weekly-digest
     steps:
       - role: planner
         prompt: planner.md

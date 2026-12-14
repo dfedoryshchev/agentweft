@@ -18,6 +18,17 @@ def test_every_shipped_flow_parses():
         assert spec.steps
 
 
+def test_every_shipped_flow_is_named_as_its_folder():
+    """the tier table keys a flow's defaults by its name, so a name that is
+    not its folder's asks no default tier."""
+    from agentweft import tiers
+
+    for name in flows_in("flows"):
+        named = runner.config(name).name
+        assert tiers.default_of(named, "retro"), name
+        assert named == name
+
+
 def test_every_step_resolves_to_a_prompt():
     """from the flow's own file, or from the role library, or both.
 

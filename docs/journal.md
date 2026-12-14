@@ -5,8 +5,8 @@
 every run appends a `running` line to `runs/journal.md` before its first
 step, and one more line when it ends:
 
-    2026-01-22 09:14  weekly digest  running  0s  weekly-digest-2026-01-22-091402
-    2026-01-22 09:14  weekly digest  ok  42s  weekly-digest-2026-01-22-091402  weekly-digest-2026-01-22-1.md  5 calls, 600 tokens counted (input 500, output 100), $0.0010 priced, reported $0.0010 (cli x5)  weekly-digest-2026-01-22-091402/handoff.md
+    2026-01-22 09:14  weekly-digest  running  0s  weekly-digest-2026-01-22-091402
+    2026-01-22 09:14  weekly-digest  ok  42s  weekly-digest-2026-01-22-091402  weekly-digest-2026-01-22-1.md  5 calls, 600 tokens counted (input 500, output 100), $0.0010 priced, reported $0.0010 (cli x5)  weekly-digest-2026-01-22-091402/handoff.md
     2026-01-22 18:02  ops-check  failed at reviewer.md  11s  ops-check-2026-01-22-180207  gate failed  3 calls, ~900 tokens estimated, unpriced: no model named x3 (cli x3)  regex: no line starts with "- ["  ops-check-2026-01-22-180207/handoff.md
     2026-01-22 18:40  ops-check  parked at planner.md  9s  ops-check-2026-01-22-184011  parked  1 call, ~300 tokens estimated, unpriced: no model named x1 (cli x1)  waiting for the operator  ops-check-2026-01-22-184011/handoff.md
 
@@ -1528,7 +1528,7 @@ the resumed run has an id of its own, and every journal line it writes ends
 with `resumes <run-id>`, the run the task started as, however many times it has
 been picked up since:
 
-    2026-01-22 09:20  weekly digest  ok (resumed)  12s  weekly-digest-2026-01-22-092011  weekly-digest-2026-01-22-2.md  6 calls, ...  resumes weekly-digest-2026-01-22-091402
+    2026-01-22 09:20  weekly-digest  ok (resumed)  12s  weekly-digest-2026-01-22-092011  weekly-digest-2026-01-22-2.md  6 calls, ...  resumes weekly-digest-2026-01-22-091402
 
 its spend is the whole task's so far, every leg included.
 

@@ -78,7 +78,7 @@ and every step's line in `steps.jsonl` records what it was asked to run on.
 what a role IS lives once, in `roles/library/`, and is appended to whichever
 flow uses it. a flow with nothing to add to a role does not need a file for it.
 
-    name: weekly digest
+    name: weekly-digest
     steps:
       - role: planner
         prompt: planner.md

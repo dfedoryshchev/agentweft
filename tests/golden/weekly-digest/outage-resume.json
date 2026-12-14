@@ -16,18 +16,18 @@
     "6 retro.md ok"
   ],
   "journal": [
-    "<time>  weekly digest  running  <secs>s  weekly-digest-<run>",
-    "<time>  weekly digest  parked at planner.md  <secs>s  weekly-digest-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  weekly-digest-<run>/handoff.md",
-    "<time>  weekly digest  running  <secs>s  weekly-digest-<run>  resumes weekly-digest-<run>",
-    "<time>  weekly digest  ok (resumed)  <secs>s  weekly-digest-<run>  weekly-digest-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6)  weekly-digest-<run>/handoff.md  resumes weekly-digest-<run>"
+    "<time>  weekly-digest  running  <secs>s  weekly-digest-<run>",
+    "<time>  weekly-digest  parked at planner.md  <secs>s  weekly-digest-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  weekly-digest-<run>/handoff.md",
+    "<time>  weekly-digest  running  <secs>s  weekly-digest-<run>  resumes weekly-digest-<run>",
+    "<time>  weekly-digest  ok (resumed)  <secs>s  weekly-digest-<run>  weekly-digest-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  weekly-digest-<run>/handoff.md  resumes weekly-digest-<run>"
   ],
   "index": [
     "PARKED  weekly-digest  at planner.md",
     "weekly-digest-<day>-1.md  weekly-digest  4 steps"
   ],
   "handoff": [
-    "# weekly digest weekly-digest-<run>: waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
-    "weekly digest ran planner.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
+    "weekly-digest ran planner.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -92,8 +92,8 @@
     "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
     "  agentweft weekly-digest --resume weekly-digest-<run> --force",
-    "# weekly digest weekly-digest-<run>: done",
-    "weekly digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: done",
+    "weekly-digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 3 of 3 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -152,7 +152,7 @@
     "## run",
     "- picked up: planner.md",
     "- steps: planner.md <secs>s -> worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), unpriced: model-in-replay x6, reported $0.0600 (claude-sub:login x6), the retro's call included",
+    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 4 lines, head <hash> (agentweft verify weekly-digest-<run>)"
@@ -757,8 +757,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": null,
-      "model_reported": "model-in-replay",
+      "model": "claude-fable-5-1",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -790,7 +790,9 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50"
+          "50",
+          "--model",
+          "claude-fable-5-1"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -803,7 +805,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -828,11 +830,11 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
-      "tier": null,
+      "tier": "frontier",
       "where_from": {
         "connector": "built-in default",
-        "tier": null,
-        "model": null,
+        "tier": "shipped default",
+        "model": "shipped map",
         "effort": null
       },
       "facts": {
@@ -859,14 +861,14 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "started planner.md",
       "step planner.md failed (outage): You've hit your usage limit (exit 1)",
       "provider outage at planner.md: limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
       "parked at planner.md, waiting for the limit to reset",
       "retro not run: the run stopped on provider outage",
-      "# weekly digest weekly-digest-<run>: waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
-      "weekly digest ran planner.md in <secs>s.",
+      "# weekly-digest weekly-digest-<run>: waiting: provider limit at planner.md - limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)",
+      "weekly-digest ran planner.md in <secs>s.",
       "suite: no gates ran; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",
       "## the one decision",
@@ -903,7 +905,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "started planner.md",
       "started worker.md",
       "started merge.md",
@@ -921,8 +923,8 @@
       "  - garden.md: order seeds in march",
       "started retro.md",
       "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
-      "# weekly digest weekly-digest-<run>: done",
-      "weekly digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
+      "# weekly-digest weekly-digest-<run>: done",
+      "weekly-digest picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
       "suite: 3 of 3 gates passed; red first: not proven by a gate.",
       "changed: not a git checkout, so what changed is not recorded here.",
       "## the one decision",

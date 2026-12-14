@@ -12,15 +12,15 @@
     "8 retro.md ok"
   ],
   "journal": [
-    "<time>  weekly digest  running  <secs>s  weekly-digest-<run>",
-    "<time>  weekly digest  ok  <secs>s  weekly-digest-<run>  weekly-digest-<day>-1.md  10 calls, 1200 tokens counted (input 1000, output 200), unpriced: model-in-replay x10, reported $0.0800 (claude-sub:login x10)  weekly-digest-<run>/handoff.md"
+    "<time>  weekly-digest  running  <secs>s  weekly-digest-<run>",
+    "<time>  weekly-digest  ok  <secs>s  weekly-digest-<run>  weekly-digest-<day>-1.md  10 calls, 1200 tokens counted (input 1000, output 200), $0.0020 priced + unpriced: model-in-replay x9, reported $0.0800 (claude-sub:login x10)  weekly-digest-<run>/handoff.md"
   ],
   "index": [
     "weekly-digest-<day>-1.md  weekly-digest  4 steps"
   ],
   "handoff": [
-    "# weekly digest weekly-digest-<run>: done",
-    "weekly digest ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: done",
+    "weekly-digest ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 6 of 6 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -89,7 +89,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s (sent back) -> worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 10 calls, 1200 tokens counted (input 1000, output 200), unpriced: model-in-replay x10, reported $0.0800 (claude-sub:login x10), the retro's call included",
+    "- spend: 10 calls, 1200 tokens counted (input 1000, output 200), $0.0020 priced + unpriced: model-in-replay x9, reported $0.0800 (claude-sub:login x10), the retro's call included",
     "- done",
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 7 lines, head <hash> (agentweft verify weekly-digest-<run>)"
@@ -990,8 +990,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": null,
-      "model_reported": "model-in-replay",
+      "model": "claude-fable-5-1",
+      "model_reported": "claude-fable-5-1",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -1023,7 +1023,9 @@
           "--disable-slash-commands",
           "--restricted",
           "--max-turns",
-          "50"
+          "50",
+          "--model",
+          "claude-fable-5-1"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -1036,7 +1038,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": null,
+      "priced": 0.002,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -1061,11 +1063,11 @@
       "handoff": null,
       "auth_method": "claude.ai",
       "command_path": "<no-bin>/claude",
-      "tier": null,
+      "tier": "frontier",
       "where_from": {
         "connector": "built-in default",
-        "tier": null,
-        "model": null,
+        "tier": "shipped default",
+        "model": "shipped map",
         "effort": null
       },
       "facts": {
@@ -1091,7 +1093,7 @@
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "started planner.md",
     "started worker.md",
     "started merge.md",
@@ -1116,8 +1118,8 @@
     "  - garden.md: order seeds in march",
     "started retro.md",
     "retro: <tmp>/runs/weekly-digest-<run>/retro.md",
-    "# weekly digest weekly-digest-<run>: done",
-    "weekly digest ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: done",
+    "weekly-digest ran planner.md -> worker.md -> merge.md -> reviewer.md (sent back) -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: 6 of 6 gates passed; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",

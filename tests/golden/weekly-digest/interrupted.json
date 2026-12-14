@@ -5,15 +5,15 @@
     "1 planner.md crashed"
   ],
   "journal": [
-    "<time>  weekly digest  running  <secs>s  weekly-digest-<run>",
-    "<time>  weekly digest  failed at planner.md  <secs>s  weekly-digest-<run>  interrupt  0 calls, 0 tokens  interrupted while planner.md was running  weekly-digest-<run>/handoff.md"
+    "<time>  weekly-digest  running  <secs>s  weekly-digest-<run>",
+    "<time>  weekly-digest  failed at planner.md  <secs>s  weekly-digest-<run>  interrupt  0 calls, 0 tokens  interrupted while planner.md was running  weekly-digest-<run>/handoff.md"
   ],
   "index": [
     "INTERRUPTED  weekly-digest  at planner.md"
   ],
   "handoff": [
-    "# weekly digest weekly-digest-<run>: stopped: interrupted at planner.md - interrupted while planner.md was running",
-    "weekly digest ran planner.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: stopped: interrupted at planner.md - interrupted while planner.md was running",
+    "weekly-digest ran planner.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
@@ -170,12 +170,12 @@
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "started planner.md",
     "stopped at planner.md: interrupted while planner.md was running",
     "retro not run: the run stopped on interrupt",
-    "# weekly digest weekly-digest-<run>: stopped: interrupted at planner.md - interrupted while planner.md was running",
-    "weekly digest ran planner.md in <secs>s.",
+    "# weekly-digest weekly-digest-<run>: stopped: interrupted at planner.md - interrupted while planner.md was running",
+    "weekly-digest ran planner.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
     "changed: not a git checkout, so what changed is not recorded here.",
     "## the one decision",
