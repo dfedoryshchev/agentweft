@@ -1558,9 +1558,9 @@ run stops. the journal says `parked at planner.md` where a death says `failed
 at planner.md`, and the run's `handoff.md` (above) opens with a "needs the operator"
 section:
 
-    # park demo park-demo-2026-08-27-173348: needs the operator: ruling at planner.md - waiting for the operator
+    # park-demo park-demo-2026-08-27-173348: needs the operator: ruling at planner.md - waiting for the operator
 
-    park demo ran planner.md in 0.0s.
+    park-demo ran planner.md in 0.0s.
     ...
 
     ## needs the operator
@@ -1568,7 +1568,7 @@ section:
     stopped after  planner.md
 
     nothing failed. planner.md finished and its checks passed. the flow
-    asks for user here, so the rest of it has not run.
+    asks for the operator here, so the rest of it has not run.
 
     ran
       planner.md      0.0s
@@ -1579,6 +1579,7 @@ section:
     what planner.md produced is beside this file, as planner.md.
     read it before carrying on. that file is what the next step gets handed,
     so editing it is how the operator changes what the rest of the run works from.
+    this park takes no --answer: the command below alone carries it on.
 
     to carry on
       agentweft park-demo --resume park-demo-2026-08-27-173348
@@ -1922,10 +1923,12 @@ words under it still go into the question the other lines stop on.
 when the quote is there, the run stops before that step's gates: the journal
 says `stopped at <step>` with cause `conflict`, the outcome is `stopped: spec
 conflict`, exit 2, and the question is in `question.md` and in the handoff's
-"needs the operator" section with the two commands that answer it:
+"needs the operator" section with the commands that answer it, the third
+only in a flow that names a lead:
 
     agentweft build-feature --resume <run-id> --answer "override: <the new rule>"
     agentweft build-feature --resume <run-id> --answer "request: <what to do instead>"
+    agentweft build-feature --resume <run-id> --answer "you decide"
 
 - `override:` lets the request win. the step that stopped runs again, with
   the answer at the end of its prompt and the line `this authorises changing
