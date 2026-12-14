@@ -316,7 +316,7 @@
   ],
   "fix-with-test/no-change": [
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
-    "retro.md go 1 4a5f87de0dc5072e06183dba867087004eb8cfa26c670eb1c7863ddd8c3ffe0c",
+    "retro.md go 1 c166f31bec7fc8e06aacbd871fa42579dba9d5282ef91c525606d815756d5d4a",
     "worker.md go 1 739bab48504688ad7915aff3cc2fddcb2b36f24558a16bb21ed09e911dfc70af",
     "worker.md go 2 971c105541863454e37f0e98928a7ac126c38c49cbbc59ac32a6d7a8a2a41be0"
   ],
@@ -330,7 +330,7 @@
   ],
   "fix-with-test/none-again": [
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
-    "retro.md go 1 0f06582df9ddc3b200cee8e1bd0e960e4a29e634251bc8039a8a4ff23d99cd26",
+    "retro.md go 1 c90a81ad8430ef9f27cb389b6f602b160b1733e852fef067ca6c36dba82c52f7",
     "worker.md go 1 739bab48504688ad7915aff3cc2fddcb2b36f24558a16bb21ed09e911dfc70af",
     "worker.md go 2 da78d2a16d61243aa4816cb587e5ccfa81865ccfb14cdc7e36d2a6b8a0d8af7e"
   ],

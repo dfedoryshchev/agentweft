@@ -4165,11 +4165,16 @@ def decided_asks(decided, passes, run_id, gates=(), edits=None):
     return out
 
 
+LEAD_GOES = ("decided", "overruled", "escalated")
+
+
 def answered_parks(decided, passes, run_id):
     """-> the places in `passes` of the pass each earlier leg parked on whose
     question the operator answered with --answer: what it raised beside its
     question was shown with it, the answer closed that park, and the step run
-    again with the answer asks once more whatever it still asks."""
+    again with the answer asks once more whatever it still asks. the lead's
+    go at that question is kept after the pass that asked it, so it is never
+    taken for that pass."""
     legs = set()
     for d in decided or []:
         found = ruling.settled(d)
@@ -4177,7 +4182,8 @@ def answered_parks(decided, passes, run_id):
             legs.add(found[0])
     out = set()
     for leg in legs:
-        mine = [n for n, p in enumerate(passes) if p.get("run") == leg]
+        mine = [n for n, p in enumerate(passes) if p.get("run") == leg
+                and p.get("outcome") not in LEAD_GOES]
         if mine:
             out.add(mine[-1])
     return out
