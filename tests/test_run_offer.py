@@ -1,0 +1,147 @@
+"""the start offer is the program's: `run_offer` runs the sizer itself and
+hands back the start picker with the sizer's line in its question as the
+sizer printed it, so a session asks it as given and never says the size in
+words of its own. held over stdio, the line against the CLI's own `size
+--brief` output byte for byte; nothing starts."""
+import os
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+from test_door import REPO
+from test_mcp_front import data, home  # noqa: F401
+from test_mcp_session_checks import boxed
+
+from agentweft.mcp import server
+
+
+def git(place, *args):
+    subprocess.run(["git", "-C", str(place), "-c", "user.name=t", "-c",
+                    "user.email=t@t", "-c", "commit.gpgsign=false"]
+                   + list(args), check=True, capture_output=True)
+
+
+def repo_in(place):
+    git(place, "init", "-q")
+    (place / "calc.py").write_text("def total(xs):\n    return sum(xs)\n",
+                                   encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    (place / "calc.py").write_text(
+        "def total(xs):\n    if not xs:\n        return 0\n"
+        "    return sum(xs)\n", encoding="utf-8")
+
+
+def printed(place, *paths):
+    """-> what `agentweft size <paths> --workdir <place> --brief` prints, as
+    the operator's shell gets it."""
+    env = dict(os.environ, PYTHONPATH=str(REPO), PYTHONIOENCODING="utf-8")
+    got = subprocess.run([sys.executable, "-m", "agentweft", "size"]
+                         + list(paths) + ["--workdir", str(place), "--brief"],
+                         cwd=str(REPO), env=env, capture_output=True)
+    return got.stdout.decode("utf-8").replace("\r\n", "\n")
+
+
+def lines_of(question):
+    return question.split("\n")
+
+
+TASK = "total([]) raises; it should return 0\nsee calc.py"
+
+
+def test_the_picker_holds_the_sizer_s_line_as_the_cli_prints_it(home):
+    tmp_path, _, open_ = home
+    repo_in(tmp_path / "place")
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="f", task=TASK,
+                 place=str(tmp_path / "place"), files=["calc.py"])
+    assert not got["isError"], got
+    boxed(got)
+    picker = data(got)["ask"]["picker"]
+    cli = printed(tmp_path / "place", "calc.py")
+    assert cli == "not small, unknown blast, 2 logic lines, 1 file\n", cli
+    lines = lines_of(picker["question"])
+    assert lines[0] == "Start f in " + str((tmp_path / "place").resolve()) \
+        + " on this task?"
+    assert (lines[1] + "\n").encode("utf-8") == cli.encode("utf-8")
+    assert picker["question"].endswith("\n" + TASK)
+    assert [(o["label"], o["description"]) for o in picker["options"]] == [
+        ("start it", "start the run with exactly this task"),
+        ("do not start", "nothing starts")]
+    assert len(picker["header"]) <= 12 and picker["other"] is True
+    from agentweft.clients import schema
+
+    assert schema.check("ask", {"route": "picker", "picker": picker}) == []
+    assert not (tmp_path / "runs").exists() or not [
+        p for p in (tmp_path / "runs").iterdir() if not p.name.startswith(".")]
+
+
+def test_a_place_the_sizer_cannot_read_says_why_in_its_own_line(home):
+    tmp_path, _, open_ = home
+    place = tmp_path / ("pl" + chr(0xE4) + "ce two")
+    place.mkdir()
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="g", task="x", place=str(place),
+                 files=["calc.py"])
+    assert not got["isError"], got
+    cli = printed(place, "calc.py")
+    assert cli.startswith("not sized: ") and cli.count("\n") == 1, cli
+    assert lines_of(data(got)["ask"]["picker"]["question"])[1] + "\n" == cli
+
+
+def test_a_client_with_no_picker_reads_the_same_line_in_its_text(home):
+    tmp_path, _, open_ = home
+    repo_in(tmp_path / "place")
+    c = open_(name="test-client")
+    got = c.call("run_offer", flow="f", task=TASK,
+                 place=str(tmp_path / "place"), files=["calc.py"])
+    assert not got["isError"], got
+    text = got["content"][0]["text"]
+    cli = printed(tmp_path / "place", "calc.py")
+    assert cli.rstrip("\n") in text.split("\n"), text
+    assert TASK in text
+    assert "start it: start the run with exactly this task" in text
+    seen = got["structuredContent"]
+    assert seen["size"] + "\n" == cli and seen["task"] == TASK
+    assert "ask" not in seen
+
+
+@pytest.mark.parametrize("args, said", [
+    ({"flow": "nosuch", "task": "x", "files": []}, "not a flow this server"),
+    ({"flow": "f", "files": []}, "task"),
+    ({"flow": "f", "task": "", "files": []}, "task"),
+    ({"flow": "f", "task": "x", "files": "calc.py"}, "files"),
+    ({"flow": "f", "task": "x", "files": [3]}, "files"),
+    ({"flow": "f", "task": "x", "files": ["--json"]}, "none opening with -"),
+    ({"flow": "f", "task": "x", "files": [""]}, "files"),
+    ({"flow": "f", "task": "x"}, "files"),
+])
+def test_an_offer_it_cannot_make_is_refused_in_words(home, args, said):
+    tmp_path, _, open_ = home
+    c = open_(name="claude-code")
+    got = c.call("run_offer", place=str(tmp_path / "place"), **args)
+    assert got["isError"] is True, got
+    assert said in got["content"][0]["text"], got
+
+
+def test_a_place_outside_the_allowed_folders_is_refused(home, tmp_path_factory):
+    _, _, open_ = home
+    away = tmp_path_factory.mktemp("away")
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="f", task="x", place=str(away), files=[])
+    assert got["isError"] is True
+    assert "outside the folders a run may start in" in \
+        got["content"][0]["text"]
+
+
+def test_the_tool_is_listed_with_the_flows_a_run_may_start():
+    offer = [t for t in server.tools() if t["name"] == "run_offer"]
+    assert len(offer) == 1
+    schema = offer[0]["inputSchema"]
+    assert schema["required"] == ["flow", "task", "place", "files"]
+    assert schema["properties"]["flow"]["enum"] == server.allowed()
+    assert schema["properties"]["files"]["type"] == "array"
+    assert "starts nothing" in offer[0]["description"]

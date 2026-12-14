@@ -304,7 +304,26 @@ def tools(params=None):
          "description": "cancel the run: its leg is stopped and the run"
          " closed",
          "inputSchema": {"type": "object", "additionalProperties": False,
-                         "required": ["run"], "properties": {"run": run}}}]
+                         "required": ["run"], "properties": {"run": run}}},
+        {"name": "run_offer",
+         "description": "offer a run of one allowed flow on a task, in a"
+         " folder, before it starts: it sizes the files named, as `agentweft"
+         " size <files> --workdir <place> --brief` does, and returns the"
+         " start question with the sizer's line in it as printed, the start"
+         " picker as `ask` where the client asks with one. it starts"
+         " nothing.",
+         "inputSchema": {
+             "type": "object", "additionalProperties": False,
+             "required": ["flow", "task", "place", "files"],
+             "properties": {
+                 "flow": {"type": "string", "enum": flows},
+                 "task": {"type": "string", "description": "the exact task"
+                          " run_start will be given"},
+                 "place": {"type": "string", "description": "the full path"
+                           " of the folder the run works in"},
+                 "files": {"type": "array", "items": {"type": "string"},
+                           "description": "the files the task is about,"
+                           " from the folder"}}}}]
 
 
 def view(found, client=None):
@@ -1124,8 +1143,87 @@ def run_cancel(args, params, legacy):
                      "relayed:" + client_of(params), client_adapter(params))
 
 
+START_OPTIONS = (("start it", "start the run with exactly this task"),
+                 ("do not start", "nothing starts"))
+
+
+SIZE_S = 120
+
+
+def offered(flow, place, task, line):
+    """-> the start question: who starts what where, the sizer's line as it
+    printed it, then the task whole."""
+    return ("Start " + flow + " in " + place + " on this task?\n" + line
+            + "\n\n" + task)
+
+
+def size_line(files, place):
+    """-> the line `agentweft size <files> --workdir <place> --brief` prints,
+    run as that command."""
+    import subprocess
+
+    argv = [sys.executable, "-m", "agentweft", "size"] + list(files) + [
+        "--workdir", place, "--brief"]
+    try:
+        # a child left on the server's stdin hangs on windows while the
+        # transport's reader holds that pipe
+        r = subprocess.run(argv, cwd=place, stdin=subprocess.DEVNULL,
+                           capture_output=True, timeout=SIZE_S,
+                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    except subprocess.TimeoutExpired:
+        return "not sized: the sizer took over %ds" % SIZE_S
+    except OSError as e:
+        return "not sized: the sizer did not start: " + type(e).__name__
+    line = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    line = line[:-1] if line.endswith("\n") else line
+    if not line or "\n" in line:
+        return "not sized: the sizer printed %d lines (exit %d)" % (
+            len(line.split("\n")) if line else 0, r.returncode)
+    return line
+
+
+def run_offer(args, params, legacy):
+    flow, task, files = args.get("flow"), args.get("task"), args.get("files")
+    if flow not in allowed():
+        return said("not a flow this server starts: " + str(flow)
+                    + ". it starts: " + ", ".join(allowed()))
+    if not isinstance(task, str) or not task.strip():
+        return said("task is the exact text the run will be given")
+    if not isinstance(files, list) or not all(
+            isinstance(f, str) and f.strip() and not f.startswith("-")
+            for f in files):
+        return said("files is a list of the paths the task is about, none"
+                    " opening with -")
+    try:
+        place = str(placed(args.get("place")))
+    except Refused as e:
+        return said(str(e))
+    line = size_line(files, place)
+    question_ = offered(flow, place, task, line)
+    out = {"flow": flow, "place": place, "task": task, "size": line}
+    client = client_adapter(params)
+    if client.capabilities().get("ask") == "picker":
+        out["ask"] = {"picker": {
+            "question": question_, "header": NAME,
+            "options": [{"label": l, "description": d}
+                        for l, d in START_OPTIONS], "other": True}}
+        text = "size: " + line
+    else:
+        out["question"] = question_
+        out["options"] = [{"label": l, "description": d}
+                          for l, d in START_OPTIONS]
+        text = question_ + "\n" + "\n".join(l + ": " + d
+                                            for l, d in START_OPTIONS)
+    if getattr(client, "folds", False):
+        return {"content": [{"type": "text", "text": text + FOLD
+                             + json.dumps(out)}], "isError": False}
+    return {"content": [{"type": "text", "text": text}],
+            "structuredContent": out, "isError": False}
+
+
 TOOLS = {"run_start": run_start, "run_wait": run_wait,
-         "run_answer": run_answer, "run_cancel": run_cancel}
+         "run_answer": run_answer, "run_cancel": run_cancel,
+         "run_offer": run_offer}
 
 
 def dialog_by(place=None, found=None):

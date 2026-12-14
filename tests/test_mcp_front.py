@@ -171,7 +171,8 @@ def test_discovery_and_the_tool_list(home):
         "agentweft"
     tools = c.ok("tools/list")["tools"]
     assert [t["name"] for t in tools] == ["run_start", "run_wait",
-                                          "run_answer", "run_cancel"]
+                                          "run_answer", "run_cancel",
+                                          "run_offer"]
     start = tools[0]["inputSchema"]["properties"]
     assert start["flow"]["enum"] == ["f", "g"]
     for t in tools:

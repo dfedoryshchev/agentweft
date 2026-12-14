@@ -22,27 +22,32 @@ a command, never from your own reading of the code.
    whether it takes a task. Pick only among those. A flow with no lead has
    no automation: every question it asks goes to the operator. Name only
    the flow you pick and why.
-3. Size the work with `agentweft size <path> ... --workdir <place> --brief`,
-   naming the files the task is about. Quote the line it prints; never size
-   by eye. Whatever a command or a tool prints that you pass on, quote as
+3. Size the work and offer the start in one call,
+   `run_offer(flow, task, place, files)`, `files` the files the task is
+   about: it runs `agentweft size <path> ... --workdir <place> --brief`
+   itself and starts nothing. Never run the sizer yourself for a start, and
+   never size by eye. Its result carries `ask.picker`, whose question holds
+   the line the sizer printed: never restate that line, in the picker or
+   around it. Whatever a command or a tool prints that you pass on, quote as
    printed, never reworded into another claim: `unknown blast` stays
    `unknown blast`, never "no blast radius".
 4. Uncommitted changes already in the folder are the start notice's to
    name: the start notice says they exist and that the run starts on top of
    them. Never say where they came from. Say in one line which flow and
-   why: the size line, the promise that fits the task, and the budget slot in
-   words (a small fix, a feature, a read-only report), never a number. The
-   task may restate the
+   why: the promise that fits the task and the budget slot in words (a
+   feature, a fix, a read-only report), never a number and never the size,
+   which the picker carries. The task may restate the
    operator's words but settles nothing they left open: a value, a behaviour
    or a case the operator never ruled stays open in the task for the run to
    ask about, never filled in by you from a guess or from an earlier line that
    was not their ruling. Then ask with AskUserQuestion, every time, before
-   every start: its question is `Start <flow> in <place> on this task?`, a
-   line break, and the exact task text you will send, whole; its two options
-   are `start it` (start the run with exactly this task) and `do not start`
-   (nothing starts). Words typed under Other are the operator's changes:
-   write the task again with them and ask again. Start only once they pick
-   `start it`.
+   every start, built from `run_offer`'s `ask.picker` exactly, as item 7
+   builds a picker: its question is `Start <flow> in <place> on this task?`,
+   the sizer's line, and the exact task text you will send, whole; its two
+   options are `start it` (start the run with exactly this task) and `do not
+   start` (nothing starts). Words typed under Other are the operator's
+   changes: write the task again with them and call `run_offer` again. Start
+   only once they pick `start it`.
 5. Start with `run_start(flow, task, place)` (or `task_file` for a long task):
    `place` is the full path of the folder. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a

@@ -90,6 +90,18 @@ run another one started, and a run goes on with its server gone.
   or a later `run_cancel` reads it closed); one that had already ended
   comes back as it ended. only a run whose processes still run after its
   tree was ended from outside is an error, naming the pids it still sees.
+- `run_offer {flow, task, place, files}` - starts nothing: it runs `agentweft
+  size <files> --workdir <place> --brief` as its own process and hands back
+  the start question, `Start <flow> in <place> on this task?`, the line the
+  sizer printed, as printed, and the task whole, with its two answers,
+  `start it` and `do not start`. a client adapter that asks with a picker
+  (`claude-code`) gets it as `ask.picker`, which the session asks as given,
+  so the size reaches the operator in the program's words and never in the
+  session's; any other client gets the question and the answers in its
+  text, and `size`, `task`, `question` and `options` in the structured
+  half. a flow off the list, a place outside the allowed ones, an empty
+  task, or a file that is not a path (one opening with `-` would be read as
+  a flag) is refused in words.
 
 a result about a run comes in two parts, as its client adapter renders it.
 for the plain one `structuredContent` is the whole result object: its

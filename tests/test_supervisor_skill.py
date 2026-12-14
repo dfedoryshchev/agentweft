@@ -225,8 +225,8 @@ def test_item_7_asks_the_picker_as_given_with_no_wording_of_its_own():
     assert "first line of `said`" not in seven
 
 
-TOOL_NAMES = ("run_start", "run_wait", "run_answer", "run_cancel",
-              "AskUserQuestion")
+TOOL_NAMES = ("run_offer", "run_start", "run_wait", "run_answer",
+              "run_cancel", "AskUserQuestion")
 
 
 def test_no_tool_name_in_what_the_operator_reads():
@@ -253,7 +253,19 @@ def test_tool_output_is_quoted_never_reworded():
 def test_sizing_reads_the_brief_line():
     three = " ".join(item(3).split())
     assert "`agentweft size <path> ... --workdir <place> --brief`" in three
-    assert "Quote the line it prints; never size by eye." in three
+    assert "never size by eye" in three
+
+
+def test_the_start_offer_is_the_program_s_and_its_line_is_never_restated():
+    three = " ".join(item(3).split())
+    four = " ".join(item(4).split())
+    assert "`run_offer(flow, task, place, files)`" in three
+    assert "Never run the sizer yourself for a start" in three
+    assert "never restate that line, in the picker or around it" in three
+    assert "the size line" not in four
+    assert "never the size, which the picker carries" in four
+    assert "built from `run_offer`'s `ask.picker` exactly" in four
+    assert "call `run_offer` again" in four
 
 
 def test_while_the_picker_is_open_the_session_says_nothing_beyond_it():
