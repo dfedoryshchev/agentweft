@@ -775,12 +775,16 @@ def test_a_provider_with_no_price_table_names_no_other_provider_s_page(
     monkeypatch.setattr(doctor, "reach", lambda p: None)
     standard_when_needed(monkeypatch, *said)
     assert agentweft(monkeypatch, "init") == 0
+    capsys.readouterr()
     agentweft(monkeypatch, "doctor")
     out = capsys.readouterr().out
-    assert "unpriced: no price table for " + provider in " ".join(
-        out.split()), out
+    flat = " ".join(out.split())
+    assert flat.count("unpriced: no price table for " + provider) == 1, out
     for page in PRICE_PAGES:
         assert page not in out, out
+    for beside in ("the price table in force", "an alias is priced",
+                   "add the id", "not in the price table", "answers_as"):
+        assert beside not in flat, out
 
 
 def test_azure_on_an_id_openai_lists_is_still_unpriced(place, monkeypatch,

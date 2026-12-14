@@ -20,6 +20,7 @@ for a program.
 """
 import json
 import os
+import re
 import socket
 import sys
 import textwrap
@@ -316,6 +317,25 @@ def price_said(p, table):
     return NO_TABLE.format(provider=provider)
 
 
+MODEL_UNLISTED = re.compile(r"(model \S+), not in the price table by that"
+                            r" name: an alias is priced by the id that"
+                            r" answers, an id the table lacks runs unpriced")
+TIER_UNLISTED = ": the price table in force lists no "
+
+
+def one_unpriced(detail, tiers_said):
+    """-> (`detail`, `tiers_said`) of a provider no price table prices, with
+    the lines on how a table would list its ids left out: its one
+    `NO_TABLE` line says it."""
+    detail = MODEL_UNLISTED.sub(r"\1", detail)
+    out = []
+    for line in tiers_said:
+        if TIER_UNLISTED in line.detail:
+            line = Line(OK, line.what, line.detail.split(TIER_UNLISTED)[0])
+        out.append(line)
+    return detail, out
+
+
 def tier_lines(p, named):
     """-> one Line per tier `p`'s connector maps, the price table's name
     left out (`provider_lines` says it once)."""
@@ -441,7 +461,9 @@ def provider_lines(names):
                 detail = detail.replace(" (" + named + ")", "")
             if (rows or cited) and named:
                 cost = price_said(p, prices.load())
-                if cost.startswith("unpriced") or cost not in sources:
+                if cost == NO_TABLE.format(provider=p.connector or p.name):
+                    detail, rows = one_unpriced(detail, rows)
+                if cost not in sources:
                     sources.add(cost)
                     detail = detail + ", " + cost
             what = (p.connector + " (" + p.name + ", " + p.auth + ")"
