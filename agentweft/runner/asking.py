@@ -21,7 +21,9 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     """-> (the lead's Handoff or None, the end of `step`'s next prompt when
     the lead decided or "", the question as the operator gets it when it
     did not). a flow with no lead, and the lead's own question, go to the
-    operator as they were asked. `pick` reads the decision as one of fixed
+    operator as they were asked; with `risk`, so does a question of a run
+    whose request names the operator as the one who decides
+    (`operator_decides`), with no lead call. `pick` reads the decision as one of fixed
     options, -> (the option, "") or (None, why it is none), before anything
     is recorded. the start-test reads below run when `risk`, by default
     only with no `pick`.
@@ -58,6 +60,11 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
             print(step + "'s question holds a risk only the operator can"
                   " settle, so " + head + " is not asked")
             return None, "", held
+        if operator_decides(getattr(run, "task_text", None)):
+            held_for(run, stops.BY_UNASKED, OPERATOR_TASK)
+            print(step + "'s question goes to the operator: " + OPERATOR_TASK
+                  + ", so " + head + " is not asked")
+            return None, "", question
     asked = lead.key(question)
     if asked in run.led:
         held_for(run, stops.BY_UNASKED, head + " decided it once already")
@@ -101,6 +108,46 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     run.rule(*lead.recorded(head, step, where, question, decided, why),
              by=rulings.LEAD)
     return out, lead.told(head, question, decided, why), ""
+
+
+OPERATOR_TASK = "the request names the operator as the one who decides"
+ASKER = (r"(?:the\s+)?(?:operator|user|person|owner|maintainer|human)"
+         r"|me|us")
+PERSON = r"the\s+(?:operator|user|person|owner|maintainer|human)"
+DECIDER = PERSON + r"|i"
+ASKS_WHO = re.compile(
+    r"\b(?:ask(?:ing)?|check(?:ing)?\s+with|confirm(?:ing)?\s+with)\s+(?:"
+    + ASKER + r")\b|^\s*ask\s+(?:if|whether|first|before)\b", re.I)
+NOT_ASKED = re.compile(r"\b(?:not|don'?t|never|without|no\s+need\s+to)\b",
+                       re.I)
+DECIDES = re.compile(
+    r"\b(?:" + DECIDER + r")(?:\s+(?:must|should|will|shall|can|needs?\s+to|"
+    r"has\s+to|wants?\s+to)\s+|\s*'(?:ll|d)\s+|\s+)(?:decides?|picks?|"
+    r"chooses?|rules?|settles?)\b|\b(?:(?:" + PERSON + r")'s|my)\s+"
+    r"(?:call|choice|decision)\b|\bup\s+to\s+(?:" + ASKER + r")\b", re.I)
+UNDECIDED = re.compile(r"\b(?:not\s+(?:yet\s+)?decided|undecided|tbd|to\s+be"
+                       r"\s+decided)\b", re.I)
+HANDS_BACK = re.compile(r"\byou\s+decide\b", re.I)
+
+
+def operator_decides(task):
+    """whether the request names the operator as the one who decides what a
+    step asks: it says to ask the operator (`ask the operator`, `ask me`,
+    `check with the user`, a clause that opens `ask if` or `ask whether`),
+    that the operator decides (`the operator picks`, `I decide`, `the
+    user's call`, `up to me`), or that the thing is not decided. a clause
+    that says not to ask (`do not ask`, `without asking`) counts for
+    nothing, and a request that says `you decide` hands the decision on."""
+    text = task or ""
+    if HANDS_BACK.search(text):
+        return False
+    for clause in re.split(r"[.;:,!?\n]", text):
+        m = ASKS_WHO.search(clause)
+        if m and not NOT_ASKED.search(clause[:m.start()]):
+            return True
+        if DECIDES.search(clause) or UNDECIDED.search(clause):
+            return True
+    return False
 
 
 def held_for(run, by, what=None):

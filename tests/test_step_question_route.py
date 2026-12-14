@@ -3,13 +3,17 @@
 in a flow with a lead, a QUESTION in the HANDOFF block of any step but the
 lead goes to the lead before any later step runs. the lead settles it, and
 the step runs again with the decision, or escalates it, and the run waits
-for the operator with the question as the step wrote it.
+for the operator with the question as the step wrote it. a request that
+names the operator as the one who decides sends the question to the
+operator with no lead call, read off the request by a program check.
 
 the flow is the shipped fix-with-test (`lead: architect`), on fake answers
 and a real git place.
 """
 import json
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.runner import asking, stops
@@ -32,6 +36,8 @@ ASKED = ("What should total([]) return (or raise) instead of IndexError?"
 QUESTION = ("QUESTION: " + ASKED + NL + "SETTLED BY: none" + NL
             + "RECOMMEND: none, the request says only the operator can answer"
             " this" + NL + "SIZE: one line in calc.py" + NL)
+OPERATOR_TASK = ("total([]) raises IndexError. What total([]) should return"
+                 " instead is not decided; ask the operator.")
 TASK = "total([]) raises IndexError."
 AT_WORKER = stops.PARKED + " at worker.md"
 
@@ -140,3 +146,84 @@ def test_a_question_raised_after_the_product_changed_is_still_asked_of_the_lead(
     assert not end(tmp_path).status.startswith(stops.PARKED)
     head = (folders(tmp_path)[-1] / "handoff.md").read_text(encoding="utf-8")
     assert asking.LEAD_WOULD.format(step="patcher.md") in head
+
+
+def test_a_request_that_says_ask_the_operator_escalates_with_no_lead_call(
+        tmp_path, monkeypatch):
+    a_bug(tmp_path)
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test",
+                        plain({"worker.md": [ASKS],
+                               "architect.md": [DECIDED],
+                               "patcher.md": [PATCHER]}),
+                        writes(tmp_path), "--task", OPERATOR_TASK)
+    assert asked == ["worker.md"], asked
+    assert code == stops.EXIT_STOP
+    assert end(tmp_path).status == AT_WORKER
+    found = folders(tmp_path)[-1]
+    shown = (found / "question.md").read_text(encoding="utf-8")
+    assert shown.startswith("NEEDS: " + ASKED), shown
+    by, what = held(found)[-1]
+    assert by == stops.BY_UNASKED
+    assert what == asking.OPERATOR_TASK
+
+
+def test_the_operator_s_answer_carries_the_run_on(tmp_path, monkeypatch):
+    a_bug(tmp_path)
+    go(tmp_path, monkeypatch, "fix-with-test", plain({"worker.md": [ASKS]}),
+       writes(tmp_path), "--task", OPERATOR_TASK)
+    first = folders(tmp_path)[-1]
+    said = {"worker.md": [ASKS], "architect.md": [DECIDED],
+            "patcher.md": [PATCHER]}
+    asked, sent, _ = go(tmp_path, monkeypatch, "fix-with-test", plain(said),
+                        writes(tmp_path), "--resume", first.name, "--answer",
+                        "raise ValueError")
+    assert asked[:2] == ["worker.md", "patcher.md"], asked
+    assert "architect.md" not in asked
+    assert "raise ValueError" in sent[0]
+    assert end(tmp_path).status != AT_WORKER
+
+
+@pytest.mark.parametrize("task", [
+    OPERATOR_TASK,
+    "fix total. ask the operator what an empty list gives.",
+    "fix total. Ask me before you pick a value.",
+    "fix total; ask the user which value total([]) gives",
+    "fix total. check with the operator before picking a value",
+    "fix total. the operator decides what total([]) returns.",
+    "fix total. The operator will pick the empty value.",
+    "fix total. I decide what total([]) returns.",
+    "fix total. I'll pick the value.",
+    "fix total. what it returns is the operator's call.",
+    "fix total. that is my call.",
+    "fix total. what it returns is up to the operator.",
+    "fix total. the empty value is undecided.",
+    "fix total. the empty value is not yet decided.",
+    "fix total. What it returns is TBD.",
+    "fix total.\nask if it is needed.",
+    "fix total. ask whether None is right.",
+    "fix total. ASK THE OPERATOR.",
+    "fix total, asking the operator first",
+])
+def test_a_request_naming_the_operator_as_who_decides(task):
+    assert asking.operator_decides(task), task
+
+
+@pytest.mark.parametrize("task", [
+    None,
+    "",
+    "total([]) raises IndexError.",
+    "fix total. do not ask the operator, pick a value.",
+    "fix total. don't ask me, you decide.",
+    "fix total; you decide what total([]) returns.",
+    "fix total without asking the operator.",
+    "fix total. never ask the user.",
+    "the operator's spreadsheet calls total; fix total([]).",
+    "the user reported total([]) raises IndexError.",
+    "the user says total([]) raises.",
+    "fix the ask_operator helper in calc.py",
+    "make the API ask the server for totals",
+    "fix total. what the API decides is not our concern.",
+    "fix total; it is decided: raise ValueError.",
+])
+def test_a_request_that_does_not_name_the_operator_as_who_decides(task):
+    assert not asking.operator_decides(task), task
