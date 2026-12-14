@@ -800,6 +800,9 @@ def begin(unrecorded):
         for p in earlier:
             run.keep(p["role"], p["block"])
             run.brief.add(p["step"], None, p["role"], p["block"])
+        run.answered_asks = summary.answered_asks(
+            earlier, summary.answered_legs(run.decided(), run_id)
+            + ([pick_up] if answer is not None else []))
         if before:
             came_from = before[-1]
             # a reviewer with a lens is handed the work, never the verdict
@@ -816,7 +819,8 @@ def begin(unrecorded):
                           resume.step_output(source, given_by),
                           meta={"rulings": run.rulings()},
                           carried=list(run.constraints),
-                          asked=list(run.questions))
+                          asked=list(run.questions),
+                          answered=list(run.answered_asks))
             if entry and entry.get("digest") and \
                     manifest.of_text(out.output) != entry["digest"]:
                 print(given_by + " was edited after " + source
@@ -884,7 +888,8 @@ def begin(unrecorded):
             out = Handoff(run.role_for(start), resume.step_output(
                 entry.get("in") or pick_up, start),
                 meta={"rulings": run.rulings()},
-                carried=list(run.constraints), asked=list(run.questions))
+                carried=list(run.constraints), asked=list(run.questions),
+                answered=list(run.answered_asks))
             came_from = start
             run.held_claims = dict((t, start) for t in ruling.asked_edits(
                 found.data.get("stopped")))

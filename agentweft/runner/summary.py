@@ -4175,17 +4175,45 @@ def answered_parks(decided, passes, run_id):
     again with the answer asks once more whatever it still asks. the lead's
     go at that question is kept after the pass that asked it, so it is never
     taken for that pass."""
-    legs = set()
-    for d in decided or []:
-        found = ruling.settled(d)
-        if found and ruling.answered(d) and found[0] != run_id:
-            legs.add(found[0])
     out = set()
-    for leg in legs:
+    for leg in answered_legs(decided, run_id):
         mine = [n for n, p in enumerate(passes) if p.get("run") == leg
                 and p.get("outcome") not in LEAD_GOES]
         if mine:
             out.add(mine[-1])
+    return out
+
+
+def answered_legs(decided, run_id):
+    """-> the earlier legs whose park the operator answered with --answer."""
+    legs = []
+    for d in decided or []:
+        found = ruling.settled(d)
+        if found and ruling.answered(d) and found[0] != run_id \
+                and found[0] not in legs:
+            legs.append(found[0])
+    return legs
+
+
+def answered_asks(passes, legs):
+    """-> [(role, question)] of the HANDOFF questions the operator answered
+    by answering each of `legs`' park: those of the pass the leg stopped on
+    and of the lead's go at it, kept after that pass."""
+    out = []
+    for leg in legs:
+        mine = [n for n, p in enumerate(passes) if p.get("run") == leg]
+        asking = [n for n in mine
+                  if passes[n].get("outcome") not in LEAD_GOES]
+        if not asking:
+            continue
+        for n in mine:
+            if n < asking[-1]:
+                continue
+            p = passes[n]
+            for q in (p.get("block") or {}).get("questions") or []:
+                said = (p.get("role"), q.get("question"))
+                if said[1] and said not in out:
+                    out.append(said)
     return out
 
 

@@ -1335,10 +1335,10 @@ class Handoff(object):
     """
 
     __slots__ = ("role", "output", "verdict", "meta", "block", "carried",
-                 "asked")
+                 "asked", "answered")
 
     def __init__(self, role, output, verdict="ok", meta=None, block=None,
-                 carried=None, asked=None):
+                 carried=None, asked=None, answered=None):
         self.role = role
         self.output = output
         self.verdict = verdict
@@ -1346,6 +1346,7 @@ class Handoff(object):
         self.block = block if block is not None else parse(output)
         self.carried = list(carried or [])
         self.asked = list(asked or [])
+        self.answered = list(answered or [])
 
     def __bool__(self):
         return bool(self.output)
@@ -1371,6 +1372,9 @@ ASKED_HEAD = ("questions already asked in this run, each by a step that went"
               " on past it: none stopped the run, none waits on an answer,"
               " and none was put to the operator as a stop. do not ask one"
               " again:")
+ANSWERED_HEAD = ("questions the operator already answered in this run, each"
+                 " put to the operator as a stop and ruled on (the rulings"
+                 " on record say how). do not ask one again:")
 
 
 def keeps(pairs):
@@ -1434,11 +1438,20 @@ def brief(h):
                    for line, roles in kept)
     asked = keeps(list(h.asked) + [(h.role, q["question"])
                                    for q in h.block.get("questions", [])])
-    if asked:
+    ruled = set(q for _, q in h.answered)
+    answered = [(q, roles) for q, roles in asked if q in ruled]
+    went = [(q, roles) for q, roles in asked if q not in ruled]
+    if answered:
+        out.append("")
+        out.append(ANSWERED_HEAD)
+        out.extend("- " + question + " (asked by " + ", ".join(roles)
+                   + ", answered by the operator)"
+                   for question, roles in answered)
+    if went:
         out.append("")
         out.append(ASKED_HEAD)
         out.extend("- " + question + " (asked by " + ", ".join(roles)
-                   + " and went on)" for question, roles in asked)
+                   + " and went on)" for question, roles in went)
     rulings = h.meta.get("rulings") or []
     if rulings:
         out.append("")

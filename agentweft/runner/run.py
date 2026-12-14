@@ -175,6 +175,8 @@ class Run(object):
         self.constraints = []
         # every QUESTION line any step asked, as (role, question)
         self.questions = []
+        # those of them an earlier leg stopped on and the operator answered
+        self.answered_asks = []
         self.brief = kept.Brief(self.workdir, [step_id(s) for s in fm.steps])
         # the step that first wrote each test file, by path from the place
         self.authors = {}
@@ -2307,4 +2309,5 @@ class Run(object):
                              "allowed": declared(prompt) if asked else (),
                              "rulings": self.rulings()},
                        block=block, carried=list(self.constraints),
-                       asked=list(self.questions))
+                       asked=list(self.questions),
+                       answered=list(self.answered_asks))

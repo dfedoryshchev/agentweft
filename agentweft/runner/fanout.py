@@ -129,7 +129,8 @@ def run_fanout(run, plan):
                         "overlap": overlap},
                   block=merge(p.block for p in parts),
                   carried=list(run.constraints),
-                  asked=list(run.questions))
+                  asked=list(run.questions),
+                  answered=list(getattr(run, "answered_asks", ())))
     # every task went through Run.step, so what it recorded is whichever one
     # finished last. the joined output is what the step actually produced.
     run.produced[run.fan] = out.output
