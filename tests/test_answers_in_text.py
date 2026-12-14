@@ -13,6 +13,12 @@ from agentweft.runner import question, stops
 TOTAL = ("What should total([]) return? Options are 0, None, or raising a"
          " different error such as ValueError")
 
+# his aw-try8 worker and planner questions, word for word as reported
+TOTAL_8 = ("What should total([]) return instead of raising: 0, None, or a"
+           " specific exception such as ValueError?")
+LETTERED_8 = ("The options are: (a) plain a * b ...; (b) accept only int and"
+              " float ...; (c) something else.")
+
 SHAPES = [
     (TOTAL, ["0", "None", "raise ValueError"]),
     ("Which separator? The options are a comma, a tab or a semicolon.",
@@ -31,6 +37,13 @@ SHAPES = [
      ["utf-8", "latin-1", "ascii"]),
     ("What should an empty input do? Options are keep as is, or do nothing",
      ["keep as is", "do nothing"]),
+    (TOTAL_8, ["0", "None", "raise ValueError"]),
+    (LETTERED_8, ["(a) plain a * b", "(b) accept only int and float",
+                  "(c) something else"]),
+    ("Which mode: (a) strict, (b) lenient or (c) off?",
+     ["(a) strict", "(b) lenient", "(c) off"]),
+    ("How should it round, given the spec: half up or half even?",
+     ["half up", "half even"]),
 ]
 
 # the widest input it must never read as answers
@@ -44,6 +57,11 @@ NEVER = [
     "What should happen when the separator is longer than one character, or"
     " when it is empty and the input has quotes in it?",
     "either way the test fails.",
+    "calc.py:2 subtracts, or adds; should add reject a string?",
+    "Note: the parser, the printer and the docs all read it; which first?",
+    "The spec line reads: the printer owns the format, which the docs follow;"
+    " should the parser change?",
+    "see (a) above and (b) below for why it fails",
     "Does this change one of the public names, which the spec forbids, or"
     " only internals?",
     "Should parse reject input that is one of the reserved words, or accept"
@@ -88,6 +106,19 @@ def test_his_total_question_is_a_picker_recommended_first_and_marked():
     assert mine.answer_of(asking, {"picked": "an empty list is an error"}) \
         == (question.ANSWER, "an empty list is an error")
     assert question.resume_args(q, question.ANSWER, "0") == ["--answer", "0"]
+
+
+@pytest.mark.parametrize("text, rec, want", [
+    (TOTAL_8, "0", ["0 (recommended)", "None", "raise ValueError"]),
+    (LETTERED_8, "(b), the spec asks for numbers",
+     ["(b) accept only int and float (recommended)", "(a) plain a * b",
+      "(c) something else"]),
+])
+def test_his_aw_try8_questions_open_the_picker(text, rec, want):
+    _, asking = asked("NEEDS: " + text + "\nRECOMMEND: " + rec)
+    ask = ClaudeCode().ask(asking, False)
+    assert [o["label"] for o in ask["picker"]["options"]] == want, ask
+    assert ask["picker"]["other"] is True
 
 
 @pytest.mark.parametrize("rec, first", [

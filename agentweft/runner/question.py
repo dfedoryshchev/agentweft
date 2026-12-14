@@ -357,11 +357,13 @@ def recommended_in(items, recommend):
     """-> the label of the longest of `items`, (label, the run's words),
     the RECOMMEND words open with, by either; None for none. a quote or
     backtick before the answer, and a capital that only starts the
-    sentence, still name it; "none" never names `None`."""
+    sentence, still name it; "none" never names `None`. a lettered answer
+    (`lettered`) is named by its mark alone too."""
     rec = (recommend or "").strip().lstrip("`\"'")
     recs = [rec] + ([rec[0].lower() + rec[1:]] if rec[:1].isupper() else [])
     opens = [(len(said), label) for label, words in items
-             for said in (label, words) for r in recs
+             for said in (label, words) + tuple(MARKED.findall(label))
+             for r in recs
              if re.match(re.escape(said) + r"(\W|$)", r)]
     return max(opens)[1] if opens else None
 
@@ -382,6 +384,14 @@ QUOTED = r"(?:`[^`]+`|\"[^\"]+\")"
 BARE = re.compile(QUOTED + r"(?:\s*,\s*" + QUOTED + r")*\s*,?\s+or\s+"
                   + QUOTED)
 EXAMPLE = re.compile(r"^(\w+)\b.*?\bsuch as\s+(\S+)$", re.I)
+# a list's own mark, (a) to (h), where an item starts
+LETTER = re.compile(r"(?:^|(?<=[\s:]))\(([a-h])\)\s+")
+MARKED = re.compile(r"^\([a-h]\)")
+# a colon a list of answers follows: "...: 0, None, or ..."
+COLON = re.compile(r"(?<=\w):\s+")
+# "a <noun> such as X" answers by the noun's verb
+ARTICLES = ("a", "an", "any", "some", "the")
+NOUN_VERB = (("exception", "raise"), ("error", "raise"), ("warning", "warn"))
 # the base form a step's "<doing> a ... such as X" answer is said with
 BASE = {"raising": "raise", "returning": "return", "throwing": "throw",
         "using": "use", "keeping": "keep", "leaving": "leave",
@@ -406,6 +416,9 @@ def offered_said(text):
     answer past MOST_WORDS words, a list with no such phrase, or one with an
     item a clause runs on into (`PROSE`): prose is never read as answers."""
     text = " ".join((text or "").split())
+    got = lettered(text)
+    if got:
+        return got
     for m in LISTS.finditer(text):
         rest = text[m.end():]
         end = ENDS.search(rest)
@@ -413,11 +426,63 @@ def offered_said(text):
         got = listed(rest[:end.start()] if end else rest, either)
         if got:
             return got
+    for m in COLON.finditer(text):
+        rest = text[m.end():]
+        end = ENDS.search(rest)
+        got = listed(rest[:end.start()] if end else rest, False)
+        if got:
+            return got
     for m in BARE.finditer(text):
         got = listed(m.group(), False)
         if got:
             return got
     return []
+
+
+def lettered(text):
+    """-> [(label, the run's words)] of a list marked (a), (b), ... that a
+    colon or a list phrase opens: each item to the next mark, the last to
+    the end of its sentence; the label the mark and the item's first
+    MOST_WORDS words. [] for marks no colon or phrase opens."""
+    marks = list(LETTER.finditer(text))
+    run = []
+    for m in marks:
+        if m.group(1) == chr(ord("a") + len(run)):
+            run.append(m)
+        elif m.group(1) == "a":
+            run = [m]
+    if len(run) < 2:
+        return []
+    before = text[:run[0].start()].rstrip()
+    if not before.endswith(":") and not any(
+            m.end() >= len(before) for m in LISTS.finditer(before + " ")):
+        return []
+    out = []
+    for i, m in enumerate(run):
+        if i + 1 < len(run):
+            words = text[m.end():run[i + 1].start()]
+        else:
+            rest = text[m.end():]
+            end = ENDS.search(rest)
+            words = rest[:end.start()] if end else rest
+        words = re.sub(r"(?:\s*(?:\.\.\.|[,;.])\s*)+$|\s+(?:or|and)$", "",
+                       words.strip()).strip()
+        words = re.sub(r"(?:\.\.\.|[,;.])+$", "", words).strip()
+        if not words:
+            return []
+        out.append(("(" + m.group(1) + ") "
+                    + " ".join(words.split()[:MOST_WORDS]), words))
+    return out
+
+
+def said_by(first, words):
+    """-> the verb an "<first> ... such as X" answer is labelled with, and a
+    space; "" for an article whose noun names no verb."""
+    if first.lower() in ARTICLES:
+        low = words.lower()
+        verb = next((v for noun, v in NOUN_VERB if noun in low), "")
+        return verb + " " if verb else ""
+    return BASE.get(first.lower(), first) + " "
 
 
 def listed(part, either):
@@ -432,8 +497,8 @@ def listed(part, either):
         if not words:
             return []
         m = EXAMPLE.match(words)
-        label = (BASE.get(m.group(1).lower(), m.group(1)) + " "
-                 + m.group(2).strip("`\"'.,")) if m else words
+        label = (said_by(m.group(1), words) + m.group(2).strip("`\"'.,")) \
+            if m else words
         if len(label.split()) > MOST_WORDS:
             return []
         out.append((label, words))
