@@ -20,7 +20,6 @@ it started as a pile of prompts i was pasting into a terminal twice a week.
 
 from the top of the clone, in a virtual environment of its own:
 
-    cd agentweft
     python -m venv .venv
     source .venv/bin/activate          (windows: .venv\Scripts\activate)
     pip install -e .
@@ -60,9 +59,10 @@ do not.
 
 which model each role runs on is a switch on the run, not an edit to the flow:
 
-    agentweft code-review --force --task-file change.diff --model-for reviewer=low,worker=opus
+    agentweft code-review --force --task-file change.diff --tier-for reviewer=light --model-for worker=opus
 
-a tier or a model id per role; `docs/providers.md` has the order it wins in,
+a tier per role with `--tier-for`, a model id with `--model-for`;
+`docs/providers.md` has the order they win in,
 and every step's line in `steps.jsonl` records what it was asked to run on.
 
 ## what a flow looks like
