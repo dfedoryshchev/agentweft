@@ -57,7 +57,7 @@
     "so editing it is how the operator changes what the rest of the run works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -129,7 +129,7 @@
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 9 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force"
+    "  agentweft build-feature --resume build-feature-<run>"
   ],
   "files": [
     "build-feature-<run>/budget-plan.md",
@@ -1441,7 +1441,7 @@
     "so editing it is how the operator changes what the rest of the run works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run>",
     "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
   ],
   "prompts": [

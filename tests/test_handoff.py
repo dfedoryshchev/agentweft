@@ -1132,16 +1132,16 @@ ASKED = "does LF print raw? TASK.md:11"
 
 def test_the_next_step_is_handed_the_question_the_step_before_asked():
     text = Handoff("planner", ASKS).as_brief()
-    assert "- " + ASKED + " (from planner)" in text, text
+    assert "- " + ASKED + " (asked by planner and went on)" in text, text
     assert "questions already asked" in text
 
 
 def test_a_question_reaches_a_step_two_away_once_with_every_role_that_asked():
     text = Handoff("tester", ASKS, asked=[("planner", ASKED)]).as_prompt()
     assert text.count(ASKED) == 1, text
-    assert "- " + ASKED + " (from planner, tester)" in text
+    assert "- " + ASKED + " (asked by planner, tester and went on)" in text
     later = Handoff("worker", "x\n", asked=[("planner", ASKED)]).as_prompt()
-    assert "- " + ASKED + " (from planner)" in later, later
+    assert "- " + ASKED + " (asked by planner and went on)" in later, later
 
 
 def test_a_question_of_none_is_not_handed_on():
@@ -1165,7 +1165,8 @@ def test_a_question_travels_through_the_runner_to_the_step_two_away(
                  ("worker", WORKER), ("reviewer", REVIEWER)])
     engine.main()
     prompts_of = dict(seen)
-    assert ASKED + " (from planner)" in prompts_of["reviewer.md"]
+    assert ASKED + " (asked by planner and went on)" in prompts_of[
+        "reviewer.md"]
 
 
 # --- through the runner ---------------------------------------------------

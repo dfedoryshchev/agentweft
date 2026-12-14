@@ -41,7 +41,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force",
+    "  agentweft release-notes --resume release-notes-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -83,7 +83,7 @@
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force"
+    "  agentweft release-notes --resume release-notes-<run>"
   ],
   "files": [
     "index.md",
@@ -479,7 +479,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force",
+    "  agentweft release-notes --resume release-notes-<run>",
     "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
   ],
   "prompts": [

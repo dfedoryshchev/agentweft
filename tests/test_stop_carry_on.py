@@ -83,7 +83,7 @@ def test_a_budget_park_ends_on_the_raised_cap_form(tmp_path, monkeypatch):
     run(monkeypatch, "raise", "--force", "--max-calls", "2")
     [first] = folders(tmp_path)
     assert handoff(first)[-1] == ("  agentweft raise --resume "
-                                  + first.name + " --force --max-calls <n>")
+                                  + first.name + " --max-calls <n>")
 
 
 def test_a_kept_cap_is_repeated_and_raising_it_is_a_ruling_on_record(
@@ -94,7 +94,7 @@ def test_a_kept_cap_is_repeated_and_raising_it_is_a_ruling_on_record(
     run(monkeypatch, "kept", "--force", "--max-calls", "2")
     [first] = folders(tmp_path)
     assert handoff(first)[-1] == ("  agentweft kept --resume "
-                                  + first.name + " --force --max-calls 2")
+                                  + first.name + " --max-calls 2")
     asked[:] = []
     assert run(monkeypatch, "kept", "--force", "--resume", first.name) == 1
     assert asked == []
@@ -114,7 +114,7 @@ def test_a_ruling_park_ends_on_the_answer_form(tmp_path, monkeypatch):
     answering(monkeypatch, {"a.md": [NEEDS]})
     run(monkeypatch, "asks", "--force")
     [first] = folders(tmp_path)
-    again = "  agentweft asks --resume " + first.name + " --force"
+    again = "  agentweft asks --resume " + first.name
     assert handoff(first)[-1] == again + park.ANSWER
     assert again + park.YOU_DECIDE not in handoff(first)
 

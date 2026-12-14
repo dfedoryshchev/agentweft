@@ -41,7 +41,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -83,7 +83,7 @@
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force"
+    "  agentweft summarise-and-check --resume summarise-and-check-<run>"
   ],
   "files": [
     "index.md",
@@ -479,7 +479,7 @@
     "  nothing",
     "reviewer.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run>",
     "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
   ],
   "prompts": [

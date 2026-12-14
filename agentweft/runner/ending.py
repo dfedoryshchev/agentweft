@@ -88,8 +88,6 @@ def resume_command(flow, run_id, caps=None, raise_cap=None):
     a budget park needs raised, written as `<n>`.
     """
     out = ["agentweft", flow, "--resume", run_id]
-    if "--force" in sys.argv:
-        out.append("--force")
     if "--flows" in sys.argv:
         out = out + ["--flows", sys.argv[sys.argv.index("--flows") + 1]]
     for flag, key in CAPS:

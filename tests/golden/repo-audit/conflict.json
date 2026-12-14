@@ -56,9 +56,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"override: <the new rule>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -95,9 +95,9 @@
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\""
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"override: <the new rule>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"you decide\""
   ],
   "files": [
     "index.md",
@@ -269,9 +269,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"override: <the new rule>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
   ],
   "prompts": [

@@ -48,7 +48,7 @@
     "  reviewer-runs.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -101,7 +101,7 @@
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 4 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force"
+    "  agentweft build-feature --resume build-feature-<run>"
   ],
   "files": [
     "build-feature-<run>/budget-plan.md",
@@ -852,7 +852,7 @@
     "  reviewer-runs.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft build-feature --resume build-feature-<run> --force",
+    "  agentweft build-feature --resume build-feature-<run>",
     "handoff: <tmp>/runs/build-feature-<run>/handoff.md"
   ],
   "prompts": [

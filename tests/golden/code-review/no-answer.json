@@ -38,7 +38,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -75,7 +75,7 @@
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force"
+    "  agentweft code-review --resume code-review-<run>"
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -335,7 +335,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force",
+    "  agentweft code-review --resume code-review-<run>",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

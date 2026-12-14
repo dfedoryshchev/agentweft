@@ -55,8 +55,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -103,8 +103,8 @@
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"you decide\""
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -473,8 +473,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"<the ruling>\"",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"<the ruling>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

@@ -40,7 +40,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -79,7 +79,7 @@
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
-    "  agentweft ops-check --resume ops-check-<run> --force"
+    "  agentweft ops-check --resume ops-check-<run>"
   ],
   "files": [
     "index.md",
@@ -296,7 +296,7 @@
     "  reviewer.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft ops-check --resume ops-check-<run> --force",
+    "  agentweft ops-check --resume ops-check-<run>",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
   ],
   "prompts": [

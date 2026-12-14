@@ -53,9 +53,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -92,9 +92,9 @@
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\""
+    "  agentweft code-review --resume code-review-<run> --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\""
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -264,9 +264,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"override: <the new rule>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

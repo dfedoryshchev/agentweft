@@ -41,7 +41,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -78,7 +78,7 @@
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force"
+    "  agentweft repo-audit --resume repo-audit-<run>"
   ],
   "files": [
     "index.md",
@@ -342,7 +342,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft repo-audit --resume repo-audit-<run> --force",
+    "  agentweft repo-audit --resume repo-audit-<run>",
     "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
   ],
   "prompts": [

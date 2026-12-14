@@ -56,9 +56,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"you decide\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"override: <the new rule>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -95,9 +95,9 @@
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"you decide\""
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"override: <the new rule>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"you decide\""
   ],
   "files": [
     "index.md",
@@ -268,9 +268,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force --answer \"you decide\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"override: <the new rule>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft weekly-digest --resume weekly-digest-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
   ],
   "prompts": [

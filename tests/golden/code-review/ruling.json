@@ -52,8 +52,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"<the ruling>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"<the ruling>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -91,8 +91,8 @@
     "- record: runs/code-review-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify code-review-<run>)",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"<the ruling>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\""
+    "  agentweft code-review --resume code-review-<run> --answer \"<the ruling>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\""
   ],
   "files": [
     "code-review-<run>/budget-plan.md",
@@ -381,8 +381,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"<the ruling>\"",
-    "  agentweft code-review --resume code-review-<run> --force --answer \"you decide\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"<the ruling>\"",
+    "  agentweft code-review --resume code-review-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/code-review-<run>/handoff.md"
   ],
   "prompts": [

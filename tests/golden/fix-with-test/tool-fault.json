@@ -39,7 +39,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -74,7 +74,7 @@
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force"
+    "  agentweft fix-with-test --resume fix-with-test-<run>"
   ],
   "files": [
     "fix-with-test-<run>/budget-plan.md",
@@ -239,7 +239,7 @@
     "  patcher.md",
     "worker.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force",
+    "  agentweft fix-with-test --resume fix-with-test-<run>",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

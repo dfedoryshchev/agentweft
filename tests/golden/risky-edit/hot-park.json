@@ -43,7 +43,7 @@
     "so editing it is how the operator changes what the rest of the run works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  agentweft risky-edit --resume risky-edit-<run> --force",
+    "  agentweft risky-edit --resume risky-edit-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -84,7 +84,7 @@
     "- record: runs/risky-edit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify risky-edit-<run>)",
     "to carry on",
-    "  agentweft risky-edit --resume risky-edit-<run> --force"
+    "  agentweft risky-edit --resume risky-edit-<run>"
   ],
   "files": [
     "index.md",
@@ -343,7 +343,7 @@
     "so editing it is how the operator changes what the rest of the run works from.",
     "this park takes no --answer: the command below alone carries it on.",
     "to carry on",
-    "  agentweft risky-edit --resume risky-edit-<run> --force",
+    "  agentweft risky-edit --resume risky-edit-<run>",
     "handoff: <tmp>/runs/risky-edit-<run>/handoff.md"
   ],
   "prompts": [

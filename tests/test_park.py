@@ -83,7 +83,7 @@ def test_the_command_carries_the_switches_the_run_was_started_with(monkeypatch):
     monkeypatch.setattr(sys, "argv",
                         ["run.py", "demo", "--force", "--flows", "tmp/flows"])
     assert engine.resume_command("demo", "demo-1") == \
-        "agentweft demo --resume demo-1 --force --flows tmp/flows"
+        "agentweft demo --resume demo-1 --flows tmp/flows"
     monkeypatch.setattr(sys, "argv", ["run.py", "demo"])
     assert engine.resume_command("demo", "demo-1") == \
         "agentweft demo --resume demo-1"

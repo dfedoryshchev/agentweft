@@ -41,7 +41,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run>",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -78,7 +78,7 @@
     "- record: runs/weekly-digest-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify weekly-digest-<run>)",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force"
+    "  agentweft weekly-digest --resume weekly-digest-<run>"
   ],
   "files": [
     "index.md",
@@ -341,7 +341,7 @@
     "  reviewer.md",
     "planner.md runs again when the operator carries on; the steps before it do not.",
     "to carry on",
-    "  agentweft weekly-digest --resume weekly-digest-<run> --force",
+    "  agentweft weekly-digest --resume weekly-digest-<run>",
     "handoff: <tmp>/runs/weekly-digest-<run>/handoff.md"
   ],
   "prompts": [

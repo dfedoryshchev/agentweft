@@ -1367,6 +1367,12 @@ class Handoff(object):
                 + " produced:\n\n" + body)
 
 
+ASKED_HEAD = ("questions already asked in this run, each by a step that went"
+              " on past it: none stopped the run, none waits on an answer,"
+              " and none was put to the operator as a stop. do not ask one"
+              " again:")
+
+
 def keeps(pairs):
     """(role, MUST NOT MISS line) pairs -> [(line, [roles that kept it])],
     each line once, first kept first."""
@@ -1430,10 +1436,9 @@ def brief(h):
                                    for q in h.block.get("questions", [])])
     if asked:
         out.append("")
-        out.append("questions already asked in this run; do not ask one"
-                   " again:")
-        out.extend("- " + question + " (from " + ", ".join(roles) + ")"
-                   for question, roles in asked)
+        out.append(ASKED_HEAD)
+        out.extend("- " + question + " (asked by " + ", ".join(roles)
+                   + " and went on)" for question, roles in asked)
     rulings = h.meta.get("rulings") or []
     if rulings:
         out.append("")

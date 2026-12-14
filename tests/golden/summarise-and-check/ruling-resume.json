@@ -67,8 +67,8 @@
     "makes it, and the flow's lead decides each later question of its",
     "own by its recommendation.",
     "to carry on",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"you decide\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"<the ruling>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -106,8 +106,8 @@
     "- record: runs/summarise-and-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify summarise-and-check-<run>)",
     "to carry on",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
-    "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"you decide\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"<the ruling>\"",
+    "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"you decide\"",
     "# summarise-and-check summarise-and-check-<run>: done",
     "summarise-and-check picked up 2 earlier passes and ran worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -807,8 +807,8 @@
       "makes it, and the flow's lead decides each later question of its",
       "own by its recommendation.",
       "to carry on",
-      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
-      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"you decide\"",
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"<the ruling>\"",
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"you decide\"",
       "handoff: <tmp>/runs/summarise-and-check-<run>/handoff.md"
     ],
     [
@@ -819,8 +819,8 @@
       "- both lines",
       "the flow's lead did not decide it: ba.md escalated it: only the operator can settle this one. so it is the operator's.",
       "answer it with",
-      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"<the ruling>\"",
-      "  agentweft summarise-and-check --resume summarise-and-check-<run> --force --answer \"you decide\""
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"<the ruling>\"",
+      "  agentweft summarise-and-check --resume summarise-and-check-<run> --answer \"you decide\""
     ],
     [
       "picking summarise-and-check-<run> up at worker.md",

@@ -54,9 +54,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"override: <the new rule>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -93,9 +93,9 @@
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\""
+    "  agentweft release-notes --resume release-notes-<run> --answer \"override: <the new rule>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"you decide\""
   ],
   "files": [
     "index.md",
@@ -263,9 +263,9 @@
     "an answer that opens with you decide hands the pick between the",
     "two to the flow's lead.",
     "to carry on",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"override: <the new rule>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --answer \"you decide\"",
     "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
   ],
   "prompts": [

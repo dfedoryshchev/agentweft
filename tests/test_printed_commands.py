@@ -260,6 +260,9 @@ def test_run_py_given_help_prints_the_usage_and_starts_no_run(
 
 
 def test_the_carry_on_command_names_the_installed_command(monkeypatch):
+    """a resume reads no schedule, so the schedule's `--force` is not
+    carried on: there it would only skip the record, flow and connectors
+    checks."""
     monkeypatch.setattr(sys, "argv", ["agentweft", "demo", "--force"])
     assert ending.resume_command("demo", "demo-1") == \
-        "agentweft demo --resume demo-1 --force"
+        "agentweft demo --resume demo-1"
