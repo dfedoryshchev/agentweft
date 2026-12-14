@@ -696,8 +696,8 @@ claude-cli) once a call:
 
     codex exec --json --skip-git-repo-check --ephemeral --ignore-user-config
       --sandbox <mode> -c approval_policy=never -c web_search=<mode>
-      [--model <id>] [-c model_reasoning_effort=<level>]
-      [--oss --local-provider ollama] -
+      -c analytics.enabled=false [--model <id>]
+      [-c model_reasoning_effort=<level>] [--oss --local-provider ollama] -
 
 with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
 `login` (Codex's own ChatGPT sign-in, `codex login`) or `key`, and kind
@@ -730,8 +730,10 @@ with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
   chatgpt.com. a `key` is handed as `CODEX_API_KEY`, which `codex exec` ranks
   above any stored login, with `CODEX_HOME` set to a folder of its own; its
   calls go to api.openai.com. `local` sets `CODEX_OSS_BASE_URL` to the
-  `base_url`. `OPENAI_API_KEY`, `OPENAI_BASE_URL` and the other names Codex
-  reads a credential or a route from are taken out of every step's process.
+  `base_url`. Codex's own analytics are off on every route (left on, they
+  post to ab.chatgpt.com, `local` included). `OPENAI_API_KEY`,
+  `OPENAI_BASE_URL` and the other names Codex reads a credential or a route
+  from are taken out of every step's process.
 - **the grant.** Codex's fences are its sandbox and its web search, and it
   always has a shell: a step that may write (`write` or `edit`) runs in
   `workspace-write` and must be granted `shell` too, or it is refused before

@@ -384,3 +384,11 @@ def test_codex_s_error_is_said_over_its_warning_when_no_turn_ran(
     _, _, reply = ask(tmp_path, monkeypatch, block=LOCAL,
                       codex=Codex(exit=1, stdout="", stderr=stderr))
     assert not reply and "OSS setup failed" in reply.detail
+
+
+@pytest.mark.parametrize("block", [OPENAI_KEY, LOCAL],
+                         ids=["key", "local"])
+def test_codex_s_analytics_are_off_so_no_call_leaves_the_route(
+        tmp_path, monkeypatch, block):
+    _, codex, _ = ask(tmp_path, monkeypatch, block=block)
+    assert "analytics.enabled=false" in pair(codex.argv(), "-c")

@@ -251,7 +251,8 @@ class CodexCli(Provider):
         mode, web = self.sandbox()
         argv = [self.command, "exec", "--json", "--skip-git-repo-check",
                 "--ephemeral", "--ignore-user-config", "--sandbox", mode,
-                "-c", "approval_policy=never", "-c", "web_search=" + web]
+                "-c", "approval_policy=never", "-c", "web_search=" + web,
+                "-c", "analytics.enabled=false"]
         model = self.asks_for()
         if model:
             argv = argv + ["--model", model]
