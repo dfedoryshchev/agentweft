@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-length",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-length",
+  "says": "a reply cut at the token limit is a failed turn, never an answer",
+  "step": {
+    "model": "case-length"
+  },
+  "reply": {
+    "exit": 1,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-1559-7d61-bc3b-65e4f2966a0d\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-length` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"The answer is\"}}\n{\"type\":\"error\",\"message\":\"Incomplete response returned, reason: max_output_tokens\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"Incomplete response returned, reason: max_output_tokens\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-hg3vm0ur\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "error"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-filter",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-filter",
+  "says": "a filtered reply Codex retried five times is a failed turn",
+  "step": {
+    "model": "case-filter"
+  },
+  "reply": {
+    "exit": 1,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-16f1-7050-87cc-b15dd8996774\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-filter` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"Reconnecting... 1/5 (stream disconnected before completion: Incomplete response returned, reason: content_filter)\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_2\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"Reconnecting... 2/5 (stream disconnected before completion: Incomplete response returned, reason: content_filter)\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_3\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"Reconnecting... 3/5 (stream disconnected before completion: Incomplete response returned, reason: content_filter)\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_4\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"Reconnecting... 4/5 (stream disconnected before completion: Incomplete response returned, reason: content_filter)\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_5\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"Reconnecting... 5/5 (stream disconnected before completion: Incomplete response returned, reason: content_filter)\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_6\",\"type\":\"agent_message\",\"text\":\"The ans\"}}\n{\"type\":\"error\",\"message\":\"stream disconnected before completion: Incomplete response returned, reason: content_filter\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"stream disconnected before completion: Incomplete response returned, reason: content_filter\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-4f5ilale\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "error"
+  }
+}

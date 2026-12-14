@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-server",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-server",
+  "says": "a 500 Codex retried is a failed turn",
+  "step": {
+    "model": "case-server"
+  },
+  "reply": {
+    "exit": 1,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-5050-70b0-a8b0-9998abd4672e\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-server` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 1/5 (We\u2019re currently experiencing high demand, which may cause temporary errors.)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 2/5 (We\u2019re currently experiencing high demand, which may cause temporary errors.)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 3/5 (We\u2019re currently experiencing high demand, which may cause temporary errors.)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 4/5 (We\u2019re currently experiencing high demand, which may cause temporary errors.)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 5/5 (We\u2019re currently experiencing high demand, which may cause temporary errors.)\"}\n{\"type\":\"error\",\"message\":\"We\u2019re currently experiencing high demand, which may cause temporary errors.\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"We\u2019re currently experiencing high demand, which may cause temporary errors.\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-e7qr33k0\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "error"
+  }
+}

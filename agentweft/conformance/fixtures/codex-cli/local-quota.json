@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-quota",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-quota",
+  "says": "an insufficient_quota 429 is the account's limit: an outage, never retried",
+  "step": {
+    "model": "case-quota"
+  },
+  "reply": {
+    "exit": 1,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-4e86-7dc3-acda-917eb5e6c3aa\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-quota` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"Quota exceeded. Check your plan and billing details.\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"Quota exceeded. Check your plan and billing details.\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-0xepown0\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "outage"
+  }
+}

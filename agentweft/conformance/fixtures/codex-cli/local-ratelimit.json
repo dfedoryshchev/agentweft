@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-ratelimit",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-ratelimit",
+  "says": "a 429 rate limit Codex retried five times is a failed turn, not an account limit",
+  "step": {
+    "model": "case-ratelimit"
+  },
+  "reply": {
+    "exit": 1,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-3796-7e32-b1f1-e03bd8ff44d7\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-ratelimit` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 1/5 (exceeded retry limit, last status: 429 Too Many Requests)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 2/5 (exceeded retry limit, last status: 429 Too Many Requests)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 3/5 (exceeded retry limit, last status: 429 Too Many Requests)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 4/5 (exceeded retry limit, last status: 429 Too Many Requests)\"}\n{\"type\":\"error\",\"message\":\"Reconnecting... 5/5 (exceeded retry limit, last status: 429 Too Many Requests)\"}\n{\"type\":\"error\",\"message\":\"exceeded retry limit, last status: 429 Too Many Requests\"}\n{\"type\":\"turn.failed\",\"error\":{\"message\":\"exceeded retry limit, last status: 429 Too Many Requests\"}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-_xtixapp\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "error"
+  }
+}

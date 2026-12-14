@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "id": "codex-local-stream",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-stream",
+  "says": "the same answer streamed as SSE chunks reads the same",
+  "step": {
+    "model": "case-stream"
+  },
+  "reply": {
+    "exit": 0,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-0f5e-7d21-bd13-2213819c7f98\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-stream` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"agent_message\",\"text\":\"The answer is 42.\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":120,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":9,\"reasoning_output_tokens\":0}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-ayolzt0o\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "answer",
+    "text": "The answer is 42.",
+    "usage": "some"
+  },
+  "exercises": [
+    "usage"
+  ]
+}

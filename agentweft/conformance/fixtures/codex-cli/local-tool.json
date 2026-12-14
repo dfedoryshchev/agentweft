@@ -1,0 +1,23 @@
+{
+  "v": 1,
+  "id": "codex-local-tool",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-tool",
+  "says": "a shell call and its output, then the answer: the last agent message is the text",
+  "step": {
+    "model": "case-tool"
+  },
+  "reply": {
+    "exit": 0,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-1218-76a3-86f2-cf95a7bacd1e\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-tool` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"item.started\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/bash -lc 'echo stub-tool-ran'\",\"aggregated_output\":\"\",\"exit_code\":null,\"status\":\"in_progress\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_1\",\"type\":\"command_execution\",\"command\":\"/bin/bash -lc 'echo stub-tool-ran'\",\"aggregated_output\":\"stub-tool-ran\\n\",\"exit_code\":0,\"status\":\"completed\"}}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_2\",\"type\":\"agent_message\",\"text\":\"Done: the tool ran.\"}}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":240,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":18,\"reasoning_output_tokens\":0}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-mb_3q_78\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "answer",
+    "text": "Done: the tool ran.",
+    "usage": "some"
+  },
+  "exercises": [
+    "usage"
+  ]
+}

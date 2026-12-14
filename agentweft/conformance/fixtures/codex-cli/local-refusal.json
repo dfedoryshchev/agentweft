@@ -1,0 +1,18 @@
+{
+  "v": 1,
+  "id": "codex-local-refusal",
+  "wire": "codex-cli",
+  "source": "recorded from codex 0.177.4 (npm @openai/codex) against a local stub, no key: codex exec --json --oss --local-provider ollama, model case-refusal",
+  "says": "a refusal: Codex prints no agent message for it, so the turn is an empty answer",
+  "step": {
+    "model": "case-refusal"
+  },
+  "reply": {
+    "exit": 0,
+    "stdout": "{\"type\":\"thread.started\",\"thread_id\":\"01a2755f-34ef-75e2-a7a9-5450e92532cd\"}\n{\"type\":\"item.completed\",\"item\":{\"id\":\"item_0\",\"type\":\"error\",\"message\":\"Model metadata for `case-refusal` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.\"}}\n{\"type\":\"turn.started\"}\n{\"type\":\"turn.completed\",\"usage\":{\"input_tokens\":120,\"cached_input_tokens\":0,\"cache_write_input_tokens\":0,\"output_tokens\":9,\"reasoning_output_tokens\":0}}\n",
+    "stderr": "WARNING: proceeding, even though we could not create PATH aliases: Cannot create Codex helper binaries because CODEX_HOME resolves to \"/tmp/agentweft-codex-eutv5_no\" under the system temporary directory \"/tmp\". Set CODEX_HOME to an existing writable directory outside the system temporary directory.\n"
+  },
+  "expect": {
+    "kind": "error"
+  }
+}
