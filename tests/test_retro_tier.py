@@ -55,8 +55,8 @@ def test_a_run_on_the_connector_init_names_asks_the_retro_s_frontier(
     operator_file(tmp_path, monkeypatch,
                   {"select": {"default": "claude-sub"}})
     table = table_of(shipped("fix-with-test"))
-    assert sorted(table) == ["acceptance.md", "patcher.md", "retro.md",
-                             "worker.md"]
+    assert sorted(table) == ["acceptance.md", "architect.md", "patcher.md",
+                             "retro.md", "worker.md"]
     assert {r["connector_from"] for r in table.values()} == \
         {"operator rule (default)"}
     retro = table["retro.md"]

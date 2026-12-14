@@ -51,9 +51,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -91,7 +94,8 @@
     "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)",
     "to carry on",
     "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\""
   ],
   "files": [
     "index.md",
@@ -214,6 +218,7 @@
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+    "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "worker.md found the request contradicts the spec",
     "stopped at worker.md on a spec conflict",
@@ -255,9 +260,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft release-notes --resume release-notes-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft release-notes --resume release-notes-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft release-notes --resume release-notes-<run> --force --answer \"you decide\"",
     "handoff: <tmp>/runs/release-notes-<run>/handoff.md"
   ],
   "prompts": [

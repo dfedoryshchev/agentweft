@@ -2,7 +2,7 @@ name: fix-with-test
 retro: true
 acceptance: true
 investigate: off
-lead: none
+lead: architect
 steps:
   - role: worker
     prompt: worker.md

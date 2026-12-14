@@ -60,6 +60,7 @@ defaults:
       tier: frontier
       evidence: &stated "stated, not measured: the retro keeps the docs, tests and process notes its run left stale, the work the top tier is for; a measured cell replaces it"
     acceptance: {tier: strong, evidence: unmeasured}
+    architect: {tier: strong, evidence: unmeasured}
   build-feature:
     planner:
       tier: strong
@@ -79,6 +80,7 @@ defaults:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
     retro: {tier: frontier, evidence: *stated}
+    architect: {tier: strong, evidence: unmeasured}
   ops-check:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}
@@ -88,6 +90,7 @@ defaults:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
     retro: {tier: frontier, evidence: *stated}
+    ba: {tier: strong, evidence: unmeasured}
   repo-audit:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}
@@ -98,6 +101,7 @@ defaults:
     worker: {tier: strong, evidence: unmeasured}
     reviewer: {tier: strong, evidence: unmeasured}
     retro: {tier: frontier, evidence: *stated}
+    ba: {tier: strong, evidence: unmeasured}
   weekly-digest:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}

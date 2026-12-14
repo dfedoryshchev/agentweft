@@ -1,7 +1,7 @@
-"""fix-with-test ships with no lead: a question its steps cannot go on
-without parks for the operator. a copy of the flow that names `lead:
-architect` gets a lead that is no step of its route, called only when a step
-asks.
+"""fix-with-test ships with `lead: architect`, a lead that is no step of
+its route, called only when a step asks. a copy of the flow that names
+`lead: none` parks a question its steps cannot go on without for the
+operator.
 
 a question a step cannot go on without goes to it before the operator, the
 way build-feature's planner takes one. it raises no question of its own, it
@@ -53,19 +53,28 @@ CONFLICT = ('CONFLICT: TASK.md:3 "mul(a, b) returns a times b"' + NL
             + "request: mul should add" + NL)
 
 
-@pytest.fixture
-def led(tmp_path, monkeypatch):
-    """a copy of the shipped flows whose fix-with-test names `lead:
-    architect`, the runs below read."""
-    flows = tmp_path / "flows-led"
+def copied(tmp_path, monkeypatch, lead):
+    """-> a copy of the shipped flows whose fix-with-test names `lead`, the
+    flows the runs below read."""
+    flows = tmp_path / ("flows-" + lead)
     shutil.copytree(FLOWS, flows)
     yml = flows / "fix-with-test" / "flow.yaml"
     text = yml.read_text(encoding="utf-8")
-    assert "lead: none" in text
-    yml.write_text(text.replace("lead: none", "lead: architect"),
+    assert "lead: architect" in text
+    yml.write_text(text.replace("lead: architect", "lead: " + lead),
                    encoding="utf-8")
     monkeypatch.setitem(run_it.__globals__, "FLOWS", flows)
     return flows
+
+
+@pytest.fixture
+def led(tmp_path, monkeypatch):
+    return copied(tmp_path, monkeypatch, "architect")
+
+
+@pytest.fixture
+def leadless(tmp_path, monkeypatch):
+    return copied(tmp_path, monkeypatch, "none")
 
 
 def fix(tmp_path, monkeypatch, answers, writes=None, task=BUG, start=()):
@@ -78,14 +87,23 @@ def steps_of(folder):
         folder / "steps.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
-def test_the_shipped_fix_flow_names_no_lead():
-    assert config("fix-with-test").get("lead") == "none"
+def test_the_shipped_fix_flow_leads_with_the_architect():
+    assert config("fix-with-test").get("lead") == "architect"
     assert spec.lead_of(config("fix-with-test").raw) is None
-    assert spec.off_lead(config("fix-with-test").raw) is None
+    assert spec.off_lead(config("fix-with-test").raw) == LEAD
 
 
-def test_the_shipped_fix_flow_parks_a_question_with_no_lead_call(tmp_path,
-                                                                 monkeypatch):
+def test_the_shipped_fix_flow_asks_its_lead_before_any_park(tmp_path,
+                                                            monkeypatch):
+    asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
+        "worker.md": [NO_RED_ASKS], LEAD: [ESCALATE]})
+    assert asked[:2] == ["worker.md", LEAD]
+    assert code == stops.EXIT_STOP
+    assert (LEAD, "escalated") in steps_of(folder)
+
+
+def test_a_leadless_fix_flow_parks_a_question_with_no_lead_call(
+        tmp_path, monkeypatch, leadless):
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
         "worker.md": [NO_RED_ASKS], LEAD: [CLOSE]})
     assert asked == ["worker.md"]
@@ -93,8 +111,8 @@ def test_the_shipped_fix_flow_parks_a_question_with_no_lead_call(tmp_path,
     assert LEAD not in [s for s, _ in steps_of(folder)]
 
 
-def test_you_decide_to_a_park_of_the_shipped_fix_flow_keeps_the_park(
-        tmp_path, monkeypatch, capsys):
+def test_you_decide_to_a_park_of_a_leadless_fix_flow_keeps_the_park(
+        tmp_path, monkeypatch, capsys, leadless):
     """the operator hands the call back, and the flow names no lead to take
     it: the run keeps waiting, no leg starts, and it says why."""
     asked, _, code, folder, _ = fix(tmp_path, monkeypatch, {
@@ -102,7 +120,7 @@ def test_you_decide_to_a_park_of_the_shipped_fix_flow_keeps_the_park(
     assert code == stops.EXIT_STOP
     capsys.readouterr()
     monkeypatch.setattr(sys, "argv", [
-        "run.py", "fix-with-test", "--force", "--flows", str(FLOWS),
+        "run.py", "fix-with-test", "--force", "--flows", str(leadless),
         "--resume", folder.name, "--answer", "you decide"])
     from agentweft.runner import taskstate
     monkeypatch.setattr(taskstate, "exit_of",

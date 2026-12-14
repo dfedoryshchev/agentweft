@@ -413,17 +413,17 @@ acting on a decision does to a spec line or a test the run started with: a
 decision is judged by what that step changes, not by the files it names. pick the step that already reads the spec for the whole flow:
 build-feature, ops-check, repo-audit and weekly-digest lead with their
 planner, and so does the template a new flow is copied from. no shipped flow
-turns the consult below on. fix-with-test, whose first step writes
-the test and no step reads the whole spec, ships with `lead: none`: its
-steps' questions park for you while no product file differs from the start
-(a question asked after that, the patcher's, is said on the head as a stop
-the run would have made, and the run goes on), and an answer of `you decide`
-to such a park decides nothing (the run keeps waiting for you and says no
-lead is named). in a flow with no lead and no step that says `writes:
-product` (code-review, release-notes, summarise-and-check), a step's
-`QUESTION:` stops nothing:
-you read it with its recommendation after the run. a copy
-that names `lead: architect` gets a lead asked only when a step asks. a
+turns the consult below on. a flow with no planner leads with a role no
+step plays, asked only when a step asks: fix-with-test, whose first step
+writes the test and no step reads the whole spec, and code-review name
+`lead: architect`; release-notes and summarise-and-check name `lead: ba`.
+a flow you write with `lead: none` has no automation: its steps' questions
+park for you while no product file differs from the start (a question asked
+after that is said on the head as a stop the run would have made, and the
+run goes on), and an answer of `you decide` to such a park decides nothing
+(the run keeps waiting for you and says no lead is named). in a flow with
+no lead and no step that says `writes: product`, a step's `QUESTION:` stops
+nothing: you read it with its recommendation after the run. a
 CONFLICT line and a question that names a
 test the run started with never reach it. the lead also decides a ticket the retro
 marks critical (section 10). a `QUESTION:` the lead's own handoff asks is

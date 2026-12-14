@@ -413,6 +413,7 @@
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+    "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "not signed off before reviewer.md: the change could not be checked against main with read-only git (main cannot be read now). check by hand that it merges onto main, for one with git merge-tree --write-tree HEAD main once the change is committed",
     "started retro.md",

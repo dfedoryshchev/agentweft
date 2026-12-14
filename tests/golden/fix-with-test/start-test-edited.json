@@ -55,9 +55,12 @@
     "again to put each test back as the run found it. any other answer",
     "decides nothing and the run stays parked. the question and the",
     "answer go into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -102,7 +105,8 @@
     "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\""
   ],
   "files": [
     "fix-with-test-<run>/budget-plan.md",
@@ -423,6 +427,7 @@
     "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "  PASS red-test - red, exit 1",
     "  FAIL test-edits - worker.md changed tests the run started with: test_calc.py (changed, with no start commit to compare it against). put each back as the run found it; a new test goes in as a test of its own. a ruling in decisions.md that names the test, or quotes the spec line that decides it, lets the change stand",
@@ -473,9 +478,12 @@
     "again to put each test back as the run found it. any other answer",
     "decides nothing and the run stays parked. the question and the",
     "answer go into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <why the change holds>\"",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"put them back\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

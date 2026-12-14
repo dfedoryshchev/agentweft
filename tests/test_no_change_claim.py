@@ -217,8 +217,8 @@ def test_a_tester_that_says_none_with_no_question_goes_to_the_lead(
 
 def test_a_fix_worker_that_says_none_parks_on_the_first_go(tmp_path,
                                                            monkeypatch):
-    """fix-with-test names no lead: the worker's first go as recorded, whose
-    question cites only decisions.md, failed the red-test gate twice."""
+    """the worker's first go as recorded, whose question cites only
+    decisions.md, failed the red-test gate twice."""
     a_place(tmp_path / "project", {
         "pantry/api/app.py": numbered({1: "ROUTES = []"}, 21),
         "conftest.py": "", "TASK.md": "# pantry" + NL})

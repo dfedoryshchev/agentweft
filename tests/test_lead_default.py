@@ -21,6 +21,13 @@ from test_spec_conflict import end, folders, go, plain
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 PLANNED = ("_template", "build-feature", "ops-check", "repo-audit",
            "weekly-digest")
+OFF = (("fix-with-test", "architect"), ("code-review", "architect"),
+       ("release-notes", "ba"), ("summarise-and-check", "ba"))
+
+
+def shipped():
+    return [f.name for f in sorted(FLOWS.iterdir())
+            if (f / "flow.yaml").is_file()]
 
 
 def raw_of(flow, root=FLOWS):
@@ -33,6 +40,35 @@ def test_a_flow_whose_route_has_a_planner_leads_with_it(flow):
     assert raw.get("lead") == "planner"
     assert spec.lead_of(raw) == "planner.md"
     assert spec.check(raw) == []
+
+
+def test_every_shipped_flow_names_a_lead_other_than_none():
+    for flow in shipped():
+        said = raw_of(flow).get("lead")
+        assert isinstance(said, str) and said.strip(), flow
+        assert said != spec.NO_LEAD, flow
+
+
+@pytest.mark.parametrize("flow,role", OFF)
+def test_a_flow_with_no_planner_leads_with_a_role_that_runs_no_step(flow,
+                                                                    role):
+    raw = raw_of(flow)
+    assert raw.get("lead") == role
+    assert spec.lead_of(raw) is None
+    assert spec.off_lead(raw) == role + ".md"
+    assert spec.check(raw) == []
+
+
+@pytest.mark.parametrize("flow,role", OFF)
+def test_the_tier_table_asks_a_default_for_the_off_route_lead(flow, role):
+    import yaml
+    from agentweft import tiers
+
+    data = yaml.safe_load(tiers.SHIPPED.read_text(encoding="utf-8"))
+    assert role in tiers.roles_of(FLOWS)[flow]
+    assert data["defaults"][flow][role] == {"tier": "strong",
+                                            "evidence": tiers.UNMEASURED}
+    assert tiers.check_defaults(data, FLOWS) == []
 
 
 def test_no_shipped_flow_turns_the_consult_rung_on():

@@ -1,5 +1,6 @@
 name: code-review
 retro: true
+lead: architect
 steps:
   - role: worker
     prompt: worker.md

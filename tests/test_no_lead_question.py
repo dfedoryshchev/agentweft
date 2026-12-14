@@ -9,16 +9,34 @@ operator's task asking to be asked is no signal: the same answer parks with
 any task. once the product has changed, the park is observed only: the run
 goes on as before and the head says it would have stopped.
 
-the flow is the shipped fix-with-test, on fake answers and a real git place.
+the flow is a copy of the shipped fix-with-test that says `lead: none`, on
+fake answers and a real git place.
 """
 import json
+import shutil
 import sys
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, ".")
 from agentweft.runner import asking, stops
 from test_spec_conflict import a_place, end, folders, go, plain
+
+SHIPPED = Path(__file__).resolve().parents[1] / "flows"
+
+
+@pytest.fixture(autouse=True)
+def leadless(tmp_path, monkeypatch):
+    flows = tmp_path / "flows-none"
+    shutil.copytree(SHIPPED, flows)
+    yml = flows / "fix-with-test" / "flow.yaml"
+    text = yml.read_text(encoding="utf-8")
+    assert "lead: architect" in text
+    yml.write_text(text.replace("lead: architect", "lead: none"),
+                   encoding="utf-8")
+    monkeypatch.setitem(go.__globals__, "FLOWS", flows)
+    return flows
 
 NL = chr(10)
 BUGGY = "def add(a, b):" + NL + "    return a - b" + NL

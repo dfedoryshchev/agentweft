@@ -1,5 +1,6 @@
 name: release-notes
 retro: true
+lead: ba
 steps:
   - role: worker
     prompt: worker.md

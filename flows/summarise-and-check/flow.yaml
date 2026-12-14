@@ -1,5 +1,6 @@
 name: summarise-and-check
 retro: true
+lead: ba
 steps:
   - role: worker
     prompt: worker.md

@@ -218,11 +218,15 @@ NO_RED_ASKS = ("add(1, 2) is 3 on this code, so no test was written.\n"
                "QUESTION: calc.py:2 already adds, so add(1, 2) is 3. was the"
                " report about another input?\nRECOMMEND: close the report as"
                " not seen on this code\nEND HANDOFF\n")
-# the lead a copy of fix-with-test may name, the architect role, which no
-# step of its route plays; the shipped flow names none
+# the leads that are no step of their flow's route: fix-with-test and
+# code-review name the architect role, release-notes and summarise-and-check
+# the business analyst. a case that scripts none of them has the lead hand
+# every question on to the operator
 FIX_LEAD = "architect.md"
+OFF_LEADS = (FIX_LEAD, "ba.md")
 FIX_LEAD_CLOSES = ("DECIDED: close: the request already holds\nwhy:"
                    " calc.py:2 adds, so add(1, 2) is 3 as the report wants\n")
+LEAD_PASSES = "ESCALATE: only the operator can settle this one\n"
 
 NOTHING_TO_TEST = ("the code already does it, so no test was written.\n\n"
                    "FAILS: none\nTEST: none written\n\nHANDOFF\nDID:\n"
@@ -913,6 +917,8 @@ class Script(object):
             planned, n = [NO_RETRO_WORK], 0
         if step == acceptance.STEP and step not in self.answers:
             planned, n = [NO_ITEMS], 0
+        if step in OFF_LEADS and step not in self.answers:
+            planned, n = [LEAD_PASSES], 0
         if not planned or n >= len(planned):
             raise AssertionError("the script has no answer " + str(n + 1)
                                  + " for " + step
@@ -1075,7 +1081,7 @@ def replay(flow, case, tmp_path, monkeypatch, capsys):
         # of the route, has read nothing else of the run, so it gets the task,
         # and so do the acceptance checks, handed nothing a step wrote
         for step, _, _, prompt in script.prompts:
-            if step in (retro.STEP, FIX_LEAD, acceptance.STEP):
+            if step in (retro.STEP, acceptance.STEP) + OFF_LEADS:
                 continue
             fresh = not prompt.startswith(prompts.CARRIED_ON)
             assert (case["task"] in prompt) == (

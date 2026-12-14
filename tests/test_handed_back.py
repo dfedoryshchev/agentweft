@@ -198,14 +198,13 @@ def test_a_golden_of_a_flow_with_no_lead_shows_no_hand_back():
     from pathlib import Path
 
     golden = Path(__file__).resolve().parent / "golden"
-    assert YOU_DECIDE.replace('"', '\\"') not in (
-        golden / "code-review" / "ruling.json").read_text(encoding="utf-8")
-    assert YOU_DECIDE.replace('"', '\\"') not in (
-        golden / "fix-with-test" / "ruling-resume.json").read_text(
-            encoding="utf-8")
-    assert YOU_DECIDE.replace('"', '\\"') in (
-        golden / "build-feature" / "escalated-resume.json").read_text(
-            encoding="utf-8")
+    said = YOU_DECIDE.replace('"', '\\"')
+    assert said not in (golden / "build-feature" / "none-again.json"
+                        ).read_text(encoding="utf-8")
+    for led in (("code-review", "ruling"), ("fix-with-test", "ruling-resume"),
+                ("build-feature", "escalated-resume")):
+        assert said in (golden / led[0] / (led[1] + ".json")).read_text(
+            encoding="utf-8"), led
 
 
 def test_a_conflict_handed_back_stays_parked_when_the_lead_picks_neither(

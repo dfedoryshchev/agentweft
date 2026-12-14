@@ -62,9 +62,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## open questions",
@@ -115,7 +118,8 @@
     "- chain: 2 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\""
   ],
   "files": [
     "fix-with-test-<run>/brief.md",
@@ -442,6 +446,7 @@
     "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
     "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
+    "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",
     "  PASS red-test - red, exit 1",
     "started patcher.md",
@@ -495,9 +500,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft fix-with-test --resume fix-with-test-<run> --force --answer \"you decide\"",
     "handoff: <tmp>/runs/fix-with-test-<run>/handoff.md"
   ],
   "prompts": [

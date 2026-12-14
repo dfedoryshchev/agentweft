@@ -287,8 +287,8 @@ def test_list_brief_is_one_line_per_startable_flow(monkeypatch):
         assert f["promises"]["inputs"] in line
         assert ("lead " + f["lead"]) in line if f["automation"] else \
             "no lead: every question goes to the operator" in line
-    assert any(not f["automation"] and f["lead"] for f in startable), \
-        "a flow that says `lead: none` reads as no lead"
+    assert all(f["automation"] for f in startable), \
+        "every shipped flow names a lead"
 
 
 def test_doctor_brief_says_only_what_is_wrong_and_a_count(monkeypatch):
@@ -374,7 +374,7 @@ def test_list_json_carries_each_flows_promises_and_lead(monkeypatch):
     assert (by["build-feature"]["lead"], by["build-feature"]["automation"]) \
         == ("planner", True)
     assert (by["fix-with-test"]["lead"], by["fix-with-test"]["automation"]) \
-        == ("none", False)
+        == ("architect", True)
     assert by["fix-with-test"]["takes_task"] is True
     assert by["fix-with-test"]["promises"]["outputs"]
     assert got["starts"] == server.allowed()

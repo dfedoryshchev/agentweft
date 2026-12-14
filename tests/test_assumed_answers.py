@@ -224,14 +224,10 @@ def test_a_non_lead_steps_assumed_item_never_answers(tmp_path, monkeypatch):
 
 def test_a_flow_whose_lead_is_no_step_reads_no_assumed_item(tmp_path,
                                                             monkeypatch):
-    import shutil
+    from agentweft.flow import spec
+    from agentweft.runner.config import config
 
-    flows = tmp_path / "flows-led"
-    shutil.copytree(tl.FLOWS, flows)
-    yml = flows / "fix-with-test" / "flow.yaml"
-    yml.write_text(yml.read_text(encoding="utf-8").replace(
-        "lead: none", "lead: architect"), encoding="utf-8")
-    monkeypatch.setitem(tl.run_it.__globals__, "FLOWS", flows)
+    assert spec.off_lead(config("fix-with-test").raw) == "architect.md"
     answers = {"worker.md": [tl.TESTER + HANDED],
                "patcher.md": [tl.NEEDS, tl.WORKER],
                "verify.md": [tl.OK]}
