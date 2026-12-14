@@ -14,7 +14,7 @@ data.
 """
 import re
 
-from agentweft.runner import question
+from agentweft.runner import lead, question
 
 HEADER = "agentweft"
 MOST = 4
@@ -252,8 +252,10 @@ def answer_of(asking, said):
     None for no answer (nothing picked). a label `answers` offers is that
     answer, the label of an option as core words it too; anything else is
     the operator's own typed words, the one option's words where it is the
-    only one and takes them. raises ValueError with no Asking to map
-    onto."""
+    only one and takes them. an answer to a question of several parts that
+    is not the whole question's own (`the lead decides`) gives every part
+    its own numbered line, as `parts_answer` asks of the pickers. raises
+    ValueError with no Asking to map onto, or for a part left out."""
     if not isinstance(asking, dict) or not asking.get("options"):
         raise ValueError("no open question to map the answer onto")
     said = said if isinstance(said, dict) else {}
@@ -263,6 +265,19 @@ def answer_of(asking, said):
     words = str(said.get("words") or "").strip()
     if picked in UNPICKED:
         return None
+    got = one_answer(asking, picked, words)
+    parts = asking.get("parts") or []
+    if parts and got[0] in (None, question.ANSWER):
+        left = lead.unanswered(got[1], len(parts))
+        if left:
+            raise ValueError(
+                "part " + ", ".join(str(n) for n in left) + " has no answer:"
+                " answer every part by its number, each on a line of its own"
+                " (`1. ...`)")
+    return got
+
+
+def one_answer(asking, picked, words):
     for label, _, oid, named in answers(asking):
         if picked == label:
             return oid, named or words

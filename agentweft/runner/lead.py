@@ -70,6 +70,16 @@ def parts(question):
     return dict((n, "\n".join(lines).strip()) for n, lines in out.items())
 
 
+ANSWERED_PART = re.compile(r"^\s*(\d+)[.)]\s", re.M)
+
+
+def unanswered(answer, count):
+    """-> the numbers 1 to `count` of a question's parts `answer` gives no
+    line of their own, `<n>. ` or `<n>) ` at a line's start."""
+    given = set(int(n) for n in ANSWERED_PART.findall((answer or "") + " "))
+    return [n for n in range(1, count + 1) if n not in given]
+
+
 def key(question):
     """-> what makes two questions the same one: the NEEDS line, read
     without case or spacing; every NEEDS line of a numbered ask."""

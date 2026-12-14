@@ -201,6 +201,47 @@ def test_a_step_s_questions_reach_the_operator_at_once_and_one_answer_answers_th
     assert answer in told
 
 
+def test_a_part_left_unanswered_is_asked_again_alone(tmp_path, monkeypatch):
+    a_bug(tmp_path)
+    go(tmp_path, monkeypatch, "fix-with-test", plain({"worker.md": [TWO]}),
+       writes(tmp_path), "--task", TASKS[1])
+    first = folders(tmp_path)[-1]
+    said = {"worker.md": [TWO],
+            "patcher.md": [PATCHER + block(did="add returns a + b")]}
+    asked, _, code = go(tmp_path, monkeypatch, "fix-with-test", plain(said),
+                        writes(tmp_path), "--resume", first.name, "--answer",
+                        "1. leave strings as they are")
+    assert code == stops.EXIT_STOP
+    assert "patcher.md" not in asked
+    assert end(tmp_path).status == AT_WORKER
+    again = folders(tmp_path)[-1]
+    shown = (again / "question.md").read_text(encoding="utf-8")
+    assert ("NEEDS: should add also take a list of numbers?" + NL
+            + "RECOMMEND: no, two numbers only") in shown
+    assert "reject a string argument" not in shown
+    asked, _, _ = go(tmp_path, monkeypatch, "fix-with-test", plain(said),
+                     writes(tmp_path), "--resume", again.name, "--answer",
+                     "no lists")
+    assert asked[:2] == ["worker.md", "patcher.md"]
+    assert not end(tmp_path).status.startswith(stops.PARKED)
+
+
+@pytest.mark.parametrize("answer, left", [
+    ("1. a\n2. b", []),
+    ("1) a\n 2. b", []),
+    ("1. a", [2]),
+    ("2. b", [1]),
+    ("a and b", [1, 2]),
+    ("1. a, see 2. below", [2]),
+    ("", [1, 2]),
+    (None, [1, 2]),
+])
+def test_the_parts_an_answer_leaves_unanswered(answer, left):
+    from agentweft.runner import lead
+
+    assert lead.unanswered(answer, 2) == left
+
+
 def test_a_no_lead_step_s_questions_are_one_picker_each_in_one_form():
     from types import SimpleNamespace
 

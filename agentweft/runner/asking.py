@@ -1244,9 +1244,15 @@ def no_lead_question(run, step, out, hold):
             or block.get("state") not in (PRESENT, PARTIAL):
         return ""
     asked = set()
-    for lines in answered_here(run):
-        asked |= set(lead.key(ASKED_LINE.sub("NEEDS: ", line, count=1))
-                     for line in lines if ASKED_LINE.match(line))
+    for lines, answer in answered_with(run):
+        count = len(lead.numbers("\n".join(lines)))
+        skipped = lead.unanswered(answer, count) \
+            if count and answer is not None else []
+        for line in lines:
+            m = lead.NUMBERED.match(line)
+            if ASKED_LINE.match(line) and not (
+                    m and int(m.group(1)) in skipped):
+                asked.add(lead.key(ASKED_LINE.sub("NEEDS: ", line, count=1)))
     left = []
     for q in block.get("questions") or []:
         text = ruling.flat(q.get("question") or "")
@@ -1302,6 +1308,12 @@ def given_answers(run):
 def answered_here(run):
     """-> the questions this run, or a leg it carries on from, put to the
     person and had answered with --answer, each as its lines."""
+    return [lines for lines, _ in answered_with(run)]
+
+
+def answered_with(run):
+    """-> [(a question's lines, the answer given)] of `answered_here`; the
+    answer None for an entry the lead decided, which answers it whole."""
     kept = getattr(run, "kept", None)
     if kept is None:
         return []
@@ -1310,7 +1322,8 @@ def answered_here(run):
     for d in kept.read():
         found = ruling.settled(d) if rulings.digest(d) in given else None
         if found:
-            out.append(found[1].split("\n"))
+            said = ruling.asked_and_answered(d)
+            out.append((found[1].split("\n"), said[1] if said else None))
     return out
 
 

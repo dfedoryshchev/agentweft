@@ -101,6 +101,23 @@ def test_a_part_left_unanswered_is_refused_and_none_answered_keeps_waiting():
         {"picked": ""}, {"picked": "[No preference]"}]}) is None
 
 
+def test_a_words_answer_that_skips_a_part_is_refused_like_the_pickers():
+    _, asking = asked(FOUR)
+    c = ClaudeCode()
+    assert c.ask(asking, False)["words"]
+    for said in ("1. yes\n2. memory\n3. no", "yes, memory, no, the caller",
+                 "1. yes 2. memory 3. no 4. the caller"):
+        with pytest.raises(ValueError) as e:
+            c.answer_of(asking, {"picked": said})
+        assert "has no answer" in str(e.value), said
+    whole = "1. yes\n2. memory\n3. no\n4. the caller"
+    assert c.answer_of(asking, {"picked": whole}) == (question.ANSWER, whole)
+    assert c.answer_of(asking, {"picked": ""}) is None
+    _, two = asked(TWO_NEEDS)
+    with pytest.raises(ValueError):
+        c.answer_of(two, {"picked": "concatenate"})
+
+
 def test_the_lead_decides_is_a_whole_question_answer():
     q, asking = asked(TWO_NEEDS, leads=True)
     ask = ClaudeCode().ask(asking, False)
