@@ -453,7 +453,10 @@ close is `end with no change`, the override of a step that could not make a
 test fail `make a change anyway`). the recommended answer is the one the
 RECOMMEND line opens with, read by a program; a RECOMMEND that names none of
 the answers ("none, ask the operator") recommends nothing, is never an
-answer, and no label is marked. with no OPTIONS block, the answers the
+answer, and no label is marked. a RECOMMEND that holds no answer at all
+(`none`, `tbd`, `ask the operator`, a question back) is never said as the
+run's recommendation, in the picker, the words form or a part of either.
+with no OPTIONS block, the answers the
 question's own text names count (`question.offered`): a list after "options
 are", "options:" or "one of", an "either X or Y", or quoted values or code
 spans in a list closed by "or", each to the end of its sentence; an answer

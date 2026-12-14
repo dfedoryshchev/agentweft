@@ -136,8 +136,6 @@ def test_the_recommend_marks_its_answer_past_a_capital_or_a_quote(rec, first):
 
 @pytest.mark.parametrize("text, rec", [
     ("NEEDS: which colour?\nOPTIONS:\n- blue\n- red", "I would go with red"),
-    ("NEEDS: " + TOTAL, "none. ask the operator"),
-    ("NEEDS: which colour?\nOPTIONS:\n- None\n- red", "none of them"),
 ])
 def test_a_recommend_that_marks_no_answer_is_said_as_the_run_s(text, rec):
     for leads in (True, False):
@@ -148,6 +146,48 @@ def test_a_recommend_that_marks_no_answer_is_said_as_the_run_s(text, rec):
             " (the run recommends: " + rec + ")")
         assert not ask["picker"]["question"].lower().startswith(
             ("i recommend", "recommended"))
+
+
+# his aw-try9 plain question's RECOMMEND, word for word as reported
+NONE_9 = "none. The request says only the operator can answer this ..."
+
+
+@pytest.mark.parametrize("text, rec", [
+    ("NEEDS: what should total([]) return (or raise) instead of"
+     " IndexError?", NONE_9),
+    ("NEEDS: what should total([]) return?", "tbd"),
+    ("NEEDS: what should total([]) return?", "ask the operator"),
+    ("NEEDS: what should total([]) return?", "`none`, the spec is silent"),
+])
+def test_a_words_question_says_no_recommend_that_names_no_answer(text, rec):
+    for leads in (True, False):
+        _, asking = asked(text + "\nRECOMMEND: " + rec, leads)
+        ask = ClaudeCode().ask(asking, False)
+        say = ask["words"]["say"]
+        assert "the run recommends" not in say, say
+        assert say.split("\n")[-1] == "your next message is the answer"
+
+
+@pytest.mark.parametrize("text, rec", [
+    ("NEEDS: " + TOTAL, "none. ask the operator"),
+    ("NEEDS: which colour?\nOPTIONS:\n- None\n- red", "none of them"),
+    ("NEEDS: " + TOTAL, NONE_9),
+])
+def test_a_picker_says_no_recommend_that_names_no_answer(text, rec):
+    for leads in (True, False):
+        _, asking = asked(text + "\nRECOMMEND: " + rec, leads)
+        ask = ClaudeCode().ask(asking, False)
+        assert "the run recommends" not in json.dumps(ask), ask
+        assert "(recommended)" not in json.dumps(ask), ask
+
+
+def test_a_part_s_recommend_that_names_no_answer_is_never_said():
+    text = ("NEEDS: 1. which colour?\nRECOMMEND: " + NONE_9 + "\nNEEDS: 2."
+            " which size?\nRECOMMEND: small, it fits")
+    _, asking = asked(text)
+    say = ClaudeCode().ask(asking, False)["words"]["say"].split("\n")
+    assert say[1] == "1. which colour?", say
+    assert say[2] == "2. which size?; the run recommends: small, it fits"
 
 
 def test_each_part_s_recommend_that_marks_no_answer_is_said_on_its_picker():

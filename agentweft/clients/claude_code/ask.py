@@ -88,20 +88,30 @@ def typed(asking, answer):
     return re.sub(re.escape(RECOMMENDED) + "$", "", label)
 
 
+def recommends(words):
+    """-> the run's RECOMMEND words when they name an answer, "" when they
+    hold none (`none, ask the operator`, `tbd`, a question back): those are
+    never said as the run's recommendation."""
+    from agentweft.runner.asking import no_recommendation
+
+    words = (words or "").strip()
+    return "" if not words or no_recommendation(words) else words
+
+
 def worded(asking, answers):
     """-> the question asked in words: its title, the answers it takes, and
     `say`, the lines the session prints as they are: the question, those
-    answers, the run's RECOMMEND as the run's, and that the operator's next
-    message is the answer. an option's own label (`the lead decides`) is
-    never printed in it: typed, it still maps."""
+    answers, the run's RECOMMEND as the run's where it names an answer, and
+    that the operator's next message is the answer. an option's own label
+    (`the lead decides`) is never printed in it: typed, it still maps."""
     lead = [o["label"] for o in asking["options"]
             if o["id"] == question.YOU_DECIDE]
     shown = [a for a in answers if a not in lead]
     say = [asking["title"]]
     if shown:
         say.append(" / ".join(shown))
-    if asking.get("recommends"):
-        say.append(RECOMMENDS + asking["recommends"])
+    if recommends(asking.get("recommends")):
+        say.append(RECOMMENDS + recommends(asking["recommends"]))
     return said_as(asking, asking["title"], answers, say)
 
 
@@ -116,10 +126,11 @@ def numbered(asking):
         named = [p["text"] for p in part["named"]]
         say.append("%d. %s" % (n, part["title"]) + (
             " (" + " / ".join(named) + ")" if named else "") + (
-            "; " + RECOMMENDS + part["recommends"]
-            if part["recommends"] else ""))
-    if asking.get("recommends") and not any(p["recommends"] for p in parts):
-        say.append(RECOMMENDS + asking["recommends"])
+            "; " + RECOMMENDS + recommends(part["recommends"])
+            if recommends(part["recommends"]) else ""))
+    if recommends(asking.get("recommends")) and not any(
+            recommends(p["recommends"]) for p in parts):
+        say.append(RECOMMENDS + recommends(asking["recommends"]))
     return said_as(asking, asking["title"], [], say)
 
 
@@ -162,12 +173,14 @@ def parted(asking):
     return "pickers", out
 
 
-def said_too(title, labels, recommends):
+def said_too(title, labels, words):
     """-> `title`, with the run's RECOMMEND after it as the run's when it
-    marks none of `labels`: the picker is all the session shows."""
-    if not recommends or any(l.endswith(RECOMMENDED) for l in labels):
+    marks none of `labels` and still names an answer: the picker is all the
+    session shows."""
+    words = recommends(words)
+    if not words or any(l.endswith(RECOMMENDED) for l in labels):
         return title
-    return title + " (" + RECOMMENDS + recommends + ")"
+    return title + " (" + RECOMMENDS + words + ")"
 
 
 def picker(asking):
