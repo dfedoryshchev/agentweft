@@ -745,24 +745,34 @@ with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
 - **what comes back.** the last `agent_message` of the turn is the answer;
   `turn.completed`'s usage is read with the cached input inside the input
   total. `turn.failed` is an error with Codex's words, and an account limit
-  in them (a usage limit, no credits left, a spend cap) parks the run as an
-  outage, with the time Codex says it resets. output with no
-  completed turn is never an answer.
+  in them (a usage limit, no credits left, a spend cap, an exceeded quota)
+  parks the run as an outage, with the time Codex says it resets. an
+  `error` event with no `turn.failed` is Codex retrying: it is the error
+  only when no turn completes after it. output with no completed turn is
+  never an answer; its error names the first line Codex wrote to stderr
+  that is not a `WARNING`.
 - **not reported.** Codex's events name no answering model, so none is
   claimed (`served_model: none`); a reroute Codex announces (`model
   rerouted: a -> b`) is said as the provider's own switch. no cost is
   reported: a call is priced by the model id it asked for when the price
   table lists it, and runs unpriced when it asked for none or its usage
-  holds cache writes. no refusal is told apart from an answer.
+  holds cache writes. no refusal is told apart from an answer: Codex drops
+  a refusal, so the turn completes with no message.
 - **not built yet.** sessions (`codex exec resume` and `fork` exist; a step
   on codex-cli starts fresh and keeps none, `--ephemeral`), a turn or token
   cap (`max_turns` and `max_tokens` are refused at load), a gateway endpoint.
-- **the local route pulls.** on `local`, Codex asks Ollama for the model and
-  pulls it when the server lacks it, before the step's first token.
+- **the local route pulls.** on `local`, Codex first reads `/v1/models`,
+  `/api/version` (it refuses an Ollama older than 0.13.4) and `/api/tags`
+  at the server, then sends the step to the Responses API there (`POST
+  /v1/responses`, streamed, no auth header). a model the server lacks is
+  pulled (`POST /api/pull`) before the step's first token, and a step with
+  no model asks for Codex's local default, `gpt-oss:20b`, and pulls it.
 - **no version floor** is held: a `codex` that lacks a flag or a config key a
   step carries refuses the call itself, so the step fails, never runs
-  unfenced. the flags and events are the ones Codex's source names; they were
-  not seen on an installed `codex` here.
+  unfenced. the flags, the events and the `local` route were checked
+  against codex 0.177.4 (npm `@openai/codex`) with a local stub standing in
+  for the server; the `openai` routes and the words `codex login status`
+  prints for a login were not.
 
 ### on an api key
 
