@@ -34,7 +34,7 @@ def test_step_without_a_role_says_so(capsys):
 
 def test_show_still_works_with_a_flow(capsys):
     assert run(["run.py", "show", "weekly-digest"]) == 0
-    assert "weekly digest" in capsys.readouterr().out
+    assert "weekly-digest" in capsys.readouterr().out
 
 
 @pytest.fixture

@@ -1,6 +1,7 @@
 """a fix-with-test run whose worker names a new test file, whose patcher adds
-a pin after green and then asks, carries on after the answer; a proved test
-changed between the legs still drops the proof."""
+a pin after green and then asks (its lead passes the question on), carries on
+after the answer; a proved test changed between the legs still drops the
+proof."""
 import json
 import shutil
 import subprocess
@@ -17,6 +18,8 @@ from agentweft.runner.prompts import flow_path
 
 NL = chr(10)
 RETRO = "retro.md"
+LEAD = "architect.md"
+LEAD_PASSES = "ESCALATE: only the operator can settle this one\n"
 BUGGY = ("def total(xs):" + NL + "    result = xs[0]" + NL
          + "    for x in xs[1:]:" + NL + "        result += x" + NL
          + "    return result" + NL)
@@ -66,6 +69,8 @@ def running(tmp_path, monkeypatch, place, does, *args, **kw):
         called.append(step)
         if step == RETRO:
             return fake_provider.NOTHING_TO_KEEP, False
+        if step == LEAD and step not in does:
+            return LEAD_PASSES, False
         planned = does[step]
         if isinstance(planned, list):
             planned = planned[min(called.count(step), len(planned)) - 1]
