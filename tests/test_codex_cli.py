@@ -371,3 +371,16 @@ def test_an_exceeded_quota_is_an_account_limit(tmp_path, monkeypatch):
                       codex=Codex(exit=1, stdout=failed + "\n"))
     assert not reply and reply.outage == "unknown"
     assert reply.retryable is False
+
+
+def test_codex_s_error_is_said_over_its_warning_when_no_turn_ran(
+        tmp_path, monkeypatch):
+    stderr = ("WARNING: proceeding, even though we could not create PATH"
+              " aliases: Cannot create Codex helper binaries because"
+              " CODEX_HOME resolves to \"/tmp/agentweft-codex-x\" under the"
+              " system temporary directory \"/tmp\".\n\nPulling model"
+              " qwen-test...Error: OSS setup failed: OSS setup failed: failed"
+              " to start pull: HTTP 404 Not Found\n")
+    _, _, reply = ask(tmp_path, monkeypatch, block=LOCAL,
+                      codex=Codex(exit=1, stdout="", stderr=stderr))
+    assert not reply and "OSS setup failed" in reply.detail

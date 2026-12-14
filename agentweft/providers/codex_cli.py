@@ -492,7 +492,10 @@ class CodexCli(Provider):
             return Reply("", detail=failed[:200], outage=outage,
                          retryable=False if outage else None, **got)
         if not done:
-            said = (r.stderr or "").strip() or next(
+            lines = [l.strip() for l in (r.stderr or "").splitlines()
+                     if l.strip()]
+            said = next((l for l in lines if not l.startswith("WARNING:")),
+                        " ".join(lines)) or next(
                 (l.strip() for l in (r.stdout or "").splitlines()
                  if l.strip()), "")
             reply = Reply("", detail=("codex exited " + str(r.returncode)
