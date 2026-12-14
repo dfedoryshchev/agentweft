@@ -39,7 +39,7 @@ ACTS = ("write", "edit")
 REROUTED = re.compile(r"^model rerouted: (\S+) -> (\S+)")
 RESETS = re.compile(r"try again at (.+?)\.?\s*$")
 # Codex's own words for an account limit that `errors` does not know
-LIMITS = ("out of credits", "spend cap", "usage limit")
+LIMITS = ("out of credits", "spend cap", "usage limit", "quota exceeded")
 LOGIN_METHODS = (("Logged in using ChatGPT", "chatgpt"),
                  ("API key configured", "api_key"),
                  ("Logged in using access token", "access_token"),

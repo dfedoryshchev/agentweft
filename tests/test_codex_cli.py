@@ -359,3 +359,15 @@ def test_a_turn_that_completes_after_codex_retried_is_the_answer(
         stdout=events("The answer is 42.", extra=[retried])))
     assert reply and reply.text == "The answer is 42."
     assert reply.usage is not None
+
+
+def test_an_exceeded_quota_is_an_account_limit(tmp_path, monkeypatch):
+    message = "Quota exceeded. Check your plan and billing details."
+    failed = "\n".join([line(type="thread.started", thread_id="t"),
+                        line(type="turn.started"),
+                        line(type="error", message=message),
+                        line(type="turn.failed", error={"message": message})])
+    _, _, reply = ask(tmp_path, monkeypatch,
+                      codex=Codex(exit=1, stdout=failed + "\n"))
+    assert not reply and reply.outage == "unknown"
+    assert reply.retryable is False
