@@ -364,8 +364,14 @@ def recommended_in(items, recommend):
 
 
 # a phrase that opens a list of answers inside a question's text
-LISTS = re.compile(r"\b(?:the\s+)?(?:options|choices)\s*(?:are\b|:)\s*"
-                   r"|\bone of\b\s*:?\s*|\beither\s+", re.I)
+LISTS = re.compile(r"\b(?:the\s+)?(?:options|choices)\s*(?:are\b\s*:?|:)\s*"
+                   r"|\bone of\b(?:\s*:\s*|\s+(?!(?:the|these|those|this"
+                   r"|that|its|their|our|his|her|my|your)\b))"
+                   r"|\beither\s+", re.I)
+# an item a clause runs on into, not an answer
+PROSE = re.compile(r"^(?:which|that|but|because|so|although|though|unless)\b"
+                   r"|\b(?:must|should|would|could|will|can|may|might|shall)"
+                   r"\b", re.I)
 ENDS = re.compile(r"[?!;]|\.(?=\s|$)")
 SPLIT = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+")
 QUOTED = r"(?:`[^`]+`|\"[^\"]+\")"
@@ -390,11 +396,12 @@ def offered(text):
 
 def offered_said(text):
     """-> [(label, the run's words)] of the answers a question's words name:
-    a list after "options are", "options:" or "one of", "either X or Y" to
-    the end of its sentence, or a list of quoted values or code spans closed
-    by "or". an answer that ends "such as X" is labelled by its verb and X.
-    [] for a single value, an answer past MOST_WORDS words, or a list with
-    no such phrase: prose is never read as answers."""
+    a list after "options are", "options:", "one of:" or a "one of" that is
+    no "one of the ...", "either X or Y" to the end of its sentence, or a
+    list of quoted values or code spans closed by "or". an answer that ends
+    "such as X" is labelled by its verb and X. [] for a single value, an
+    answer past MOST_WORDS words, a list with no such phrase, or one with an
+    item a clause runs on into (`PROSE`): prose is never read as answers."""
     text = " ".join((text or "").split())
     for m in LISTS.finditer(text):
         rest = text[m.end():]
@@ -417,6 +424,8 @@ def listed(part, either):
         words = words.strip().rstrip(".:;").strip()
         if len(words) > 1 and words[0] == words[-1] and words[0] in "`\"":
             words = words[1:-1].strip()
+        elif PROSE.search(words):
+            return []
         if not words:
             return []
         m = EXAMPLE.match(words)

@@ -24,6 +24,13 @@ SHAPES = [
     ("Which name wins: \"first\" or \"last\"?", ["first", "last"]),
     ("Round to one of: floor, ceil, nearest.", ["floor", "ceil", "nearest"]),
     ("Options: 0.0 or 0?", ["0.0", "0"]),
+    ("Should total(None) raise? Options are: yes, no.", ["yes", "no"]),
+    ("Which order? The choices are: newest first, or oldest first",
+     ["newest first", "oldest first"]),
+    ("Is the default one of `utf-8`, `latin-1` or `ascii`?",
+     ["utf-8", "latin-1", "ascii"]),
+    ("What should an empty input do? Options are keep as is, or do nothing",
+     ["keep as is", "do nothing"]),
 ]
 
 # the widest input it must never read as answers
@@ -37,6 +44,14 @@ NEVER = [
     "What should happen when the separator is longer than one character, or"
     " when it is empty and the input has quotes in it?",
     "either way the test fails.",
+    "Does this change one of the public names, which the spec forbids, or"
+    " only internals?",
+    "Should parse reject input that is one of the reserved words, or accept"
+    " it with a warning?",
+    "The options are limited here, but which file should change, the parser"
+    " or the docs?",
+    "Either the parser or the printer must change; which one?",
+    "Is this one of the known flakes, or a real failure?",
     "What should total([]) return?",
     "",
 ]
