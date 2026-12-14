@@ -1160,21 +1160,15 @@ def offered(flow, place, task, line):
 def size_line(files, place):
     """-> the line `agentweft size <files> --workdir <place> --brief` prints,
     run as that command."""
-    import subprocess
-
     argv = [sys.executable, "-m", "agentweft", "size"] + list(files) + [
         "--workdir", place, "--brief"]
     try:
-        # a child left on the server's stdin hangs on windows while the
-        # transport's reader holds that pipe
-        r = subprocess.run(argv, cwd=place, stdin=subprocess.DEVNULL,
-                           capture_output=True, timeout=SIZE_S,
-                           env=dict(os.environ, PYTHONIOENCODING="utf-8"))
-    except subprocess.TimeoutExpired:
-        return "not sized: the sizer took over %ds" % SIZE_S
+        r = child(argv, SIZE_S, cwd=place)
     except OSError as e:
         return "not sized: the sizer did not start: " + type(e).__name__
-    line = r.stdout.decode("utf-8", "replace").replace("\r\n", "\n")
+    if r.timed_out:
+        return "not sized: the sizer took over %ds" % SIZE_S
+    line = r.stdout
     line = line[:-1] if line.endswith("\n") else line
     if not line or "\n" in line:
         return "not sized: the sizer printed %d lines (exit %d)" % (
@@ -1427,7 +1421,7 @@ def resources():
     return out
 
 
-def child(argv, timeout):
+def child(argv, timeout, cwd=None):
     """a python process of this repo's, both ends of its pipe in utf-8: left
     to the platform, each end picks the locale's, which cannot hold every
     character a model or a flow name has. on a console no window shows: a
@@ -1436,7 +1430,7 @@ def child(argv, timeout):
     from agentweft.runner import tree
 
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
-    return tree.run(argv, timeout=timeout, env=env, hidden=True)
+    return tree.run(argv, cwd=cwd, timeout=timeout, env=env, hidden=True)
 
 
 def marked(text, uri, folders):
