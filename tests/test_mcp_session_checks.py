@@ -58,6 +58,29 @@ def test_a_session_s_run_start_answer_and_end_through_the_stdio_server(home):
     assert shown[-1].startswith("handoff: ") and shown[-2] == ""
     assert "waits on you:" not in shown
     assert not done["result"]["isError"]
+    below = done["result"]["content"][0]["text"].split(server.FOLD, 1)[1]
+    assert below == end["show"] and "{" not in below.split("\n")[0], below
+
+
+def test_a_cancel_s_result_holds_the_view_and_no_data_block(home):
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: which colour? Options are blue, red" + NL,
+                    encoding="utf-8")
+    c = open_(name="claude-code")
+    run = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    c.poll(run, ("completed", "failed", "input_required"))
+    got = c.call("run_cancel", run=run)
+    if got.get("resultType") == "task":
+        got = c.poll(got["taskId"], ("completed", "failed",
+                                     "cancelled"))["result"]
+    line = boxed(got)
+    assert "cancelled" in line, line
+    text = got["content"][0]["text"]
+    below = text.split(server.FOLD, 1)[1] if server.FOLD in text else ""
+    assert '"run"' not in text and '"show"' not in text, text
+    assert "unanswered when cancelled" in below, text
+    assert data(got)["status"] == "cancelled"
 
 
 def test_how_is_it_going_on_a_run_the_session_follows_is_one_line(home):

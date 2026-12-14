@@ -107,8 +107,8 @@ a command, never from your own reading of the code.
 8. At the end (`completed`, `failed`, `cancelled`): print `show` once, as it
    is, every line and blank line, changing nothing and indenting nothing:
    the outcome line, what waits on the operator, what they must know, and
-   the handoff's path. Never print the data under the result's first line
-   (the JSON with `run` and `show`), and never print `show` a second time.
+   the handoff's path. At an end the text under the result's first line is
+   `show` itself, with no data around it: print it once, never a second time.
    A run that ended `failed` is a result like any other. Nothing comes
    before it: no lead-in or summary line of your own. Add nothing of your
    own: no summary, no reading of how it went, no verdict, no list of what

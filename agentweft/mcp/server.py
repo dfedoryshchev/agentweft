@@ -74,6 +74,7 @@ ENDED = (taskstate.COMPLETED, taskstate.FAILED, taskstate.CANCELLED)
 # (`Client.folds`): a client whose box shows a text result's first three
 # lines then shows the line alone above its fold
 FOLD = "\n\n\n"
+ENDED_LINE = re.compile(r"\brun (\S+) (" + "|".join(ENDED) + r")\b")
 
 
 class Refused(Exception):
@@ -462,7 +463,10 @@ def called(found, error=False, client=None, ask=None):
         structured = dict(structured or {}, ask=block)
     text = shown_["text"]
     if structured is not None and getattr(client, "folds", False):
-        text = text + FOLD + json.dumps(structured)
+        end = found.get("status") in ENDED and "ask" not in structured \
+            and isinstance(structured.get("show"), str)
+        text = text + FOLD + (structured["show"] if end
+                              else json.dumps(structured))
         structured = None
     out = {"content": [{"type": "text", "text": text}]}
     if structured is not None:
@@ -473,13 +477,20 @@ def called(found, error=False, client=None, ask=None):
 
 def unfolded(result):
     """-> the data a tool's result carries: its structured half, else what a
-    folded result (`FOLD`) carries below its line; None for neither."""
+    folded result (`FOLD`) carries below its line; None for neither. an
+    end's fold holds its view alone, as text the session prints, so its run
+    and status are read off the line."""
     if "structuredContent" in result:
         return result["structuredContent"]
     text = ((result.get("content") or [{}])[0] or {}).get("text") or ""
     if FOLD not in text:
         return None
-    return json.loads(text.split(FOLD, 1)[1])
+    line, below = text.split(FOLD, 1)
+    if below.lstrip().startswith("{"):
+        return json.loads(below)
+    m = ENDED_LINE.search(line)
+    return {"run": m.group(1) if m else None,
+            "status": m.group(2) if m else None, "show": below.lstrip("\n")}
 
 
 def asking_of(found, q):

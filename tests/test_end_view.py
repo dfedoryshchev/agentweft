@@ -134,9 +134,9 @@ def test_the_skill_prints_show_once_and_never_the_data_block():
 
     eight = " ".join(item(8).split())
     assert "print `show` once, as it is" in eight
-    assert "Never print the data under the result's first line (the JSON" \
-        " with `run` and `show`), and never print `show` a second time." \
-        in eight
+    assert "At an end the text under the result's first line is `show`" \
+        " itself, with no data around it: print it once, never a second" \
+        " time." in eight
 
 
 def test_the_box_shows_the_line_alone_and_the_data_is_below_the_fold():
@@ -144,4 +144,5 @@ def test_the_box_shows_the_line_alone_and_the_data_is_below_the_fold():
     text = got["content"][0]["text"]
     first = text.split("\n")[:3]
     assert "{" not in "".join(first) and first[1:] == ["", ""]
-    assert json.loads(text.split(server.FOLD, 1)[1])["show"]
+    below = text.split(server.FOLD, 1)[1]
+    assert below == server.unfolded(got)["show"] and "{" not in below
