@@ -664,7 +664,9 @@ preset in `flows/_preset` is such a flow: build-feature's work with a business
 analyst and an architect as steps after the planner, each ending on a typed
 line its regex gate reads (`REQUEST: one reading`, `DESIGN: <file> owns
 <what>`), with `consults: 0`; no list of the shipped flows names it, and it
-runs by its folder's name, `_preset`. the two roles are
+runs by its folder's name, `_preset`, which is also its `name:`, so the tier
+table gives its seats and its retro their defaults as it does a shipped
+flow's. the two roles are
 in no step of the route, read only, and decide nothing. the page is read for
 every risk above first, so a question that names a test the run started with,
 sits beside an unruled spec mark, carries a `SPLIT:` line or a line the runner

@@ -232,14 +232,18 @@ def check_ladders(data, table):
     return bad
 
 
+KEPT = ("_preset",)
+
+
 def roles_of(flows):
-    """-> {flow: [role, ...]} for each flow folder under `flows`, the roles
-    of its steps and the runner's own calls it makes."""
+    """-> {flow: [role, ...]} for each flow folder under `flows`, shipped or
+    kept beside them (KEPT), the roles of its steps and the runner's own
+    calls it makes."""
     from agentweft.flow import reader, spec
 
     out = {}
     for d in sorted(Path(flows).iterdir()):
-        if not d.is_dir() or d.name.startswith("_") \
+        if not d.is_dir() or (d.name.startswith("_") and d.name not in KEPT) \
                 or not (d / "flow.yaml").is_file():
             continue
         fm = spec.load(reader.read((d / "flow.yaml").read_text(

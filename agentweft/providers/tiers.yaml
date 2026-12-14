@@ -102,6 +102,15 @@ defaults:
     reviewer: {tier: strong, evidence: unmeasured}
     retro: {tier: frontier, evidence: *stated}
     ba: {tier: strong, evidence: unmeasured}
+  _preset:
+    planner: {tier: strong, evidence: unmeasured}
+    ba: {tier: strong, evidence: unmeasured}
+    architect: {tier: strong, evidence: unmeasured}
+    tester: {tier: strong, evidence: unmeasured}
+    worker: {tier: strong, evidence: unmeasured}
+    reviewer: {tier: strong, evidence: unmeasured}
+    retro: {tier: frontier, evidence: *stated}
+    acceptance: {tier: strong, evidence: unmeasured}
   weekly-digest:
     planner: {tier: strong, evidence: unmeasured}
     worker: {tier: strong, evidence: unmeasured}

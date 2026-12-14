@@ -29,6 +29,21 @@ def test_every_shipped_flow_is_named_as_its_folder():
         assert named == name
 
 
+def test_every_kept_flow_is_named_as_its_folder_and_has_its_defaults():
+    """a flow kept beside the shipped ones (the preset) runs by its folder's
+    name, so its retro and its seats ask the table's default as a shipped
+    flow's do."""
+    from agentweft import tiers
+
+    assert "_preset" in tiers.KEPT
+    for name in tiers.KEPT:
+        named = runner.config(name).name
+        assert named == name
+        assert tiers.default_of(named, "retro") == {"tier": "frontier"}, name
+        for role in tiers.roles_of("flows")[name]:
+            assert tiers.default_of(named, role), (name, role)
+
+
 def test_every_step_resolves_to_a_prompt():
     """from the flow's own file, or from the role library, or both.
 
