@@ -148,13 +148,22 @@ def parted(asking):
         labels = [g[0] for g in got]
         if len(got) < 2 or len(got) > MOST or len(set(labels)) != len(labels):
             return "words", numbered(asking)
-        out.append({"question": "%d. %s" % (n, part["title"]),
+        out.append({"question": said_too("%d. %s" % (n, part["title"]), [
+                        g[0] for g in got], part["recommends"]),
                     "header": HEADED % (n, len(parts)),
                     "options": [{"label": l, "description": d}
                                 for l, d in got], "other": True})
     if len(out) > QUESTIONS:
         return "words", numbered(asking)
     return "pickers", out
+
+
+def said_too(title, labels, recommends):
+    """-> `title`, with the run's RECOMMEND after it as the run's when it
+    marks none of `labels`: the picker is all the session shows."""
+    if not recommends or any(l.endswith(RECOMMENDED) for l in labels):
+        return title
+    return title + " (" + RECOMMENDS + recommends + ")"
 
 
 def picker(asking):
@@ -178,7 +187,9 @@ def picker(asking):
                                        + o["label"]))
                 for o in asking["options"]
                 if o["words"] == "must" and o["id"] != question.ANSWER)
-    shaped = {"question": asking["title"], "header": HEADER,
+    shaped = {"question": said_too(asking["title"], labels,
+                                   asking.get("recommends")),
+              "header": HEADER,
               "options": [{"label": a[0], "description": a[1]}
                           for a in got], "other": True}
     if then:

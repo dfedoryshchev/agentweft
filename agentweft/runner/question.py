@@ -355,11 +355,14 @@ def inline(text):
 
 def recommended_in(items, recommend):
     """-> the label of the longest of `items`, (label, the run's words),
-    the RECOMMEND words open with, by either; None for none."""
-    rec = (recommend or "").strip()
+    the RECOMMEND words open with, by either; None for none. a quote or
+    backtick before the answer, and a capital that only starts the
+    sentence, still name it; "none" never names `None`."""
+    rec = (recommend or "").strip().lstrip("`\"'")
+    recs = [rec] + ([rec[0].lower() + rec[1:]] if rec[:1].isupper() else [])
     opens = [(len(said), label) for label, words in items
-             for said in (label, words)
-             if re.match(re.escape(said) + r"(\W|$)", rec)]
+             for said in (label, words) for r in recs
+             if re.match(re.escape(said) + r"(\W|$)", r)]
     return max(opens)[1] if opens else None
 
 

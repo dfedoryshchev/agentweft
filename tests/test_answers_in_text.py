@@ -90,6 +90,48 @@ def test_his_total_question_is_a_picker_recommended_first_and_marked():
     assert question.resume_args(q, question.ANSWER, "0") == ["--answer", "0"]
 
 
+@pytest.mark.parametrize("rec, first", [
+    ("Raise ValueError, as sum() would", "raise ValueError"),
+    ("`0`, as sum() returns", "0"),
+    ("\"None\" is what the docs say", "None"),
+    ("raising a different error such as ValueError", "raise ValueError"),
+])
+def test_the_recommend_marks_its_answer_past_a_capital_or_a_quote(rec, first):
+    _, asking = asked("NEEDS: " + TOTAL + "\nRECOMMEND: " + rec)
+    ask = ClaudeCode().ask(asking, False)
+    assert ask["picker"]["options"][0]["label"] == first + " (recommended)"
+    assert ask["picker"]["question"] == TOTAL
+
+
+@pytest.mark.parametrize("text, rec", [
+    ("NEEDS: which colour?\nOPTIONS:\n- blue\n- red", "I would go with red"),
+    ("NEEDS: " + TOTAL, "none. ask the operator"),
+    ("NEEDS: which colour?\nOPTIONS:\n- None\n- red", "none of them"),
+])
+def test_a_recommend_that_marks_no_answer_is_said_as_the_run_s(text, rec):
+    for leads in (True, False):
+        _, asking = asked(text + "\nRECOMMEND: " + rec, leads)
+        ask = ClaudeCode().ask(asking, False)
+        assert "(recommended)" not in json.dumps(ask)
+        assert ask["picker"]["question"].endswith(
+            " (the run recommends: " + rec + ")")
+        assert not ask["picker"]["question"].lower().startswith(
+            ("i recommend", "recommended"))
+
+
+def test_each_part_s_recommend_that_marks_no_answer_is_said_on_its_picker():
+    text = ("NEEDS: 1. which colour? Options are blue, red\nRECOMMEND: I would"
+            " go with red\nNEEDS: 2. which size? Options are big, small\n"
+            "RECOMMEND: Small")
+    _, asking = asked(text)
+    pickers = ClaudeCode().ask(asking, False)["pickers"]
+    assert pickers[0]["question"] == ("1. which colour? Options are blue, red"
+                                      " (the run recommends: I would go with"
+                                      " red)")
+    assert pickers[1]["question"] == "2. which size? Options are big, small"
+    assert pickers[1]["options"][0]["label"] == "small (recommended)"
+
+
 def test_the_run_s_own_words_for_a_shortened_answer_are_its_description():
     _, asking = asked("NEEDS: " + TOTAL)
     ask = ClaudeCode().ask(asking, False)
