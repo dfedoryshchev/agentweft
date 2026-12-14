@@ -323,10 +323,11 @@ output each have their own rate; reasoning is part of output and paid once.
 prompt is, and web searches are priced per search.
 
 another endpoint kind's prices sit under `endpoints:`, each kind with its own
-`source` and `checked`, and `agentweft doctor` names every page and day the
-table holds. the shipped table carries OpenAI's standard-tier list prices
-under `openai` (gpt-6.3-astra, gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna, long
-context past 272000 prompt tokens). a model priced in two places is refused.
+`source` and `checked`, and `agentweft doctor` names, on each connector's line,
+the page and day its own provider's prices came from. the shipped table
+carries OpenAI's standard-tier list prices under `openai` (gpt-6.3-astra,
+gpt-6.2-sol, gpt-6.1-terra, gpt-6-luna, long context past 272000 prompt
+tokens). a model priced in two places is refused.
 an endpoint section names the cache write lifetimes its provider bills:
 OpenAI's are `cache_write_30m` and `cache_write_12h`, and a chat completions
 call's `cache_write_tokens` are priced on the 30m rate unless the wire splits
