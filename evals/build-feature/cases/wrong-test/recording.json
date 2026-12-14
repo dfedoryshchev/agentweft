@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-05T12:02:55",
+  "recorded": "2026-12-13T14:46:13",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -22,7 +22,7 @@
       "step": "planner.md",
       "task": null,
       "go": 1,
-      "prompt": "d7f8a390973a0ea93870560d764c196500b641f39f046212a94690f755c8ce12",
+      "prompt": "368d1fa0d97880503e8027a2562954066b700177ed162463c951e0272526d265",
       "say": "- mul(2, 3) is 6 | calc.py\n",
       "detail": "",
       "retryable": null,

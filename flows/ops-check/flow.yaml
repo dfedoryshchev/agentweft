@@ -1,5 +1,6 @@
 name: ops-check
 retro: true
+lead: planner
 steps:
   - role: planner
     prompt: planner.md

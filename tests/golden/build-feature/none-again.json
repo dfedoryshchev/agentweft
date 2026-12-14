@@ -107,7 +107,7 @@
     "- steps: planner.md <secs>s -> tester.md <secs>s",
     "- spend: 2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)",
     "- cause: parked at tester.md",
-    "- held by: no lead",
+    "- held by: no lead: no automation in this flow: it names no lead, so every question goes to the operator",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify build-feature-<run>)",
     "to carry on",
@@ -484,7 +484,8 @@
       },
       "changed": false,
       "held_by": {
-        "by": "no lead"
+        "by": "no lead",
+        "what": "no automation in this flow: it names no lead, so every question goes to the operator"
       },
       "chain": {
         "prev": "<hash>",
@@ -734,8 +735,6 @@
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started planner.md",
       "started tester.md",
       "tester.md asks for a ruling",
@@ -798,8 +797,6 @@
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "ruled: tester.md runs again with the answer",
       "started tester.md",
       "stopped at tester.md: the operator answered \"the request does not hold yet; write a red test for mul(2, 3)\"; tester.md said none again (FAILS: none; TEST: none written); only `close: the request already holds` ends the run with no change, and an `override:` makes the red-test gate judge the step",

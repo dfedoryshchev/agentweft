@@ -60,9 +60,13 @@
     "  reviewer.md",
     "planner.md runs again with the operator's answer at the end of its",
     "prompt, and the question and the answer go into decisions.md. a",
-    "longer answer can come from a file: --answer-file <path>.",
+    "longer answer can come from a file: --answer-file <path>. an",
+    "answer that opens with you decide hands the call back: the step",
+    "makes it, and the flow's lead decides each later question of its",
+    "own by its recommendation.",
     "to carry on",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -95,11 +99,12 @@
     "- steps: planner.md <secs>s",
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at planner.md",
-    "- held by: no lead",
+    "- held by: the lead's own question",
     "- record: runs/ops-check-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\"",
     "# ops-check ops-check-<run>: done",
     "ops-check picked up 1 earlier pass and ran planner.md -> worker.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -284,7 +289,7 @@
       },
       "changed": false,
       "held_by": {
-        "by": "no lead"
+        "by": "the lead's own question"
       },
       "chain": {
         "prev": null,
@@ -742,9 +747,13 @@
       "  reviewer.md",
       "planner.md runs again with the operator's answer at the end of its",
       "prompt, and the question and the answer go into decisions.md. a",
-      "longer answer can come from a file: --answer-file <path>.",
+      "longer answer can come from a file: --answer-file <path>. an",
+      "answer that opens with you decide hands the call back: the step",
+      "makes it, and the flow's lead decides each later question of its",
+      "own by its recommendation.",
       "to carry on",
       "  agentweft ops-check --resume ops-check-<run> --force --answer \"<the ruling>\"",
+      "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\"",
       "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
     ],
     [

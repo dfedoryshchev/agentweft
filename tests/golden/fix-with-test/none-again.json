@@ -102,7 +102,7 @@
     "- steps: worker.md <secs>s",
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at worker.md",
-    "- held by: no lead",
+    "- held by: no lead: no automation in this flow: it names no lead, so every question goes to the operator",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify fix-with-test-<run>)",
     "to carry on",
@@ -354,7 +354,8 @@
       },
       "changed": false,
       "held_by": {
-        "by": "no lead"
+        "by": "no lead",
+        "what": "no automation in this flow: it names no lead, so every question goes to the operator"
       },
       "chain": {
         "prev": null,

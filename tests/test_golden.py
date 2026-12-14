@@ -548,7 +548,7 @@ CASES = {
             "reviewer-runs.md": ["VERDICT: ok\n\n" + MUL_BUILT]}},
     ("build-feature", "consult-cite"): {
         "place": {"calc.py": ADD_ONLY, "TASK.md": MUL_SPEC},
-        "args": ["--task", FEATURE], "answers": {
+        "args": ["--task", FEATURE], "knobs": {"consults": 2}, "answers": {
             "planner.md": [MUL_PLAN + MUL_CONSULTS,
                            MUL_PLAN + MUL_UNSETTLED],
             "architect.md": [CONSULT_NO_RISK],
@@ -559,6 +559,7 @@ CASES = {
     ("build-feature", "consult-risk"): {
         "place": {"calc.py": ADD_ONLY, "TASK.md": MUL_SPEC,
                   "test_add.py": ADD_TEST},
+        "knobs": {"consults": 2},
         "args": ["--task", FEATURE], "ends": ["parked"], "answers": {
             "planner.md": [MUL_PLAN + MUL_CONSULTS],
             "architect.md": [CONSULT_TEST_RISK]}},

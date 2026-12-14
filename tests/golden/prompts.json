@@ -1,6 +1,6 @@
 {
   "build-feature/capped-resume": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 de2f1297d6756bd2a30146e82506f048044bd972fdef68b9f68bf4f76b1faf99",
     "reviewer-runs.md go 1 3203c76ccb2f73bfcaddec7382439db3c0a87c9fdd827b77adad2426b7308f59",
     "reviewer.md go 1 8cf0c30bd3d453f471ff75913bdd74867aa69aff5e3fd922d0e8c71ab6b80aac",
@@ -8,8 +8,8 @@
     "worker.md go 1 314078565d9ba8bb11cb524599f76f8d7fc70ff90193de32bccc4fa7224e43b4"
   ],
   "build-feature/conflict": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 5ae3575d38001edd7ee2392bcc3e225e84e7998b5c756396cbd8b53cc153d060",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 b203aec238f21dfc39fffb157c6b9cfa9bf10b1032b55fbe6365076ed62c98a4",
     "retro.md go 1 7966ec9a5d40279759f65f6761f688f41c6ff6beb9173f5adda3cd95b19605ed",
     "reviewer-runs.md go 1 546578a43551b0587ed87526989fe7ae1ea037691807cc40404ad54b4e282e98",
     "reviewer.md go 1 845da4cc78e246685e1a013753bab802704bd92e36b6fdfbf036b85ffce7cf98",
@@ -18,8 +18,8 @@
   ],
   "build-feature/consult-cite": [
     "architect.md go 1 2e4a316d9cd1e94d5e8714c0b063e4346b34771285743983a1931d691dc6308b",
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 9158a49c8633e1184923eeaedaa98594012a09e3d3705887349717df0773c778",
+    "planner.md go 1 63b30c702a72254c64bec42f89371ecc0c188ab0ced037e94856423725e50404",
+    "planner.md go 2 86262180da78f5487d613b05f3a6ebdbe97ac2b5fe14153bce3d37f3691c97e6",
     "retro.md go 1 af073dbef92f6fe024e2af72444483db0adbad238f2dfb5672711d62dcffd03a",
     "reviewer-runs.md go 1 ec4db59d9f389b299c550110f5332ac0f19ac29984f30beb5e52f0f16f5db500",
     "reviewer.md go 1 c6b73f6342c56bbde57b52606f54333c229550a5e167c4a7a209a5b6ed772fdf",
@@ -28,11 +28,11 @@
   ],
   "build-feature/consult-risk": [
     "architect.md go 1 2e4a316d9cd1e94d5e8714c0b063e4346b34771285743983a1931d691dc6308b",
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 63b30c702a72254c64bec42f89371ecc0c188ab0ced037e94856423725e50404"
   ],
   "build-feature/escalated-resume": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 811e151a1d522e33c3bfa71c97d6b02bf9e228d1c3cbd2572d3aad3566a2da93",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 25fe4aa46ae7c47547edc7177e0cc754282b85dbd4ad32ca2c7bbdb48b83fed4",
     "retro.md go 1 3cefce9005f4fcc8edccec43d53b8c70112506256102a2274336c7d65ce840d1",
     "reviewer-runs.md go 1 b0f0453aac50bc0e307f0c956792277ee9d94289f4611cf492166e022e61a290",
     "reviewer.md go 1 8847addbc159a94d3d587555f62f082c4f66ba73e348dc180d6275309efbd25c",
@@ -41,23 +41,23 @@
     "worker.md go 2 ea86e658c21ab90bc6b71abe4234f77469aeef9d750a0287d3e0b2cf5405681f"
   ],
   "build-feature/gate-fail": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 fec59e25c4532963752673d83ee51f9e05b334a10220214144bc7a4deb66d153",
     "tester.md go 1 5cdb94e8fd500f27e09f240a119d437eed68d3bcc2fc9e4e6efe1453ee037e5f",
     "tester.md go 2 f65fbdc3e14e0097dee62f55ec40ae3656cac3b3eac56cf51229ec90ca305410"
   ],
   "build-feature/guard-refused": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc"
   ],
   "build-feature/interrupted": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc"
   ],
   "build-feature/lead-asks-on-a-start-test": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc"
   ],
   "build-feature/lead-decides": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 811e151a1d522e33c3bfa71c97d6b02bf9e228d1c3cbd2572d3aad3566a2da93",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 25fe4aa46ae7c47547edc7177e0cc754282b85dbd4ad32ca2c7bbdb48b83fed4",
     "retro.md go 1 775f798e9ff8a9de4909b430a4c024afec61eab5dd6e14ab341af6a66ddabbc4",
     "reviewer-runs.md go 1 594e856849693d572c5ab6bf23b580bee80578324b91121656bf0a21ff794496",
     "reviewer.md go 1 62b0271357483b422e8ccf40873d69cc54e28aab2ea1576f6a75c7891be02810",
@@ -66,7 +66,7 @@
     "worker.md go 2 09cdf8ec5d86dbc1ce1ec7b6969cc8d5debd0d3244e2d3a74fbab7c98a623c47"
   ],
   "build-feature/lead-decides-unsettled": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 5280fd694a72a1bcbf9a004760ba915644d4993d32243a8bb370c71c245ebb0f",
     "reviewer-runs.md go 1 ec4db59d9f389b299c550110f5332ac0f19ac29984f30beb5e52f0f16f5db500",
     "reviewer.md go 1 c6b73f6342c56bbde57b52606f54333c229550a5e167c4a7a209a5b6ed772fdf",
@@ -74,7 +74,7 @@
     "worker.md go 1 617b3b6f480582dbd884a59e5bc63cc397c229d8fb27c83592af72c01a692c55"
   ],
   "build-feature/lead-settles": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 e1ef67d6a6a858515f9ad20c984670f794464b06d2b489aa4c183b571ee86045",
     "reviewer-runs.md go 1 ec4db59d9f389b299c550110f5332ac0f19ac29984f30beb5e52f0f16f5db500",
     "reviewer.md go 1 c6b73f6342c56bbde57b52606f54333c229550a5e167c4a7a209a5b6ed772fdf",
@@ -82,26 +82,26 @@
     "worker.md go 1 617b3b6f480582dbd884a59e5bc63cc397c229d8fb27c83592af72c01a692c55"
   ],
   "build-feature/no-answer": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 dcdea3f5b9219caf1a2a6459676092ed6107c940bf59a58edc6442c97bc63b01"
   ],
   "build-feature/no-change": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 7c6460233cd25b6c445750797c0c4b46c4b129ab9c6cb81ba84ac07c1cc48ad7",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 c6bfde31b479a00ff04a8be6e97be14b1f7ad0c09cd6382be9dedb1709f42d6a",
     "retro.md go 1 431da0bfb212a0e906640dbcb29199cc2f0d9406e8cedaad3acfa4fa20facd11",
     "tester.md go 1 5cdb94e8fd500f27e09f240a119d437eed68d3bcc2fc9e4e6efe1453ee037e5f",
     "tester.md go 2 0c8b2ab47b0782e55f4f57a64317d683039c4fbc2459690744a1cfe4069e9e2d"
   ],
   "build-feature/none-again": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 68088d111ed7c385956505d47e2a83d5825fc2ae06cf267fe4773e1cbabb6c1a",
     "tester.md go 1 5cdb94e8fd500f27e09f240a119d437eed68d3bcc2fc9e4e6efe1453ee037e5f",
     "tester.md go 2 66b7c09fccb1464542feb6b7490b67600cc54e935b35bfc791ed44421ba2e821"
   ],
   "build-feature/outage-resume": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 aecd5a28f503dfa181cf6d19a9154acf67382b3d3a1ab2d1a65d0eb8a0d75c7c",
     "reviewer-runs.md go 1 9eb660502688ef9a6e7b2ac5929d6ad3fd23bd542cae558bc1852825038af74c",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
@@ -109,7 +109,7 @@
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e"
   ],
   "build-feature/pass": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 64176115d772989f4ba606ed744378b0053f0ab1ffb1e59be82550f799e044c3",
     "reviewer-runs.md go 1 9eb660502688ef9a6e7b2ac5929d6ad3fd23bd542cae558bc1852825038af74c",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
@@ -117,7 +117,7 @@
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e"
   ],
   "build-feature/product-before-red": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 ac09da7664bf5a49530e0a68298dc9e1268ae38f4b7f7a807f96a27d68beb8c8",
     "reviewer-runs.md go 1 9eb660502688ef9a6e7b2ac5929d6ad3fd23bd542cae558bc1852825038af74c",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
@@ -126,10 +126,10 @@
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e"
   ],
   "build-feature/provider-blocked": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc"
   ],
   "build-feature/redo": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 4fc888cea6bfb092367fb8d34bba23eac179ff313f8b02dd7d0e51fa90b35fe0",
     "reviewer-runs.md go 1 a4ec09834c9c5e19e82a8831b331d6e57d09bc4a022ad0096536f3919e899f52",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
@@ -139,19 +139,19 @@
     "worker.md go 2 6b9f21574b6e11f05088943745dd06d66b41889a620036242c12b0d9c5e56bb7"
   ],
   "build-feature/redo-stuck": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
-    "planner.md go 2 ecb90442795ee66d911af958e6066161a081e4ecf74957558dee33d2aa3c87d0",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
+    "planner.md go 2 a7953587a1ff50e81661d79393554a406ef73bfd286a9b10d803802ebd4f94ec",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
     "tester.md go 1 5cdb94e8fd500f27e09f240a119d437eed68d3bcc2fc9e4e6efe1453ee037e5f",
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e",
     "worker.md go 2 6b9f21574b6e11f05088943745dd06d66b41889a620036242c12b0d9c5e56bb7"
   ],
   "build-feature/refused": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 8837944610d8b07ab6771f9bac14cb8ce2692152a202c1fad0d4d2675a2b5b45"
   ],
   "build-feature/resume-carried": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 1ccda9d81e951795f6a3d20439d1d2e82fb71d967ba24dde8a7eab68339dd20a",
     "reviewer-runs.md go 1 a4ec09834c9c5e19e82a8831b331d6e57d09bc4a022ad0096536f3919e899f52",
     "reviewer.md go 1 2b5457f713e2c2057ccd2cc7ceae3d4407168d4a24d54cd76c8d2a5cef5f894a",
@@ -161,19 +161,19 @@
     "worker.md go 2 e857de9a5d4318571d73fbad0b201b0fe9a880bfb58fc7ad17bc1fc05b7954c1"
   ],
   "build-feature/spec-rewrite": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "tester.md go 1 5cdb94e8fd500f27e09f240a119d437eed68d3bcc2fc9e4e6efe1453ee037e5f",
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e"
   ],
   "build-feature/suite-red": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 a2d4f2d5091e898d39dbd16c1b3f118e24de3c196779aabfcf621f098226e3b8",
     "tester.md go 1 302a083ad502817aaed2c094745684592044ed8c57cf6f7d348fa7a26c7ca7d2",
     "worker.md go 1 1ca3abf2237e09d1746d17335684b5cbd9283cc07a0addfed1bcb0290cd1c21a",
     "worker.md go 2 e3056e32f5ea1229641d27b79db90419bec9dd7dfb2f5d3ff8861b6aa826818a"
   ],
   "build-feature/terse-readers": [
-    "planner.md go 1 eeebcd73570ee64a27fc989c419d51ae180a61f8fffa38282566451c399d49a8",
+    "planner.md go 1 4894f19c9d6b48d497719ef51be0cd7be3c4ff5c7c4a3f6cefffcd9470681fc4",
     "retro.md go 1 64176115d772989f4ba606ed744378b0053f0ab1ffb1e59be82550f799e044c3",
     "reviewer-runs.md go 1 8404247d61aabdce16232eee29a32b264695b28782381276fa223435b1edf5af",
     "reviewer.md go 1 d319713060d3a204bad6bd2a6ea13c4ef1c1c07335c62c12c3a72a11f810037b",
@@ -181,10 +181,10 @@
     "worker.md go 1 149025135222a2525b9c456aa09276c6aa92e031dd0ed777b2e9e49a793a008e"
   ],
   "build-feature/tool-fault": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b"
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc"
   ],
   "build-feature/wrong-test": [
-    "planner.md go 1 ba282523a80843d14525db6c608dd574f20e18336ad19446b39e1939abc7fe8b",
+    "planner.md go 1 a4dd4c8020fb62e329183fdf9603c0ad33e7d281fee697867afd64fe3caa18dc",
     "retro.md go 1 ce35c5d2e63ce4d3734a3cdd90eedb928f5ad906f2dc0f1936090e3611a4a5c2",
     "reviewer-runs.md go 1 de173d71712acd13b2d09fa6439fb462d24c204766c69fbec6e9fd75543ffc39",
     "reviewer.md go 1 6474ed1f5655cc04def8dae0d515c3be22d23cf6d839eaccc61deabd7b7ddaf6",

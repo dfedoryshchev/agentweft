@@ -140,7 +140,7 @@ def test_a_flow_with_no_lead_holds_the_park_by_the_step_s_question(tmp_path):
     run, _ = risk.a_run(risk.a_place(tmp_path))
     run.lead = None
     asking.to_lead(run, "worker.md", "NEEDS: which one?", {}, "the-run")
-    assert held(run) == (stops.BY_NO_LEAD, "")
+    assert held(run) == (stops.BY_NO_LEAD, asking.NO_AUTOMATION)
 
 
 @pytest.mark.parametrize("record", [

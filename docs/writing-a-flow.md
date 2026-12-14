@@ -355,7 +355,8 @@ run parks for you. `lead` names a step that is asked first:
 
 it is a step or a role of the flow (a role means its first step), or `none`,
 which is the same as leaving it out, or `architect` or `ba` when no step of
-the flow plays that role. a fanned-out step cannot lead, and any other name
+the flow plays that role. a flow with no lead has no automation: every
+question goes to you, and its park says so. a fanned-out step cannot lead, and any other name
 that is no step is refused when the flow loads. a lead that is no step runs
 only when a step asks: it has no page of its own and raises no question, it
 answers under its role's name (`architect.md`) with read and grep alone, a
@@ -392,14 +393,17 @@ an `ESCALATE:`, a decision with no `why:`, or a
 second ask of the same question comes to you, and so does what the step
 acting on a decision does to a spec line or a test the run started with: a
 decision is judged by what that step changes, not by the files it names. pick the step that already reads the spec for the whole flow:
-build-feature leads with its planner. fix-with-test, whose first step writes
+build-feature, ops-check, repo-audit and weekly-digest lead with their
+planner, and so does the template a new flow is copied from. no shipped flow
+turns the consult below on. fix-with-test, whose first step writes
 the test and no step reads the whole spec, ships with `lead: none`: its
 steps' questions park for you while no product file differs from the start
 (a question asked after that, the patcher's, is said on the head as a stop
 the run would have made, and the run goes on), and an answer of `you decide`
 to such a park decides nothing (the run keeps waiting for you and says no
 lead is named). in a flow with no lead and no step that says `writes:
-product` (the shipped read-only flows), a step's `QUESTION:` stops nothing:
+product` (code-review, release-notes, summarise-and-check), a step's
+`QUESTION:` stops nothing:
 you read it with its recommendation after the run. a copy
 that names `lead: architect` gets a lead asked only when a step asks. a
 CONFLICT line and a question that names a
@@ -629,7 +633,7 @@ many a run makes, one per question:
 
     consults: 2
 
-0, the default, turns it off; build-feature ships with 2. the two roles are
+0, the default, turns it off, and no shipped flow turns it on. the two roles are
 in no step of the route, read only, and decide nothing. the page is read for
 every risk above first, so a question that names a test the run started with,
 sits beside an unruled spec mark, carries a `SPLIT:` line or a line the runner

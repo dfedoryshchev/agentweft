@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-05T12:02:03",
+  "recorded": "2026-12-13T14:39:03",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -22,7 +22,7 @@
       "step": "planner.md",
       "task": null,
       "go": 1,
-      "prompt": "e8434d663d53a789784c8715887ea998442646d921cde2ae025c1872a3f61bc0",
+      "prompt": "15db04bf263dcd8acc10225b25cb5f8b1c6af36ce10119208000c0681d9faa1e",
       "say": "- behaviour: fields(\"a;b\", delimiter=\";\") is [\"a\", \"b\"]\n  file: roster.py\n  spec: adds to TASK.md:3\n- behaviour: fields(\"a,b\") with no delimiter is still [\"a\", \"b\"]\n  file: roster.py\n  spec: allows TASK.md:3\n",
       "detail": "",
       "retryable": null,

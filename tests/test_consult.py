@@ -9,8 +9,8 @@ cannot read never reaches a consult. a consult's typed RISK line other than
 empty answer or one that changed a file parks it too. with `RISK: none` the
 lead goes once more and its final page is read as any lead page is; a
 `from:` line on its line is the reason recorded beside the decision. the
-shipped build-feature flow, on canned answers and a real pytest in a git
-repo.
+shipped build-feature flow with `consults: 2`, on canned answers and a real
+pytest in a git repo.
 """
 import json
 import sys
@@ -64,6 +64,18 @@ NO_RISK = ("FOUND: calc keeps what the spec says, a times b" + NL
 
 def build(tmp_path, monkeypatch, planner, architect, writes=None,
           start=()):
+    """build-feature as shipped with the rung on, `consults: 2`."""
+    import shutil
+
+    flows = tmp_path / "flows-consults"
+    shutil.copytree(tl.FLOWS, flows)
+    yml = flows / "build-feature" / "flow.yaml"
+    text = yml.read_text(encoding="utf-8")
+    assert "consults:" not in text
+    yml.write_text(text.replace("lead: planner\n",
+                                "lead: planner\nconsults: 2\n"),
+                   encoding="utf-8")
+    monkeypatch.setitem(tl.run_it.__globals__, "FLOWS", flows)
     answers = {"planner.md": list(planner), "tester.md": [tl.TESTER],
                "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
                "reviewer-runs.md": [tl.OK], ARCH: list(architect)}
@@ -299,8 +311,9 @@ def test_the_questions_consulted_on_are_on_the_runs_record_and_carried(
 
 
 def test_a_consult_line_is_a_key_the_lead_is_taught_and_its_off_forms_park():
-    text = (tl.FLOWS / "build-feature" / "planner.md").read_text(
-        encoding="utf-8")
+    from agentweft.roles import resolver
+
+    text = resolver.fragment("consult")
     assert "`CONSULT: architect <the one thing you need>`" in " ".join(
         text.split())
     off = NL.join(["HANDOFF", "DID:", "- x", "QUESTION: q?",

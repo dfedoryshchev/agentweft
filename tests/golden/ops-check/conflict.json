@@ -52,9 +52,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -92,7 +95,8 @@
     "- chain: 1 lines, head <hash> (agentweft verify ops-check-<run>)",
     "to carry on",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
-    "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\""
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\""
   ],
   "files": [
     "index.md",
@@ -249,9 +253,12 @@
     "operator's words are added to the request and the run starts",
     "again from its first step that reads it. either answer goes",
     "into decisions.md.",
+    "an answer that opens with you decide hands the pick between the",
+    "two to the flow's lead.",
     "to carry on",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"override: <the new rule>\"",
     "  agentweft ops-check --resume ops-check-<run> --force --answer \"request: <what to do instead>\"",
+    "  agentweft ops-check --resume ops-check-<run> --force --answer \"you decide\"",
     "handoff: <tmp>/runs/ops-check-<run>/handoff.md"
   ],
   "prompts": [

@@ -3,7 +3,6 @@ retro: true
 retro_edits: observe
 acceptance: true
 lead: planner
-consults: 2
 steps:
   - role: planner
     prompt: planner.md

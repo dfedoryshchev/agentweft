@@ -221,7 +221,7 @@ def test_the_gates_a_no_lead_question_runs_are_booked_to_the_checks_lap(
     monkeypatch.setattr(asking, "no_lead_question",
                         lambda run, step, out, hold: "NEEDS: which one?")
     monkeypatch.setattr(asking, "check_step", gates)
-    got = asking.no_lead_asks(None, None, "worker.md",
+    got = asking.no_lead_asks(SimpleNamespace(), None, "worker.md",
                               SimpleNamespace(meta={}), asking.PARK, lap=lap)
     assert got == ("NEEDS: which one?", ([], []))
     assert seen == ["checks"]

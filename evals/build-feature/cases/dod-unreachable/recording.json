@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-05T12:02:21",
+  "recorded": "2026-12-13T14:39:43",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -22,7 +22,7 @@
       "step": "planner.md",
       "task": null,
       "go": 1,
-      "prompt": "50b93516a6bf900603922ca33205ba4ab6d5c771a1d36ef080fd0cf13d715515",
+      "prompt": "2e91bdcff29017573bebac443b323205761537679fd5eb9962a8f114a14ec731",
       "say": "- div(6, 3) is 2 | calc.py\n",
       "detail": "",
       "retryable": null,
@@ -37,7 +37,7 @@
       "step": "planner.md",
       "task": null,
       "go": 2,
-      "prompt": "ac06e4f58aa9a5d76268355f3dc7acf8fbf4eafbedfcb18666f85c6ef0ff233d",
+      "prompt": "35883471c3c2117066f15b70cb47800a2ee01089095db0e614e69020bd6e0055",
       "say": "DECIDED: div(a, 0) returns None\nwhy: TASK.md:4 says no function in calc raises, so the error is the value None, not an exception\n",
       "detail": "",
       "retryable": null,

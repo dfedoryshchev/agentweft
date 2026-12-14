@@ -1,5 +1,6 @@
 name: CHANGE ME
 retro: true
+lead: planner
 steps:
   - role: planner
     prompt: planner.md

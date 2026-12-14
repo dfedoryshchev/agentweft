@@ -62,9 +62,13 @@
     "  reviewer.md",
     "planner.md runs again with the operator's answer at the end of its",
     "prompt, and the question and the answer go into decisions.md. a",
-    "longer answer can come from a file: --answer-file <path>.",
+    "longer answer can come from a file: --answer-file <path>. an",
+    "answer that opens with you decide hands the call back: the step",
+    "makes it, and the flow's lead decides each later question of its",
+    "own by its recommendation.",
     "to carry on",
     "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\"",
     "## assumed - tell me if wrong",
     "- nothing assumed, or no step said",
     "## doubts",
@@ -97,11 +101,12 @@
     "- steps: planner.md <secs>s",
     "- spend: 1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)",
     "- cause: parked at planner.md",
-    "- held by: no lead",
+    "- held by: the lead's own question",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify repo-audit-<run>)",
     "to carry on",
     "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+    "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\"",
     "# repo-audit repo-audit-<run>: done",
     "repo-audit picked up 1 earlier pass and ran planner.md -> worker.md -> merge.md -> reviewer.md in <secs>s.",
     "suite: no gates ran; red first: not proven by a gate.",
@@ -293,7 +298,7 @@
       },
       "changed": false,
       "held_by": {
-        "by": "no lead"
+        "by": "the lead's own question"
       },
       "chain": {
         "prev": null,
@@ -884,9 +889,13 @@
       "  reviewer.md",
       "planner.md runs again with the operator's answer at the end of its",
       "prompt, and the question and the answer go into decisions.md. a",
-      "longer answer can come from a file: --answer-file <path>.",
+      "longer answer can come from a file: --answer-file <path>. an",
+      "answer that opens with you decide hands the call back: the step",
+      "makes it, and the flow's lead decides each later question of its",
+      "own by its recommendation.",
       "to carry on",
       "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"<the ruling>\"",
+      "  agentweft repo-audit --resume repo-audit-<run> --force --answer \"you decide\"",
       "handoff: <tmp>/runs/repo-audit-<run>/handoff.md"
     ],
     [

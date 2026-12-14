@@ -44,8 +44,10 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
         # the lead's own question was read for its risk before it came here
         # (`lead_parks`), and what held it is kept
         if not getattr(run, "held_park", None):
-            held_for(run, stops.BY_NO_LEAD if head is None
-                     else stops.BY_LEAD_OWN)
+            if head is None:
+                held_for(run, stops.BY_NO_LEAD, NO_AUTOMATION)
+            else:
+                held_for(run, stops.BY_LEAD_OWN)
         return None, "", question
     if risk is None:
         risk = pick is None
@@ -1167,6 +1169,8 @@ def rides(step, out):
 
 
 PARK, OBSERVE = "park", "observe"
+NO_AUTOMATION = ("no automation in this flow: it names no lead, so every"
+                 " question goes to the operator")
 NO_LEAD_WOULD = ("{step} asked in a flow with no lead, where every question"
                  " waits for the operator; the product had changed, so the"
                  " run went on past it")
@@ -1254,6 +1258,8 @@ def no_lead_asks(run, route, step, out, hold, run_dir=None, lap=None):
     if clean and hold == OBSERVE:
         no_lead_seen(run, step)
         return "", checked
+    if clean:
+        held_for(run, stops.BY_NO_LEAD, NO_AUTOMATION)
     return (asked if clean else ""), checked
 
 

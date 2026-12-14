@@ -1,5 +1,6 @@
 name: weekly digest
 retro: true
+lead: planner
 steps:
   - role: planner
     prompt: planner.md

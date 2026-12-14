@@ -2072,6 +2072,9 @@ class Run(object):
         if terse:
             prompt = prompt + resolver.fragment("terse")
         prompt = prompt + self.lens_for(step)
+        if step == getattr(self, "lead", None) and not getattr(
+                self, "lead_off", False) and consult.cap_of(self.fm):
+            prompt = prompt + resolver.fragment("consult")
         # read before anything is appended or the task is put in: what an
         # earlier step produced, or a task quoting a review, can carry its own
         # verdict line, and that does not ask this one for one

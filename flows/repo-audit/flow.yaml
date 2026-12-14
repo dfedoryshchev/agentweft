@@ -1,5 +1,6 @@
 name: repo-audit
 retro: true
+lead: planner
 steps:
   - role: planner
     prompt: planner.md
