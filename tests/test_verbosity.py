@@ -217,7 +217,7 @@ def test_a_recorded_terse_step_keeps_its_cap(monkeypatch, no_levels):
 
 def test_a_command_that_is_not_claude_says_it_cannot_cap(
         tmp_path, monkeypatch, fake_cli, no_levels):
-    a_flow(tmp_path, monkeypatch, "other", ["worker\nverbosity: terse\ntools: [read, grep]"],
+    a_flow(tmp_path, monkeypatch, "other", ["worker\nverbosity: terse\nwrites: none"],
            tail="provider:\n  provider: cli\n  command: mycli\n")
     cli = fake_cli((0, b"did it\n", b""))
     assert engine.main() == 0
