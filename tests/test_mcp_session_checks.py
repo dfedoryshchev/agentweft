@@ -83,6 +83,33 @@ def test_a_cancel_s_result_holds_the_view_and_no_data_block(home):
     assert data(got)["status"] == "cancelled"
 
 
+def test_a_cancel_s_view_is_whole_in_its_own_box_and_the_session_adds_none(
+        home):
+    from test_supervisor_skill import item
+
+    tmp_path, said, open_ = home
+    said.write_text("NEEDS: which colour? Options are blue, red" + NL,
+                    encoding="utf-8")
+    c = open_(name="claude-code")
+    run = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    c.poll(run, ("completed", "failed", "input_required"))
+    got = c.call("run_cancel", run=run)
+    assert got.get("resultType") != "task", got
+    text = got["content"][0]["text"]
+    show = data(got)["show"]
+    assert text.endswith(show) and text.count(show) == 1, text
+    for line in ("to know:", "- unanswered when cancelled: which colour?"
+                 " Options are blue, red"):
+        assert line in show.split("\n"), show
+    assert show.split("\n")[-1].startswith("handoff: "), show
+    eight = " ".join(item(8).split())
+    assert "An end that comes back to your own `run_cancel`, or to a" \
+        " `run_wait` that came back at once, is shown to the operator whole" \
+        " in that tool's box: print nothing after it, neither `show` nor a" \
+        " line of your own." in eight
+
+
 def test_how_is_it_going_on_a_run_the_session_follows_is_one_line(home):
     tmp_path, _, open_ = home
     notes = gated(tmp_path)

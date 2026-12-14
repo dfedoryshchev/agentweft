@@ -516,7 +516,11 @@ nothing: it has no `waits on you:`, and what it waited on is the first line
 under `to know:`, `- unanswered when cancelled: <the question>`. each block
 stands apart by a blank line, so a markdown view never folds a label into
 the list item above it, and the session prints `show` once and never the
-data the result carries under its first line. a policed run's data line comes first, the
+data the result carries under its first line. Claude Code shows the result
+of a call the session made itself (`run_cancel`, a `run_wait` that comes
+back at once) whole in the tool's box, so after such an end the session
+prints nothing: the view shows once, in the box; an end that comes as a
+task's result is the one the session prints. a policed run's data line comes first, the
 outcome line and the rest in one fence built the same way. the head and the
 handoff stay in the run's folder, for agents; the session reads the handoff
 when the operator asks for details.

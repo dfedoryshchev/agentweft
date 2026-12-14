@@ -114,6 +114,10 @@ a command, never from your own reading of the code.
    the outcome line, what waits on the operator, what they must know, and
    the handoff's path. At an end the text under the result's first line is
    `show` itself, with no data around it: print it once, never a second time.
+   An end that comes back to your own `run_cancel`, or to a `run_wait` that
+   came back at once, is shown to the operator whole in that tool's box:
+   print nothing after it, neither `show` nor a line of your own. An end that
+   comes as a task's result is printed as above.
    A run that ended `failed` is a result like any other. Nothing comes
    before it: no lead-in or summary line of your own. Add nothing of your
    own: no summary, no reading of how it went, no verdict, no list of what
