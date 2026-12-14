@@ -425,7 +425,7 @@ WRITERS = {
     ("asking", "not_shown"): "W15 marks",
     ("asking", "sibling_unfixed"): "W15 unread",
     ("asking", "lead_questions"): "W12 marks",
-    ("asking", "no_lead_question"): "W21 no lead",
+    ("asking", "block_question"): "W21 no lead",
     ("asking", "<module>"): "W11 BESIDE",
     ("lead", "ticket_question"): "W18",
     ("run", "closing_claim"): "W19",

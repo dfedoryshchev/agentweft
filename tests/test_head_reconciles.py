@@ -572,9 +572,13 @@ SENT_BACK_ASKS = ("HANDOFF" + NL + "QUESTION: Should mul round 2.5 times 2 to"
 BROKEN = tl.BEFORE + NL + NL + "def mul(a, b):" + NL + "    return a + b" + NL
 
 
+LEAD_PASSES = "ESCALATE: whether mul rounds is the operator's call" + NL
+
+
 def lead_decides(tmp_path, monkeypatch, worker_says,
-                 worker_writes=(("", ""), ("calc.py", tl.AFTER))):
-    answers = {"planner.md": [tl.PLAN, tl.DECIDED],
+                 worker_writes=(("", ""), ("calc.py", tl.AFTER)),
+                 lead_says=(tl.DECIDED,)):
+    answers = {"planner.md": [tl.PLAN] + list(lead_says),
                "tester.md": [tl.TESTER], "worker.md": list(worker_says),
                "reviewer.md": [tl.OK], "reviewer-runs.md": [tl.OK]}
     writes = {"tester.md": [("tests/test_mul.py", tl.TEST)],
@@ -638,7 +642,7 @@ def test_a_question_of_a_pass_the_lead_did_not_decide_stays_open(
     asked, _, code, folder, _ = lead_decides(
         tmp_path, monkeypatch,
         [ASKS_ON_CODE, tl.WORKER + SENT_BACK_ASKS],
-        [("", ""), ("calc.py", tl.AFTER)])
+        [("", ""), ("calc.py", tl.AFTER)], (tl.DECIDED, LEAD_PASSES))
     assert code == stops.EXIT_OK
     assert "- Should mul round 2.5 times 2 to an int?" in decision_of(folder)
 

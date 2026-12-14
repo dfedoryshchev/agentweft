@@ -1239,11 +1239,22 @@ def no_lead_question(run, step, out, hold):
     None); more than one is numbered the way `ruling.asked_of` numbers
     NEEDS lines, so they are asked and answered as one. "" when none is
     left."""
+    if hold is None:
+        return ""
+    return block_question(run, out)
+
+
+def block_question(run, out):
+    """-> every QUESTION of the HANDOFF block of `out` neither the operator
+    (`answered_here`) nor the flow's lead (`run.led`) has answered in this
+    run, as a NEEDS, its RECOMMEND and SIZE under it; more than one is
+    numbered the way `ruling.asked_of` numbers NEEDS lines, so they are
+    asked and answered as one. "" when none is left."""
     block = getattr(out, "block", None)
-    if hold is None or not isinstance(block, dict) \
+    if not isinstance(block, dict) \
             or block.get("state") not in (PRESENT, PARTIAL):
         return ""
-    asked = set()
+    asked = set(k for k, v in (getattr(run, "led", None) or {}).items() if v)
     for lines, answer in answered_with(run):
         count = len(lead.numbers("\n".join(lines)))
         skipped = lead.unanswered(answer, count) \
@@ -1264,9 +1275,62 @@ def no_lead_question(run, step, out, hold):
             key.upper() + ": " + ruling.flat(q[key])
             for key in ("recommend", "size") if q.get(key)]))
     number = len(left) > 1
-    return "\n".join("\n".join(["NEEDS: " + (str(n) + ". " if number else "")
+    said = "\n".join("\n".join(["NEEDS: " + (str(n) + ". " if number else "")
                                 + text] + under)
                      for n, (text, under) in enumerate(left, 1))
+    return "" if said and lead.key(said) in asked else said
+
+
+LEAD_WOULD = ("{step} asked once the product had changed; the flow's lead did"
+              " not decide it, so it waits for the operator, and the run went"
+              " on past it")
+
+
+def lead_hold(run, step):
+    """-> PARK when the flow's lead takes `step`'s HANDOFF question and, not
+    deciding it, the run waits for the operator: nothing of the product
+    differs from the start, so no built tree is held; OBSERVE when the
+    product changed, the run keeps no snapshot to tell, or no step of the
+    flow says `writes: product`, where the lead still takes the question and
+    a park is only said (`lead_seen`); None in a flow with no lead and for
+    the lead's own question, which `lead_parks` reads."""
+    head = getattr(run, "lead", None)
+    if head is None or head == step:
+        return None
+    if not writes_product(run):
+        return OBSERVE
+    start = getattr(run, "start", None)
+    if start is None or not getattr(start, "hashed", False) \
+            or start.product_changed():
+        return OBSERVE
+    return PARK
+
+
+def lead_asks(run, route, step, out, run_dir=None, lap=None):
+    """-> (the question that goes to the flow's lead, or "", what
+    `check_step` said of the answer, None when the gates were not run), for
+    a step's HANDOFF question in a flow with a lead (`block_question`). only
+    a step whose gates passed with nothing held for a ruling asks it; a step
+    whose gates failed is judged by them as before and asks again on its
+    next go. the gates' upkeep is booked to the leg's `lap` as checks."""
+    asked = block_question(run, out)
+    if not asked:
+        return "", None
+    if lap is not None:
+        lap.to("checks")
+    checked = check_step(run, route, step, out, run_dir=run_dir)
+    if lap is not None:
+        lap.to("asks")
+    clean = not checked[0] and not checked[1] \
+        and not any(k in out.meta for k in HELD)
+    return (asked if clean else ""), checked
+
+
+def lead_seen(run, step):
+    """keep, observed only, that `step`'s question, left to the operator by
+    the flow's lead, would have stopped the run had the product not changed
+    (`seen_only`)."""
+    seen_only(run, LEAD_WOULD.format(step=step))
 
 
 def offered_lines(q):

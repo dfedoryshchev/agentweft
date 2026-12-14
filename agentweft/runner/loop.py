@@ -26,10 +26,11 @@ from . import worktrees
 from . import (acceptance, front, mutation, selection, undone, wouldpass,
                wrongtest)
 from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
-                     asked_file, assumed_answer, cap_given, cap_once,
-                     cap_pass, finding_pass,
-                     findings, goes_on, keep_state, lead_decides, lead_parks,
-                     lead_pass, no_lead_asks, no_lead_hold, no_lead_seen,
+                     asked_file, assumed_answer, cap_given,
+                     cap_once, cap_pass, finding_pass,
+                     findings, goes_on, keep_state, lead_asks, lead_decides,
+                     lead_hold, lead_parks, lead_pass, lead_seen, no_lead_asks,
+                     no_lead_hold, no_lead_seen,
                      placed_findings, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
                      test_writer, to_lead, touched_cites, worked_then_asked)
@@ -786,6 +787,12 @@ def go(leg):
                                                    unled, run_dir=step_dir,
                                                    lap=lap)
                 said = (ruling.ASKED, unled_asks) if unled_asks else None
+            led = lead_hold(run, step) if honest and not said else None
+            if led is not None:
+                led_asks, checked = lead_asks(run, route, step, out,
+                                              run_dir=step_dir, lap=lap)
+                said = (ruling.ASKED, led_asks) if led_asks else None
+                led = led if led_asks else None
             if said and said[0] == ruling.DECLINED:
                 print("refused at " + step + ": " + said[1])
                 return stop(stops.DECLINED, said[1], "refused", entry)
@@ -843,12 +850,15 @@ def go(leg):
                     run.ruled[step] = decided
                     out = handed
                     continue
-                if unled != PARK:
+                if led == OBSERVE:
+                    lead_seen(run, step)
+                    went_on = True
+                elif unled != PARK and led is None:
                     checked, went_on = goes_on(run, route, step, out,
                                                run_dir=step_dir)
                 if went_on and unled == OBSERVE:
                     no_lead_seen(run, step)
-                if went_on:
+                if went_on and led is None:
                     entry.went_on = said[1].split(NEWLINE)[0]
                     print(step + " did the work with every gate green and"
                           " asked what changes no code: the run goes on, and"
