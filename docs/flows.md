@@ -8,8 +8,8 @@ about it, which is the point: adding a flow should not mean editing python.
 the folder's name is the flow's name, and a few names are kept for commands
 agentweft is to grow: `status`, `events`, `questions`, `answer`, `cancel`,
 `resume`, `report`, `capabilities`, `doctor`, `check`, `provider`, `mcp`, `acp`,
-in any case. a flow folder with one of them is refused by a run, `show` and
-`step`, and `list` marks it.
+`settings`, `size`, `client`, in any case. a flow folder with one of them is
+refused by a run, `show` and `step`, and `list` marks it.
 
 ## the files
 
