@@ -133,6 +133,45 @@ def test_the_endpoint_check_knows_the_openai_kind_is_priced():
     assert "openai" in tiers.PRICED
 
 
+def on(endpoint, model, **wire):
+    r = answered(model, **wire)
+    r.endpoint = endpoint
+    return r
+
+
+def test_a_reply_is_priced_only_from_its_own_endpoint_s_section():
+    t = shipped()
+    for model in ("gpt-6.2-sol", "gpt-6.2-sol-2026-11-04"):
+        assert prices.of_reply(t, on("openai", model, prompt_tokens=10,
+                                     completion_tokens=1)).usd is not None
+        for kind in ("gateway", "local", "bedrock", "anthropic"):
+            p = prices.of_reply(t, on(kind, model, prompt_tokens=10,
+                                      completion_tokens=1))
+            assert p.usd is None, (kind, model)
+            assert p.missing == [prices.label(
+                model, prices.NOT_ITS_TABLE.format(kind=kind))], p.missing
+    assert prices.of_reply(t, on("anthropic", "claude-opus-5-5",
+                                 prompt_tokens=10, completion_tokens=1)
+                           ).usd is not None
+    assert t.rates("gpt-6.2-sol", "gateway") is None
+    assert t.rates("gpt-6.2-sol", "openai") is t.rates("gpt-6.2-sol")
+    assert t.source_of("gpt-6.2-sol", "gateway") is None
+
+
+def test_a_gateway_is_priced_by_a_section_of_its_own_kind(tmp_path):
+    path = tmp_path / "prices.yaml"
+    path.write_text(
+        "models: {}\nendpoints:\n  gateway:\n    source: my gateway's bill\n"
+        "    checked: 2026-12-13\n    models:\n      gpt-6.2-sol:\n"
+        "        input: 2.2\n        cache_read: 0.11\n        output: 11\n",
+        encoding="utf-8")
+    t = prices.load(path)
+    assert prices.of_reply(t, on("gateway", "gpt-6.2-sol", prompt_tokens=1000000,
+                                 completion_tokens=0)).usd == Decimal("2.2")
+    assert prices.of_reply(t, on("openai", "gpt-6.2-sol", prompt_tokens=10,
+                                 completion_tokens=1)).usd is None
+
+
 def test_a_model_named_in_two_sections_is_refused(tmp_path):
     path = tmp_path / "prices.yaml"
     path.write_text(

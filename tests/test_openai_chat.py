@@ -182,6 +182,27 @@ def test_azure_s_api_key_header_carries_the_key_and_no_bearer(tmp_path,
     assert "authorization" not in request.headers
 
 
+@pytest.mark.parametrize("kind, base", [
+    ("openai", None), ("gateway", "https://res.openai.azure.com/openai/v1/"),
+    ("local", "http://127.0.0.1:11434/v1")])
+def test_a_reply_names_the_endpoint_kind_it_came_from(tmp_path, monkeypatch,
+                                                      kind, base):
+    from agentweft.guardrails import prices
+
+    endpoint = {"kind": kind}
+    if base:
+        endpoint["base_url"] = base
+    block = {"adapter": "openai-chat", "endpoint": endpoint,
+             "auth": {"kind": "none" if kind == "local" else "key"}}
+    if kind == "gateway":
+        block["auth"]["scheme"] = "api-key"
+    _, reply = ask(tmp_path, monkeypatch, block,
+                   Wire(body=answer(model="gpt-6.2-sol-2026-11-04")))
+    assert reply.endpoint == kind
+    priced = prices.of_reply(prices.load(prices.SHIPPED), reply)
+    assert (priced.usd is not None) == (kind == "openai"), priced.missing
+
+
 def test_a_local_server_gets_no_credential(tmp_path, monkeypatch):
     wire = Wire()
     block = {"adapter": "openai-chat",

@@ -23,6 +23,8 @@ MILLION = Decimal(1000000)
 NO_MODEL = "no model named"
 NOT_LISTED = None
 NO_WRITE_PRICE = "cache writes, which the table does not price for it"
+NOT_ITS_TABLE = ("over endpoint kind {kind}, which its listed price is not"
+                 " for")
 
 
 def label(model, why=NOT_LISTED):
@@ -128,6 +130,7 @@ class Table(object):
                                      where + ".web_search_per_1000") / 1000
         self.models = {}
         self.sources = {}
+        self.kinds = {}
         self.snapshotted = set()
         self.add(data["models"], where, self.source + ", checked "
                  + self.checked, writes=True)
@@ -143,14 +146,17 @@ class Table(object):
             if not section.get("source") or not section.get("checked"):
                 raise ValueError(at + ": says no source and checked day")
             self.add(section["models"], at, str(section["source"])
-                     + ", checked " + str(section["checked"]), writes=False)
+                     + ", checked " + str(section["checked"]), writes=False,
+                     kind=str(kind))
 
-    def add(self, models, where, named, writes):
+    def add(self, models, where, named, writes, kind=None):
         """the top-level models are the claude api's, which bills both of
         its write lifetimes, so both are required there; an endpoint
         section names the lifetimes its provider bills. an endpoint section's
         ids are priced for their dated snapshots too, the way OpenAI lists
-        a price by its undated id."""
+        a price by its undated id. an endpoint section's prices are that
+        kind's own: a reply over another kind of endpoint is not priced by
+        them (`listed`)."""
         for name, block in models.items():
             rates = Rates(block, where + ": " + str(name), writes)
             for alias in [name] + list((block or {}).get("ids") or []):
@@ -159,15 +165,27 @@ class Table(object):
                                      + " is priced twice")
                 self.models[str(alias)] = rates
                 self.sources[str(alias)] = named
+                if kind is not None:
+                    self.kinds[str(alias)] = kind
                 if not writes:
                     self.snapshotted.add(str(alias))
 
-    def listed(self, model):
+    def listed(self, model, kind=None):
         """-> the name `model` is listed under: itself, or for a dated
         snapshot of an id an endpoint section lists, the one `served` judges
         the same model as that id, that id; None for a model the table does
-        not list. an id in another scheme (a vendor or region in front) is
-        not the one the list prices."""
+        not list, or lists only in another endpoint kind's section than
+        `kind` (None: the endpoint is not known). an id in another scheme (a
+        vendor or region in front) is not the one the list prices."""
+        name = self.named_as(model)
+        if name is None or not self.for_kind(name, kind):
+            return None
+        return name
+
+    def for_kind(self, name, kind):
+        return kind is None or self.kinds.get(name, kind) == kind
+
+    def named_as(self, model):
         from agentweft.providers import served
 
         if not model:
@@ -181,20 +199,24 @@ class Table(object):
             return undated
         return None
 
-    def rates(self, model):
-        name = self.listed(model)
+    def rates(self, model, kind=None):
+        name = self.listed(model, kind)
         return self.models[name] if name else None
 
-    def source_of(self, model):
+    def source_of(self, model, kind=None):
         """-> the page and day `model`'s price was copied from, None for a
-        model the table does not list."""
-        name = self.listed(model)
+        model the table does not list for `kind`."""
+        name = self.listed(model, kind)
         return self.sources[name] if name else None
 
-    def price(self, model, usage, one_request=False):
-        """-> Priced for one usage block the provider counted."""
-        rates = self.rates(model)
+    def price(self, model, usage, one_request=False, kind=None):
+        """-> Priced for one usage block the provider counted, over an
+        endpoint of `kind` (None: not known)."""
+        rates = self.rates(model, kind)
         if rates is None:
+            if self.named_as(model) is not None:
+                return Priced(None, [label(model, NOT_ITS_TABLE.format(
+                    kind=kind))])
             return Priced(None, [label(model)])
         raw = usage.raw or {}
         if raw.get("speed") == "fast":
@@ -248,16 +270,18 @@ def of_reply(table, reply, asked=None):
     """-> Priced for a reply that carries usage. the model that answered
     wins over the one that was asked for, which can be an alias."""
     usage = reply.usage
+    kind = getattr(reply, "endpoint", None)
     models = getattr(reply, "models", None)
     if models:
         out = Priced(Decimal(0))
         for name in sorted(models):
-            out = out + table.price(name, models[name])
+            out = out + table.price(name, models[name], kind=kind)
         return out
     model = getattr(reply, "model", None) or asked
     if model and ", " in model:
         return Priced(None, [label(model, "several models, no split")])
-    return table.price(model, usage, one_request=usage.requests == 1)
+    return table.price(model, usage, one_request=usage.requests == 1,
+                       kind=kind)
 
 
 CACHE = {}

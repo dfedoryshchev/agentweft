@@ -783,6 +783,25 @@ def test_a_provider_with_no_price_table_names_no_other_provider_s_page(
         assert page not in out, out
 
 
+def test_azure_on_an_id_openai_lists_is_still_unpriced(place, monkeypatch,
+                                                       capsys):
+    monkeypatch.setattr(doctor, "reach", lambda p: None)
+    left = ["2", AZURE, "https://acme.openai.azure.com/openai/v1"]
+
+    def fake_input(prompt=""):
+        if not left and "needed" in prompt:
+            return "gpt-6.2-sol"
+        return left.pop(0) if left else ""
+    monkeypatch.setattr(builtins, "input", fake_input)
+    assert agentweft(monkeypatch, "init") == 0
+    agentweft(monkeypatch, "doctor")
+    out = capsys.readouterr().out
+    assert "gpt-6.2-sol" in out, out
+    assert "unpriced: no price table for azure" in " ".join(out.split()), out
+    for page in PRICE_PAGES:
+        assert page not in out, out
+
+
 @pytest.mark.parametrize("said, name", [
     (["2", AZURE, "https://acme.openai.azure.com/openai/v1", ""], "azure"),
     (["2", OLLAMA, "", ""], "ollama"),

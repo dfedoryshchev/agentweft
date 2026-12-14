@@ -212,7 +212,7 @@ def check_ladders(data, table):
             rung = models.get(mark)
             if not isinstance(rung, dict) or not rung.get("model"):
                 continue
-            rates = table.rates(rung["model"])
+            rates = table.rates(rung["model"], entry.get("endpoint"))
             if rates is None:
                 bad.append(name + " " + mark + ": " + rung["model"]
                            + " has no price in " + PRICED[entry["endpoint"]])

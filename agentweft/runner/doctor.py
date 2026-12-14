@@ -301,11 +301,11 @@ def price_said(p, table):
     from agentweft import tiers
     from agentweft.providers import connectors
 
+    kind = (getattr(p, "endpoint", None) or {}).get("kind")
     for model in mapped_models(p):
-        source = table.source_of(model)
+        source = table.source_of(model, kind)
         if source:
             return "prices from " + shown_source(source)
-    kind = (getattr(p, "endpoint", None) or {}).get("kind")
     provider = p.connector or p.name
     if kind is None or (kind == connectors.FIRST_PARTY["kind"]
                         and not mapped_models(p)):

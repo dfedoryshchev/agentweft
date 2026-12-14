@@ -191,6 +191,7 @@ class OpenAIChat(Provider):
         sent = (self.history(carry) if carry is not None else []) \
             + [said("user", prompt)]
         reply = self.post(sent, timeout)
+        reply.endpoint = (self.endpoint or {}).get("kind")
         if reply and carry is not None:
             chosen = str(uuid.uuid4())
             with self.lock:

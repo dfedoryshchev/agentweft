@@ -332,7 +332,13 @@ OpenAI's are `cache_write_30m` and `cache_write_12h`, and a chat completions
 call's `cache_write_tokens` are priced on the 30m rate unless the wire splits
 them by lifetime. a dated snapshot of an id a section lists
 (`gpt-6.2-sol-2026-11-04`), the shape a reply is judged the model asked by,
-is priced as that id.
+is priced as that id whatever its date: a provider that prices an older
+snapshot apart from its id needs that snapshot listed under `ids:`.
+a section's prices are its own endpoint kind's: an openai-chat reply that came
+over a gateway (Azure, OpenRouter) or a local server is never priced from the
+`openai` section, even on an id it lists; it runs unpriced and says so, and
+`agentweft doctor` says "unpriced: no price table for <connector>". a table
+of the operator's own may add a `gateway` section for its gateway's prices.
 
     endpoints:
       openai:

@@ -98,11 +98,16 @@ class Reply(object):
 
     `unknown` is set by the runner on a failed go after which the place had
     moved (`runner/unknown.py`); None otherwise.
+
+    `endpoint` is the endpoint kind of the connector the reply came over,
+    for an adapter that serves more than one, so a price is read from that
+    kind's own table only; None where the adapter does not say.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
-                 "writes", "kept", "turns", "blocked", "ended", "unknown")
+                 "writes", "kept", "turns", "blocked", "ended", "unknown",
+                 "endpoint")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
@@ -111,6 +116,7 @@ class Reply(object):
                  ended=None):
         self.ended = ended
         self.unknown = None
+        self.endpoint = None
         self.blocked = blocked
         self.turns = turns
         self.kept = kept

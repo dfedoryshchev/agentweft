@@ -362,7 +362,8 @@ def tiers(p):
     for tier in [t for t in connectors.schema.TIERS if t in mapping]:
         model = mapping[tier].get("model")
         answers = served.names(mapping[tier].get("answers_as")) or [model]
-        priced = [a for a in answers if table.rates(a) is not None]
+        priced = [a for a in answers if table.rates(a, kind or None)
+                  is not None]
         if priced:
             out.append(Line(OK, tier + " " + model + on + ", priced"
                             + ("" if priced == [model] else " as "
