@@ -381,7 +381,11 @@ answers under its role's name (`architect.md`) with read and grep alone, a
 file it changes sends the question to you, and since it has read nothing of
 the run its prompt holds the request and where the spec is. its go is read
 by the reader below and priced on its own line; the off task check does not
-read it. the lead decides with
+read it. any lead, before the question, is handed what the run has done
+since its own page: the last answer of each step after it on the route
+(every step, for a lead that is no step), the asker's last, and the gate
+table so far, each answer cut past 60 lines and the whole past 24000
+characters, each cut said. the lead decides with
 `DECIDED: <option>` and a `why:` line under it, and the step that asked runs
 again with the decision. an answer that asks several questions, each on a
 `NEEDS:` line of its own, has every one handed to the lead, numbered; the

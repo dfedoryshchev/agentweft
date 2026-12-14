@@ -124,7 +124,7 @@ def mark(where, quote, spec="TASK.md:3"):
 
 def lead_answers(run, monkeypatch, page, found=None):
     monkeypatch.setattr(asking, "lead_go", lambda run, head, given, last,
-                        folder: (Out(page), ""))
+                        folder, asker=None: (Out(page), ""))
     found = found or [("a finding", [("TASK.md:3", "a.py:" + str(at(
         NOW, LIMIT)))])]
     return asking.finding_pass(run, "reviewer-runs.md", found, {}, "r", None)

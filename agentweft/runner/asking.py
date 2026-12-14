@@ -72,7 +72,8 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
         return None, "", lead.passed(question, "the run cannot pay for "
                                      + head + " to decide it, " + waits[1])
     run.led[asked] = ""
-    out, held = lead_go(run, head, given, lead.brief(step, question), folder)
+    out, held = lead_go(run, head, given, lead.brief(step, question), folder,
+                        asker=step)
     if held:
         held_for(run, stops.BY_REFUSED, held)
         return out, "", lead.passed(question, held)
@@ -264,11 +265,36 @@ def assumed_answer(run, step, question, where):
     return "".join(told), "\n".join(left)
 
 
-def lead_go(run, head, given, last, folder):
+def track_of(run, head, folder, asker=None):
+    """-> what the run has done since `head`'s own page (`lead.track`): the
+    last answer of each step after it on the route, every step for a lead
+    that is no step of it, the asker's last; and the run folder's gate
+    table so far."""
+    from agentweft.flow.spec import step_id
+
+    order = [step_id(s) for s in getattr(getattr(run, "fm", None), "steps",
+                                         None) or []]
+    after = order[order.index(head) + 1:] if head in order else order
+    after = [s for s in after if s != asker] + ([asker] if asker else [])
+    produced = getattr(run, "produced", None) or {}
+    answers = [(s, produced[s]) for s in after if produced.get(s)]
+    gates = ""
+    if folder is not None:
+        try:
+            gates = (Path(folder) / "gates.md").read_text(encoding="utf-8",
+                                                          errors="replace")
+        except OSError:
+            gates = ""
+    return lead.track(answers, gates)
+
+
+def lead_go(run, head, given, last, folder, asker=None):
     """-> (the lead's answer, why it is not held or ""): one go of the lead
-    with `last` at the end of its prompt, read by the off task check and
-    the rulings check as soon as it answers. a lead that is no step of the
-    route goes once through `consult.lead_go`, held to writing nothing."""
+    with what the run has done since its page (`track_of`), then `last`, at
+    the end of its prompt, read by the off task check and the rulings check
+    as soon as it answers. a lead that is no step of the route goes once
+    through `consult.lead_go`, held to writing nothing."""
+    last = track_of(run, head, folder, asker) + last
     if getattr(run, "lead_off", False) and head == run.lead:
         return consult.lead_go(run, last)
     was = run.produced.get(head)
@@ -306,7 +332,7 @@ def each_to_lead(run, step, question, given, where, folder, out):
     left = [n for n in wanted if n not in decided and n not in escalated]
     if whole is None and left and not run.budget.ahead(1):
         out, held = lead_go(run, head, given, lead.brief(step, question)
-                            + lead.missing(left), folder)
+                            + lead.missing(left), folder, asker=step)
         if held:
             held_for(run, stops.BY_REFUSED, held)
             return out, "", lead.passed(question, held)
@@ -964,7 +990,7 @@ def finding_pass(run, step, found, given, where, folder):
               + " found beside the change; it stays in the handoff")
         return None, "", ""
     out, held = lead_go(run, head, given, lead.finding_brief(step, question),
-                        folder)
+                        folder, asker=step)
     if held:
         held_for(run, stops.BY_REFUSED, held)
         return out, "park", lead.passed(question, held)

@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-13T14:39:43",
+  "recorded": "2026-12-13T19:50:35",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -37,7 +37,7 @@
       "step": "planner.md",
       "task": null,
       "go": 2,
-      "prompt": "35883471c3c2117066f15b70cb47800a2ee01089095db0e614e69020bd6e0055",
+      "prompt": "dec9038634e36fc98fa3f80a93a70387cd00c3e0a0580667d4e56b41512ad5d7",
       "say": "DECIDED: div(a, 0) returns None\nwhy: TASK.md:4 says no function in calc raises, so the error is the value None, not an exception\n",
       "detail": "",
       "retryable": null,
