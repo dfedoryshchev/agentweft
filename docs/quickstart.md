@@ -5,7 +5,6 @@ key and cost nothing.
 
 ## 1. install it and answer init
 
-    cd agentweft
     python -m venv .venv
     source .venv/bin/activate          (windows: .venv\Scripts\activate)
     pip install -e .
@@ -156,7 +155,8 @@ powershell.
 
 the examples use the `fake` provider, which replays canned text, so this works
 on a fresh clone with nothing set up. it ends on `done`. `two-step` and `watch`
-are the other two; run `two-step` to watch work get sent back for a redo.
+are two of the others (`agentweft list --flows examples` names them all); the
+fake provider's reviewers pass what they are handed, so none sends work back.
 
     agentweft list
     agentweft show minimal --flows examples
@@ -182,7 +182,8 @@ call, no credential), the Claude Code
 a session drives runs from, and which `python` the coding flows' gates start
 and whether it can start pytest. a step its connector cannot serve is named
 with the rung to map. it ends by pointing at `agentweft show <flow>
---resolved`, which says each step's connector, tier and model. `--json`
+--resolved`, which says each step's connector, tier and model, or, when a
+check failed, at the first FAIL line. `--json`
 prints the same checks for a program, the gates' python under
 `gates_python`.
 
