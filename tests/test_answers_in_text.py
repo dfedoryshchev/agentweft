@@ -196,6 +196,19 @@ def test_a_question_whose_only_answer_is_words_is_asked_in_words():
         assert meta not in json.dumps(ask)
 
 
+def test_a_words_question_in_a_flow_with_a_lead_prints_no_option_label():
+    lead = question.LABELS[question.YOU_DECIDE][0]
+    _, asking = asked("NEEDS: what should total(None) do?\nRECOMMEND: raise"
+                      " TypeError, as sum does", leads=True)
+    ask = ClaudeCode().ask(asking, False)
+    said = ask["words"]["say"].split("\n")
+    assert said == ["what should total(None) do?",
+                    "the run recommends: raise TypeError, as sum does",
+                    "your next message is the answer"], said
+    assert ClaudeCode().answer_of(asking, {"picked": lead}) == (
+        question.YOU_DECIDE, "")
+
+
 def test_a_policed_words_question_says_it_is_data_with_no_tag(monkeypatch,
                                                               tmp_path):
     from agentweft.guardrails import police

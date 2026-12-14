@@ -28,7 +28,6 @@ NEXT = "your next message is the answer"
 QUESTIONS = 4
 HEADED = "part %d of %d"
 PARTS = "this question has %d parts; answer each by its number:"
-HAND_OVER = "or answer `%s` to hand the whole question to the lead"
 # protocol words a label would otherwise show the operator
 PLAIN = {question.LABELS[question.CLOSE][0]: "end with no change",
          question.NO_RED_STANDS[0]: "make a change anyway"}
@@ -93,10 +92,14 @@ def worded(asking, answers):
     """-> the question asked in words: its title, the answers it takes, and
     `say`, the lines the session prints as they are: the question, those
     answers, the run's RECOMMEND as the run's, and that the operator's next
-    message is the answer."""
+    message is the answer. an option's own label (`the lead decides`) is
+    never printed in it: typed, it still maps."""
+    lead = [o["label"] for o in asking["options"]
+            if o["id"] == question.YOU_DECIDE]
+    shown = [a for a in answers if a not in lead]
     say = [asking["title"]]
-    if answers:
-        say.append(" / ".join(answers))
+    if shown:
+        say.append(" / ".join(shown))
     if asking.get("recommends"):
         say.append(RECOMMENDS + asking["recommends"])
     return said_as(asking, asking["title"], answers, say)
@@ -117,9 +120,6 @@ def numbered(asking):
             if part["recommends"] else ""))
     if asking.get("recommends") and not any(p["recommends"] for p in parts):
         say.append(RECOMMENDS + asking["recommends"])
-    for o in asking["options"]:
-        if o["id"] == question.YOU_DECIDE:
-            say.append(HAND_OVER % o["label"])
     return said_as(asking, asking["title"], [], say)
 
 

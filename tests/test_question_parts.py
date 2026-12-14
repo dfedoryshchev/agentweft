@@ -168,12 +168,11 @@ def test_a_long_answer_s_heading_is_cut_and_says_so():
     assert got.startswith("ruling for b.md: 1. word")
 
 
-def test_a_numbered_list_in_a_flow_with_a_lead_offers_the_lead_decides():
+def test_a_numbered_list_in_a_flow_with_a_lead_prints_no_option_label():
     lead = question.LABELS[question.YOU_DECIDE][0]
     _, asking = asked(FOUR, leads=True)
     said = ClaudeCode().ask(asking, False)["words"]["say"].split("\n")
-    assert "or answer `" + lead + "` to hand the whole question to the lead" \
-        in said, said
+    assert not any(lead in line for line in said), said
     assert said[-1] == "your next message is the answer"
     assert ClaudeCode().answer_of(asking, {"picked": lead}) == (
         question.YOU_DECIDE, "")
