@@ -542,7 +542,7 @@ def test_claude_code_asks_every_part_and_sends_their_answers_as_one(home):
     done = c.call("run_wait", run=view["run"])
     assert data(done)["status"] == "completed", done
     ruled = decisions.read(tmp_path / "place")[-1]
-    assert ruled.decided == "ruling for b.md: 1. yes"
+    assert ruled.decided == "ruling for b.md: 1. yes; 2. no"
     assert "1. yes\n2. no" in ruled.why
 
 

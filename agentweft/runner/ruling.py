@@ -2535,10 +2535,27 @@ def who():
         return "the operator"
 
 
+HEADING_MOST = 200
+CUT_SAID = " (cut; the whole answer is below)"
+
+
 def decided(step, answer):
-    """-> the decisions.md heading: one line."""
-    first = " ".join(answer.split("\n")[0].split())
-    return "ruling for " + step + ": " + first
+    """-> the decisions.md heading: one line, the answer's first line; for
+    an answer to a question of several parts (`1. ` and `2. ` lines), every
+    part, cut past HEADING_MOST characters."""
+    head = "ruling for " + step + ": "
+    if lead.unanswered(answer, 2):
+        return head + " ".join(answer.split("\n")[0].split())
+    parts = []
+    for line in answer.split("\n"):
+        if lead.ANSWERED_PART.match(line + " ") or not parts:
+            parts.append(line)
+        else:
+            parts[-1] += " " + line
+    said = head + "; ".join(" ".join(p.split()) for p in parts if p.strip())
+    if len(said) > HEADING_MOST:
+        said = said[:HEADING_MOST - len(CUT_SAID)].rstrip() + CUT_SAID
+    return said
 
 
 def listed(names):

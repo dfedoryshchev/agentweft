@@ -148,6 +148,26 @@ def test_one_needs_with_parts_1_to_4_shows_every_part_in_words():
                    said if line[:1].isdigit())
 
 
+@pytest.mark.parametrize("answer, heading", [
+    ("1. yes\n2. no", "1. yes; 2. no"),
+    ("1. yes\n  more on one\n2. no", "1. yes more on one; 2. no"),
+    ("blue", "blue"),
+    ("blue\nbecause it matches", "blue"),
+    ("1) a\n2) b\n3) c", "1) a; 2) b; 3) c"),
+])
+def test_the_decisions_heading_names_every_part_of_an_answer(answer,
+                                                             heading):
+    assert ruling.decided("b.md", answer) == "ruling for b.md: " + heading
+
+
+def test_a_long_answer_s_heading_is_cut_and_says_so():
+    answer = "\n".join("%d. %s" % (n, "word " * 30) for n in range(1, 5))
+    got = ruling.decided("b.md", answer)
+    assert len(got) <= ruling.HEADING_MOST
+    assert got.endswith(ruling.CUT_SAID)
+    assert got.startswith("ruling for b.md: 1. word")
+
+
 def test_a_numbered_list_in_a_flow_with_a_lead_offers_the_lead_decides():
     lead = question.LABELS[question.YOU_DECIDE][0]
     _, asking = asked(FOUR, leads=True)
