@@ -134,8 +134,22 @@ def _same(a, b):
         os.path.normcase(str(Path(b).resolve()))
 
 
+def client_programs():
+    """-> the programs the client adapters core has start a session with,
+    read from their `install` words the way init reads them, "or"-joined;
+    "the client" when none names one."""
+    from agentweft import clients
+
+    out = []
+    for cls in clients.core():
+        said = [l.strip() for l in (cls.install or "").splitlines()[1:2]]
+        if said and said[0] and said[0].split()[0] not in out:
+            out.append(said[0].split()[0])
+    return " or ".join(out) or "the client"
+
+
 def shell_line(environ=None, scripts=None, executable=None):
-    """-> the Line naming the agentweft and the python a Claude Code session
+    """-> the Line naming the agentweft and the python a client's session
     started from this shell finds on its PATH: a warn when that agentweft is
     none, or another install's than this one (`scripts`, where this
     install's commands are)."""
@@ -143,6 +157,7 @@ def shell_line(environ=None, scripts=None, executable=None):
     import sysconfig
 
     environ = os.environ if environ is None else environ
+    starts = client_programs()
     scripts = Path(scripts or sysconfig.get_path("scripts"))
     executable = Path(executable or sys.executable)
     path = environ.get("PATH", "")
@@ -159,12 +174,12 @@ def shell_line(environ=None, scripts=None, executable=None):
         return Line(WARN, "shell", said + " finds no agentweft on PATH"
                     + pythons + ". put " + str(scripts) + " on PATH, or"
                     " activate the environment it is in, in the shell that"
-                    " starts claude")
+                    " starts " + starts)
     if not _same(Path(found).parent, scripts):
         return Line(WARN, "shell", said + " runs agentweft " + found
                     + ", another install than this one (" + str(scripts)
-                    + ")" + pythons + ". start claude from the shell where"
-                    " this install is first on PATH")
+                    + ")" + pythons + ". start " + starts + " from the shell"
+                    " where this install is first on PATH")
     return Line(OK, "shell", said + " runs this agentweft, " + found
                 + pythons)
 

@@ -32,7 +32,10 @@ WORDS = DISPLAY + NAMES + TOOLS + EVENTS + KEYS + SETTINGS
 # client: its name, and the tools a model step calls in it, are the run's
 MODEL_CLI = "Claude Code CLI"
 MODEL_TOOLS = "the tools a model step calls in the model CLI"
+SHELL = "the shell doctor was started from, as an operator names it"
 OTHERS = {
+    ("agentweft/runner/doctor.py", "Bash"): SHELL,
+    ("agentweft/runner/doctor.py", "PowerShell"): SHELL,
     ("agentweft/runner/handoff.py", "Read"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Grep"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Glob"): MODEL_TOOLS,

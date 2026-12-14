@@ -57,6 +57,7 @@ def test_no_agentweft_on_path_warns_and_says_what_to_put_there(tmp_path):
     assert line.level == doctor.WARN
     assert "no agentweft" in line.detail
     assert names(line, scripts)
+    assert line.detail.endswith("the shell that starts claude")
 
 
 def test_another_install_first_on_path_warns_naming_both(tmp_path):
