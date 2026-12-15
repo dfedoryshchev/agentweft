@@ -219,25 +219,73 @@ def caps_given(argv):
 RUN_ID = "AGENTWEFT_RUN_ID"
 
 
+# `.legs/<id>.json` files this process made to reserve an id: each goes once
+# the run's folder holds the id, so a run on the text face leaves none behind
+RESERVED = []
+# folders made only to hold those files: a run that stops before its folder
+# exists must not leave an empty runs folder where there was none
+MADE = []
+
+
 def new_run_id(flow, started):
     """-> <flow>-<day>-<time>, with -2, -3 on it when a run of the same flow
     started in the same second: a resume is quick, and the two would have
-    shared a folder. a face that starts a leg picks the id first and names
-    it in RUN_ID, taken while no manifest is under it."""
+    shared a folder. `.legs/<id>.json` is created exclusively as the id is
+    picked, so two runs picking at once step on to -2. a face that starts a
+    leg picks the id first and names it in RUN_ID, taken while no manifest
+    is under it."""
     given = os.environ.get(RUN_ID) or ""
     if given.startswith(flow + "-") and Path(given).name == given \
             and not (state.RUNS / given / manifest.FILE).exists():
         return given
     base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
     run_id, n = base, 1
-    while (state.RUNS / run_id).exists() or \
-            (state.RUNS / ".legs" / (run_id + ".json")).exists():
+    while True:
+        if not (state.RUNS / run_id).exists():
+            path = state.RUNS / ".legs" / (run_id + ".json")
+            try:
+                made = [d for d in (state.RUNS, path.parent)
+                        if not d.exists()]
+                path.parent.mkdir(parents=True, exist_ok=True)
+                MADE.extend(d for d in made if d not in MADE)
+                with open(path, "x", encoding="utf-8") as f:
+                    f.write("{}")
+                RESERVED.append(path)
+                return run_id
+            except FileExistsError:
+                pass
+            except FileNotFoundError:
+                # another run let go of `.legs` as it was made: make it again
+                continue
         n = n + 1
         run_id = base + "-" + str(n)
-    return run_id
+
+
+def let_go_ids():
+    """drop the ids this process reserved, and the folders it made only to
+    hold them when they hold nothing else."""
+    while RESERVED:
+        try:
+            RESERVED.pop().unlink()
+        except OSError:
+            pass
+    while MADE:
+        try:
+            MADE.pop().rmdir()
+        except OSError:
+            pass
 
 
 def begin(unrecorded):
+    """-> the leg to run, or an exit code; the id it reserved is let go once
+    the run's folder holds it or nothing will."""
+    try:
+        return set_up(unrecorded)
+    finally:
+        let_go_ids()
+
+
+def set_up(unrecorded):
     """-> the exit code when the run ends before its first step, else the
     Leg the step loop goes on from."""
     if "--flows" in sys.argv:

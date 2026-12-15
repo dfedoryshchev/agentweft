@@ -18,7 +18,9 @@ from agentweft.runner import begin, door
 def frozen(tmp_path, monkeypatch):
     monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(begin.state, "RUNS", tmp_path / "runs")
-    at = datetime.datetime(2026, 12, 3, 13, 58, 26)
+    monkeypatch.setattr(begin, "RESERVED", [])
+    monkeypatch.setattr(begin, "MADE", [])
+    at =datetime.datetime(2026, 12, 3, 13, 58, 26)
     monkeypatch.setattr(door, "now", lambda: at, raising=False)
     spawned = []
 
@@ -59,6 +61,16 @@ def test_an_id_a_verb_reserved_is_not_taken_by_a_run_on_the_text_face(
     monkeypatch.delenv(begin.RUN_ID, raising=False)
     assert begin.new_run_id("f", datetime.datetime(2026, 12, 3, 13, 58, 26)) \
         != got["run"]
+
+
+def test_two_runs_on_the_text_face_in_one_second_get_two_ids(frozen,
+                                                              monkeypatch):
+    monkeypatch.delenv(begin.RUN_ID, raising=False)
+    at = datetime.datetime(2026, 12, 3, 13, 58, 26)
+    one = begin.new_run_id("f", at)
+    two = begin.new_run_id("f", at)
+    assert one == "f-2026-12-03-135826"
+    assert two == "f-2026-12-03-135826-2"
 
 
 def test_a_second_start_in_a_held_place_is_refused_before_it_spawns(frozen):
@@ -432,3 +444,32 @@ def test_a_leg_working_in_a_worktree_lets_go_of_the_place_it_was_started_in(
     assert door.hold_of(door.read_hold(place)) == got["run"]
     door.let_go(got["run"])
     assert door.read_hold(place) is None
+
+
+def test_a_text_face_run_lets_its_reserved_id_go(frozen, monkeypatch):
+    monkeypatch.delenv(begin.RUN_ID, raising=False)
+    at = datetime.datetime(2026, 12, 3, 13, 58, 26)
+    run_id = begin.new_run_id("f", at)
+    assert (begin.state.RUNS / ".legs" / (run_id + ".json")).exists()
+    begin.let_go_ids()
+    assert not (begin.state.RUNS / ".legs").exists()
+
+
+def test_a_reserved_id_goes_and_a_legs_folder_already_there_stays(frozen,
+                                                                  monkeypatch):
+    monkeypatch.delenv(begin.RUN_ID, raising=False)
+    legs = begin.state.RUNS / ".legs"
+    legs.mkdir(parents=True)
+    begin.new_run_id("f", datetime.datetime(2026, 12, 3, 13, 58, 26))
+    begin.let_go_ids()
+    assert legs.is_dir() and list(legs.iterdir()) == []
+
+
+def test_a_json_face_run_that_ends_before_its_start_lets_its_id_go(
+        frozen, monkeypatch, capsys):
+    from agentweft.runner import output
+
+    monkeypatch.delenv(begin.RUN_ID, raising=False)
+    monkeypatch.setattr(sys, "argv", ["run.py", "f"])
+    output.run("json", lambda: 1)
+    assert not (begin.state.RUNS / ".legs").exists()

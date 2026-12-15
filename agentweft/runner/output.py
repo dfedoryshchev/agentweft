@@ -111,7 +111,7 @@ def resumed_of(argv):
 
 def run(fmt, main):
     """-> the exit code of a run on a JSON face; `main` runs the leg."""
-    from .begin import RUN_ID, new_run_id
+    from .begin import RUN_ID, let_go_ids, new_run_id
 
     out = sys.stdout
     kept = Kept(sys.stderr)
@@ -144,6 +144,7 @@ def run(fmt, main):
         sys.stdout = out
         if follow is not None:
             follow.stop()
+        let_go_ids()
         for k, v in was.items():
             if v is None:
                 os.environ.pop(k, None)
