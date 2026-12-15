@@ -232,6 +232,22 @@ def test_every_id_and_outcome_is_read_by_the_results_file(tmp_path, shell):
         "AssertionError: call broke")
 
 
+def test_a_failure_then_a_teardown_error_alone_is_read_from_the_results_file(
+        tmp_path):
+    only = NL.join(["import pytest", "", "", "@pytest.fixture",
+                    "def broken_after():", "    yield",
+                    "    raise RuntimeError('teardown broke')", "", "",
+                    "def test_fails_then_teardown(broken_after):",
+                    "    assert False, 'call broke'", "", "",
+                    "def test_ok():", "    assert True", ""])
+    there = a_folder(tmp_path, {FILE: only})
+    found, r = junit(there, [FILE])
+    assert r.returncode == 1
+    assert dict((t, (c.state, c.phase)) for t, c in (found or {}).items()) \
+        == {FILE + "::test_fails_then_teardown": (F, CALL),
+            FILE + "::test_ok": (P, CALL)}
+
+
 def test_the_start_tests_read_the_same_table(tmp_path, shell):
     there = a_folder(tmp_path, {FILE: SHAPES})
     found, why = starttests.run_tests(starttests.base_of(None),

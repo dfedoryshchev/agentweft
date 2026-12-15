@@ -148,12 +148,25 @@ def case_of(element):
 
 def read(path, files):
     """-> {id: Case} from the junit file at `path` of a run of `files`, or
-    None when it is not there or does not parse. two cases of one id (a
-    failure, then an error in teardown) read as the first red one."""
+    None when it is not there, does not parse, or lists more tests than it
+    counts. two cases of one id (a failure, then an error in teardown) read
+    as the first red one."""
     try:
         root = ET.parse(str(path)).getroot()
     except (OSError, ET.ParseError):
         return None
+    for suite in root.iter("testsuite"):
+        # --setup-plan and --setup-only write each case with no outcome and
+        # count none of them: those cases did not run. pytest counts a test
+        # that failed and then broke in teardown once but writes it twice
+        try:
+            counted = int(suite.get("tests"))
+        except (TypeError, ValueError):
+            continue
+        listed = {(c.get("classname"), c.get("name"))
+                  for c in suite.findall("testcase")}
+        if counted < len(listed):
+            return None
     out = {}
     for element in root.iter("testcase"):
         test = place(element.get("classname") or "",
