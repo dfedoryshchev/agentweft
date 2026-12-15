@@ -376,6 +376,12 @@ def set_up(unrecorded):
             print("no run called " + pick_up + " in " + str(state.RUNS))
             return 1
         found = manifest.load(state.RUNS / pick_up)
+        if found is None and os.path.lexists(
+                str(state.RUNS / pick_up / manifest.FILE)):
+            print(pick_up + "'s " + manifest.FILE + " can't be read (cut short"
+                  " or not a run's record), so nothing of it is picked up:"
+                  " a run carries on only from a record kept whole")
+            return 1
         if resume.finished(pick_up, found):
             print(pick_up + " finished. there is nothing to pick up")
             return 1

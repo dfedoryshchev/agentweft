@@ -217,3 +217,16 @@ def test_putting_facts_back_replaces_a_link_a_step_left(tmp_path):
     assert "was changed by worker.md" in store.check("worker.md")
     assert victim.read_text(encoding="utf-8") == "theirs" + NL
     assert not index.is_symlink() and index.read_bytes() == mine
+
+
+@pytest.mark.parametrize("cut", ["half", "empty"])
+def test_a_resume_of_a_run_whose_manifest_is_cut_short_is_refused(
+        tmp_path, monkeypatch, capsys, cut):
+    run = a_parked_run(tmp_path, monkeypatch)
+    path = tmp_path / "runs" / run / manifest.FILE
+    data = path.read_bytes()
+    path.write_bytes(data[:len(data) // 2] if cut == "half" else b"")
+    capsys.readouterr()
+    assert ran(monkeypatch, "ok", "--resume", run) != 0
+    said = capsys.readouterr().out
+    assert "can't be read" in said and "nothing left to run" not in said
