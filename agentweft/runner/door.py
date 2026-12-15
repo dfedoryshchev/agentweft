@@ -298,7 +298,7 @@ def new_id(flow):
     folder.mkdir(parents=True, exist_ok=True)
     run_id, n = base, 1
     while True:
-        if not (Path(state.RUNS) / run_id).exists():
+        if not os.path.lexists(str(Path(state.RUNS) / run_id)):
             try:
                 with open(str(kept(run_id)) + ".json", "x",
                           encoding="utf-8") as f:

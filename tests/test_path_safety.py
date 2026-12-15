@@ -109,3 +109,25 @@ def test_a_resume_of_a_run_id_that_is_no_folder_name_is_refused(
     assert ran(monkeypatch, "ok", "--resume", named) != 0
     assert "is not a run id" in capsys.readouterr().out
     assert everything(elsewhere) == before
+
+
+def test_a_run_id_given_that_names_a_link_is_not_written_through(
+        tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch)
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (tmp_path / "runs").mkdir()
+    linked(tmp_path / "runs" / "ok-linked", victim, folder=True)
+    monkeypatch.setenv(begin.RUN_ID, "ok-linked")
+    assert ran(monkeypatch, "ok", "--force") == 0
+    assert list(victim.iterdir()) == []
+
+
+def test_a_dangling_link_at_a_run_id_is_stepped_past(tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch)
+    (tmp_path / "runs").mkdir()
+    linked(tmp_path / "runs" / "ok-linked", tmp_path / "nothing",
+           folder=True)
+    monkeypatch.setenv(begin.RUN_ID, "ok-linked")
+    assert ran(monkeypatch, "ok", "--force") == 0
+    assert not (tmp_path / "nothing").exists()

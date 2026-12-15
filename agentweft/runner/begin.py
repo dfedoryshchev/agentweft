@@ -247,12 +247,13 @@ def new_run_id(flow, started):
     is under it."""
     given = os.environ.get(RUN_ID) or ""
     if given.startswith(flow + "-") and Path(given).name == given \
+            and not os.path.islink(str(state.RUNS / given)) \
             and not (state.RUNS / given / manifest.FILE).exists():
         return given
     base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
     run_id, n = base, 1
     while True:
-        if not (state.RUNS / run_id).exists():
+        if not os.path.lexists(str(state.RUNS / run_id)):
             path = state.RUNS / ".legs" / (run_id + ".json")
             try:
                 made = [d for d in (state.RUNS, path.parent)
