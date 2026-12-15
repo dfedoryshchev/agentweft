@@ -450,6 +450,22 @@ def test_the_check_fails_when_not_logged_in(fake_cli, monkeypatch):
     assert not ok and "not logged in" in detail
 
 
+def test_the_check_says_a_missing_key_file_whole(fake_cli, monkeypatch,
+                                                 tmp_path):
+    monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
+    folder = "a-folder-with-a-long-name-for-cl" + chr(233) + "s"
+    missing = tmp_path / folder / "missing.txt"
+    monkeypatch.setenv("AGENTWEFT_KEY_FILE", str(missing))
+    fake_cli()
+    ok, detail = providers.build("claude-api").check()
+    assert not ok
+    assert str(missing) in detail
+    assert detail.endswith("write the key into it, or pick another connector")
+    said = providers.build("claude-api", grant=["read"]).refuses()
+    assert str(missing) in said
+    assert said.endswith("write the key into it, or pick another connector")
+
+
 def test_the_check_fails_below_the_floor(fake_cli, monkeypatch):
     monkeypatch.setattr(launcher, "search", lambda c: "/bin/claude")
     cli_ = fake_cli()

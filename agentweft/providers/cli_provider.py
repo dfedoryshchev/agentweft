@@ -1715,6 +1715,7 @@ class CliProvider(Provider):
         """-> (ok, detail). for `claude`: its version against the floor, whether
         it is logged in, and the model a step would ask for. nothing here
         makes a model call."""
+        from . import connectors
         from .launcher import Unlaunchable
 
         cmd = self.command
@@ -1726,6 +1727,9 @@ class CliProvider(Provider):
             return False, cmd + " is not on PATH"
         if not is_claude(cmd):
             return True, cmd
+        keyless = connectors.key_refused(self)
+        if keyless:
+            return False, keyless
         v = self.version()
         if v is None:
             return False, "could not read " + cmd + " --version: " \
