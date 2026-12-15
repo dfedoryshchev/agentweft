@@ -160,6 +160,10 @@ besides the text:
   going again, and a message the provider's safeguards flagged
   (`safeguards flagged`) reads as not, since the same prompt is flagged again
   and each go is charged for all of it.
+- `retry_after` - the seconds a 429 or 503 asked to be left before going
+  again (its `Retry-After`), set by openai-chat only; None otherwise. the
+  runner waits at least that long before the next go, never more than 60s
+  (`engine.LONGEST_WAIT`).
 - `killed` - how many processes a cli call left running that were ended with
   it; None from a provider that starts none.
 - `metered` - where the usage of a go `claude` never answered for came from;
@@ -687,7 +691,9 @@ built. what each call carries and what comes back:
 - a 429 whose error is a billing one (`insufficient_quota`, or the codes
   `credit_balance_exhausted` and the spend and usage limits OpenAI's error
   guide lists) parks the run as a provider outage; a plain rate limit is worth
-  going again.
+  going again, after the longer of the runner's own wait (2s, then 4s) and
+  what the server's `Retry-After` asks (in seconds or as an HTTP date, never
+  more than 60s).
 - a step that carries its session on is sent its earlier turns, kept in the
   process's memory, as on anthropic-messages.
 

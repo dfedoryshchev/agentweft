@@ -32,6 +32,8 @@ from .once import run_once  # noqa: F401
 from .run import Run, replays  # noqa: F401
 
 HERE = Path(__file__).resolve().parent
+# the longest a server's own Retry-After may hold one go back, in seconds
+LONGEST_WAIT = 60
 
 
 def load_env(place="."):
@@ -112,8 +114,11 @@ def retry(fn, cap=3, sleep=time.sleep):
             return out
         tries = tries + 1
         if tries < cap:
-            print("cli failed, waiting " + str(wait) + "s")
-            sleep(wait)
+            asked = getattr(fn, "asked", None)
+            slept = wait if asked is None else max(wait, min(asked,
+                                                             LONGEST_WAIT))
+            print("cli failed, waiting " + str(slept) + "s")
+            sleep(slept)
             wait = wait * 2
     print("giving up")
     return ""
@@ -136,6 +141,7 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
     failed = {}
 
     def once():
+        once.asked = None
         before = unknown.before(p)
         reply = p.ask(prompt, timeout=timeout)
         for field in ("text", "detail"):
@@ -163,6 +169,7 @@ def call(prompt, timeout=None, cap=3, step="?", provider=None):
                          replies=heard, retries=failed)
         if moved and unknown.not_again(step):
             raise unknown.Cut()
+        once.asked = getattr(reply, "retry_after", None)
         return False, reply.text
 
     try:

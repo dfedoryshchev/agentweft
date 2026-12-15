@@ -7,7 +7,9 @@ would need it: tools (a reply that asks for one is no answer), images,
 streaming. the replies it reads are shaped from OpenAI's published API
 reference.
 """
+import email.utils
 import threading
+import time
 import uuid
 
 import httpx
@@ -69,6 +71,29 @@ def usage_of(raw):
     if isinstance(reasoning, int) and not isinstance(reasoning, bool):
         block["output_tokens_details"] = {"thinking_tokens": reasoning}
     return Usage(block, requests=1)
+
+
+clock = time.time
+
+
+def wait_of(said):
+    """-> the seconds a Retry-After asks, in its seconds or its HTTP-date
+    form, None for a header that is missing or says no wait."""
+    said = (said or "").strip()
+    try:
+        wait = float(said)
+    except ValueError:
+        try:
+            when = email.utils.parsedate_to_datetime(said)
+        except (TypeError, ValueError, IndexError):
+            return None
+        if when.tzinfo is None:
+            return None
+        # a date already past means go again now, not a header to ignore
+        wait = max(0.0, when.timestamp() - clock())
+    if wait != wait or wait < 0 or wait == float("inf"):
+        return None
+    return int(wait) if wait == int(wait) else wait
 
 
 def error_of(text):
@@ -290,6 +315,8 @@ class OpenAIChat(Provider):
                           outage=errors.resets(r.text))
         else:
             reply = Reply("", detail=detail, retryable=again(r.status_code))
+            if reply.retryable and r.status_code in (429, 503):
+                reply.retry_after = wait_of(r.headers.get("retry-after"))
         return reply if self.may_have_worked(r.status_code) \
             else no_work(reply)
 

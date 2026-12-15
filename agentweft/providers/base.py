@@ -102,12 +102,15 @@ class Reply(object):
     `endpoint` is the endpoint kind of the connector the reply came over,
     for an adapter that serves more than one, so a price is read from that
     kind's own table only; None where the adapter does not say.
+
+    `retry_after` is the seconds the server asked to be left before going
+    again (its Retry-After), None when it asked none.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
                  "writes", "kept", "turns", "blocked", "ended", "unknown",
-                 "endpoint")
+                 "endpoint", "retry_after")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
@@ -117,6 +120,7 @@ class Reply(object):
         self.ended = ended
         self.unknown = None
         self.endpoint = None
+        self.retry_after = None
         self.blocked = blocked
         self.turns = turns
         self.kept = kept
