@@ -411,10 +411,12 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
     # a leg keeps the gates' python for its process, and this process runs
     # one test's legs after another's, each in an environment of its own
     from agentweft.guardrails.gates import interpreter
-    from agentweft.runner import begin
+    from agentweft.runner import begin, door
 
     monkeypatch.setattr(interpreter, "KEPT", {})
     monkeypatch.setattr(begin, "PYTEST_STARTS", set())
+    # nor the legs one test started, which may be stand-ins with no poll
+    monkeypatch.setattr(door, "STARTED", [])
 
 
 @pytest.fixture
