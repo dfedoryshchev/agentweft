@@ -788,7 +788,14 @@ def check(raw):
         if inv is not None and not isinstance(inv, list):
             bad.append("promises: invariants should be a list")
     if raw.get("context") is not None:
-        bad.extend(block("context", raw["context"], CONTEXT_KNOWN))
+        more = block("context", raw["context"], CONTEXT_KNOWN)
+        bad.extend(more)
+        said = raw["context"].get("command") if not more else None
+        if said is not None and not (
+                isinstance(said, list) and said
+                and all(isinstance(w, str) and w for w in said)):
+            bad.append('context: command should be a list of words, such as'
+                       ' ["a-server", "--stdio"]')
     if raw.get("connectors") is not None:
         from agentweft.providers import connectors
 
