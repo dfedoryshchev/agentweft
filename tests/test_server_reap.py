@@ -87,3 +87,42 @@ def test_on_windows_no_child_is_kept_to_be_read(table, monkeypatch):
     assert door.STARTED == []
     monkeypatch.setattr(door.sys, "platform", "linux")
     assert door.reap() == []
+
+
+def state_of(pid):
+    """-> the one-letter state /proc gives the process `pid`, None once the
+    kernel holds no row for it."""
+    try:
+        raw = open("/proc/%d/stat" % pid).read()
+    except OSError:
+        return None
+    # the second field is the command in brackets and may hold spaces
+    return raw[raw.rindex(")") + 2:].split()[0]
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"),
+                    reason="reads a child's state from /proc")
+def test_a_real_detached_leg_that_ended_is_no_zombie_after_a_request(
+        tmp_path, monkeypatch):
+    import time
+
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable, "-c", "pass"])
+    monkeypatch.setattr(door, "STARTED", [])
+    pid = door.spawn(["flow"], "flow-1", {}, True)
+    child = door.STARTED[0]
+    try:
+        assert child.pid == pid
+        born = tree.born(pid)
+        end = time.monotonic() + 30
+        while state_of(pid) != "Z" and time.monotonic() < end:
+            time.sleep(0.05)
+        assert state_of(pid) == "Z"
+        server.Server().handle({"method": "initialize", "params": {}})
+        # a pid freed by the read may be handed to a new process at once
+        assert state_of(pid) is None or tree.born(pid) != born
+        assert child.returncode == 0 and door.STARTED == []
+    finally:
+        if child.returncode is None:
+            child.kill()
+            child.wait()
