@@ -34,7 +34,6 @@ the two differ in the facts alone.
 """
 import difflib
 import hashlib
-import os
 import re
 import shutil
 import sys
@@ -163,7 +162,9 @@ def check(pair, place, said):
     argv = [str(a) for a in said]
     if argv and argv[0] in ("python", "python3", "py"):
         argv[0] = sys.executable
-    env = dict(os.environ, TASK_REPO=str(Path(place).resolve()),
+    from agentweft.guardrails.gates.base import stripped
+
+    env = dict(stripped(), TASK_REPO=str(Path(place).resolve()),
                PYTHONDONTWRITEBYTECODE="1")
     try:
         return scorer.bounded(argv, pair["folder"], env, scorer.TIMEOUT)
