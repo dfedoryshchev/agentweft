@@ -131,3 +131,24 @@ def test_a_dangling_link_at_a_run_id_is_stepped_past(tmp_path, monkeypatch):
     monkeypatch.setenv(begin.RUN_ID, "ok-linked")
     assert ran(monkeypatch, "ok", "--force") == 0
     assert not (tmp_path / "nothing").exists()
+
+
+def test_a_worktree_path_already_there_is_refused(tmp_path, monkeypatch):
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (tmp_path / "runs" / worktrees.FOLDER).mkdir(parents=True)
+    linked(tmp_path / "runs" / worktrees.FOLDER / "ok-1", victim,
+           folder=True)
+    project = tmp_path / "project"
+    project.mkdir()
+    (project / "app.py").write_text("x = 1" + NL, encoding="utf-8")
+    for args in (["init", "-q"], ["add", "app.py"],
+                 ["commit", "-q", "-m", "start"]):
+        subprocess.run(["git", "-C", str(project), "-c", "user.name=t",
+                        "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+                       + args, check=True, capture_output=True)
+    monkeypatch.setattr(worktrees, "where", lambda fm, named: project)
+    with pytest.raises(ValueError) as e:
+        worktrees.make({}, None, "ok-1", "HEAD")
+    assert "already there" in str(e.value)
+    assert list(victim.iterdir()) == []

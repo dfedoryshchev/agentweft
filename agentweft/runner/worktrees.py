@@ -15,6 +15,7 @@ on in the same one. `agentweft worktree` lists them, and
 work nothing else has: a file not committed, or a commit no branch holds.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -47,6 +48,10 @@ def make(fm, named, run_id, base):
     it). raises ValueError the way `where` does."""
     place = where(fm, named)
     path = state.RUNS / FOLDER / run_id
+    if os.path.lexists(str(path)):
+        raise ValueError(str(path) + " is already there, so the run's"
+                         " checkout is not made in it: a run's checkout is a"
+                         " new folder of its own")
     inside, sha, top = worktree.for_run(place, path, base)
     return inside, {"path": str(path.resolve()), "base": sha,
                     "repo": str(top), "asked": base}
