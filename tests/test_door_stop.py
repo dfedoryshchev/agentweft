@@ -391,6 +391,37 @@ def test_a_leg_whose_registration_is_gone_is_never_called_cancelled(
     assert watched.lies == []
 
 
+def test_a_leg_killing_its_tree_at_its_deadline_lets_no_thread_go_on(
+        monkeypatch):
+    got = {}
+
+    class Exited(Exception):
+        pass
+
+    def tried():
+        for name in ("LAST", "BIRTH"):
+            lock = getattr(stopping, name)
+            got[name] = lock.acquire(blocking=False)
+            if got[name]:
+                lock.release()
+
+    def kill(leg, said=None):
+        # the kill wakes the thread that waited on a call: it tries to go on
+        other = threading.Thread(target=tried)
+        other.start()
+        other.join()
+
+    def exit_(code):
+        raise Exited(code)
+
+    monkeypatch.setattr(tree, "owned", lambda: "f-20261203-150000")
+    monkeypatch.setattr(tree, "kill", kill)
+    monkeypatch.setattr(stopping.os, "_exit", exit_)
+    with pytest.raises(Exited):
+        stopping.escalate()
+    assert got == {"LAST": False, "BIRTH": False}
+
+
 def test_a_canceller_killed_after_its_ask_leaves_status_to_settle(no_verb):
     start, watched = no_verb
     leg = start(env={"LEG_DEAF": "1", "AGENTWEFT_ASKED_WAIT": "1"})
