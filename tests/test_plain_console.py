@@ -123,8 +123,9 @@ def test_a_failed_suite_names_its_red_ids_in_any_shell(tmp_path, monkeypatch,
                   + NL + "def test_three():" + NL + "    assert 0" + NL})
     r = command_gate(place)
     assert not r.ok
-    assert r.failing == ["tests/test_a.py::test_one",
-                         "tests/test_a.py::test_three"], r.detail
+    # the child's own plugins (pytest-randomly) may run the file in any order
+    assert sorted(r.failing) == ["tests/test_a.py::test_one",
+                                 "tests/test_a.py::test_three"], r.detail
     assert ESC not in r.detail
 
 
