@@ -94,7 +94,7 @@ def seconds_of(legs):
         return None
     names = set(Path(f).name for f in legs)
     found = None
-    for text in path.read_text(encoding="utf-8").split("\n"):
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         said = stops.read(text) if text.strip() else None
         if said is None or said.run not in names or said.kind == "running":
             continue

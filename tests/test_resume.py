@@ -23,6 +23,24 @@ def test_last_failure_reads_the_journal(tmp_path, monkeypatch):
     assert resume.last_failure("weekly digest")[0] == "merge.md"
 
 
+def test_a_journal_whose_last_line_a_full_disk_cut_still_reads(tmp_path,
+                                                               monkeypatch):
+    from agentweft.runner import result, spend, state
+
+    run = "weekly-digest-2025-11-20-1"
+    first = ("2025-11-20 09:00  weekly digest  failed at merge.md  12s  " + run
+             + "  no answer  1 call, 5 tokens  it said nothing")
+    j = tmp_path / "journal.md"
+    j.write_bytes(
+        (first + "\n2025-11-20 10:00  caf\u00e9").encode("utf-8")[:-1])
+    monkeypatch.setattr(resume, "JOURNAL", j)
+    monkeypatch.setattr(state, "RUNS", tmp_path)
+    assert resume.last_failure("weekly digest")[0] == "merge.md"
+    assert resume.stop_of(run).step == "merge.md"
+    assert result.seconds_of([run]) == 12
+    assert spend.report(tmp_path)[0] == first
+
+
 def test_a_later_good_run_clears_the_failure(tmp_path, monkeypatch):
     j = tmp_path / "journal.md"
     j.write_text("2025-11-20 09:00  weekly digest  failed at merge.md  12s\n"

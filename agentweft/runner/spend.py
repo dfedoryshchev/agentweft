@@ -120,7 +120,7 @@ def report(runs):
     if not journal.exists():
         return ["no runs yet"]
     spent = [(text, stops.read(text)) for text in
-             journal.read_text(encoding="utf-8").split("\n")]
+             journal.read_bytes().decode("utf-8", "replace").split("\n")]
     spent = [(text, line) for text, line in spent
              if line is not None and line.spend][-LAST:]
     out = [text for text, _ in spent]

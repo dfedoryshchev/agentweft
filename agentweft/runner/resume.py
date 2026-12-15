@@ -48,7 +48,7 @@ def last_stop(flow_name):
     if not journal.exists():
         return None
     found = None
-    for text in journal.read_text(encoding="utf-8").split("\n"):
+    for text in journal.read_bytes().decode("utf-8", "replace").split("\n"):
         line = stops.read(text)
         if line is None or line.flow != flow_name:
             continue
@@ -120,7 +120,7 @@ def stop_of(run_id):
     if not journal.exists():
         return None
     found = None
-    for text in journal.read_text(encoding="utf-8").split("\n"):
+    for text in journal.read_bytes().decode("utf-8", "replace").split("\n"):
         line = stops.read(text)
         if line is not None and line.run == run_id:
             found = line
