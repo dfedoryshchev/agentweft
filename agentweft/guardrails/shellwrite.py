@@ -125,6 +125,14 @@ SINKS = {"/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "nul", "nul:",
 TEMP = re.compile(r"^(\$\{?(TMPDIR|TEMP|TMP)\}?|\$env:(TEMP|TMP)|/tmp)"
                   r"([\\/]|$)", re.I)
 WRAPPERS = {"sudo", "env", "command", "nohup", "time", "exec", "builtin"}
+# a wrapper's options that take the next word as their value
+WRAPPED = {"sudo": ("-u", "-g", "-p", "-C", "-D", "-r", "-t", "-T", "-U",
+                    "--user", "--group", "--prompt", "--close-from",
+                    "--chdir", "--role", "--type", "--command-timeout",
+                    "--other-user", "--host"),
+           "env": ("-u", "-C", "-S", "--unset", "--chdir", "--split-string"),
+           "time": ("-f", "-o", "--format", "--output"),
+           "exec": ("-a",), "command": (), "nohup": (), "builtin": ()}
 COPIERS = {"cp", "mv", "install", "copy-item", "move-item", "copy", "move"}
 PS_WRITERS = {"set-content", "out-file", "add-content", "tee-object", "sc",
               "ac"}
@@ -206,21 +214,29 @@ UNPARSED_SAID = ("refused: `{0}` runs a reader on a file this check cannot"
                  " Read tool and search the place with Grep.")
 
 
-def heredocs(command):
-    """-> (the command with every heredoc body taken out, [the bodies])."""
+def heredocs(command, expanded=None):
+    """-> (the command with every heredoc body taken out, [the bodies]). a
+    list handed as `expanded` gets, per body, whether its word is unquoted,
+    so that the shell runs the substitutions in it."""
     lines = command.split("\n")
     kept, bodies = [], []
     state = [None, 0]
     i = 0
     while i < len(lines):
         line = lines[i]
+        bare_at = open_at(line, state)
+        found = [m for m in HEREDOC.finditer(line) if m.start() in bare_at]
+        for m in reversed(found):
+            # a backslash-newline after a `<<` whose body is taken out: the
+            # words stay as they were, and a `$(...)` read again opens no
+            # second heredoc that would eat the lines after it
+            line = line[:m.start() + 2] + "\\\n" + line[m.start() + 2:]
         kept.append(line)
         i = i + 1
-        bare_at = open_at(line, state)
-        for m in HEREDOC.finditer(line):
-            if m.start() not in bare_at:
-                continue
+        for m in found:
             word, dash = m.group(3), m.group(1)
+            if expanded is not None:
+                expanded.append(not m.group(2))
             body = []
             while i < len(lines):
                 end = lines[i].lstrip("\t") if dash else lines[i]
@@ -285,12 +301,13 @@ def arithmetic(inner):
         and ";" not in inner and not ARITH_WORDS.search(inner)
 
 
-def substituted(body, inner):
+def substituted(body, inner, ps=False, depth=0):
     """put on `inner` the text inside `$(...)` at `body`: the whole of it
     when it is a command, and when it is an arithmetic each command a
-    `$(...)` or backquotes inside it run, which can write as any other."""
-    if arithmetic(body):
-        tokens(body, inner)
+    `$(...)` or backquotes inside it run, which can write as any other.
+    powershell (`ps`) has no arithmetic: its `$((...))` runs a command."""
+    if arithmetic(body) and not ps:
+        tokens(body, inner, depth=nested(depth))
     else:
         inner.append(body)
 
@@ -327,9 +344,21 @@ def tick_end(text, i):
     raise ValueError("no closing backquote")
 
 
-def double_end(text, i, inner):
+NESTING = 100
+
+
+def nested(depth):
+    """-> `depth` one level deeper; raises ValueError past NESTING levels of
+    substitution and quote, which no command a step runs comes near."""
+    if depth > NESTING:
+        raise ValueError("nested too deep")
+    return depth + 1
+
+
+def double_end(text, i, inner, depth=0, ps=False):
     """-> the index of the `"` that closes a quote opened before `i`; each
     command substituted inside it joins `inner`."""
+    depth = nested(depth)
     while i < len(text):
         c = text[i]
         if c == "\\":
@@ -338,8 +367,8 @@ def double_end(text, i, inner):
         if c == '"':
             return i
         if c == "$" and text[i + 1:i + 2] == "(":
-            end = paren_end(text, i + 2)
-            substituted(text[i + 2:end], inner)
+            end = paren_end(text, i + 2, depth)
+            substituted(text[i + 2:end], inner, ps, depth)
             i = end + 1
             continue
         if c == "`":
@@ -351,8 +380,9 @@ def double_end(text, i, inner):
     raise ValueError("no closing quotation")
 
 
-def paren_end(text, i):
+def paren_end(text, i, nesting=0):
     """-> the index of the `)` that closes a `$(` opened before `i`."""
+    nesting = nested(nesting)
     depth = 1
     while i < len(text):
         c = text[i]
@@ -366,7 +396,7 @@ def paren_end(text, i):
             i = ansi_end(text, i + 2) + 1
             continue
         if c == '"':
-            i = double_end(text, i + 1, []) + 1
+            i = double_end(text, i + 1, [], nesting) + 1
             continue
         if c == "`":
             i = tick_end(text, i + 1) + 1
@@ -381,11 +411,12 @@ def paren_end(text, i):
     raise ValueError("no closing parenthesis")
 
 
-def tokens(text, inner):
+def tokens(text, inner, ps=False, depth=0):
     """-> the words and operators of a command, each word with its quotes as
     written. an unquoted newline is `;`, a comment and a backslash-newline
-    go, and each command substituted by `$(...)` or backquotes joins
-    `inner`. raises ValueError on a quote or a substitution left open."""
+    go, and each command substituted by `$(...)`, backquotes, `<(...)` or
+    `>(...)` joins `inner`. raises ValueError on a quote or a substitution
+    left open."""
     out, word = [], []
 
     def flush():
@@ -419,12 +450,17 @@ def tokens(text, inner):
             word.append(text[i:end + 1])
             i = end + 1
         elif c == '"':
-            end = double_end(text, i + 1, inner)
+            end = double_end(text, i + 1, inner, depth, ps)
             word.append(text[i:end + 1])
             i = end + 1
         elif c == "$" and text[i + 1:i + 2] == "(":
-            end = paren_end(text, i + 2)
-            substituted(text[i + 2:end], inner)
+            end = paren_end(text, i + 2, depth)
+            substituted(text[i + 2:end], inner, ps, depth)
+            word.append(text[i:end + 1])
+            i = end + 1
+        elif text.startswith(("<(", ">("), i) and not ps:
+            end = paren_end(text, i + 2, depth)
+            inner.append(text[i + 2:end])
             word.append(text[i:end + 1])
             i = end + 1
         elif c == "`":
@@ -444,20 +480,34 @@ def tokens(text, inner):
     return out
 
 
-def segments(command, piped=None):
+def segments(command, piped=None, shells=None, ps=False, depth=0):
     """-> ([[word]] one list per simple command, those inside a `$(...)` or
     backquotes too, [heredoc bodies]). raises ValueError on a quote or a
     substitution left open, which the shell could not run either. a list
-    handed as `piped` gets, per simple command, whether a pipe feeds it."""
-    body, bodies = heredocs(command.replace("\r\n", "\n"))
+    handed as `piped` gets, per simple command, whether a pipe feeds it, and
+    one handed as `shells` gets (the subshells it runs in, outermost first,
+    whether it feeds a pipe)."""
+    depth = nested(depth)
+    expanded = []
+    body, bodies = heredocs(command.replace("\r\n", "\n"), expanded)
     inner = []
+    for text, live in zip(bodies, expanded):
+        if live:
+            heredoc_substituted(text, inner)
     out, now, fed, last = [], [], [], None
-    for token in tokens(body, inner):
+    opened, open_now, feeds = 0, [], []
+    for token in tokens(body, inner, ps):
         if token in SEPARATORS or (set(token) <= set(";&|()")
                                    and ">" not in token):
             if now:
                 out.append(now)
                 fed.append(last in ("|", "|&"))
+                feeds.append((tuple(open_now), token in ("|", "|&")))
+            if token == "(":
+                opened = opened + 1
+                open_now.append(opened)
+            elif token == ")" and open_now:
+                open_now.pop()
             now = []
             last = token
         else:
@@ -467,14 +517,39 @@ def segments(command, piped=None):
     if now:
         out.append(now)
         fed.append(last in ("|", "|&"))
-    for text in inner:
-        more, found = segments(text)
+        feeds.append((tuple(open_now), False))
+    for n, text in enumerate(inner):
+        within = []
+        more, found = segments(text, None, within, ps, depth)
         out = out + more
         fed = fed + [False] * len(more)
+        feeds = feeds + [(("$%d" % n,) + o, f) for o, f in within]
         bodies = bodies + found
     if piped is not None:
         piped.extend(fed)
+    if shells is not None:
+        shells.extend(feeds)
     return out, bodies
+
+
+def heredoc_substituted(text, inner):
+    """put on `inner` each command a `$(...)` or backquotes run in the body
+    `text` of a heredoc whose word is unquoted."""
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i = i + 2
+        elif c == "$" and text[i + 1:i + 2] == "(":
+            end = paren_end(text, i + 2)
+            substituted(text[i + 2:end], inner)
+            i = end + 1
+        elif c == "`":
+            end = tick_end(text, i + 1)
+            inner.append(text[i + 1:end])
+            i = end + 1
+        else:
+            i = i + 1
 
 
 def bare(word):
@@ -483,15 +558,35 @@ def bare(word):
     return word
 
 
+def named_as(word):
+    """-> a command's name as the shell runs it: quotes anywhere in it taken
+    off (`a'wk'`, `$'awk'`), a backslash kept for a Windows path."""
+    if "'" in word or '"' in word:
+        return unquoted(word)
+    return word
+
+
 def program(words):
-    """-> (its name, lowercased and without a path or .exe, its arguments)."""
+    """-> (its name, lowercased and without a path or .exe, its arguments).
+    a wrapper ahead of it (WRAPPERS) is skipped with its own options."""
     k = 0
     while k < len(words) and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[k])
-                              or bare(words[k]).lower() in WRAPPERS):
+                              or named_as(words[k]).lower() in WRAPPERS):
+        wrapper = named_as(words[k]).lower()
         k = k + 1
+        valued = WRAPPED.get(wrapper, ())
+        while wrapper in WRAPPED and k < len(words):
+            flag = named_as(words[k])
+            if not flag.startswith("-") or flag == "-":
+                break
+            k = k + 1
+            if flag == "--":
+                break
+            if flag in valued:
+                k = k + 1
     if k >= len(words):
         return "", []
-    name = os.path.basename(bare(words[k]).replace("\\", "/")).lower()
+    name = os.path.basename(named_as(words[k]).replace("\\", "/")).lower()
     if name.endswith(".exe"):
         name = name[:-4]
     return name, words[k + 1:]
@@ -732,9 +827,12 @@ class Unparsed(Exception):
 
 def operand(word, cwd, ps=False):
     """-> [the paths, whole and with `/`, the shell word `word` names], [] for
-    `-` (the input); raises Unparsed for a word the shell fills in (a
-    variable, a substitution) or a relative one with no known folder.
+    `-` (the input) and a `<(...)` (a pipe); raises Unparsed for a word the
+    shell fills in (a variable, a substitution) or a relative one with no
+    known folder.
     powershell, `ps`, takes a backslash as a separator, never an escape."""
+    if word.startswith(("<(", ">(")):
+        return []
     if DYNAMIC.search(word) and not word.startswith("'"):
         raise Unparsed(word)
     said = bare(word) if ps else unquoted(word)
@@ -751,6 +849,28 @@ def operand(word, cwd, ps=False):
 
         return sorted(p.replace("\\", "/") for p in glob.glob(whole))
     return [whole]
+
+
+def ps_operands(word, cwd):
+    """-> [the paths a powershell word names]: `a.py, b.py` is one list of
+    two files, split on each comma outside quotes."""
+    items, now, quote = [], [], None
+    for c in word:
+        if quote:
+            quote = None if c == quote else quote
+        elif c in "'\"":
+            quote = c
+        elif c == ",":
+            items.append("".join(now))
+            now = []
+            continue
+        now.append(c)
+    items.append("".join(now))
+    out = []
+    for item in items:
+        if item:
+            out.extend(operand(item, cwd, True))
+    return out
 
 
 def findstr_operands(args, cwd):
@@ -840,14 +960,20 @@ def reader_operands(name, args, cwd, ps=False, piped=False):
             continue
         if ps and low in PS_PATHS:
             if k + 1 < len(args):
-                files.extend(operand(args[k + 1], cwd, ps))
+                files.extend(ps_operands(args[k + 1], cwd))
             k = k + 2
             continue
-        key = low.split("=", 1)[0]
+        key, said, _ = low.partition("=")
+        if ps and not said:
+            key, said, _ = low.partition(":")
+            if key in PS_PATHS:
+                files.extend(ps_operands(flag[len(key) + 1:], cwd))
+                k = k + 1
+                continue
         if key in scripted:
             given = True
         if low.startswith("--") or ps:
-            k = k + (2 if key in valued and "=" not in low else 1)
+            k = k + (2 if key in valued and not said else 1)
             continue
         took = 1
         for i in range(1, len(flag)):
@@ -863,7 +989,7 @@ def reader_operands(name, args, cwd, ps=False, piped=False):
     lost = None
     for w in rest:
         try:
-            files.extend(operand(w, cwd, ps))
+            files.extend(ps_operands(w, cwd) if ps else operand(w, cwd))
         except Unparsed as e:
             lost = lost or e
     if lost is not None:
@@ -882,6 +1008,7 @@ PS_READERS = {"cat": "get-content", "type": "get-content",
               "more": "get-content", "sls": "select-string",
               "select-string": "select-string", "findstr": "findstr"}
 PS_CD = ("cd", "chdir", "sl", "set-location", "pushd", "push-location")
+PS_BACK = ("popd", "pop-location")
 POWERSHELLS = ("pwsh", "powershell")
 PS_COMMAND = ("-command", "-c", "-com")
 # code run inline: the option that hands it, and a call in it that reads a
@@ -907,11 +1034,14 @@ def launched_reader(name, args):
         return None, False
     known = set(READ_SHAPES) | set(SHELLS) | set(INTERPRETERS) \
         | set(POWERSHELLS) | {"findstr", "cmd"}
+    at = None if name == "start-process" else launched_at(name, args)
     for k, word in enumerate(args):
-        base = os.path.basename(bare(word).replace("\\", "/")).lower()
+        if at is not None and k != at:
+            continue
+        base = os.path.basename(named_as(word).replace("\\", "/")).lower()
         if base.endswith(".exe"):
             base = base[:-4]
-        if base in known:
+        if base in known or at is not None and base in LAUNCHERS | WRAPPERS:
             rest = list(args[k + 1:])
             fed = name in FEEDERS
             if name == "find":
@@ -922,6 +1052,55 @@ def launched_reader(name, args):
                 rest = [w for w in rest if unquoted(w) != "{}"]
             return [word] + rest, fed
     return None, False
+
+
+# a launcher's options that take the next word as their value, and how many
+# operands it takes ahead of the program it runs (`timeout 5 cat a.py`)
+LAUNCHED = {
+    "nice": (("-n", "--adjustment"), 0),
+    "timeout": (("-s", "-k", "--signal", "--kill-after"), 1),
+    "stdbuf": (("-i", "-o", "-e", "--input", "--output", "--error"), 0),
+    "ionice": (("-c", "-n", "-p", "-P", "-u", "--class", "--classdata",
+                "--pid", "--pgid", "--uid"), 0),
+    "nohup": ((), 0),
+    "chrt": (("-T", "-P", "-D", "--sched-runtime", "--sched-period",
+              "--sched-deadline"), 1),
+    "taskset": ((), 1),
+    "xargs": (("-a", "-d", "-E", "-I", "-L", "-n", "-P", "-s", "--arg-file",
+               "--delimiter", "--max-lines", "--max-args", "--max-procs",
+               "--max-chars", "--process-slot-var"), 0),
+    "parallel": (("-a", "-d", "-I", "-j", "-L", "-n", "-N", "-S", "-C",
+                  "--arg-file", "--delimiter", "--jobs", "--max-lines",
+                  "--max-args", "--max-replace-args", "--sshlogin",
+                  "--colsep", "--joblog", "--tmpdir", "--results",
+                  "--timeout", "--delay", "--halt"), 0),
+}
+
+
+def launched_at(name, args):
+    """-> the index in `args` of the program a launcher runs: for `find`
+    the word after its `-exec`, for the others the first operand after the
+    launcher's own options and the operands it takes ahead (LAUNCHED); None
+    when there is none."""
+    if name == "find":
+        at = [k for k, w in enumerate(args) if unquoted(w) in
+              ("-exec", "-execdir", "-ok", "-okdir")]
+        return at[0] + 1 if at else None
+    valued, ahead = LAUNCHED[name]
+    k, ended = 0, False
+    while k < len(args):
+        flag = unquoted(args[k])
+        if not ended and flag == "--":
+            ended = True
+            k = k + 1
+        elif ended or not flag.startswith("-") or flag == "-":
+            if not ahead:
+                return k
+            ahead = ahead - 1
+            k = k + 1
+        else:
+            k = k + (2 if flag in valued else 1)
+    return None
 
 
 def inline_reads(code, cwd):
@@ -945,27 +1124,49 @@ def shell_reads(command, cwd, ps=False):
     names too: PS_READERS), one a launcher runs, the code a shell, a
     powershell or cmd runs, an interpreter's inline code, and a `<` into any
     command. a `cd` to a folder it can name moves the folder later commands
-    are read from. raises ValueError when the command cannot be read."""
-    piped = []
-    found, bodies = segments(command, piped)
+    are read from, a `popd` moves it back, and in bash a `cd` in a pipe or
+    in a subshell (`( ... )`, `$(...)`) moves it for that subshell only.
+    raises ValueError when the command cannot be read."""
+    piped, shells = [], []
+    found, bodies = segments(command, piped, shells, ps)
     out, unparsed = [], False
-    for words, fed in zip(found, piped):
-        more, lost, cwd = command_reads(words, cwd, ps, bodies, fed)
+    pushed, opened = [], []
+    for words, fed, (path, feeds) in zip(found, piped, shells):
+        if not ps:
+            keep = 0
+            while keep < min(len(opened), len(path)) \
+                    and opened[keep][0] == path[keep]:
+                keep = keep + 1
+            while len(opened) > keep:
+                _, cwd, pushed = opened.pop()
+            for frame in path[keep:]:
+                opened.append((frame, cwd, list(pushed)))
+        more, lost, moved = command_reads(words, cwd, ps, bodies, fed,
+                                          pushed)
         out.extend(more)
         unparsed = unparsed or lost
+        if ps or not (fed or feeds):
+            cwd = moved
     return out, unparsed
 
 
-def command_reads(words, cwd, ps, bodies, piped=False):
+def command_reads(words, cwd, ps, bodies, piped=False, pushed=None):
     """-> ([(words, paths)], whether a file could not be named, the folder
-    later commands run in) for one simple command `words`."""
+    later commands run in) for one simple command `words`. a `pushd` puts
+    the folder it leaves on `pushed`, and a `popd` takes it back off."""
     k = 0
     while k < len(words) - 1 and words[k] in KEYWORDS:
         k = k + 1
     words = words[k:]
     out, lost = [], False
     name, args = program([w for w in words])
+    if ps and name in PS_BACK or not ps and name == "popd":
+        if args or not pushed:
+            return out, lost, None
+        return out, lost, pushed.pop()
     if ps and name in PS_CD or not ps and name in ("cd", "pushd"):
+        if pushed is not None and name in ("pushd", "push-location"):
+            pushed.append(cwd)
         plain, j = [], 0
         while j < len(args):
             said = bare(args[j]) if ps else unquoted(args[j])
@@ -1000,8 +1201,9 @@ def command_reads(words, cwd, ps, bodies, piped=False):
             cwd
     if name in SHELLS:
         plain = [unquoted(a) for a in args]
-        code = [unquoted(args[j + 1]) for j, a in enumerate(plain)
-                if SHELL_C.match(a) and j + 1 < len(args)]
+        at = [j + 1 + (plain[j + 1:j + 2] == ["--"])
+              for j, a in enumerate(plain) if SHELL_C.match(a)]
+        code = [unquoted(args[j]) for j in at if j < len(args)]
         if not code and "<<" in words:
             code = list(bodies)
         for text in code:
