@@ -110,6 +110,31 @@ def test_the_reaper_wants_its_leg_and_runs_folder():
     assert reaper.main(["f-1"]) == 2
 
 
+class PipeShut(object):
+    """the reaper's view of its pipe once the leg is gone"""
+
+    def read(self, fd, n):
+        return b""
+
+
+@pytest.mark.parametrize("ended, kept", [(True, False), (False, True),
+                                         (None, True)])
+def test_the_reaper_drops_a_ledger_only_once_the_tree_reads_empty(
+        tmp_path, monkeypatch, ended, kept):
+    from agentweft.runner import reaper, state
+
+    leg = "f-2026-12-03-170000"
+    runs = tmp_path / "runs"
+    said = {"pid": 1000, "born": "b1000", "kind": tree.LEDGER, "run": leg}
+    monkeypatch.setattr(state, "RUNS", runs)
+    monkeypatch.setattr(reaper, "os", PipeShut())
+    monkeypatch.setattr(tree, "kill", lambda name, said=None: ended)
+    tree.folder().mkdir(parents=True)
+    tree.groups_path(leg, said).write_text("2000 b2000\n", encoding="utf-8")
+    assert reaper.main([leg, str(runs), json.dumps(said)]) == 0
+    assert tree.groups_path(leg, said).exists() is kept
+
+
 def test_an_orphan_started_by_any_call_is_in_the_tree_and_has_no_window(
         legs):
     leg = legs("plain-orphan")
