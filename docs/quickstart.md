@@ -262,6 +262,10 @@ in the operator's environment, or a `prices.yaml` where agentweft runs when that
 neither the run's place nor in its repo, wins over it. `python rollup.py` is the wider view, and takes
 `--flow x` and `--failed`.
 
+a flow with `journal: false` writes no line for either. `minimal` sets it, so
+after step 2 alone `spend` says `no runs yet` and `python rollup.py` says
+`no journal yet`; the runs of steps 3 and 4 are the ones counted.
+
 ## next
 
 - `docs/writing-a-flow.md` - adding a flow of the operator's own
