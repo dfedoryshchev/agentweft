@@ -337,7 +337,15 @@ def up(pid):
         done, _ = os.waitpid(pid, os.WNOHANG)
         return done == 0
     except ChildProcessError:
-        return True
+        pass
+    # an orphan that ended stays a zombie until init reads it, and the init
+    # of a container may read it late
+    try:
+        raw = Path("/proc/%d/stat" % pid).read_text(encoding="utf-8",
+                                                     errors="replace")
+    except OSError:
+        return not Path("/proc/self/stat").is_file()
+    return raw[raw.rindex(")") + 2:].split()[0] not in ("Z", "X")
 
 
 def put_down(pid):
