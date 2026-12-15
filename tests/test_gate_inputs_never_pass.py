@@ -99,3 +99,16 @@ def test_a_green_red_test_gate_does_not_hold_when_pytest_is_told_to_run_nothing(
                      "command": PYTEST + ["{test}"]}, where=str(tmp_path))
     r = g.run("patched" + NL + "TEST: tests/test_s.py::test_bad")
     assert not held(r), r.detail
+
+
+@pytest.mark.parametrize("named", ["--co", "--setup-plan",
+                                   "tests/test_s.py --co"])
+def test_a_green_red_test_gate_does_not_hold_on_a_test_line_that_reads_as_an_option(
+        tmp_path, named):
+    a_failing_suite(tmp_path)
+    (tmp_path / "--co").write_text("", encoding="utf-8")
+    (tmp_path / "--setup-plan").write_text("", encoding="utf-8")
+    g = gates.build({"gate": "red-test", "red": False,
+                     "command": PYTEST + ["{test}"]}, where=str(tmp_path))
+    r = g.run("patched" + NL + "TEST: " + named)
+    assert not held(r), r.detail

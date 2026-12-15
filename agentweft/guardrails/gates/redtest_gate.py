@@ -395,6 +395,11 @@ def read_test(text):
         bare = said.replace("`", "").strip().rstrip(".")
         if not bare:
             return "", "", ""
+        if any(w.startswith("-") and w != "-"
+               for w in re.split(r"[\s,]+", bare)):
+            return "", "", ("cannot read " + repr(said) + " as a test: a word"
+                            " of it starts with - and would reach the command"
+                            " as an option. " + FORMS)
         if not any(c.isspace() for c in bare):
             parts = bare.split(",")
             # a parameter id may hold a comma: split only when every part
