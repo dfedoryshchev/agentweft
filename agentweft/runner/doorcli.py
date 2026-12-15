@@ -8,6 +8,8 @@ import time
 
 from . import door, events, report, taskstate
 
+TAIL = 10
+
 
 def value(flag, argv=None):
     argv = sys.argv if argv is None else argv
@@ -135,7 +137,17 @@ def cmd_answer():
     except ValueError as e:
         print(str(e))
         return 1
+    return carried(got)
+
+
+def carried(got):
+    """-> the exit of the leg in `got`, once said: which leg carries the run
+    on and, when it ended short, the last lines it printed, which hold why."""
     print(got["leg"] + " carries " + got["run"] + " on")
+    if got["exit"]:
+        said = door.printed(got["leg"]).split("\n")[-TAIL:]
+        if any(said):
+            print("\n".join(said))
     return got["exit"]
 
 
@@ -164,8 +176,7 @@ def cmd_resume():
     except ValueError as e:
         print(str(e))
         return 1
-    print(got["leg"] + " carries " + got["run"] + " on")
-    return got["exit"]
+    return carried(got)
 
 
 def cmd_report():

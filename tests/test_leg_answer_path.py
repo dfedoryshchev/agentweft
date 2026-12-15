@@ -120,3 +120,30 @@ def test_a_relay_with_no_client_named_is_refused(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["agentweft", "answer", "f-1",
                                       "--option", "answer", "--relayed", ""])
     assert doorcli.cmd_answer() == 1
+
+
+@pytest.mark.parametrize("verb", ["answer", "resume"])
+def test_a_leg_that_ends_short_has_its_own_words_printed(tmp_path,
+                                                         monkeypatch, capsys,
+                                                         verb):
+    from agentweft.runner import doorcli
+
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    out = door.kept("f-2")
+    out.parent.mkdir(parents=True)
+    said = ("f has journal: false, so a run that finished is never written"
+            " down and --resume cannot tell it from one that stopped")
+    out.with_name("f-2.out").write_text(
+        json.dumps({"type": "result", "status": "failed", "exit": 1}) + "\n"
+        + said + "\n", encoding="utf-8")
+    ended = {"run": "f-1", "leg": "f-2", "exit": 1}
+    monkeypatch.setattr(door, "answer", lambda *a, **k: ended)
+    monkeypatch.setattr(door, "resume", lambda *a, **k: ended)
+    argv = ["agentweft", verb, "f-1"] + (["--option", "go"]
+                                         if verb == "answer" else [])
+    monkeypatch.setattr(sys, "argv", argv)
+    got = doorcli.cmd_answer() if verb == "answer" else doorcli.cmd_resume()
+    assert got == 1
+    printed = capsys.readouterr().out
+    assert said in printed
+    assert '"type": "result"' not in printed
