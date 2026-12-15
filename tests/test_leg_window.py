@@ -80,6 +80,8 @@ def test_elsewhere_a_detached_leg_is_a_session_of_its_own(monkeypatch,
 
     monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(subprocess, "Popen", FakePopen)
+    # no process has the stand-in's pid: reading its birth would ask ps
+    monkeypatch.setattr(door.tree, "born", lambda pid: None)
     door.spawn(["f"], "f-20261203-120000", {}, detached=True)
     assert seen.get("start_new_session") is True
     assert "creationflags" not in seen

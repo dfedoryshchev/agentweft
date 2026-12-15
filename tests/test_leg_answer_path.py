@@ -30,6 +30,8 @@ def seen(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "Popen", FakePopen)
     monkeypatch.setattr(subprocess, "run", fake_run)
+    # no process has the stand-in's pid: reading its birth would ask ps
+    monkeypatch.setattr(door.tree, "born", lambda pid: None)
     return got
 
 
