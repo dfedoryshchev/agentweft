@@ -33,6 +33,22 @@ def test_the_five_minutes_install_the_command_before_using_it():
     assert installs and uses and installs[0] < uses[0], lines
 
 
+def ignored():
+    text = (README.parent / ".gitignore").read_text(encoding="utf-8")
+    return {l.strip() for l in text.split("\n")
+            if l.strip() and not l.startswith("#")}
+
+
+def test_the_five_minutes_leave_git_status_clean():
+    """venv writes its own .gitignore only from Python 3.13 on, and
+    `python -m build` leaves dist/ beside build/."""
+    lines = commands(section(README.read_text(encoding="utf-8"),
+                             "five minutes"))
+    [venv] = [l.split()[-1] for l in lines if l.startswith("python -m venv ")]
+    assert {venv.rstrip("/") + "/", "build/", "dist/", "*.egg-info/"} \
+        <= ignored()
+
+
 def test_no_command_in_the_readme_is_one_a_reader_could_not_type():
     lines = commands(README.read_text(encoding="utf-8").split("\n"))
     assert [l for l in lines if l.startswith("python run.py")] == []

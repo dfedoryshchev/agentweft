@@ -8,3 +8,5 @@ evals/.last.json
 bench/scores.jsonl
 build/
 *.egg-info/
+.venv/
+dist/
