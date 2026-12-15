@@ -9,7 +9,8 @@ only handle, so the kernel ends the whole tree when the leg ends for any
 reason. elsewhere a leg a verb started leads a session of its own, and
 that session is its tree; a leg started from a terminal cannot leave the
 terminal's session, so each call it makes notes its process group in a
-ledger (`.legs/<leg>.groups`).
+ledger of its own (`.legs/<leg>.<pid>-<key>.groups`, named by the leg's pid
+and when it was born), which a later leg of the same id never takes over.
 
 the leg says what it owns in `.legs/<leg>.tree.json`: its pid, when that
 process was born (so a reused pid never reads as this leg), the kind, the
@@ -62,8 +63,20 @@ def end_path(leg):
     return folder() / (str(leg) + ".end")
 
 
-def groups_path(leg):
-    return folder() / (str(leg) + ".groups")
+def groups_path(leg, said=None):
+    """-> the ledger of the leg process `said` names: by default the one
+    this process is, else the one registered. None when no process is
+    named."""
+    if said is None and OWNED.get("leg") == str(leg):
+        said = OWNED.get("said")
+    said = said or registered(leg)
+    if said is None:
+        return None
+    import hashlib
+
+    key = hashlib.sha256(str(said.get("born")).encode("utf-8")).hexdigest()
+    return folder() / (str(leg) + "." + str(said["pid"]) + "-" + key[:12]
+                       + ".groups")
 
 
 def name(leg):
@@ -333,11 +346,10 @@ def own(leg, run=None):
             sys.stderr.write(
                 "no reaper could be started for this leg: if it is killed,"
                 " what it started is not ended for it\n")
-    for stale in (end_path(leg), groups_path(leg)):
-        try:
-            stale.unlink()
-        except OSError:
-            pass
+    try:
+        end_path(leg).unlink()
+    except OSError:
+        pass
     registration(leg).write_text(json.dumps(said), encoding="utf-8")
     return kind
 
@@ -346,7 +358,9 @@ def reaper(leg):
     """-> the pid of the process that ends the leg's tree once the leg is
     gone (`runner/reaper.py`), None when it could not be started. it reads
     a pipe whose writing end only this process holds: a pipe end is not
-    handed to children, so the leg's own end is the pipe's. it starts in
+    handed to children, so the leg's own end is the pipe's. it is told what
+    this process owns as it starts and never reads the registration, which a
+    later leg of the same id takes over once this one is gone. it starts in
     the folder this package sits in: `-m` puts the folder it starts in first
     on its path, and the leg's own folder may hold files that would shadow
     what it imports."""
@@ -358,7 +372,8 @@ def reaper(leg):
     try:
         p = subprocess.Popen(
             [sys.executable, "-m", "agentweft.runner.reaper", str(leg),
-             str(Path(state.RUNS).resolve())], stdin=r,
+             str(Path(state.RUNS).resolve()),
+             json.dumps(OWNED.get("said") or {})], stdin=r,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env,
             cwd=here, start_new_session=True)
     except OSError:
@@ -382,8 +397,11 @@ def noted(pgid):
     leg = OWNED.get("leg")
     if leg is None or OWNED.get("kind") != LEDGER:
         return
+    path = groups_path(leg)
+    if path is None:
+        return
     with LEDGER_LOCK:
-        with open(groups_path(leg), "a", encoding="utf-8") as f:
+        with open(path, "a", encoding="utf-8") as f:
             f.write(str(pgid) + " " + str(born(pgid) or "-") + "\n")
 
 
@@ -429,11 +447,14 @@ def proved(leg, said=None):
     return None
 
 
-def groups(leg):
+def groups(leg, said=None):
     """-> {pgid: when its leader was born, None when not known} for every
-    group the leg's ledger holds."""
+    group the ledger of the leg process `said` names holds (`groups_path`)."""
+    path = groups_path(leg, said)
+    if path is None:
+        return {}
     try:
-        raw = groups_path(leg).read_text(encoding="utf-8")
+        raw = path.read_text(encoding="utf-8")
     except OSError:
         return {}
     out = {}
@@ -459,7 +480,7 @@ def ours(lead, when):
 def held_groups(leg, said):
     if said["kind"] != LEDGER:
         return set()
-    return {g for g, when in groups(leg).items() if ours(g, when)}
+    return {g for g, when in groups(leg, said).items() if ours(g, when)}
 
 
 PROC = Path("/proc")
@@ -974,15 +995,18 @@ def forgot(pgid):
     leg = OWNED.get("leg")
     if leg is None or OWNED.get("kind") != LEDGER:
         return
+    path = groups_path(leg)
+    if path is None:
+        return
     with LEDGER_LOCK:
         try:
-            raw = groups_path(leg).read_text(encoding="utf-8")
+            raw = path.read_text(encoding="utf-8")
         except OSError:
             return
         kept = [line for line in raw.split("\n")
                 if line.split() and line.split()[0] != str(pgid)]
-        groups_path(leg).write_text("".join(line + "\n" for line in kept),
-                                    encoding="utf-8")
+        path.write_text("".join(line + "\n" for line in kept),
+                        encoding="utf-8")
 
 
 def close(leg=None):

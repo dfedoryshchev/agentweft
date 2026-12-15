@@ -372,8 +372,10 @@ def test_a_call_s_group_leaves_the_ledger_once_the_call_has_ended_it(
         tmp_path, listed, monkeypatch):
     procs, sent = listed
     leg = "f-2026-12-03-140000"
+    mine = {"pid": 1000, "born": "b1000", "kind": tree.LEDGER, "run": leg}
     monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
-                                        "job": None, "run": leg})
+                                        "job": None, "run": leg,
+                                        "said": mine})
     tree.folder().mkdir(parents=True, exist_ok=True)
     procs.update({2000: (2000, 2000, "b2000"), 3000: (3000, 3000, "b3000")})
     tree.noted(2000)
