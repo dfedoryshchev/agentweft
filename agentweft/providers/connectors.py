@@ -6,7 +6,7 @@ the adapter can do. the built-ins below need no declaring; every other one
 lives in the operator's own connectors file, found at AGENTWEFT_CONNECTORS,
 else `connectors.yml` in the operator's folder (`settings.operator_home`,
 the one place that finds it), and held to the
-schema in `schema.py`. a flow or project.yml names a connector and never
+schema in `connector_schema.py`. a flow or project.yml names a connector and never
 declares one: where a credential comes from and where it goes is the
 person's to say, and project.yml is the repo's file, which a clone ships and
 a step can write for the next run.
@@ -25,7 +25,7 @@ from pathlib import Path
 
 from agentweft.flow import spec
 
-from . import schema
+from . import connector_schema as schema
 from .base import adapters as ADAPTERS
 from .base import register
 

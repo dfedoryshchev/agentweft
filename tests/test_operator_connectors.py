@@ -2,6 +2,7 @@
 schema; a flow or project.yml only names one, and an old spelling is refused
 with the new one named."""
 import json
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -316,6 +317,18 @@ def test_the_schema_is_a_json_schema_document():
     assert set(doc["$defs"]["connector"]["properties"]["models"][
         "propertyNames"]["enum"]) == {"light", "standard", "strong",
                                       "frontier"}
+
+
+def test_the_schema_prints_with_no_warning():
+    from agentweft.providers import schema
+
+    repo = Path(__file__).resolve().parent.parent
+    run = subprocess.run([sys.executable, "-W", "default", "-m",
+                          "agentweft.providers.schema"],
+                         capture_output=True, text=True, cwd=str(repo),
+                         timeout=60)
+    assert (run.returncode, run.stderr) == (0, "")
+    assert json.loads(run.stdout) == json.loads(schema.text())
 
 
 def test_the_check_reads_every_keyword_the_schema_uses():
