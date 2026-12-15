@@ -4,8 +4,15 @@ early days. the shape is settled, the edges are not.
 
 ## running the tests
 
+from the top of a clone, in a virtual environment:
+
+    pip install -e .
     pip install -r requirements-dev.txt
     pytest
+
+`pip install -e .` brings agentweft's own dependencies (`requirements-dev.txt`
+holds only pytest and setuptools); without it the run stops at
+`tests/conftest.py` with `No module named 'httpx'`.
 
 they run on the fake provider, so nothing is called and nothing costs anything.
 the whole suite run serially takes long (`pytest --collect-only -q` counts
