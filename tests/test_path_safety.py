@@ -1,0 +1,92 @@
+"""names, links and cut-short files that steer where a run writes: a run
+writes into its own folder under runs/ and into the place, and nowhere a
+name, a link or a half-written file leads it."""
+import errno
+import io
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import factsguard, rulings, snapshot
+from agentweft.orchestrate import decisions
+from agentweft.runner import begin, engine, manifest, prompts, state, worktrees
+
+NL = chr(10)
+FACT = {"scope": "pkg/a.py", "kind": "why", "claim": "parse raises",
+        "why": "the caller counts on it",
+        "source": 'seq 1 worker.md; evidence: pkg/a.py:5 "raise ValueError"'}
+
+
+def a_flow(tmp_path, monkeypatch, name="ok", steps=(("a", []), ("b", []))):
+    d = tmp_path / "flows" / name
+    d.mkdir(parents=True)
+    body = "name: " + name + NL + "steps:" + NL
+    for role, extra in steps:
+        body = body + "  - role: " + role + NL + "    prompt: " + role \
+            + ".md" + NL
+        for line in extra:
+            body = body + "    " + line + NL
+        (d / (role + ".md")).write_text("you are the " + role + "." + NL,
+                                        encoding="utf-8")
+    (d / "flow.yaml").write_text(body, encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    monkeypatch.setattr(engine, "call", lambda prompt, timeout=None, cap=3,
+                        step="?", provider=None: ("done by " + step + NL,
+                                                  False))
+    return d
+
+
+def ran(monkeypatch, *argv):
+    monkeypatch.setattr(sys, "argv", ["run.py"] + list(argv))
+    return engine.main()
+
+
+def linked(link, to, folder=False):
+    """-> `link`, made a symbolic link to `to`; the test is skipped where
+    this system or user cannot make one."""
+    try:
+        os.symlink(str(to), str(link), target_is_directory=folder)
+    except (OSError, NotImplementedError) as e:
+        pytest.skip("needs a symbolic link: " + str(e))
+    return Path(link)
+
+
+def everything(folder):
+    return sorted(p.relative_to(folder).as_posix()
+                  for p in Path(folder).rglob("*"))
+
+
+def a_parked_run(tmp_path, monkeypatch):
+    """-> the id of a run of `ok` that paused for the operator after a."""
+    a_flow(tmp_path, monkeypatch,
+           steps=(("a", ["pause: user"]), ("b", [])))
+    assert ran(monkeypatch, "ok", "--force") != 0
+    [run] = [p.name for p in (tmp_path / "runs").iterdir()
+             if (p / manifest.FILE).is_file()]
+    return run
+
+
+@pytest.mark.parametrize("how", ["absolute", "up", "backslash", "non-ascii"])
+def test_a_flow_named_by_a_path_is_refused_and_writes_nothing_outside_runs(
+        tmp_path, monkeypatch, capsys, how):
+    name = chr(0xf6) + "k" if how == "non-ascii" else "ok"
+    d = a_flow(tmp_path, monkeypatch, name=name)
+    if how == "absolute":
+        args = [str(d), "--force"]
+    else:
+        (tmp_path / "other").mkdir()
+        sep = "\\" if how == "backslash" else "/"
+        args = [sep.join(["..", "flows", name]), "--force", "--flows",
+                "other"]
+    before = everything(tmp_path / "flows")
+    assert ran(monkeypatch, *args) != 0
+    assert "is not a flow name" in capsys.readouterr().out
+    assert everything(tmp_path / "flows") == before
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
+        p for p in ["flows", "runs", "other"] if (tmp_path / p).exists())

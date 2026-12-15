@@ -217,6 +217,17 @@ def caps_given(argv):
 
 
 RUN_ID = "AGENTWEFT_RUN_ID"
+# a run id adds a stamp to its flow's name and the files beside its folder add
+# a suffix to the id, so a name stays well under the 255 bytes a folder takes
+LONGEST = 200
+
+
+def no_name(name):
+    """whether `name` is not one folder's name: empty, `.` or `..`, a path,
+    or longer than LONGEST bytes."""
+    return not name or name in (".", "..") or "/" in name or "\\" in name \
+        or "\0" in name or os.path.isabs(name) \
+        or len(name.encode("utf-8", "surrogateescape")) > LONGEST
 
 
 # `.legs/<id>.json` files this process made to reserve an id: each goes once
@@ -302,6 +313,10 @@ def set_up(unrecorded):
 
     if reserved(flow):
         print(reserved(flow))
+        return 1
+    if no_name(flow):
+        print(flow + " is not a flow name: a flow is named by its folder in"
+              " the flows folder, not by a path")
         return 1
     finds(flow, sys.argv)
     try:
