@@ -140,6 +140,23 @@ def test_an_item_the_block_cannot_read_writes_nothing(tmp_path, monkeypatch,
             in said)
 
 
+def test_blank_lines_and_fences_in_the_block_are_passed_over_and_a_field_said_twice_keeps_the_first():
+    said = NL.join(["FACTS", "```", "retire: F-0002", "",
+                    "  why: parse no longer has that path",
+                    "  why: a second why", "```", "END FACTS"])
+    assert upkeep.parse(said) == (
+        [("retire", "F-0002", {"scope": [],
+                               "why": "parse no longer has that path"})], "")
+
+
+def test_a_field_before_any_item_does_not_parse():
+    items, why = upkeep.parse(NL.join(["FACTS", "  why: no item yet",
+                                       "END FACTS"]))
+    assert items is None
+    assert why == ('"why: no item yet" is neither an item nor one of its'
+                   " fields")
+
+
 def test_a_stale_fact_at_the_start_is_in_the_retros_inputs(
         tmp_path, monkeypatch, fake_cli):
     fake = clean(tmp_path, monkeypatch, fake_cli, "## change first\n- none\n")
@@ -612,3 +629,20 @@ def test_a_retro_another_model_answered_is_flagged_and_kept_by_default(
     assert [f.id for f in facts.read(tmp_path)] == ["F-0001"]
     note = (the_folder() / "handoff.md").read_text(encoding="utf-8").split(NL)
     assert note[note.index("## run") + 1] == HELD
+
+
+def test_the_def_of_a_pinning_test_is_found_by_its_id_or_is_none(tmp_path):
+    put(tmp_path, "tests/test_a.py", NL.join([
+        "import pytest", "", "", "async def test_wait():", "    pass", "",
+        "", "class TestParse:", "    def test_empty(self, n):", "        pass",
+        ""]))
+    (tmp_path / "tests" / "test_b.py").write_bytes(b"def test_x():\xff\n")
+    assert upkeep.def_line(tmp_path, "tests/test_a.py::test_wait") == (
+        "tests/test_a.py", 4, "async def test_wait():")
+    assert upkeep.def_line(
+        tmp_path, "tests/test_a.py::TestParse::test_empty[1-2]") == (
+        "tests/test_a.py", 9, "def test_empty(self, n):")
+    assert upkeep.def_line(tmp_path, "tests/test_a.py") is None
+    assert upkeep.def_line(tmp_path, "tests/test_a.py::test_gone") is None
+    assert upkeep.def_line(tmp_path, "tests/test_gone.py::test_x") is None
+    assert upkeep.def_line(tmp_path, "tests/test_b.py::test_x") is None

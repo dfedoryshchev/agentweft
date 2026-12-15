@@ -61,6 +61,23 @@ def test_no_block_is_none_and_a_block_with_no_end_does_not_parse():
         is None
 
 
+def test_blank_lines_and_fences_are_passed_over_and_a_field_said_twice_keeps_the_first():
+    entries, why = upkeep.edits_of(NL.join([
+        "EDITS", "~~~", "edit: README.md", "", "  why: " + WHY,
+        "  why: a second why", "  gap: " + GAP, "  evidence: " + CITE, "~~~",
+        "END EDITS"]))
+    assert why == ""
+    assert entries == [{"path": "README.md", "why": WHY, "gap": GAP,
+                        "evidence": CITE}]
+
+
+def test_a_field_that_is_not_an_edits_field_does_not_parse():
+    entries, why = upkeep.edits_of(NL.join([
+        "EDITS", "edit: README.md", "  because: " + WHY, "END EDITS"]))
+    assert entries is None
+    assert why.startswith('"because: ')
+
+
 def test_an_explained_doc_edit_stays_with_its_why_and_gap(tmp_path,
                                                          monkeypatch):
     place = renamed_place(tmp_path)
