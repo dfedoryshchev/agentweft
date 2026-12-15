@@ -90,3 +90,22 @@ def test_a_flow_named_by_a_path_is_refused_and_writes_nothing_outside_runs(
     assert everything(tmp_path / "flows") == before
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(
         p for p in ["flows", "runs", "other"] if (tmp_path / p).exists())
+
+
+@pytest.mark.parametrize("how", ["absolute", "dot", "dotdot", "backslash",
+                                 "long", "long-in-bytes"])
+def test_a_resume_of_a_run_id_that_is_no_folder_name_is_refused(
+        tmp_path, monkeypatch, capsys, how):
+    run = a_parked_run(tmp_path, monkeypatch)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    os.replace(str(tmp_path / "runs" / run), str(elsewhere / run))
+    named = {"absolute": str(elsewhere / run), "dot": ".", "dotdot": "..",
+             "backslash": "..\\elsewhere\\" + run,
+             "long": "ok-" + "x" * 4000,
+             "long-in-bytes": "ok-" + chr(0xe9) * 120}[how]
+    before = everything(elsewhere)
+    capsys.readouterr()
+    assert ran(monkeypatch, "ok", "--resume", named) != 0
+    assert "is not a run id" in capsys.readouterr().out
+    assert everything(elsewhere) == before

@@ -318,6 +318,10 @@ def set_up(unrecorded):
         print(flow + " is not a flow name: a flow is named by its folder in"
               " the flows folder, not by a path")
         return 1
+    if pick_up is not None and no_name(pick_up):
+        print(pick_up + " is not a run id: a run id names one folder in "
+              + str(state.RUNS))
+        return 1
     finds(flow, sys.argv)
     try:
         fm = config(flow)
