@@ -588,10 +588,17 @@ def rulings(changes, decided, spec_files=None, gates=(), edits=None):
         loose = [f[0] for f in changes.get("files") or ()
                  if len(f) > 3 and BEFORE_RUN in (f[3] or "")]
         out.extend(edit_line(r, counted, loose) for r in edits)
-        out.extend("- " + p + " +" + str(a) + " -" + str(d) + ": under a"
-                   " test folder, not read by the " + testedits.NAME
-                   + " check" for p, a, d in counted
-                   if not any(_joined(r, [(p, 0, 0)]) for r in edits))
+        for p, a, d in counted:
+            if any(_joined(r, [(p, 0, 0)]) for r in edits):
+                continue
+            if p in loose and testedits.reads(p):
+                out.append("- start test " + p + " (" + BEFORE_RUN + "):"
+                           " as the run found it (" + testedits.NAME
+                           + "), no ruling needed")
+                continue
+            out.append("- " + p + " +" + str(a) + " -" + str(d) + ": under"
+                       " a test folder, not read by the " + testedits.NAME
+                       + " check")
     for path, a, d in changes.get("spec_changed", []):
         line = "- spec " + path + " +" + str(a) + " -" + str(d)
         if d == 0 and spec_files == specfiles.ADDITIONS:

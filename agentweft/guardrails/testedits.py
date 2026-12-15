@@ -428,6 +428,13 @@ def _lines(name, was, now):
     return Edit(name, items, specfiles.added(was, now))
 
 
+def reads(rel):
+    """-> whether the check reads the test file `rel` for a change: python
+    test code, or a file it reads whole (`WHOLE_FILE`)."""
+    return rel.endswith(".py") or bool(
+        WHOLE_FILE.search(PurePosixPath(rel).name))
+
+
 def changes(start):
     """-> an Edit for each test file the run started with that is not as it
     was, in path order. files that are not test code (data under a test
@@ -440,7 +447,7 @@ def changes(start):
         if now.get(rel) == start.tests[rel]:
             continue
         python = rel.endswith(".py")
-        if not python and not WHOLE_FILE.search(PurePosixPath(rel).name):
+        if not reads(rel):
             continue
         name = start.from_place(rel)
         was = start.before(rel)

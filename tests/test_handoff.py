@@ -1799,7 +1799,9 @@ def shape_run(tmp_path, now, loose=None, sub="", name="test_calc.py",
     git(root, "add", ".")
     git(root, "commit", "-qm", "shape")
     if loose is not None:
-        path.write_text(loose, encoding="utf-8")
+        # bytes, as `now` is written: text mode ends lines in CRLF on
+        # windows, and a file left untouched would read as changed there
+        path.write_bytes(loose.encode("utf-8"))
     from agentweft.guardrails import snapshot
 
     shot, tree = snapshot.take(place), summary.tree(place)
@@ -1862,7 +1864,7 @@ def test_a_start_test_file_dirty_before_the_run_and_untouched_is_not_the_runs(
                                 "    assert two == 2\n    assert True\n")
     place, shot, tree = shape_run(tmp_path, loose, loose=loose)
     rows, held = gate_rows(place, shot)
-    assert held == [] and [r.verdict for r in rows] == ["gained"], rows
+    assert held == [] and rows == [], rows
     [line] = summary.rulings(tree.changes(), [], edits=rows)
     assert " +1 -0" not in line and "0 tests added" not in line, line
     assert line.endswith("no ruling needed"), line
