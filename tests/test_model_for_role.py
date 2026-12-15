@@ -1,4 +1,5 @@
 """which model each role runs on, chosen for one run without touching the flow."""
+import re
 import sys
 
 import pytest
@@ -357,6 +358,16 @@ def test_a_resume_asking_for_other_models_is_refused(
 def test_the_help_names_the_flag(capsys):
     cli.cmd_help()
     assert "--model-for" in capsys.readouterr().out
+
+
+def test_the_help_offers_model_for_no_old_tier_word(capsys):
+    cli.cmd_help()
+    out = capsys.readouterr().out
+    said = out[out.index("\n--model-for "):]
+    said = " ".join(said[:said.index("\n--", 1)].split())
+    words = set(re.findall(r"[a-z]+", said))
+    assert not words & set(spec.OLD_TIERS), said
+    assert said.endswith("a resumed run keeps the ones it started with")
 
 
 # one step on its own

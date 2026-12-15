@@ -416,9 +416,8 @@ init      asks, top-down by kind and from the adapters installed, how steps
 --tier-for  the tier one role asks for this run: light, standard, strong
           or frontier, read from its connector's map, over the step's and the
           flow's own. a resumed run keeps the ones it started with
---model-for  the model id one role runs on for this run, over its tier (on
-          a step on no connector, also high, mid or low). a resumed run keeps
-          the ones it started with
+--model-for  the model id one role runs on for this run, over its tier. a
+          resumed run keeps the ones it started with
 --effort-for  how hard one role's model thinks for this run: low, medium,
           high, xhigh or max, over the step's and the flow's own. a step sent
           back goes again one level higher, up to xhigh. a resumed run keeps
