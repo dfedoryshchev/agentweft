@@ -186,5 +186,7 @@ class Kept(object):
         data = {"found": self.found, "written": self.written}
         if self.state:
             data["state"] = self.state
-        (self.folder / FILE).write_text(
-            json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        from agentweft.runner.manifest import written_whole
+
+        written_whole(self.folder / FILE,
+                      (json.dumps(data, indent=2) + "\n").encode("utf-8"))

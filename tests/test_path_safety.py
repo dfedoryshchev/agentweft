@@ -230,3 +230,44 @@ def test_a_resume_of_a_run_whose_manifest_is_cut_short_is_refused(
     assert ran(monkeypatch, "ok", "--resume", run) != 0
     said = capsys.readouterr().out
     assert "can't be read" in said and "nothing left to run" not in said
+
+
+class Full(object):
+    """io.open for the length of one save: a file opened to write takes
+    the first few bytes it is given and then the disk is full."""
+
+    def __init__(self, monkeypatch):
+        self.real = io.open
+        monkeypatch.setattr(io, "open", self.open)
+
+    def open(self, file, mode="r", *a, **kw):
+        f = self.real(file, mode, *a, **kw)
+        if not any(c in mode for c in "wax+"):
+            return f
+        real_write = f.write
+
+        def write(data):
+            real_write(data[:8])
+            f.flush()
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+        f.write = write
+        return f
+
+
+def test_the_rulings_record_is_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    place = tmp_path / "place"
+    place.mkdir()
+    folder = tmp_path / "run"
+    kept = rulings.Kept(place)
+    kept.keep_in(folder)
+    kept.record("keep red", "the button", by="answer")
+    was = json.loads((folder / rulings.FILE).read_text(encoding="utf-8"))
+    kept.written.append({"by": "lead", "sha256": "0" * 64})
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            kept.save()
+    assert json.loads((folder / rulings.FILE).read_text(
+        encoding="utf-8")) == was
+    assert sorted(p.name for p in folder.iterdir()) == [rulings.FILE]
