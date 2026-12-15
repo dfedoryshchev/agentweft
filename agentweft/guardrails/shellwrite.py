@@ -691,6 +691,11 @@ GC_VALUED = ("-totalcount", "-head", "-tail", "-first", "-last", "-encoding",
 READ_SHAPES = {
     "cat": ((), (), False), "tac": ((), (), False),
     "less": ((), (), False), "more": ((), (), False),
+    "bat": (("-l", "-H", "-r", "-m", "--language", "--highlight-line",
+             "--line-range", "--map-syntax", "--file-name", "--style",
+             "--theme", "--tabs", "--wrap", "--terminal-width", "--color",
+             "--paging", "--pager", "--decorations", "--italic-text"), (),
+            False),
     "nl": (("-b", "-d", "-f", "-h", "-i", "-l", "-n", "-s", "-v", "-w"), (),
            False),
     "head": (("-n", "-c", "--lines", "--bytes"), (), False),
@@ -719,7 +724,10 @@ GLOB = re.compile(r"[*?[]")
 
 
 class Unparsed(Exception):
-    """a reader's operand the check cannot name a file for."""
+    """a reader's operand the check cannot name a file for; `named` holds
+    the files its other operands name."""
+
+    named = ()
 
 
 def operand(word, cwd, ps=False):
@@ -852,8 +860,15 @@ def reader_operands(name, args, cwd, ps=False, piped=False):
         k = k + took
     if leading and not given and rest:
         rest = rest[1:]
+    lost = None
     for w in rest:
-        files.extend(operand(w, cwd, ps))
+        try:
+            files.extend(operand(w, cwd, ps))
+        except Unparsed as e:
+            lost = lost or e
+    if lost is not None:
+        lost.named = files
+        raise lost
     if not files and not ended and (
             name == "rg" and not piped
             or name in ("grep", "egrep", "fgrep") and recursive(args)):
@@ -1026,7 +1041,9 @@ def command_reads(words, cwd, ps, bodies, piped=False):
         return out, lost, cwd
     try:
         paths = reader_operands(reader, args, cwd, ps, piped)
-    except Unparsed:
+    except Unparsed as e:
+        if e.named:
+            out.append((words, e.named))
         return out, True, cwd
     if paths:
         out.append((words, paths))

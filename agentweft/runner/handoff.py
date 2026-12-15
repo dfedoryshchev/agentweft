@@ -937,28 +937,30 @@ def _relative(path, root):
 
 
 EXPANDS = re.compile(r"[$`]|%\w+%")
+# the readers that print the file whole
+PRINTERS = ("cat", "tac", "nl", "less", "more", "bat")
 
 
-def _shell_reads(command):
-    """-> [(path, range)] a shell command reads with cat, head, tail or
-    `sed -n`; a sed without -n edits, so it is not a read."""
-    import shlex
+def _shell_reads(command, cwd="."):
+    """-> [(path, range)] a shell command prints with cat, nl, head, tail or
+    `sed -n`; a sed without -n edits, so it is not a read. which files each
+    reader reads is the shell-read check's answer (`shellwrite.shell_reads`),
+    read from `cwd`."""
+    from agentweft.guardrails import shellwrite
 
+    try:
+        found, _ = shellwrite.shell_reads(command or "", cwd)
+    except ValueError:
+        return []
     out = []
-    for part in SEGMENT.split(command or ""):
-        try:
-            words = shlex.split(REDIRECT.sub(" ", part))
-        except ValueError:
-            continue
-        if not words:
-            continue
-        tool = words[0].replace("\\", "/").rsplit("/", 1)[-1]
-        # `$f` in a loop is a name the shell fills in later, not a file
-        args = [a for a in words[1:] if not EXPANDS.search(a)]
-        if tool in READERS:
-            out.extend((a, "") for a in args if not a.startswith("-"))
+    for words, paths in found:
+        tool, args = shellwrite.program(words)
+        args = [shellwrite.unquoted(a) for a in args]
+        span = None
+        if tool in PRINTERS:
+            span = ""
         elif tool in ("head", "tail"):
-            n, files, skip = "10", [], False
+            n, skip = "10", False
             for i, a in enumerate(args):
                 if skip:
                     skip = False
@@ -968,17 +970,17 @@ def _shell_reads(command):
                     n = a.split("=", 1)[1]
                 elif a.startswith("-") and a[1:].isdigit():
                     n = a[1:]
-                elif not a.startswith("-"):
-                    files.append(a)
             n = n.lstrip("+-")
             span = ("1-" + n if tool == "head" else "last " + n)
-            out.extend((f, span) for f in files)
         elif tool == "sed" and "-n" in args:
             rest = [a for a in args if not a.startswith("-")]
             m = SED_RANGE.match(rest[0]) if rest else None
             if m:
                 span = m.group(1) + "-" + (m.group(2) or m.group(1))
-                out.extend((f, span) for f in rest[1:])
+        if span is None:
+            continue
+        # a `%name%` is cmd's to fill in later, though bash takes it whole
+        out.extend((p, span) for p in paths if not EXPANDS.search(p))
     return out
 
 
@@ -1013,7 +1015,8 @@ def reads(session, root=None, earlier=None):
             out.append((_relative(given["file_path"], root), span))
         elif piece.get("name") == "Bash":
             out.extend((_relative(p, root), span) for p, span in
-                       _shell_reads(given.get("command")))
+                       _shell_reads(given.get("command"),
+                                    str(root) if root else "."))
     return out
 
 
