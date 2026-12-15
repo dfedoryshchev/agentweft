@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, ".")
 from agentweft import runner
-from agentweft.runner import engine, resume
+from agentweft.runner import engine, resume, stops
 
 
 def test_remaining_starts_at_the_failed_step():
@@ -162,3 +162,88 @@ def test_a_flow_that_does_not_journal_is_not_resumed(tmp_path, monkeypatch,
 def test_a_step_that_left_nothing_behind_reads_as_empty(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert resume.step_output("demo-1", "gone.md") == ""
+
+
+def test_with_no_journal_there_is_no_stop_and_no_line_of_a_run(tmp_path,
+                                                               monkeypatch):
+    monkeypatch.setattr(resume, "JOURNAL", tmp_path / "journal.md")
+    assert resume.last_stop("demo flow") is None
+    assert resume.stop_of("demo-flow-2026-08-30-1") is None
+
+
+def test_with_no_runs_folder_a_flow_has_no_runs(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert resume.runs_for("demo") == []
+
+
+def test_a_run_folder_named_by_hand_sorts_by_its_name_alone():
+    assert resume.order_of("demo-by-hand") == ("demo-by-hand", 0)
+    assert resume.order_of("demo-2026-08-30-1-3") == ("demo-2026-08-30-1", 3)
+
+
+def a_journal_of(tmp_path, monkeypatch, *lines):
+    j = tmp_path / "journal.md"
+    j.write_text("".join(l + "\n" for l in lines), encoding="utf-8")
+    monkeypatch.setattr(resume, "JOURNAL", j)
+    monkeypatch.chdir(tmp_path)
+
+
+STEPS = ["planner.md", "worker.md", "reviewer.md"]
+RUN = "demo-flow-2026-08-30-1"
+
+
+def test_a_run_from_before_manifests_resumes_after_a_park(tmp_path,
+                                                          monkeypatch):
+    a_journal_of(tmp_path, monkeypatch, "2026-08-30 15:22  demo flow  "
+                 "parked at worker.md  12s  " + RUN + "  parked  1 call")
+    assert resume.start_at(RUN, STEPS) == "reviewer.md"
+    assert not resume.finished(RUN, None)
+
+
+def test_a_run_from_before_manifests_that_parked_on_its_last_step_is_done(
+        tmp_path, monkeypatch):
+    a_journal_of(tmp_path, monkeypatch, "2026-08-30 15:22  demo flow  "
+                 "parked at reviewer.md  12s  " + RUN + "  parked  1 call")
+    assert resume.start_at(RUN, STEPS) is None
+
+
+def test_a_run_from_before_manifests_resumes_at_a_step_that_failed(
+        tmp_path, monkeypatch):
+    a_journal_of(tmp_path, monkeypatch, "2026-08-30 15:22  demo flow  "
+                 "failed at worker.md  12s  " + RUN)
+    assert resume.start_at(RUN, STEPS) == "worker.md"
+
+
+def test_a_run_from_before_manifests_runs_again_the_step_an_outage_parked(
+        tmp_path, monkeypatch):
+    a_journal_of(tmp_path, monkeypatch, "2026-08-30 15:22  demo flow  "
+                 "parked at worker.md  12s  " + RUN + "  " + stops.OUTAGE +
+                 "  1 call")
+    assert resume.start_at(RUN, STEPS) == "worker.md"
+
+
+def test_the_last_line_of_a_run_is_its_stop_and_other_runs_are_not_read(
+        tmp_path, monkeypatch):
+    a_journal_of(tmp_path, monkeypatch,
+                 "2026-08-30 15:22  demo flow  failed at worker.md  12s  " +
+                 RUN,
+                 "2026-08-30 15:30  demo flow  ok  40s  " + RUN + "  x.md",
+                 "2026-08-30 15:40  demo flow  failed at planner.md  3s  "
+                 "demo-flow-2026-08-30-2")
+    assert resume.stop_of(RUN).kind == "ok"
+    assert resume.finished(RUN, None)
+    assert resume.stop_of("demo-flow-2026-08-30-3") is None
+
+
+def test_a_run_from_before_manifests_with_no_line_starts_at_its_first_missing_output(
+        tmp_path, monkeypatch):
+    a_journal_of(tmp_path, monkeypatch)
+    folder = tmp_path / "runs" / RUN
+    folder.mkdir(parents=True)
+    assert not resume.finished(RUN, None)
+    assert resume.start_at(RUN, STEPS) == "planner.md"
+    (folder / "planner.md").write_text("plan\n", encoding="utf-8")
+    assert resume.start_at(RUN, STEPS) == "worker.md"
+    for step in STEPS:
+        (folder / step).write_text("out\n", encoding="utf-8")
+    assert resume.start_at(RUN, STEPS) is None
