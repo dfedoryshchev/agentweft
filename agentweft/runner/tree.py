@@ -1046,5 +1046,11 @@ def close(leg=None):
         end_path(leg).write_text(json.dumps(proof), encoding="utf-8")
     except OSError:
         pass
+    if kind == LEDGER and left == []:
+        with LEDGER_LOCK:
+            try:
+                groups_path(leg).unlink()
+            except OSError:
+                pass
     OWNED.clear()
     return proof

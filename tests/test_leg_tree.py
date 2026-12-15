@@ -353,6 +353,38 @@ def test_a_leg_s_end_reads_the_tree_it_owns_not_the_file(tmp_path, listed,
     assert proof["proof"] == tree.LEDGER
 
 
+def test_a_ledger_leg_that_shows_its_tree_empty_leaves_no_ledger_behind(
+        tmp_path, listed, monkeypatch):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    mine = {"pid": 1000, "born": "b1000", "kind": tree.LEDGER, "run": leg}
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "job": None, "run": leg,
+                                        "said": mine})
+    register(leg, **mine)
+    note(leg, "2000 b2000")
+    procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "b2000")})
+    proof = tree.close(leg)
+    assert proof["proof"] == tree.LEDGER
+    assert not tree.groups_path(leg).exists()
+
+
+def test_a_ledger_leg_that_cannot_show_its_tree_empty_keeps_its_ledger(
+        tmp_path, listed, monkeypatch):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    mine = {"pid": 1000, "born": "b1000", "kind": tree.LEDGER, "run": leg}
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "job": None, "run": leg,
+                                        "said": mine})
+    monkeypatch.setattr(tree, "table", lambda: None)
+    register(leg, **mine)
+    note(leg, "2000 b2000")
+    proof = tree.close(leg)
+    assert proof["proof"] is None
+    assert tree.groups_path(leg).read_text(encoding="utf-8") == "2000 b2000\n"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="the reaper owns a dead "
                     "leg's tree only where there is no job")
 def test_a_leg_whose_reaper_did_not_start_says_so(tmp_path, monkeypatch,
