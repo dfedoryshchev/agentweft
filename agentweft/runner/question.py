@@ -372,17 +372,18 @@ def recommended_in(items, recommend):
 LISTS = re.compile(r"\b(?:the\s+)?(?:options|choices)\s*(?:are\b\s*:?|:)\s*"
                    r"|\bone of\b(?:\s*:\s*|\s+(?!(?:the|these|those|this"
                    r"|that|its|their|our|his|her|my|your)\b))"
-                   r"|\beither\s+", re.I)
+                   r"|\beither\s+(?!way\b)", re.I)
 # an item a clause runs on into, not an answer
 PROSE = re.compile(r"^(?:which|that|but|because|so|although|though|unless)\b"
                    r"|\b(?:must|should|would|could|will|can|may|might|shall)"
                    r"\b", re.I)
 ENDS = re.compile(r"[?!;]|\.(?=\s|$)")
-SPLIT = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+")
+SPLIT = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+", re.I)
+OR = re.compile(r"\s+or\s+", re.I)
 QUOTED = r"(?:`[^`]+`|\"[^\"]+\")"
 # quoted values or code spans in a list closed by "or", with no phrase before
 BARE = re.compile(QUOTED + r"(?:\s*,\s*" + QUOTED + r")*\s*,?\s+or\s+"
-                  + QUOTED)
+                  + QUOTED, re.I)
 EXAMPLE = re.compile(r"^(\w+)\b.*?\bsuch as\s+(\S+)$", re.I)
 # a list's own mark, (a) to (h), where an item starts
 LETTER = re.compile(r"(?:^|(?<=[\s:]))\(([a-h])\)\s+")
@@ -420,16 +421,12 @@ def offered_said(text):
     if got:
         return got
     for m in LISTS.finditer(text):
-        rest = text[m.end():]
-        end = ENDS.search(rest)
         either = m.group().strip().lower().startswith("either")
-        got = listed(rest[:end.start()] if end else rest, either)
+        got = listed(sentence(text[m.end():]), either)
         if got:
             return got
     for m in COLON.finditer(text):
-        rest = text[m.end():]
-        end = ENDS.search(rest)
-        got = listed(rest[:end.start()] if end else rest, False)
+        got = listed(sentence(text[m.end():]), False)
         if got:
             return got
     for m in BARE.finditer(text):
@@ -440,31 +437,26 @@ def offered_said(text):
 
 
 def lettered(text):
-    """-> [(label, the run's words)] of a list marked (a), (b), ... that a
-    colon or a list phrase opens: each item to the next mark, the last to
-    the end of its sentence; the label the mark and the item's first
-    MOST_WORDS words. [] for marks no colon or phrase opens."""
-    marks = list(LETTER.finditer(text))
-    run = []
-    for m in marks:
-        if m.group(1) == chr(ord("a") + len(run)):
-            run.append(m)
+    """-> [(label, the run's words)] of the first list marked (a), (b), ...
+    that a colon or a list phrase opens: each item to the next mark, the
+    last to the end of its sentence; the label the mark and the item's
+    first MOST_WORDS words. [] for marks no colon or phrase opens."""
+    runs = []
+    for m in LETTER.finditer(text):
+        if runs and m.group(1) == chr(ord("a") + len(runs[-1])):
+            runs[-1].append(m)
         elif m.group(1) == "a":
-            run = [m]
-    if len(run) < 2:
-        return []
-    before = text[:run[0].start()].rstrip()
-    if not before.endswith(":") and not any(
-            m.end() >= len(before) for m in LISTS.finditer(before + " ")):
+            runs.append([m])
+    run = next((r for r in runs
+                if len(r) >= 2 and opens(text[:r[0].start()])), None)
+    if run is None:
         return []
     out = []
     for i, m in enumerate(run):
         if i + 1 < len(run):
             words = text[m.end():run[i + 1].start()]
         else:
-            rest = text[m.end():]
-            end = ENDS.search(rest)
-            words = rest[:end.start()] if end else rest
+            words = sentence(text[m.end():])
         words = re.sub(r"(?:\s*(?:\.\.\.|[,;.])\s*)+$|\s+(?:or|and)$", "",
                        words.strip()).strip()
         words = re.sub(r"(?:\.\.\.|[,;.])+$", "", words).strip()
@@ -475,18 +467,50 @@ def lettered(text):
     return out
 
 
+def opens(before):
+    """whether the words `before` a lettered list end in a colon or a list
+    phrase (`LISTS`)."""
+    before = before.rstrip()
+    return before.endswith(":") or any(
+        m.end() >= len(before) for m in LISTS.finditer(before + " "))
+
+
 def said_by(first, words):
     """-> the verb an "<first> ... such as X" answer is labelled with, and a
     space; "" for an article whose noun names no verb."""
     if first.lower() in ARTICLES:
         low = words.lower()
-        verb = next((v for noun, v in NOUN_VERB if noun in low), "")
+        verb = next((v for noun, v in NOUN_VERB
+                     if re.search(r"\b" + noun + r"s?\b", low)), "")
         return verb + " " if verb else ""
     return BASE.get(first.lower(), first) + " "
 
 
+def unquoted(text):
+    """-> `text` with each quoted value or code span blanked, its length
+    kept, so a pattern matched on it never matches inside one."""
+    return re.sub(QUOTED, lambda m: "_" * len(m.group()), text)
+
+
+def sentence(text):
+    """-> `text` to the end of its sentence (`ENDS`), never ended inside a
+    quoted value or code span."""
+    end = ENDS.search(unquoted(text))
+    return text[:end.start()] if end else text
+
+
+def cut(pattern, text):
+    """-> the parts of `text` between the matches of `pattern`, as
+    `re.split` gives them, with no cut inside a quoted value or code span."""
+    out, at = [], 0
+    for m in pattern.finditer(unquoted(text)):
+        out.append(text[at:m.start()])
+        at = m.end()
+    return out + [text[at:]]
+
+
 def listed(part, either):
-    said = re.split(r"\s+or\s+", part) if either else SPLIT.split(part)
+    said = cut(OR if either else SPLIT, part)
     out = []
     for words in said:
         words = words.strip().rstrip(".:;").strip()
