@@ -951,7 +951,7 @@ def _passes_in(folder, roles, fm):
     if (folder / "workdir").is_file():
         root = (folder / "workdir").read_text(encoding="utf-8").strip() or None
     seqs = []
-    for raw in path.read_text(encoding="utf-8").split("\n"):
+    for raw in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             line = json.loads(raw)
         except ValueError:
@@ -1005,7 +1005,7 @@ def cases(path, every=False):
     added for a reviewer's routed line, as held to the code. `every` keeps
     one entry per line `_passes_in` reads, None for a line with no case."""
     out = []
-    for raw in path.read_text(encoding="utf-8").split("\n"):
+    for raw in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             line = json.loads(raw)
         except ValueError:

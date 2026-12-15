@@ -298,7 +298,7 @@ def last_seq(folder):
     if not path.exists():
         return 0
     seen = [0]
-    for text in path.read_text(encoding="utf-8").split("\n"):
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             seen.append(int(json.loads(text)["seq"]))
         except (ValueError, KeyError, TypeError):

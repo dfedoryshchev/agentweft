@@ -649,6 +649,24 @@ def test_numbering_carries_on_past_a_line_cut_short(tmp_path):
     assert t.open("b.md", [], None, None).seq == 5
 
 
+def test_a_record_line_cut_mid_letter_is_read_past(tmp_path):
+    import types
+
+    from agentweft.runner import retro, summary
+
+    (tmp_path / trace.FILE).write_bytes(
+        ('{"seq": 4, "step": "a.md"}\n{"seq": 5, "why": "caf\u00e9')
+        .encode("utf-8")[:-1])
+    assert trace.Trail(tmp_path).open("b.md", [], None, None).seq == 5
+    assert summary.cases(tmp_path / trace.FILE) == []
+    flow = types.SimpleNamespace(steps=[])
+    assert [p["step"] for p in summary.passes_of(tmp_path, {}, flow)] \
+        == ["a.md"]
+    retro.view(tmp_path)
+    assert "caf" not in (tmp_path / retro.VIEW / trace.FILE).read_text(
+        encoding="utf-8")
+
+
 def test_a_line_that_made_no_call_says_so_and_carries_no_hook_line(
         tmp_path):
     """the runner's own line runs no model: its spend is no calls and no

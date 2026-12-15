@@ -132,7 +132,8 @@ def recorded(trail, earlier=None, since=True):
             path = leg / trace.FILE
             if not path.is_file():
                 continue
-            for raw in path.read_text(encoding="utf-8").split("\n"):
+            for raw in path.read_bytes().decode(
+                    "utf-8", "replace").split("\n"):
                 try:
                     out.append((json.loads(raw), leg))
                 except ValueError:
@@ -586,7 +587,8 @@ def view(folder, into=None):
     out.mkdir(parents=True, exist_ok=True)
     kept = []
     path = Path(folder) / trace.FILE
-    raw = path.read_text(encoding="utf-8") if path.is_file() else ""
+    raw = path.read_bytes().decode("utf-8", "replace") if path.is_file() \
+        else ""
     for text in raw.split("\n"):
         try:
             line = json.loads(text)
