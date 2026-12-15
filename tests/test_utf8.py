@@ -129,6 +129,19 @@ def test_an_answer_the_console_cannot_show_does_not_fail_a_finished_run(
     assert "  wide  ok  " in end
 
 
+def test_an_index_a_full_disk_cut_mid_letter_takes_the_next_runs_line(
+        tmp_path, monkeypatch, fake_cli):
+    a_flow(tmp_path, monkeypatch)
+    fake_cli(answer("VERDICT: ok\n\nmoved it\n"))
+    index = tmp_path / "runs" / "index.md"
+    index.parent.mkdir()
+    index.write_bytes(("old-1.md  digest-" + SAID).encode("utf-8")[:-1])
+    assert engine.main() == 0
+    lines = index.read_text(encoding="utf-8", errors="replace").split("\n")
+    assert any(l.endswith("  wide  2 steps") for l in lines)
+    assert lines[0].startswith("old-1.md  digest-")
+
+
 def test_a_run_that_breaks_after_its_last_step_writes_one_end_line(
         tmp_path, monkeypatch, fake_cli):
     a_flow(tmp_path, monkeypatch)
