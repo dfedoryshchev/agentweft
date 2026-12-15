@@ -175,7 +175,7 @@ def test_the_key_is_never_on_the_command_line(tmp_path, monkeypatch,
 def messages(tmp_path, monkeypatch, path):
     operator(tmp_path, monkeypatch, {"msg": {
         "adapter": "anthropic-messages",
-        "endpoint": {"kind": "gateway", "base_url": "http://x"},
+        "endpoint": {"kind": "gateway", "base_url": "https://x"},
         "auth": {"kind": "key", "file": str(path)},
         "models": {"standard": {"model": "m"}}}})
     return providers.build("msg", tier="standard")
@@ -194,7 +194,7 @@ def test_the_messages_adapter_reads_its_key_from_the_file(tmp_path,
     monkeypatch.setenv("API_KEY", "decoy-from-the-environment")
     p = messages(tmp_path, monkeypatch, key_file(tmp_path))
     assert p.ask("go", timeout=5).text == "ok"
-    assert sent[0][0] == "http://x/v1/messages"
+    assert sent[0][0] == "https://x/v1/messages"
     assert sent[0][1]["x-api-key"] == KEY
 
 
@@ -716,3 +716,42 @@ def test_the_cost_lines_carry_connector_and_auth(tmp_path, monkeypatch,
     at = said.index("per connector")
     assert said[at + 1].startswith("  claude-api (key)  1 run, 1 step")
     assert said[at + 2].startswith("  claude-sub (login)  1 run, 1 step")
+
+
+def gateway_on(url, auth):
+    return {"adapter": "openai-chat",
+            "endpoint": {"kind": "gateway", "base_url": url}, "auth": auth}
+
+
+KEYED = {"kind": "key", "scheme": "bearer", "file": "~/keys/gw.txt"}
+
+
+@pytest.mark.parametrize("url", ["http://gw.example/v1",
+                                 "http://gw.example:8080/v1",
+                                 "http://10.0.0.5:8080/v1"])
+def test_a_key_over_plain_http_off_loopback_is_refused_at_load(url):
+    from agentweft.providers import connectors
+
+    bad = connectors.check_connector("gw", gateway_on(url, KEYED))
+    said = [b for b in bad if "plain http" in b]
+    assert said, bad
+    assert "https" in said[0] and "loopback" in said[0]
+
+
+@pytest.mark.parametrize("url", ["https://gw.example/v1",
+                                 "http://127.0.0.1:8080/v1",
+                                 "http://127.8.8.8:8080/v1",
+                                 "http://localhost:8080/v1",
+                                 "http://LOCALHOST:8080/v1",
+                                 "http://[::1]:8080/v1"])
+def test_a_key_over_https_or_to_loopback_is_taken(url):
+    from agentweft.providers import connectors
+
+    assert connectors.check_connector("gw", gateway_on(url, KEYED)) == []
+
+
+def test_a_connector_with_no_credential_may_use_plain_http_anywhere():
+    from agentweft.providers import connectors
+
+    assert connectors.check_connector("gw", gateway_on(
+        "http://gw.example/v1", {"kind": "none"})) == []

@@ -568,6 +568,21 @@ def rules(block):
         bad.append("endpoint: base_url names no host it can be read for: "
                    + repr(url) + ": write it as scheme://host[:port]/path,"
                    " with no backslash, space or control character")
+    elif endpoint in ("gateway", "local") and kind == KEY and \
+            url.lower().startswith("http:"):
+        import ipaddress
+        from urllib.parse import urlsplit
+
+        named = urlsplit(url).hostname.lower()
+        try:
+            near = ipaddress.ip_address(named).is_loopback
+        except ValueError:
+            near = named == "localhost"
+        if not near:
+            bad.append("endpoint: a key goes over plain http only to a"
+                       " loopback host (localhost, 127.0.0.0/8, ::1), never"
+                       " to " + endpoint_host(adapter, point) + ": write"
+                       " base_url with https, or with a loopback address")
     if endpoint in FIRST_PARTY_KINDS + ("bedrock",) and url:
         bad.append("endpoint: kind " + endpoint + " takes no base_url")
     if endpoint == "bedrock" and not point.get("region"):
