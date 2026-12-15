@@ -3,25 +3,28 @@ destination: every adapter asks `allowed` once a call, before it hands the
 credential to its process or writes it into a request.
 
 a login goes to the adapter's own first-party hosts and nowhere else, with no
-field or kind that widens that; a key goes to the host of the connector that
-declares it; a cloud chain goes to its cloud's endpoint for the declared
-region; `none` carries nothing, so it may go anywhere.
+field or kind that widens that; a key goes to the host and port of the
+connector that declares it; a cloud chain goes to its cloud's endpoint for
+the declared region; `none` carries nothing, so it may go anywhere.
 """
 from collections import namedtuple
 from urllib.parse import urlsplit
 
 from .base import adapters
 
-# `host` is the host the connector declares, `cloud` "<cloud>:<region>" for a
-# cloud chain, else None
+# `host` is the host the connector declares, with its port as `host_of`
+# reads it, `cloud` "<cloud>:<region>" for a cloud chain, else None
 Credential = namedtuple("Credential", "kind adapter host cloud")
 
 CLOUD_HOSTS = {"aws": "bedrock-runtime.{region}.amazonaws.com"}
+DEFAULT_PORTS = {"http": 80, "https": 443}
 
 
 def host_of(url):
-    """-> the lower-case host of `url`, "" when it names none or holds a
-    backslash, a space or a control character."""
+    """-> where `url` goes: its lower-case host, with ":<port>" after it when
+    the url names a port that is not its scheme's own ("[<ipv6>]:<port>" for
+    an IPv6 host); "" when it names no host, names a port that is no port, or
+    holds a backslash, a space or a control character."""
     # urlsplit takes the host after a backslash's `@`, where the cli's url
     # parser starts the path at the backslash; no host needs a space or a
     # control character, so those go with it
@@ -29,9 +32,16 @@ def host_of(url):
             c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
         return ""
     try:
-        return (urlsplit(url).hostname or "").lower()
+        parts = urlsplit(url)
+        host, port = (parts.hostname or "").lower(), parts.port
     except ValueError:
         return ""
+    # the scheme's own port is dropped, so https://h and https://h:443 are
+    # one place and a first-party host compares as its bare name
+    if not host or port is None or \
+            port == DEFAULT_PORTS.get(parts.scheme.lower()):
+        return host
+    return ("[" + host + "]" if ":" in host else host) + ":" + str(port)
 
 
 def first_party(adapter):

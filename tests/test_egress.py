@@ -347,7 +347,7 @@ def test_no_route_holds_a_login_and_a_third_party_host(tmp_path,
                      or "CLAUDE_CODE_OAUTH_TOKEN" in env)
             if login:
                 assert hosts == {"api.anthropic.com"}, (name, grant, hosts)
-            assert not hosts & {"127.0.0.1", "mine.example"}, (name, hosts)
+            assert not hosts & {"127.0.0.1:9", "mine.example"}, (name, hosts)
             checked += 1
     assert checked == 15
 
@@ -385,3 +385,48 @@ def test_every_function_that_writes_a_credential_asks_egress_once():
                 assert calls_egress(node) == 1, (name, node.name)
                 seen += 1
     assert seen == 2
+
+
+def test_a_key_goes_to_the_port_its_connector_declares_and_no_other():
+    declared = egress.host_of("http://127.0.0.1:8443/v1")
+    key = egress.Credential("key", "openai-chat", declared, None)
+    assert egress.allowed(key, egress.host_of("http://127.0.0.1:8443/v1/x"))
+    assert not egress.allowed(key, egress.host_of("http://127.0.0.1:9999/v1"))
+    assert not egress.allowed(key, egress.host_of("http://127.0.0.1/v1"))
+
+
+@pytest.mark.parametrize("bare, ported", [
+    ("https://gw.example/v1", "https://gw.example:443/v1"),
+    ("http://gw.example/v1", "http://gw.example:80/v1"),
+    ("https://GW.example/v1", "https://gw.example:443/v1"),
+])
+def test_a_missing_port_is_the_scheme_s_own(bare, ported):
+    assert egress.host_of(bare) == egress.host_of(ported)
+    key = egress.Credential("key", "openai-chat", egress.host_of(bare), None)
+    assert egress.allowed(key, egress.host_of(ported))
+
+
+def test_an_ipv6_loopback_with_a_port_is_read_with_its_port():
+    declared = egress.host_of("http://[::1]:8080/v1")
+    assert declared
+    key = egress.Credential("key", "openai-chat", declared, None)
+    assert egress.allowed(key, egress.host_of("http://[::1]:8080/x"))
+    assert not egress.allowed(key, egress.host_of("http://[::1]:8081/v1"))
+
+
+@pytest.mark.parametrize("url", ["https://api.anthropic.com",
+                                 "https://api.anthropic.com/v1",
+                                 "https://api.anthropic.com:443/v1"])
+def test_a_login_still_goes_to_its_first_party_host(url):
+    assert egress.allowed(LOGIN, egress.host_of(url))
+
+
+def test_a_login_goes_to_no_other_port_of_its_first_party_host():
+    assert not egress.allowed(
+        LOGIN, egress.host_of("https://api.anthropic.com:8443/v1"))
+
+
+@pytest.mark.parametrize("url", ["http://gw.example:99999/v1",
+                                 "http://gw.example:port/v1"])
+def test_a_port_that_is_no_port_names_no_host(url):
+    assert egress.host_of(url) == ""
