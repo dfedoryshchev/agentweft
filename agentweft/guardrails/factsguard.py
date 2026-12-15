@@ -743,9 +743,21 @@ class Store(object):
         known = self.known()
         return [f for f in facts.read(self.root) if digest(f) in known]
 
+    def astray(self):
+        """-> why nothing can be written into the store, "" when it can:
+        facts/ is a link, or leads out of the place, and a write would land
+        wherever it points."""
+        base = facts.folder(self.root)
+        if not os.path.islink(str(base)) \
+                and not facts.outside(self.root, facts.FOLDER):
+            return ""
+        return (str(base) + " is a link or leads out of the place, and facts"
+                " are written only into a folder of the place itself, so"
+                " none was written: put a plain facts/ folder there")
+
     def heal(self, today=None):
         """`facts.heal` as the runner's own write, before any step."""
-        if self.off:
+        if self.off or self.astray():
             return []
         with self.lock, self.shared():
             before = self.now()
@@ -764,11 +776,12 @@ class Store(object):
 
     def index(self):
         """render facts/INDEX.md from the entries as they are now."""
+        from agentweft.runner.manifest import written_whole
+
         path = facts.folder(self.root) / facts.INDEX
         path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(facts.index_lines(facts.read(self.root)))
-                    + "\n")
+        written_whole(path, ("\n".join(facts.index_lines(facts.read(
+            self.root))) + "\n").encode("utf-8"))
 
     def check(self, step, how=""):
         """-> "" when facts/ is as the runner left it, else why `step` fails,
@@ -819,6 +832,13 @@ class Store(object):
         self.at = time.time()
 
     def put_back(self):
+        from agentweft.runner.manifest import written_whole
+
+        base = facts.folder(self.root)
+        if os.path.islink(str(base)):
+            # a step left facts/ a link: the store goes back in a folder of
+            # the place's own, and what the link points at is left alone
+            os.unlink(str(base))
         for rel in self.now():
             if rel not in self.data:
                 try:
@@ -828,8 +848,7 @@ class Store(object):
         for rel, data in self.data.items():
             path = self.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
-        base = facts.folder(self.root)
+            written_whole(path, data)
         if base.is_dir():
             for d in sorted((p for p in base.rglob("*") if p.is_dir()),
                             key=lambda p: -len(p.parts)):
@@ -1151,7 +1170,7 @@ class Store(object):
         the runner writes from its own record, `capped` False, is held to
         every check but the per-run cap and does not count toward it."""
         with self.lock, self.shared(force=True):
-            why = self.refusal(p, record)
+            why = self.astray() or self.refusal(p, record)
             if not why:
                 fact, why = self.written_from(p, today, origin, capped)
                 if fact is not None:
@@ -1254,7 +1273,9 @@ class Store(object):
 
     def change(self, id, how):
         """apply `how` to fact `id` in its own file, as the runner's write;
-        -> the fact, None when there is none."""
+        -> the fact, None when there is none or the store is astray."""
+        if self.astray():
+            return None
         for path in facts.files(self.root):
             head, found = facts.parse(path.read_text(encoding="utf-8"), path)
             for f in found:
@@ -1348,6 +1369,8 @@ class Store(object):
 
     def count(self, fact, counter, n=1):
         """add `n` to one of the fact's `seen` counters, in its file."""
+        if self.astray():
+            return
         said = dict((k, int(v)) for k, v in SEEN.findall(fact.get("seen")))
         if "proposed" not in said:
             said["proposed"] = 1

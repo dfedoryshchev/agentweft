@@ -180,3 +180,40 @@ def test_putting_decisions_md_back_replaces_a_link_a_step_left(tmp_path):
     assert victim.read_text(encoding="utf-8") == "theirs" + NL
     assert not (place / decisions.FILE).is_symlink()
     assert (place / decisions.FILE).read_bytes() == mine
+
+
+def a_place(tmp_path):
+    place = tmp_path / "place"
+    (place / "pkg").mkdir(parents=True)
+    (place / "pkg" / "a.py").write_text(
+        "def f():" + NL + "    pass" + NL + NL + NL
+        + '    raise ValueError("x")' + NL, encoding="utf-8")
+    return place
+
+
+def test_facts_are_not_written_through_a_linked_facts_folder(tmp_path):
+    place = a_place(tmp_path)
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    linked(place / "facts", victim, folder=True)
+    fact, why = factsguard.Store(place).add(factsguard.Proposal(dict(FACT)),
+                                            factsguard.Record(place))
+    assert fact is None and "link" in why, why
+    assert list(victim.iterdir()) == []
+
+
+def test_putting_facts_back_replaces_a_link_a_step_left(tmp_path):
+    place = a_place(tmp_path)
+    victim = tmp_path / "victim.txt"
+    victim.write_text("theirs" + NL, encoding="utf-8")
+    store = factsguard.Store(place)
+    fact, why = store.add(factsguard.Proposal(dict(FACT)),
+                          factsguard.Record(place))
+    assert fact is not None, why
+    index = place / "facts" / "INDEX.md"
+    mine = index.read_bytes()
+    os.unlink(str(index))
+    linked(index, victim)
+    assert "was changed by worker.md" in store.check("worker.md")
+    assert victim.read_text(encoding="utf-8") == "theirs" + NL
+    assert not index.is_symlink() and index.read_bytes() == mine

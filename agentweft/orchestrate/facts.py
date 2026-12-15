@@ -842,6 +842,7 @@ def index_lines(found):
 
 def write(path, head, found):
     """the one writer of a facts file: the runner's, never a step's."""
+    from agentweft.runner.manifest import written_whole
+
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(render(head, found))
+    written_whole(path, render(head, found).encode("utf-8"))
