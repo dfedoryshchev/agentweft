@@ -11,10 +11,18 @@ class RegexGate(Gate):
     options = ("pattern", "present")
 
     def run(self, text):
-        pattern = self.opts.get("pattern", "")
-        want = self.opts.get("present", True)
-        found = re.search(pattern, text, re.M) is not None
-        if found == bool(want):
+        pattern = self.opts.get("pattern")
+        if not isinstance(pattern, str) or not pattern:
+            return self.broke("no pattern, so nothing is checked")
+        want = bool(self.opts.get("present", True))
+        try:
+            compiled = re.compile(pattern, re.M)
+        except re.error as e:
+            return self.broke("pattern " + pattern + ": " + str(e))
+        if not (text or "").strip():
+            return self.fail("the step answered nothing")
+        found = compiled.search(text) is not None
+        if found == want:
             return self.ok()
         if want:
             return self.fail("no match for " + pattern)

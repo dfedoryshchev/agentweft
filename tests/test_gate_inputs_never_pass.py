@@ -38,6 +38,47 @@ def classes(lines):
             + "</lines></class></classes></package></packages></coverage>")
 
 
+# text gates: the step's answer is the input
+
+
+@pytest.mark.parametrize("opts, text", [
+    ({"gate": "regex"}, ""),
+    ({"gate": "regex"}, "anything at all"),
+    ({"gate": "regex", "pattern": ""}, "anything at all"),
+    ({"gate": "regex", "pattern": ".*"}, ""),
+    ({"gate": "regex", "pattern": "TODO", "present": False}, ""),
+    ({"gate": "regex", "pattern": "TODO", "present": False}, "  " + NL),
+    ({"gate": "length"}, ""),
+    ({"gate": "length"}, "one" + NL + "two"),
+    ({"gate": "length", "max_lines": 5}, ""),
+    ({"gate": "length", "max_lines": 5}, NL + "   " + NL + "\t"),
+])
+def test_a_text_gate_does_not_hold_on_an_empty_or_vacuous_input(opts, text):
+    r = gates.build(opts).run(text)
+    assert not held(r), r.detail
+
+
+@pytest.mark.parametrize("opts", [
+    {"gate": "regex", "pattern": 5},
+    {"gate": "regex", "pattern": "("},
+    {"gate": "length", "max_lines": "abc"},
+    {"gate": "length", "min_lines": [1]},
+])
+def test_a_text_gate_with_an_option_it_cannot_read_breaks(opts):
+    r = gates.build(opts).run("x")
+    assert not r and r.broke, r.detail
+
+
+def test_the_reject_gate_does_not_hold_on_an_empty_answer(tmp_path):
+    a_project(tmp_path, "standards:" + NL + "  immediate_reject:" + NL
+              + "    - rule: no todo" + NL + "      pattern: TODO" + NL)
+    g = gates.build({"gate": "reject"}, where=str(tmp_path))
+    assert g.run("all done")
+    for text in ("", "   " + NL + "\t"):
+        r = g.run(text)
+        assert not held(r), r.detail
+
+
 # coverage: the report is the input
 
 
@@ -142,3 +183,73 @@ def test_a_green_red_test_gate_does_not_hold_on_a_test_line_that_reads_as_an_opt
                      "command": PYTEST + ["{test}"]}, where=str(tmp_path))
     r = g.run("patched" + NL + "TEST: " + named)
     assert not held(r), r.detail
+
+
+# every gate in the registry has an absent-input case
+
+
+def absent_regex(tmp_path):
+    return gates.build({"gate": "regex", "pattern": "^DONE"}).run("")
+
+
+def absent_length(tmp_path):
+    return gates.build({"gate": "length", "max_lines": 3}).run("")
+
+
+def absent_verdict(tmp_path):
+    return gates.build({"gate": "verdict"}).run("")
+
+
+def absent_quote(tmp_path):
+    return gates.build({"gate": "quote", "source": "nothere.txt"},
+                       where=str(tmp_path)).run("")
+
+
+def absent_reject(tmp_path):
+    a_project(tmp_path, "standards:" + NL + "  immediate_reject:" + NL
+              + "    - rule: no todo" + NL + "      pattern: TODO" + NL)
+    return gates.build({"gate": "reject"}, where=str(tmp_path)).run("")
+
+
+def absent_coverage(tmp_path):
+    a_project(tmp_path, "coverage:" + NL + "  overall: 80" + NL)
+    return gates.build({"gate": "coverage"}, where=str(tmp_path)).run("x")
+
+
+def absent_command(tmp_path):
+    return gates.build({"gate": "command", "command": PYTEST + ["tests"],
+                        "expect": 0}, where=str(tmp_path)).run("x")
+
+
+def absent_project(tmp_path):
+    return gates.build({"gate": "project", "name": "tests"},
+                       where=str(tmp_path)).run("x")
+
+
+def absent_red_test(tmp_path):
+    return gates.build({"gate": "red-test", "red": False,
+                        "command": PYTEST + ["{test}"]},
+                       where=str(tmp_path)).run("patched" + NL
+                                                + "TEST: tests/test_none.py")
+
+
+def absent_red_first(tmp_path):
+    return gates.build({"gate": "red-first"}, where=str(tmp_path)).run("")
+
+
+ABSENT = {
+    "regex": absent_regex, "length": absent_length,
+    "verdict": absent_verdict, "quote": absent_quote,
+    "reject": absent_reject, "coverage": absent_coverage,
+    "command": absent_command, "project": absent_project,
+    "red-test": absent_red_test, "red-first": absent_red_first,
+}
+
+
+@pytest.mark.parametrize("name", sorted(base.registry))
+def test_every_registered_gate_has_an_absent_input_case_that_does_not_hold(
+        tmp_path, name):
+    if name not in ABSENT:
+        pytest.fail("gate " + name + " has no absent-input case here")
+    r = ABSENT[name](tmp_path)
+    assert not held(r), name + ": " + r.detail

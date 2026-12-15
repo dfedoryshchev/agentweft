@@ -42,6 +42,9 @@ class RejectGate(Gate):
             return self.broke("no immediate_reject rule in project.yml has a "
                              "pattern, so nothing can be checked")
 
+        if not (text or "").strip():
+            return self.fail("the step answered nothing, so no rule was"
+                             " checked against an answer")
         hit = [rule for rule, pattern in rules
                if re.search(pattern, text, re.M) is not None]
         if hit:
