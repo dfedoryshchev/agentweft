@@ -38,6 +38,9 @@ pointed at a task instead of a copy of the flow per task:
     agentweft build-feature --workdir ../my-project --task "add mul(a, b) to calc.py"
     agentweft build-feature --workdir ../my-project --task-file spec.md
 
+a `--task-file` path is read from the folder agentweft starts in, not from
+`--workdir`: a spec kept in the project is `--task-file ../my-project/spec.md`.
+
 the gates of those two flows run `python -m pytest` in the project, on the
 operator's python: the file `AGENTWEFT_PYTHON` names, else the active
 environment's (`VIRTUAL_ENV`), else the first `python` in a folder of `PATH`

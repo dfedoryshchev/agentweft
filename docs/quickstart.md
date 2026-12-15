@@ -228,7 +228,8 @@ then point a coding flow at the project with what is to be done:
 
 `fix-with-test` writes a failing test for the bug, then the patch.
 `build-feature` writes the failing tests for a spec, then the code. both take
-`--task` or `--task-file`. a flow
+`--task` or `--task-file`. the file is read from the folder agentweft starts
+in, not from `--workdir`. a flow
 says where the task goes by writing `{TASK}` in its own words; one that has no
 `{TASK}` refuses a task, and one that has it will not start without one.
 `docs/flows.md` has the rest.
