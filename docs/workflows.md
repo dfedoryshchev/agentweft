@@ -47,16 +47,17 @@ skill:
   a tool that may write is refused; agentweft's own tools, the task
   controls and agentweft's own read and cancel commands, typed as listed,
   always pass.
-- the start notice (`agentweft mcp starting`, before `run_start`): shows the
-  operator the task the session's model wrote, beside their own last three
-  typed lines and the uncommitted changes already in the folder, control
-  characters written out, cut at 4000 characters. it
+- the start notice (`agentweft client claude-code starting`, before
+  `run_start`): shows the operator the task the session's model wrote,
+  beside their own last three typed lines and the uncommitted changes
+  already in the folder, control characters written out, cut at 4000
+  characters. it
   leaves a stamp under `runs/.shown/`, keyed by the task's sha256, with the
   session's id and transcript path. display only: it never blocks the call.
-- the opening line (`agentweft mcp hello`, on SessionStart): names the run
-  working or waiting on a question in the folder (with the question's first
-  line; a budget park as waiting on a raise of its spend cap), read from the
-  run records; with none, `agentweft ready`.
+- the opening line (`agentweft client claude-code hello`, on SessionStart):
+  names the run working or waiting on a question in the folder (with the
+  question's first line; a budget park as waiting on a raise of its spend
+  cap), read from the run records; with none, `agentweft ready`.
 
 a question is answered in the dialog, through the session (`run_answer`,
 recorded `relayed:<client>`), or with `agentweft answer <run>` in any
