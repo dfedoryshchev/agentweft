@@ -1,6 +1,8 @@
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.runner import engine, prompts, resume, state, stops
@@ -20,6 +22,20 @@ def test_two_flows_do_not_clobber_each_other(tmp_path, monkeypatch):
 
 def test_unknown_flow_is_empty(tmp_path, monkeypatch):
     assert state.load_state("never-run", tmp_path) == {}
+
+
+@pytest.mark.parametrize("old", ["state", "state.json"])
+def test_an_old_state_file_that_cannot_be_read_is_empty(tmp_path, monkeypatch,
+                                                        old):
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    path = tmp_path / old
+    if old == "state":
+        path.mkdir()
+        path = path / "f.json"
+    path.write_text('{"f": ', encoding="utf-8")
+    assert state.load_state("f", tmp_path) == {}
 
 
 def test_a_place_inside_a_repo_is_kept_under_the_repo(tmp_path):
@@ -173,6 +189,23 @@ def test_a_last_output_that_was_deleted_gives_no_line(tmp_path, monkeypatch):
     saved_output().unlink()
     assert go(monkeypatch, tmp_path / "a", "--task", "one") == 0
     assert LINE not in sent[1]
+
+
+@pytest.mark.parametrize("left", ['{"run": ', "[]", "\"done\"",
+                                  b"\xff\xfe{}", ""])
+def test_a_kept_state_that_cannot_be_read_is_no_last_run(tmp_path, monkeypatch,
+                                                         left):
+    a_flow(tmp_path, monkeypatch, tasked=True)
+    sent = planner_prompts(monkeypatch)
+    assert go(monkeypatch, tmp_path / "a", "--task", "one") == 0
+    [path] = state.RUNS.glob("*.json")
+    if isinstance(left, bytes):
+        path.write_bytes(left)
+    else:
+        path.write_text(left, encoding="utf-8")
+    assert go(monkeypatch, tmp_path / "a", "--task", "one") == 0
+    assert LINE not in sent[1]
+    assert json.loads(path.read_text(encoding="utf-8"))["ended"]
 
 
 def test_a_kept_run_of_another_place_gives_no_line(tmp_path, monkeypatch):

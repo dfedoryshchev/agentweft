@@ -38,13 +38,25 @@ def _path(flow, place, task):
     return RUNS / ("last-run-" + flow + "-" + key(place, task) + ".json")
 
 
+def _kept(p):
+    """-> the table in file p, {} when it does not read back as one. a file
+    that cannot be opened still raises."""
+    try:
+        kept = json.loads(p.read_bytes().decode("utf-8"))
+    except ValueError:
+        return {}
+    return kept if isinstance(kept, dict) else {}
+
+
 def _before(flow, place):
     old = {}
     p = STATE_DIR / (flow + ".json")
     if p.exists():
-        old = json.loads(p.read_text(encoding="utf-8"))
+        old = _kept(p)
     elif STATE.exists():
-        old = json.loads(STATE.read_text(encoding="utf-8")).get(flow, {})
+        old = _kept(STATE).get(flow) or {}
+    if not isinstance(old, dict):
+        return {}
     said = old.get("workdir")
     if not said or Path(said).resolve() != Path(place).resolve():
         return {}
@@ -56,7 +68,7 @@ def load_state(flow, place, task=None):
     there was none."""
     p = _path(flow, place, task)
     if p.exists():
-        return json.loads(p.read_text(encoding="utf-8"))
+        return _kept(p)
     return _before(flow, place)
 
 
@@ -69,7 +81,7 @@ def last_output(flow, place, task=None):
     p = _path(flow, place, task)
     if not p.exists():
         return None
-    kept = json.loads(p.read_text(encoding="utf-8"))
+    kept = _kept(p)
     said, name = kept.get("workdir"), kept.get("last_run")
     if not said or not name or root_of(said) != root_of(place):
         return None
