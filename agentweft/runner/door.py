@@ -571,12 +571,19 @@ def held_by(place, run_id, pid):
 
 
 def let_go(leg):
-    """at the end of `leg`, any end: the place its run works in is no longer
-    held for it."""
+    """at the end of `leg`, any end: the place its run works in, and the
+    place it was started in when that is another (a run in a worktree), are
+    no longer held for it."""
     record = manifest.load(Path(state.RUNS) / str(leg))
     place = record.data.get("workdir") if record is not None else None
     if place:
         release(place, str(leg))
+    data = leg_of(Path(state.RUNS) / str(leg))
+    argv = (data.get("argv") if isinstance(data, dict) else None) or []
+    if isinstance(argv, list) and "--workdir" in argv[:-1]:
+        started_in = argv[argv.index("--workdir") + 1]
+        if started_in != place:
+            release(started_in, str(leg))
 
 
 def spawn(argv, run_id, env, detached):

@@ -416,3 +416,19 @@ def test_the_same_place_spelt_two_ways_is_one_hold(frozen):
     if sys.platform == "win32":
         assert door.hold_path(place) == door.hold_path(
             str(place).upper())
+
+
+def test_a_leg_working_in_a_worktree_lets_go_of_the_place_it_was_started_in(
+        frozen):
+    tmp_path, _ = frozen
+    place = a_place(tmp_path, "a")
+    got = door.start("f", place=place, detached=True)
+    folder = tmp_path / "runs" / got["run"]
+    folder.mkdir(parents=True)
+    worktree = tmp_path / "runs" / "worktrees" / got["run"]
+    (folder / "manifest.json").write_text(json.dumps(
+        {"run": got["run"], "origin": got["run"],
+         "workdir": str(worktree)}), encoding="utf-8")
+    assert door.hold_of(door.read_hold(place)) == got["run"]
+    door.let_go(got["run"])
+    assert door.read_hold(place) is None
