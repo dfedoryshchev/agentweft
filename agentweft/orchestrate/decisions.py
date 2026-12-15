@@ -17,7 +17,9 @@ read in a diff, so every function takes the folder it writes into. there is no
 default, because the only folder this module could default to is one it owns.
 """
 import datetime
+import os
 import re
+from pathlib import Path
 
 FILE = "decisions.md"
 STAMP = "%Y-%m-%d %H:%M"
@@ -54,6 +56,17 @@ def lines(decided, why, at):
     return ["## " + at.strftime(STAMP) + "  " + decided, ""] + why.split("\n") + [""]
 
 
+def linked(root):
+    """-> why no decision can be written under `root`, "" when one can: the
+    log there is a link, which would carry the write out of the place."""
+    path = Path(root) / FILE
+    if not os.path.islink(str(path)):
+        return ""
+    return (str(path) + " is a link, and a decision is written only into a"
+            " file of the place itself, so none was written: put a plain "
+            + FILE + " there")
+
+
 def record(root, decided, why, at=None):
     """append one decision to the log under root, and hand back the path.
 
@@ -65,6 +78,8 @@ def record(root, decided, why, at=None):
     body = lines(decided, why, at)
     root.mkdir(parents=True, exist_ok=True)
     path = root / FILE
+    if linked(root):
+        raise ValueError(linked(root))
     head = [] if path.exists() else ["# decisions", ""]
     with open(path, "a", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(head + body) + "\n")

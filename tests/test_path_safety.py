@@ -152,3 +152,31 @@ def test_a_worktree_path_already_there_is_refused(tmp_path, monkeypatch):
         worktrees.make({}, None, "ok-1", "HEAD")
     assert "already there" in str(e.value)
     assert list(victim.iterdir()) == []
+
+
+def test_a_ruling_is_not_appended_through_a_linked_decisions_md(tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("theirs" + NL, encoding="utf-8")
+    place = tmp_path / "place"
+    place.mkdir()
+    linked(place / decisions.FILE, victim)
+    with pytest.raises(ValueError) as e:
+        rulings.Kept(place).record("keep red", "the button", by="answer")
+    assert "link" in str(e.value)
+    assert victim.read_text(encoding="utf-8") == "theirs" + NL
+
+
+def test_putting_decisions_md_back_replaces_a_link_a_step_left(tmp_path):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("theirs" + NL, encoding="utf-8")
+    place = tmp_path / "place"
+    place.mkdir()
+    kept = rulings.Kept(place)
+    kept.record("keep red", "the button", by="answer")
+    mine = (place / decisions.FILE).read_bytes()
+    os.unlink(str(place / decisions.FILE))
+    linked(place / decisions.FILE, victim)
+    assert "was changed by worker.md" in kept.check("worker.md")
+    assert victim.read_text(encoding="utf-8") == "theirs" + NL
+    assert not (place / decisions.FILE).is_symlink()
+    assert (place / decisions.FILE).read_bytes() == mine

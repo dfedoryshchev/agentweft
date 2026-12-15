@@ -151,7 +151,9 @@ class Kept(object):
             except OSError:
                 pass
             return
-        self.path.write_bytes(self.data)
+        from agentweft.runner.manifest import written_whole
+
+        written_whole(self.path, self.data)
 
     def carry(self, folder):
         """take who wrote each entry from the record of the run this one

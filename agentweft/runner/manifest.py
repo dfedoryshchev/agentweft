@@ -618,6 +618,19 @@ class Manifest(object):
         return path
 
 
+def written_whole(path, data):
+    """`data`, bytes, as the whole of `path`: written beside it and swapped
+    in, so a reader finds the old file or the new one and never a part, and
+    a link at `path` is replaced, not written through."""
+    tmp = writer_tmp(path)
+    try:
+        tmp.write_bytes(data)
+        replaced(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
 def writer_tmp(path):
     """-> a temporary name no other writer of `path` uses: a leg's save and
     a cancel's save from another process may run at once."""

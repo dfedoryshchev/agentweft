@@ -713,6 +713,8 @@ def set_up(unrecorded):
                   held=project.kept(state.RUNS / pick_up, started_in)
                   if pick_up else None)
         run.goal = aim
+        if decisions.linked(run.workdir):
+            raise ValueError(decisions.linked(run.workdir))
         unheld = run.unheld_calls()
         if unheld:
             raise ValueError("refused before any step: " + "; ".join(
