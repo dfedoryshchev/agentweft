@@ -173,6 +173,26 @@ def test_a_registered_pid_reused_by_another_process_is_not_the_leg(
     assert tree.empty("f-reused") is True
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="an ended child is "
+                    "kept for its parent to read only where there is no job")
+def test_a_child_that_ended_and_is_not_read_yet_no_longer_runs():
+    import os
+    import subprocess
+
+    proc = subprocess.Popen([sys.executable, "-c", leg_stub.SLEEPER],
+                            stdin=subprocess.DEVNULL)
+    try:
+        when = tree.born(proc.pid)
+        assert tree.alive(proc.pid, when) is True
+        proc.kill()
+        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        assert tree.alive(proc.pid, when) is False
+        assert proc.pid not in [pid for pid, _ in tree.table()]
+    finally:
+        proc.kill()
+        proc.wait(10)
+
+
 def test_two_installs_never_name_one_job_for_a_leg_id(tmp_path, monkeypatch):
     from agentweft.runner import state
 

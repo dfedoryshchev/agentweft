@@ -199,7 +199,30 @@ def alive(pid, when):
         return None
     if sys.platform == "win32" and not running(pid):
         return False
+    if sys.platform != "win32" and zombie(pid):
+        return False
     return now == when if when else None
+
+
+def zombie(pid):
+    """-> whether the process `pid` has ended and is kept only until its
+    parent reads its exit: it runs nothing, though the system still lists
+    it under its pid and birth."""
+    proc = PROC / str(pid) / "stat"
+    try:
+        raw = proc.read_text(encoding="utf-8", errors="replace")
+        return raw[raw.rindex(")") + 2:].split()[0] in ("Z", "X")
+    except (OSError, ValueError, IndexError):
+        pass
+    if (PROC / "self" / "stat").is_file():
+        return False
+    try:
+        r = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)],
+                           capture_output=True, encoding="utf-8",
+                           errors="replace", timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0 and r.stdout.strip().startswith("Z")
 
 
 def running(pid):
@@ -443,14 +466,15 @@ PROC = Path("/proc")
 
 
 def table():
-    """-> [(pid, pgid)] for every process the system lists, None when it
-    cannot be listed: read off /proc where the system has it (Linux, where
-    a slim image ships no `ps`), else from `ps`."""
+    """-> [(pid, pgid)] for every process the system lists that runs, None
+    when it cannot be listed: read off /proc where the system has it (Linux,
+    where a slim image ships no `ps`), else from `ps`. a zombie, ended with
+    its exit not yet read by its parent, runs nothing and is left out."""
     listed = from_proc()
     if listed is not None:
         return listed
     try:
-        r = subprocess.run(["ps", "-A", "-o", "pid=,pgid="],
+        r = subprocess.run(["ps", "-A", "-o", "pid=,pgid=,stat="],
                            capture_output=True, encoding="utf-8",
                            errors="replace", timeout=10)
     except (OSError, subprocess.SubprocessError):
@@ -460,14 +484,15 @@ def table():
     out = []
     for line in r.stdout.split("\n"):
         ids = line.split()
-        if len(ids) == 2 and ids[0].isdigit() and ids[1].isdigit():
+        if len(ids) == 3 and ids[0].isdigit() and ids[1].isdigit() \
+                and not ids[2].startswith("Z"):
             out.append((int(ids[0]), int(ids[1])))
     return out
 
 
 def from_proc():
-    """-> [(pid, pgid)] read off /proc/<pid>/stat, None where there is no
-    /proc to read."""
+    """-> [(pid, pgid)] read off /proc/<pid>/stat for every process that
+    runs (`table`), None where there is no /proc to read."""
     if not (PROC / "self" / "stat").is_file():
         return None
     try:
@@ -480,7 +505,9 @@ def from_proc():
             raw = (PROC / name / "stat").read_text(encoding="utf-8",
                                                     errors="replace")
             # after the command: state, ppid, pgrp
-            out.append((int(name), int(raw[raw.rindex(")") + 2:].split()[2])))
+            fields = raw[raw.rindex(")") + 2:].split()
+            if fields[0] not in ("Z", "X"):
+                out.append((int(name), int(fields[2])))
         except (OSError, ValueError, IndexError):
             # gone between the listing and the read
             continue
@@ -669,6 +696,11 @@ def kill(leg, tries=50, said=None):
         os._exit(1)
     if alive(me, said.get("born")):
         end_pid(me)
+        # a kill lands once the process is next scheduled, not on return
+        for _ in range(tries):
+            if not alive(me, said.get("born")):
+                break
+            time.sleep(0.05)
     return empty(leg, said)
 
 

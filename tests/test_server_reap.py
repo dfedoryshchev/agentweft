@@ -42,6 +42,8 @@ def table(tmp_path, monkeypatch):
     monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
     monkeypatch.setattr(door.subprocess, "Popen", t.popen(t))
     monkeypatch.setattr(tree, "born", lambda pid: "1")
+    # no process has a stand-in's pid: reading it as ended would ask ps
+    monkeypatch.setattr(tree, "zombie", lambda pid: False)
     monkeypatch.setattr(door, "STARTED", [], raising=False)
     return t
 

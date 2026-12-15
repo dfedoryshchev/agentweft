@@ -83,13 +83,18 @@ def test_an_end_proves_only_the_kind_the_leg_registered(tmp_path,
     assert tree.proved(LEG) == tree.LEG_EXIT
 
 
-def proc_of(tmp_path, listed):
+def proc_of(tmp_path, listed, ended=()):
+    """`ended`: (pid, pgid, parent) of processes that ended and wait for
+    their parent to read them."""
     proc = tmp_path / "proc"
-    for pid, pgid in listed:
+    rows = [(pid, pgid, "S", 1) for pid, pgid in listed] + \
+        [(pid, pgid, "Z", parent) for pid, pgid, parent in ended]
+    for pid, pgid, stat, parent in rows:
         (proc / str(pid)).mkdir(parents=True)
         # the command, in brackets, may hold spaces and brackets
         (proc / str(pid) / "stat").write_text(
-            "%d (a (b) c) S 1 %d 7 0 0" % (pid, pgid), encoding="utf-8")
+            "%d (a (b) c) %s %d %d 7 0 0" % (pid, stat, parent, pgid),
+            encoding="utf-8")
     (proc / "self").mkdir()
     (proc / "self" / "stat").write_text("9 (py) R 1 9 9 0", encoding="utf-8")
     (proc / "sys").mkdir()
@@ -106,6 +111,39 @@ def test_a_host_with_proc_and_no_ps_lists_its_processes(tmp_path,
                                                         monkeypatch):
     monkeypatch.setattr(tree, "PROC", proc_of(tmp_path, [(1, 1), (42, 40)]))
     no_ps(monkeypatch)
+    assert sorted(tree.table()) == [(1, 1), (42, 40)]
+
+
+def test_a_process_that_ended_and_waits_to_be_read_is_not_listed(
+        tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setattr(tree, "PROC", proc_of(
+        tmp_path, [(1, 1), (42, 40)],
+        ended=[(43, 40, os.getpid()), (44, 40, 1)]))
+    no_ps(monkeypatch)
+    assert sorted(tree.table()) == [(1, 1), (42, 40)]
+    assert (tree.zombie(42), tree.zombie(43), tree.zombie(44)) == (
+        False, True, True)
+
+
+def test_a_host_with_ps_alone_lists_no_process_that_ended(tmp_path,
+                                                         monkeypatch):
+    import os
+    import subprocess
+
+    rows = [(1, 1, "Ss", 0), (42, 40, "S+", 1), (43, 40, "Z+", os.getpid()),
+            (44, 40, "Z", 1)]
+    column = {"pid": 0, "pgid": 1, "stat": 2, "ppid": 3}
+
+    def ps(argv, **kw):
+        asked = [c.rstrip("=") for c in argv[argv.index("-o") + 1].split(",")]
+        out = "".join(" ".join(str(row[column[c]]) for c in asked) + "\n"
+                      for row in rows)
+        return subprocess.CompletedProcess(argv, 0, out, "")
+
+    monkeypatch.setattr(tree, "PROC", tmp_path / "no-proc")
+    monkeypatch.setattr(tree.subprocess, "run", ps)
     assert sorted(tree.table()) == [(1, 1), (42, 40)]
 
 
