@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.clients.claude_code import doctor as client_doctor
-from agentweft.guardrails import redact
+from agentweft.guardrails import redact, snapshot
 from agentweft.providers import cli_provider, connectors, launcher
 from agentweft.runner import doctor, handoff, settings, state
 
@@ -408,6 +408,8 @@ def runs_and_state_of_its_own(tmp_path, monkeypatch):
                         [tmp_path / "operator-config"])
     monkeypatch.setattr(settings, "PLACE_ENV", {}, raising=False)
     monkeypatch.setattr(settings, "STARTED_IN_PLACE", None, raising=False)
+    # a run made in this process keeps its project's spec list there
+    monkeypatch.setattr(snapshot, "project_globs", None)
     # a leg keeps the gates' python for its process, and this process runs
     # one test's legs after another's, each in an environment of its own
     from agentweft.guardrails.gates import interpreter
