@@ -395,8 +395,9 @@ def test_collect_only_in_the_place_could_not_run(tmp_path):
 def test_several_workers_read_the_same(tmp_path):
     pytest.importorskip("xdist", reason="pytest-xdist is not installed here")
     there = a_module(tmp_path, TWO, "addopts = -n 2")
-    found, why = starttests.run_tests(starttests.base_of(None), [FILE], there,
-                                      120)
+    # the python that has xdist, not the one a bare `python` finds on PATH
+    found, why = starttests.run_tests([sys.executable, "-m", "pytest"], [FILE],
+                                      there, 120)
     assert why == ""
     assert found == {FILE + "::test_no": (F, "assert False"),
                      FILE + "::test_ok": (P, "")}
