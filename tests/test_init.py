@@ -874,6 +874,8 @@ def test_a_place_env_that_steers_git_refuses_before_any_process(
                                encoding="utf-8")
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
     monkeypatch.setattr(os, "environ", dict(os.environ))
+    for name in ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0"):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(work)
     started = []
 
@@ -902,6 +904,7 @@ def test_a_dot_env_above_the_place_in_its_repo_is_the_projects(
     (repo / ".env").write_text("GIT_CONFIG_COUNT=1\n", encoding="utf-8")
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
     monkeypatch.setattr(os, "environ", dict(os.environ))
+    monkeypatch.delenv("GIT_CONFIG_COUNT", raising=False)
     monkeypatch.chdir(repo)
     monkeypatch.setattr(sys, "argv", ["run.py", "two", "--force",
                                       "--workdir", str(app)])
