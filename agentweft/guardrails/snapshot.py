@@ -335,10 +335,11 @@ class Snapshot(object):
                               for rel, data in self.loose.items())}
 
     def save(self, folder):
+        from agentweft.runner.manifest import written_whole
+
         Path(folder).mkdir(parents=True, exist_ok=True)
-        (Path(folder) / FILE).write_text(json.dumps(self.to_json(), indent=1,
-                                                    sort_keys=True),
-                                         encoding="utf-8")
+        written_whole(Path(folder) / FILE, json.dumps(
+            self.to_json(), indent=1, sort_keys=True).encode("utf-8"))
 
     def _dirty(self):
         out = _git(self.place, "status", "--porcelain", "-z",

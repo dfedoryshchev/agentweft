@@ -271,3 +271,21 @@ def test_the_rulings_record_is_kept_whole_when_the_disk_fills(
     assert json.loads((folder / rulings.FILE).read_text(
         encoding="utf-8")) == was
     assert sorted(p.name for p in folder.iterdir()) == [rulings.FILE]
+
+
+def test_the_start_snapshot_is_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    place = tmp_path / "place"
+    place.mkdir()
+    (place / "app.py").write_text("x = 1" + NL, encoding="utf-8")
+    folder = tmp_path / "run"
+    shot = snapshot.Snapshot(place)
+    shot.save(folder)
+    was = (folder / snapshot.FILE).read_bytes()
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            shot.save(folder)
+    assert (folder / snapshot.FILE).read_bytes() == was
+    assert snapshot.load(folder) is not None
+    assert sorted(p.name for p in folder.iterdir()) == [snapshot.FILE]
