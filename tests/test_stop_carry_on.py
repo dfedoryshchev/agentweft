@@ -144,6 +144,21 @@ def test_a_declined_run_ends_saying_it_ended_with_no_resume_line(
     assert "ended" in tail[-1]
 
 
+def test_a_pause_with_no_journal_offers_no_resume_and_says_why(tmp_path,
+                                                              monkeypatch):
+    a_flow(tmp_path, monkeypatch, "quiet", [("a", ["pause: user"]),
+                                            ("b", [])],
+           tail="journal: false" + NL)
+    answering(monkeypatch)
+    assert run(monkeypatch, "quiet", "--force") != 0
+    [first] = folders(tmp_path)
+    lines = handoff(first)
+    assert not any("--resume" in l for l in lines), lines
+    assert summary.CARRY_ON not in lines
+    [why] = [l for l in lines if "journal: false" in l]
+    assert "--resume" not in why
+
+
 def test_a_finished_run_does_not_ask_what_an_answer_settled(
         tmp_path, monkeypatch, capsys):
     a_flow(tmp_path, monkeypatch, "answered", [("a", []), ("b", [])])
