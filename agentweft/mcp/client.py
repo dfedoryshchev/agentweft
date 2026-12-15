@@ -8,9 +8,27 @@ file should probably know whether that file is the one everything depends on.
 no dependency. it is the same line delimited json the server speaks, pointed
 the other way, and now literally the same module.
 """
+import os
 import subprocess
 
 from . import transport
+
+
+def started(command):
+    """-> `command` with a bare first word replaced by the file the full
+    folders on PATH hold for it, since the server starts in the place, where
+    an empty, `.` or relative PATH entry finds a file a step wrote. raises
+    FileNotFoundError when they hold none. windows searches agentweft's own
+    folder, not the server's, and is left to that search."""
+    from agentweft.providers import launcher
+
+    first = command[0]
+    if os.name == "nt" or "/" in first:
+        return command
+    found = launcher.on_path(first)
+    if found is None:
+        raise FileNotFoundError(2, "No such file or directory", first)
+    return [found] + list(command[1:])
 
 
 class Client(object):
@@ -32,8 +50,9 @@ class Client(object):
 
         payload = "".join(transport.dumps(m) for m in messages)
         try:
-            r = subprocess.run(self.command, input=payload, capture_output=True,
-                               text=True, timeout=self.timeout, cwd=self.cwd,
+            r = subprocess.run(started(self.command), input=payload,
+                               capture_output=True, text=True,
+                               timeout=self.timeout, cwd=self.cwd,
                                env=stripped())
         except FileNotFoundError:
             return [{"error": {"message": self.command[0] + " is not on PATH"}}]
