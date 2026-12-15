@@ -109,6 +109,18 @@ def test_a_block_with_no_end_is_unreadable_and_says_why():
     assert "END HANDOFF" in got["why"]
 
 
+def test_an_end_with_no_block_before_it_is_unreadable_and_says_why():
+    got = handoff.parse("DID:\n- a thing\nEND HANDOFF\n")
+    assert got["state"] == "unreadable"
+    assert got["why"] == "END HANDOFF with no HANDOFF before it"
+    assert got["did"] == []
+
+
+@pytest.mark.parametrize("block", [None, ["DID: a.py:3"], 3])
+def test_a_block_that_is_neither_a_table_nor_a_text_cites_nothing(block):
+    assert handoff.cites(block) == []
+
+
 def test_a_block_with_no_section_is_unreadable():
     got = handoff.parse("HANDOFF\nall good\nEND HANDOFF\n")
     assert got["state"] == "unreadable"
