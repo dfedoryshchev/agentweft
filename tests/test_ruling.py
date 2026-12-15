@@ -132,6 +132,25 @@ def test_an_answer_can_come_from_a_file(tmp_path, monkeypatch):
     assert "keep them strings" in decisions.read(tmp_path)[0].decided
 
 
+def test_an_answer_file_that_is_not_utf8_is_refused_by_name(tmp_path,
+                                                            monkeypatch,
+                                                            capsys):
+    a_flow(tmp_path, monkeypatch, gated=False)
+    asked = asking(monkeypatch, ASKS)
+    run(monkeypatch, "ask", "--force")
+    [first] = folders(tmp_path)
+    (tmp_path / "ruling.txt").write_bytes("caf\u00e9 strings".encode("cp1252"))
+    before = journal(tmp_path)
+    asked.clear()
+    capsys.readouterr()
+    assert run(monkeypatch, "ask", "--force", "--resume", first.name,
+               "--answer-file", "ruling.txt") == 1
+    printed = capsys.readouterr().out
+    assert "--answer-file ruling.txt" in printed and "UTF-8" in printed
+    assert asked == []
+    assert journal(tmp_path) == before
+
+
 def test_a_resume_without_an_answer_refuses_and_prints_the_question(
         tmp_path, monkeypatch, capsys):
     a_flow(tmp_path, monkeypatch)

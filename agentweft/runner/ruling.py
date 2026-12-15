@@ -2522,6 +2522,9 @@ def answer_of(argv):
             text = Path(argv[i + 1]).read_text(encoding="utf-8")
         except OSError as e:
             return None, "--answer-file " + argv[i + 1] + ": " + str(e)
+        except UnicodeDecodeError as e:
+            return None, ("--answer-file " + argv[i + 1] + ": not UTF-8 text"
+                          " (" + str(e) + ")")
     if not text.strip():
         return None, "an empty answer rules nothing"
     return text.strip(), ""
