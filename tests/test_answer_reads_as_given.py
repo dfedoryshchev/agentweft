@@ -76,3 +76,24 @@ def test_a_form_answer_is_checked_as_far_as_its_resume():
         question.from_form(q, {"option": question.RAISE, "text": "more"})
     assert question.from_form(q, {"option": question.RAISE,
                                   "text": "40"}) == (question.RAISE, "40")
+
+
+@pytest.mark.parametrize("argv, wrong", [
+    (["--answer", "blue", "--answer-file", "a.txt"],
+     "--answer or --answer-file, not both"),
+    (["--resume", "f-1", "--answer-file"], "--answer-file needs a file"),
+    (["--answer"], "an empty answer rules nothing"),
+    (["--answer", " \n\t"], "an empty answer rules nothing")])
+def test_an_answer_given_wrong_is_no_answer_and_says_why(argv, wrong):
+    assert ruling.answer_of(argv) == (None, wrong)
+
+
+def test_an_answer_file_of_only_blank_lines_rules_nothing(tmp_path):
+    f = tmp_path / "ruling.txt"
+    f.write_text("\n  \n", encoding="utf-8")
+    assert ruling.answer_of(["--answer-file", str(f)]) == (
+        None, "an empty answer rules nothing")
+
+
+def test_no_answer_flag_is_no_answer_and_nothing_wrong():
+    assert ruling.answer_of(["--resume", "f-1"]) == (None, "")
