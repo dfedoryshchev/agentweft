@@ -7,10 +7,16 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import starttests, testread
+from agentweft.guardrails import gates
+from agentweft.guardrails.gates import base
 
 NL = chr(10)
 FAILING = "def test_ok():\n    assert True\n\n\ndef test_bad():\n    assert 1 == 2\n"
 PYTEST = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+
+
+def held(r):
+    return bool(r.ok) and not r.skipped and r.ran
 
 
 def a_failing_suite(where):
@@ -47,3 +53,49 @@ def test_a_project_config_that_only_plans_the_run_reads_no_pass(tmp_path,
                                       str(tmp_path), 120)
     assert not found or found.get("tests/test_s.py::test_bad", ("",))[0] \
         != "PASSED", (found, why)
+
+
+# the environment the gates start tests in
+
+
+RUNS_NOTHING = ["--co", "--collect-only -q", "--setup-plan", "--setup-only",
+                "--fixtures", "--markers", "--version", "--help",
+                "-x --co"]
+
+
+@pytest.mark.parametrize("addopts", RUNS_NOTHING)
+def test_the_gates_child_never_gets_a_pytest_option_that_runs_nothing(
+        addopts):
+    with base.fresh_python({"PYTEST_ADDOPTS": addopts}) as env:
+        kept = env.get("PYTEST_ADDOPTS", "").split()
+    for word in ("--co", "--collect-only", "--setup-plan", "--setup-only",
+                 "--fixtures", "--markers", "--version", "--help"):
+        assert word not in kept, kept
+
+
+def test_the_gates_child_keeps_the_other_pytest_options():
+    with base.fresh_python({"PYTEST_ADDOPTS": "-x --co -p no:junitxml"}) \
+            as env:
+        assert env["PYTEST_ADDOPTS"].split() == ["-x", "-p", "no:junitxml"]
+
+
+@pytest.mark.parametrize("addopts", ["--co", "--setup-plan"])
+def test_a_command_gate_on_a_failing_suite_does_not_hold_when_pytest_is_told_to_run_nothing(
+        tmp_path, monkeypatch, addopts):
+    a_failing_suite(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", addopts)
+    g = gates.build({"gate": "command", "command": PYTEST + ["tests"],
+                     "expect": 0}, where=str(tmp_path))
+    r = g.run("x")
+    assert not held(r), r.detail
+
+
+@pytest.mark.parametrize("addopts", ["--co", "--setup-plan"])
+def test_a_green_red_test_gate_does_not_hold_when_pytest_is_told_to_run_nothing(
+        tmp_path, monkeypatch, addopts):
+    a_failing_suite(tmp_path)
+    monkeypatch.setenv("PYTEST_ADDOPTS", addopts)
+    g = gates.build({"gate": "red-test", "red": False,
+                     "command": PYTEST + ["{test}"]}, where=str(tmp_path))
+    r = g.run("patched" + NL + "TEST: tests/test_s.py::test_bad")
+    assert not held(r), r.detail

@@ -7,6 +7,7 @@ import contextlib
 import locale
 import os
 import re
+import shlex
 import subprocess
 import tempfile
 
@@ -132,7 +133,8 @@ def fresh_python(env=None):
     process's) without the provider credentials, plus the names the place's
     `.env` set that its project.yml declares under `env:`
     (`settings.PLACE_ENV`), with python neither writing bytecode nor reading
-    any left by an earlier run."""
+    any left by an earlier run, and PYTEST_ADDOPTS holding no option that
+    runs no test (`runs_something`)."""
     from agentweft.runner import settings
 
     with tempfile.TemporaryDirectory(prefix="agentweft-pyc-") as empty:
@@ -141,7 +143,32 @@ def fresh_python(env=None):
         # a .pyc is trusted on source mtime in whole seconds plus size, so a
         # same-size edit within the second would run the old code
         out.update(PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=empty)
+        addopts = runs_something(out.get("PYTEST_ADDOPTS"))
+        if addopts:
+            out["PYTEST_ADDOPTS"] = addopts
+        else:
+            out.pop("PYTEST_ADDOPTS", None)
         yield out
+
+
+# pytest options that end a run having run no test, with exit 0
+RUNS_NOTHING = ("--co", "--collect-only", "--setup-plan", "--setup-only",
+                "--fixtures", "--fixtures-per-test", "--markers", "--version",
+                "-V", "--help", "-h")
+
+
+def runs_something(addopts):
+    """-> PYTEST_ADDOPTS `addopts` without the options that run no test, so
+    a gate's test run cannot pass by running none. a value pytest could not
+    split either is kept as it is: pytest refuses it on its own."""
+    if not addopts:
+        return addopts
+    try:
+        words = shlex.split(addopts)
+    except ValueError:
+        return addopts
+    kept = [w for w in words if w not in RUNS_NOTHING]
+    return addopts if kept == words else shlex.join(kept)
 
 
 class Result(object):
