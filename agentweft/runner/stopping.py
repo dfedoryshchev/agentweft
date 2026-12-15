@@ -249,8 +249,11 @@ def escalate():
     leg = tree.owned()
     if leg is None:
         return
-    tree.kill(leg, said=tree.OWNED.get("said"))
-    os._exit(1)
+    # never let go: the kill wakes the thread that waited on a call, and it
+    # must not start another or write the leg's end before the exit
+    with LAST, BIRTH:
+        tree.kill(leg, said=tree.OWNED.get("said"))
+        os._exit(1)
 
 
 def listen(leg, run=None):
