@@ -265,7 +265,8 @@ one used in that folder, one whose arguments name a path under it (another
 MCP server's write tool included), a shell command that names it from
 elsewhere. a shell line passes there only when it is, character for
 character, one of these, `<run>` a run id and `<n>` a number: `agentweft
---help`, `agentweft -h`, `agentweft status`, `agentweft status --json`,
+--help`, `agentweft -h`, `agentweft status`, `agentweft status --json`
+(with no run named, these two print the command's usage and exit 1),
 `agentweft status <run>`, `agentweft status <run> --json`, `agentweft
 questions <run>`, `agentweft events <run>`, `agentweft events <run> --since
 <n>`, `agentweft list`, `agentweft list --json`, `agentweft list --brief`,
