@@ -877,7 +877,10 @@ def refused_write(refusals, tool, path, place):
                                                              str):
             continue
         try:
-            if d["path"] == path or shellwrite.same(d["path"], path, place):
+            # the hook reads either separator as one, on every system
+            if d["path"] == path or shellwrite.same(
+                    d["path"].replace("\\", "/"), path.replace("\\", "/"),
+                    place):
                 return True
         except (OSError, ValueError):
             continue
