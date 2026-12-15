@@ -263,6 +263,21 @@ def test_written_tests_in_another_form_leave_the_state_unread():
     assert not getattr(leg, "written_red", None)
 
 
+@pytest.mark.parametrize("name", ["assumed_led", "found"])
+def test_kept_pairs_holding_a_list_leave_the_state_unread(name):
+    class Kept(object):
+        state = {name: [[["a.py", "3"]]]}
+
+    class Leg(object):
+        pass
+
+    leg = Leg()
+    leg.kept = Kept()
+    asking.carry_state(leg)
+    assert "could not be read" in leg.state_unread
+    assert not getattr(leg, name, None)
+
+
 def run_shipped(tmp_path, monkeypatch, worker, again, patcher, fix_neg=False):
     project = tmp_path / "project"
     a_place(project)

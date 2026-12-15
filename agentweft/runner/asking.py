@@ -1742,8 +1742,9 @@ def carry_state(run):
         if not all(isinstance(v, list) for v in held.values()) or not all(
                 isinstance(k, str) for k in held["not_broken"]
                 + held["consulted"]) or not all(
-                isinstance(k, list) for k in held["assumed_led"]
-                + held["found"]):
+                isinstance(k, list) and not any(
+                    isinstance(x, (list, dict)) for x in k)
+                for k in held["assumed_led"] + held["found"]):
             raise ValueError("its lists are not in the form written")
         stale = state.get("stale") or []
         if not isinstance(stale, list) or not all(
