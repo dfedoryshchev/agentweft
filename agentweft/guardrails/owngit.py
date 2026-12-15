@@ -37,6 +37,15 @@ class Refused(OSError):
     """agentweft's own git was not started, and why."""
 
 
+def env(base=None):
+    """-> the environment agentweft's own git starts with: `base` (or this
+    process's) without the provider credentials, since a command the place's
+    config names runs with git's environment."""
+    from agentweft.guardrails.gates.base import stripped
+
+    return stripped(base)
+
+
 def _leading(args):
     """-> the options in `args` before the git command, which say where it
     runs and what config it reads."""
@@ -56,7 +65,8 @@ def hooks_off(*leading):
     try:
         r = subprocess.run(["git"] + list(OFF) + list(leading)
                            + ["config", "-z", "--includes", "--get-regexp",
-                              r"^hook\."], capture_output=True, timeout=30)
+                              r"^hook\."], capture_output=True, timeout=30,
+                           env=env())
     except subprocess.TimeoutExpired:
         raise Refused("git took over 30s to list the config's hooks")
     if r.returncode == 1 and not r.stdout:

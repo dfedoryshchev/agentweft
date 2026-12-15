@@ -76,7 +76,8 @@ def _git(place, *args, text=True):
 
     try:
         r = subprocess.run(owngit.argv("-C", str(place), *args),
-                           capture_output=True, text=False)
+                           capture_output=True, text=False,
+                           env=owngit.env())
     except (FileNotFoundError, OSError):
         return None
     if r.returncode != 0:

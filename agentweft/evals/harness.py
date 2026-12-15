@@ -89,7 +89,8 @@ def committed(place):
                  ["commit", "-q", "--allow-empty", "-m", "the case's place"]):
         try:
             r = subprocess.run(owngit.argv("-C", str(place), *(who + args)),
-                               capture_output=True, encoding="utf-8")
+                               capture_output=True, encoding="utf-8",
+                               env=owngit.env())
         except owngit.Refused as e:
             return ("agentweft's own git refused in the case's place: "
                     + str(e))

@@ -60,7 +60,8 @@ def _git(where, *args, given=None):
     try:
         r = subprocess.run(owngit.argv("-C", str(where), *args),
                            input=given, capture_output=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace",
+                           env=owngit.env())
     except owngit.Refused as e:
         return 127, "", "agentweft's own git refused: " + str(e)
     except FileNotFoundError:

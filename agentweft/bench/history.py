@@ -39,7 +39,8 @@ def git(*args):
 
     try:
         done = subprocess.run(owngit.argv(*args), capture_output=True,
-                              encoding="utf-8", errors="replace", timeout=30)
+                              encoding="utf-8", errors="replace", timeout=30,
+                              env=owngit.env())
     except (OSError, subprocess.TimeoutExpired):
         return None
     return done.stdout if done.returncode == 0 else None

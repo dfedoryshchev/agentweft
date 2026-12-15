@@ -120,7 +120,7 @@ def _listed(place):
         r = subprocess.run(owngit.argv("-C", str(place), "ls-files", "-z",
                                        "--cached", "--others",
                                        "--exclude-standard"),
-                           capture_output=True)
+                           capture_output=True, env=owngit.env())
     except OSError:
         return None
     if r.returncode != 0:

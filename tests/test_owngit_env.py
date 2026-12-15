@@ -1,0 +1,109 @@
+"""agentweft's own git is started without the provider credentials the run
+holds: a place's git config can name commands of its own (a filter driver, a
+textconv, a credential helper), and git runs them with the environment it
+was started with."""
+import os
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.bench import history
+from agentweft.evals import harness
+from agentweft.guardrails import fence, owngit, snapshot, worktree
+from agentweft.runner import brief, commits, fan, manifest, summary
+
+DECOYS = {"ANTHROPIC_API_KEY": "decoy-key", "ANTHROPIC_AUTH_TOKEN":
+          "decoy-token", "CLAUDE_CODE_OAUTH_TOKEN": "decoy-oauth",
+          "API_KEY": "decoy-api", "AWS_SECRET_ACCESS_KEY": "decoy-aws",
+          "OPENAI_API_KEY": "decoy-openai", "CODEX_API_KEY": "decoy-codex",
+          "AGENTWEFT_KEY_FILE": "decoy-key-file"}
+
+CALLS = {
+    "commits": lambda p: commits._git(p, "status", "--porcelain"),
+    "summary": lambda p: summary._git(p, "status", "--porcelain"),
+    "manifest": lambda p: manifest._git(p, "status", "--porcelain"),
+    "snapshot": lambda p: snapshot._git(p, "status", "--porcelain"),
+    "fence": lambda p: fence._git(p, "status", "--porcelain"),
+    "worktree": lambda p: worktree._git(p, "status", "--porcelain"),
+    "fan": lambda p: fan._listed(p),
+    "brief": lambda p: brief.ignored(p, "a.txt"),
+    "history": lambda p: history.git("-C", str(p), "status", "--porcelain"),
+    "harness": lambda p: harness.committed(p),
+}
+
+
+@pytest.fixture(autouse=True)
+def decoys(monkeypatch):
+    for name, value in DECOYS.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("PLAIN_VALUE", "kept")
+    for name in [n for n in os.environ if n.startswith("GIT_CONFIG_")]:
+        monkeypatch.delenv(name)
+
+
+def spy(monkeypatch):
+    """-> the environment of every child started through subprocess.run,
+    each still run for real."""
+    seen, real = [], subprocess.run
+
+    def run(argv, *a, **kw):
+        seen.append((list(argv), kw.get("env", os.environ)))
+        return real(argv, *a, **kw)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    return seen
+
+
+def place(tmp_path):
+    where = tmp_path / "place"
+    where.mkdir()
+    subprocess.run(["git", "init", "-q", str(where)], check=True)
+    (where / "a.txt").write_text("hi\n")
+    return where
+
+
+def held(env):
+    names = {k.upper() for k in env}
+    return not names & set(DECOYS) and env.get("PLAIN_VALUE") == "kept"
+
+
+@pytest.mark.parametrize("name", sorted(CALLS))
+def test_agentweft_s_own_git_sees_no_credential(tmp_path, monkeypatch, name):
+    where = place(tmp_path)
+    seen = spy(monkeypatch)
+    CALLS[name](where)
+    gits = [(argv, env) for argv, env in seen if argv[:1] == ["git"]]
+    assert gits, name
+    leaked = [sorted(set(DECOYS) & {k.upper() for k in env})
+              for _, env in gits if not held(env)]
+    assert leaked == [], name
+
+
+def test_the_hook_listing_before_every_git_sees_no_credential(tmp_path,
+                                                             monkeypatch):
+    where = place(tmp_path)
+    seen = spy(monkeypatch)
+    owngit.argv("-C", str(where), "status")
+    assert seen and all(held(env) for _, env in seen)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="git for windows runs a filter "
+                    "driver through its own sh, where this quoting differs")
+def test_a_filter_driver_the_place_names_sees_no_credential(tmp_path):
+    where = place(tmp_path)
+    record = tmp_path / "filter.env"
+    script = tmp_path / "rec.py"
+    script.write_text("import os, sys\n"
+                      "open(sys.argv[1], 'w').write('\\n'.join(os.environ))\n"
+                      "sys.stdout.write(sys.stdin.read())\n")
+    (where / ".gitattributes").write_text("*.txt filter=rec\n")
+    subprocess.run(["git", "-C", str(where), "config", "filter.rec.clean",
+                    "'" + sys.executable + "' '" + str(script) + "' '"
+                    + str(record) + "'"], check=True)
+    code, _, err = commits._git(where, "add", "-A")
+    assert code == 0, err
+    names = {n.upper() for n in record.read_text().split("\n")}
+    assert "PLAIN_VALUE" in names
+    assert sorted(names & set(DECOYS)) == []

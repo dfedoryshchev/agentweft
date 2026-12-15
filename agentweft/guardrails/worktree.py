@@ -33,7 +33,7 @@ def _git(root, *args):
     try:
         r = subprocess.run(owngit.argv("-C", str(root), *args),
                            capture_output=True, encoding="utf-8",
-                           errors="replace")
+                           errors="replace", env=owngit.env())
     except owngit.Refused as e:
         raise ValueError("git " + " ".join(a for a in args[:3]
                                            if not a.startswith("core."))

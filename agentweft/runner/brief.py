@@ -188,7 +188,8 @@ def ignored(top, rel):
     try:
         done = subprocess.run(owngit.argv("-C", str(top), "check-ignore",
                                           "-q", "--", rel),
-                              capture_output=True, timeout=30)
+                              capture_output=True, timeout=30,
+                              env=owngit.env())
     except (OSError, subprocess.SubprocessError):
         return True
     return done.returncode != 1

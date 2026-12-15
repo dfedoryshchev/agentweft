@@ -35,7 +35,8 @@ def _git(place, *args):
 
     try:
         r = subprocess.run(owngit.argv("-C", str(place), *args),
-                           capture_output=True, encoding="utf-8")
+                           capture_output=True, encoding="utf-8",
+                           env=owngit.env())
     except owngit.Refused as e:
         raise ValueError("a fence needs git in " + str(place) + ", and"
                          " agentweft's own git refused there: " + str(e))
