@@ -40,6 +40,13 @@ REROUTED = re.compile(r"^model rerouted: (\S+) -> (\S+)")
 RESETS = re.compile(r"try again at (.+?)\.?\s*$")
 # Codex's own words for an account limit that `errors` does not know
 LIMITS = ("out of credits", "spend cap", "usage limit", "quota exceeded")
+# Codex's reason for a reply the server's content filter stopped: the same
+# input is stopped again, so no go is retried
+FILTERED = "reason: content_filter"
+NO_LOCAL_MODEL = ("{} asks no model on its local endpoint, and codex would"
+                  " fall back to its own local default, gpt-oss:20b, and pull"
+                  " it: map a model under models: on the connector, or ask"
+                  " for a tier or a model with --model-for <role>=<model>")
 LOGIN_METHODS = (("Logged in using ChatGPT", "chatgpt"),
                  ("API key configured", "api_key"),
                  ("Logged in using access token", "access_token"),
@@ -219,7 +226,13 @@ class CodexCli(Provider):
         return NO_SHELL.format(" and ".join(acting))
 
     def refuses(self):
-        return Provider.refuses(self) or self.grant_refused()
+        return Provider.refuses(self) or self.grant_refused() or \
+            self.model_refused()
+
+    def model_refused(self):
+        if self.local() and not self.asks_for():
+            return NO_LOCAL_MODEL.format(self.connector or self.name)
+        return ""
 
     def granted(self):
         """-> what codex holds a step's grant to: its sandbox and its web
@@ -490,8 +503,9 @@ class CodexCli(Provider):
         got = dict(usage=usage, model=model, killed=r.killed)
         if failed is not None:
             outage = limit_of(failed)
+            final = outage or FILTERED in failed
             return Reply("", detail=failed[:200], outage=outage,
-                         retryable=False if outage else None, **got)
+                         retryable=False if final else None, **got)
         if not done:
             lines = [l.strip() for l in (r.stderr or "").splitlines()
                      if l.strip()]

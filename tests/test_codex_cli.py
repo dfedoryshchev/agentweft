@@ -392,3 +392,43 @@ def test_codex_s_analytics_are_off_so_no_call_leaves_the_route(
         tmp_path, monkeypatch, block):
     _, codex, _ = ask(tmp_path, monkeypatch, block=block)
     assert "analytics.enabled=false" in pair(codex.argv(), "-c")
+
+
+def test_a_reply_codex_s_content_filter_stopped_is_never_retried(
+        tmp_path, monkeypatch):
+    fixture = json.loads((Path(checks.FIXTURES) / "codex-cli"
+                          / "local-filter.json").read_text(encoding="utf-8"))
+    said = fixture["reply"]
+    _, _, reply = ask(tmp_path, monkeypatch, block=LOCAL, codex=Codex(
+        exit=said["exit"], stdout=said["stdout"], stderr=said["stderr"]))
+    assert not reply and "reason: content_filter" in reply.detail
+    assert reply.retryable is False and not reply.outage
+
+
+def test_a_plain_failed_turn_is_left_to_the_runner_to_retry(tmp_path,
+                                                            monkeypatch):
+    message = ("stream disconnected before completion: error sending"
+               " request for url (http://127.0.0.1:11434/v1/responses)")
+    failed = "\n".join([line(type="thread.started", thread_id="t"),
+                        line(type="turn.started"),
+                        line(type="error", message=message),
+                        line(type="turn.failed", error={"message": message})])
+    _, _, reply = ask(tmp_path, monkeypatch,
+                      codex=Codex(exit=1, stdout=failed + "\n"))
+    assert not reply and "error sending request" in reply.detail
+    assert reply.retryable is None and not reply.outage
+
+
+def test_a_local_step_that_asks_no_model_is_refused_before_any_call(
+        tmp_path, monkeypatch):
+    block = dict(LOCAL, models={})
+    p = build(tmp_path, monkeypatch, block, tier=None)
+    codex = p.transport = Codex()
+    reply = p.ask("go and look", timeout=60)
+    assert not codex.calls
+    assert not reply and reply.retryable is False
+    assert "models:" in reply.detail and "--model-for" in reply.detail
+    assert "gpt-oss:20b" in reply.detail
+    _, codex, reply = ask(tmp_path, monkeypatch, block=LOCAL)
+    assert pair(codex.argv(), "--model") == ["gpt-test-1"]
+    assert reply.text == "ok"
