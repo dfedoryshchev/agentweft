@@ -16,6 +16,7 @@ the file is, in order: the connector's `binary:`; a command written as a path
 of the name, where on Windows a shim counts only when no folder holds an
 executable, and a PowerShell script is never started.
 """
+import ntpath
 import os
 import re
 from collections import namedtuple
@@ -71,9 +72,23 @@ def unsafe(arg):
     return "the character " + repr(next(c for c in arg if not SAFE.match(c)))
 
 
+def full_folder(folder, windows):
+    """whether the PATH entry `folder` is a full path on that platform: on
+    Windows a drive with its root or a UNC share, so neither `\\tools` nor
+    `C:tools`."""
+    if not windows:
+        return folder.startswith("/")
+    drive, rest = ntpath.splitdrive(folder)
+    if drive[:2] in ("\\\\", "//"):
+        return True
+    return bool(drive) and rest[:1] in ("\\", "/")
+
+
 def on_path(name, path=None, windows=None):
     """-> the file a bare `name` starts, None when PATH holds none: the first
-    executable in PATH order; on Windows a shim only when no folder holds an
+    executable in PATH order, read in its full folders only (an empty, `.` or
+    other relative entry names a folder by the current one, and the program
+    starts in the place); on Windows a shim only when no folder holds an
     executable, and a PowerShell script only when nothing else is there."""
     windows = os.name == "nt" if windows is None else windows
     folders = os.environ.get("PATH", "") if path is None else path
@@ -81,7 +96,7 @@ def on_path(name, path=None, windows=None):
     shim = script = None
     for folder in folders.split(os.pathsep):
         folder = folder.strip().strip('"')
-        if not folder:
+        if not full_folder(folder, os.name == "nt"):
             continue
         here = Path(folder)
         if not windows:
