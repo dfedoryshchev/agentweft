@@ -96,6 +96,24 @@ def test_a_carried_state_that_cannot_be_read_parks_at_the_end(tmp_path):
     assert "could not be read" in unfixed
 
 
+@pytest.mark.parametrize("state, why", [
+    (["adjacent"], "not a table"),
+    ({"found": "a.py"}, "its lists are not in the form written"),
+    ({"not_broken": [3]}, "its lists are not in the form written"),
+    ({"assumed_led": ["a.py"]}, "its lists are not in the form written"),
+    ({"cases": [{"writer": "worker", "step": "worker.md", "goes": "all"}]},
+     "its routed cases are not in the form written"),
+    ({"cases": {"worker": []}},
+     "its routed cases are not in the form written")])
+def test_a_carried_state_of_another_shape_is_unread_and_says_which_part(
+        state, why):
+    run = types.SimpleNamespace(kept=types.SimpleNamespace(state=state))
+    asking.carry_state(run)
+    assert "(" + why + ")" in run.state_unread
+    assert not hasattr(run, "found")
+    assert not hasattr(run, "cases")
+
+
 START_TEST = ("from calc import add" + NL + NL + NL + "def test_add():" + NL
               + "    assert add(2, 1) == 3" + NL)
 ASKS_ON_START_TEST = (
