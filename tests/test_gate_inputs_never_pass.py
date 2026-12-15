@@ -19,10 +19,40 @@ def held(r):
     return bool(r.ok) and not r.skipped and r.ran
 
 
+def a_project(where, yml=""):
+    (where / "orchestrate").mkdir(exist_ok=True)
+    (where / "orchestrate" / "project.yml").write_text(
+        "project:" + NL + "  name: p" + NL + yml, encoding="utf-8")
+    return where
+
+
 def a_failing_suite(where):
     (where / "tests").mkdir(exist_ok=True)
     (where / "tests" / "test_s.py").write_text(FAILING, encoding="utf-8")
     return where
+
+
+def classes(lines):
+    return ("<coverage><packages><package><classes>"
+            "<class filename=\"a.py\"><lines>" + lines
+            + "</lines></class></classes></package></packages></coverage>")
+
+
+# coverage: the report is the input
+
+
+@pytest.mark.parametrize("report", [
+    classes("<line hits=\"1\"/><line hits=\"0\"/><line hits=\"0\"/>"
+            "<line hits=\"0\"/><line hits=\"0\"/>"),
+    classes("<line number=\"1\" hits=\"x\"/><line number=\"2\" hits=\"1\"/>"),
+    classes("<line number=\"1\" hits=\"\"/><line number=\"2\" hits=\"1\"/>"),
+])
+def test_the_coverage_gate_does_not_hold_on_a_report_it_cannot_count(
+        tmp_path, report):
+    a_project(tmp_path, "coverage:" + NL + "  overall: 80" + NL)
+    (tmp_path / "coverage.xml").write_text(report, encoding="utf-8")
+    r = gates.build({"gate": "coverage"}, where=str(tmp_path)).run("x")
+    assert not held(r), r.detail
 
 
 # junit results: the file pytest writes is the input

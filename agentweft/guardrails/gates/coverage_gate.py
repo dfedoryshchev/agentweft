@@ -77,8 +77,16 @@ class CoverageGate(Gate):
             if paths and not any(fnmatch.fnmatchcase(fname, p) for p in paths):
                 continue
             for line in cls.iter("line"):
-                key = (fname, line.get("number"))
-                hit[key] = hit.get(key, False) or int(line.get("hits", 0)) > 0
+                number, hits = line.get("number"), line.get("hits", "0")
+                if not (number or "").strip().isdigit() \
+                        or not hits.strip().lstrip("-").isdigit():
+                    return self.could_not(
+                        False, "a line in " + name + " has number "
+                        + repr(number) + " and hits " + repr(hits),
+                        "could not count the coverage report " + name
+                        + ": a line with no number or no hit count")
+                key = (fname, number)
+                hit[key] = hit.get(key, False) or int(hits) > 0
 
         if not hit:
             return self.fail("no lines in " + name
