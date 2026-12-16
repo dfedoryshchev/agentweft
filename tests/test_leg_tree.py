@@ -210,7 +210,15 @@ def test_a_child_that_ended_and_is_not_read_yet_no_longer_runs():
         when = tree.born(proc.pid)
         assert tree.alive(proc.pid, when) is True
         proc.kill()
-        os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        if hasattr(os, "waitid"):
+            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        else:
+            # macos has no waitid: the exit is left unread while the kill
+            # lands
+            end = time.monotonic() + 10
+            while not tree.zombie(proc.pid) and time.monotonic() < end:
+                time.sleep(0.05)
+            assert tree.zombie(proc.pid)
         assert tree.alive(proc.pid, when) is False
         assert proc.pid not in [pid for pid, _ in tree.table()]
     finally:
