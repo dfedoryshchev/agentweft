@@ -1500,11 +1500,14 @@ class Run(object):
     def unheld_calls(self):
         """-> [(step id, why)] for every step and every call the runner makes
         itself whose provider would run a granted call outside its grant
-        (`Provider.unheld`), in the flow's order: the run is refused on them
-        before its first leg."""
+        (`Provider.unheld`) or names no model it may run on
+        (`Provider.model_refused`), in the flow's order: the run is refused
+        on them before its first leg."""
         out = []
-        for sid, used in self.by_step.items():
-            why = used.unheld()
+        steps = [step_id(s) for s in self.fm.steps]
+        for sid in steps + [k for k in self.by_step if k not in steps]:
+            used = self.provider_for(sid)
+            why = used.unheld() or used.model_refused()
             if why:
                 out.append((sid, why))
         return out

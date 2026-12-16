@@ -90,6 +90,18 @@ def test_a_run_with_no_grant_on_another_command_starts(tmp_path, monkeypatch,
     assert len(cli_.calls) >= 1
 
 
+def test_a_run_whose_local_codex_steps_ask_no_model_is_refused_before_its_first_step(
+        tmp_path, monkeypatch):
+    from test_codex_cli import LOCAL, build
+    a_flow(tmp_path, monkeypatch, "local", ["planner", "worker\ntools: [read]"])
+    p = build(tmp_path, monkeypatch, dict(LOCAL, models={}), tier=None)
+    run = engine.Run("local", runner.config("local"),
+                     {"planner": "", "worker": ""}, provider=p)
+    said = dict(run.unheld_calls())
+    assert "planner.md" in said and "worker.md" in said
+    assert all("gpt-oss:20b" in why for why in said.values())
+
+
 def test_a_run_whose_granted_step_has_another_command_stops_before_it(
         tmp_path, monkeypatch, fake_cli):
     a_flow(tmp_path, monkeypatch, "loose",

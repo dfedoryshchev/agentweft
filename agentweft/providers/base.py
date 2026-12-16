@@ -413,6 +413,11 @@ class Provider(object):
         return connectors.env_refused(self) or connectors.key_refused(self) \
             or self.unheld()
 
+    def model_refused(self):
+        """-> why a step on this provider names no model it may run on, ""
+        when it does: read for every step as the run starts."""
+        return ""
+
     def holds_grant(self):
         """whether the program this adapter starts is held to a step's grant:
         an adapter that starts none has no tool to hold, one that does holds
