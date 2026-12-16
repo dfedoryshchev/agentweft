@@ -162,8 +162,8 @@ besides the text:
   and each go is charged for all of it.
 - `retry_after` - the seconds a 429 or 503 asked to be left before going
   again (its `Retry-After`), set by openai-chat only; None otherwise. the
-  runner waits at least that long before the next go, never more than 60s
-  (`engine.LONGEST_WAIT`).
+  runner waits the longer of its own wait and the asked one, the asked one
+  cut to 60s (`engine.LONGEST_WAIT`).
 - `killed` - how many processes a cli call left running that were ended with
   it; None from a provider that starts none.
 - `metered` - where the usage of a go `claude` never answered for came from;
@@ -779,9 +779,9 @@ with the prompt on stdin (`-`). it takes endpoint kind `openai` with auth
   at the server, then sends the step to the Responses API there (`POST
   /v1/responses`, streamed, no auth header). a model the server lacks is
   pulled (`POST /api/pull`) before the step's first token. a step that
-  asks for no model is refused before any call, since Codex would ask for
-  its local default, `gpt-oss:20b`, and pull it: map a model under
-  `models:` on the connector, or ask for a tier or `--model-for`.
+  asks for no model refuses the run before its first step, since Codex
+  would ask for its local default, `gpt-oss:20b`, and pull it: map a model
+  under `models:` on the connector, or ask for a tier or `--model-for`.
 - **no version floor** is held: a `codex` that lacks a flag or a config key a
   step carries refuses the call itself, so the step fails, never runs
   unfenced. the flags, the events and the `local` route were checked

@@ -1,7 +1,9 @@
 """prints the connectors file's JSON Schema, and keeps every name of
-`connector_schema` importable from here. the package imports that module,
-never this one, so `python -m agentweft.providers.schema` runs this file
-fresh rather than one already loaded."""
+`connector_schema` importable from here. nothing `python -m` loads before
+it runs this file (the package's own imports) imports this one, so it runs
+fresh rather than as a module already loaded; the readers that do import it
+(runner/models.py, clients/schema.py, conformance/schema.py) are not on that
+chain."""
 import sys
 
 from .connector_schema import *  # noqa: F401,F403
