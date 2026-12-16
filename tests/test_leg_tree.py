@@ -308,6 +308,48 @@ def note(leg, *lines):
                                      encoding="utf-8")
 
 
+@pytest.mark.parametrize("now, kept", [
+    ({}, False),
+    ({1000: (1, 1, "other")}, False),
+    ({2001: (2000, 2000, "x")}, True),
+    ({1000: (1, 1, "b1000")}, True),
+], ids=["gone", "pid reused", "a group runs on", "leg runs"])
+def test_a_ledger_an_earlier_leg_left_goes_only_once_its_leg_and_groups_are_gone(
+        tmp_path, listed, monkeypatch, now, kept):
+    from agentweft.runner import state
+
+    procs, sent = listed
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(tree, "SWEEPS", True)
+    leg = "f-2026-12-03-180000"
+    earlier = tree.groups_path(leg, {"pid": 1000, "born": "b1000"})
+    other = tree.groups_path("f-2026-12-03-180000-2",
+                             {"pid": 1001, "born": "b1001"})
+    tree.folder().mkdir(parents=True)
+    earlier.write_text("2000 b2000\n", encoding="utf-8")
+    other.write_text("3000 b3000\n", encoding="utf-8")
+    procs.update(now)
+    assert tree.swept(leg) == ([] if kept else [earlier.name])
+    assert earlier.exists() is kept
+    assert other.exists()
+    assert sent == {"pids": [], "groups": []}
+
+
+def test_no_ledger_goes_while_the_groups_cannot_be_listed(tmp_path, listed,
+                                                          monkeypatch):
+    from agentweft.runner import state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(tree, "SWEEPS", True)
+    monkeypatch.setattr(tree, "table", lambda: None)
+    leg = "f-2026-12-03-180000"
+    earlier = tree.groups_path(leg, {"pid": 1000, "born": "b1000"})
+    tree.folder().mkdir(parents=True)
+    earlier.write_text("2000 b2000\n", encoding="utf-8")
+    assert tree.swept(leg) == []
+    assert earlier.exists()
+
+
 def test_a_ledger_group_whose_number_another_process_now_leads_is_not_the_leg_s(
         tmp_path, listed):
     procs, sent = listed

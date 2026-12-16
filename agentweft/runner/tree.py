@@ -28,6 +28,7 @@ refused its start.
 """
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -72,11 +73,61 @@ def groups_path(leg, said=None):
     said = said or registered(leg)
     if said is None:
         return None
+    return folder() / (str(leg) + "." + str(said["pid"]) + "-"
+                       + born_key(said.get("born")) + ".groups")
+
+
+def born_key(when):
+    """-> the part of a ledger's name that says when its process was born."""
     import hashlib
 
-    key = hashlib.sha256(str(said.get("born")).encode("utf-8")).hexdigest()
-    return folder() / (str(leg) + "." + str(said["pid"]) + "-" + key[:12]
-                       + ".groups")
+    return hashlib.sha256(str(when).encode("utf-8")).hexdigest()[:12]
+
+
+LEDGER_NAME = re.compile(r"^(\d+)-([0-9a-f]{12})\.groups$")
+# a ledger is how a leg owns its tree elsewhere than Windows, and only there
+# does `exists` ask without ending the process
+SWEEPS = sys.platform != "win32"
+
+
+def swept(leg):
+    """take away the ledgers earlier processes of `leg` left, each whose
+    process is gone and none of whose groups still runs: a leg killed with
+    no reaper, or whose tree never read empty, leaves its own, and nothing
+    else takes it away. one whose process may still run, or whose groups
+    cannot be listed, is kept. -> the names taken away."""
+    if not SWEEPS:
+        return []
+    try:
+        names = sorted(os.listdir(str(folder())))
+    except OSError:
+        return []
+    out, listed = [], None
+    for n in names:
+        m = LEDGER_NAME.match(n[len(str(leg)) + 1:]) \
+            if n.startswith(str(leg) + ".") else None
+        if m is None:
+            continue
+        pid = int(m.group(1))
+        now = born(pid)
+        if (now is None and exists(pid)) or \
+                (now is not None and born_key(now) == m.group(2)):
+            continue
+        if listed is None:
+            listed = table()
+            if listed is None:
+                return out
+        path = folder() / n
+        held = {g for g, when in read_groups(path).items() if ours(g, when)}
+        if any(g in held for _, g in listed):
+            continue
+        with LEDGER_LOCK:
+            try:
+                path.unlink()
+                out.append(n)
+            except OSError:
+                pass
+    return out
 
 
 def name(leg):
@@ -302,6 +353,7 @@ def own(leg, run=None):
     said = {"pid": me, "born": born(me), "run": str(run or leg)}
     folder().mkdir(parents=True, exist_ok=True)
     claim(leg, said)
+    swept(leg)
     kind, handle = NONE, None
     if sys.platform == "win32":
         import ctypes
@@ -453,6 +505,12 @@ def groups(leg, said=None):
     path = groups_path(leg, said)
     if path is None:
         return {}
+    return read_groups(path)
+
+
+def read_groups(path):
+    """-> {pgid: when its leader was born, None when not known} for every
+    group the ledger at `path` holds."""
     try:
         raw = path.read_text(encoding="utf-8")
     except OSError:
