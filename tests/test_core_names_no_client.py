@@ -36,6 +36,9 @@ SHELL = "the shell doctor was started from, as an operator names it"
 OTHERS = {
     ("agentweft/runner/doctor.py", "Bash"): SHELL,
     ("agentweft/runner/doctor.py", "PowerShell"): SHELL,
+    ("agentweft/mcp/client.py", "PowerShell"):
+        "the kind of script a context server's command finds, which is"
+        " never started",
     ("agentweft/runner/handoff.py", "Read"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Grep"): MODEL_TOOLS,
     ("agentweft/runner/handoff.py", "Glob"): MODEL_TOOLS,
