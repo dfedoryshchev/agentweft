@@ -201,8 +201,8 @@ def py_files(root):
         out = subprocess.run(owngit.argv("-C", str(root), "ls-files", "-co",
                                          "--exclude-standard", "-z", "--",
                                          "*.py"),
-                             capture_output=True, text=True, check=True,
-                             env=owngit.env()).stdout
+                             capture_output=True, text=True, encoding="utf-8",
+                             check=True, env=owngit.env()).stdout
     except (OSError, subprocess.CalledProcessError):
         return []
     return [Path(root) / f for f in out.split("\0") if f]

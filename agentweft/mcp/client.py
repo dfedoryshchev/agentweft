@@ -63,8 +63,8 @@ class Client(object):
         try:
             r = subprocess.run(started(self.command), input=payload,
                                capture_output=True, text=True,
-                               timeout=self.timeout, cwd=self.cwd,
-                               env=stripped())
+                               encoding="utf-8", timeout=self.timeout,
+                               cwd=self.cwd, env=stripped())
         except FileNotFoundError:
             return [{"error": {"message": self.command[0] + " is not on PATH"}}]
         except Unlaunchable as e:

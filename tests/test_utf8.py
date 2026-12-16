@@ -1,8 +1,10 @@
+import ast
 import datetime
 import io
 import json
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import gates
@@ -285,6 +287,69 @@ def test_python_m_agentweft_evals_prints_outside_cp1252_whole(monkeypatch):
     monkeypatch.setattr(sys, "argv", ["agentweft.evals", "wide"])
     out = printed_on_cp1252(monkeypatch, evals.main)
     assert out == (said + "\n").encode("utf-8")
+
+
+PROCESS = ("run", "Popen", "check_output", "call", "check_call")
+
+
+def arg(call, name, at):
+    """-> the argument `name` of `call`, by keyword or at position `at`."""
+    for k in call.keywords:
+        if k.arg == name:
+            return k.value
+    return call.args[at] if at is not None and len(call.args) > at else None
+
+
+def on(node):
+    return node is not None and not (isinstance(node, ast.Constant)
+                                     and not node.value)
+
+
+def no_encoding(call):
+    """-> what kind of text call `call` is when it reads or writes text with
+    the machine's code page, else None."""
+    f = call.func
+    name = f.id if isinstance(f, ast.Name) else getattr(f, "attr", None)
+    owner = ast.unparse(f.value) if isinstance(f, ast.Attribute) else ""
+    if name == "open" and owner != "os" or name == "fdopen":
+        # open(file, mode, buffering, encoding) and os.fdopen(fd, ...) take
+        # the file first; a path's own open(mode, buffering, encoding) does not
+        first = owner in ("", "io", "os")
+        mode = arg(call, "mode", 1 if first else 0)
+        if isinstance(mode, ast.Constant) and "b" in str(mode.value):
+            return None
+        at = 3 if first else 2
+        return None if arg(call, "encoding", at) else (owner + "." + name
+                                                       ).lstrip(".")
+    if name == "read_text":
+        return None if arg(call, "encoding", 0) else name
+    if name == "write_text":
+        return None if arg(call, "encoding", 1) else name
+    if name in PROCESS and owner in ("", "subprocess"):
+        text = on(arg(call, "text", None)) or on(
+            arg(call, "universal_newlines", None)) or arg(
+            call, "errors", None) is not None
+        return "subprocess." + name if text and not arg(
+            call, "encoding", None) else None
+    if name == "popen" and owner == "os":
+        return "os.popen"
+    return None
+
+
+def test_no_text_call_leaves_the_encoding_to_the_machine():
+    """the default is the code page on Windows, cp1252 there, which garbles or
+    refuses what a tool or a model said outside it."""
+    root = Path(__file__).resolve().parent.parent
+    found = []
+    for path in sorted((root / "agentweft").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                kind = no_encoding(node)
+                if kind:
+                    found.append(path.relative_to(root).as_posix() + ":"
+                                 + str(node.lineno) + " " + kind)
+    assert found == [], "\n".join(found)
 
 
 def test_a_piped_run_on_an_ascii_locale_prints_utf8():
