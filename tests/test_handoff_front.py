@@ -2,7 +2,9 @@
 one sentence, the suite, the one decision with a recommendation and its size,
 then why, what was not done and the product gaps, each doubt once. the full
 record follows below it."""
+import ast
 import datetime
+import re
 import sys
 from pathlib import Path
 
@@ -313,6 +315,52 @@ def test_no_shipped_prompt_teaches_a_pipe_separated_assumption():
         text = path.read_text(encoding="utf-8").lower()
         assert "| why:" not in text, path
         assert "| if wrong:" not in text, path
+
+
+# every file a step, the lead or the supervisor session is taught from
+TAUGHT = ("agentweft/fragments", "agentweft/roles/library", "agentweft/skills",
+          "agentweft/integrations/claude-code/skills", "flows")
+# a line may name the character itself, to forbid it
+NAMED = "`|`"
+
+
+def test_no_taught_line_carries_a_pipe():
+    shipped = [p for top in TAUGHT for p in sorted(Path(top).rglob("*.md"))]
+    assert len(shipped) > 20
+    found = []
+    for path in shipped:
+        for n, line in enumerate(
+                path.read_text(encoding="utf-8").split("\n"), 1):
+            if "|" in line.replace(NAMED, ""):
+                found.append(path.as_posix() + ":" + str(n) + ": "
+                             + line[:120])
+    assert found == [], "\n".join(found)
+
+
+SPAN = re.compile(r"`([^`\n]+)`")
+PLACEHOLDER = re.compile(r"<[a-z][^<>]*>")
+
+
+def test_no_line_format_a_prompt_string_teaches_carries_a_pipe():
+    """a format the runner adds to a prompt is a backticked line with a
+    `<placeholder>` in it; a docstring describing a format an older record
+    still carries is not taught."""
+    found = []
+    for path in sorted(Path("agentweft").rglob("*.py")):
+        name = path.as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        docs = {id(n.body[0].value) for n in ast.walk(tree)
+                if isinstance(n, (ast.Module, ast.FunctionDef,
+                                  ast.AsyncFunctionDef, ast.ClassDef))
+                and n.body and isinstance(n.body[0], ast.Expr)
+                and isinstance(n.body[0].value, ast.Constant)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) \
+                    and id(node) not in docs:
+                found += [name + ":" + str(node.lineno) + ": " + span
+                          for span in SPAN.findall(node.value)
+                          if "|" in span and PLACEHOLDER.search(span)]
+    assert found == [], "\n".join(found)
 
 
 def stopped_decision(tmp_path, monkeypatch, fake_cli, said, steps=None,
