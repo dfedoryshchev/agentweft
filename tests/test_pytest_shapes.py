@@ -401,11 +401,16 @@ def test_a_deselected_test_is_absent_on_both_sides(tmp_path):
     assert starttests.gone_red(found, {FILE + "::test_ok": (P, "")}) == []
 
 
-def test_collect_only_in_the_place_could_not_run(tmp_path):
-    there = a_module(tmp_path, TWO, "addopts = --co")
+@pytest.mark.parametrize("ini", ["addopts = --co", "addopts = -x --co",
+                                 "addopts = --collectonly"])
+def test_collect_only_in_the_place_is_overridden_and_every_outcome_read(
+        tmp_path, ini):
+    there = a_module(tmp_path, TWO, ini)
     found, why = starttests.run_tests(starttests.base_of(None), [FILE], there,
                                       120)
-    assert found is None and why.startswith("pytest exited 0")
+    assert why == ""
+    assert found == {FILE + "::test_no": (F, "assert False"),
+                     FILE + "::test_ok": (P, "")}
 
 
 def test_several_workers_read_the_same(tmp_path):
