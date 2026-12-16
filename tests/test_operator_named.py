@@ -146,6 +146,125 @@ def test_every_page_that_says_your_is_a_page_written_to_its_reader():
     assert not set(READER_PAGES) & set(OPERATOR_PAGES)
 
 
+YOUR = re.compile(r"\byours?\b", re.I)
+# the product's strings that say "your" to a step, the lead or a model's own
+# words, never to the operator: (file, a piece of the string) -> that reader
+SAID_TO_ANOTHER = {
+    ("agentweft/evals/recording.py", "your last answer failed a gate"):
+        "the runner's note to the step a gate sent back",
+    ("agentweft/guardrails/factsread.py", "that your brief did not hand"):
+        "facts handed to the step that opened the file",
+    ("agentweft/guardrails/police.py", r"your\s+"):
+        "a pattern for injected text, not words anyone is told",
+    ("agentweft/guardrails/shellwrite.py", "in your handoff block"):
+        "a refusal sent back to the step's tool call",
+    ("agentweft/guardrails/shellwrite.py", "needs in your answer."):
+        "a refusal sent back to the step's tool call",
+    ("agentweft/runner/asking.py", "the recommendations of your"):
+        "the lead's prompt on a hand-back",
+    ("agentweft/runner/asking.py", "your why is added to the request"):
+        "the lead's prompt on a hand-back",
+    ("agentweft/runner/asking.py", "your pick is recorded"):
+        "the asking step's prompt, the answers it may give",
+    ("agentweft/runner/brief.py", "to steer your"):
+        "the tester's brief",
+    ("agentweft/runner/consult.py", "about your question"):
+        "the consulting step's prompt",
+    ("agentweft/runner/errors.py", "hit your limit"):
+        "a provider's own words the runner matches",
+    ("agentweft/runner/fanout.py", "your task, only this one"):
+        "a fanned step's brief",
+    ("agentweft/runner/gating.py", "your last answer failed a gate"):
+        "the runner's note to the step a gate sent back",
+    ("agentweft/runner/lead.py", "your last answer left questions"):
+        "the lead's prompt on its one more go",
+    ("agentweft/runner/goal.py", "part of your work"):
+        "a step's goal line",
+    ("agentweft/runner/lead.py", "SINCE YOUR PAGE"):
+        "the lead's prompt",
+    ("agentweft/runner/lead.py", "or your decision stands"):
+        "the lead's prompt",
+    ("agentweft/runner/lead.py", "puts it back, your words"):
+        "the lead's prompt",
+    ("agentweft/runner/prompts.py", "carries on your own session"):
+        "a step carried on in its own session",
+    ("agentweft/runner/question.py", "|my|your)"):
+        "a pattern of determiners, not words anyone is told",
+    ("agentweft/runner/ruling.py", "each QUESTION your plan asked"):
+        "the planner's prompt on a hand-back",
+    ("agentweft/runner/run.py", "outside your part"):
+        "a fanned step's brief",
+    ("agentweft/runner/wouldpass.py", "your last go added no case"):
+        "the tester's prompt",
+}
+# whole strings: the old hand-back word, still read so answers already given
+# replay, and a determiner in a word list
+SAID_WHOLE = {("agentweft/runner/ruling.py", "yours"),
+              ("agentweft/runner/ruling.py", "your")}
+# product files read by a step or the supervisor session, never shown to the
+# operator as written, each with that reader
+READ_BY_ANOTHER = {
+    "agentweft/fragments/*": "taught to a step",
+    "agentweft/roles/library/*": "a role's prompt, read by its step",
+    "agentweft/skills/*": "a skill a step loads",
+    "agentweft/integrations/claude-code/skills/*":
+        "the supervisor session's skill, which speaks of the operator",
+    "agentweft/conformance/fixtures/*": "a provider's recorded words",
+    "flows/*.md": "a flow's step prompts and instructions",
+}
+TEXT = (".md", ".yaml", ".yml", ".json", ".txt", ".toml")
+
+
+def strings_saying_your():
+    for path in sorted((ROOT / "agentweft").rglob("*.py")):
+        name = path.relative_to(ROOT).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        skip = docstrings(tree)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) \
+                    and id(node) not in skip and YOUR.search(node.value):
+                yield name, node.lineno, node.value
+
+
+def said_to_another(name, value):
+    return (name, value) in SAID_WHOLE or any(
+        name == f and piece in value for f, piece in SAID_TO_ANOTHER)
+
+
+def test_no_string_the_product_shows_the_operator_says_your():
+    found = [name + ":" + str(n) + ": " + value[:120]
+             for name, n, value in strings_saying_your()
+             if not said_to_another(name, value)]
+    assert found == [], "\n".join(found)
+
+
+def test_every_string_allowed_to_say_your_is_still_there():
+    held = list(strings_saying_your())
+    gone = [f + ": " + piece for f, piece in SAID_TO_ANOTHER
+            if not any(name == f and piece in value
+                       for name, _, value in held)]
+    gone += [f + ": " + v for f, v in SAID_WHOLE
+             if not any(name == f and value == v for name, _, value in held)]
+    assert gone == [], "\n".join(gone)
+
+
+def test_no_product_file_the_operator_reads_says_your():
+    import fnmatch
+
+    found = []
+    for path in sorted(list((ROOT / "agentweft").rglob("*"))
+                       + list((ROOT / "flows").rglob("*"))):
+        name = path.relative_to(ROOT).as_posix()
+        if not path.is_file() or path.suffix not in TEXT or any(
+                fnmatch.fnmatchcase(name, glob) for glob in READ_BY_ANOTHER):
+            continue
+        for n, line in enumerate(
+                path.read_text(encoding="utf-8").split("\n"), 1):
+            if YOUR.search(line):
+                found.append(name + ":" + str(n) + ": " + line[:120])
+    assert found == [], "\n".join(found)
+
+
 GO = "agentweft led --resume x"
 DONE = [("planner.md", 3)]
 

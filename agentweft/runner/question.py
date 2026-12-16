@@ -39,7 +39,8 @@ MOVE, WAIT, STOP = "move", "wait", "stop"
 
 LABELS = {OVERRIDE: ("let the request win",
                      "the spec line is changed by a ruling"),
-          REQUEST: ("keep the spec", "the request is narrowed by your words"),
+          REQUEST: ("keep the spec",
+                    "the request is narrowed by the operator's words"),
           YOU_DECIDE: ("the lead decides",
                        "the run's lead picks by its recommendation, and the"
                        " head lists it as decided for the operator"),
@@ -679,7 +680,7 @@ def worded(q):
     words alone answer, and which picks need words."""
     names = dict((o["id"], o["label"]) for o in q["options"])
     need = [names[i] for i in ids_of(q) if i in (OVERRIDE, REQUEST, RAISE)]
-    alone = "your words alone answer it" if ANSWER in ids_of(q) else \
+    alone = "words alone answer it" if ANSWER in ids_of(q) else \
         "words alone answer it only when they open with " + ", ".join(
             OPENS[i].strip() for i in ids_of(q) if i in (OVERRIDE, REQUEST)) \
         if any(i in (OVERRIDE, REQUEST) for i in ids_of(q)) else \

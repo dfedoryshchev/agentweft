@@ -632,8 +632,8 @@ API_HEAD = [
     "  4. Azure OpenAI: its URL asked next",
     "  5. Ollama: at http://localhost:11434/v1",
     "  6. vLLM: at http://localhost:8000/v1",
-    "  7. a URL: a gateway or a server of your own; its address and the"
-    " format it speaks asked next"]
+    "  7. a URL: a gateway or a server the operator runs; its address and"
+    " the format it speaks asked next"]
 API_ASKED = [FIRST, choose(7, "Anthropic")]
 KEYED = ["how it signs in: key, the one that fits"]
 NONE_OR_KEY = ["how it signs in", "  1. none (default): no credential",

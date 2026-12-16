@@ -40,8 +40,8 @@ NOTES = {"gateway": "its URL asked next",
 EXAMPLES = 3
 RUNNER_SAID = "a program on this machine runs each step and edits the files"
 API_SAID = "agentweft calls the model over http, for text steps, no file edits"
-URL_SAID = ("a gateway or a server of your own; its address and the format"
-            " it speaks asked next")
+URL_SAID = ("a gateway or a server the operator runs; its address and the"
+            " format it speaks asked next")
 SIGNS = {"login": "the runner's own login (a subscription or a console"
                   " login), nothing to hand it",
          "key": "an API key, read from a file at each call",

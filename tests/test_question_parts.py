@@ -142,7 +142,7 @@ def test_one_needs_with_parts_1_to_4_shows_every_part_in_words():
                                "is a miss logged?", "who clears it?"), 1):
         assert any(line.startswith(str(n) + ". " + words) for line in said), \
             said
-    assert said[-1] == "your next message is the answer"
+    assert said[-1] == "the next message is the answer"
     assert "(recommended)" not in json.dumps(ask)
     assert not any(line.startswith("the run recommends: none") for line in
                    said if line[:1].isdigit())
@@ -173,7 +173,7 @@ def test_a_numbered_list_in_a_flow_with_a_lead_prints_no_option_label():
     _, asking = asked(FOUR, leads=True)
     said = ClaudeCode().ask(asking, False)["words"]["say"].split("\n")
     assert not any(lead in line for line in said), said
-    assert said[-1] == "your next message is the answer"
+    assert said[-1] == "the next message is the answer"
     assert ClaudeCode().answer_of(asking, {"picked": lead}) == (
         question.YOU_DECIDE, "")
     _, alone = asked(FOUR)

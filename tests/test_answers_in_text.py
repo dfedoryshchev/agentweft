@@ -165,7 +165,7 @@ def test_a_words_question_says_no_recommend_that_names_no_answer(text, rec):
         ask = ClaudeCode().ask(asking, False)
         say = ask["words"]["say"]
         assert "the run recommends" not in say, say
-        assert say.split("\n")[-1] == "your next message is the answer"
+        assert say.split("\n")[-1] == "the next message is the answer"
 
 
 @pytest.mark.parametrize("text, rec", [
@@ -228,7 +228,7 @@ def test_a_question_whose_only_answer_is_words_is_asked_in_words():
     said = words["say"].split("\n")
     assert said[0] == "what should total(None) do?"
     assert "the run recommends: raise TypeError, as sum does" in said
-    assert said[-1] == "your next message is the answer"
+    assert said[-1] == "the next message is the answer"
     for line in said:
         assert not line.lower().startswith(("i recommend", "i would",
                                             "recommended:"))
@@ -244,7 +244,7 @@ def test_a_words_question_in_a_flow_with_a_lead_prints_no_option_label():
     said = ask["words"]["say"].split("\n")
     assert said == ["what should total(None) do?",
                     "the run recommends: raise TypeError, as sum does",
-                    "your next message is the answer"], said
+                    "the next message is the answer"], said
     assert ClaudeCode().answer_of(asking, {"picked": lead}) == (
         question.YOU_DECIDE, "")
 
@@ -264,7 +264,7 @@ def test_a_policed_words_question_says_it_is_data_with_no_tag(monkeypatch,
     say = got["ask"]["words"]["say"]
     assert say.startswith(police.UNTRUSTED)
     assert "<untrusted-data-" not in say and "a.md -> b.md, or not?" in say
-    assert say.endswith("\nyour next message is the answer")
+    assert say.endswith("\nthe next message is the answer")
 
 
 def test_reply_in_words_and_enter_words_are_never_a_picker_option():

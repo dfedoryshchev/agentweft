@@ -3,7 +3,7 @@
 # copied from https://platform.claude.com/docs/en/about-claude/pricing on
 # 2026-10-12, the claude api's own list prices: no batch discount, no fast
 # mode, no US-only inference, no negotiated rate. prices move. when they do,
-# edit this file, or keep a prices.yaml of your own in the directory you run
+# edit this file, or keep another prices.yaml in the directory a run starts
 # from (or name one in PRICES) and that one is read instead of this one.
 #
 # a model that is not in here is reported with no price, never as free. the

@@ -22,7 +22,7 @@ RECOMMENDED = " (recommended)"
 NAMED = "the step runs again with this answer"
 RUN_SAID = " (the run's words: %s)"
 RECOMMENDS = "the run recommends: "
-NEXT = "your next message is the answer"
+NEXT = "the next message is the answer"
 # how many questions one AskUserQuestion call takes; a header is at most 12
 # characters
 QUESTIONS = 4
