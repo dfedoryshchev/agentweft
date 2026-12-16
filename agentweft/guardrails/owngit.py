@@ -33,14 +33,43 @@ CHECKS_LENGTH = os.name == "nt"
 SPELLS_BYTES = os.name != "nt"
 
 
+# the provider credentials the run may hold, as far as a name alone says;
+# `gates.base.credentials` adds the names only the providers know
+CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_OAUTH_",
+                       "CLAUDE_CODE_GATEWAY_TOKEN")
+CREDENTIALS = ("API_KEY",)
+# a part of a name, split on `_`, that says the value is a secret, alone or
+# at the end of the part (`APIKEY`, `ACCESSTOKEN`)
+SECRET_WORDS = ("KEY", "KEYS", "TOKEN", "TOKENS", "SECRET", "SECRETS",
+                "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS")
+# the name a connector's key file is given by (`connectors.key_var`)
+KEY_FILE = "AGENTWEFT_KEY_FILE"
+PACKAGED = __name__ == "agentweft.guardrails.owngit"
+
+
 class Refused(OSError):
     """agentweft's own git was not started, and why."""
+
+
+def secret_shaped(name):
+    """whether the name `name` says it holds a secret (SECRET_WORDS)."""
+    return any(part.endswith(SECRET_WORDS)
+               for part in name.upper().split("_") if part)
 
 
 def env(base=None):
     """-> the environment agentweft's own git starts with: `base` (or this
     process's) without the provider credentials, since a command the place's
-    config names runs with git's environment."""
+    config names runs with git's environment. this file loaded by its path,
+    outside the package, leaves out every name shaped as a secret as well."""
+    base = os.environ if base is None else base
+    if not PACKAGED:
+        # the shell-write hook loads this file by its path under `python -I`,
+        # where the package does not import, or imports another copy of it
+        return {k: v for k, v in base.items()
+                if k.upper() not in CREDENTIALS + (KEY_FILE,)
+                and not k.upper().startswith(CREDENTIAL_PREFIXES)
+                and not secret_shaped(k)}
     from agentweft.guardrails.gates.base import stripped
 
     return stripped(base)

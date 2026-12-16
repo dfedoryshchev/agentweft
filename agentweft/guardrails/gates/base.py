@@ -12,6 +12,11 @@ import subprocess
 import tempfile
 
 from agentweft.guardrails import redact
+# the provider credentials the run may hold: a gate runs the project's
+# commands and tests a model wrote, and neither is handed them
+from agentweft.guardrails.owngit import (CREDENTIAL_PREFIXES,  # noqa: F401
+                                         CREDENTIALS, SECRET_WORDS,
+                                         secret_shaped)
 
 CSI = re.compile("\x1b\\[[0-?]*[ -/]*[@-~]")
 
@@ -82,23 +87,6 @@ def not_found(program, e):
     said = "not on PATH: " + str(program)
     return said + " (" + e.cause + ")" if isinstance(e, NoInterpreter) \
         else said
-
-
-# the provider credentials the run may hold: a gate runs the project's
-# commands and tests a model wrote, and neither is handed them
-CREDENTIAL_PREFIXES = ("ANTHROPIC_", "CLAUDE_CODE_OAUTH_",
-                       "CLAUDE_CODE_GATEWAY_TOKEN")
-CREDENTIALS = ("API_KEY",)
-# a part of a name, split on `_`, that says the value is a secret, alone or
-# at the end of the part (`APIKEY`, `ACCESSTOKEN`)
-SECRET_WORDS = ("KEY", "KEYS", "TOKEN", "TOKENS", "SECRET", "SECRETS",
-                "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS")
-
-
-def secret_shaped(name):
-    """whether the name `name` says it holds a secret (SECRET_WORDS)."""
-    return any(part.endswith(SECRET_WORDS)
-               for part in name.upper().split("_") if part)
 
 
 def credentials():

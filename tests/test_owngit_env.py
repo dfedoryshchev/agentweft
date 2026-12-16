@@ -2,6 +2,7 @@
 holds: a place's git config can name commands of its own (a filter driver, a
 textconv, a credential helper), and git runs them with the environment it
 was started with."""
+import json
 import os
 import subprocess
 import sys
@@ -91,6 +92,37 @@ def test_the_hook_listing_before_every_git_sees_no_credential(tmp_path,
     seen = spy(monkeypatch)
     owngit.argv("-C", str(where), "status")
     assert seen and all(held(env) for _, env in seen)
+
+
+BY_PATH = ("import importlib.util, json, sys\n"
+           "spec = importlib.util.spec_from_file_location('owngit',"
+           " sys.argv[1])\n"
+           "m = importlib.util.module_from_spec(spec)\n"
+           "spec.loader.exec_module(m)\n"
+           "print(json.dumps(sorted(m.env())))\n")
+
+
+def by_path_env(extra=None):
+    env = dict(os.environ, **(extra or {}))
+    r = subprocess.run([sys.executable, "-I", "-c", BY_PATH, owngit.__file__],
+                       capture_output=True, encoding="utf-8", timeout=60,
+                       env=env)
+    assert r.returncode == 0, r.stderr
+    return {n.upper() for n in json.loads(r.stdout)}
+
+
+def test_owngit_loaded_by_its_path_outside_the_package_strips_the_credentials():
+    names = by_path_env()
+    assert "PLAIN_VALUE" in names
+    assert sorted(names & set(DECOYS)) == []
+
+
+def test_owngit_loaded_by_its_path_strips_every_credential_the_run_names():
+    from agentweft.guardrails.gates import base
+
+    every = {n: "decoy" for n in base.credentials()}
+    every.update({p + "X": "decoy" for p in base.CREDENTIAL_PREFIXES})
+    assert sorted(by_path_env(every) & {n.upper() for n in every}) == []
 
 
 @pytest.mark.skipif(os.name == "nt", reason="git for windows runs a filter "
