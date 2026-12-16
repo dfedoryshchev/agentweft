@@ -16,19 +16,29 @@ from . import transport
 
 def started(command):
     """-> `command` with a bare first word replaced by the file the full
-    folders on PATH hold for it, since the server starts in the place, where
-    an empty, `.` or relative PATH entry finds a file a step wrote. raises
-    FileNotFoundError when they hold none. windows searches agentweft's own
-    folder, not the server's, and is left to that search."""
+    folders on PATH hold for it (`launcher.on_path`), since the server
+    starts in the place, where an empty, `.` or relative PATH entry finds a
+    file a step wrote, and Windows searches the folder agentweft runs in
+    before PATH. raises FileNotFoundError when they hold none, and
+    launcher.Unlaunchable for a PowerShell script, never started, or an
+    argument a shim would not pass on as it is."""
     from agentweft.providers import launcher
 
     first = command[0]
-    if os.name == "nt" or "/" in first:
+    if "/" in first or (os.name == "nt" and "\\" in first):
         return command
     found = launcher.on_path(first)
     if found is None:
         raise FileNotFoundError(2, "No such file or directory", first)
-    return [found] + list(command[1:])
+    kind = os.path.splitext(found)[1].lower()
+    if kind in launcher.NEVER:
+        raise launcher.Unlaunchable(
+            first + " is a PowerShell script (" + found + "), which is never"
+            " started here: name the server's own executable in context:"
+            " command")
+    how = launcher.CMD if kind in launcher.SHIMS and os.name == "nt" \
+        else launcher.DIRECT
+    return launcher.argv_of(launcher.Plan(found, how), list(command[1:]))
 
 
 class Client(object):
@@ -47,6 +57,7 @@ class Client(object):
         to start and holding one open across a whole run is a thing to get
         wrong later, not now."""
         from agentweft.guardrails.gates.base import stripped
+        from agentweft.providers.launcher import Unlaunchable
 
         payload = "".join(transport.dumps(m) for m in messages)
         try:
@@ -56,6 +67,8 @@ class Client(object):
                                env=stripped())
         except FileNotFoundError:
             return [{"error": {"message": self.command[0] + " is not on PATH"}}]
+        except Unlaunchable as e:
+            return [{"error": {"message": str(e)}}]
         except subprocess.TimeoutExpired:
             return [{"error": {"message": "timed out"}}]
         return transport.parse_lines(r.stdout or "")

@@ -2,6 +2,7 @@
 written as one string is refused when the flow loads, not read later as a
 program whose name is the whole line."""
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -25,6 +26,55 @@ def test_a_context_command_that_is_no_argument_list_is_refused(command):
 
 def test_a_context_command_as_a_list_loads():
     assert spec.load(flow(["a-server", "--stdio"])).name == "x"
+
+
+def a_program(folder, name, ext=".exe"):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (name + (ext if sys.platform == "win32" else ""))
+    path.write_bytes(b"")
+    path.chmod(0o755)
+    return path
+
+
+def test_a_server_is_started_from_the_full_folders_on_path_not_the_place(
+        tmp_path, monkeypatch):
+    from agentweft.mcp import client
+
+    place = tmp_path / "place"
+    a_program(place, "a-server")
+    found = a_program(tmp_path / "full", "a-server")
+    monkeypatch.setenv("PATH", str(tmp_path / "full"))
+    monkeypatch.chdir(place)
+    argv = client.started(["a-server", "--stdio"])
+    assert Path(argv[0]).resolve() == found.resolve()
+    assert argv[1:] == ["--stdio"]
+
+
+def test_a_server_found_nowhere_on_path_is_not_started(tmp_path, monkeypatch):
+    from agentweft.mcp import client
+
+    place = tmp_path / "place"
+    a_program(place, "a-server")
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.chdir(place)
+    with pytest.raises(FileNotFoundError):
+        client.started(["a-server", "--stdio"])
+    assert client.Client(["a-server", "--stdio"], timeout=5,
+                         cwd=str(place)).list_tools() == (
+        None, "a-server is not on PATH")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="a PowerShell script is"
+                    " a Windows file kind")
+def test_a_server_that_is_a_powershell_script_is_never_started(tmp_path,
+                                                                monkeypatch):
+    from agentweft.mcp import client
+
+    a_program(tmp_path / "full", "a-server", ".ps1")
+    monkeypatch.setenv("PATH", str(tmp_path / "full"))
+    monkeypatch.chdir(tmp_path)
+    tools, err = client.Client(["a-server", "--stdio"], timeout=5).list_tools()
+    assert tools is None and "PowerShell" in err
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="windows searches the"
