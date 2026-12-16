@@ -793,6 +793,8 @@ def started(argv, start, env, hidden=False, **kw):
         found = shutil.which(program, path=(env or os.environ).get("PATH"))
     if found is None:
         raise FileNotFoundError(2, "No such file or directory", program)
+    if not os.access(found, os.X_OK):
+        raise PermissionError(13, "Permission denied", program)
     return start(TRAMPOLINE + list(argv), env=env, **kw)
 
 
