@@ -54,6 +54,7 @@ import json
 import math
 import os
 import re
+import stat
 import threading
 import time
 from pathlib import Path
@@ -62,6 +63,11 @@ from agentweft.guardrails import snapshot
 from agentweft.orchestrate import facts
 
 FILE = "facts.json"
+# windows reports a junction as a folder; its reparse tag says it is a link
+JUNCTION = 0xA0000003
+# what the store's account holds for a link or a junction under facts/,
+# never read through, with where it points after it
+LINKED = b"\0link\0"
 # the retro's own edits, one entry per path its go changed
 EDITS_FILE = "retro-edits.json"
 # new facts one run may write; more is a trail nobody reads
@@ -632,6 +638,59 @@ def give(fh):
     fh.close()
 
 
+def is_link(path):
+    """whether `path` is a symbolic link or a junction, never following
+    it."""
+    try:
+        st = os.lstat(str(path))
+    except OSError:
+        return False
+    return stat.S_ISLNK(st.st_mode) or getattr(st, "st_reparse_tag",
+                                               0) == JUNCTION
+
+
+def walked(base):
+    """-> (the files, the links and junctions, the folders) at or under
+    `base`, each list sorted, never read through a link or a junction:
+    `base` itself is the one link when it is one."""
+    base = Path(base)
+    if is_link(base):
+        return [], [base], []
+    files, links, folders, todo = [], [], [], [base]
+    while todo:
+        folder = todo.pop()
+        try:
+            names = os.listdir(str(folder))
+        except OSError:
+            continue
+        for name in names:
+            p = folder / name
+            if is_link(p):
+                links.append(p)
+            elif p.is_dir():
+                folders.append(p)
+                todo.append(p)
+            elif p.is_file():
+                files.append(p)
+    return sorted(files), sorted(links), sorted(folders)
+
+
+def link_mark(path):
+    """-> the bytes the store's account keeps for the link at `path`."""
+    try:
+        return LINKED + os.fsencode(os.readlink(str(path)))
+    except (OSError, ValueError):
+        return LINKED
+
+
+def drop_link(path):
+    """take away the link or junction at `path`, never what it points at."""
+    try:
+        os.unlink(str(path))
+    except OSError:
+        os.rmdir(str(path))
+
+
 class Store(object):
     """the runner's own record of the facts in one place, and the only way a
     fact is written there. `off` is a flow's `lane: off`: the run reads,
@@ -717,16 +776,18 @@ class Store(object):
 
     def now(self):
         """-> {path under the place: bytes} for every one of the store's
-        files (`facts.is_store`)."""
-        base = facts.folder(self.root)
-        if not base.is_dir():
-            return {}
+        files (`facts.is_store`), and for every link or junction there that
+        is not a link to one of the project's own files (`link_mark`): one
+        is never read through."""
+        files, links, _ = walked(facts.folder(self.root))
         out = {}
-        for p in sorted(base.rglob("*")):
-            if p.is_file() and facts.is_store(
-                    p.relative_to(self.root).as_posix()):
+        for p in links:
+            if facts.is_store(self.rel(p)) or not p.is_file():
+                out[self.rel(p)] = link_mark(p)
+        for p in files:
+            if facts.is_store(self.rel(p)):
                 try:
-                    out[p.relative_to(self.root).as_posix()] = p.read_bytes()
+                    out[self.rel(p)] = p.read_bytes()
                 except OSError:
                     continue
         return out
@@ -745,15 +806,17 @@ class Store(object):
 
     def astray(self):
         """-> why nothing can be written into the store, "" when it can:
-        facts/ is a link, or leads out of the place, and a write would land
-        wherever it points."""
+        facts/, or a folder or file under it, is a link or a junction, or
+        facts/ leads out of the place, and a write would land wherever it
+        points."""
         base = facts.folder(self.root)
-        if not os.path.islink(str(base)) \
-                and not facts.outside(self.root, facts.FOLDER):
+        links = walked(base)[1]
+        if not links and not facts.outside(self.root, facts.FOLDER):
             return ""
-        return (str(base) + " is a link or leads out of the place, and facts"
-                " are written only into a folder of the place itself, so"
-                " none was written: put a plain facts/ folder there")
+        return (str(links[0] if links else base) + " is a link or leads out"
+                " of the place, and facts are written only into a folder of"
+                " the place itself, so none was written: put a plain facts/"
+                " folder there")
 
     def heal(self, today=None):
         """`facts.heal` as the runner's own write, before any step."""
@@ -778,6 +841,8 @@ class Store(object):
         """render facts/INDEX.md from the entries as they are now."""
         from agentweft.runner.manifest import written_whole
 
+        if self.astray():
+            return
         path = facts.folder(self.root) / facts.INDEX
         path.parent.mkdir(parents=True, exist_ok=True)
         written_whole(path, ("\n".join(facts.index_lines(facts.read(
@@ -835,10 +900,18 @@ class Store(object):
         from agentweft.runner.manifest import written_whole
 
         base = facts.folder(self.root)
-        if os.path.islink(str(base)):
-            # a step left facts/ a link: the store goes back in a folder of
-            # the place's own, and what the link points at is left alone
-            os.unlink(str(base))
+        # a link a step left in the store is taken away, never what it points
+        # at, so the store goes back in folders of the place's own
+        for p in walked(base)[1]:
+            rel = self.rel(p)
+            if self.data.get(rel) != link_mark(p):
+                try:
+                    drop_link(p)
+                except OSError:
+                    pass
+        if any(self.data.get(self.rel(p)) != link_mark(p)
+               for p in walked(base)[1]):
+            return
         for rel in self.now():
             if rel not in self.data:
                 try:
@@ -846,12 +919,13 @@ class Store(object):
                 except OSError:
                     pass
         for rel, data in self.data.items():
+            if data.startswith(LINKED):
+                continue
             path = self.root / rel
             path.parent.mkdir(parents=True, exist_ok=True)
             written_whole(path, data)
-        if base.is_dir():
-            for d in sorted((p for p in base.rglob("*") if p.is_dir()),
-                            key=lambda p: -len(p.parts)):
+        if base.is_dir() and not is_link(base):
+            for d in sorted(walked(base)[2], key=lambda p: -len(p.parts)):
                 try:
                     d.rmdir()
                 except OSError:
@@ -1355,6 +1429,8 @@ class Store(object):
                 if machine_path(text):
                     return ("it names a path on the machine it ran on ("
                             + machine_path(text) + ")")
+            if self.astray():
+                return self.astray()
             path = facts.folder(self.root) / facts.PROPOSED
             path.parent.mkdir(parents=True, exist_ok=True)
             head = [] if path.is_file() else [

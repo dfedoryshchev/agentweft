@@ -5,6 +5,7 @@ import errno
 import io
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -12,6 +13,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, ".")
+from conftest import link_folder
 from agentweft.guardrails import factsguard, rulings, snapshot
 from agentweft.orchestrate import decisions
 from agentweft.runner import begin, engine, manifest, prompts, state, worktrees
@@ -217,6 +219,42 @@ def test_putting_facts_back_replaces_a_link_a_step_left(tmp_path):
     assert "was changed by worker.md" in store.check("worker.md")
     assert victim.read_text(encoding="utf-8") == "theirs" + NL
     assert not index.is_symlink() and index.read_bytes() == mine
+
+
+@pytest.mark.parametrize("at", ["facts", "facts/pkg"])
+def test_putting_facts_back_never_writes_or_deletes_through_a_link(
+        tmp_path, at):
+    place = a_place(tmp_path)
+    store = factsguard.Store(place)
+    fact, why = store.add(factsguard.Proposal(dict(FACT)),
+                          factsguard.Record(place))
+    assert fact is not None, why
+    mine = dict(store.data)
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    (victim / "theirs.md").write_text("theirs" + NL, encoding="utf-8")
+    shutil.rmtree(str(place / at))
+    link_folder(place / at, victim)
+    assert "changed by worker.md" in store.check("worker.md")
+    assert everything(victim) == ["theirs.md"]
+    assert (victim / "theirs.md").read_text(encoding="utf-8") == "theirs" + NL
+    assert not factsguard.is_link(place / at)
+    assert dict((rel, (place / rel).read_bytes()) for rel in mine) == mine
+
+
+def test_a_fact_is_not_added_through_a_linked_folder_inside_facts(tmp_path):
+    place = a_place(tmp_path)
+    (place / "facts").mkdir()
+    victim = tmp_path / "victim"
+    victim.mkdir()
+    link_folder(place / "facts" / "pkg", victim)
+    store = factsguard.Store(place)
+    fact, why = store.add(factsguard.Proposal(dict(FACT)),
+                          factsguard.Record(place))
+    assert fact is None and "link" in why, why
+    assert list(victim.iterdir()) == []
+    assert store.check("worker.md") == ""
+    assert factsguard.is_link(place / "facts" / "pkg")
 
 
 @pytest.mark.parametrize("cut", ["half", "empty"])
