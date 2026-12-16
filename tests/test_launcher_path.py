@@ -10,6 +10,7 @@ from agentweft import providers
 from agentweft.providers import launcher
 
 WINDOWS = os.name == "nt"
+DRIVE = "X" + ":"
 
 
 def executable(folder, name="claude"):
@@ -39,6 +40,36 @@ def test_a_path_of_only_relative_entries_finds_nothing(tmp_path,
     executable(tmp_path)
     monkeypatch.chdir(tmp_path)
     assert launcher.on_path("claude", os.pathsep.join([".", "bin"])) is None
+
+
+@pytest.mark.parametrize("folder, windows, full", [
+    (DRIVE + "\\tools", True, True),
+    (DRIVE + "/tools", True, True),
+    (DRIVE + "tools", True, False),
+    (DRIVE, True, False),
+    ("\\tools", True, False),
+    ("/tools", True, False),
+    ("\\\\server\\share\\tools", True, True),
+    ("//server/share/tools", True, True),
+    ("\\\\?\\" + DRIVE + "\\tools", True, True),
+    (DRIVE + "\\" + chr(0xfc) + "bung " + chr(0x5de5) + "\\bin", True, True),
+    ("", True, False),
+    ("/usr/bin", False, True),
+    ("/" + chr(0xfc) + "bung", False, True),
+    ("usr/bin", False, False),
+    ("", False, False),
+])
+def test_a_path_entry_is_full_only_as_its_platform_spells_one(
+        folder, windows, full):
+    assert launcher.full_folder(folder, windows) is full
+
+
+def test_a_full_folder_with_a_name_outside_ascii_is_searched(tmp_path,
+                                                            monkeypatch):
+    folder = tmp_path / (chr(0xfc) + "bung " + chr(0x5de5))
+    found = executable(folder)
+    monkeypatch.chdir(tmp_path)
+    assert launcher.on_path("claude", str(folder)) == str(found)
 
 
 def answer():
