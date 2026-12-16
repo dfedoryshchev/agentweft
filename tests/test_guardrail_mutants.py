@@ -4,9 +4,8 @@ was changed, and no other test failed."""
 import subprocess
 import sys
 
-import pytest
-
 sys.path.insert(0, ".")
+from conftest import link_folder
 from agentweft.guardrails import fence
 
 from test_fence import a_repo
@@ -70,10 +69,7 @@ def test_a_climb_through_a_link_in_the_runs_tmp_is_refused(tmp_path,
     place = a_place(tmp_path)
     (place / "src").mkdir()
     scratch.mkdir()
-    try:
-        (scratch / "src").symlink_to(place / "src", target_is_directory=True)
-    except OSError:
-        pytest.skip("no symlinks here")
+    link_folder(scratch / "src", place / "src")
     # the shell takes `..` after the link, so this lands on place/calc.py
     command = "echo x > " + scratch.as_posix() + "/src/../calc.py"
     assert check().decide([str(denials)], bash(command, cwd=place))[0] == 2

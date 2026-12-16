@@ -50,8 +50,18 @@ def ran(monkeypatch, *argv):
 
 
 def linked(link, to, folder=False):
-    """-> `link`, made a symbolic link to `to`; the test is skipped where
-    this system or user cannot make one."""
+    """-> `link`, made a symbolic link to `to`, a folder's a junction where
+    this system or user cannot make one (`link_folder`); for a file the test
+    is skipped there."""
+    if folder and not os.path.exists(str(to)):
+        # a junction is made only to a folder that is there; taken away
+        # after, it is left dangling as a symbolic link would be
+        os.mkdir(str(to))
+        link_folder(link, to)
+        os.rmdir(str(to))
+        return Path(link)
+    if folder:
+        return link_folder(link, to)
     try:
         os.symlink(str(to), str(link), target_is_directory=folder)
     except (OSError, NotImplementedError) as e:
