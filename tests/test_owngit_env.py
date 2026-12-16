@@ -11,7 +11,8 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.bench import history
 from agentweft.evals import harness
-from agentweft.guardrails import fence, owngit, snapshot, worktree
+from agentweft.guardrails import fence, owngit, shellwrite, snapshot, worktree
+from agentweft.guardrails.gates import redfirst_gate
 from agentweft.runner import brief, commits, fan, manifest, summary
 
 DECOYS = {"ANTHROPIC_API_KEY": "decoy-key", "ANTHROPIC_AUTH_TOKEN":
@@ -31,6 +32,9 @@ CALLS = {
     "brief": lambda p: brief.ignored(p, "a.txt"),
     "history": lambda p: history.git("-C", str(p), "status", "--porcelain"),
     "harness": lambda p: harness.committed(p),
+    "redfirst": lambda p: redfirst_gate.py_files(p),
+    "shellwrite": lambda p: shellwrite.ignored(p, "a.txt"),
+    "shellwrite-many": lambda p: shellwrite.ignored_of(p, ["a.txt"]),
 }
 
 

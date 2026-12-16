@@ -1270,7 +1270,8 @@ def ignored_of(top, rels):
         done = subprocess.run(own_git("-C", str(top), "check-ignore", "-z",
                                       "--stdin"),
                               input="\0".join(rels).encode("utf-8"),
-                              capture_output=True, timeout=30)
+                              capture_output=True, timeout=30,
+                              env=owngit().env())
     except (OSError, subprocess.SubprocessError) as e:
         raise GitUnread(type(e).__name__)
     if done.returncode not in (0, 1):
@@ -1644,17 +1645,27 @@ class GitUnread(Exception):
     """git could not say whether a path is ignored."""
 
 
-def own_git(*args):
-    """-> `owngit.argv(*args)`, loaded from the file beside this one: run as
-    a script this module has no package to import from."""
-    import importlib.util
+OWNGIT = []
 
-    here = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "owngit.py")
-    spec = importlib.util.spec_from_file_location("owngit", here)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module.argv(*args)
+
+def owngit():
+    """-> the `owngit` module, loaded from the file beside this one: run as
+    a script this module has no package to import from."""
+    if not OWNGIT:
+        import importlib.util
+
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "owngit.py")
+        spec = importlib.util.spec_from_file_location("owngit", here)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        OWNGIT.append(module)
+    return OWNGIT[0]
+
+
+def own_git(*args):
+    """-> `owngit.argv(*args)` (`owngit`)."""
+    return owngit().argv(*args)
 
 
 def ignored(top, rel):
@@ -1663,7 +1674,8 @@ def ignored(top, rel):
     try:
         done = subprocess.run(own_git("-C", str(top), "check-ignore", "-q",
                                       "--", rel),
-                              capture_output=True, timeout=30)
+                              capture_output=True, timeout=30,
+                              env=owngit().env())
     except (OSError, subprocess.SubprocessError) as e:
         raise GitUnread(type(e).__name__)
     if done.returncode not in (0, 1):
