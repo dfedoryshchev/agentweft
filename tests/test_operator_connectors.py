@@ -358,7 +358,7 @@ ADAPTER_HOME = "agentweft/providers/cli_provider.py"
 CLIENT_HOME = "agentweft/clients/claude_code/"
 # the modules outside the claude adapter that still name the vendor. a line
 # goes when its module stops; the list never grows
-FIT_ALLOWED = {"agentweft/guardrails/gates/base.py",
+FIT_ALLOWED = {"agentweft/guardrails/owngit.py",
                "agentweft/guardrails/redact.py",
                "agentweft/guardrails/shellwrite.py",
                "agentweft/runner/handoff.py",
