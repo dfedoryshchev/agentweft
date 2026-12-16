@@ -142,6 +142,46 @@ def test_an_index_a_full_disk_cut_mid_letter_takes_the_next_runs_line(
     assert lines[0].startswith("old-1.md  digest-")
 
 
+def test_the_index_written_twice_reads_back_its_exact_lines(
+        tmp_path, monkeypatch):
+    from agentweft.runner import ending, state
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    ending.write_index("b.md  first")
+    ending.write_index("a.md  second " + SAID)
+    ending.write_index("c.md  third")
+    raw = (tmp_path / "runs" / "index.md").read_bytes()
+    assert b"\r" not in raw
+    assert raw.decode("utf-8").split("\n") == [
+        "a.md  second " + SAID, "b.md  first", "c.md  third", ""]
+
+
+def test_an_index_an_earlier_version_wrote_with_crlf_reads_back_without_cr(
+        tmp_path, monkeypatch):
+    from agentweft.runner import ending, state
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    (tmp_path / "runs").mkdir()
+    (tmp_path / "runs" / "index.md").write_bytes(b"b.md  old\r\n")
+    ending.write_index("a.md  new")
+    assert (tmp_path / "runs" / "index.md").read_bytes() == \
+        b"a.md  new\nb.md  old\n"
+
+
+def test_the_index_is_kept_whole_when_the_disk_fills(tmp_path, monkeypatch):
+    import pytest
+    from test_path_safety import Full
+    from agentweft.runner import ending, state
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    ending.write_index("a.md  first")
+    was = (tmp_path / "runs" / "index.md").read_bytes()
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            ending.write_index("b.md  second")
+    assert (tmp_path / "runs" / "index.md").read_bytes() == was
+    assert sorted(p.name for p in (tmp_path / "runs").iterdir()) == [
+        "index.md"]
+
+
 def test_a_run_that_breaks_after_its_last_step_writes_one_end_line(
         tmp_path, monkeypatch, fake_cli):
     a_flow(tmp_path, monkeypatch)

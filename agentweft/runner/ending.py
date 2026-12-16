@@ -67,15 +67,17 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
 
 
 def write_index(line):
+    from .manifest import written_whole
+
     index = state.RUNS / "index.md"
     index.parent.mkdir(parents=True, exist_ok=True)
     lines = []
     if index.exists():
-        lines = [l for l in index.read_bytes().decode(
+        lines = [l.rstrip("\r") for l in index.read_bytes().decode(
             "utf-8", "replace").split("\n") if l.strip()]
     lines.append(line)
     lines.sort()
-    index.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    written_whole(index, ("\n".join(lines) + "\n").encode("utf-8"))
 
 
 def resume_command(flow, run_id, caps=None, raise_cap=None):
