@@ -14,7 +14,7 @@ sys.path.insert(0, ".")
 from agentweft.guardrails import prices
 from agentweft.guardrails.budget import Budget
 from agentweft.providers.base import Reply, Usage
-from agentweft.runner import engine, prompts, state, trace
+from agentweft.runner import engine, prompts, spend, state, trace
 
 TABLE = """\
 source: https://example.invalid/prices
@@ -599,6 +599,18 @@ def test_spend_groups_the_runs_per_flow_and_per_provider(tmp_path, monkeypatch,
                             " + 1 unpriced step, reported $0.2800")
     assert providers[1] == ("  fake  2 runs, 2 steps, estimated only: no"
                             " counts, no money")
+
+
+def test_spend_prints_a_journal_written_with_windows_line_ends_bare(
+        tmp_path, monkeypatch):
+    runs = tmp_path / "runs"
+    write_run(runs, "digest-1", "digest", [step("cli", 0.01, 0.01)])
+    journal = runs / "journal.md"
+    journal.write_bytes(journal.read_bytes().replace(b"\n", b"\r\n"))
+    lines = spend.report(runs)
+    assert lines[0] == ("2026-10-12 09:00  digest  ok  4s  digest-1  out.md"
+                        "  1 call")
+    assert not [l for l in lines if "\r" in l]
 
 
 def test_a_resumed_run_is_counted_once(tmp_path, monkeypatch, capsys):
