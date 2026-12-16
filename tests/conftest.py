@@ -236,6 +236,21 @@ def answering(run):
     return call
 
 
+def started_as(real):
+    """-> a `subprocess.Popen` stand-in that starts `real(argv)` in a group
+    of its own as `tree.started` starts a call: python 3.10 has no
+    `process_group`, and `tree.started` hands a stand-in the argv unchanged
+    there, so the stand-in goes through the same start itself."""
+    from agentweft.runner import tree
+
+    def popen(argv, **kw):
+        if tree.GROUP_KW or os.name == "nt":
+            return subprocess.Popen(real(argv), **kw)
+        env = kw.pop("env", None)
+        return tree.started(real(argv), subprocess.Popen, env, **kw)
+    return popen
+
+
 def link_folder(link, to):
     """-> `link`, made a link to the folder `to`, as a macos temp folder is
     reached through /var -> /private/var."""

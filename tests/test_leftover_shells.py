@@ -10,6 +10,7 @@ import types
 import pytest
 
 sys.path.insert(0, ".")
+from conftest import started_as
 from agentweft import providers
 from agentweft.providers import cli_provider
 from agentweft.runner import trace
@@ -83,7 +84,7 @@ def fake(tmp_path, monkeypatch):
 
         monkeypatch.setattr(cli_provider, "subprocess", types.SimpleNamespace(
             run=lambda argv, **kw: subprocess.run(real(argv), **kw),
-            Popen=lambda argv, **kw: subprocess.Popen(real(argv), **kw),
+            Popen=started_as(real),
             TimeoutExpired=subprocess.TimeoutExpired))
         return providers.build({"provider": "cli", "command": command})
 
