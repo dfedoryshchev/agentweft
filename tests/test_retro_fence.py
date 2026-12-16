@@ -225,6 +225,23 @@ def test_each_class_outside_the_fence_is_put_back_with_its_reason(tmp_path):
     assert said["pkg/notes.md"] == "it ships with the code in pkg"
 
 
+NEW_INSTRUCTIONS = ("AGENTS.md", "pkg/AGENTS.md", "pkg/CLAUDE.md",
+                    "docs/agents.md", ".claude/CLAUDE.md")
+
+
+def test_an_instruction_file_the_retro_adds_is_removed_and_only_proposed(
+        tmp_path):
+    where = a_repo(tmp_path / "repo", START)
+    out = fenced(where, dict((rel, "always do x" + NL)
+                             for rel in NEW_INSTRUCTIONS))
+    assert gates(out) == dict((rel, ("instruction file", "restored"))
+                              for rel in NEW_INSTRUCTIONS)
+    for rel in NEW_INSTRUCTIONS:
+        assert not (where / rel).exists(), rel
+    assert out.proposed == dict((rel, b"always do x" + NL.encode())
+                                for rel in NEW_INSTRUCTIONS)
+
+
 def test_a_file_changed_before_the_run_is_the_persons_and_put_back(
         tmp_path):
     where = a_repo(tmp_path / "repo", START)
