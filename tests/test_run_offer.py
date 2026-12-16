@@ -16,6 +16,7 @@ from test_mcp_front import data, home  # noqa: F401
 from test_mcp_session_checks import boxed
 
 from agentweft.mcp import server
+from agentweft.runner import stopping, tree
 
 
 def git(place, *args):
@@ -135,6 +136,40 @@ def test_a_place_outside_the_allowed_folders_is_refused(home, tmp_path_factory):
     assert got["isError"] is True
     assert "outside the folders a run may start in" in \
         got["content"][0]["text"]
+
+
+@pytest.mark.parametrize("ran, said", [
+    (tree.Ran(0, "small: 1 file\n", "", 0), "small: 1 file"),
+    (tree.Ran(None, "", "", 1, timed_out=True),
+     "not sized: the sizer took over 120s"),
+    (tree.Ran(1, "one\ntwo\n", "", 0),
+     "not sized: the sizer printed 2 lines (exit 1)"),
+    (tree.Ran(None, "one\ntwo\n", "", None),
+     "not sized: the sizer printed 2 lines (exit None)"),
+    (tree.Ran(2, "", "boom\n", 0),
+     "not sized: the sizer printed 0 lines (exit 2)"),
+    (OSError, "not sized: the sizer did not start: OSError"),
+    (stopping.Asked, "not sized: asked to stop before the sizer finished"),
+], ids=["one line", "timed out", "two lines", "no exit", "nothing",
+        "no start", "asked"])
+def test_every_way_the_sizer_ends_is_one_line_of_the_offer(
+        monkeypatch, ran, said):
+    seen = []
+
+    def child(argv, timeout, cwd=None):
+        seen.append((argv, timeout, cwd))
+        if isinstance(ran, type):
+            raise ran()
+        return ran
+
+    monkeypatch.setattr(server, "child", child)
+    try:
+        assert server.size_line(["a.py"], "place") == said
+    finally:
+        stopping.TAKEN.clear()
+    [(argv, timeout, cwd)] = seen
+    assert argv[-4:] == ["a.py", "--workdir", "place", "--brief"]
+    assert timeout == server.SIZE_S and cwd == "place"
 
 
 def test_the_tool_is_listed_with_the_flows_a_run_may_start():

@@ -1162,16 +1162,20 @@ def size_line(files, place):
     run as that command."""
     argv = [sys.executable, "-m", "agentweft", "size"] + list(files) + [
         "--workdir", place, "--brief"]
+    from agentweft.runner import stopping
+
     try:
         r = child(argv, SIZE_S, cwd=place)
     except OSError as e:
         return "not sized: the sizer did not start: " + type(e).__name__
+    except stopping.Asked:
+        return "not sized: asked to stop before the sizer finished"
     if r.timed_out:
         return "not sized: the sizer took over %ds" % SIZE_S
     line = r.stdout
     line = line[:-1] if line.endswith("\n") else line
     if not line or "\n" in line:
-        return "not sized: the sizer printed %d lines (exit %d)" % (
+        return "not sized: the sizer printed %d lines (exit %s)" % (
             len(line.split("\n")) if line else 0, r.returncode)
     return line
 
