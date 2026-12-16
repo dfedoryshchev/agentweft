@@ -119,7 +119,7 @@ def test_a_run_id_given_that_names_a_link_is_not_written_through(
     victim = tmp_path / "victim"
     victim.mkdir()
     (tmp_path / "runs").mkdir()
-    linked(tmp_path / "runs" / "ok-linked", victim, folder=True)
+    link_folder(tmp_path / "runs" / "ok-linked", victim)
     monkeypatch.setenv(begin.RUN_ID, "ok-linked")
     assert ran(monkeypatch, "ok", "--force") == 0
     assert list(victim.iterdir()) == []

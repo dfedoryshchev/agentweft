@@ -247,7 +247,7 @@ def new_run_id(flow, started):
     is under it."""
     given = os.environ.get(RUN_ID) or ""
     if given.startswith(flow + "-") and Path(given).name == given \
-            and not os.path.islink(str(state.RUNS / given)) \
+            and not factsguard.is_link(state.RUNS / given) \
             and not (state.RUNS / given / manifest.FILE).exists():
         return given
     base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
