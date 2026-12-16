@@ -184,9 +184,36 @@ def test_the_manifest_records_who_drives_the_run(tmp_path):
     assert kept["born"] == manifest.born(os.getpid())
 
 
-def test_a_process_s_start_time_tells_it_from_another_one():
-    assert manifest.born(os.getppid()) is not None
-    assert manifest.born(os.getppid()) != manifest.born(os.getpid())
+@pytest.fixture
+def another():
+    """-> the pid of a live process whose start stamp is not this one's: the
+    stamp is kept to the OS's own grain (a clock tick on Linux, a second on
+    macOS), and a parent that started its child within one grain shares it."""
+    import time
+
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    started = []
+    try:
+        for _ in range(4):
+            p = subprocess.Popen([sys.executable, "-c",
+                                  "import time; time.sleep(60)"],
+                                 stdin=subprocess.DEVNULL, creationflags=flags)
+            started.append(p)
+            if manifest.born(p.pid) not in (None,
+                                            manifest.born(os.getpid())):
+                yield p.pid
+                return
+            time.sleep(1.1)
+        pytest.fail("no process started with a stamp of its own")
+    finally:
+        for p in started:
+            p.kill()
+            p.wait(10)
+
+
+def test_a_process_s_start_time_tells_it_from_another_one(another):
+    assert manifest.born(another) is not None
+    assert manifest.born(another) != manifest.born(os.getpid())
     assert manifest.born(dead_pid()) is None
 
 
@@ -224,8 +251,9 @@ def test_a_run_still_running_in_another_live_process_is_refused(tmp_path):
     assert "--force-owner" in said
 
 
-def test_a_cut_run_whose_pid_is_now_another_process_is_carried_on(tmp_path):
-    who = dict(manifest.owner(), pid=os.getppid())
+def test_a_cut_run_whose_pid_is_now_another_process_is_carried_on(tmp_path,
+                                                                 another):
+    who = dict(manifest.owner(), pid=another)
     assert manifest.driven_elsewhere(a_kept(tmp_path, owner=who)) == ""
 
 
