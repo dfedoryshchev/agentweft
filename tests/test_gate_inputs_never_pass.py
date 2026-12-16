@@ -129,9 +129,9 @@ def test_a_project_config_that_only_plans_the_run_reads_no_pass(tmp_path,
 # the environment the gates start tests in
 
 
-RUNS_NOTHING = ["--co", "--collect-only -q", "--setup-plan", "--setup-only",
-                "--fixtures", "--markers", "--version", "--help",
-                "-x --co"]
+RUNS_NOTHING = ["--co", "--collect-only -q", "--collectonly", "--setup-plan",
+                "--setup-only", "--fixtures", "--markers", "--version",
+                "--help", "--cache-show", "-x --co"]
 
 
 @pytest.mark.parametrize("addopts", RUNS_NOTHING)
@@ -139,9 +139,46 @@ def test_the_gates_child_never_gets_a_pytest_option_that_runs_nothing(
         addopts):
     with base.fresh_python({"PYTEST_ADDOPTS": addopts}) as env:
         kept = env.get("PYTEST_ADDOPTS", "").split()
-    for word in ("--co", "--collect-only", "--setup-plan", "--setup-only",
-                 "--fixtures", "--markers", "--version", "--help"):
+    for word in ("--co", "--collect-only", "--collectonly", "--setup-plan",
+                 "--setup-only", "--fixtures", "--markers", "--version",
+                 "--help", "--cache-show"):
         assert word not in kept, kept
+
+
+PLACE_CONFIGS = {
+    "pytest.ini": "[pytest]" + NL + "addopts = -q {}" + NL,
+    "pyproject.toml": "[tool.pytest.ini_options]" + NL
+                      + "addopts = \"-q {}\"" + NL,
+    "tox.ini": "[pytest]" + NL + "addopts = -q {}" + NL,
+    "setup.cfg": "[tool:pytest]" + NL + "addopts = -q {}" + NL,
+}
+
+
+@pytest.mark.parametrize("config", sorted(PLACE_CONFIGS))
+@pytest.mark.parametrize("addopts", ["--co", "--collectonly", "--setup-plan"])
+def test_a_command_gate_on_a_failing_suite_does_not_hold_when_the_place_config_runs_nothing(
+        tmp_path, monkeypatch, config, addopts):
+    a_failing_suite(tmp_path)
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    (tmp_path / config).write_text(PLACE_CONFIGS[config].format(addopts),
+                                   encoding="utf-8")
+    g = gates.build({"gate": "command", "command": PYTEST + ["tests"],
+                     "expect": 0}, where=str(tmp_path))
+    r = g.run("x")
+    assert not held(r), r.detail
+
+
+def test_a_place_config_that_runs_tests_keeps_its_own_options(tmp_path,
+                                                              monkeypatch):
+    a_failing_suite(tmp_path)
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    (tmp_path / "pytest.ini").write_text(
+        "[pytest]" + NL + "addopts = -k test_ok" + NL, encoding="utf-8")
+    with base.fresh_python(where=str(tmp_path)) as env:
+        assert "PYTEST_ADDOPTS" not in env
+    g = gates.build({"gate": "command", "command": PYTEST + ["tests"],
+                     "expect": 0}, where=str(tmp_path))
+    assert held(g.run("x"))
 
 
 def test_the_gates_child_keeps_the_other_pytest_options():
@@ -150,7 +187,7 @@ def test_the_gates_child_keeps_the_other_pytest_options():
         assert env["PYTEST_ADDOPTS"].split() == ["-x", "-p", "no:junitxml"]
 
 
-@pytest.mark.parametrize("addopts", ["--co", "--setup-plan"])
+@pytest.mark.parametrize("addopts", ["--co", "--collectonly", "--setup-plan"])
 def test_a_command_gate_on_a_failing_suite_does_not_hold_when_pytest_is_told_to_run_nothing(
         tmp_path, monkeypatch, addopts):
     a_failing_suite(tmp_path)

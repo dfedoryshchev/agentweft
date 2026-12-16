@@ -289,7 +289,7 @@ class RedTestGate(Gate):
     def judged(self, argv, place, want_red, said, extra, unloaded=None,
                ids=()):
         try:
-            with fresh_python(dict(os.environ, **extra)) as env:
+            with fresh_python(dict(os.environ, **extra), where=place) as env:
                 r = captured(argv, subprocess.run, cwd=str(place), env=env,
                              timeout=int(self.opts.get("timeout", 120)))
         except FileNotFoundError as e:

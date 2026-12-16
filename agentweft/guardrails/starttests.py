@@ -116,7 +116,7 @@ def pytest_ran(base, extra, files, there, timeout):
         # pytest cuts a summary line to the terminal's width, and the
         # assertion at its end is what the stop has to show
         with fresh_python(dict(os.environ, PYTHONPATH=os.pathsep.join(path),
-                               COLUMNS="1000")) as env:
+                               COLUMNS="1000"), where=there) as env:
             r = captured(argv, subprocess.run, cwd=str(there), env=env,
                          timeout=timeout)
     except subprocess.TimeoutExpired:

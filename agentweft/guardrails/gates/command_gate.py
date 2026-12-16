@@ -115,7 +115,7 @@ class CommandGate(Gate):
         """-> what one run of `argv` shows. a fail whose every red is the
         host's own fault carries it as `host`, to be run again."""
         try:
-            with fresh_python() as env:
+            with fresh_python(where=self.where or ".") as env:
                 r = captured(argv, subprocess.run,
                              cwd=str(self.where) if self.where else None,
                              env=env,

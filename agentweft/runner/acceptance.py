@@ -145,7 +145,7 @@ def outcome(cmd, name, where, timeout):
     (`fresh_python`): no provider credential reaches it."""
     argv = [name if a == "{test}" else a for a in cmd]
     try:
-        with fresh_python() as env:
+        with fresh_python(where=where) as env:
             r = captured(argv, subprocess.run, cwd=str(where), env=env,
                          timeout=timeout)
     except subprocess.TimeoutExpired:

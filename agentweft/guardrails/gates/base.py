@@ -128,13 +128,15 @@ def stripped(env=None):
 
 
 @contextlib.contextmanager
-def fresh_python(env=None):
+def fresh_python(env=None, where=None):
     """-> the environment a gate runs the project's tests in: `env` (or this
     process's) without the provider credentials, plus the names the place's
     `.env` set that its project.yml declares under `env:`
     (`settings.PLACE_ENV`), with python neither writing bytecode nor reading
     any left by an earlier run, and PYTEST_ADDOPTS holding no option that
-    runs no test (`runs_something`)."""
+    runs no test (`runs_something`). with `where`, the folder the tests run
+    in, a pytest config there whose addopts hold such an option has them
+    overridden by the rest of its addopts (`place_addopts`)."""
     from agentweft.runner import settings
 
     with tempfile.TemporaryDirectory(prefix="agentweft-pyc-") as empty:
@@ -144,6 +146,12 @@ def fresh_python(env=None):
         # same-size edit within the second would run the old code
         out.update(PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=empty)
         addopts = runs_something(out.get("PYTEST_ADDOPTS"))
+        placed = place_addopts(where) if where is not None else None
+        if placed is not None:
+            kept = runs_something(placed)
+            if kept != placed:
+                addopts = shlex.join(["-o", "addopts=" + kept]) + (
+                    " " + addopts if addopts else "")
         if addopts:
             out["PYTEST_ADDOPTS"] = addopts
         else:
@@ -152,9 +160,68 @@ def fresh_python(env=None):
 
 
 # pytest options that end a run having run no test, with exit 0
-RUNS_NOTHING = ("--co", "--collect-only", "--setup-plan", "--setup-only",
-                "--fixtures", "--fixtures-per-test", "--markers", "--version",
-                "-V", "--help", "-h")
+RUNS_NOTHING = ("--co", "--collect-only", "--collectonly", "--setup-plan",
+                "--setup-only", "--fixtures", "--fixtures-per-test",
+                "--markers", "--version", "-V", "--help", "-h", "--cache-show")
+# the files pytest reads its config from in a folder, in the order it takes
+# the first, each with the section that makes it one
+PYTEST_CONFIGS = (("pytest.ini", "pytest"), (".pytest.ini", "pytest"),
+                  ("pyproject.toml", None), ("tox.ini", "pytest"),
+                  ("setup.cfg", "tool:pytest"))
+
+
+def place_addopts(where):
+    """-> the addopts of the pytest config in the folder `where`, as one
+    line, the first config pytest would take there; None for no config or
+    none it could read."""
+    import configparser
+
+    for name, section in PYTEST_CONFIGS:
+        path = os.path.join(str(where), name)
+        if not os.path.isfile(path):
+            continue
+        if section is None:
+            said = toml_addopts(path)
+            if said is False:
+                continue
+            return said
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read(path, encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            return None
+        if not parser.has_section(section):
+            if name.startswith(("pytest", ".pytest")):
+                return None
+            continue
+        return " ".join(parser.get(section, "addopts", fallback="").split())
+    return None
+
+
+def toml_addopts(path):
+    """-> a pyproject.toml's pytest addopts as one line, False when it
+    holds no pytest section, None when it cannot be read."""
+    try:
+        import tomllib
+    except ImportError:
+        try:
+            import tomli as tomllib
+        except ImportError:
+            return None
+    try:
+        with open(path, "rb") as f:
+            data = tomllib.load(f)
+    except (OSError, ValueError):
+        return None
+    tool = data.get("tool") if isinstance(data, dict) else None
+    pytest = tool.get("pytest") if isinstance(tool, dict) else None
+    if not isinstance(pytest, dict):
+        return False
+    opts = pytest.get("ini_options", pytest)
+    said = opts.get("addopts", "") if isinstance(opts, dict) else ""
+    if isinstance(said, list):
+        return shlex.join(str(w) for w in said)
+    return said if isinstance(said, str) else None
 
 
 def runs_something(addopts):

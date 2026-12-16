@@ -732,7 +732,7 @@ class RedFirstGate(Gate):
             path.append(os.environ["PYTHONPATH"])
         try:
             with fresh_python(dict(os.environ, PYTHONPATH=os.pathsep.join(
-                    path))) as env:
+                    path)), where=where) as env:
                 r = captured(argv, subprocess.run, cwd=str(where), env=env,
                              timeout=timeout or int(
                                  self.opts.get("timeout", 120)))
