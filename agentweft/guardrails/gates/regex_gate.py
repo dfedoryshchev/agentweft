@@ -1,6 +1,7 @@
 import re
 
 from .base import Gate, register
+from .redtest_gate import truth
 
 
 @register
@@ -9,12 +10,17 @@ class RegexGate(Gate):
 
     name = "regex"
     options = ("pattern", "present")
+    # the options read as true or false (`truth`), checked as the flow loads
+    truths = ("present",)
 
     def run(self, text):
         pattern = self.opts.get("pattern")
         if not isinstance(pattern, str) or not pattern:
             return self.broke("no pattern, so nothing is checked")
-        want = bool(self.opts.get("present", True))
+        want = truth(self.opts.get("present", True))
+        if want is None:
+            return self.broke("present: " + repr(self.opts.get("present"))
+                              + " is not true or false")
         try:
             compiled = re.compile(pattern, re.M)
         except re.error as e:

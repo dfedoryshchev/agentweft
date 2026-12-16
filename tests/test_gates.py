@@ -20,6 +20,24 @@ def test_regex_absent():
     assert "should not" in bad.detail
 
 
+@pytest.mark.parametrize("said, want", [
+    ("false", False), ("False", False), ("no", False), ("off", False),
+    ("0", False), (0, False), ("true", True), ("yes", True), ("on", True),
+    ("1", True), (1, True), (True, True)])
+def test_regex_present_written_as_text_or_a_number_is_read_as_said(said,
+                                                                    want):
+    g = gates.build({"gate": "regex", "pattern": "TODO", "present": said})
+    assert bool(g.run("left a TODO here")) is want
+    assert bool(g.run("clean output")) is not want
+
+
+@pytest.mark.parametrize("said", ["maybe", "", 2, None, [False]])
+def test_regex_present_that_is_neither_true_nor_false_breaks(said):
+    r = gates.build({"gate": "regex", "pattern": "TODO",
+                     "present": said}).run("left a TODO here")
+    assert not r and r.broke and "present" in r.detail
+
+
 def test_length_cap():
     g = gates.build({"gate": "length", "max_lines": 2})
     assert g.run("a\nb")
