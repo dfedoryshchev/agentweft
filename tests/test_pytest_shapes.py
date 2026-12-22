@@ -413,6 +413,22 @@ def test_collect_only_in_the_place_is_overridden_and_every_outcome_read(
                      FILE + "::test_ok": (P, "")}
 
 
+def test_a_place_whose_path_holds_the_path_separator_is_refused_with_why(
+        tmp_path):
+    there = tmp_path / ("a" + os.pathsep + "b")
+    (there / "src").mkdir(parents=True)
+    (there / "src" / "mod.py").write_text("X = 1" + NL, encoding="utf-8")
+    (there / "tests").mkdir()
+    (there / FILE).write_text("import mod" + NL + NL + NL + "def test_x():"
+                              + NL + "    assert mod.X == 1" + NL,
+                              encoding="utf-8")
+    found, why = starttests.run_tests(starttests.base_of(None), [FILE], there,
+                                      120)
+    assert found is None
+    assert "PYTHONPATH" in why and repr(os.pathsep) in why
+    assert str(there) in why
+
+
 def test_several_workers_read_the_same(tmp_path):
     pytest.importorskip("xdist", reason="pytest-xdist is not installed here")
     there = a_module(tmp_path, TWO, "addopts = -n 2")

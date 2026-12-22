@@ -101,10 +101,25 @@ def base_of(cmd):
     return list(PYTEST)
 
 
+def split_path(there):
+    """-> why the tests of the folder `there` cannot be run with it on their
+    PYTHONPATH, "" when they can: its path holds the path separator, which
+    splits it into two folders, neither of them the place."""
+    if os.pathsep not in str(there):
+        return ""
+    return ("the place's path holds "
+            + repr(os.pathsep) + ", which splits it on the tests' PYTHONPATH: "
+            + str(there) + "; move the place to a path without it")
+
+
 def pytest_ran(base, extra, files, there, timeout):
     """-> (the finished pytest run of `files` in `there`, "") with the
     runner's options and `extra`, or (None, why it could not start). the
-    runner's options come after the place's, so they win."""
+    runner's options come after the place's, so they win. a `there` whose
+    path holds the path separator is refused (`split_path`)."""
+    split = split_path(there)
+    if split:
+        return None, split
     argv = list(base) + ["-q", "--tb=short", "--color=no", "--maxfail=0",
                          "-p", "no:cacheprovider",
                          "--continue-on-collection-errors", "--rootdir",
