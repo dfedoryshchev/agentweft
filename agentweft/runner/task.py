@@ -17,6 +17,8 @@ from pathlib import Path
 
 from agentweft.flow.spec import INVESTIGATOR, investigating, step_id
 
+from .manifest import written_whole
+
 MARK = "{TASK}"
 FILE = "task.md"
 FLAGS = ("--task", "--task-file")
@@ -108,7 +110,7 @@ def save(folder, text):
     """bytes, not text mode: on Windows text mode turns every newline into
     two, and the file would no longer be the task that was given."""
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / FILE).write_bytes(text.encode("utf-8"))
+    written_whole(folder / FILE, text.encode("utf-8"))
 
 
 def saved(folder):

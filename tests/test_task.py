@@ -11,7 +11,9 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.orchestrate import park
-from agentweft.runner import cli, engine, prompts
+from agentweft.runner import cli, engine, prompts, task
+
+from test_path_safety import Full
 
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 # an en dash, a CJK word and a Cyrillic word: cp1252 has no byte for the last two
@@ -347,3 +349,14 @@ def test_run_once_takes_a_task(tmp_path, monkeypatch):
     asked = asking(monkeypatch)
     engine.run_once("fix", task="the export drops a row")
     assert "the export drops a row" in dict(asked)["worker.md"]
+
+
+def test_the_task_is_kept_whole_when_the_disk_fills(tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    task.save(folder, FOREIGN)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            task.save(folder, "another task")
+    assert task.saved(folder) == FOREIGN
+    assert sorted(p.name for p in folder.iterdir()) == [task.FILE]
