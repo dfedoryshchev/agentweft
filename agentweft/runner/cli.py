@@ -271,8 +271,10 @@ def sessions():
     adapter for (`Client.install`), each led by ", or "."""
     from agentweft import clients
 
-    return "".join(", or " + cls.install for cls in clients.core()
-                   if cls.install)
+    from .init import install_words
+
+    return "".join(", or " + install_words(cls.install)
+                   for cls in clients.core() if cls.install)
 
 
 def cmd_help():

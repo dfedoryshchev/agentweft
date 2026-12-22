@@ -767,14 +767,33 @@ def client_lines():
         if not said or not said[0] \
                 or shutil.which(said[0].split()[0]) is None:
             continue
-        command = said[0]
-        if CLONE in command:
-            rest = command.split(CLONE, 1)[1].split()[0]
-            path = str(Path(__file__).resolve().parents[2]) + rest
-            if Path(path).exists():
-                command = command.replace(CLONE + rest, quoted(path))
-        out.append("to drive runs from " + cls.display + ": " + command)
+        out.append("to drive runs from " + cls.display + ": "
+                   + placed(said[0]))
     return out
+
+
+def placed(command):
+    """-> `command` with the clone's folder in it filled in, where the path
+    is there: the folder the package is installed in holds the same
+    `agentweft/` a clone does."""
+    if CLONE not in command:
+        return command
+    rest = command.split(CLONE, 1)[1].split()[0]
+    path = str(Path(__file__).resolve().parents[2]) + rest
+    if not Path(path).exists():
+        return command
+    return command.replace(CLONE + rest, quoted(path))
+
+
+def install_words(install):
+    """-> a client adapter's `install` words with the clone's folder filled
+    in (`placed`), and the line that says what <clone> is dropped once it
+    is."""
+    lines = install.splitlines()
+    filled = [placed(line) for line in lines]
+    if filled == lines:
+        return install
+    return "\n".join(line for line in filled if CLONE not in line)
 
 
 def checked_lines(checked):

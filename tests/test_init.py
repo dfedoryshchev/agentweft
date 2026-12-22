@@ -403,10 +403,28 @@ def test_the_usage_opens_with_one_start_here_line_naming_the_plugin(capsys):
     end = next(n for n, l in enumerate(lines[2:], 2)
                if l.startswith("  agentweft "))
     start = " ".join(l.strip() for l in lines[1:end])
-    assert "claude --plugin-dir <clone>/" + PLUGIN in start
+    assert 'claude --plugin-dir "' + (REPO / PLUGIN).as_posix() + '"' in start
+    assert "<clone>" not in out
     assert "Claude Code plugin" in start
     assert out.count("Claude Code plugin") == 1
     assert (REPO / PLUGIN / ".claude-plugin" / "plugin.json").is_file()
+
+
+def test_the_usage_names_the_plugin_of_the_package_installed(tmp_path):
+    import shutil
+
+    site = tmp_path / "site"
+    shutil.copytree(REPO / "agentweft", site / "agentweft",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    env = dict(os.environ, PYTHONPATH=str(site))
+    out = subprocess.run([sys.executable, "-m", "agentweft", "--help"],
+                         cwd=str(elsewhere), env=env, capture_output=True,
+                         text=True, encoding="utf-8").stdout
+    plugin = site / "agentweft" / "integrations" / "claude-code"
+    assert 'claude --plugin-dir "' + plugin.as_posix() + '"' in out, out
+    assert "<clone>" not in out
 
 
 def test_init_with_no_answers_left_says_to_use_yes_and_writes_nothing(
