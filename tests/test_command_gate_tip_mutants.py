@@ -8,9 +8,9 @@ import sys
 
 import pytest
 
-from agentweft.guardrails import gates
+from agentweft.guardrails import gates, starttests
 from agentweft.guardrails.gates import base
-from agentweft.guardrails.gates.command_gate import no_test_ran, runs_pytest
+from agentweft.guardrails.gates.command_gate import no_test_ran
 
 RANKING = "src/core.py 0.92\nsrc/pay.py 0.8\nsrc/util.py 0.15\n"
 LONG = ["long"]
@@ -39,24 +39,48 @@ def test_the_command_picked_and_the_reason_given(cold, ranking, text, picked):
     assert gate(cold, ranking).pick(text) == picked
 
 
-@pytest.mark.parametrize("argv, pytest_", [
-    (["pytest", "-q"], True),
-    (["/usr/bin/py.test"], True),
-    (["pytest.exe"], True),
-    (["python", "-m", "pytest"], True),
-    (["python", "-X", "dev", "-m", "pytest"], True),
-    (["python", "-m", "pip"], False),
-    (["python", "pytest"], False),
-    (["python", "-m"], False),
-    (["mypy", "pytest"], False),
-    ([], False),
-    (None, False)],
-    ids=["pytest", "py.test by its path", "pytest.exe", "-m pytest",
-         "-m pytest after other options", "-m another module",
-         "a file named pytest", "-m with nothing after it",
-         "pytest as an argument", "nothing", "none"])
-def test_what_runs_pytest(argv, pytest_):
-    assert runs_pytest(argv) is pytest_
+NONE_RAN = "== no tests ran in 0.01s =="
+
+
+@pytest.mark.parametrize("argv, base", [
+    (["pytest", "-q"], ["pytest"]),
+    (["/usr/bin/py.test", "-q"], ["/usr/bin/py.test"]),
+    (["pytest.exe", "-q"], ["pytest.exe"]),
+    (["venv\\Scripts\\pytest.exe", "x"], ["venv\\Scripts\\pytest.exe"]),
+    (["python", "-m", "pytest", "-q"], ["python", "-m", "pytest"]),
+    (["python", "-X", "dev", "-m", "pytest"],
+     ["python", "-X", "dev", "-m", "pytest"]),
+    (["uv", "run", "pytest", "-q"], ["uv", "run", "pytest"]),
+    (["uv", "run", "--with", "pytest", "python", "-m", "pytest", "-q"],
+     ["uv", "run", "--with", "pytest", "python", "-m", "pytest"]),
+    (["uv", "run", "--with", "pytest", "pytest", "-q"],
+     ["uv", "run", "--with", "pytest", "pytest"]),
+    (["poetry", "run", "pytest", "-q"], ["poetry", "run", "pytest"]),
+    (["env", "A=1", "pytest", "-q"], ["env", "A=1", "pytest"]),
+    (["bin/run-pytest", "-q"], ["bin/run-pytest"]),
+    (["python", "-m", "pip"], None),
+    (["python", "-m"], None),
+    (["uv", "run", "--with", "pytest", "mypy"], None),
+    (["mypy", "--plugin=pytest"], None),
+    (["make", "test"], None),
+    ([], None),
+    (None, None)],
+    ids=["pytest", "py.test by its path", "pytest.exe", "a windows path",
+         "-m pytest", "-m pytest after other options", "uv run",
+         "uv run python -m, pytest a package", "uv run, pytest a package too",
+         "poetry run", "env", "a script of the place's", "-m another module",
+         "-m with nothing after it", "pytest a package alone",
+         "pytest in an option", "make", "nothing", "none"])
+def test_the_command_gate_and_the_start_tests_take_one_command_for_pytest(
+        argv, base):
+    assert starttests.base_of(argv) == (base or starttests.PYTEST)
+    assert bool(no_test_ran(argv, NONE_RAN)) is (base is not None)
+
+
+def test_an_option_that_runs_nothing_counts_only_after_pytest():
+    assert no_test_ran(["docker", "run", "-h", "box", "app", "pytest"],
+                       NONE_RAN)
+    assert not no_test_ran(["python", "-m", "pytest", "--co"], NONE_RAN)
 
 
 COLLECTED = "only collected or planned the tests"
@@ -141,14 +165,16 @@ def test_an_exit_0_of_pytest_that_ran_nothing_is_observed_wherever_it_says_so(
     assert r.would == ["command: " + said]
 
 
-def test_an_exit_other_than_0_that_was_expected_is_not_read_for_tests(
-        tmp_path):
-    pytest_ = write(tmp_path / "pytest", "#!" + sys.executable + "\nimport sys"
-                    "\nprint('== no tests ran in 0.01s ==')\nsys.exit(1)\n")
-    r = run([pytest_], expect=1)
+def test_an_exit_other_than_0_that_was_expected_is_not_read_for_tests():
+    r = run(says(1, NONE_RAN) + ["-m", "pytest"], expect=1)
     assert (r.ok, r.detail) == (True, "exit 1")
 
 
+POSIX = pytest.mark.skipif(os.name == "nt", reason="windows has no execute"
+                           " bit and words an unstartable file its own way")
+
+
+@POSIX
 def test_a_program_this_user_may_not_start_is_said_so(tmp_path):
     path = write(tmp_path / "tool", "#!/bin/sh\nexit 0\n", mode=0o644)
     r = run([path, "a"])
@@ -158,6 +184,7 @@ def test_a_program_this_user_may_not_start_is_said_so(tmp_path):
     assert (r.needs, r.host) == (path, "")
 
 
+@POSIX
 def test_a_program_the_host_cannot_start_twice_is_held_as_the_host_s(
         tmp_path):
     path = write(tmp_path / "tool", "not a program\n")

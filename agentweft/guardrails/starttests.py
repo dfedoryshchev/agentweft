@@ -55,7 +55,7 @@ junit plugin off is named as the cause.
 import os
 import subprocess
 import tempfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from agentweft.guardrails import hostfault, testread, worktree
 from agentweft.guardrails.gates.base import OBSERVED, Result, captured, \
@@ -90,15 +90,31 @@ def modules(start):
                   if TEST_MODULE.search(PurePosixPath(rel).name))
 
 
+# options of a launcher whose value names a package, never what it starts
+PACKAGE = ("--with", "--with-editable", "--extra", "--group", "--only-group",
+           "--package")
+
+
+def pytest_at(cmd):
+    """-> where in `cmd` the word that starts pytest is, None for a command
+    that names none: `pytest` or `py.test`, bare, by its path, after `-m` or
+    behind a launcher (`uv run`, `poetry run`, `env`), or a script whose
+    name ends in `pytest`."""
+    words = [str(w) for w in cmd or ()]
+    for i, word in enumerate(words):
+        name = PureWindowsPath(word).name.removesuffix(".exe")
+        if (name.endswith("pytest") or name == "py.test") \
+                and not word.startswith("-") \
+                and not (i and words[i - 1] in PACKAGE):
+            return i
+    return None
+
+
 def base_of(cmd):
     """-> the flow's own way of starting pytest, up to `pytest`, from a test
     command, or `python -m pytest`."""
-    cmd = list(cmd or [])
-    for i, arg in enumerate(cmd):
-        if arg == "pytest" or arg.endswith("pytest") or \
-                arg.endswith("pytest.exe"):
-            return cmd[:i + 1]
-    return list(PYTEST)
+    at = pytest_at(cmd)
+    return list(PYTEST) if at is None else list(cmd)[:at + 1]
 
 
 def split_path(there):

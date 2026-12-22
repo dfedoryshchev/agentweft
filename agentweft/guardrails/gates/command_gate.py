@@ -158,18 +158,9 @@ class CommandGate(Gate):
         return out
 
 
-PYTEST = ("pytest", "py.test")
 COLLECTED = re.compile(r"^=*\s*\d+ tests? collected in [\d.]+s\b")
 NONE_RAN = re.compile(r"^=*\s*no tests ran in [\d.]+s\b")
 NOT_RUN = {"skipped", "deselected", "warning", "warnings"}
-
-
-def runs_pytest(argv):
-    """-> True when `argv` starts pytest itself or `-m pytest`."""
-    names = [Path(str(a)).name for a in argv or ()]
-    if names and names[0].removesuffix(".exe") in PYTEST:
-        return True
-    return any(a == "-m" and b == "pytest" for a, b in zip(names, names[1:]))
 
 
 def no_test_ran(argv, output, skips=True):
@@ -179,7 +170,10 @@ def no_test_ran(argv, output, skips=True):
     test, and the closing tally then counts skips alone. `skips` False
     leaves that second case out. a command that itself asks to run nothing
     (RUNS_NOTHING) did what it was written for: ""."""
-    if not runs_pytest(argv) or any(str(a) in RUNS_NOTHING for a in argv):
+    from agentweft.guardrails.starttests import pytest_at
+
+    at = pytest_at(argv)
+    if at is None or any(str(a) in RUNS_NOTHING for a in argv[at + 1:]):
         return ""
     lines = [line.strip()
              for line in COLOUR.sub("", output or "").splitlines()]
