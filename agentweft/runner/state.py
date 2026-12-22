@@ -48,6 +48,11 @@ def _kept(p):
     return kept if isinstance(kept, dict) else {}
 
 
+def _named(said):
+    """whether `said`, read from a kept file, can name a path at all."""
+    return isinstance(said, str) and said != "" and "\0" not in said
+
+
 def _before(flow, place):
     old = {}
     p = STATE_DIR / (flow + ".json")
@@ -58,7 +63,7 @@ def _before(flow, place):
     if not isinstance(old, dict):
         return {}
     said = old.get("workdir")
-    if not said or Path(said).resolve() != Path(place).resolve():
+    if not _named(said) or Path(said).resolve() != Path(place).resolve():
         return {}
     return old
 
@@ -83,9 +88,14 @@ def last_output(flow, place, task=None):
         return None
     kept = _kept(p)
     said, name = kept.get("workdir"), kept.get("last_run")
-    if not said or not name or root_of(said) != root_of(place):
+    if not _named(said) or not _named(name) or root_of(said) != root_of(
+            place):
         return None
     out = (RUNS / name).resolve()
+    # the name is read back from a file in runs/, and only a saved output
+    # there is the last run's
+    if RUNS.resolve() not in out.parents:
+        return None
     return out if out.is_file() else None
 
 

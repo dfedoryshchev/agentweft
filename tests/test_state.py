@@ -218,3 +218,42 @@ def test_a_kept_run_of_another_place_gives_no_line(tmp_path, monkeypatch):
     sent = planner_prompts(monkeypatch)
     assert go(monkeypatch, tmp_path / "a", "--task", "one") == 0
     assert LINE not in sent[0]
+
+
+@pytest.mark.parametrize("kept", [
+    {"workdir": 7, "last_run": "a.md"},
+    {"workdir": ["a"], "last_run": "a.md"},
+    {"workdir": "HERE", "last_run": 7},
+    {"workdir": "HERE", "last_run": ["a.md"]},
+    {"workdir": "HERE", "last_run": "a.md\x00"},
+    {"workdir": "HERE", "last_run": "../outside.md"},
+], ids=["workdir-number", "workdir-list", "last-run-number",
+        "last-run-list", "last-run-nul", "last-run-outside-the-runs"])
+def test_a_kept_last_run_not_in_the_shape_written_names_no_output(
+        tmp_path, monkeypatch, kept):
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    state.RUNS.mkdir()
+    (state.RUNS / "a.md").write_text("a\n", encoding="utf-8")
+    (tmp_path / "outside.md").write_text("o\n", encoding="utf-8")
+    kept = dict((k, str(tmp_path) if v == "HERE" else v)
+                for k, v in kept.items())
+    state.save_state("f", kept, tmp_path)
+    assert state.last_output("f", tmp_path) is None
+    if not isinstance(kept["workdir"], str):
+        state.save_state("f", {"workdir": str(tmp_path), "last_run": "a.md"},
+                         tmp_path)
+        assert state.last_output("f", tmp_path) == (state.RUNS / "a.md"
+                                                    ).resolve()
+
+
+@pytest.mark.parametrize("said", [7, ["a"], {"a": 1}, "a\x00"],
+                         ids=["number", "list", "table", "nul"])
+def test_an_old_state_file_naming_no_place_is_empty(tmp_path, monkeypatch,
+                                                    said):
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    state.STATE_DIR.mkdir()
+    (state.STATE_DIR / "f.json").write_text(json.dumps(
+        {"workdir": said, "last_run": "a.md"}), encoding="utf-8")
+    assert state.load_state("f", tmp_path) == {}
