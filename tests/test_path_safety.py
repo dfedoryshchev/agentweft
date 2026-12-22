@@ -124,6 +124,35 @@ def test_a_resume_of_a_run_id_that_is_no_folder_name_is_refused(
     assert everything(elsewhere) == before
 
 
+@pytest.mark.parametrize("how", ["long", "long-in-bytes"])
+def test_a_run_id_given_that_is_no_folder_name_is_refused(
+        tmp_path, monkeypatch, capsys, how):
+    a_flow(tmp_path, monkeypatch)
+    given = {"long": "ok-" + "x" * 4093,
+             "long-in-bytes": "ok-" + chr(0xe9) * 120}[how]
+    monkeypatch.setenv(begin.RUN_ID, given)
+    assert ran(monkeypatch, "ok", "--force") == 1
+    assert begin.RUN_ID + " is not a run id" in capsys.readouterr().out
+    assert not (tmp_path / "runs").exists() or not [
+        p for p in (tmp_path / "runs").iterdir() if p.name.startswith("ok-")]
+
+
+@pytest.mark.parametrize("how", ["long", "long-in-bytes"])
+def test_a_run_id_given_that_is_no_folder_name_is_refused_on_the_json_face(
+        tmp_path, monkeypatch, capsys, how):
+    from agentweft.runner import output
+
+    a_flow(tmp_path, monkeypatch)
+    given = {"long": "ok-" + "x" * 4093,
+             "long-in-bytes": "ok-" + chr(0xe9) * 120}[how]
+    monkeypatch.setenv(begin.RUN_ID, given)
+    monkeypatch.setattr(sys, "argv", ["run.py", "ok", "--force"])
+    assert output.run("json", engine.main) == 1
+    said = json.loads(capsys.readouterr().out.strip().split(NL)[-1])
+    assert said["exit"] == 1
+    assert said["head"].startswith(begin.RUN_ID + " is not a run id")
+
+
 def test_a_run_id_given_that_names_a_link_is_not_written_through(
         tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch)

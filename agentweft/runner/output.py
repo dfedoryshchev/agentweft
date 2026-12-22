@@ -111,7 +111,7 @@ def resumed_of(argv):
 
 def run(fmt, main):
     """-> the exit code of a run on a JSON face; `main` runs the leg."""
-    from .begin import RUN_ID, let_go_ids, new_run_id
+    from .begin import RUN_ID, given_wrong, let_go_ids, new_run_id
 
     out = sys.stdout
     kept = Kept(sys.stderr)
@@ -121,6 +121,7 @@ def run(fmt, main):
     if not wrong and os.environ.get(events.ANSWER_BY):
         wrong = events.answer_by_wrong(os.environ[events.ANSWER_BY],
                                        source=True)
+    wrong = wrong or given_wrong()
     if wrong or not flow:
         emit(out, result.refused(flow, wrong or "no flow named"))
         return 1

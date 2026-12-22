@@ -230,6 +230,15 @@ def no_name(name):
         or len(name.encode("utf-8", "surrogateescape")) > LONGEST
 
 
+def given_wrong():
+    """-> why the run id RUN_ID gives is refused, or ""."""
+    given = os.environ.get(RUN_ID)
+    if given and no_name(given):
+        return RUN_ID + " is not a run id: a run id names one folder in " \
+            + str(state.RUNS) + ", in at most " + str(LONGEST) + " bytes"
+    return ""
+
+
 # `.legs/<id>.json` files this process made to reserve an id: each goes once
 # the run's folder holds the id, so a run on the text face leaves none behind
 RESERVED = []
@@ -322,6 +331,9 @@ def set_up(unrecorded):
     if pick_up is not None and no_name(pick_up):
         print(pick_up + " is not a run id: a run id names one folder in "
               + str(state.RUNS))
+        return 1
+    if given_wrong():
+        print(given_wrong())
         return 1
     finds(flow, sys.argv)
     try:
