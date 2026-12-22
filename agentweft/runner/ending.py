@@ -84,6 +84,7 @@ def write_index(line):
 
     index = state.RUNS / "index.md"
     index.parent.mkdir(parents=True, exist_ok=True)
+    unlinked(index)
     lines = []
     if index.exists():
         lines = [l.rstrip("\r") for l in index.read_bytes().decode(

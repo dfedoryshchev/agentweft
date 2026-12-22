@@ -247,6 +247,20 @@ def test_putting_decisions_md_back_replaces_a_link_a_step_left(tmp_path):
     assert (place / decisions.FILE).read_bytes() == mine
 
 
+def test_the_index_is_neither_read_nor_written_through_a_link(tmp_path,
+                                                             monkeypatch):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("theirs" + NL, encoding="utf-8")
+    a_flow(tmp_path, monkeypatch)
+    (tmp_path / "runs").mkdir()
+    index = linked(tmp_path / "runs" / "index.md", victim)
+    assert ran(monkeypatch, "ok", "--force") == 0
+    assert victim.read_text(encoding="utf-8") == "theirs" + NL
+    assert not index.is_symlink()
+    said = index.read_text(encoding="utf-8")
+    assert "  ok  " in said and "theirs" not in said
+
+
 def a_place(tmp_path):
     place = tmp_path / "place"
     (place / "pkg").mkdir(parents=True)
