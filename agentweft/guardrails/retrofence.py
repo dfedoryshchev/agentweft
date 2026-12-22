@@ -484,10 +484,7 @@ def text_of(data):
 def counts(was, has):
     """-> (lines added, lines taken out) from `was` to `has`."""
     added = removed = 0
-    for line in difflib.unified_diff(text_of(was), text_of(has), lineterm="",
-                                     n=0):
-        if line.startswith(("+++", "---")):
-            continue
+    for line in body_of(was, has):
         if line.startswith("+"):
             added += 1
         elif line.startswith("-"):
@@ -495,10 +492,16 @@ def counts(was, has):
     return added, removed
 
 
+def body_of(was, has):
+    """-> the lines of the diff from `was` to `has` past its two file
+    headers: a line of the file that starts with `++` or `--` is still one
+    of its lines."""
+    return list(difflib.unified_diff(text_of(was), text_of(has), lineterm="",
+                                     n=0))[2:]
+
+
 def added_lines(was, has):
-    return [l[1:] for l in difflib.unified_diff(text_of(was), text_of(has),
-                                                lineterm="", n=0)
-            if l.startswith("+") and not l.startswith("+++")]
+    return [l[1:] for l in body_of(was, has) if l.startswith("+")]
 
 
 def first_change(was, has):

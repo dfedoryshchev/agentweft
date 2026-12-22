@@ -40,3 +40,16 @@ def test_the_first_link_on_the_way_to_a_path(tmp_path):
     os.symlink(tmp_path / "real", tmp_path / "top")
     assert retrofence.linked_way(tmp_path, "top/a.py") == "top"
     assert retrofence.linked_way(tmp_path, "top/deep/a.py") == "top"
+
+
+@pytest.mark.parametrize("has", [
+    b"a\n++token=sk-abcdefghijklmnopqrstuvwx\n",
+    b"a\n+++ b/notes\n"],
+    ids=["a line that starts with two plus signs",
+         "a line that reads like a diff header"])
+def test_an_added_line_that_starts_with_plus_signs_is_still_read(has):
+    assert retrofence.added_lines(b"a\n", has) == [has.decode()[2:-1]]
+
+
+def test_a_line_of_dashes_or_plus_signs_is_counted_like_any_other():
+    assert retrofence.counts(b"a\n-- note\n", b"a\n++i;\n") == (1, 1)
