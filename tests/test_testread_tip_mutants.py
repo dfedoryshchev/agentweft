@@ -1,0 +1,102 @@
+"""what the result reader makes of the tally, a torn teardown, an exit 0, a
+collection error and a junit file that lists more than it counts, held
+exactly: each case here kills a mutant the reader's own tests let through."""
+import pytest
+
+from agentweft.guardrails import testread
+from agentweft.guardrails.testread import Case
+
+NL = "\n"
+F = "tests/test_a.py"
+T = F + "::test_one"
+
+
+def junit(tmp_path, body):
+    path = tmp_path / "results.xml"
+    path.write_text("<testsuites>" + body + "</testsuites>", encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("console, counts", [
+    ("", {}),
+    ("== 1 passed, 1 warning in 0.10s ==", {"passed": 1}),
+    ("== 2 failed, 3 warnings in 0.10s ==", {"failed": 2})],
+    ids=["no tally", "one warning", "warnings"])
+def test_the_tally_leaves_the_warnings_out(console, counts):
+    assert testread.tally_of(console) == counts
+
+
+def test_a_method_torn_after_failing_is_found_by_its_class_and_name():
+    console = NL.join([
+        "____________ ERROR at teardown of TestBox.test_m ____________",
+        "== 1 failed, 1 error in 0.10s =="])
+    test = F + "::TestBox::test_m"
+    assert testread.torn_after_failing(console, test)
+    assert not testread.torn_after_failing(console, F + "::TestBox::test_n")
+    assert testread.read_exit(1, console, test) == Case(
+        "FAILED", "call", "", console)
+
+
+def test_a_failed_line_is_read_over_the_tally():
+    console = NL.join(["FAILED " + T + " - boom",
+                       "== 1 failed in 0.10s =="])
+    assert testread.read_exit(1, console, T) == Case(
+        "FAILED", "call", "boom", console)
+
+
+def test_a_pass_with_nothing_printed_keeps_no_text():
+    assert testread.read_exit(0, "", T) == Case("PASSED", "call", "", "")
+    assert testread.read_exit(0, None, T) == Case("PASSED", "call", "", "")
+
+
+@pytest.mark.parametrize("console, state", [
+    ("\x1b[33m== 1 skipped in 0.01s ==\x1b[0m", "SKIPPED"),
+    ("== 1 passed, 1 skipped in 0.01s ==", "PASSED"),
+    ("== 1 xpassed, 1 skipped in 0.01s ==", "PASSED")],
+    ids=["a coloured skip", "a pass beside a skip", "an xpass beside a skip"])
+def test_an_exit_0_is_read_by_its_tally(console, state):
+    assert testread.unran_green(console) == state
+
+
+def test_a_tally_alone_with_one_failed_is_a_failed_call():
+    assert testread.failed_in_call(1, "== 1 failed in 0.10s ==", T)
+
+
+@pytest.mark.parametrize("line, test, said", [
+    (F + "::test_one[a] - see x[1] - y", F + "::test_one", "see x[1] - y"),
+    (F + "::test_one - a - b", F, "a - b"),
+    (F + "::test_one", F, "")],
+    ids=["the first close of a parameter", "the first dash after the name",
+         "a test of the file with no message"])
+def test_a_message_starts_where_the_first_mark_says(line, test, said):
+    assert testread.named(line, test) == said
+
+
+def test_a_collection_error_with_no_e_line_says_its_last_line(tmp_path):
+    text = "Traceback:" + NL + "  first" + NL + "last words"
+    path = junit(tmp_path, '<testsuite tests="1"><testcase classname=""'
+                 ' name="tests.test_a"><error message="x">' + text
+                 + "</error></testcase></testsuite>")
+    assert testread.read(path, [F]) == {
+        F: Case("ERROR", "collection", "last words", text)}
+
+
+def test_a_later_suite_that_lists_more_than_it_counts_is_still_read(
+        tmp_path):
+    path = junit(tmp_path, '<testsuite name="a"></testsuite>'
+                 '<testsuite tests="1">'
+                 '<testcase classname="tests.test_a" name="test_one"/>'
+                 '<testcase classname="tests.test_a" name="test_two"/>'
+                 "</testsuite>")
+    assert testread.read(path, [F]) is None
+
+
+@pytest.mark.parametrize("cases", [
+    '<testcase classname="tests.test_a.A" name="test_one"/>'
+    '<testcase classname="tests.test_a.B" name="test_one"/>',
+    '<testcase classname="tests.test_a" name="test_one"/>'
+    '<testcase classname="tests.test_a" name="test_two"/>'],
+    ids=["one name in two classes", "two names in one class"])
+def test_each_case_counts_toward_the_listed(tmp_path, cases):
+    path = junit(tmp_path, '<testsuite tests="1">' + cases + "</testsuite>")
+    assert testread.read(path, [F]) is None
