@@ -97,7 +97,9 @@ run another one started, and a run goes on with its server gone.
   `start it` and `do not start`. a client adapter that asks with a picker
   (`claude-code`) gets it as `ask.picker`, which the session asks as given,
   so the size reaches the operator in the program's words and never in the
-  session's; any other client gets the question and the answers in its
+  session's; it is laid out as words under the sizer's line, the header, the
+  options, then the question to the end of the text, never as JSON, which
+  the session would show above the picker. any other client gets the question and the answers in its
   text, and `size`, `task`, `question` and `options` in the structured
   half. a flow off the list, a place outside the allowed ones, an empty
   task, a file that is not a path (one opening with `-` would be read as
@@ -114,7 +116,7 @@ structured half as JSON in place of the text wherever a result carries one,
 and folds a text result in the box to its first three lines ("+N lines").
 so a `claude-code` result has no structured half: its one text block is the
 one line, two blank lines (the box then shows the line alone), and the JSON
-of only what the session acts on: nothing while the run works; the run, its
+(a start offer's words, above) of only what the session acts on: nothing while the run works; the run, its
 state and the question's id beside `ask` while it waits on a question asked
 with the picker (the question objects and `show`, the run's words for it
 fenced, for one asked without it); the run, its state and `show` once it

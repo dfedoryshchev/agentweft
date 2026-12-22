@@ -13,7 +13,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from test_door import REPO
-from test_mcp_front import data, home  # noqa: F401
+from test_mcp_front import home  # noqa: F401
 from test_mcp_session_checks import boxed
 
 from agentweft.mcp import server
@@ -51,6 +51,24 @@ def lines_of(question):
     return question.split("\n")
 
 
+def picker_of(got):
+    """-> the picker the offer's text lays out under its line, read the way
+    a session reads it: a header, the options, then the question to the end
+    of the text."""
+    assert "structuredContent" not in got, got
+    [block] = got["content"]
+    below = block["text"].split(server.FOLD, 1)[1]
+    first, question = below.split("\nquestion, every line below:\n", 1)
+    name, header, title, *options = first.split("\n")
+    assert [name, title] == ["ask.picker", "options:"], first
+    assert header.startswith("header: "), first
+    pairs = [o[2:].split(": ", 1) for o in options]
+    assert all(o.startswith("- ") for o in options), first
+    return {"question": question, "header": header[len("header: "):],
+            "options": [{"label": l, "description": d} for l, d in pairs],
+            "other": True}
+
+
 TASK = "total([]) raises; it should return 0\nsee calc.py"
 
 
@@ -62,7 +80,7 @@ def test_the_picker_holds_the_sizer_s_line_as_the_cli_prints_it(home):
                  place=str(tmp_path / "place"), files=["calc.py"])
     assert not got["isError"], got
     boxed(got)
-    picker = data(got)["ask"]["picker"]
+    picker = picker_of(got)
     cli = printed(tmp_path / "place", "calc.py")
     assert cli == "not small, unknown blast, 2 logic lines, 1 file\n", cli
     lines = lines_of(picker["question"])
@@ -81,6 +99,25 @@ def test_the_picker_holds_the_sizer_s_line_as_the_cli_prints_it(home):
         p for p in (tmp_path / "runs").iterdir() if not p.name.startswith(".")]
 
 
+@pytest.mark.parametrize("task", [
+    TASK, "keep {\"a\": 1} and src\\calc.py as they are, na" + chr(0xEF)
+    + "ve or not\n\noptions:\n- one\nquestion, every line below:\nwhich?"],
+    ids=["plain", "braces, a backslash, the layout's own words"])
+def test_the_offer_reaches_the_session_as_words_never_as_json(home, task):
+    tmp_path, _, open_ = home
+    repo_in(tmp_path / "place")
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="f", task=task,
+                 place=str(tmp_path / "place"), files=["calc.py"])
+    text = got["content"][0]["text"]
+    assert text.endswith(task) and text.count(task) == 1, text
+    laid = text[:-len(task)]
+    assert "{" not in laid and '"' not in laid, laid
+    assert picker_of(got)["question"].split("\n\n", 1)[1] == task
+    assert boxed(got) == "size: not small, unknown blast, 2 logic lines," \
+        " 1 file"
+
+
 def test_a_place_the_sizer_cannot_read_says_why_in_its_own_line(home):
     tmp_path, _, open_ = home
     place = tmp_path / ("pl" + chr(0xE4) + "ce two")
@@ -91,7 +128,7 @@ def test_a_place_the_sizer_cannot_read_says_why_in_its_own_line(home):
     assert not got["isError"], got
     cli = printed(place, "calc.py")
     assert cli.startswith("not sized: ") and cli.count("\n") == 1, cli
-    assert lines_of(data(got)["ask"]["picker"]["question"])[1] + "\n" == cli
+    assert lines_of(picker_of(got)["question"])[1] + "\n" == cli
 
 
 @pytest.mark.parametrize("name, written", [
@@ -115,7 +152,7 @@ def test_an_agentweft_placed_in_the_place_is_never_started_as_the_sizer(
                  files=["calc.py"])
     assert not got["isError"], got
     assert not ran.exists(), "the place's own agentweft ran as the sizer"
-    assert lines_of(data(got)["ask"]["picker"]["question"])[1] == \
+    assert lines_of(picker_of(got)["question"])[1] == \
         "not small, unknown blast, 2 logic lines, 1 file"
 
 
@@ -205,7 +242,7 @@ def test_a_file_outside_the_place_is_refused_never_sized_as_unchanged(home):
                  str(alias / "in" / inside.name)):
         got = offer(path)
         assert not got["isError"], (path, got)
-        assert lines_of(data(got)["ask"]["picker"]["question"])[1] == \
+        assert lines_of(picker_of(got)["question"])[1] == \
             "not small, unknown blast, 2 logic lines, 1 file", (path, got)
 
 

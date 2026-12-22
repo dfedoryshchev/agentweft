@@ -1193,6 +1193,18 @@ def offered(flow, place, task, line):
             + "\n\n" + task)
 
 
+def laid_out(picker):
+    """-> the start picker as words, for a client that shows a result's text
+    in the session, where JSON would stand above the picker it holds. the
+    question comes last and runs to the end, so no line of the task can be
+    read as an option or a header."""
+    return "\n".join(
+        ["ask.picker", "header: " + picker["header"], "options:"]
+        + ["- " + o["label"] + ": " + o["description"]
+           for o in picker["options"]]
+        + ["question, every line below:", picker["question"]])
+
+
 def size_line(files, place):
     """-> the line `agentweft size <files> --workdir <place> --brief` prints,
     run as that command from this install's own folder: `-m` looks in the
@@ -1271,8 +1283,9 @@ def run_offer(args, params, legacy):
         text = question_ + "\n" + "\n".join(l + ": " + d
                                             for l, d in START_OPTIONS)
     if getattr(client, "folds", False):
-        return {"content": [{"type": "text", "text": text + FOLD
-                             + json.dumps(out)}], "isError": False}
+        if "ask" in out:
+            text = text + FOLD + laid_out(out["ask"]["picker"])
+        return said(text, error=False)
     return {"content": [{"type": "text", "text": text}],
             "structuredContent": out, "isError": False}
 
