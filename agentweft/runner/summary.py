@@ -1227,8 +1227,8 @@ def verified_lines(blocks):
     return out
 
 
-# what holds a park where a question stopped the step before it passed. every
-# other park asks nothing, or is of a step that passed
+# what holds a park on a question. BY_ESCALATED may also be of a step that
+# passed, when the lead hands on its finding
 ASKED_BY = (stops.BY_MARK, stops.BY_UNREAD, stops.BY_SPLIT,
             stops.BY_START_TEST, stops.BY_NO_RECOMMENDATION,
             stops.BY_ESCALATED, stops.BY_REFUSED, stops.BY_UNASKED,
@@ -1238,7 +1238,7 @@ ASKED_BY = (stops.BY_MARK, stops.BY_UNREAD, stops.BY_SPLIT,
 
 
 def asked_there(p):
-    """whether a question stopped the pass `p`: one the lead answered, or
+    """whether a question came up in the pass `p`: one the lead answered, or
     one the run waits on, by what its line says held it. a park whose line
     says nothing of that claims no question."""
     return p.get("outcome") == "asked" or p.get("outcome") == "parked" and \
@@ -1249,7 +1249,7 @@ def red_first(passes, held=True, proof=None):
     """-> the red-first line. `held` False says the run's red-proof record
     holds no proof, so a red-test gate that went red proved nothing: the
     proof is taken as a step passes, so a red seen only by a pass a question
-    stopped says that, and any other is `not held`. `proof`
+    came up in says that, and any other is `not held`. `proof`
     is the run's red proof: given one shown by a gate, the tests the red-first
     replay ran are counted apart (`red_counts`)."""
     step, g = replay(passes)
@@ -1279,8 +1279,8 @@ def red_first(passes, held=True, proof=None):
                 return ("not held: the red-test gate on " + at(p)
                         + " went red" + ran
                         + ", but the run holds no red proof")
-            asked = ("red on " + at(p) + ran + "; a question stopped the step"
-                     " before it passed, so the run holds no red proof")
+            asked = ("red on " + at(p) + ran + "; a question came up there, and"
+                     " the run holds no red proof")
     return asked or "not proven by a gate"
 
 

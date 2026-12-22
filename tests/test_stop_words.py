@@ -61,8 +61,8 @@ READ:
 END HANDOFF
 """
 RED_WAITS = ("red first: red on worker.md (red, exit 1, python -m pytest -q"
-             " test_calc.py); a question stopped the step before it passed, so"
-             " the run holds no red proof")
+             " test_calc.py); a question came up there, and the run holds no"
+             " red proof")
 CASE = {"place": {"calc.py": CALC}, "git": True, "args": ["--task", TASK],
         "answers": {"worker.md": [golden.say(PAGE, {"test_calc.py": RED})]}}
 
@@ -131,7 +131,7 @@ def a_pass(outcome, by=None, n=1):
 
 
 NOT_HELD = "not held: the red-test gate on worker.md went red"
-ASKED = "red on worker.md (red, exit 1, t); a question stopped the step before"
+ASKED = "red on worker.md (red, exit 1, t); a question came up there"
 
 
 @pytest.mark.parametrize("outcome", ["ok", "gate failed", "refused", "parked",
@@ -181,7 +181,30 @@ def test_a_step_that_passed_and_paused_is_not_said_to_have_asked(
     assert called == ["tester.md"]
     head = ro.read(ro.folders()[-1] / "handoff.md")
     assert "not held: the red-test gate on tester.md went red" in head
-    assert "a question stopped the step" not in head
+    assert "a question came up there" not in head
+
+
+def test_a_finding_of_a_step_that_passed_is_not_said_to_have_stopped_it(
+        tmp_path, monkeypatch):
+    import test_already_broken as ab
+    import test_finding_rung as fr
+    import test_lead as tl
+
+    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    monkeypatch.setattr(tl, "git", lambda *a: "")
+    supplied = ("def test_sup():" + NL + "    from calc import mul" + NL + NL
+                + "    assert mul(2, 3) == 6" + NL)
+    _, _, _, folder, _ = tl.run_it(
+        tmp_path, monkeypatch, "build-feature", {
+            "planner.md": [tl.PLAN, "ESCALATE 1: the operator's call" + NL],
+            "tester.md": ["FAILS: ImportError" + NL
+                          + "TEST: tests/test_sup.py" + NL
+                          + fr.handoff_with(fr.FOUND_ITEM)],
+            "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
+            "reviewer-runs.md": [tl.OK]}, {},
+        start=[("tests/test_sup.py", supplied)])
+    head = (folder / "handoff.md").read_text(encoding="utf-8")
+    assert "; a question came up there, and the run holds no red proof" in head
 
 
 def test_a_question_asked_again_by_a_later_pass_is_counted_again():
