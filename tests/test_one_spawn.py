@@ -202,6 +202,50 @@ def test_a_missing_gate_command_raises_as_subprocess_did(tmp_path):
                       timeout=10)
 
 
+def stand_in_in(tmp_path, name):
+    """-> (the place, the file a run of the stand-in `name` there leaves)."""
+    marker = tmp_path / "ran"
+    place = tmp_path / "place"
+    place.mkdir()
+    stand_in = place / name
+    stand_in.write_text("#!/bin/sh\ntouch '" + str(marker) + "'\n",
+                        encoding="utf-8")
+    stand_in.chmod(0o755)
+    return place, marker
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in is a POSIX script")
+@pytest.mark.parametrize("entry", ["", "."])
+def test_a_gate_program_in_the_place_does_not_run_through_a_relative_path_entry(
+        tmp_path, monkeypatch, entry):
+    from agentweft.guardrails import gates
+
+    place, marker = stand_in_in(tmp_path, "git")
+    monkeypatch.setenv("PATH", entry + ":/usr/bin:/bin")
+    gates.build({"gate": "command", "command": ["git", "--version"]},
+                where=place).run("")
+    assert not marker.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in is a POSIX script")
+@pytest.mark.parametrize("entry", ["", "."])
+def test_a_call_s_bare_program_is_never_found_in_its_folder(tmp_path, entry):
+    place, marker = stand_in_in(tmp_path, "git")
+    env = dict(os.environ, PATH=entry + ":/usr/bin:/bin")
+    tree.run(["git", "--version"], cwd=str(place), env=env, timeout=30)
+    assert not marker.exists()
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the stand-in is a POSIX script")
+def test_a_bare_program_no_full_path_folder_holds_is_not_found(tmp_path):
+    place, marker = stand_in_in(tmp_path, "agentweft-only-here")
+    env = dict(os.environ, PATH=".:/usr/bin:/bin")
+    with pytest.raises(FileNotFoundError):
+        tree.run(["agentweft-only-here"], cwd=str(place), env=env,
+                 timeout=30)
+    assert not marker.exists()
+
+
 @pytest.fixture
 def legs(tmp_path):
     started = []

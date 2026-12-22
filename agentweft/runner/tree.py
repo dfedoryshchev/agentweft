@@ -829,11 +829,32 @@ TRAMPOLINE = [sys.executable, "-I", "-c", "\n".join([
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
+def searched(argv, env):
+    """-> `argv` with a bare first word made the file the first full folder
+    on the child's PATH holds (`launcher.on_path`): the operating system's
+    own search reads an empty or `.` entry as the call's folder, where a
+    step can leave a file of the program's name. raises FileNotFoundError
+    when no full folder holds one (on Windows, no executable)."""
+    from agentweft.providers import launcher
+
+    program = str(argv[0])
+    if "/" in program or os.sep in program:
+        return argv
+    found = launcher.on_path(program, os.pathsep.join(os.get_exec_path(env)))
+    if found is None or (os.name == "nt" and os.path.splitext(found)[1]
+                         .lower() not in launcher.EXECUTABLES):
+        raise FileNotFoundError(2, "No such file or directory", program)
+    return [found] + list(argv[1:])
+
+
 def started(argv, start, env, hidden=False, **kw):
     """-> the process of `argv`, started by `start` in a group of its own:
     on Windows a new process group (the job is made by the caller), on a
     console no window shows when `hidden`; elsewhere a process group inside
-    this leg's session."""
+    this leg's session. a bare program is started by its full path
+    (`searched`); a stand-in for Popen is handed `argv` as it is."""
+    if start is subprocess.Popen:
+        argv = searched(argv, env)
     if os.name == "nt":
         return start(argv, creationflags=NEW_GROUP | (NO_WINDOW if hidden
                                                       else 0), env=env, **kw)
@@ -841,14 +862,9 @@ def started(argv, start, env, hidden=False, **kw):
         return start(argv, process_group=0, env=env, **kw)
     if start is not subprocess.Popen:
         return start(argv, env=env, **kw)
-    import shutil
-
     program = str(argv[0])
-    if os.sep in program or "/" in program:
-        found = os.path.join(str(kw.get("cwd") or "."), program)
-        found = found if os.path.isfile(found) else None
-    else:
-        found = shutil.which(program, path=(env or os.environ).get("PATH"))
+    found = os.path.join(str(kw.get("cwd") or "."), program)
+    found = found if os.path.isfile(found) else None
     if found is None:
         raise FileNotFoundError(2, "No such file or directory", program)
     if not os.access(found, os.X_OK):
