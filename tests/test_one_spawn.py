@@ -11,6 +11,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 import pytest
@@ -151,7 +152,20 @@ def test_a_call_in_another_thread_ends_its_tree_when_asked(notes):
     assert gone_within(workers_of(notes), 5)
 
 
-def test_a_gate_timeout_ends_the_command_s_workers(notes):
+def test_a_gate_timeout_ends_the_command_s_workers(notes, monkeypatch):
+    # the call's clock stands still until the command has noted both its
+    # workers: on a loaded machine its 3 s ran out before they started
+    seen = []
+
+    def clock():
+        if not seen:
+            lines = notes.read_text(encoding="utf-8").split("\n")[:-1]
+            if len([n for n in lines if n.startswith("worker ")]) == 2:
+                seen.append(time.monotonic())
+        return 0.0 if not seen else 3.0 + time.monotonic() - seen[0]
+
+    monkeypatch.setattr(tree, "time", types.SimpleNamespace(
+        monotonic=clock, sleep=time.sleep, time=time.time))
     with pytest.raises(subprocess.TimeoutExpired):
         base.captured(leg_stub.spawner(str(notes), 2), timeout=3)
     assert len(workers_of(notes)) == 2
