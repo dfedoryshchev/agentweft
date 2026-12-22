@@ -174,6 +174,19 @@ def no_network():
 
 
 @pytest.fixture(autouse=True, scope="session")
+def not_the_persons_git_config(tmp_path_factory):
+    """the repos the tests set up are theirs: git there reads an empty global
+    config and no system one, never the person's hooks path, signer,
+    autocrlf or default branch. a test that means a config sets it."""
+    empty = tmp_path_factory.mktemp("git") / "config"
+    empty.write_text("", encoding="utf-8")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("GIT_CONFIG_GLOBAL", str(empty))
+        mp.setenv("GIT_CONFIG_NOSYSTEM", "1")
+        yield
+
+
+@pytest.fixture(autouse=True, scope="session")
 def not_on_ci():
     # pytest prints a longer failure summary when CI or BUILD_NUMBER is set,
     # so the tail a failed gate quotes would differ on a ci runner
