@@ -110,6 +110,89 @@ def test_a_hold_that_is_a_folder_refuses_a_start_with_a_line(tmp_path):
     assert path.is_dir() and list(path.iterdir()) == []
 
 
+@pytest.fixture
+def being_deleted():
+    """-> being_deleted(path): the file at `path` is deleted while a program
+    still has it open, so its name stands until that program closes it."""
+    if sys.platform != "win32":
+        pytest.skip("only windows keeps the name of a deleted file")
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = ctypes.c_void_p
+    kernel.CreateFileW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+        wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+    kernel.CloseHandle.argtypes = [ctypes.c_void_p]
+    kernel.SetFileInformationByHandle.argtypes = [
+        ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+    opened = []
+
+    def delete(path):
+        read_and_delete, shared_by_all, there_already = 0x80010000, 7, 3
+        handle = kernel.CreateFileW(str(path), read_and_delete, shared_by_all,
+                                    None, there_already, 0, None)
+        opened.append(handle)
+        disposition, yes = 4, ctypes.c_ubyte(1)
+        assert kernel.SetFileInformationByHandle(
+            handle, disposition, ctypes.byref(yes), 1)
+
+    yield delete
+    for handle in opened:
+        kernel.CloseHandle(handle)
+
+
+def test_a_hold_being_deleted_refuses_a_start_with_a_line(
+        tmp_path, being_deleted):
+    place = tmp_path / "place"
+    place.mkdir()
+    door.hold(place, "f-1")
+    being_deleted(door.hold_path(place))
+    with pytest.raises(ValueError) as e:
+        door.take(place, "f-2")
+    assert str(place) + " has a run in progress" in str(e.value)
+
+
+def test_a_settle_s_lock_being_deleted_is_not_taken(tmp_path, being_deleted):
+    lock = tmp_path / "f-1.settling"
+    lock.write_text("1", encoding="utf-8")
+    being_deleted(lock)
+    assert door.took(lock) is False
+
+
+def test_a_lock_deleted_as_it_is_asked_for_is_taken(tmp_path, monkeypatch):
+    lock, real, asked = tmp_path / "f-1.settling", open, []
+
+    def refused_once(path, *args, **kwargs):
+        asked.append(str(path))
+        if len(asked) == 1:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(door, "open", refused_once, raising=False)
+    assert door.took(lock) is True
+    assert asked == [str(lock)] * 2
+
+
+def test_a_folder_no_file_can_be_made_in_is_no_hold(tmp_path, monkeypatch):
+    def refused(path, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(door, "open", refused, raising=False)
+    with pytest.raises(PermissionError):
+        door.hold(tmp_path, "f-1")
+
+
+def test_an_id_whose_file_is_a_folder_is_stepped_over(monkeypatch):
+    import datetime
+
+    at = datetime.datetime(2026, 3, 2, 10, 0, 0)
+    monkeypatch.setattr(door, "now", lambda: at)
+    (legs_folder() / "f-2026-03-02-100000.json").mkdir()
+    assert door.new_id("f") == "f-2026-03-02-100000-2"
+
+
 def test_a_hold_s_text_that_names_no_leg_names_none():
     for seen in (None, "", "{cut", "[]", '{"run": 3}', '{"run": ""}',
                  '"f-1"'):

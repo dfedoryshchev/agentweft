@@ -334,14 +334,29 @@ def new_id(flow):
     while True:
         if not os.path.lexists(str(Path(state.RUNS) / run_id)):
             try:
-                with open(str(kept(run_id)) + ".json", "x",
-                          encoding="utf-8") as f:
-                    f.write("{}")
+                put_new(str(kept(run_id)) + ".json", "{}")
                 return run_id
             except FileExistsError:
                 pass
         n = n + 1
         run_id = base + "-" + str(n)
+
+
+def put_new(path, text):
+    """write `text` to a file created at `path` by this call alone; raises
+    FileExistsError when something has that name already."""
+    for again in (True, False):
+        try:
+            with open(path, "x", encoding="utf-8") as f:
+                f.write(text)
+            return
+        except PermissionError:
+            # windows says this, not FileExistsError, of a folder that has the
+            # name and of a file being deleted; one gone since is tried again
+            if os.path.lexists(str(path)):
+                raise FileExistsError(str(path) + " is there") from None
+            if not again:
+                raise
 
 
 # how long a place's hold with no live pid behind it is still honoured: the
@@ -363,10 +378,9 @@ def hold(place, run_id, pid=None, origin=None):
     something holds it already."""
     path = hold_path(place)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "x", encoding="utf-8") as f:
-        f.write(json.dumps({"run": run_id, "origin": origin or run_id,
-                            "pid": pid, "born": tree.born(pid),
-                            "place": str(place)}))
+    put_new(path, json.dumps({"run": run_id, "origin": origin or run_id,
+                              "pid": pid, "born": tree.born(pid),
+                              "place": str(place)}))
 
 
 def holder_run(place):
@@ -1280,8 +1294,7 @@ def took(lock):
     writer has died, by its pid or its age, is removed and taken."""
     for _ in range(2):
         try:
-            with open(lock, "x", encoding="utf-8") as f:
-                f.write(str(os.getpid()))
+            put_new(lock, str(os.getpid()))
             return True
         except FileExistsError:
             pass
