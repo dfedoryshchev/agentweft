@@ -219,6 +219,85 @@ def test_a_change_is_read_the_same_whatever_git_config_says_of_a_diff(
         assert now == was
 
 
+def in_repo(repo, *args):
+    import subprocess
+
+    subprocess.run(["git", "-C", str(repo)] + list(args), check=True,
+                   capture_output=True)
+
+
+def block(name, *body):
+    return NL.join(["def " + name + "():"] + ["    " + b for b in body]
+                   + ["", ""])
+
+
+@pytest.fixture
+def every_change(tmp_path):
+    """a repo whose change holds what git's diff settings can read two ways:
+    two near hunks, a moved block, a block put between two alike, a rename, a
+    copy of a changed file and a file touched and not changed."""
+    import os
+
+    a, b = block("a", "x = 1", "return x"), block("b", "y = 2", "return y")
+    lines = ["x%d = 1" % i for i in range(12)]
+    same = [block(n, "z = 0", "return z") for n in "cde"]
+    repo = a_repo(tmp_path, {
+        "calc.py": NL.join(lines) + NL, "kept.py": "k = 1" + NL,
+        "order.py": a + b + a.replace("a()", "f()"),
+        "same.py": same[0] + same[2], "was.py": a + b + "w = 1" + NL})
+    lines[2] = lines[7] = "y = 2"
+    (repo / "calc.py").write_text(NL.join(lines) + NL, encoding="utf-8")
+    (repo / "order.py").write_text(b + a.replace("a()", "f()") + a,
+                                   encoding="utf-8")
+    (repo / "same.py").write_text("".join(same), encoding="utf-8")
+    (repo / "copy.py").write_text(NL.join(lines) + NL + "c = 1" + NL,
+                                  encoding="utf-8")
+    (repo / "was.py").rename(repo / "now.py")
+    in_repo(repo, "add", "-A")
+    (repo / "reversed").write_text("same.py" + NL + "calc.py" + NL,
+                                   encoding="utf-8")
+    os.utime(repo / "kept.py", (1, 1))
+    return repo
+
+
+@pytest.mark.parametrize("said", [
+    {"diff.orderFile": "nosuch"}, {"diff.orderFile": "reversed"},
+    {"diff.interHunkContext": "9"}, {"diff.context": "7"},
+    {"diff.algorithm": "patience"}, {"diff.algorithm": "histogram"},
+    {"diff.indentHeuristic": "false"}, {"diff.renames": "copies"},
+    {"diff.renames": "false"}, {"diff.renameLimit": "1"},
+    {"diff.autoRefreshIndex": "false"}, {"diff.suppressBlankEmpty": "true"},
+    {"diff.colorMoved": "zebra"}, {"diff.wsErrorHighlight": "all"},
+    {"diff.submodule": "log"}, {"diff.ignoreSubmodules": "none"},
+    {"diff.external": "nosuch"}, {"diff.own.command": "nosuch"},
+    {"diff.own.textconv": "sed s/y/q/"}],
+    ids=lambda d: "=".join(next(iter(d.items()))))
+def test_no_diff_setting_of_git_changes_what_the_change_reads_as(
+        every_change, said):
+    import types
+
+    from agentweft.runner import gating, sizing, summary
+
+    repo = every_change
+    (repo / ".git" / "info").mkdir(exist_ok=True)
+    (repo / ".git" / "info" / "attributes").write_text("*.py diff=own" + NL,
+                                                       encoding="utf-8")
+    tree = summary.Tree(repo)
+    run = types.SimpleNamespace(tree=tree, workdir=repo)
+
+    def seen():
+        got = tree.changes()
+        return (sizing.changed(repo), gating.added_since_start(run),
+                got["files"], got["ranges"], got["names"])
+
+    plain = seen()
+    assert plain[0] and plain[1] and plain[3]
+    for key, value in said.items():
+        in_repo(repo, "config", key, value)
+    for now, was in zip(seen(), plain):
+        assert now == was
+
+
 @pytest.mark.parametrize("name", ["caf" + E + ".py", "two words.py"])
 def test_a_changed_tracked_file_is_sized_whatever_its_name(tmp_path, name):
     repo = a_repo(tmp_path, {name: "x = 1" + NL})

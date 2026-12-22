@@ -59,7 +59,9 @@ def _git(place, *args):
     from agentweft.guardrails import owngit
 
     try:
-        r = subprocess.run(owngit.argv("-C", str(place), *args),
+        # an order file git cannot read ends a status as well as a diff
+        r = subprocess.run(owngit.argv("-C", str(place), "-c",
+                                       "diff.orderFile=/dev/null", *args),
                            capture_output=True, encoding="utf-8",
                            errors="replace", env=owngit.env())
     except (FileNotFoundError, OSError):
@@ -70,10 +72,15 @@ def _git(place, *args):
 def _diff(place, *args):
     """-> what `git diff` prints for `args`, None when git fails: paths under
     `a/` and `b/`, from the top of the repo and never quoted, whatever the
-    person's own git config says of a diff."""
+    person's own git config says of a diff. git has no one switch for that,
+    so each setting that changes the reading is given its default here."""
     return _git(place, "-c", "core.quotepath=false", "-c",
-                "diff.relative=false", "diff", "--no-color", "--no-ext-diff",
-                "--src-prefix=a/", "--dst-prefix=b/", *args)
+                "diff.relative=false", "-c", "diff.autoRefreshIndex=true",
+                "-c", "diff.ignoreSubmodules=untracked", "diff", "--no-color",
+                "--no-ext-diff", "--no-textconv", "--src-prefix=a/",
+                "--dst-prefix=b/", "--inter-hunk-context=0",
+                "--diff-algorithm=default", "--indent-heuristic",
+                "--find-renames", "-l1000", "--submodule=short", *args)
 
 
 def cause(line):
