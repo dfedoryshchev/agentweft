@@ -51,3 +51,17 @@ def test_single_quoted_answers_are_offered_without_their_quotes(text, want):
 def test_quotes_inside_an_answer_are_kept():
     assert question.offered("Options are 'a' and 'b', or c.") == \
         ["'a' and 'b'", "c"]
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Options are 2 or 3\" pipe. He said \"go\".", ["2", "3\" pipe"]),
+    ("One of: a or b\". Then \"c\" won.", ["a", "b\""]),
+    ("Options are 1\" pipe or 2\" pipe.", ["1\" pipe", "2\" pipe"]),
+])
+def test_a_quote_mark_after_a_word_opens_no_quoted_value(text, want):
+    assert question.offered(text) == want
+
+
+def test_a_quoted_value_may_hold_a_sentence_end():
+    assert question.offered("Which name wins: \"first. second\" or "
+                            "\"last\"?") == ["first. second", "last"]

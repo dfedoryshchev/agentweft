@@ -384,7 +384,9 @@ PROSE = re.compile(r"^(?:which|that|but|because|so|although|though|unless)\b"
 ENDS = re.compile(r"[?!;]|\.(?=\s|$)")
 SPLIT = re.compile(r"\s*,\s*(?:or\s+)?|\s+or\s+", re.I)
 OR = re.compile(r"\s+or\s+", re.I)
-QUOTED = r"(?:`[^`]+`|\"[^\"]+\")"
+# a double quote right after a word is an inch mark or a stray, never an
+# open: paired with the next quote it would hide a sentence end
+QUOTED = r"(?:`[^`]+`|(?<![\w\"])\"[^\"]+\"(?![\w\"]))"
 # quoted values or code spans in a list closed by "or", with no phrase before
 BARE = re.compile(QUOTED + r"(?:\s*,\s*" + QUOTED + r")*\s*,?\s+or\s+"
                   + QUOTED, re.I)
