@@ -91,9 +91,10 @@ def words(line, at):
     """-> what `line`, a taught line whose words start at `at`, says after
     its colon, without the bold or code marks around it. each mark that opens
     before the key closes once, the last opened first: before the colon,
-    right after it, or at the line's end. a close is taken off the words only
-    where they still pair up without it, or hold no mark where they start, so
-    a mark of their own stays."""
+    right after it, or at the line's end. once all are closed before the
+    colon, every mark after it is the words' own, and only what `unwrapped`
+    takes off goes. else a close is taken off the words where they still pair
+    up without it, or hold no mark where they start."""
     lead = OPENS.match(line)
     raw = line[at:].strip()
     key = line[lead.end():at].rstrip()
@@ -102,6 +103,8 @@ def words(line, at):
     key = key.rstrip(":")
     shut = key[len(key.rstrip(MARKS + " \t")):]
     left = owed[common(owed, "".join(shut.split())):]
+    if not left:
+        return unwrapped(raw)
     after = common(left, opened(raw)) if glued else 0
     for n in ((after, 0) if after else (0,)):
         said, tail = raw[n:], left[n:]
@@ -111,10 +114,6 @@ def words(line, at):
         if n and not tail and said[:1].isspace() or paired(said) or (
                 tail and not opened(said.strip())):
             return unwrapped(said)
-    inner = raw[:len(raw) - len(owed)]
-    if owed and not left and not paired(raw) and raw.endswith(owed) and \
-            re.search(r"[\w.?!]$", inner):
-        return unwrapped(inner)
     return unwrapped(raw)
 
 

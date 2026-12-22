@@ -107,6 +107,13 @@ def test_key_of_takes_off_only_decoration_that_wraps_the_whole_rest(line,
     ("**NEEDS:** matches src/**", "matches src/**"),
     ("**NEEDS:**", ""),
     ("NEEDS: **", ""),
+    ("**INTENT SCOPE**: src/a**", "src/a**"),
+    ("*INTENT SCOPE*: src/a*", "src/a*"),
+    ("*CHANGED UNDER*: tests/test_*", "tests/test_*"),
+    ("_CITES_: src/name_", "src/name_"),
+    ("__NEEDS__: a__", "a__"),
+    ("**NEEDS:** src/a**", "src/a**"),
+    ("**NEEDS**: **a** and src/b**", "**a** and src/b**"),
 ])
 def test_a_mark_that_opens_before_the_key_closes_once(line, rest):
     assert verbs.key_of(line)[1] == rest
@@ -117,13 +124,20 @@ PLAIN = ["none", "which one?"]
 MARKED = ["`a` became `b`", "is a*b right?", "made it **bold**",
           "which: `a`, `b` or `c`", "matches src/**",
           "src/*.py and __init__.py", "a_b"]
+ENDS_MARKED = ["src/a**", "tests/test_*", "src/name_", "a__", "why?*"]
 
 
 def nestings():
     """-> (the line, the plain line) for each way the three marks can sit
     around the key, the value and the line: the key's closed before the colon,
     after it, and with a space before the line's close. a value with marks of
-    its own takes none around it, and a line in code none inside."""
+    its own takes none around it, and a line in code none inside; one that
+    ends on a mark of its own comes after a key closed by itself."""
+    for key, said in itertools.product(MARKS, ENDS_MARKED):
+        for head in ("", "- ", "- - ", "## "):
+            plain = "NEEDS: " + said
+            yield head + key + "NEEDS" + key[::-1] + ": " + said, plain
+            yield head + key + "NEEDS:" + key[::-1] + " " + said, plain
     for line, key, value in itertools.product(MARKS, repeat=3):
         for said in PLAIN if value else PLAIN + MARKED:
             if "`" in line and "`" in key + value + said:
