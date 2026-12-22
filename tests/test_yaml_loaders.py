@@ -133,6 +133,35 @@ def test_a_flow_file_that_is_not_yaml_as_written_is_a_value_error(
     assert "\n" not in str(e.value)
 
 
+@pytest.mark.parametrize("text, said", [
+    ("version: 1\n? [a]\n: 1\n", "line 2: a key should be a word or a number,"
+     " not a list"),
+    ("version: 1\n? {a: 1}\n: 1\n", "line 2: a key should be a word or a"
+     " number, not a mapping"),
+    ("version: 1\nselect: {default: 2026-02-30}\n",
+     "day is out of range for month"),
+    ("version: " + "1" * 5000 + "\n", "Exceeds the limit (4300 digits)"),
+], ids=["list-key", "mapping-key", "no-such-day", "too-many-digits"])
+def test_an_operator_file_yaml_cannot_build_is_refused_naming_it(
+        tmp_path, monkeypatch, text, said):
+    from agentweft import tiers
+    from agentweft.providers import connectors
+
+    path = tmp_path / "connectors.yml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setenv(connectors.ENV, str(path))
+    with pytest.raises(ValueError) as e:
+        connectors.operator()
+    assert str(e.value).startswith(str(path) + ": could not be read: ")
+    assert said in str(e.value)
+    table = tmp_path / "tiers.yaml"
+    table.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        tiers.load(table)
+    assert str(e.value).startswith(str(table) + " is not yaml as written: ")
+    assert said in str(e.value)
+
+
 def test_init_refuses_a_connectors_file_the_run_would_refuse(tmp_path):
     from agentweft.runner import init
 
