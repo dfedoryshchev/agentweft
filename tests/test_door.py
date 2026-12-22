@@ -80,6 +80,19 @@ def test_a_leg_reads_the_test_s_operator_folder_never_the_machine_s(
     assert said[:2] == [str(home), str(home / "connectors.yml")], said
 
 
+def test_a_leg_started_in_a_place_holding_an_agentweft_folder_runs_this_one(
+        tmp_path, monkeypatch):
+    place = tmp_path / "place"
+    (place / "agentweft").mkdir(parents=True)
+    marker = tmp_path / "shadowed"
+    (place / "agentweft" / "__init__.py").write_text(
+        "open(" + json.dumps(str(marker)) + ", 'w').close()" + NL,
+        encoding="utf-8")
+    monkeypatch.chdir(place)
+    assert door.spawn(["--help"], "f-shadow", {}, detached=False) == 0
+    assert not marker.exists()
+
+
 def a_place(tmp_path):
     place = tmp_path / "place"
     place.mkdir()

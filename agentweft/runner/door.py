@@ -38,8 +38,14 @@ LEGS = ".legs"
 # CREATE_BREAKAWAY_FROM_JOB: the leg leaves the job its caller's console or
 # host put it in, so closing that window does not end it
 BREAKAWAY = 0x01000000
-# what starts a leg: this interpreter running this install's agentweft
-LAUNCH = [sys.executable, "-m", "agentweft"]
+# what starts a leg: this interpreter running this install's agentweft. not
+# `-m`, which puts the folder the leg starts in first on its path, where a
+# place's own agentweft folder would be imported in place of this one
+LAUNCH = [sys.executable, "-c",
+          "import runpy, sys; sys.path[0] = "
+          + ascii(str(Path(__file__).resolve().parents[2]))
+          + "; runpy.run_module('agentweft', run_name='__main__',"
+          " alter_sys=True)"]
 # a verb's leg runs on the JSON face, so its exit is the result object's
 JSON_FACE = ("--output-format", "json")
 
