@@ -1027,17 +1027,17 @@ def pages(fm, head):
 def edit_refusal(run, outcome):
     """-> why the retro's call is not granted edits on this run, "" when
     it is: the flow does not say retro_edits: off, the run's outcome is
-    done, the place has a start commit, and a step of the flow writes tests
-    or product."""
+    done, a step of the flow writes tests or product, and the place has a
+    start commit, which a flow with no such step may have taken none of."""
     fm = getattr(run, "fm", None) or {}
     if (getattr(run, "retro_edits", None) or edits_mode(fm)) == OFF:
         return EDITS_OFF
     if outcome != stops.DONE:
         return NOT_DONE
-    if not getattr(getattr(run, "start", None), "start", None):
-        return NO_START_COMMIT
     if not writes_work(fm):
         return NO_WRITER
+    if not getattr(getattr(run, "start", None), "start", None):
+        return NO_START_COMMIT
     return ""
 
 

@@ -101,7 +101,10 @@ def test_a_finished_run_grants_the_cli_retro_the_edit_tools_behind_its_hook(
     ({"steps": [{"role": "planner", "writes": "none"}]}, stops.DONE,
      retro.NO_WRITER),
     ({"steps": [{"role": "ba", "writes": "spec"}]}, stops.DONE,
-     retro.NO_WRITER)])
+     retro.NO_WRITER),
+    # the run takes no start commit of a flow that writes nothing
+    ({"steps": [{"role": "planner", "writes": "none"}], "start": False},
+     stops.DONE, retro.NO_WRITER)])
 def test_anywhere_else_the_cli_retro_keeps_read_and_is_not_fenced(
         tmp_path, change, outcome, want):
     place = a_place(tmp_path / "repo")
