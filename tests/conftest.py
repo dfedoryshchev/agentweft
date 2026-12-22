@@ -280,6 +280,19 @@ def link_folder(link, to):
     return Path(link)
 
 
+def link_file(link, to):
+    """-> `link`, made a link to the file `to`. windows makes one only with a
+    privilege and has no junction to a file, so the test is skipped there
+    without it."""
+    try:
+        Path(link).symlink_to(to)
+    except OSError:
+        if sys.platform != "win32":
+            raise
+        pytest.skip("windows makes a link to a file only with a privilege")
+    return Path(link)
+
+
 LOCALE = "cp1252"
 
 

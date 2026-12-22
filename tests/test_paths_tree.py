@@ -15,7 +15,11 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.runner import state as runs_state
 from agentweft.runner import tree
+from conftest import link_file
 
+WINDOWS = sys.platform == "win32"
+ON_LEDGER = pytest.mark.skipif(WINDOWS, reason="a leg keeps a ledger of its"
+                               " groups on the other systems, and a job here")
 LEG = "f-2026-12-21-200004"
 # no process is ever numbered past the system's pid_max
 GONE = 4194305
@@ -44,7 +48,7 @@ def sleeper():
 
 def old(path, seconds=60):
     when = time.time() - seconds
-    os.utime(str(path), (when, when), follow_symlinks=False)
+    os.utime(str(path), (when, when))
 
 
 def no_proc(tmp_path, monkeypatch):
@@ -77,6 +81,7 @@ def test_a_sweep_with_no_legs_folder_takes_nothing_away(tmp_path,
     assert not (tmp_path / "never-made").exists()
 
 
+@ON_LEDGER
 def test_a_sweep_takes_away_each_ledger_a_gone_process_left(legs):
     first = legs / (LEG + "." + str(GONE) + "-" + "a" * 12 + ".groups")
     second = legs / (LEG + "." + str(GONE + 1) + "-" + "b" * 12 + ".groups")
@@ -106,12 +111,21 @@ def test_a_pid_that_is_no_process_number_is_never_read_alive_or_gone(pid):
     assert tree.born(pid) is None
 
 
+@pytest.mark.skipif(WINDOWS, reason="windows reads a birth of every process"
+                    " this user may open")
 def test_a_running_process_whose_birth_cannot_be_read_is_neither_alive_nor_gone(
         monkeypatch):
     monkeypatch.setattr(tree, "born", lambda pid: None)
     assert tree.alive(os.getpid(), "1") is None
 
 
+@pytest.mark.skipif(not WINDOWS, reason="process 4 is windows' own")
+def test_on_windows_a_process_this_user_may_not_open_is_no_leg_of_his():
+    assert tree.alive(4, "1") is False
+
+
+@pytest.mark.skipif(WINDOWS, reason="windows is asked for a handle, never"
+                    " sent a signal")
 def test_a_process_that_cannot_be_signalled_is_neither_alive_nor_gone(
         monkeypatch):
     def refused(pid, sig):
@@ -122,6 +136,8 @@ def test_a_process_that_cannot_be_signalled_is_neither_alive_nor_gone(
     assert tree.alive(1, "1") is None
 
 
+@pytest.mark.skipif(not hasattr(os, "waitid"), reason="needs a child kept"
+                    " after its end, and ps")
 def test_a_host_with_no_proc_reads_an_ended_child_as_ended_by_ps(
         tmp_path, monkeypatch):
     no_proc(tmp_path, monkeypatch)
@@ -169,7 +185,7 @@ def test_a_registration_left_cut_short_long_ago_is_taken_over(legs):
 
 
 def test_a_registration_that_is_a_dangling_link_is_taken_over(legs, tmp_path):
-    tree.registration(LEG).symlink_to(tmp_path / "nowhere.json")
+    link_file(tree.registration(LEG), tmp_path / "nowhere.json")
     tree.claim(LEG, me())
     assert not tree.registration(LEG).is_symlink()
     assert tree.registered(LEG)["pid"] == os.getpid()
@@ -197,12 +213,17 @@ def test_a_registration_of_a_gone_process_is_taken_over(legs):
     assert tree.registered(LEG)["pid"] == os.getpid()
 
 
+FDS = "/dev/fd"
+
+
+@pytest.mark.skipif(not os.path.isdir(FDS), reason="the reaper is the other"
+                    " systems', and so is a list of the open files")
 def test_a_reaper_that_cannot_start_is_none_and_leaves_no_pipe_open(
         tmp_path, monkeypatch, legs):
     monkeypatch.setattr(tree.sys, "executable", str(tmp_path / "no-python"))
-    before = sorted(os.listdir("/proc/self/fd"))
+    before = sorted(os.listdir(FDS))
     assert tree.reaper(LEG) is None
-    assert sorted(os.listdir("/proc/self/fd")) == before
+    assert sorted(os.listdir(FDS)) == before
     assert "pipe" not in tree.OWNED
 
 
@@ -242,7 +263,7 @@ def test_a_kill_of_an_unowned_leg_that_runs_ends_it(legs):
                     "kind": tree.NONE, "run": LEG})
         assert tree.empty(LEG) is False
         tree.kill(LEG)
-        assert leg.wait(10) == -9
+        assert leg.wait(10) == (1 if WINDOWS else -9)
         assert tree.empty(LEG) is True
     finally:
         if leg.poll() is None:
@@ -269,12 +290,14 @@ print("still here")
 """
 
 
+@ON_LEDGER
 def test_a_kill_from_inside_the_leg_ends_the_leg_itself(tmp_path):
     r = subprocess.run([sys.executable, "-c", INSIDE, str(tmp_path / "runs")],
                        capture_output=True, encoding="utf-8", timeout=60)
     assert (r.returncode, r.stdout) == (1, ""), r.stderr
 
 
+@ON_LEDGER
 def test_a_kill_out_of_tries_still_ends_the_leg_and_its_groups(legs):
     leg = sleeper()
     group = subprocess.Popen([sys.executable, "-c",

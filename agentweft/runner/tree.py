@@ -322,6 +322,10 @@ def claim(leg, said):
             return
         except FileExistsError:
             pass
+        except PermissionError:
+            # what windows says where a folder has the name
+            if not path.is_dir():
+                raise
         prior = registered(leg)
         if prior is None:
             try:
