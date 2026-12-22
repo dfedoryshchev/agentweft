@@ -13,7 +13,9 @@ def config(flow):
     try:
         raw = reader.read(text)
     except yaml.YAMLError as e:
-        raise ValueError(reader.said(e))
+        raise ValueError("flow.yaml: " + reader.said(e))
+    except ValueError as e:
+        raise ValueError("flow.yaml: not yaml as written: " + str(e))
     return spec.load(raw)
 
 

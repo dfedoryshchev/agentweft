@@ -204,7 +204,7 @@ def test_a_key_said_twice_at_any_level_is_refused_naming_it(
     try:
         a_flow(tmp_path, monkeypatch, "\n".join(lines))
     except ValueError as e:
-        assert str(e) == "duplicate key: " + key
+        assert str(e) == "flow.yaml: duplicate key: " + key
     else:
         raise AssertionError("a key said twice loaded: " + key)
 

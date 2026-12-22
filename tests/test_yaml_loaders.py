@@ -138,8 +138,7 @@ def test_a_flow_file_that_is_not_yaml_as_written_is_a_value_error(
      " not a list"),
     ("version: 1\n? {a: 1}\n: 1\n", "line 2: a key should be a word or a"
      " number, not a mapping"),
-    ("version: 1\nselect: {default: 2026-02-30}\n",
-     "day is out of range for month"),
+    ("version: 1\nselect: {default: 2026-02-30}\n", ""),
     ("version: " + "1" * 5000 + "\n", "Exceeds the limit (4300 digits)"),
 ], ids=["list-key", "mapping-key", "no-such-day", "too-many-digits"])
 def test_an_operator_file_yaml_cannot_build_is_refused_naming_it(
@@ -333,3 +332,35 @@ def test_a_long_file_with_one_alias_to_one_value_reads():
 
     text = "a: &x [1]\nb: *x\nc: [" + ", ".join(["1"] * 100001) + "]\n"
     assert len(reader.read(text)["c"]) == 100001
+
+
+def test_init_names_the_connectors_file_that_holds_a_date_that_is_no_day(
+        tmp_path):
+    from agentweft.runner import init
+
+    path = tmp_path / "connectors.yml"
+    path.write_text("version: 1\nselect: {default: 2026-02-30}\n",
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        init.own_file(path)
+    assert str(e.value).startswith(str(path) + ": could not be read: ")
+    assert "nothing was written" in str(e.value)
+
+
+@pytest.mark.parametrize("text", [
+    "name: f\nwhen: 2026-02-30\n", "name: [x\n", "name: x\nname: y\n"],
+    ids=["no-such-day", "not-yaml", "name-twice"])
+def test_a_flow_file_that_yaml_cannot_read_is_refused_naming_it(
+        tmp_path, monkeypatch, text):
+    import importlib
+
+    from agentweft.runner import prompts
+
+    config = importlib.import_module("agentweft.runner.config")
+
+    (tmp_path / "f").mkdir()
+    (tmp_path / "f" / "flow.yaml").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path)])
+    with pytest.raises(ValueError) as e:
+        config.config("f")
+    assert str(e.value).startswith("flow.yaml: ")

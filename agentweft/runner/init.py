@@ -592,6 +592,8 @@ def own_file(path):
         bad = [str(e)]
     except (UnicodeDecodeError, yaml.YAMLError):
         bad = ["is not YAML, so not a connectors file"]
+    except ValueError as e:
+        bad = ["could not be read: " + str(e)]
     else:
         bad = ["is empty"] if data is None else connectors.check_file(data)
     if bad:
