@@ -21,14 +21,13 @@ it is.
 import copy
 import io
 import itertools
-import os
 import re
 import sys
 from contextlib import redirect_stdout
 from pathlib import Path
 
 import yaml
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
@@ -37,12 +36,6 @@ from agentweft.flow import reader
 from agentweft.flow.spec import LEVELS, RETRO
 from agentweft.guardrails import prices
 from agentweft.providers import connectors, route, schema
-
-SEED = 20261221
-RUNS = settings(max_examples=int(os.environ.get("FUZZ_N", "120")),
-                deadline=30000, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
 
 FLOWS = Path(__file__).resolve().parent.parent / "flows"
 GOOD = reader.read(tiers.SHIPPED.read_text(encoding="utf-8"))
@@ -184,8 +177,6 @@ def ask(tier=None, default=None):
                      default=default)
 
 
-@seed(SEED)
-@RUNS
 @given(case=damaged(GOOD), pairs=st.lists(st.sampled_from(PAIRS), min_size=1,
                                            max_size=3))
 def test_a_damaged_tier_table_is_checked_or_refused_naming_it(tmp_path,
@@ -222,8 +213,6 @@ def test_a_damaged_tier_table_is_checked_or_refused_naming_it(tmp_path,
         assert how != "twice"
 
 
-@seed(SEED)
-@RUNS
 @given(case=damaged(GOOD))
 def test_a_tier_table_the_check_passes_routes_each_tier_as_it_maps(
         tmp_path, monkeypatch, case):

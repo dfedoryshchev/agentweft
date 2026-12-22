@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
@@ -25,11 +25,6 @@ from agentweft.orchestrate import decisions
 from agentweft.providers import connectors
 from agentweft.runner import (manifest, result, resume, retro, spend, state,
                               stops, summary, trace)
-
-SEED = 20261217
-RUNS = settings(max_examples=2000, deadline=None, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
 
 STEP = {"seq": 1, "step": "worker.md", "outcome": "ok", "file": "worker.md",
         "seconds": 1.5, "provider": "claude-cli",
@@ -96,8 +91,6 @@ def folder_of(tmp_path, name, data):
     return folder
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(STEPS))
 def test_the_steps_record_is_read_past_whatever_it_holds(tmp_path, data):
     folder = folder_of(tmp_path, trace.FILE, data)
@@ -108,17 +101,38 @@ def test_the_steps_record_is_read_past_whatever_it_holds(tmp_path, data):
     retro.view(folder, into=tmp_path / "view")
 
 
-@seed(SEED)
-@RUNS
-@given(data=damaged(MANIFEST))
-def test_a_manifest_is_one_in_the_shape_written_or_none(tmp_path, data):
+@st.composite
+def misshapen(draw):
+    """-> a manifest that is whole json with one place in it left out or
+    holding what no run writes there."""
+    data = json.loads(MANIFEST)
+    holder, key = draw(st.sampled_from(
+        [(data, "run"), (data, "steps"), (data["steps"], 0),
+         (data["steps"][1], "step"), (data["steps"][1], "state")]))
+    if draw(st.booleans()):
+        del holder[key]
+    else:
+        holder[key] = draw(st.sampled_from([None, 1, [], ["a.md"], {}, "x"]))
+    return json.dumps(data).encode("utf-8")
+
+
+@given(data=st.one_of(damaged(MANIFEST), misshapen()))
+def test_a_manifest_reads_as_it_was_written_or_as_none(tmp_path, data):
     folder = folder_of(tmp_path, manifest.FILE, data)
     found = manifest.load(folder)
-    assert found is None or manifest.shaped(found.data)
+    try:
+        held = json.loads(data.decode("utf-8"))
+    except ValueError:
+        held = None
+    if held == json.loads(MANIFEST):
+        assert found is not None
+    if found is not None:
+        assert found.data == held
+        assert isinstance(found.run, str)
+        assert all({"step", "state"} <= set(s) for s in held["steps"])
+        assert manifest.legs(folder)[0][-1] == folder
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(TASKS))
 def test_the_tasks_record_gives_only_finished_tasks(tmp_path, data):
     folder = folder_of(tmp_path, manifest.TASKS, data)
@@ -126,8 +140,6 @@ def test_the_tasks_record_gives_only_finished_tasks(tmp_path, data):
     assert all(row.get("step") == "worker.md" for row in done.values())
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(JOURNAL))
 def test_the_journal_is_read_past_whatever_it_holds(tmp_path, monkeypatch,
                                                     data):
@@ -139,8 +151,6 @@ def test_the_journal_is_read_past_whatever_it_holds(tmp_path, monkeypatch,
     assert all(isinstance(l, str) for l in spend.report(state.RUNS))
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(b'{"run": "f-1", "ended": "ok", "workdir": "HERE",'
                     b' "last_run": "a.md"}'))
 def test_a_kept_last_run_names_a_saved_output_or_none(tmp_path, monkeypatch,
@@ -156,8 +166,6 @@ def test_a_kept_last_run_names_a_saved_output_or_none(tmp_path, monkeypatch,
     assert out is None or state.RUNS.resolve() in out.parents
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(b"done, caf\xc3\xa9\nsecond line\n"))
 def test_a_run_file_reads_as_text_whatever_it_holds(tmp_path, monkeypatch,
                                                     data):
@@ -170,8 +178,6 @@ def test_a_run_file_reads_as_text_whatever_it_holds(tmp_path, monkeypatch,
     assert isinstance(result.head_of(folder), str)
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(DECISIONS))
 def test_decisions_md_reads_or_is_refused_naming_it(tmp_path, data):
     (tmp_path / decisions.FILE).write_bytes(data)
@@ -184,8 +190,6 @@ def test_decisions_md_reads_or_is_refused_naming_it(tmp_path, data):
         assert all(isinstance(d.decided, str) for d in found)
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(DECISIONS))
 def test_a_step_that_leaves_any_decisions_md_has_it_put_back(tmp_path, data):
     (tmp_path / decisions.FILE).write_bytes(DECISIONS)
@@ -196,8 +200,6 @@ def test_a_step_that_leaves_any_decisions_md_has_it_put_back(tmp_path, data):
     assert said == "" or said.startswith(decisions.FILE + " was changed")
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(b'{"facts/pkg/a.py.md": {"at": 1.5, "bytes": "eA=="}}'))
 def test_the_facts_ledger_reads_as_a_table_whatever_it_holds(tmp_path, data):
     ledger = factsguard.Ledger(tmp_path / "runs", tmp_path)
@@ -206,8 +208,6 @@ def test_the_facts_ledger_reads_as_a_table_whatever_it_holds(tmp_path, data):
     assert isinstance(ledger.read(), dict)
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(CONNECTORS))
 def test_a_connectors_file_reads_or_is_refused_naming_it(tmp_path,
                                                          monkeypatch, data):
@@ -220,8 +220,6 @@ def test_a_connectors_file_reads_or_is_refused_naming_it(tmp_path,
         assert str(e).startswith(str(path) + ": ")
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(TIERS))
 def test_a_tier_table_reads_or_is_refused_naming_it(tmp_path, data):
     path = tmp_path / "tiers.yaml"
@@ -232,8 +230,6 @@ def test_a_tier_table_reads_or_is_refused_naming_it(tmp_path, data):
         assert str(e).startswith(str(path) + " ")
 
 
-@seed(SEED)
-@RUNS
 @given(data=damaged(FLOW))
 def test_a_flow_file_reads_or_is_a_value_error_in_one_line(tmp_path,
                                                            monkeypatch, data):

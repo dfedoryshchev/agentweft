@@ -19,6 +19,10 @@ the whole suite run serially takes long (`pytest --collect-only -q` counts
 it); run the test files that name what you changed while you work, and the
 whole suite before a change goes in.
 
+a property test (`tests/test_*_fuzz.py`, `tests/test_step_text_props.py`)
+gets 200 examples, the same ones every run. a longer look at a reader you
+changed is `AGENTWEFT_FUZZ_EXAMPLES=5000 pytest tests/test_prices_fuzz.py`.
+
 a change that moves what a shipped flow does fails its golden in
 `tests/golden/`. read the changed lines it prints, then rewrite that golden
 by name: `pytest tests/test_golden.py --update-golden build-feature/pass`.

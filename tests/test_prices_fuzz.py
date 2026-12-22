@@ -17,24 +17,17 @@ damage leaves `ids:` alone and the last property holds it to lists of names.
 import copy
 import itertools
 import math
-import os
 import re
 import sys
 from decimal import Decimal, InvalidOperation
 
 import yaml
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import prices
 from agentweft.providers.base import Usage
-
-SEED = 20261221
-RUNS = settings(max_examples=int(os.environ.get("FUZZ_N", "150")),
-                deadline=30000, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
 
 GOOD = yaml.safe_load(prices.SHIPPED.read_text(encoding="utf-8"))
 SENTINEL = "zz-sentinel-zz"
@@ -215,8 +208,6 @@ def rates_kept(table, path, how):
             assert getattr(rates, k) == Decimal(str(block[k])), (name, k)
 
 
-@seed(SEED)
-@RUNS
 @given(case=damaged(GOOD))
 def test_a_damaged_price_table_is_read_as_written_or_refused(tmp_path,
                                                              case):
@@ -234,8 +225,6 @@ def test_a_damaged_price_table_is_read_as_written_or_refused(tmp_path,
             assert getattr(table.models[model], rate) == a_price(value)
 
 
-@seed(SEED)
-@RUNS
 @given(token=st.sampled_from(TRAPS), rate=st.sampled_from(prices.RATES),
        model=st.sampled_from(sorted(GOOD["models"])))
 def test_a_rate_written_as_a_yaml_trap_is_no_price_or_its_number(
@@ -251,8 +240,6 @@ def test_a_rate_written_as_a_yaml_trap_is_no_price_or_its_number(
     lookups(table)
 
 
-@seed(SEED)
-@RUNS
 @given(ids=st.lists(NAMES, max_size=5),
        model=st.sampled_from(sorted(GOOD["models"])))
 def test_the_other_names_of_a_model_price_it_or_are_refused_as_twice(

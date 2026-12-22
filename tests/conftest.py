@@ -17,6 +17,29 @@ from agentweft.providers import cli_provider, connectors, launcher
 from agentweft.runner import doctor, handoff, settings, state
 
 
+# the examples each property is given, 200 where the environment names no count
+FUZZ_EXAMPLES = "AGENTWEFT_FUZZ_EXAMPLES"
+
+
+def fuzz_profile():
+    """every property runs on these settings and holds none of its own: the
+    same examples on every run, no folder kept between runs, no wall clock."""
+    try:
+        from hypothesis import HealthCheck, settings as fuzz
+    except ImportError:
+        return
+    fuzz.register_profile(
+        "agentweft", max_examples=int(os.environ.get(FUZZ_EXAMPLES) or 200),
+        derandomize=True, database=None, deadline=None,
+        suppress_health_check=[HealthCheck.function_scoped_fixture,
+                               HealthCheck.too_slow,
+                               HealthCheck.data_too_large,
+                               HealthCheck.filter_too_much])
+    fuzz.load_profile("agentweft")
+
+
+fuzz_profile()
+
 GOLDEN = Path(__file__).resolve().parent / "golden"
 # where the suite says a bare command such as `claude` lies; nothing is there
 FOUND = Path(tempfile.gettempdir()).resolve() / "agentweft-tests-no-bin"

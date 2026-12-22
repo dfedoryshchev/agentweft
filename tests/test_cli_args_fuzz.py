@@ -19,18 +19,11 @@ import traceback
 from contextlib import redirect_stderr, redirect_stdout
 
 import pytest
-from hypothesis import HealthCheck, given, note, seed, settings
+from hypothesis import given, note
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
 from agentweft.runner import begin, cli, doorcli, engine, prompts
-
-SEED = 20261221
-RUNS = settings(max_examples=300, deadline=30000, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
-# a cap that is taken runs the flow, a step at a time
-STARTS = settings(RUNS, max_examples=60)
 
 ODD = ["", " ", "-1", "-0", "1.5", "99999999999999999999", "\u0661",
        "\uff15", "1e3", "0x10", "+5", "5 ", "inf", "true", '"5"', "1_0",
@@ -88,8 +81,6 @@ RUN_FLAGS = ["--flows", "--workdir", "--task", "--task-file", "--connector",
              "--goal-file", "--resume", "--worktree", "--keep-warm"]
 
 
-@seed(SEED)
-@RUNS
 @given(flag=st.sampled_from(RUN_FLAGS),
        given_=st.lists(st.one_of(st.none(), words), min_size=1, max_size=2))
 def test_a_run_flag_with_any_value_ends_in_an_exit_code(here, monkeypatch,
@@ -106,8 +97,6 @@ def test_a_run_flag_with_any_value_ends_in_an_exit_code(here, monkeypatch,
     assert isinstance(code, int) and out.strip(), (code, out)
 
 
-@seed(SEED)
-@STARTS
 @given(flag=st.sampled_from(["--max-calls", "--max-tokens"]), word=words)
 def test_a_cap_is_taken_only_as_a_whole_number(here, monkeypatch, flag,
                                                word):
@@ -134,8 +123,6 @@ extras = st.lists(st.one_of(st.sampled_from(
         w.isdigit() and not w.isdecimal() for w in ws))
 
 
-@seed(SEED)
-@RUNS
 @given(verb=st.sampled_from(VERBS), run=run_ids, rest=extras)
 def test_a_door_verb_with_any_words_ends_in_an_exit_code(here, monkeypatch,
                                                          verb, run, rest):
@@ -148,8 +135,6 @@ def test_a_door_verb_with_any_words_ends_in_an_exit_code(here, monkeypatch,
         assert code == 1 and " is not a run id: " in out, out
 
 
-@seed(SEED)
-@RUNS
 @given(verb=st.sampled_from(["show", "list", "size", "worktree", "client",
                              "spend", "workflow", "vocab", "settings",
                              "provider", "help"]),
@@ -169,8 +154,6 @@ def test_any_other_verb_with_any_words_ends_in_an_exit_code(
     assert isinstance(code, int), code
 
 
-@seed(SEED)
-@RUNS
 @given(argv=st.lists(st.one_of(st.sampled_from(
     sorted(cli.VALUED) + ["--help", "-h", "init", "f"]), words), max_size=6))
 def test_help_is_asked_only_by_a_help_word_that_is_no_flag_s_value(argv):
@@ -183,8 +166,6 @@ def test_help_is_asked_only_by_a_help_word_that_is_no_flag_s_value(argv):
     assert not asked, argv
 
 
-@seed(SEED)
-@RUNS
 @given(argv=st.lists(words, max_size=5), flag=st.sampled_from(
     ["--since", "--text", "--file", "--option", "--question", "--relayed"]))
 def test_a_door_flag_s_value_is_the_word_after_it(argv, flag):

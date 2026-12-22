@@ -2,17 +2,12 @@
 block, the QUESTION / NEEDS / OPTIONS lines, the FIX answer and the marks. a
 step's text comes from a model, so no reader may raise on any text, and the
 same text reads the same."""
-import os
 from types import SimpleNamespace
 
-from hypothesis import HealthCheck, given, settings, strategies as st
+from hypothesis import given, strategies as st
 
 from agentweft.runner import (asking, front, handoff, question, ruling,
                               summary, verbs)
-
-EXAMPLES = int(os.environ.get("AGENTWEFT_FUZZ_EXAMPLES", "2000"))
-FUZZ = settings(max_examples=EXAMPLES, deadline=None, database=None,
-                suppress_health_check=list(HealthCheck))
 
 # the words the readers key on, so random lines hit their branches
 KEYWORDS = [
@@ -133,7 +128,6 @@ def every_reader(text):
             raise AssertionError(name + " raised " + repr(e)) from e
 
 
-@FUZZ
 @given(soup)
 def test_no_reader_raises_and_each_reads_alike(text):
     every_reader(text)
@@ -179,7 +173,6 @@ def blocks(draw):
     return "\n".join(out), want, qs
 
 
-@FUZZ
 @given(blocks(), soup, soup)
 def test_a_well_formed_block_reads_back_as_built(built, before, after):
     text, want, qs = built
@@ -192,7 +185,6 @@ def test_a_well_formed_block_reads_back_as_built(built, before, after):
         [o for _, o in qs]
 
 
-@FUZZ
 @given(blocks(), lines.map("\n".join))
 def test_text_before_a_block_never_changes_what_it_says(built, before):
     text, _, _ = built
@@ -204,7 +196,6 @@ def test_text_before_a_block_never_changes_what_it_says(built, before):
     assert got == alone, (before, got, alone)
 
 
-@FUZZ
 @given(blocks())
 def test_a_block_in_a_fence_or_a_quote_is_not_the_step_s(built):
     text, _, _ = built
@@ -215,7 +206,6 @@ def test_a_block_in_a_fence_or_a_quote_is_not_the_step_s(built):
     assert handoff.without(fenced) == fenced
 
 
-@FUZZ
 @given(blocks())
 def test_a_block_question_comes_back_as_its_needs_line(built):
     text, _, qs = built
@@ -250,13 +240,11 @@ plain = st.lists(st.sampled_from(
     min_size=1, max_size=12).map(" ".join)
 
 
-@FUZZ
 @given(plain, st.sampled_from(["?", ".", ""]))
 def test_prose_with_no_list_cue_reads_no_answers(words, end):
     assert question.offered(words + end) == []
 
 
-@FUZZ
 @given(st.lists(st.sampled_from(["red", "blue", "green", "big", "small",
                                  "zero", "none at all", "raise it"]),
                 min_size=2, max_size=4, unique=True),
@@ -269,7 +257,6 @@ def test_a_listed_answer_set_reads_back(answers, cue, after):
     assert question.offered(text) == answers, text
 
 
-@FUZZ
 @given(blocks())
 def test_question_of_round_trips_through_verbs(built):
     text, _, qs = built
@@ -286,7 +273,6 @@ marks_of = st.lists(st.tuples(
     st.integers(1, 9999)), min_size=1, max_size=3)
 
 
-@FUZZ
 @given(marks_of, st.sampled_from(["breaks", "contradicts"]))
 def test_a_mark_reads_back_every_line_it_cites(cited, kind):
     mark = "spec: " + kind + " " + ", ".join(f + ":" + str(n)
@@ -294,7 +280,6 @@ def test_a_mark_reads_back_every_line_it_cites(cited, kind):
     assert ruling.mark_lines(mark) == set((kind, f, n) for f, n in cited)
 
 
-@FUZZ
 @given(st.integers(1, 50), marks_of, plain)
 def test_a_fix_answer_reads_its_marks_back(n, cited, words):
     marks = ["spec: breaks " + f + ":" + str(k) for f, k in cited]

@@ -18,23 +18,16 @@ handed a `provider:` that is text.
 import copy
 import itertools
 import re
-import os
 import sys
 
 import yaml
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
 from agentweft.flow.spec import LEVELS
 from agentweft.providers import connector_schema as schema
 from agentweft.providers import connectors, route
-
-SEED = 20261221
-RUNS = settings(max_examples=int(os.environ.get("FUZZ_N", "120")),
-                deadline=30000, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
 
 KEY = "/nowhere/agentweft-fuzz/key"
 GOOD = {
@@ -217,8 +210,6 @@ def asks():
                         default={"tier": "frontier"})
 
 
-@seed(SEED)
-@RUNS
 @given(case=damaged(GOOD))
 def test_a_damaged_connectors_file_is_routed_or_refused_naming_it(
         tmp_path, monkeypatch, case):
@@ -259,8 +250,6 @@ def test_a_damaged_connectors_file_is_routed_or_refused_naming_it(
         assert names is None or all(n in world.known for n in names)
 
 
-@seed(SEED)
-@RUNS
 @given(name=st.sampled_from(sorted(GOOD["connectors"])), value=VALUES,
        key=st.sampled_from(["adapter", "endpoint", "auth", "models",
                             "takeover", "binary", "max_turns", "max_tokens",

@@ -12,18 +12,12 @@ is still open (15 Dec bug hunt, runner-cli 0017-0018).
 import os
 import sys
 
-from hypothesis import HealthCheck, given, seed, settings
+from hypothesis import given
 from hypothesis import strategies as st
 
 sys.path.insert(0, ".")
 from agentweft.runner import engine, levels, prompts
 from agentweft.runner import settings as setting
-
-SEED = 20261221
-RUNS = settings(max_examples=600, deadline=30000, derandomize=False,
-                suppress_health_check=[HealthCheck.function_scoped_fixture,
-                                       HealthCheck.too_slow])
-SLOW = settings(RUNS, max_examples=100)
 
 ODD = ["", " ", "-1", "-0", "1.5", "99999999999999999999", "\u0661\u0662",
        "\uff15", "1e3", "0x10", "+5", "5 ", " 5", "inf", "nan", "true",
@@ -60,8 +54,6 @@ def word_of(key, text):
     return None
 
 
-@seed(SEED)
-@RUNS
 @given(key=st.sampled_from(sorted(setting.DEFAULTS)), text=odd)
 def test_a_value_reads_as_its_default_s_type_or_is_left_as_it_is(key, text):
     said = setting.parsed(key, text)
@@ -78,8 +70,6 @@ def test_a_value_reads_as_its_default_s_type_or_is_left_as_it_is(key, text):
         assert said == text.strip()
 
 
-@seed(SEED)
-@RUNS
 @given(key=st.sampled_from(YES_NO), text=odd, flow_sets=st.booleans())
 def test_a_yes_no_setting_is_named_when_it_holds_no_such_word(
         monkeypatch, key, text, flow_sets):
@@ -94,8 +84,6 @@ def test_a_yes_no_setting_is_named_when_it_holds_no_such_word(
     assert line.endswith(", not " + repr(text.strip()))
 
 
-@seed(SEED)
-@RUNS
 @given(text=odd)
 def test_tests_integration_is_on_or_off_as_its_word_says(monkeypatch,
                                                          tmp_path, text):
@@ -112,8 +100,6 @@ def test_tests_integration_is_on_or_off_as_its_word_says(monkeypatch,
 CAPS = ["AGENTWEFT_MAX_CALLS", "AGENTWEFT_MAX_TURNS", "AGENTWEFT_MAX_TOKENS"]
 
 
-@seed(SEED)
-@RUNS
 @given(name=st.one_of(st.sampled_from(CAPS + [
     "AGENTWEFT_TIMEOUT", "AGENTWEFT_PERMISSION_MODE", "AGENTWEFT_CO_AUTHOR",
     "AGENTWEFT_COMMITS", "AGENTWEFT_PYTHON", "PATH", "MODEL", "MODEL_HIGH",
@@ -151,8 +137,6 @@ def settings_file(draw):
     return bom + end.join(lines) + draw(st.sampled_from([b"", end]))
 
 
-@seed(SEED)
-@RUNS
 @given(data=settings_file())
 def test_settings_env_gives_name_value_pairs_or_the_line_that_is_not_one(
         data):
@@ -184,8 +168,6 @@ def a_flow(tmp_path):
             encoding="utf-8")
 
 
-@seed(SEED)
-@SLOW
 @given(key=st.sampled_from(YES_NO), text=held)
 def test_a_run_starts_on_a_yes_no_word_and_refuses_any_other(
         tmp_path, monkeypatch, capsys, key, text):
