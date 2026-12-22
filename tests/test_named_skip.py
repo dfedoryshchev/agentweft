@@ -3,9 +3,13 @@ records which one and why."""
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
+from agentweft.guardrails import skips
 from agentweft.runner import stops
 
+from test_path_safety import Full
 from test_red_order import (FIXED, NL, TESTER, WORKER, a_flow, a_repo,
                             folders, read, running)
 
@@ -177,3 +181,16 @@ def test_a_red_gate_skipped_with_the_tests_is_marked_skipped(tmp_path,
     assert code == stops.EXIT_OK
     said = [g for g in gate_lines(folders()[-1]) if g["gate"] == "red-test"]
     assert said and all(g["skipped"] is True for g in said)
+
+
+def test_the_gates_a_run_skips_are_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    was = {"regex": "the pattern is wrong", "redfirst": "no test runner"}
+    skips.save(folder, was)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            skips.save(folder, {"regex": "another reason"})
+    assert skips.load(folder) == was
+    assert sorted(p.name for p in folder.iterdir()) == [skips.FILE]

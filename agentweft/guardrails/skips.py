@@ -121,10 +121,11 @@ def source(line):
 
 
 def save(folder, skipped):
+    from agentweft.runner.manifest import written_whole
+
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / FILE).write_text(json.dumps(skipped, indent=1,
-                                                sort_keys=True),
-                                     encoding="utf-8")
+    written_whole(Path(folder) / FILE, json.dumps(
+        skipped, indent=1, sort_keys=True).encode("utf-8"))
 
 
 def load(folder):
