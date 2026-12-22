@@ -105,11 +105,13 @@ def read_steps(folder):
     if not path.exists():
         return []
     out = []
-    for text in path.read_text(encoding="utf-8").split("\n"):
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
-            out.append(json.loads(text))
+            line = json.loads(text)
         except ValueError:
             continue
+        if isinstance(line, dict):
+            out.append(line)
     return out
 
 

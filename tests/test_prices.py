@@ -640,3 +640,14 @@ def test_the_eval_record_carries_the_money_for_cost_per_result(table):
     assert harness.score(spec, "", rough)["usd"] is None
     text = harness.table("weekly-digest", [("exact", exact)])
     assert "$0.0050 priced" in text
+
+
+def test_spend_reads_past_a_steps_line_cut_mid_letter_or_not_a_table(
+        tmp_path):
+    runs = tmp_path / "runs"
+    write_run(runs, "digest-1", "digest", [step("cli", 0.01, 0.01)])
+    with open(runs / "digest-1" / trace.FILE, "ab") as f:
+        f.write(b'7\n["cli"]\n{"provider": "caf\xc3')
+    lines = spend.report(runs)
+    assert [l for l in lines if l.startswith("  digest  1 run, 1 step, ")
+            and "$0.0100 priced" in l]
