@@ -4,11 +4,13 @@ was still holds the old text after the write."""
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 import pytest
 
-from agentweft.runner import door, engine, once, retro, state, summary
+from agentweft.runner import (door, engine, manifest, once, retro, state,
+                              stopping, stops, summary)
 from test_budget_pause import a_flow
 
 NL = chr(10)
@@ -74,3 +76,187 @@ def test_a_run_that_asks_writes_no_record_of_the_stop_in_place(
     assert (asked[0].parent / summary.FILE).is_file()
     assert not {"question.md", summary.FILE, "why.md", "workdir"} & set(
         in_place)
+
+
+HELD = ["a handle", "a swap refused"]
+
+
+@pytest.fixture(params=HELD)
+def hold(request, monkeypatch):
+    """-> hold(path): another program has `path` open. Windows refuses the
+    swap under a handle opened without delete sharing; the refusal is stood
+    in for in the second case, which every system runs."""
+    handles, names = [], []
+    real = manifest.replaced
+
+    def refused(tmp, path, *a, **k):
+        if Path(path) in names:
+            raise PermissionError(13, "held", str(path))
+        return real(tmp, path, *a, **k)
+
+    def held(path):
+        if request.param == HELD[0]:
+            handles.append(open(path, encoding="utf-8"))
+        else:
+            names.append(Path(path))
+
+    monkeypatch.setattr(manifest, "replaced", refused)
+    yield held
+    for f in handles:
+        f.close()
+
+
+def test_a_reader_of_the_handoff_during_the_retro(tmp_path, monkeypatch,
+                                                  hold):
+    import test_record_wall as wall
+
+    real = summary.write
+
+    def write(folder, lines):
+        path = real(folder, lines)
+        hold(path)
+        return path
+
+    monkeypatch.setattr(summary, "write", write)
+    called, record = wall.ran(tmp_path, monkeypatch)
+    assert (record["state"], record["outcome"]) == (manifest.FINISHED,
+                                                    stops.DONE)
+    text = (state.RUNS / record["run"] / summary.FILE).read_text(
+        encoding="utf-8")
+    assert "the retro's call included" in text
+
+
+def a_waiting_run(tmp_path, monkeypatch):
+    monkeypatch.setattr(state, "RUNS", tmp_path)
+    m = manifest.Manifest.new(tmp_path / "f-1", "f-1", "f", "f", ["a.md"],
+                              ("d", {}))
+    m.data["state"] = manifest.STOPPED
+    m.data["stopped"] = {"step": "a.md", "cause": stops.PARKED, "why": "w"}
+    m.save()
+    (m.folder / summary.FILE).write_text(NL.join(
+        ["# f f-1: waiting for the operator", "", "x", ""]),
+        encoding="utf-8")
+    return m.folder
+
+
+CLOSED = {"by": "operator:cli", "at": "x", "proof": None}
+
+
+def told(folder):
+    """-> (how often the head says the cancel, the journal's lines of it)."""
+    text = (folder / summary.FILE).read_text(encoding="utf-8")
+    path = folder.parent / "journal.md"
+    lines = path.read_text(encoding="utf-8").splitlines() \
+        if path.is_file() else []
+    assert not text.startswith("# f f-1: cancelled") or \
+        text.count("# f f-1") == 1
+    return (text.count(door.NO_NEXT_LEG)
+            if text.startswith("# f f-1: cancelled") else 0), len(lines)
+
+
+def test_a_reader_of_the_handoff_during_a_cancel(tmp_path, monkeypatch,
+                                                 hold):
+    folder = a_waiting_run(tmp_path, monkeypatch)
+    hold(folder / summary.FILE)
+    began = time.monotonic()
+    door.closed_on(folder, dict(CLOSED))
+    assert time.monotonic() - began < 4
+    assert told(folder) == (1, 1)
+    assert "untold" not in manifest.load(folder).data["cancelled"]
+
+
+def refusing(monkeypatch, *names):
+    """neither a swap nor a write in place goes through for a file named one
+    of `names`. -> a list to empty once they do again."""
+    held = list(names)
+    for name in ("replaced", "in_place"):
+        real = getattr(manifest, name, None)
+
+        def refused(a, b, *rest, _real=real, **k):
+            if {Path(str(a)).name, os.path.basename(str(b)[:200])} & set(
+                    held):
+                raise PermissionError(13, "held")
+            return _real(a, b, *rest, **k)
+
+        monkeypatch.setattr(manifest, name, refused, raising=False)
+    return held
+
+
+def test_a_handoff_nothing_can_write_ends_no_run_and_is_said(
+        tmp_path, monkeypatch, capsys):
+    import test_record_wall as wall
+
+    refusing(monkeypatch, summary.FILE)
+    called, record = wall.ran(tmp_path, monkeypatch)
+    assert (record["state"], record["outcome"]) == (manifest.FINISHED,
+                                                    stops.DONE)
+    said = capsys.readouterr()
+    assert "Traceback" not in said.out + said.err
+    assert summary.FILE + " not written: " in said.err
+
+
+def test_a_file_a_program_trusts_is_never_written_in_place(tmp_path,
+                                                           monkeypatch):
+    for name in ("task.md", "commits.json", manifest.FILE):
+        held = refusing(monkeypatch, name)
+        (tmp_path / name).write_bytes(b"was")
+        monkeypatch.setattr(manifest, "in_place", lambda *a: pytest.fail(
+            "written in place"), raising=False)
+        with pytest.raises(PermissionError):
+            manifest.written_whole(tmp_path / name, b"now")
+        assert (tmp_path / name).read_bytes() == b"was"
+        del held[:]
+        monkeypatch.undo()
+
+
+def test_a_write_in_place_never_goes_through_a_second_name(tmp_path,
+                                                           monkeypatch,
+                                                           capsys):
+    path = tmp_path / summary.FILE
+    path.write_bytes(b"was")
+    os.link(path, tmp_path / "elsewhere")
+
+    def refused(*a, **k):
+        raise PermissionError(13, "held")
+
+    monkeypatch.setattr(manifest, "replaced", refused)
+    assert manifest.written_whole(path, b"now") is False
+    assert (tmp_path / "elsewhere").read_bytes() == b"was"
+    assert "not written" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("again", ["status", "cancel"])
+@pytest.mark.parametrize("cut", ["before the head", "before the journal",
+                                 "the head held"])
+def test_a_cancel_cut_off_after_its_record_is_told_by_the_next_verb(
+        tmp_path, monkeypatch, again, cut):
+    from agentweft.runner import ending
+
+    folder = a_waiting_run(tmp_path, monkeypatch)
+    stopping.stop_run("f-1", "operator:cli")
+    if cut == "the head held":
+        held = refusing(monkeypatch, summary.FILE)
+        door.status("f-1")
+        assert told(folder) == (0, 1)
+        del held[:]
+    else:
+        def killed(*a, **k):
+            raise SystemExit("killed")
+
+        with monkeypatch.context() as m:
+            if cut == "before the head":
+                m.setattr(door, "uncarried", killed)
+            else:
+                m.setattr(ending, "journal", killed)
+            with pytest.raises(SystemExit):
+                door.status("f-1")
+        assert manifest.load(folder).data["cancelled"]["by"] == "operator:cli"
+        assert told(folder)[1] == 0
+    if again == "status":
+        assert door.status("f-1")["status"] == "cancelled"
+    else:
+        with pytest.raises(door.Ended):
+            door.cancel("f-1")
+    assert told(folder) == (1, 1)
+    door.status("f-1")
+    assert told(folder) == (1, 1)

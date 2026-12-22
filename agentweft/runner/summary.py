@@ -2704,8 +2704,13 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     not wait on (`front.stale_lines`); the outcome line is not touched. a
     broken fact check on the head whose matched file the retro kept a
     nice-to-do on (`ticketed`, the files of its tickets) leaves the head: it
-    is carried by the ticket."""
-    lines = Path(path).read_text(encoding="utf-8").split("\n")
+    is carried by the ticket. a handoff that cannot be read is said and
+    left."""
+    try:
+        lines = Path(path).read_text(encoding="utf-8").split("\n")
+    except OSError as e:
+        manifest.unwritten(path, e)
+        return
     found = section(lines, "the one decision")
     if found and ticketed:
         first, end = found

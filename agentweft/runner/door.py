@@ -796,8 +796,12 @@ def status(run):
     a run asked to stop is settled here when it can be (`settle`), so a
     poll completes a cancel whose canceller is gone; until then it carries
     `stopping`, the ask, and a cancelled run carries the `proof` it was
-    closed on."""
+    closed on. a cancel cut off before its head and its journal line were
+    written has them written here (`retold`)."""
     found = looked(run)
+    if found is not None and found["status"] == taskstate.CANCELLED and \
+            retold(found["run"], found["leg"]):
+        found = looked(run)
     if found is None or found["status"] in (taskstate.COMPLETED,
                                             taskstate.CANCELLED):
         return proved(found)
@@ -1240,21 +1244,33 @@ def settle(run):
         else proofs[-1]
     said = {"by": asked["by"], "at": datetime.datetime.now(
         datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "proof": proof}
-    lock = Path(state.RUNS) / LEGS / (origin + ".settling")
-    if not took(lock):
-        return None
-    try:
+    with settling(origin) as mine:
+        if not mine:
+            return None
         folder = newest(run)
         if folder is None:
             stopping.closed(origin, said)
         else:
             closed_on(folder, said)
+    return proof
+
+
+@contextlib.contextmanager
+def settling(origin):
+    """hold the settle lock of the run `origin` for as long as it is closed;
+    yields whether this process holds it."""
+    lock = Path(state.RUNS) / LEGS / (origin + ".settling")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    if not took(lock):
+        yield False
+        return
+    try:
+        yield True
     finally:
         try:
             lock.unlink()
         except OSError:
             pass
-    return proof
 
 
 def took(lock):
@@ -1292,11 +1308,16 @@ def closed_on(folder, said):
     """write `cancelled` on the record of the run's newest leg, and its line
     in the journal. a place still on the run's own branch goes back to the
     branch the run started from when it can (`commits.back`); what became of
-    it is kept under `cancelled` as `place` and said on the head."""
+    it is kept under `cancelled` as `place` and said on the head. the record
+    is saved first, with what is not yet told (`untold`), so a close cut off
+    after it is finished by the next call (`told`)."""
     from . import commits, summary
 
     record = manifest.load(folder)
-    if record is None or record.data.get("cancelled"):
+    if record is None:
+        return
+    if record.data.get("cancelled"):
+        told(record)
         return
     said = dict(said)
     place = summary.redact(commits.back(folder, record.data.get("workdir")))
@@ -1308,10 +1329,6 @@ def closed_on(folder, said):
     if place:
         said["place"] = place
     was, _ = taskstate.of_record(record)
-    try:
-        asked = question.of_record(record)
-    except Exception:
-        asked = None
     lost_end = record.data.get("state") == manifest.RUNNING
     why = "cancelled by " + said["by"]
     at = (record.data.get("stopped") or {}).get("step") or next(
@@ -1321,31 +1338,100 @@ def closed_on(folder, said):
         record.data["state"] = manifest.STOPPED
         record.data["stopped"] = {"step": at, "cause": stops.INTERRUPT,
                                   "why": why}
+    said["untold"] = {"head": True, "journal": True, "lost_end": lost_end,
+                      "at": at}
     record.data["cancelled"] = said
     if record.data.get("outcome") is None or was in (taskstate.INPUT,
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
-    uncarried(folder, asked)
-    retitled(folder, CANCELLED + (" at " + at if at else "") + " by "
-             + stops.flat(said["by"]))
-    on_head(folder, NO_NEXT_LEG)
-    if place:
-        on_head(folder, "the place: " + place + ".")
+    told(record)
+
+
+def untold(record):
+    """-> what the close of a cancelled run has not told yet, None for one
+    that told all of it."""
+    said = record.data.get("cancelled") if record is not None else None
+    left = said.get("untold") if isinstance(said, dict) else None
+    return left if isinstance(left, dict) else None
+
+
+def told(record):
+    """write what the close of `record`'s run has not told yet: the cancel on
+    the head of its handoff and its line in the journal. what cannot be
+    written is said, and kept for the next status or cancel."""
+    left = untold(record)
+    if left is None:
+        return
+    said, folder = record.data["cancelled"], record.folder
+    if left.get("head") and head_told(record, said, left.get("at")):
+        del left["head"]
+    if left.get("journal"):
+        try:
+            journalled(record, said, left)
+            del left["journal"]
+        except OSError as e:
+            manifest.unwritten(Path(state.RUNS) / "journal.md", e)
+    if not left.get("head") and not left.get("journal"):
+        del said["untold"]
+    record.save()
+
+
+def retold(run, leg):
+    """finish the close of the cancelled run `run`, whose newest leg is
+    `leg`, when the process that closed it was cut off in it. -> whether
+    there was anything to finish."""
+    folder = Path(state.RUNS) / str(leg)
+    if untold(manifest.load(folder)) is None:
+        return False
+    with settling(run) as mine:
+        if mine:
+            told(manifest.load(folder))
+    return True
+
+
+def head_told(record, said, at):
+    """-> whether the head of the handoff now says the cancel."""
+    folder = record.folder
+    try:
+        asked = question.of_record(record)
+    except Exception:
+        asked = None
+    lines = [NO_NEXT_LEG]
+    if said.get("place"):
+        lines.append("the place: " + said["place"] + ".")
+    return uncarried(folder, asked) and retitled(
+        folder, CANCELLED + (" at " + at if at else "") + " by "
+        + stops.flat(str(said.get("by")))) and all(
+            on_head(folder, line) for line in lines)
+
+
+def journalled(record, said, left):
     from agentweft.guardrails.budget import Budget
 
     from .ending import journal
 
+    why = "cancelled by " + str(said.get("by"))
+    path = Path(state.RUNS) / "journal.md"
+    lines = [stops.read(l) for l in path.read_bytes().decode(
+        "utf-8", "replace").splitlines()] if path.is_file() else []
+    # a close cut off right after its line, or a second closer that took over
+    # a slow one's lock, finds the line there
+    if any(l is not None and l.run == record.run and l.why == stops.flat(why)
+           for l in lines):
+        return
     # a leg that saved its stop (a park, or its own stopped line) wrote its
     # seconds and spend already; a second copy would count the money twice
     # and the seconds of a park would run through the whole wait
+    lost_end = left.get("lost_end")
     spent = Budget().restore(record.spend).summary() if record.spend and \
         lost_end else None
     journal(record.data.get("name") or record.data.get("flow"),
-            stops.status(stops.INTERRUPT, at or "?"),
-            leg_began(folder) if lost_end else datetime.datetime.now(),
-            run=record.run, cause=stops.INTERRUPT, spend=spent, why=why,
-            origin=record.origin if record.origin != record.run else None)
+            stops.status(stops.INTERRUPT, left.get("at") or "?"),
+            leg_began(record.folder) if lost_end
+            else datetime.datetime.now(),
+            run=record.run, cause=stops.INTERRUPT, spend=spent,
+            why=why, origin=record.origin if record.origin != record.run else None)
 
 
 def leg_began(folder):
@@ -1432,14 +1518,13 @@ def uncarried(folder, asked=None):
     question quoted under it is one line saying the run was cancelled while
     it waited, the question being under the one decision. the lines of the
     open question `asked` that the operator is not shown (`question.hidden`)
-    go wherever the head quotes it."""
+    go wherever the head quotes it. -> False when a handoff that is there
+    could not be read or written."""
     from . import front, summary
 
-    path = Path(folder) / summary.FILE
-    try:
-        lines = path.read_text(encoding="utf-8").split("\n")
-    except OSError:
-        return
+    path, lines = head_lines(folder)
+    if lines is None:
+        return not path.is_file()
     out, block, needs, after_left = [], False, False, False
     quoted, decided = False, "\n".join(section_of(lines,
                                                   "## the one decision"))
@@ -1490,8 +1575,23 @@ def uncarried(folder, asked=None):
             continue
         out.append(line)
     out = once(out)
-    if out != lines:
-        manifest.written_whole(path, "\n".join(out).encode("utf-8"))
+    return out == lines or manifest.written_whole(
+        path, "\n".join(out).encode("utf-8"))
+
+
+def head_lines(folder):
+    """-> (the leg's handoff.md, its lines or None when there is none to
+    read; one that is there and will not read is said)."""
+    from . import summary
+
+    path = Path(folder) / summary.FILE
+    try:
+        return path, path.read_text(encoding="utf-8").split("\n")
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        manifest.unwritten(path, e)
+    return path, None
 
 
 def section_of(lines, head):
@@ -1509,31 +1609,27 @@ def section_of(lines, head):
 def retitled(folder, said):
     """give the title of the leg's handoff.md, `# <flow> <run>: <outcome>`,
     the outcome `said` in place of the one the leg wrote: a cancelled run's
-    title says cancelled, whatever outcome its record keeps."""
-    from . import summary
-
-    path = Path(folder) / summary.FILE
-    try:
-        lines = path.read_text(encoding="utf-8").split("\n")
-    except OSError:
-        return
-    if not lines or not lines[0].startswith("# ") or ": " not in lines[0]:
-        return
+    title says cancelled, whatever outcome its record keeps. -> as
+    `uncarried`."""
+    path, lines = head_lines(folder)
+    if lines is None:
+        return not path.is_file()
+    if not lines[0].startswith("# ") or ": " not in lines[0]:
+        return True
     lines[0] = lines[0].partition(": ")[0] + ": " + said
-    manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
+    return manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
 
 
 def on_head(folder, line):
-    """put `line` on the head of the leg's handoff.md, under its title."""
-    from . import summary
-
-    path = Path(folder) / summary.FILE
-    try:
-        lines = path.read_text(encoding="utf-8").split("\n")
-    except OSError:
-        return
+    """put `line` on the head of the leg's handoff.md, under its title,
+    unless it is there already. -> as `uncarried`."""
+    path, lines = head_lines(folder)
+    if lines is None:
+        return not path.is_file()
+    if line in lines:
+        return True
     lines[1:1] = ["", line]
-    manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
+    return manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
 
 
 def cancel(run, by="operator:cli", wait=None):
@@ -1551,6 +1647,9 @@ def cancel(run, by="operator:cli", wait=None):
     if found is None:
         raise ValueError("no run called " + str(run))
     if found["status"] in (taskstate.COMPLETED, taskstate.CANCELLED):
+        if found["status"] == taskstate.CANCELLED and \
+                retold(found["run"], found["leg"]):
+            found = looked(run)
         raise Ended(str(run) + " already ended: " + found["status"],
                     proved(found))
     if finishing(found):

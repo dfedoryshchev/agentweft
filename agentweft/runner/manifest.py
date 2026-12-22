@@ -22,12 +22,16 @@ it holds:
 a fanned-out step writes each task to `tasks.jsonl` as it finishes, so a step
 that died part way is picked up with only the tasks it had not done.
 """
+import errno
 import hashlib
 import json
 import os
 import subprocess
+import sys
 import threading
 from pathlib import Path
+
+from .errors import disk_full
 
 FILE = "manifest.json"
 TASKS = "tasks.jsonl"
@@ -624,17 +628,58 @@ class Manifest(object):
         return path
 
 
+# what a run leaves for a person to read: no program decides on one, so one
+# that cannot be written is said and the run goes on. every other file
+# written whole is read back for a decision, and its writer raises
+FOR_A_PERSON = ("handoff.md", "why.md", "question.md", "index.md")
+PERSON_WAIT = 0.5
+
+
 def written_whole(path, data):
     """`data`, bytes, as the whole of `path`: written beside it and swapped
     in, so a reader finds the old file or the new one and never a part, and
-    a link at `path` is replaced, not written through."""
+    a link at `path` is replaced, not written through. a file for a person
+    (`FOR_A_PERSON`) whose swap another program holds up past `PERSON_WAIT`
+    is written in place, and said on stderr when that fails too. -> whether
+    it was written."""
+    path = Path(path)
+    person = path.name in FOR_A_PERSON
     tmp = writer_tmp(path)
     try:
         tmp.write_bytes(data)
-        replaced(tmp, path)
+        replaced(tmp, path, PERSON_WAIT if person else 5.0)
+        return True
+    except OSError as e:
+        if not person or disk_full(e):
+            raise
     finally:
         if tmp.exists():
             tmp.unlink()
+    try:
+        in_place(path, data)
+        return True
+    except OSError as e:
+        if disk_full(e):
+            raise
+        unwritten(path, e)
+        return False
+
+
+def in_place(path, data):
+    """`data` over what `path` holds; refused for a link and for a file with
+    a second name, which a step can point at any file."""
+    from agentweft.guardrails import factsguard
+
+    if factsguard.is_link(path) or (path.exists()
+                                    and os.stat(str(path)).st_nlink > 1):
+        raise PermissionError(errno.EACCES, "it has another name", str(path))
+    with open(str(path), "wb") as f:
+        f.write(data)
+
+
+def unwritten(path, e):
+    # stdout can be a server's transport or a run's result object
+    sys.stderr.write("%s not written: %s: %s\n" % (path, type(e).__name__, e))
 
 
 def writer_tmp(path):
