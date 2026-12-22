@@ -14,6 +14,11 @@ class OrderedLoader(yaml.SafeLoader):
     pass
 
 
+class Refused(yaml.YAMLError):
+    """a refusal of this reader's own, whose message is one line that says
+    what is wrong, unlike the parser's."""
+
+
 def _no_dupes(loader, node, deep=False):
     # safe_load quietly keeps the LAST of two identical keys, so a file with
     # two "steps:" blocks loses the first one and the order changes under you
@@ -23,7 +28,7 @@ def _no_dupes(loader, node, deep=False):
     for k, v in node.value:
         key = loader.construct_object(k, deep=deep)
         if key in seen:
-            raise yaml.YAMLError("duplicate key: " + str(key))
+            raise Refused("duplicate key: " + str(key))
         seen[key] = loader.construct_object(v, deep=deep)
     return seen
 
@@ -33,4 +38,7 @@ OrderedLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _n
 
 def read(text):
     """-> whatever the file says, with duplicate keys refused."""
-    return yaml.load(text, OrderedLoader)
+    try:
+        return yaml.load(text, OrderedLoader)
+    except RecursionError:
+        raise Refused("nested too deep to read")
