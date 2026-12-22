@@ -61,9 +61,10 @@ def test_show_reads_the_flows_folder_it_is_given(capsys, monkeypatch,
     assert capsys.readouterr().out.startswith("risky-edit\n")
 
 
-def test_show_of_a_flow_that_is_not_there_says_so(capsys):
-    assert run(["run.py", "show", "no-such-flow"]) == 1
-    assert "no flow called no-such-flow" in capsys.readouterr().out
+@pytest.mark.parametrize("name", ["no-such-flow", "a\nb", "a?b"])
+def test_show_of_a_flow_that_is_not_there_says_so(capsys, name):
+    assert run(["run.py", "show", name]) == 1
+    assert "no flow called " + name in capsys.readouterr().out
 
 
 def test_the_provider_check_says_each_provider_once(tmp_path, capsys,

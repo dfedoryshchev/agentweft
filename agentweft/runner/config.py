@@ -1,4 +1,5 @@
 import datetime
+import errno
 from pathlib import Path
 
 import yaml
@@ -9,7 +10,14 @@ from .prompts import flow_path
 
 
 def config(flow):
-    text = flow_path(flow, "flow.yaml").read_text(encoding="utf-8")
+    path = flow_path(flow, "flow.yaml")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        # windows says this of a name it can give no folder, `a?b`
+        if e.errno != errno.EINVAL:
+            raise
+        raise FileNotFoundError(errno.ENOENT, "no such file", str(path))
     try:
         raw = reader.read(text)
     except yaml.YAMLError as e:
