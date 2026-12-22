@@ -256,10 +256,9 @@ def test_a_tier_table_merged_from_another_entry_loads(tmp_path):
 
 @pytest.mark.parametrize("text, said", [
     ("a: &a {x: 1}\nb: {<<: *a, y: 1, y: 2}\n", "duplicate key: y"),
-    ("a: &a {x: 1}\nb: {<<: *a, <<: *a}\n", "duplicate key: <<"),
     ("b: {<<: {x: 1, x: 2}}\n", "duplicate key: x"),
     ("b: {<<: [{x: 1}, {y: 1, y: 2}]}\n", "duplicate key: y")],
-    ids=["an-own-key", "the-merge", "in-the-merged", "in-one-of-a-list"])
+    ids=["an-own-key", "in-the-merged", "in-one-of-a-list"])
 def test_a_key_said_twice_beside_or_in_a_merge_is_still_refused(text, said):
     from agentweft.flow import reader
 
@@ -364,3 +363,28 @@ def test_a_flow_file_that_yaml_cannot_read_is_refused_naming_it(
     with pytest.raises(ValueError) as e:
         config.config("f")
     assert str(e.value).startswith("flow.yaml: ")
+
+
+@pytest.mark.parametrize("said", [
+    "{<<: *a, <<: *b}", "{<<: *b, <<: *a}", "{<<: *a, <<: *a}",
+    "{<<: *a, z: 9, <<: *b, y: 8}", "{y: 8, <<: *a, <<: *b}",
+    "{<<: [*a, *b], <<: *c}", "{<<: *c, <<: [*a, *b]}",
+    '{<<: *a, "<<": 1}'],
+    ids=["two", "the-other-way", "one-twice", "own-keys-between",
+         "an-own-key-first", "a-list-then-one", "one-then-a-list",
+         "a-quoted-sign-beside-it"])
+def test_two_merges_in_one_mapping_read_as_safe_load_reads_them(said):
+    from agentweft.flow import reader
+
+    text = ("a: &a {x: 1, y: 1}\nb: &b {y: 2, z: 2}\nc: &c {z: 3, x: 3}\n"
+            "d: " + said + "\n")
+    want, got = yaml.safe_load(text), reader.read(text)
+    assert got == want and list(got["d"]) == list(want["d"])
+
+
+def test_a_key_said_twice_in_the_second_of_two_merges_is_refused():
+    from agentweft.flow import reader
+
+    with pytest.raises(reader.Refused) as e:
+        reader.read("a: &a {x: 1}\nb: {<<: *a, <<: {y: 1, y: 2}}\n")
+    assert str(e.value) == "duplicate key: y"

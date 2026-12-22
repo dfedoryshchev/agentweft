@@ -43,7 +43,8 @@ def _no_dupes(loader, node, deep=False):
             # a merged mapping is read first, so its own keys are held to
             # the same rule and it holds each key once
             loader.construct_object(v, deep=deep)
-        key = k.value if k.tag == MERGE else _key(loader, k, deep)
+            continue
+        key = _key(loader, k, deep)
         if key in own:
             raise Refused("duplicate key: " + str(key))
         own.add(key)
@@ -95,8 +96,9 @@ def spelt_out(data):
 def read(text):
     """-> whatever the file says. two of one key are refused, and so are
     aliases that add more than MOST values. a key a mapping says itself wins
-    over the one a merge (`<<`) brings. a date that is no day, or a number
-    past the digits python reads, leaves here as python's own ValueError."""
+    over the one a merge (`<<`) brings, and the later of two merges wins, as
+    safe_load reads them. a date that is no day, or a number past the digits
+    python reads, leaves here as python's own ValueError."""
     try:
         data = yaml.load(text, OrderedLoader)
     except RecursionError:
