@@ -1,8 +1,10 @@
 """the operator's ending is short: `said` is the end's state and outcome (and
 who wrote the task), the head comes once, only at the end, never again in
 `said`, and a call while the run works or waits carries no head at all."""
+import datetime
 import json
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,8 @@ sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 import front1205
 from agentweft.mcp import server
-from agentweft.runner import door, events, prompts, state, taskstate
+from agentweft.runner import door, events, prompts, said as said_, state
+from agentweft.runner import taskstate
 
 REPO = Path(__file__).resolve().parent.parent
 HEAD = "# f f-1: cancelled\nchanged: calc.py\nthe gates: 3 passed"
@@ -47,7 +50,20 @@ def test_an_end_carries_the_head_once(at):
         assert line not in got["said"], line
 
 
-def test_the_structured_half_holds_all_the_model_read_before(at):
+@pytest.fixture
+def one_second(monkeypatch):
+    """`said` counts a working leg's minutes to the clock's now, so two
+    renderings that are compared read the same now."""
+    class Frozen(datetime.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return cls(2026, 12, 5, 14, 0, tzinfo=tz)
+
+    monkeypatch.setattr(said_, "datetime", types.SimpleNamespace(
+        datetime=Frozen, timezone=datetime.timezone))
+
+
+def test_the_structured_half_holds_all_the_model_read_before(at, one_second):
     found = door.status(front1205.FIX)
     for status in (taskstate.COMPLETED, taskstate.FAILED, taskstate.WORKING):
         seen = dict(found, status=status)
