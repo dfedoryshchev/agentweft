@@ -4,7 +4,7 @@ import re
 import sys
 import time
 
-from agentweft.guardrails import promises
+from agentweft.guardrails import factsguard, promises
 
 from .config import steps
 from .gating import NEWLINE
@@ -62,8 +62,21 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
                       why, saved, handoff, origin)
     runs = state.RUNS
     runs.mkdir(parents=True, exist_ok=True)
-    with open(runs / "journal.md", "a", encoding="utf-8") as f:
+    path = runs / "journal.md"
+    unlinked(path)
+    with open(path, "a", encoding="utf-8") as f:
         f.write(text + NEWLINE)
+
+
+def unlinked(path):
+    """take away a link or junction at `path`, never what it points at, so
+    the runner's own file there is written as a plain file of its own; say
+    so when there was one."""
+    if not factsguard.is_link(path):
+        return
+    factsguard.drop_link(path)
+    print(str(path) + " was a link, so it is taken away and written as a"
+          " plain file of its own")
 
 
 def write_index(line):

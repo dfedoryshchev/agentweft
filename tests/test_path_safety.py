@@ -186,6 +186,18 @@ def test_a_dangling_link_at_a_run_id_is_stepped_past(tmp_path, monkeypatch):
     assert not (tmp_path / "nothing").exists()
 
 
+def test_the_journal_is_not_appended_through_a_link(tmp_path, monkeypatch):
+    victim = tmp_path / "victim.txt"
+    victim.write_text("theirs" + NL, encoding="utf-8")
+    a_flow(tmp_path, monkeypatch)
+    (tmp_path / "runs").mkdir()
+    journal = linked(tmp_path / "runs" / "journal.md", victim)
+    assert ran(monkeypatch, "ok", "--force") == 0
+    assert victim.read_text(encoding="utf-8") == "theirs" + NL
+    assert not journal.is_symlink()
+    assert "  ok  " in journal.read_text(encoding="utf-8")
+
+
 def test_a_worktree_path_already_there_is_refused(tmp_path, monkeypatch):
     victim = tmp_path / "victim"
     victim.mkdir()
