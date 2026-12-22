@@ -221,7 +221,9 @@ a flow or in `project.yml`: the file `AGENTWEFT_CONNECTORS` names, else
 `connectors.yml` in the operator's agentweft folder (`AGENTWEFT_HOME`, a full path;
 else `$XDG_CONFIG_HOME/agentweft`, else `%APPDATA%\agentweft` on Windows, else
 `~/.config/agentweft`). `agentweft init` writes it there when it is not there
-yet:
+yet, with the one connector a flow that names none runs on under `select:
+default:` (`--yes` takes the built-in `claude-sub`, and the file is then
+`version: 1` and that line). a file the operator writes may declare more:
 
     version: 1
     connectors:
@@ -976,7 +978,7 @@ its ladder carries the level; on a step on no connector, the `effort` its
 inline block names, else the operator's own `EFFORT`. a role or a step
 can name its own level, in the same three places a model is named:
 
-    python run.py fix-with-test --force --effort-for reviewer=high
+    python run.py code-review --force --task-file change.diff --effort-for reviewer=high
 
     efforts:
       reviewer: medium
