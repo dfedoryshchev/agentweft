@@ -18,6 +18,7 @@ transcript shows it.
 this is the one writer of handoff.md. `orchestrate/park.py` contributes the
 "needs the operator" section when the run is waiting for someone.
 """
+import codecs
 import hashlib
 import json
 import os
@@ -124,9 +125,13 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
 def _unquote(path):
+    """-> a path as git printed it on a diff's header, unquoted: a name git
+    quotes holds its `"`, `\\`, tab and other such letters escaped, each
+    byte not printable as `\\<octal>`."""
     path = path.strip()
     if len(path) > 1 and path[0] == path[-1] == '"':
-        path = path[1:-1]
+        path = codecs.escape_decode(path[1:-1].encode("utf-8"))[0].decode(
+            "utf-8", "replace")
     return path
 
 
