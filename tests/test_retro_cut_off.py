@@ -55,7 +55,8 @@ def test_every_path_stays_when_head_moved_since_the_run_ended(
 
     where, run, opened = cut(tmp_path, monkeypatch, {"app.py": "x = 2" + NL})
     (run / manifest.FILE).write_text(json.dumps(
-        {"state": "finished", "tree": {"head": "0" * 40, "dirty": {}}}),
+        {"run": run.name, "state": "finished", "steps": [],
+         "tree": {"head": "0" * 40, "dirty": {}}}),
         encoding="utf-8")
     said = retro.cut_off(where)
     assert (where / "app.py").read_text(encoding="utf-8") == "x = 2" + NL
@@ -78,7 +79,8 @@ def test_a_squashed_run_s_cut_off_retro_is_held_to_the_head_it_started_on(
     monkeypatch.setattr(state, "RUNS", run.parent)
     monkeypatch.setattr(door, "up", lambda leg: False)
     (run / manifest.FILE).write_text(json.dumps(
-        {"state": "finished", "tree": {"head": "0" * 40, "dirty": {}}}),
+        {"run": run.name, "state": "finished", "steps": [],
+         "tree": {"head": "0" * 40, "dirty": {}}}),
         encoding="utf-8")
     said = retro.cut_off(where)
     assert (where / "app.py").read_text(encoding="utf-8") == "x = 1" + NL

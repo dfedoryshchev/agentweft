@@ -745,7 +745,7 @@ def load(folder):
         try:
             with opened_shared(path) as f:
                 data = json.loads(f.read().decode("utf-8"))
-            return Manifest(folder, data)
+            return Manifest(folder, data) if shaped(data) else None
         except PermissionError:
             # on Windows the file is briefly unreadable while the leg that
             # owns it swaps a new copy in; another process reads it then
@@ -753,6 +753,16 @@ def load(folder):
         except (OSError, ValueError):
             return None
     return None
+
+
+def shaped(data):
+    """whether `data` has what every reader of a manifest takes for given:
+    a run id and a list of step tables, each naming its step and state."""
+    steps = data.get("steps") if isinstance(data, dict) else None
+    return isinstance(data, dict) and isinstance(data.get("run"), str) \
+        and isinstance(steps, list) and all(
+            isinstance(s, dict) and "step" in s and "state" in s
+            for s in steps)
 
 
 def legs(folder):

@@ -364,3 +364,19 @@ def test_the_tasks_record_is_read_past_a_row_cut_mid_letter_or_not_a_task(
                        "output": "3.md"}) + NL).encode("utf-8")
         + b'{"step": "work.md", "task": 4, "line": "caf\xc3')
     assert manifest.tasks_done(tmp_path, "work.md") == {(1, "one"): done}
+
+
+def test_a_manifest_not_in_the_shape_written_is_no_manifest(tmp_path):
+    from agentweft.runner import manifest
+
+    good = {"run": "x-1", "state": manifest.RUNNING,
+            "steps": [{"step": "a.md", "state": manifest.NOT_RUN}]}
+    for said in ([1], "x-1", 7, {"state": manifest.RUNNING, "steps": []},
+                 dict(good, run=["x-1"]), dict(good, steps={"a.md": 1}),
+                 dict(good, steps=["a.md"]), dict(good, steps=[{"s": 1}])):
+        (tmp_path / manifest.FILE).write_text(json.dumps(said),
+                                              encoding="utf-8")
+        assert manifest.load(tmp_path) is None, said
+        assert manifest.legs(tmp_path) == ([tmp_path], None)
+    (tmp_path / manifest.FILE).write_text(json.dumps(good), encoding="utf-8")
+    assert manifest.load(tmp_path).start_at(["a.md"]) == "a.md"
