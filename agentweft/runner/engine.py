@@ -13,6 +13,7 @@ from . import errors, unknown
 from .errors import Fatal, Outage, kind_of
 from .settings import get as setting  # noqa: F401
 from . import begin, loop
+from . import stops
 from . import warm
 from . import worktrees
 from .asking import lead_pass, rides, to_lead, worked_then_asked  # noqa: F401
@@ -184,12 +185,17 @@ def main():
     unrecorded = []
     try:
         return run_flow(unrecorded)
-    except BaseException:
+    except BaseException as e:
         # a checkout made before the run's record names it is in no list
         # and under a name prune skips, so nothing would ever remove it
         for made in unrecorded:
             worktrees.discard(made)
-        raise
+        full = errors.disk_full(e)
+        if not full:
+            raise
+        print(full + ", so the run stopped where it was: free some space"
+              " before it runs again")
+        return stops.EXIT_STOP
     finally:
         from . import stopping
 

@@ -17,6 +17,7 @@ from . import investigate
 from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
                upkeep, warm)
 from . import ending
+from .errors import disk_full
 from . import state
 from . import stopping
 from . import stops
@@ -1308,7 +1309,8 @@ def go(leg):
                       record, origin, signed=signed.lines(), ticks=ticks)
     except BaseException as e:
         cause = stops.of(e)
-        if cause == stops.EXCEPTION:
+        full = disk_full(e)
+        if cause == stops.EXCEPTION and not full:
             traceback.print_exc()
         at = step or came_from or todo[-1]
         forged = run.forged.pop(at, "")
@@ -1332,7 +1334,7 @@ def go(leg):
         elif cause == stops.BLOCKED:
             why = BLOCKED_WHY + str(e)
         else:
-            why = type(e).__name__ + ": " + str(e)
+            why = full or type(e).__name__ + ": " + str(e)
         why = and_forged(why, forged)
         print("stopped at " + at + ": " + why)
         return stop(cause, why, "blocked" if cause == stops.BLOCKED

@@ -5,7 +5,22 @@ markers below are for a provider that has no such field, a plain command
 that only prints text.
 """
 import datetime
+import errno
+import os
 import re
+
+# no room left on the disk, or none left in the operator's quota on it
+FULL = tuple(n for n in (errno.ENOSPC, getattr(errno, "EDQUOT", None))
+             if n is not None)
+
+
+def disk_full(e):
+    """-> what to say of `e` when it is a write the disk had no room for,
+    "" when it is anything else."""
+    if not isinstance(e, OSError) or e.errno not in FULL:
+        return ""
+    return ("the disk is full (" + (e.strerror or os.strerror(e.errno))
+            + (": " + str(e.filename) if e.filename else "") + ")")
 
 
 class Transient(Exception):
