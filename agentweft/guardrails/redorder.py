@@ -279,10 +279,10 @@ class Order(object):
             return False
         if r is None:
             return False
-        output = r.stdout + "\n" + r.stderr
         tests = list(test) if isinstance(test, (list, tuple)) else [test]
-        cases = [testread.read_exit(r.returncode, output, t) for t in tests]
-        return any(testread.failed_in_call(r.returncode, output, t)
+        cases = [testread.read_exit(r.returncode, r.stdout, t,
+                                    stderr=r.stderr) for t in tests]
+        return any(testread.failed_in_call(r.returncode, r.stdout, t, r.stderr)
                    for t in tests) and not any(
                        c is not None and c.state == testread.ERROR
                        for c in cases)

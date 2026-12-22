@@ -695,7 +695,7 @@ class RedFirstGate(Gate):
             return why, ""
         if r.returncode == 0:
             if test in skips and self.would is not None and testread.read_exit(
-                    0, r.stdout + "\n" + r.stderr, test).state in (
+                    0, r.stdout, test, stderr=r.stderr).state in (
                         testread.SKIPPED, testread.XFAIL):
                 self.would.append(test + " " + SKIPPED)
             return "green", ""
@@ -703,7 +703,7 @@ class RedFirstGate(Gate):
         self.keep(test, output)
         expect = int(self.opts.get("expect", 1))
         said = self.unran(test, testread.fixture_missing(testread.read_exit(
-            r.returncode, output, test, expect)), output, adds) \
+            r.returncode, r.stdout, test, expect, r.stderr)), output, adds) \
             or self.could_not_run(output, adds, r.returncode == 2, where)
         if said:
             return said

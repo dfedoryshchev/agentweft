@@ -157,7 +157,7 @@ def test_a_change_moves_the_fingerprint_where_git_names_files_from_the_folder(
 
 
 @pytest.mark.parametrize("rel, tooling", [
-    ("src/x.pyo", False),("src/x.pyc", False),
+    ("src/x.pyo", False), ("src/x.pyc", False),
     ("src/__pycache__/x.cpython-312.pyc", False),
     (".pytest_cache/v/x.pyc", True), (".hypothesis/x.pyc", True),
     (".coverage", True), (".coveragerc", True), ("conftest.py", True),

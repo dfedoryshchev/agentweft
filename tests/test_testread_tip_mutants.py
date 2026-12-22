@@ -116,6 +116,78 @@ def test_the_tally_is_looked_for_at_the_end_of_a_long_console():
     assert testread.tally_of(cut + end) == {}
 
 
+LONG_ERR = ("x" * 99 + NL) * 10100
+TORN = NL.join(["collected 1 item", "E       fixture 'x' not found",
+                "ERROR " + T + " - boom", "== 1 passed, 1 error in 0.10s =="])
+
+
+@pytest.mark.parametrize("code, out, state, phase", [
+    (0, "1 skipped in 0.01s", "SKIPPED", "call"),
+    (0, "1 xfailed in 0.01s", "XFAIL", "call"),
+    (1, "== 1 failed in 0.10s ==", "FAILED", "call"),
+    (1, "== 1 error in 0.10s ==", "ERROR", ""),
+    (1, TORN, "ERROR", "teardown")],
+    ids=["a skip", "an xfail", "a failure", "an error", "a torn teardown"])
+def test_the_tally_of_stdout_is_read_whatever_stderr_holds(code, out, state,
+                                                           phase):
+    for err in ("", LONG_ERR, "9 passed in 1s", LONG_ERR + "9 passed in 1s"):
+        case = testread.read_exit(code, out, T, stderr=err)
+        assert (case.state, case.phase) == (state, phase)
+    case = testread.read_exit(code, "", T, stderr=out)
+    assert (case.state, case.phase) == (state, phase)
+
+
+def test_an_error_line_on_either_stream_names_the_test():
+    said = "ERROR " + T + " - boom"
+    for out, err in ((said, LONG_ERR), ("== 1 error in 0.10s ==", said)):
+        case = testread.read_exit(1, out, T, stderr=err)
+        assert (case.state, case.said) == ("ERROR", "boom")
+
+
+def printing(code, out):
+    """-> a test command that prints `out`, a million characters of stderr
+    after it, and exits `code`."""
+    return [sys.executable, "-c", "import sys; print(" + repr(out) + "); "
+            "sys.stderr.write(" + repr(LONG_ERR[:100]) + " * 10100); sys.exit("
+            + str(code) + ")", "{test}"]
+
+
+def test_the_red_first_gate_reads_a_test_past_a_long_stderr(tmp_path):
+    from agentweft.guardrails.gates.redfirst_gate import RedFirstGate, SKIPPED
+
+    skip = printing(0, "1 skipped in 0.01s")
+    gate = RedFirstGate(command=skip)
+    gate.would = []
+    assert gate.one(skip, T, tmp_path, skips=(T,)) == ("green", "")
+    assert gate.would == [T + " " + SKIPPED]
+    torn = printing(1, TORN)
+    gate.would = []
+    gate.one(torn, T, tmp_path, adds=lambda output: False)
+    assert gate.would == []
+
+
+def test_the_red_test_gate_reads_a_torn_teardown_past_a_long_stderr(tmp_path):
+    from agentweft.guardrails import gates
+
+    (tmp_path / "tests").mkdir()
+    (tmp_path / F).write_text("def test_one():" + NL + "    pass" + NL,
+                              encoding="utf-8")
+    r = gates.build({"gate": "red-test", "command": printing(1, TORN)},
+                    where=tmp_path).run("FAILS: x" + NL + "TEST: " + T)
+    assert (r.ok, r.detail) == (True, "red, exit 1")
+
+
+def test_a_supplied_red_is_read_past_a_long_stderr(tmp_path):
+    import test_red_order as ro
+    from agentweft.guardrails import redorder, snapshot
+
+    place = ro.a_repo(tmp_path / "repo")
+    ro.supplied(place, True)
+    for out, red in (("== 1 failed in 0.10s ==", True), (TORN, False)):
+        order = redorder.Order(snapshot.take(place), cmd=printing(1, out))
+        assert order.red_at_start([T]) is red
+
+
 def test_a_tally_alone_with_one_failed_is_a_failed_call():
     assert testread.failed_in_call(1, "== 1 failed in 0.10s ==", T)
 

@@ -316,9 +316,8 @@ class RedTestGate(Gate):
             out = self.ok(said + ", exit " + str(code))
             if want_red:
                 return self.unran(out, [(i, testread.fixture_missing(
-                    testread.read_exit(code, r.stdout + "\n" + r.stderr, i,
-                                       want))) for i in ids], place,
-                    unloaded is not None)
+                    testread.read_exit(code, r.stdout, i, want, r.stderr)))
+                    for i in ids], place, unloaded is not None)
             # a red test that skips is the red-first gate's to observe. the
             # tally is on stdout, and only the end is read for it
             why = no_test_ran(argv, r.stderr + "\n" + r.stdout, skips=False)

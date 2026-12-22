@@ -237,11 +237,13 @@ def named(line, test):
     return None
 
 
-def read_exit(returncode, console, test, expect=1):
+def read_exit(returncode, stdout, test, expect=1, stderr=""):
     """-> the Case of `test` from a run of it that wrote no results file, or
     None when the run did not end as a test run does (an exit other than 0
     and `expect`, with no line naming the test or its file). the console is
-    read with its colour codes taken out. the state is the exit's; on
+    both streams, read with its colour codes taken out; the closing tally is
+    looked for at the end of each apart, `stdout` first, so a long `stderr`
+    never hides it. the state is the exit's; on
     `expect`, a summary line `ERROR <id>` makes it an error
     (setup, or teardown when pytest's header says so or, with no header,
     the run collected one item and its tally counts one pass and one error:
@@ -256,13 +258,15 @@ def read_exit(returncode, console, test, expect=1):
     how. an exit 0 is a pass unless pytest's closing tally counts nothing
     passed and a skip or xfail: a skipped test exits 0 too, and with no
     tally (`-qq`) nothing says it was."""
+    console = "\n".join(s for s in (stdout, stderr) if s)
+    tallied = stdout if closing_tally(stdout) else stderr
     if returncode == 0:
-        return Case(unran_green(console), CALL, "", console or "")
-    console = COLOUR.sub("", console or "")
+        return Case(unran_green(tallied), CALL, "", console)
+    console = COLOUR.sub("", console)
     failed = errored = collected = None
     listed = False
     tally = {kind.rstrip("s"): int(n)
-             for n, kind in COUNTED.findall(closing_tally(console))}
+             for n, kind in COUNTED.findall(closing_tally(tallied))}
     rel = test.partition("::")[0]
     for line in console.splitlines():
         line = line.strip()
@@ -277,7 +281,7 @@ def read_exit(returncode, console, test, expect=1):
                 collected = named(line[6:], rel)
     if returncode == expect and not listed:
         if tally.get("error"):
-            if torn_after_failing(console, test):
+            if torn_after_failing(console, test, tallied):
                 return Case(FAILED, CALL, "", console)
             return Case(ERROR, "", "", console)
         if tally.get("failed"):
@@ -287,12 +291,12 @@ def read_exit(returncode, console, test, expect=1):
     if errored is not None:
         phase = TEARDOWN if TEARDOWN_HEADER.search(console) \
             or ONE_ITEM.search(console) \
-            and tally_of(console) == {"passed": 1, "error": 1} else SETUP
+            and tally_of(tallied) == {"passed": 1, "error": 1} else SETUP
         return Case(ERROR, phase, errored, console)
     if collected is not None:
         return Case(ERROR, COLLECTION, collected, console)
     if returncode == expect:
-        return Case(FAILED, "", "", console or "")
+        return Case(FAILED, "", "", console)
     return None
 
 
@@ -323,13 +327,14 @@ def tally_of(console):
     return counts
 
 
-def torn_after_failing(console, test):
+def torn_after_failing(console, test, tallied=None):
     """-> True when a console with no short summary shows `test` alone, its
-    call failed and its teardown then broke: the closing tally counts one
-    failed and one error and nothing else, and the error is the teardown of
-    `test` by its section header. the call's failure is the one a junit file
-    records."""
-    if tally_of(console) != {"failed": 1, "error": 1}:
+    call failed and its teardown then broke: the closing tally (of `tallied`,
+    the stream that holds it, or else of the console) counts one failed and
+    one error and nothing else, and the error is the teardown of `test` by
+    its section header. the call's failure is the one a junit file records."""
+    if tally_of(console if tallied is None else tallied) != {
+            "failed": 1, "error": 1}:
         return False
     name = test.rpartition("::")[2]
     return any(m.group(1) == name or m.group(1).endswith("." + name)
@@ -348,10 +353,10 @@ def unran_green(console):
     return SKIPPED if tally.get("skipped") else PASSED
 
 
-def failed_in_call(returncode, console, test):
+def failed_in_call(returncode, stdout, test, stderr=""):
     """whether a run of `test` with no results file reads as that test
     failing in its call (exit 1, a `FAILED <id>` line): a missing fixture, a
     broken import, or a run whose console names the test nowhere, is not."""
-    case = read_exit(returncode, console, test)
+    case = read_exit(returncode, stdout, test, stderr=stderr)
     return returncode == 1 and case is not None and case.state == FAILED \
         and case.phase == CALL
