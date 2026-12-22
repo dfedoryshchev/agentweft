@@ -94,23 +94,26 @@ class CommandGate(Gate):
             return self.broke(why)
         want = int(self.opts.get("expect", 0))
 
-        tmp = Path(tempfile.mkdtemp()) / "output.md"
-        tmp.write_text(text, encoding="utf-8")
-        argv = [str(tmp) if a == "{file}" else a for a in cmd]
+        # a child still holding the file on windows must not turn the
+        # verdict into an error
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as at:
+            tmp = Path(at) / "output.md"
+            tmp.write_text(text, encoding="utf-8")
+            argv = [str(tmp) if a == "{file}" else a for a in cmd]
 
-        said = (" (" + why + ")") if why else ""
-        r = self.once(argv, want, said)
-        fault = r.host
-        if not fault:
-            return r
-        again = self.once(argv, want, said)
-        if again.ok:
-            again.detail = again.detail + " (run again: the first run failed" \
-                " on " + fault + ")"
+            said = (" (" + why + ")") if why else ""
+            r = self.once(argv, want, said)
+            fault = r.host
+            if not fault:
+                return r
+            again = self.once(argv, want, said)
+            if again.ok:
+                again.detail = again.detail + " (run again: the first run" \
+                    " failed on " + fault + ")"
+                return again
+            if again.host:
+                return hostfault.held(again, "run " + argv[0], again.host)
             return again
-        if again.host:
-            return hostfault.held(again, "run " + argv[0], again.host)
-        return again
 
     def once(self, argv, want, said):
         """-> what one run of `argv` shows. a fail whose every red is the

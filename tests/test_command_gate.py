@@ -1,5 +1,7 @@
 import json
+import os
 import sys
+import tempfile
 
 import pytest
 
@@ -190,3 +192,18 @@ def test_a_pytest_run_that_skipped_some_tests_passes(tmp_path):
         "import pytest\n\n\ndef test_a():\n    assert True\n\n\n"
         "@pytest.mark.skip(reason='later')\ndef test_b():\n    pass\n"))
     assert g.run("anything")
+
+
+@pytest.mark.parametrize("code", [0, 3])
+def test_the_folder_the_output_is_written_to_is_removed(monkeypatch, code):
+    made, real = [], tempfile.mkdtemp
+
+    def recorded(*a, **k):
+        made.append(real(*a, **k))
+        return made[-1]
+    monkeypatch.setattr(tempfile, "mkdtemp", recorded)
+    g = gates.build({"gate": "command", "command": [
+        sys.executable, "-c", "import sys; open(sys.argv[1]).read();"
+        " sys.exit(" + str(code) + ")", "{file}"]})
+    assert bool(g.run("anything")) is (code == 0)
+    assert made and not [m for m in made if os.path.exists(m)]
