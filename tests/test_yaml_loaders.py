@@ -21,6 +21,32 @@ def test_a_file_nested_too_deep_is_refused_as_yaml_not_a_recursion_error(
     assert str(e.value) == "nested too deep to read"
 
 
+def laughs(levels):
+    """-> a file of a few lines whose aliases name nine values at each
+    level: nine to the `levels` values once they are spelt out."""
+    lines = ["l0: &l0 [x, x, x, x, x, x, x, x, x]"]
+    for i in range(1, levels):
+        lines.append("l%d: &l%d [%s]" % (i, i, ", ".join(
+            ["*l%d" % (i - 1)] * 9)))
+    return "\n".join(lines) + "\nname: f\nsteps:\n  - role: worker\n" \
+        + "sacrifice: [*l%d]\n" % (levels - 1)
+
+
+def test_a_file_whose_aliases_spell_out_too_many_values_is_refused_as_yaml():
+    from agentweft.flow import reader
+
+    with pytest.raises(yaml.YAMLError) as e:
+        reader.read(laughs(9))
+    assert str(e.value) == ("aliases that spell out more than 100000 values:"
+                            " too many to read")
+
+
+def test_a_file_whose_aliases_spell_out_a_few_values_reads_as_before():
+    from agentweft.flow import reader
+
+    assert reader.read(laughs(3))["l1"][8] == ["x"] * 9
+
+
 CONNECTOR = ("version: 1\nconnectors:\n  mine:\n    adapter: claude-cli\n"
              "    endpoint: {kind: anthropic}\n    auth: {kind: login}\n")
 

@@ -36,12 +36,50 @@ def _no_dupes(loader, node, deep=False):
 OrderedLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_dupes)
 
 
+# an alias is the one value it names at every place it is named, so a file
+# of nine short lines can stand for nine to the ninth values, which a message
+# naming one of them would spell out whole
+MOST = 100000
+
+
+def _inside(value):
+    return list(value.values()) if isinstance(value, dict) else list(value)
+
+
+def spelt_out(data):
+    """-> (how many values `data` holds with each alias spelt out at every
+    place it is named, how many it holds with each named once). a value
+    that holds itself counts itself once."""
+    size, held, opened, stack = {}, 0, set(), [data]
+    while stack:
+        value = stack[-1]
+        if not isinstance(value, (dict, list)) or id(value) in size:
+            stack.pop()
+            continue
+        if id(value) not in opened:
+            opened.add(id(value))
+            stack.extend(v for v in _inside(value) if isinstance(
+                v, (dict, list)) and id(v) not in opened)
+            continue
+        stack.pop()
+        inside = _inside(value)
+        size[id(value)] = 1 + sum(size.get(id(v), 1) for v in inside)
+        held += 1 + sum(1 for v in inside if not isinstance(v, (dict, list)))
+    return size.get(id(data), 1), max(held, 1)
+
+
 def read(text):
-    """-> whatever the file says, with duplicate keys refused."""
+    """-> whatever the file says. two of one key are refused, and so are
+    aliases that spell out more than MOST values."""
     try:
-        return yaml.load(text, OrderedLoader)
+        data = yaml.load(text, OrderedLoader)
     except RecursionError:
         raise Refused("nested too deep to read")
+    spelt, held = spelt_out(data)
+    if spelt > MOST and spelt > held:
+        raise Refused("aliases that spell out more than " + str(MOST)
+                      + " values: too many to read")
+    return data
 
 
 def said(e):
