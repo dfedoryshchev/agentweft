@@ -1,0 +1,22 @@
+[1m============================= test session starts ==============================[0m
+platform linux -- Python 3.12.3, pytest-8.0.0, pluggy-1.7.0
+rootdir: /place
+collected 1 item
+
+tests/test_shapes.py [31mF[0m[31m                                                   [100%][0m
+
+=================================== FAILURES ===================================
+[31m[1m______________________________ Case.test_unit_bad ______________________________[0m
+
+self = <test_shapes.Case testMethod=test_unit_bad>
+
+    def test_unit_bad(self):
+>       self.assertEqual(1, 2)
+[1m[31mE       AssertionError: 1 != 2[0m
+
+[1m[31mtests/test_shapes.py[0m:26: AssertionError
+------------ generated xml file: /place/results.xml ------------
+[36m[1m=========================== short test summary info ============================[0m
+[31mFAILED[0m tests/test_shapes.py::[1mCase::test_unit_bad[0m - AssertionError: 1 != 2
+[31m============================== [31m[1m1 failed[0m[31m in 0.02s[0m[31m ===============================[0m
+EXIT 1

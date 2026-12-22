@@ -1,0 +1,101 @@
+[1m============================= test session starts ==============================[0m
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /place
+collected 22 items
+
+tests/test_shapes.py [32m.[0m[31mF[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[32m.[0m[31mF[0m[31mF[0m[32m.[0m[31mE[0m[32m.[0m[32m.[0m[31mE[0m[31mF[0m[31mE[0m[33ms[0m[33ms[0m[33ms[0m[33mx[0m[31mF[0m[33mX[0m[31mF[0m[31m                            [100%][0m
+
+==================================== ERRORS ====================================
+[31m[1m______________________ ERROR at setup of test_setup_error ______________________[0m
+
+    [0m[37m@pytest[39;49;00m.fixture[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mbroken_setup[39;49;00m():[90m[39;49;00m
+>       [94mraise[39;49;00m [96mRuntimeError[39;49;00m([33m"[39;49;00m[33msetup broke[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+[1m[31mE       RuntimeError: setup broke[0m
+
+[1m[31mtests/test_shapes.py[0m:31: RuntimeError
+[31m[1m___________________ ERROR at teardown of test_teardown_error ___________________[0m
+
+    [0m[37m@pytest[39;49;00m.fixture[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mbroken_teardown[39;49;00m():[90m[39;49;00m
+        [94myield[39;49;00m[90m[39;49;00m
+>       [94mraise[39;49;00m [96mRuntimeError[39;49;00m([33m"[39;49;00m[33mteardown broke[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+[1m[31mE       RuntimeError: teardown broke[0m
+
+[1m[31mtests/test_shapes.py[0m:37: RuntimeError
+[31m[1m_________________ ERROR at teardown of test_fail_and_teardown __________________[0m
+
+    [0m[37m@pytest[39;49;00m.fixture[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mbroken_teardown[39;49;00m():[90m[39;49;00m
+        [94myield[39;49;00m[90m[39;49;00m
+>       [94mraise[39;49;00m [96mRuntimeError[39;49;00m([33m"[39;49;00m[33mteardown broke[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+[1m[31mE       RuntimeError: teardown broke[0m
+
+[1m[31mtests/test_shapes.py[0m:37: RuntimeError
+=================================== FAILURES ===================================
+[31m[1m________________________________ test_ids[a-b] _________________________________[0m
+
+v = 'a-b'
+
+    [0m[37m@pytest[39;49;00m.mark.parametrize([33m"[39;49;00m[33mv[39;49;00m[33m"[39;49;00m, [[33m"[39;49;00m[33ma b[39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33ma-b[39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33m[x][39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33ma::b[39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33mcaf[39;49;00m[33m\u00e9[39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33mline[39;49;00m[33m\n[39;49;00m[33mbreak[39;49;00m[33m"[39;49;00m, [33m"[39;49;00m[33mx[39;49;00m[33m"[39;49;00m * [94m5000[39;49;00m])[90m[39;49;00m
+    [94mdef[39;49;00m[90m [39;49;00m[92mtest_ids[39;49;00m(v):[90m[39;49;00m
+>       [94massert[39;49;00m v != [33m"[39;49;00m[33ma-b[39;49;00m[33m"[39;49;00m[90m[39;49;00m
+[1m[31mE       AssertionError: assert 'a-b' != 'a-b'[0m
+
+[1m[31mtests/test_shapes.py[0m:9: AssertionError
+[31m[1m_______________________ TestOuter.TestInner.test_nested ________________________[0m
+
+self = <test_shapes.TestOuter.TestInner object at 0x7f81a66009b0>
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_nested[39;49;00m([96mself[39;49;00m):[90m[39;49;00m
+>       [94massert[39;49;00m [94m1[39;49;00m == [94m2[39;49;00m[90m[39;49;00m
+[1m[31mE       assert 1 == 2[0m
+
+[1m[31mtests/test_shapes.py[0m:18: AssertionError
+[31m[1m______________________________ Case.test_unit_bad ______________________________[0m
+
+self = <test_shapes.Case testMethod=test_unit_bad>
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_unit_bad[39;49;00m([96mself[39;49;00m):[90m[39;49;00m
+>       [96mself[39;49;00m.assertEqual([94m1[39;49;00m, [94m2[39;49;00m)[90m[39;49;00m
+[1m[31mE       AssertionError: 1 != 2[0m
+
+[1m[31mtests/test_shapes.py[0m:26: AssertionError
+[31m[1m____________________________ test_fail_and_teardown ____________________________[0m
+
+broken_teardown = None
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_fail_and_teardown[39;49;00m(broken_teardown):[90m[39;49;00m
+>       [94massert[39;49;00m [94mFalse[39;49;00m[90m[39;49;00m
+[1m[31mE       assert False[0m
+
+[1m[31mtests/test_shapes.py[0m:53: AssertionError
+[31m[1m______________________________ test_xpass_strict _______________________________[0m
+[XPASS(strict)] strict
+[31m[1m_________________________________ test_output __________________________________[0m
+
+    [0m[94mdef[39;49;00m[90m [39;49;00m[92mtest_output[39;49;00m():[90m[39;49;00m
+        [96mprint[39;49;00m([33m"[39;49;00m[33mto stdout[39;49;00m[33m"[39;49;00m)[90m[39;49;00m
+        [96mprint[39;49;00m([33m"[39;49;00m[33mto stderr[39;49;00m[33m"[39;49;00m, file=sys.stderr)[90m[39;49;00m
+>       [94massert[39;49;00m [94mFalse[39;49;00m, [33m"[39;49;00m[33m\x1b[39;49;00m[33m[31mred caf[39;49;00m[33m\u00e9[39;49;00m[33m\x1b[39;49;00m[33m[0m message[39;49;00m[33m"[39;49;00m[90m[39;49;00m
+[1m[31mE       AssertionError: [31mred café[0m message[0m
+[1m[31mE       assert False[0m
+
+[1m[31mtests/test_shapes.py[0m:88: AssertionError
+----------------------------- Captured stdout call -----------------------------
+to stdout
+----------------------------- Captured stderr call -----------------------------
+to stderr
+------------ generated xml file: /place/results.xml ------------
+[36m[1m=========================== short test summary info ============================[0m
+[31mFAILED[0m tests/test_shapes.py::[1mtest_ids[a-b][0m - AssertionError: assert 'a-b' != 'a-b'
+[31mFAILED[0m tests/test_shapes.py::[1mTestOuter::TestInner::test_nested[0m - assert 1 == 2
+[31mFAILED[0m tests/test_shapes.py::[1mCase::test_unit_bad[0m - AssertionError: 1 != 2
+[31mFAILED[0m tests/test_shapes.py::[1mtest_fail_and_teardown[0m - assert False
+[31mFAILED[0m tests/test_shapes.py::[1mtest_xpass_strict[0m - [XPASS(strict)] strict
+[31mFAILED[0m tests/test_shapes.py::[1mtest_output[0m - AssertionError: [31mred café[0m message
+[31mERROR[0m tests/test_shapes.py::[1mtest_setup_error[0m - RuntimeError: setup broke
+[31mERROR[0m tests/test_shapes.py::[1mtest_teardown_error[0m - RuntimeError: teardown broke
+[31mERROR[0m tests/test_shapes.py::[1mtest_fail_and_teardown[0m - RuntimeError: teardown broke
+[31m=== [31m[1m6 failed[0m, [32m10 passed[0m, [33m3 skipped[0m, [33m1 xfailed[0m, [33m1 xpassed[0m, [31m[1m3 errors[0m[31m in 0.09s[0m[31m ====[0m
+EXIT 1

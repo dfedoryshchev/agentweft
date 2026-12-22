@@ -1,0 +1,30 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.4.2, pluggy-1.7.0
+rootdir: /place
+collected 1 item
+
+tests/test_shapes.py FE                                                  [100%]
+
+==================================== ERRORS ====================================
+_________________ ERROR at teardown of test_fail_and_teardown __________________
+
+    @pytest.fixture
+    def broken_teardown():
+        yield
+>       raise RuntimeError("teardown broke")
+E       RuntimeError: teardown broke
+
+tests/test_shapes.py:37: RuntimeError
+=================================== FAILURES ===================================
+____________________________ test_fail_and_teardown ____________________________
+
+broken_teardown = None
+
+    def test_fail_and_teardown(broken_teardown):
+>       assert False
+E       assert False
+
+tests/test_shapes.py:53: AssertionError
+------------ generated xml file: /place/results.xml ------------
+========================== 1 failed, 1 error in 0.04s ==========================
+EXIT 1

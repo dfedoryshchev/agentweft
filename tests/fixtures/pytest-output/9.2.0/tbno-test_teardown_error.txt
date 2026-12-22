@@ -1,0 +1,12 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /place
+collected 1 item
+
+tests/test_shapes.py .E                                                  [100%]
+
+------------ generated xml file: /place/results.xml ------------
+=========================== short test summary info ============================
+ERROR tests/test_shapes.py::test_teardown_error - RuntimeError: teardown broke
+========================== 1 passed, 1 error in 0.02s ==========================
+EXIT 1

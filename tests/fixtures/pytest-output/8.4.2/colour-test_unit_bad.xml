@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="0.057" timestamp="2026-12-17T10:36:33.149246+00:00" hostname="vm"><testcase classname="tests.test_shapes.Case" name="test_unit_bad" time="0.001"><failure message="AssertionError: 1 != 2">self = &lt;test_shapes.Case testMethod=test_unit_bad&gt;
+
+    #x1B[0m#x1B[94mdef#x1B[39;49;00m#x1B[90m #x1B[39;49;00m#x1B[92mtest_unit_bad#x1B[39;49;00m(#x1B[96mself#x1B[39;49;00m):#x1B[90m#x1B[39;49;00m
+&gt;       #x1B[96mself#x1B[39;49;00m.assertEqual(#x1B[94m1#x1B[39;49;00m, #x1B[94m2#x1B[39;49;00m)#x1B[90m#x1B[39;49;00m
+#x1B[1m#x1B[31mE       AssertionError: 1 != 2#x1B[0m
+
+#x1B[1m#x1B[31mtests/test_shapes.py#x1B[0m:26: AssertionError</failure></testcase></testsuite></testsuites>

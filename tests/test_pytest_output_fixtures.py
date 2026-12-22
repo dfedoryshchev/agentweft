@@ -1,0 +1,49 @@
+"""recorded pytest output, read by every reader the way the junit reader
+reads the same run. each fixture is a real run of the sample project in
+tests/fixtures/pytest-output/record.py under one pytest version: a junit file
+and the console with its exit code on the last line."""
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import testread
+
+HERE = Path(__file__).parent / "fixtures" / "pytest-output"
+FILES = ["tests/test_shapes.py"]
+
+
+def runs(pattern):
+    return pytest.mark.parametrize(
+        "txt", sorted(HERE.glob("*/" + pattern + ".txt")),
+        ids=lambda p: p.parent.name + "/" + p.stem)
+
+
+def recorded(txt):
+    """-> (exit code, console, the one test's id, its junit Case)."""
+    console = txt.read_text(encoding="utf-8")
+    code = int(re.search(r"EXIT (\d+)\s*$", console).group(1))
+    [(test, case)] = testread.read(txt.with_suffix(".xml"), FILES).items()
+    return code, console, test, case
+
+
+def test_every_version_is_recorded():
+    assert {p.name for p in HERE.iterdir() if p.is_dir()} >= {
+        "8.0.0", "8.4.2", "9.2.0"}
+
+
+@runs("colour-*")
+def test_a_coloured_console_reads_the_state_and_phase_the_junit_file_records(
+        txt):
+    code, console, test, case = recorded(txt)
+    got = testread.read_exit(code, console, test)
+    assert (got.state, got.phase) == (case.state, case.phase)
+
+
+@runs("colour-*")
+def test_a_coloured_failed_call_reads_as_one_from_the_console_alone(txt):
+    code, console, test, case = recorded(txt)
+    assert testread.failed_in_call(code, console, test) == (
+        (case.state, case.phase) == (testread.FAILED, testread.CALL))

@@ -1,0 +1,101 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0
+rootdir: /place
+collected 22 items
+
+tests/test_shapes.py .F......FF.E..EFEsssxFXF                            [100%]
+
+==================================== ERRORS ====================================
+______________________ ERROR at setup of test_setup_error ______________________
+
+    @pytest.fixture
+    def broken_setup():
+>       raise RuntimeError("setup broke")
+E       RuntimeError: setup broke
+
+tests/test_shapes.py:31: RuntimeError
+___________________ ERROR at teardown of test_teardown_error ___________________
+
+    @pytest.fixture
+    def broken_teardown():
+        yield
+>       raise RuntimeError("teardown broke")
+E       RuntimeError: teardown broke
+
+tests/test_shapes.py:37: RuntimeError
+_________________ ERROR at teardown of test_fail_and_teardown __________________
+
+    @pytest.fixture
+    def broken_teardown():
+        yield
+>       raise RuntimeError("teardown broke")
+E       RuntimeError: teardown broke
+
+tests/test_shapes.py:37: RuntimeError
+=================================== FAILURES ===================================
+________________________________ test_ids[a-b] _________________________________
+
+v = 'a-b'
+
+    @pytest.mark.parametrize("v", ["a b", "a-b", "[x]", "a::b", "caf\u00e9", "line\nbreak", "x" * 5000])
+    def test_ids(v):
+>       assert v != "a-b"
+E       AssertionError: assert 'a-b' != 'a-b'
+
+tests/test_shapes.py:9: AssertionError
+_______________________ TestOuter.TestInner.test_nested ________________________
+
+self = <test_shapes.TestOuter.TestInner object at 0x7f4b9adf0980>
+
+    def test_nested(self):
+>       assert 1 == 2
+E       assert 1 == 2
+
+tests/test_shapes.py:18: AssertionError
+______________________________ Case.test_unit_bad ______________________________
+
+self = <test_shapes.Case testMethod=test_unit_bad>
+
+    def test_unit_bad(self):
+>       self.assertEqual(1, 2)
+E       AssertionError: 1 != 2
+
+tests/test_shapes.py:26: AssertionError
+____________________________ test_fail_and_teardown ____________________________
+
+broken_teardown = None
+
+    def test_fail_and_teardown(broken_teardown):
+>       assert False
+E       assert False
+
+tests/test_shapes.py:53: AssertionError
+______________________________ test_xpass_strict _______________________________
+[XPASS(strict)] strict
+_________________________________ test_output __________________________________
+
+    def test_output():
+        print("to stdout")
+        print("to stderr", file=sys.stderr)
+>       assert False, "\x1b[31mred caf\u00e9\x1b[0m message"
+E       AssertionError: [31mred café[0m message
+E       assert False
+
+tests/test_shapes.py:88: AssertionError
+----------------------------- Captured stdout call -----------------------------
+to stdout
+----------------------------- Captured stderr call -----------------------------
+to stderr
+------------ generated xml file: /place/results.xml ------------
+=========================== short test summary info ============================
+FAILED tests/test_shapes.py::test_ids[a-b] - AssertionError: assert 'a-b' != ...
+FAILED tests/test_shapes.py::TestOuter::TestInner::test_nested - assert 1 == 2
+FAILED tests/test_shapes.py::Case::test_unit_bad - AssertionError: 1 != 2
+FAILED tests/test_shapes.py::test_fail_and_teardown - assert False
+FAILED tests/test_shapes.py::test_xpass_strict - [XPASS(strict)] strict
+FAILED tests/test_shapes.py::test_output - AssertionError: [31mred café[0m message
+ERROR tests/test_shapes.py::test_setup_error - RuntimeError: setup broke
+ERROR tests/test_shapes.py::test_teardown_error - RuntimeError: teardown broke
+ERROR tests/test_shapes.py::test_fail_and_teardown - RuntimeError: teardown b...
+=== 6 failed, 10 passed, 3 skipped, 1 xfailed, 1 xpassed, 3 errors in 0.05s ====
+EXIT 1

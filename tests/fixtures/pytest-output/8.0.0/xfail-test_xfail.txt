@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-8.0.0, pluggy-1.7.0
+rootdir: /place
+collected 1 item
+
+tests/test_shapes.py x                                                   [100%]
+
+------------ generated xml file: /place/results.xml ------------
+============================== 1 xfailed in 0.02s ==============================
+EXIT 0

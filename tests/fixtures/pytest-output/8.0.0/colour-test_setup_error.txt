@@ -1,0 +1,21 @@
+[1m============================= test session starts ==============================[0m
+platform linux -- Python 3.12.3, pytest-8.0.0, pluggy-1.7.0
+rootdir: /place
+collected 1 item
+
+tests/test_shapes.py [31mE[0m[31m                                                   [100%][0m
+
+==================================== ERRORS ====================================
+[31m[1m______________________ ERROR at setup of test_setup_error ______________________[0m
+
+    @pytest.fixture
+    def broken_setup():
+>       raise RuntimeError("setup broke")
+[1m[31mE       RuntimeError: setup broke[0m
+
+[1m[31mtests/test_shapes.py[0m:31: RuntimeError
+------------ generated xml file: /place/results.xml ------------
+[36m[1m=========================== short test summary info ============================[0m
+[31mERROR[0m tests/test_shapes.py::[1mtest_setup_error[0m - RuntimeError: setup broke
+[31m=============================== [31m[1m1 error[0m[31m in 0.02s[0m[31m ===============================[0m
+EXIT 1

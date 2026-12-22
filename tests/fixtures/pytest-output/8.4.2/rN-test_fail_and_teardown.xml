@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="1" skipped="0" tests="1" time="0.043" timestamp="2026-12-17T10:36:35.260749+00:00" hostname="vm"><testcase classname="tests.test_shapes" name="test_fail_and_teardown" time="0.001"><failure message="assert False">broken_teardown = None
+
+    def test_fail_and_teardown(broken_teardown):
+&gt;       assert False
+E       assert False
+
+tests/test_shapes.py:53: AssertionError</failure></testcase><testcase classname="tests.test_shapes" name="test_fail_and_teardown" time="0.000"><error message="failed on teardown with &quot;RuntimeError: teardown broke&quot;">@pytest.fixture
+    def broken_teardown():
+        yield
+&gt;       raise RuntimeError("teardown broke")
+E       RuntimeError: teardown broke
+
+tests/test_shapes.py:37: RuntimeError</error></testcase></testsuite></testsuites>

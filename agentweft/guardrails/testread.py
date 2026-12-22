@@ -233,8 +233,9 @@ def named(line, test):
 def read_exit(returncode, console, test, expect=1):
     """-> the Case of `test` from a run of it that wrote no results file, or
     None when the run did not end as a test run does (an exit other than 0
-    and `expect`, with no line naming the test or its file). the state is
-    the exit's; on `expect`, a summary line `ERROR <id>` makes it an error
+    and `expect`, with no line naming the test or its file). the console is
+    read with its colour codes taken out. the state is the exit's; on
+    `expect`, a summary line `ERROR <id>` makes it an error
     (setup, or teardown when pytest's header says so) unless a `FAILED <id>`
     line says the call failed too, and an `ERROR <its file>` line is its
     collection. a place whose `-r` option leaves those lines out prints no
@@ -244,11 +245,12 @@ def read_exit(returncode, console, test, expect=1):
     how."""
     if returncode == 0:
         return Case(PASSED, CALL, "", console or "")
+    console = COLOUR.sub("", console or "")
     failed = errored = collected = None
     listed = False
     tally = {}
     rel = test.partition("::")[0]
-    for line in (console or "").splitlines():
+    for line in console.splitlines():
         line = line.strip()
         if TALLY.match(line):
             tally = dict((kind.rstrip("s"), int(n))

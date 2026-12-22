@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="1" tests="1" time="0.024" timestamp="2026-12-17T10:36:34.975368+00:00" hostname="vm"><testcase classname="tests.test_shapes" name="test_xfail" time="0.000"><skipped type="pytest.xfail" message="known" /></testcase></testsuite></testsuites>
