@@ -121,6 +121,14 @@ def test_a_report_that_is_not_xml_fails(tmp_path, monkeypatch):
     assert r.detail.startswith("cannot read coverage.xml")
 
 
+def test_a_report_path_that_is_a_folder_fails_the_gate_by_name(tmp_path,
+                                                              monkeypatch):
+    work = place(tmp_path, monkeypatch, {"overall": 80})
+    (work / "coverage.xml").mkdir()
+    r = gate(work).run("anything")
+    assert not r and "coverage.xml" in r.detail, r.detail
+
+
 def test_critical_counts_only_the_files_it_is_pointed_at(tmp_path, monkeypatch):
     work = place(tmp_path, monkeypatch, {"critical": 100, "overall": 10})
     write(work, report({"pay/charge.py": [1, 1], "ui/page.py": [0, 0, 0]}))
