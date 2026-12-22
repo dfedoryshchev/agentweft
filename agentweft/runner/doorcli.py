@@ -27,6 +27,12 @@ def the_run(usage):
     if len(sys.argv) <= 2 or sys.argv[2].startswith("-"):
         print("usage: agentweft " + usage)
         return None
+    from . import begin, state
+
+    if begin.no_name(sys.argv[2]):
+        print(sys.argv[2] + " is not a run id: a run id names one folder in "
+              + str(state.RUNS))
+        return None
     return sys.argv[2]
 
 

@@ -275,3 +275,25 @@ def door_names():
     return list(doorcli.COMMANDS) + ["capabilities", "doctor", "check",
                                      "provider", "mcp", "acp", "settings",
                                      "size"]
+
+
+@pytest.mark.parametrize("verb", [["status"], ["cancel"], ["resume"],
+                                  ["answer", "--option", "answer",
+                                   "--text", "blue"]])
+def test_a_verb_refuses_a_run_id_that_is_no_folder_name(legs, monkeypatch,
+                                                        capsys, verb):
+    import shutil
+
+    said = asks_then_answers(legs, monkeypatch)
+    got = door.start("f", place=a_place(legs))
+    said.write_text("done b" + NL, encoding="utf-8")
+    run = got["run"]
+    elsewhere = legs / "elsewhere"
+    elsewhere.mkdir()
+    shutil.copytree(str(legs / "runs" / run), str(elsewhere / run))
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", ["agentweft", verb[0],
+                                      str(elsewhere / run)] + verb[1:])
+    assert cli.entrypoint() == 1
+    assert "is not a run id" in capsys.readouterr().out
+    assert door.status(run)["status"] == "input_required"
