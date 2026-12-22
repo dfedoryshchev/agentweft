@@ -246,6 +246,53 @@ def test_a_bare_program_no_full_path_folder_holds_is_not_found(tmp_path):
     assert not marker.exists()
 
 
+def shim_in(tmp_path, monkeypatch, name="mytool"):
+    folder = tmp_path / "bin"
+    folder.mkdir()
+    (folder / (name + ".cmd")).write_text("@exit /b 0\r\n", encoding="utf-8")
+    monkeypatch.setenv("PATH", str(folder) + os.pathsep + os.environ["PATH"])
+    return folder
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has shims")
+def test_a_gate_command_naming_a_shim_with_its_extension_runs(tmp_path,
+                                                              monkeypatch):
+    from agentweft.guardrails import gates
+
+    shim_in(tmp_path, monkeypatch)
+    place = tmp_path / "place"
+    place.mkdir()
+    for word in ("mytool.cmd", "MyTool.CMD"):
+        r = gates.build({"gate": "command", "command": [word, "x"]},
+                        where=place).run("")
+        assert r.ok, r.detail
+
+
+@pytest.mark.skipif(os.name != "nt", reason="only Windows has shims")
+def test_a_shim_a_bare_name_finds_or_a_powershell_script_is_not_started(
+        tmp_path, monkeypatch):
+    folder = shim_in(tmp_path, monkeypatch)
+    (folder / "script.ps1").write_text("exit 0\r\n", encoding="utf-8")
+    for word in ("mytool", "script", "script.ps1", "none.cmd"):
+        with pytest.raises(FileNotFoundError):
+            tree.run([word, "x"], cwd=str(tmp_path), timeout=30)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="names have a case elsewhere")
+def test_a_bare_program_is_found_on_a_path_spelled_in_any_case(tmp_path):
+    env = dict((k, v) for k, v in os.environ.items() if k.upper() != "PATH")
+    folder, name = os.path.split(sys.executable)
+    env["Path"] = folder
+    r = tree.run([name, "-c", "print(1)"], cwd=str(tmp_path), env=env,
+                 timeout=30)
+    assert (r.returncode, r.stdout) == (0, "1\n")
+
+
+def test_a_bare_program_with_no_path_set_is_not_a_traceback(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        tree.searched(["agentweft-no-such-command"], {})
+
+
 @pytest.fixture
 def legs(tmp_path):
     started = []

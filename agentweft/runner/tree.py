@@ -856,15 +856,26 @@ def searched(argv, env):
     on the child's PATH holds (`launcher.on_path`): the operating system's
     own search reads an empty or `.` entry as the call's folder, where a
     step can leave a file of the program's name. raises FileNotFoundError
-    when no full folder holds one (on Windows, no executable)."""
+    when no full folder holds one. on Windows a .cmd or .bat file is started
+    only when the word names it with its extension (`npm.cmd`), and a
+    PowerShell script never."""
+    from agentweft.guardrails.gates import interpreter
     from agentweft.providers import launcher
 
     program = str(argv[0])
     if "/" in program or os.sep in program:
         return argv
-    found = launcher.on_path(program, os.pathsep.join(os.get_exec_path(env)))
-    if found is None or (os.name == "nt" and os.path.splitext(found)[1]
-                         .lower() not in launcher.EXECUTABLES):
+    windows = os.name == "nt"
+    path = interpreter.value(os.environ if env is None else env, "PATH",
+                             windows)
+    found = launcher.on_path(program, os.defpath if path is None else path)
+    if found is not None and windows:
+        kind = os.path.splitext(found)[1].lower()
+        named = os.path.splitext(program)[1].lower() == kind
+        if kind not in launcher.EXECUTABLES and not (
+                kind in launcher.SHIMS and named):
+            found = None
+    if found is None:
         raise FileNotFoundError(2, "No such file or directory", program)
     return [found] + list(argv[1:])
 
