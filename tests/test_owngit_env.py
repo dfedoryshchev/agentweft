@@ -143,3 +143,22 @@ def test_a_filter_driver_the_place_names_sees_no_credential(tmp_path):
     names = {n.upper() for n in record.read_text().split("\n")}
     assert "PLAIN_VALUE" in names
     assert sorted(names & set(DECOYS)) == []
+
+
+GIT_LIST = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.quotepath",
+            "GIT_CONFIG_VALUE_0": "false"}
+
+
+def test_owngit_loaded_by_its_path_keeps_git_s_own_config_list_whole():
+    names = by_path_env(GIT_LIST)
+    assert sorted(set(GIT_LIST) - names) == []
+
+
+def test_the_shell_write_check_reads_ignores_under_git_s_own_config_list(
+        tmp_path, monkeypatch):
+    where = place(tmp_path)
+    (where / ".gitignore").write_text("a.txt\n")
+    for name, value in GIT_LIST.items():
+        monkeypatch.setenv(name, value)
+    assert shellwrite.ignored(where, "a.txt") is True
+    assert shellwrite.ignored_of(where, ["a.txt", "b.txt"]) == {"a.txt"}

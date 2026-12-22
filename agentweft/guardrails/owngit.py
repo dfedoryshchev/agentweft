@@ -57,6 +57,13 @@ def secret_shaped(name):
                for part in name.upper().split("_") if part)
 
 
+def git_config_key(name):
+    """whether `name` is a GIT_CONFIG_KEY_<n> of git's own config list."""
+    upper = name.upper()
+    return upper.startswith("GIT_CONFIG_KEY_") \
+        and upper[len("GIT_CONFIG_KEY_"):].isdigit()
+
+
 def env(base=None):
     """-> the environment agentweft's own git starts with: `base` (or this
     process's) without the provider credentials, since a command the place's
@@ -69,7 +76,9 @@ def env(base=None):
         return {k: v for k, v in base.items()
                 if k.upper() not in CREDENTIALS + (KEY_FILE,)
                 and not k.upper().startswith(CREDENTIAL_PREFIXES)
-                and not secret_shaped(k)}
+                # a config key name, not a secret: without it the COUNT left
+                # behind makes every git refuse to start
+                and (git_config_key(k) or not secret_shaped(k))}
     from agentweft.guardrails.gates.base import stripped
 
     return stripped(base)
