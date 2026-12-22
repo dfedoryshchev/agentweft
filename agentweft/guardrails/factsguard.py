@@ -571,9 +571,10 @@ class Ledger(object):
 
     def read(self):
         try:
-            return json.loads(self.path.read_text(encoding="utf-8"))
+            data = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
+        return data if isinstance(data, dict) else {}
 
     def record(self, root, rels):
         """note the bytes of each of `rels` as they are now as the runner's
@@ -763,12 +764,16 @@ class Store(object):
         if self.ledger is None:
             return out
         for rel, was in self.ledger.read().items():
-            if not isinstance(was, dict) or was.get("at", 0) <= self.at:
+            at = was.get("at") if isinstance(was, dict) else None
+            if not isinstance(at, (int, float)) or at <= self.at:
                 continue
             if was.get("bytes") is None:
                 out.pop(rel, None)
-            else:
-                out[rel] = base64.b64decode(was["bytes"])
+                continue
+            try:
+                out[rel] = base64.b64decode(was["bytes"], validate=True)
+            except (TypeError, ValueError):
+                continue
         return out
 
     def rel(self, path):

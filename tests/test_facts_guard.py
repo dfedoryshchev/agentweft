@@ -743,3 +743,24 @@ def test_a_step_granted_write_has_the_facts_folder_kept(tmp_path):
     args = settings["hooks"]["PreToolUse"][0]["hooks"][0]["args"]
     kept = [args[i + 1] for i, a in enumerate(args) if a == "--keep"]
     assert (tmp_path.resolve() / "facts").as_posix() + "/" in kept
+
+
+@pytest.mark.parametrize("kept", ['[1, 2]', '"facts"', '7',
+                                  '{"facts/pkg/b.py.md": {"at": "soon"}}',
+                                  '{"facts/pkg/b.py.md": {"at": 9e99,'
+                                  ' "bytes": "not base64!"}}'],
+                         ids=["list", "string", "number", "at-not-a-time",
+                              "bytes-not-base64"])
+def test_a_ledger_not_in_the_shape_written_counts_for_nothing(tmp_path,
+                                                              kept):
+    put(tmp_path, "pkg/a.py", CODE)
+    own = tmp_path / "runs"
+    store = factsguard.Store(tmp_path, cap=9, own=own)
+    store.ledger.path.parent.mkdir(parents=True, exist_ok=True)
+    store.ledger.path.write_text(kept, encoding="utf-8")
+    fact, why = store.add(proposal(), factsguard.Record(tmp_path))
+    assert why == ""
+    assert store.check("worker.md") == ""
+    put(tmp_path, "facts/pkg/_folder.md", entry("F-0009", "pkg/", "forged"))
+    assert "added or edited F-0009" in store.check("worker.md")
+    assert [f.id for f in facts.read(tmp_path)] == [fact.id]
