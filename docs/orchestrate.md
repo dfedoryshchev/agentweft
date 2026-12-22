@@ -249,10 +249,10 @@ whole. whether it stays a dialect for good is not settled here.
 
 ## what it does not do yet
 
-nothing here enforces anything. it reads `orchestrate/workflow.yaml` and the
-agent files beside it and tells you what they say. no phase is executed, no
-phase's gate parks anything, no budget is charged, and no entry or exit
-criterion is checked.
+nothing here enforces anything. it reads
+`agentweft/orchestrate/workflow.yaml` and the agent files beside it and tells
+you what they say. no phase is executed, no phase's gate parks anything, no
+budget is charged, and no entry or exit criterion is checked.
 
 two things are read for real rather than printed, and it is worth keeping the
 line between them sharp. a seat's `tier:` becomes a step key that the checker
@@ -288,14 +288,14 @@ the codebase i wrote it for.
 
 ## the other half of that sentence
 
-`orchestrate/project.example.yml` is where the second half goes. one file per
-project, beside the workflow: the stack, which docs a role has to have read,
-the coverage numbers, the forbidden patterns, the commands that are gates, and
-the tier and grant each role gets. copy it to `project.yml` and answer it for
-your own repo: a run reads `orchestrate/project.yml` in its `workdir`. it
-reads it once, when it starts, and keeps a copy in its folder; a `--resume`
-reads that copy, so a project.yml a step wrote is never what the checks hold
-the run to, and a run that started with none carries on with none.
+`agentweft/orchestrate/project.example.yml` is where the second half goes. one
+file per project, beside the workflow: the stack, which docs a role has to have
+read, the coverage numbers, the forbidden patterns, the commands that are
+gates, and the tier and grant each role gets. copy it to `project.yml` and
+answer it for your own repo: a run reads `orchestrate/project.yml` in its
+`workdir`. it reads it once, when it starts, and keeps a copy in its folder; a
+`--resume` reads that copy, so a project.yml a step wrote is never what the
+checks hold the run to, and a run that started with none carries on with none.
 
 the split is the point. agentweft ships the shapes - role, phase, gate, grant,
 tier - and a shape that names a folder is not a shape. everything specific is

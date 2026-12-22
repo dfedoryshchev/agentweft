@@ -43,9 +43,10 @@ from . import workflow
 REQUIRED = ("project",)
 # "missing project" read as the project itself being missing
 NEEDS = {"project": "needs a top-level `project:` block with at least"
-                    " `name:` under it, as in orchestrate/project.example.yml"}
+                    " `name:` under it, as in"
+                    " agentweft/orchestrate/project.example.yml"}
 NEEDS_NAME = ("project: needs a `name:`, as in"
-              " orchestrate/project.example.yml")
+              " agentweft/orchestrate/project.example.yml")
 KNOWN = ("project", "read_first", "standards", "coverage", "gates", "roles",
          "fence", "spec", "connectors", "env")
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

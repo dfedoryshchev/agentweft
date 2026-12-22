@@ -5,8 +5,8 @@
 # and that is what makes them worth shipping.
 #
 # everything specific goes here, in one file beside the workflow. copy this to
-# project.yml, answer it for your own repo, and keep it in your repo rather
-# than in the prompts.
+# project.yml, answer it for the repo it is about, and keep it in that repo
+# rather than in the prompts.
 #
 # the coverage and reject gates, the fence and the spec list act on parts of
 # it. the rest is only read by its loader, which refuses a word it has no name

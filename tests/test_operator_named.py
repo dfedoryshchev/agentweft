@@ -210,6 +210,8 @@ READ_BY_ANOTHER = {
     "agentweft/integrations/claude-code/skills/*":
         "the supervisor session's skill, which speaks of the operator",
     "agentweft/conformance/fixtures/*": "a provider's recorded words",
+    "agentweft/orchestrate/agents/*": "a seat's prompt, read by its agent",
+    "agentweft/orchestrate/lead.md": "the lead's prompt",
     "flows/*.md": "a flow's step prompts and instructions",
 }
 TEXT = (".md", ".yaml", ".yml", ".json", ".txt", ".toml")

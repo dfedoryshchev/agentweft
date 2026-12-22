@@ -71,11 +71,12 @@ def test_a_typo_at_the_top_level_is_refused_and_not_ignored():
 
 def test_the_file_has_to_say_which_project_it_is_for():
     said = ("needs a top-level `project:` block with at least `name:` under"
-            " it, as in orchestrate/project.example.yml")
+            " it, as in agentweft/orchestrate/project.example.yml")
     assert said in project.check({})
     # a bare `project:` is in the file and answers for nothing
     assert said in project.check({"project": None})
-    assert ("project: needs a `name:`, as in orchestrate/project.example.yml"
+    assert ("project: needs a `name:`, as in"
+            " agentweft/orchestrate/project.example.yml"
             in project.check({"project": {}}))
     assert not any(c.startswith("missing ") for c in project.check({}))
     assert "project: unknown key language" in \

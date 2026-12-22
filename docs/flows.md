@@ -470,8 +470,8 @@ handed, instead of only the one before it. it is the other kind of many:
 while a step with `reports` is given several different roles' work and has to
 decide between them. each report arrives under the name of the step that wrote
 it, because a judge that cannot tell whose report is whose can only average
-them. the conflict table out of `orchestrate/agents/architect.md` goes with
-them, and `roles/library/judge.md` is what the role itself is told.
+them. the conflict table out of `agentweft/orchestrate/agents/architect.md`
+goes with them, and `roles/library/judge.md` is what the role itself is told.
 
 a name in that list is a ROLE or a STEP. a role stands for every step that
 declared it, a step stands for itself and is its prompt file without the

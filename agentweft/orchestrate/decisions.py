@@ -1,11 +1,11 @@
 """what was decided, and why.
 
 the journal says what happened: this run, this status, this long. nothing said
-why. three of the agent prompts under `orchestrate/agents/` already assume
-something does - the doc updater is told to keep the answered questions because
-"they are the record of why", and both QA seats are told to read those answers
-before they judge anything - and there was no such record for any of them to
-read.
+why. three of the agent prompts under `agentweft/orchestrate/agents/` already
+assume something does - the doc updater is told to keep the answered questions
+because "they are the record of why", and both QA seats are told to read those
+answers before they judge anything - and there was no such record for any of
+them to read.
 
 this is that record and only that. one entry is a decision and the reason for
 it, stamped with when. it does not decide what is worth writing down and it
