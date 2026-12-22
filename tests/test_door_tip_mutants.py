@@ -45,6 +45,19 @@ def test_a_lock_whose_writer_died_is_taken_over(tmp_path):
     assert lock.read_text(encoding="utf-8") == str(os.getpid())
 
 
+@pytest.mark.skipif(sys.platform != "win32",
+                    reason="signal 0 only asks elsewhere")
+def test_a_lock_s_writer_is_never_signalled_on_windows(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(door.os, "kill", lambda *a: sent.append(a))
+    lock = tmp_path / "run.settling"
+    lock.write_text(str(os.getpid()), encoding="utf-8")
+    assert door.took(lock) is False
+    lock.write_text(str(dead_pid()), encoding="utf-8")
+    assert door.took(lock) is True
+    assert sent == []
+
+
 def test_a_lock_older_than_the_stale_age_is_taken_over(tmp_path):
     lock = tmp_path / "run.settling"
     lock.write_text(str(os.getpid()), encoding="utf-8")

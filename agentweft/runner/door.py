@@ -1251,13 +1251,8 @@ def took(lock):
             stale = time.time() - lock.stat().st_mtime > SETTLE_STALE
         except OSError:
             return False
-        if said.isdigit():
-            try:
-                os.kill(int(said), 0)
-            except ProcessLookupError:
-                stale = True
-            except OSError:
-                pass
+        if said.isdigit() and alive(int(said)) is False:
+            stale = True
         if not stale:
             return False
         try:
