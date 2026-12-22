@@ -32,6 +32,7 @@ from pathlib import Path
 from agentweft.guardrails.snapshot import _read, is_spec, is_test, is_tooling
 
 from . import settings
+from .manifest import written_whole
 
 NONE, WIP, SQUASH = "none", "wip", "squash"
 MODES = (NONE, WIP, SQUASH)
@@ -251,9 +252,8 @@ class Committer(object):
                 "was": self.was, "made": self.made, "squashed": self.squashed}
         if self.retro_sha:
             kept["retro"] = self.retro_sha
-        (self.folder / FILE).write_text(json.dumps(kept, indent=1,
-                                                   sort_keys=True),
-                                        encoding="utf-8")
+        written_whole(self.folder / FILE, json.dumps(
+            kept, indent=1, sort_keys=True).encode("utf-8"))
 
     def pending(self):
         """-> the paths from the top of the repo the run has changed and not

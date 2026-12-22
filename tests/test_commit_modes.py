@@ -14,8 +14,9 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec as flowspec
-from agentweft.runner import engine, prompts, resume, state, stops
+from agentweft.runner import commits, engine, prompts, resume, state, stops
 
+from test_path_safety import Full
 from test_red_order import RED_GATE, a_flow
 
 NL = chr(10)
@@ -480,3 +481,22 @@ def test_the_repos_hooks_do_not_run_for_the_runs_git(tmp_path):
     c.finish("build", "task")
     assert c.squashed
     assert not marker.exists(), "a repo hook ran: " + read(marker)
+
+
+def test_what_a_run_keeps_of_its_commits_is_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    # a wip committer is built only in a repo; none with its mode set to
+    # wip saves the same record
+    kept = commits.Committer(commits.NONE, None)
+    kept.how = commits.WIP
+    kept.branch, kept.base, kept.made = "agentweft/r1", "a" * 40, ["b" * 40]
+    kept.keep_in(folder)
+    was = commits.load(folder)
+    kept.made.append("c" * 40)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            kept.save()
+    assert commits.load(folder) == was
+    assert sorted(p.name for p in folder.iterdir()) == [commits.FILE]
