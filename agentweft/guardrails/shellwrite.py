@@ -2038,7 +2038,9 @@ def recovered(session):
             data = json.loads(line)
         except ValueError:
             continue
-        message = data.get("message") if isinstance(data, dict) else None
+        if not isinstance(data, dict):
+            continue
+        message = data.get("message")
         if data.get("type") != "assistant" or not isinstance(message, dict):
             continue
         content = message.get("content")

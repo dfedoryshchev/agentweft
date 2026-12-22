@@ -276,3 +276,25 @@ def test_a_writer_led_by_a_shell_keyword_is_still_refused(tmp_path, command):
     code, said = shellwrite.decide([str(denials)], bash(command, where))
     assert code == 2, said
     assert len(lines(denials)) == 1
+
+
+@pytest.fixture
+def projects(tmp_path, monkeypatch):
+    folder = tmp_path / "projects" / "a-place"
+    folder.mkdir(parents=True)
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "projects"))
+    monkeypatch.setattr(handoff, "HOMES", [])
+    return folder
+
+
+TRAP = {"type": "assistant", "message": {"id": "m1", "role": "assistant",
+        "content": [{"type": "text", "text": "the heredoc turned my \\n into"
+                     " a newline"}]}}
+
+
+def test_a_transcript_row_that_is_no_object_is_read_past_when_traps_are_counted(
+        projects):
+    (projects / "s-2.jsonl").write_text(
+        "[1, 2]\n7\nnull\n\"text\"\n" + json.dumps(TRAP) + "\n",
+        encoding="utf-8")
+    assert shellwrite.recovered("s-2") == 1
