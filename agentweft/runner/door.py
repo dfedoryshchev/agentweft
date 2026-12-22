@@ -140,7 +140,7 @@ def working():
         try:
             out[Path(record.data.get("workdir") or "").resolve()] = \
                 record.origin
-        except OSError:
+        except (OSError, ValueError, TypeError):
             pass
     return out
 
@@ -271,7 +271,7 @@ def holds():
         try:
             out[Path(record.data.get("workdir") or "").resolve()] = (origin,
                                                                      was)
-        except OSError:
+        except (OSError, ValueError, TypeError):
             pass
     return out
 

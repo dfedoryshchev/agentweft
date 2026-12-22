@@ -246,3 +246,17 @@ def test_a_head_that_is_not_there_is_neither_retitled_nor_written(tmp_path):
     assert not (folder / summary.FILE).exists()
     assert door.section_of(["# f f-1: x", "", "## left"],
                            "## the one decision") == []
+
+
+def test_a_working_run_whose_record_keeps_no_path_for_its_place_holds_none(
+        tmp_path):
+    folder = Path(state.RUNS) / "f-1"
+    folder.mkdir(parents=True)
+    record = manifest.Manifest.new(folder, "f-1", "f", "f", ["a.md"],
+                                   ("d", {}))
+    for workdir in ("a" + chr(0) + "b", 5, ["x"]):
+        record.data.update(workdir=workdir)
+        record.save()
+        assert door.working() == {}, workdir
+        assert door.holds() == {}, workdir
+        assert door.in_progress(tmp_path) is None, workdir
