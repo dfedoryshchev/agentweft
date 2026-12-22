@@ -157,6 +157,40 @@ def test_a_transcript_that_is_a_folder_reads_as_no_transcript_not_a_traceback(
     assert handoff.searches("s-1") is None
 
 
+def test_both_readers_of_a_transcript_pass_over_one_that_will_not_read(
+        tmp_path, monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from agentweft.runner import trace
+
+    root = tmp_path / "p"
+    (root / "D--a" / "s-1.jsonl").mkdir(parents=True)
+    monkeypatch.setattr(handoff, "PROJECTS", str(root))
+    assert trace.transcript("s-1") is None
+    went = [SimpleNamespace(replies=[SimpleNamespace(session="s-1")])]
+    assert trace.effort_used(went) is None
+    assert trace.fallback(went) is None
+
+    row = {"type": "assistant", "effort": "high", "message": {"content": [
+        {"type": "text", "text": "hi"}]}}
+    for folder in ("D--b", "D--c"):
+        (root / folder).mkdir()
+        (root / folder / "s-1.jsonl").write_text(json.dumps(row) + NL,
+                                                 encoding="utf-8")
+    real = Path.read_text
+
+    def refused(self, *args, **kw):
+        if self.parent.name == "D--b":
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kw)
+
+    monkeypatch.setattr(Path, "read_text", refused)
+    assert trace.transcript("s-1") == [row]
+    assert trace.effort_used(went) == "high"
+    assert handoff.pieces("s-1") == row["message"]["content"]
+
+
 def test_a_transcript_that_will_not_open_reads_as_no_transcript(
         tmp_path, monkeypatch):
     import socket

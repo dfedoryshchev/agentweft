@@ -854,11 +854,9 @@ def _text(content):
     return ""
 
 
-def _pieces(session, earlier=None):
-    """-> every content piece of the session's transcript in order, or None
-    when there is no transcript to read. a session carried on from `earlier`
-    starts with a copy of its rows, and a tool call in that copy is not this
-    session's: a result whose call is gone is never paired.
+def records(session):
+    """-> every record of the session's transcript in order, None when there
+    is no transcript to read.
 
     the cli keeps one file per session under its projects folder, in a folder
     named after the working directory. the session id is unique on its own,
@@ -868,22 +866,37 @@ def _pieces(session, earlier=None):
     """
     if not session:
         return None
-    text = None
     for path in found("*/" + session + ".jsonl"):
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError:
             continue
         break
-    if text is None:
+    else:
         return None
     out = []
     for raw in text.split("\n"):
         try:
             data = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
-        message = data.get("message") if isinstance(data, dict) else None
+        if isinstance(data, dict):
+            out.append(data)
+    return out
+
+
+def _pieces(session, earlier=None):
+    """-> every content piece of the session's transcript in order, or None
+    when there is no transcript to read (`records`). a session carried on
+    from `earlier` starts with a copy of its rows, and a tool call in that
+    copy is not this session's: a result whose call is gone is never
+    paired."""
+    kept = records(session)
+    if kept is None:
+        return None
+    out = []
+    for data in kept:
+        message = data.get("message")
         content = message.get("content") if isinstance(message, dict) else None
         if isinstance(content, list):
             out.extend(p for p in content if isinstance(p, dict))

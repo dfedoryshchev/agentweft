@@ -623,19 +623,7 @@ def transcript(session):
     to read."""
     from agentweft.runner import handoff
 
-    found = handoff.found("*/" + session + ".jsonl")
-    if not found:
-        return None
-    out = []
-    for raw in found[0].read_text(encoding="utf-8",
-                                  errors="replace").split("\n"):
-        try:
-            data = json.loads(raw)
-        except ValueError:
-            continue
-        if isinstance(data, dict):
-            out.append(data)
-    return out
+    return handoff.records(session)
 
 
 def effort_used(attempts):
