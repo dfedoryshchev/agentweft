@@ -155,6 +155,9 @@ class Run(object):
         self.baseline = None
         if replays(fm) or self.suite == baseline.ON:
             worktree.prune(self.workdir)
+        bad = settings.unread(fm)
+        if bad:
+            raise ValueError("; ".join(bad))
         self.commits = commits.mode(fm)
         if replays(fm) or bounds.declared(fm) or fm.get("spec_files") \
                 or self.suite == baseline.ON or self.reads_spec() \

@@ -426,6 +426,24 @@ def parsed(key, text):
     return word
 
 
+def unread(flow=None):
+    """-> a line for each yes/no setting the environment holds as no such
+    word and the flow does not set, naming it; [] when there is none."""
+    out = []
+    for key in sorted(DEFAULTS):
+        if not isinstance(DEFAULTS[key], bool) and key not in AUTO:
+            continue
+        if flow and flow.get(key) is not None:
+            continue
+        said = from_env(key)
+        if said is None or isinstance(said, bool) or said == AUTO.get(key):
+            continue
+        out.append(env_name(key) + " should be "
+                   + ("true, false or " + AUTO[key] if key in AUTO
+                      else "true or false") + ", not " + repr(said))
+    return out
+
+
 def from_env(key):
     text = os.environ.get(env_name(key))
     if text is None or not text.strip():

@@ -36,3 +36,33 @@ def test_a_tests_integration_of_false_in_the_shell_reads_as_false(
         monkeypatch.setenv("AGENTWEFT_TESTS_INTEGRATION", word)
         assert settings.get("tests_integration") == read, word
         assert type(settings.get("tests_integration")) is type(read), word
+
+
+def test_a_yes_no_setting_the_shell_sets_to_no_such_word_refuses_the_run(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import engine, prompts
+
+    flow = tmp_path / "flows" / "one"
+    flow.mkdir(parents=True)
+    (flow / "worker.md").write_text("you are the worker.\n", encoding="utf-8")
+    (flow / "flow.yaml").write_text("name: one\nsteps:\n  - role: worker\n"
+                                    "    prompt: worker.md\n",
+                                    encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    asked = []
+    monkeypatch.setattr(engine, "call", lambda prompt, timeout=None, cap=3,
+                        step="?", provider=None: (asked.append(step)
+                                                  or ("done\n", False)))
+    for name, word, takes in (
+            ("AGENTWEFT_CO_AUTHOR", "flase", "true or false"),
+            ("AGENTWEFT_TESTS_E2E", "maybe", "true or false"),
+            ("AGENTWEFT_TESTS_INTEGRATION", "sometimes",
+             "true, false or auto")):
+        monkeypatch.setenv(name, word)
+        monkeypatch.setattr(sys, "argv", ["run.py", "one", "--force"])
+        assert engine.main() == 1, name
+        assert (name + " should be " + takes + ", not " + repr(word)
+                in capsys.readouterr().out), name
+        monkeypatch.delenv(name)
+    assert asked == []
