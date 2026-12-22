@@ -36,13 +36,22 @@ def bin_of(folder):
     return str(folder / ("Scripts" if WINDOWS else "bin"))
 
 
+def make_venv(folder):
+    """a venv as `python -m venv` makes it on this platform: linked on
+    POSIX, copied on Windows."""
+    # a copied python made from inside a venv on 3.10 takes that venv's bin
+    # as its home and finds no standard library there unless its build
+    # prefix holds one, as it does not for a relocatable build such as uv's
+    venv.EnvBuilder(with_pip=False, symlinks=not WINDOWS).create(str(folder))
+
+
 @pytest.fixture(scope="module")
 def venvs(tmp_path_factory):
     """-> (the project's venv, a second one agentweft is installed in)."""
     top = tmp_path_factory.mktemp("venvs")
     made = []
     for name in ("project", "tool"):
-        venv.EnvBuilder(with_pip=False).create(str(top / name))
+        make_venv(top / name)
         made.append(top / name)
     return made
 
@@ -412,7 +421,7 @@ NON_ASCII = "zazolc-\u017c\u00f3\u0142"
 def test_a_venv_under_a_space_and_non_ascii_letters_starts(
         tmp_path, clean):
     home = tmp_path / "My Projects" / NON_ASCII / ".venv"
-    venv.EnvBuilder(with_pip=False).create(str(home))
+    make_venv(home)
     clean.setenv(interpreter.VENV, str(home))
     r = base.captured(PRINTS_PREFIX, cwd=str(tmp_path), env=dict(os.environ))
     assert prefix_of(r) == same_folder(home), r.stdout + r.stderr
@@ -665,7 +674,7 @@ def test_doctor_s_file_is_the_file_the_gate_starts(tmp_path, clean, venvs,
         want = project
     else:
         want = tmp_path / "My Projects" / NON_ASCII / ".venv"
-        venv.EnvBuilder(with_pip=False).create(str(want))
+        make_venv(want)
         clean.setenv(interpreter.VENV, str(want))
     said, why = doctor.python_found("python")
     assert why == "" and said.path == python_of(want)
