@@ -8,6 +8,7 @@ reader and the words on the dialog hook are Claude Code's.
 on any failure each shows less, or nothing, and exits 0.
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -28,6 +29,16 @@ __all__ = ["CHANGED_MOST", "FRESH_S", "GUARD_LOADED", "GUARD_UNSEEN",
 
 LAST = 3
 NOTIFICATION = "<task-notification>"
+# what a transcript holds of a typed command: Claude Code's own have the name
+# first and `<command-args></command-args>` when there are none, a skill's the
+# message first and no arguments part
+MESSAGE = r"(?:<command-message>[^<]*</command-message>\s*)?"
+COMMAND = re.compile(MESSAGE + r"<command-name>(?P<name>[^<]*)</command-name>"
+                     r"\s*" + MESSAGE + r"(?:<command-args>(?P<args>.*)"
+                     r"</command-args>)?", re.S)
+SHELL = re.compile(r"<bash-input>(.*)</bash-input>", re.S)
+PRINTED = ("local-command-stdout", "local-command-stderr",
+           "local-command-caveat", "bash-stdout", "bash-stderr")
 
 
 def hook_input(stdin):
@@ -46,12 +57,33 @@ def emit(stdout, data):
     stream.flush()
 
 
+def unmarked(text):
+    """-> what the operator typed in a line Claude Code wrote whole as its
+    own markup: a command with its arguments, `/<name> <arguments>`, or a
+    shell line, `! <line>`; "" for a command with none, and for what a
+    command printed. a line that holds a word outside the markup is the
+    operator's, as it is."""
+    said = text.strip()
+    m = COMMAND.fullmatch(said)
+    if m:
+        args = (m.group("args") or "").strip()
+        return m.group("name").strip() + " " + args if args else ""
+    m = SHELL.fullmatch(said)
+    if m:
+        return "! " + m.group(1).strip()
+    if any(said.startswith("<" + t + ">") for t in PRINTED) and \
+            any(said.endswith("</" + t + ">") for t in PRINTED):
+        return ""
+    return text
+
+
 def typed(entry):
     """-> the text the operator typed that a transcript line holds, CRLF read
-    as one line break; None for any other line: a tool's result, the
+    as one line break and the markup Claude Code keeps a command in taken off
+    (`unmarked`); None for any other line: a tool's result, the
     model's turn, an entry Claude Code marks `isMeta` (a loaded skill's
-    body, put in the operator's turn), or a notice Claude Code put there
-    (`<task-notification>`)."""
+    body, put in the operator's turn), a notice Claude Code put there
+    (`<task-notification>`), or a line that is only its markup."""
     if not isinstance(entry, dict) or entry.get("type") != "user" or \
             entry.get("isMeta") is True:
         return None
@@ -69,7 +101,7 @@ def typed(entry):
         return None
     if content.lstrip().startswith(NOTIFICATION):
         return None
-    return content.replace("\r\n", "\n")
+    return unmarked(content.replace("\r\n", "\n")) or None
 
 
 PICKED_MOST = 80

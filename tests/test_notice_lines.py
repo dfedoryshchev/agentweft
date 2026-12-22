@@ -70,6 +70,86 @@ def test_a_lone_control_character_is_still_written_out(tmp_path):
     assert "a\\rb\\x1b[2J" in said
 
 
+def command(name, args=None, first="name"):
+    """what Claude Code keeps of a typed command: its own commands with the
+    name first, each part on an indented line, a skill's with the message
+    first and the arguments left out when there are none."""
+    parts = ["<command-name>" + name + "</command-name>",
+             "<command-message>" + name.lstrip("/") + "</command-message>"]
+    if first == "message":
+        parts.reverse()
+    if args is not None:
+        parts.append("<command-args>" + args + "</command-args>")
+    return ("\n" if first == "message" else "\n            ").join(parts)
+
+
+OUTPUT = "<local-command-stdout>Set model to x</local-command-stdout>"
+SHELL_OUT = "<bash-stdout>a.py\nb.py</bash-stdout><bash-stderr></bash-stderr>"
+
+
+@pytest.mark.parametrize("markup", [
+    command("/clear", ""), command("/clear", " "),
+    command("/agentweft", first="message"), OUTPUT, SHELL_OUT,
+    "<local-command-stderr>no\nsuch</local-command-stderr>",
+    "<local-command-caveat>Caveat: x</local-command-caveat>",
+    command("/clear", "").replace("\n", "\r\n") + "\r\n"],
+    ids=["clear", "clear, a space", "a skill", "output", "shell output",
+         "error output", "caveat", "crlf"])
+def test_a_line_that_is_only_the_client_s_markup_is_no_line_typed(
+        tmp_path, markup):
+    path = transcript(tmp_path / "t.jsonl", [
+        typed_entry(TYPED_1), typed_entry(markup), typed_entry(TYPED_2)])
+    assert notice.last_typed(str(path)) == [TYPED_1, TYPED_2]
+    assert notice.typed(typed_entry(markup)) is None
+
+
+def test_a_cleared_session_s_start_notice_holds_no_markup(tmp_path):
+    path = transcript(tmp_path / "t.jsonl", [
+        dict(typed_entry("<local-command-caveat>Caveat</local-command-caveat>"
+                         ), isMeta=True),
+        typed_entry(command("/clear", "")), typed_entry(TYPED_1)])
+    said, _ = notice.shown_task({"tool_input": {"flow": "f", "task": "x"},
+                                 "transcript_path": str(path)})
+    assert "command-" not in said and "/clear" not in said
+    assert "the operator's last lines:\n    " + TYPED_1 + "\n" in said
+
+
+@pytest.mark.parametrize("markup, typed", [
+    (command("/agentweft", "fix the empty list", first="message"),
+     "/agentweft fix the empty list"),
+    (command("/agentweft", "fix </command-args>\nin a <b> tag",
+             first="message"), "/agentweft fix </command-args>\nin a <b> tag"),
+    (command("/model", "small"), "/model small"),
+    ("<bash-input>git status</bash-input>", "! git status")])
+def test_what_was_typed_inside_the_client_s_markup_is_kept(
+        tmp_path, markup, typed):
+    path = transcript(tmp_path / "t.jsonl", [typed_entry(markup)])
+    assert notice.last_typed(str(path)) == [typed]
+
+
+@pytest.mark.parametrize("text", [
+    "what is <command-name>/clear</command-name> in my transcript?",
+    command("/clear", "") + "\nwhy do I see this?",
+    "see: " + command("/clear", ""),
+    OUTPUT + " is what it printed",
+    "it printed " + OUTPUT,
+    "strip command-name, command-message and command-args",
+    "<command-name>", "<bash-input>x"])
+def test_text_that_mentions_the_client_s_markup_stays_whole(tmp_path, text):
+    path = transcript(tmp_path / "t.jsonl", [typed_entry(text)])
+    assert notice.last_typed(str(path)) == [text]
+
+
+def test_a_long_typed_line_of_tags_is_read_in_the_time_of_its_length():
+    import time
+
+    began = time.monotonic()
+    for text in (OUTPUT * 20000 + "x", "<command-name>" * 50000,
+                 "<command-name>a</command-name>" + "\n" * 200000 + "x"):
+        assert notice.typed(typed_entry(text)) == text
+    assert time.monotonic() - began < 20
+
+
 def a_parked_run(runs, place, leg="f-1"):
     rec = manifest.Manifest.new(runs / leg, leg, "f", "f", ["a.md"],
                                 ("d", {}), workdir=str(place))

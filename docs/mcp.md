@@ -342,7 +342,10 @@ answers from the transcript (`picked "<answer>" for: <the question's first
 line>`; a picker that resolved itself while the operator was away carries
 no answer of theirs and is left out; a `<task-notification>` Claude Code puts in the operator's turn,
 and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
-are left out; a CRLF is one line break) and the operator's uncommitted
+are left out; so is a line that is only Claude Code's own markup, a typed
+`/clear` or what a command printed, while a command typed with arguments
+reads as it was typed, `/<name> <arguments>` or `! <the shell line>`; a CRLF
+is one line break) and the operator's uncommitted
 changes `git status` lists in the folder, which the run starts on top of
 (the first eight paths, then how many more; python's compiled files,
 `__pycache__/`, and what agentweft keeps there itself, the place's
