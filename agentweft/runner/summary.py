@@ -59,9 +59,7 @@ def _git(place, *args):
     from agentweft.guardrails import owngit
 
     try:
-        # an order file git cannot read ends a status as well as a diff
-        r = subprocess.run(owngit.argv("-C", str(place), "-c",
-                                       "diff.orderFile=/dev/null", *args),
+        r = subprocess.run(owngit.argv("-C", str(place), *args),
                            capture_output=True, encoding="utf-8",
                            errors="replace", env=owngit.env())
     except (FileNotFoundError, OSError):

@@ -350,14 +350,17 @@ that the place's `.env` set (`orchestrate.md`), and only the gates' does.
 every git agentweft runs itself (the snapshot, the fence, the sign-off, the
 commit modes, the replay's worktree, the brief's ignore check, the retro
 hook's ignore check) starts as
-`git -c core.fsmonitor=false -c core.hooksPath=<null device>`: a place's
-`.git/config` is the place's, and git would run its `core.fsmonitor`
-command on a status and its hooks on a commit or a checkout as you, with
-the run's environment. the command line ranks above every config file.
+`git -c core.fsmonitor=false -c core.hooksPath=<null device>
+-c diff.orderFile=/dev/null`: a place's `.git/config` is the place's, and git
+would run its `core.fsmonitor` command on a status and its hooks on a commit
+or a checkout as the operator, with the run's environment. the config's order
+file is left out, since git ends every diff and status on one it cannot read,
+and a changed file would read as not changed. the command line ranks above
+every config file.
 from git 2.54 a config can also declare hooks (`hook.<name>.command` run on
 `hook.<name>.event`), which a hooks path at the null device does not stop,
 so before each command agentweft lists the `hook.*` keys of the config that
-command will read (`git config --includes --get-regexp`, under the same two
+command will read (`git config --includes --get-regexp`, under the same
 switches, includes and `includeIf` followed) and adds
 `-c hook.<name>.enabled=false` for every name. a config git cannot read, a
 name a `-c` cannot spell (a `=` in it, or bytes that are not utf-8 on

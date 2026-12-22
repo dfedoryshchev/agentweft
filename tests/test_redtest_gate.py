@@ -556,6 +556,18 @@ def test_red_false_observes_a_config_above_the_place_that_only_collects(
     assert r.would == ["red-test: " + said]
 
 
+def test_red_false_reads_the_end_of_stdout_past_a_long_stderr(tmp_path):
+    a_test(tmp_path, "def test_it():" + NL + "    assert True")
+    g = gates.build({"gate": "red-test", "red": False, "command": [
+        sys.executable, "-c", "import sys; print('== no tests ran in 0.01s"
+        " =='); sys.stderr.write(('x' * 99 + chr(10)) * 12000)", "-m",
+        "pytest", "{test}"]}, where=tmp_path)
+    r = g.run("patched" + NL + "TEST: test_bug.py::test_it")
+    said = ("exit 0, but no test ran: pytest only collected or planned the"
+            " tests")
+    assert (r.ok, r.skipped, r.detail) == (True, True, OBSERVED + said)
+
+
 def test_red_false_with_a_command_that_only_collects_has_nothing_observed(
         tmp_path):
     g = a_patched_pytest_place(tmp_path)

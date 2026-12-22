@@ -22,7 +22,7 @@ from test_trace import answer
 
 REPO = Path(__file__).resolve().parent.parent
 SAFE = ["git", "-c", "core.fsmonitor=false", "-c",
-        "core.hooksPath=" + os.devnull]
+        "core.hooksPath=" + os.devnull, "-c", "diff.orderFile=/dev/null"]
 
 SITES = {
     "snapshot": lambda p: snapshot._git(p, "status"),
@@ -57,7 +57,37 @@ def test_every_git_agentweft_runs_switches_off_fsmonitor_and_hooks(
     SITES[site](tmp_path)
     assert seen
     for argv in seen:
-        assert argv[:5] == SAFE, argv
+        assert argv[:len(SAFE)] == SAFE, argv
+
+
+READS = {
+    "a tracked file that changed": lambda p: snapshot.fingerprint(p),
+    "what the start held uncommitted": lambda p: sorted(
+        snapshot.take(p).loose),
+    "the files git does not track": lambda p: fence.untracked(p)[1],
+    "the files a commit changed": lambda p: signoff._git(
+        p, "diff", "--name-only", "HEAD~1", "HEAD"),
+}
+
+
+@pytest.mark.parametrize("read", sorted(READS))
+def test_an_order_file_that_is_not_there_hides_no_file(tmp_path, read):
+    def git(*args):
+        subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c",
+                        "user.email=t"] + list(args), check=True,
+                       capture_output=True)
+
+    git("init", "-q")
+    for text in ("x = 1\n", "x = 2\n"):
+        (tmp_path / "calc.py").write_text(text, encoding="utf-8")
+        git("add", ".")
+        git("commit", "-qm", text)
+    (tmp_path / "calc.py").write_text("x = 3\n", encoding="utf-8")
+    (tmp_path / "new.py").write_text("y = 1\n", encoding="utf-8")
+    plain = READS[read](tmp_path)
+    assert plain
+    git("config", "diff.orderFile", "nosuch")
+    assert READS[read](tmp_path) == plain
 
 
 def test_no_git_command_is_started_outside_the_one_start():

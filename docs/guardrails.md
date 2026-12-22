@@ -447,9 +447,9 @@ a green tick you cannot trust is worse than no tick.
 
 a promise the output cannot show can still be one a gate shows: "the new test
 fails on the unpatched code" is the `red-test` and `red-first` gates, "the
-whole suite passes" is a `command` gate. a run that finished passed every gate
-its steps declare, so those are not counted as not checked, and
-`python run.py show <flow>` names the gate beside each one.
+whole suite passes" is a `command` gate. a gate that ran and passed shows its
+promise; one the run skipped does not, and the promise is listed as not
+checked. `python run.py show <flow>` names the gate beside each one.
 
 ## the gates
 

@@ -6,9 +6,9 @@ under `core.hooksPath` on a commit or a checkout, and from git 2.54 every hook
 the config declares (`hook.<name>.command` run on `hook.<name>.event`), on the
 person's side, with the run's whole environment. so agentweft's own git
 switches the first two off on its command line, which ranks above every
-config file, and before each command reads the config git will read (includes
-followed, through the same switches) and adds `hook.<name>.enabled=false` for
-every hook name in it. a config git cannot read, a name a `-c` cannot
+config file, with the config's `diff.orderFile`, and before each command
+reads the config git will read (includes followed, through the same
+switches) and adds `hook.<name>.enabled=false` for every hook name in it. a config git cannot read, a name a `-c` cannot
 spell (a `=`, or bytes that are not utf-8 on windows), switches that bring
 a windows command line, with room for a launcher's full git path, to 32767
 characters or more, or a listing over 30s refuses the command. a `-c` the
@@ -21,7 +21,10 @@ key written between the read and the command it guards is not seen.
 import os
 import subprocess
 
-OFF = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull)
+# an order file git cannot read ends every diff and status, so a file that
+# changed reads as one that did not. git knows /dev/null on windows too
+OFF = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+       "-c", "diff.orderFile=/dev/null")
 
 TAKES_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 
