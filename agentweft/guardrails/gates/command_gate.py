@@ -4,7 +4,8 @@ import tempfile
 from pathlib import Path
 
 from agentweft.guardrails import hostfault
-from agentweft.guardrails.testread import COLOUR, COUNTED, TALLY
+from agentweft.guardrails.testread import (COLOUR, COUNTED, closing,
+                                           closing_tally)
 from agentweft.mcp import preflight
 
 from .base import (RUNS_NOTHING, Gate, captured, fresh_python, not_found,
@@ -145,7 +146,8 @@ class CommandGate(Gate):
                                   + "s")
 
         if r.returncode == want:
-            why = no_test_ran(argv, r.stdout + "\n" + r.stderr) \
+            # the tally is on stdout, and only the end is read for it
+            why = no_test_ran(argv, r.stderr + "\n" + r.stdout) \
                 if want == 0 else ""
             if why:
                 return self.observed("exit 0, but " + why + said)
@@ -175,15 +177,13 @@ def no_test_ran(argv, output, skips=True):
     at = pytest_at(argv)
     if at is None or any(str(a) in RUNS_NOTHING for a in argv[at + 1:]):
         return ""
-    lines = [line.strip()
-             for line in COLOUR.sub("", output or "").splitlines()]
-    tally = next((m for m in map(TALLY.match, reversed(lines)) if m), None)
-    if tally is None:
+    tally = closing_tally(output)
+    if not tally:
         if any(NONE_RAN.match(line) or COLLECTED.match(line)
-               for line in lines):
+               for line in closing(output)):
             return "no test ran: pytest only collected or planned the tests"
         return ""
-    kinds = set(re.findall(r"\d+ (\w+)", tally.group(1)))
+    kinds = set(re.findall(r"\d+ (\w+)", tally))
     if skips and kinds and kinds <= NOT_RUN:
         return "no test ran: pytest skipped every test it ran"
     return ""
@@ -210,9 +210,8 @@ def red_named(output):
             said += 1
             if m.group(2) not in named:
                 named.append(m.group(2))
-    counts = next((TALLY.match(line.strip()) for line in reversed(lines)
-                   if TALLY.match(line.strip())), None)
-    if not named or counts is None:
+    counts = closing_tally(output)
+    if not named or not counts:
         return None
-    reds = sum(int(n) for n, _ in COUNTED.findall(counts.group(1)))
+    reds = sum(int(n) for n, _ in COUNTED.findall(counts))
     return named if reds == said else None

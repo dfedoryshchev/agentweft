@@ -43,9 +43,14 @@ NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
 # pytest's junit writer keeps the colour codes of a traceback it formatted
 # for a terminal, the escape byte written out as the text `#x1B`
 COLOUR = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]")
-TALLY = re.compile(r"^=*\s*((?:\d+ (?:subtests )?\w+(?:, )?)+) in [\d.]+s\b")
+# each is matched against whatever a command printed, so no text may match two
+# ways: a line of forty numbers held a repeat of repeats for hours
+KIND = r"\d{1,9} (?:subtests )?[a-z]+"
+TALLY = re.compile(r"^=*\s*(" + KIND + "(?:, " + KIND + r")*) in [\d.]+s\b")
+TALLY_FROM = 1000000
 COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
-NOT_FOUND = re.compile(r"^E?\s*fixture '([^']+)' not found\s*$", re.M)
+NOT_FOUND = re.compile(r"^E?[^\S\n]*fixture '([^']+)' not found[^\S\n]*$",
+                       re.M)
 # what a gate does with a test that never ran for a fixture pytest could not
 # find: until a run reads its would lines true, the verdict is not changed
 OBSERVE, ENFORCE = "observe", "enforce"
@@ -256,13 +261,11 @@ def read_exit(returncode, console, test, expect=1):
     console = COLOUR.sub("", console or "")
     failed = errored = collected = None
     listed = False
-    tally = {}
+    tally = {kind.rstrip("s"): int(n)
+             for n, kind in COUNTED.findall(closing_tally(console))}
     rel = test.partition("::")[0]
     for line in console.splitlines():
         line = line.strip()
-        if TALLY.match(line):
-            tally = dict((kind.rstrip("s"), int(n))
-                         for n, kind in COUNTED.findall(line))
         if line.startswith("FAILED ") and failed is None:
             listed = True
             failed = named(line[7:], test)
@@ -293,15 +296,28 @@ def read_exit(returncode, console, test, expect=1):
     return None
 
 
+def closing(console):
+    """-> the lines at the end of a console a closing line of pytest's is
+    looked for in, colour codes and outer spaces off: those that start in
+    its last `TALLY_FROM` characters."""
+    text = console or ""
+    if len(text) > TALLY_FROM:
+        text = text[-TALLY_FROM:].partition("\n")[2]
+    return [line.strip() for line in COLOUR.sub("", text).splitlines()]
+
+
+def closing_tally(console):
+    """-> the counts of the last tally line in the end of a console, as
+    pytest wrote them (`1 failed, 2 passed`), "" for none."""
+    return next((m.group(1) for m in map(TALLY.match, reversed(
+        closing(console))) if m), "")
+
+
 def tally_of(console):
     """-> {kind: count} of pytest's closing tally, its warnings and the
     subtests that passed left out, {} for none."""
-    counts = {}
-    for line in console.splitlines():
-        m = TALLY.match(line.strip())
-        if m:
-            counts = dict((kind, int(n)) for n, kind in
-                          re.findall(r"(\d+) (\w+)", m.group(1)))
+    counts = {kind: int(n) for n, kind in
+              re.findall(r"(\d+) (\w+)", closing_tally(console))}
     for kind in ("warning", "warnings", "subtests"):
         counts.pop(kind, None)
     return counts
@@ -323,12 +339,8 @@ def torn_after_failing(console, test):
 def unran_green(console):
     """-> the state an exit 0 reads as: SKIPPED or XFAIL when the closing
     tally counts that and no pass, else PASSED."""
-    tally = {}
-    for line in COLOUR.sub("", console or "").splitlines():
-        m = TALLY.match(line.strip())
-        if m:
-            tally = dict((kind, int(n)) for n, kind in
-                         re.findall(r"(\d+) (\w+)", m.group(1)))
+    tally = {kind: int(n) for n, kind in
+             re.findall(r"(\d+) (\w+)", closing_tally(console))}
     if tally.get("passed") or tally.get("xpassed"):
         return PASSED
     if tally.get("xfailed"):

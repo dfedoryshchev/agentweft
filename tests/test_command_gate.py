@@ -1,7 +1,9 @@
 import json
 import os
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +11,8 @@ sys.path.insert(0, ".")
 from agentweft.guardrails import gates
 from agentweft.guardrails.gates import base
 from agentweft.runner import engine, prompts, resume, state, summary, trace
+
+REPO = Path(__file__).resolve().parent.parent
 
 
 def test_a_zero_exit_passes():
@@ -219,6 +223,42 @@ def test_a_pytest_run_that_skipped_some_tests_passes(tmp_path):
         "import pytest\n\n\ndef test_a():\n    assert True\n\n\n"
         "@pytest.mark.skip(reason='later')\ndef test_b():\n    pass\n"))
     assert g.run("anything")
+
+
+NUMBERS = ("import sys\n\n\ndef test_a():\n"
+           "    print(*range(1000, 1040), file=sys.stderr)\n    assert ")
+GATED = ("import sys\nfrom agentweft.guardrails import gates\n"
+         "r = gates.build({'gate': 'command', 'command': [sys.executable,"
+         " '-m', 'pytest', '-p', 'no:cacheprovider', '-q', '-s', 'tests']},"
+         " where=sys.argv[1]).run('anything')\n"
+         "print(r.ok, r.detail[:7], r.failing)\n")
+
+
+@pytest.mark.parametrize("shown, said", [
+    ("True", "True exit 0 None"),
+    ("False", "False exit 1: ['tests/test_a.py::test_a']")],
+    ids=["a pass", "a fail"])
+def test_numbers_on_stderr_do_not_hold_the_gate(tmp_path, shown, said):
+    a_pytest_place(tmp_path, tests=NUMBERS + shown + "\n")
+    # in a process of its own: a pattern that hangs cannot be stopped here
+    done = subprocess.Popen([sys.executable, "-c", GATED,
+                             str(tmp_path / "project")], cwd=str(REPO),
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        out = done.communicate(timeout=120)[0]
+    except subprocess.TimeoutExpired:
+        done.kill()
+        out = done.communicate()[0] + "still reading after 120s"
+    assert " ".join(out.split()) == said
+
+
+def test_a_long_stderr_does_not_hide_the_tally(tmp_path):
+    g = gates.build({"gate": "command", "command": [
+        sys.executable, "-c", "import sys; print('== no tests ran in 0.01s"
+        " =='); sys.stderr.write(('x' * 99 + chr(10)) * 12000)", "-m",
+        "pytest"]})
+    r = g.run("anything")
+    assert observed(r, COLLECTED), (r, r.would)
 
 
 @pytest.mark.parametrize("code", [0, 3])

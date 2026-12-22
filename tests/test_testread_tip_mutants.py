@@ -1,11 +1,16 @@
 """what the result reader makes of the tally, a torn teardown, an exit 0, a
 collection error and a junit file that lists more than it counts, held
 exactly: each case here kills a mutant the reader's own tests let through."""
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 
 from agentweft.guardrails import testread
 from agentweft.guardrails.testread import Case
 
+REPO = Path(__file__).resolve().parent.parent
 NL = "\n"
 F = "tests/test_a.py"
 T = F + "::test_one"
@@ -62,6 +67,53 @@ def test_a_pass_with_nothing_printed_keeps_no_text():
          "a skip after its subtests passed"])
 def test_an_exit_0_is_read_by_its_tally(console, state):
     assert testread.unran_green(console) == state
+
+
+LONG = 200000
+READERS = {
+    "tally_of": "testread.tally_of(text)",
+    "unran_green": "testread.unran_green(text)",
+    "read_exit": "testread.read_exit(1, text, 'tests/test_a.py::test_a')",
+    "fixture_missing": "testread.fixture_missing(testread.Case("
+                       "'ERROR', 'setup', '', text))",
+    "no_test_ran": "command_gate.no_test_ran(['pytest'], text)",
+    "red_named": "command_gate.red_named(text)"}
+SHAPES = {
+    "numbers": "' '.join(map(str, range(1000, 1000 + n // 5)))",
+    "one long number": "'1' * n",
+    "counts that never end": "'1 a, ' * (n // 5)",
+    "a tally, then a long number": "'== 1 failed in 0.10s == ' + '1' * n",
+    "a tally of words, then a long number": "'1 ' + 'a' * n + ' in ' + '1' * n",
+    "blank lines": "chr(10) * n",
+    "spaces": "' ' * n + '!'",
+    "rules": "'=' * n + '!'"}
+
+
+@pytest.mark.parametrize("reader", sorted(READERS))
+def test_a_reading_of_a_console_takes_no_longer_than_its_length(reader):
+    # in a process of its own: a pattern that hangs cannot be stopped here
+    said = NL.join(["from agentweft.guardrails import testread",
+                    "from agentweft.guardrails.gates import command_gate",
+                    "n = " + str(LONG)] + [
+        "text = " + text + NL + READERS[reader] + NL + "print("
+        + repr(shape) + ", flush=True)" for shape, text in SHAPES.items()])
+    done = subprocess.Popen([sys.executable, "-c", said], cwd=str(REPO),
+                            stdout=subprocess.PIPE, text=True)
+    try:
+        out = done.communicate(timeout=60)[0]
+    except subprocess.TimeoutExpired:
+        done.kill()
+        out = done.communicate()[0]
+    assert out.splitlines() == list(SHAPES)
+
+
+def test_the_tally_is_looked_for_at_the_end_of_a_long_console():
+    filler = ("x" * 99 + NL) * (testread.TALLY_FROM // 100 + 1)
+    assert testread.tally_of("1 failed in 1s" + NL + filler) == {}
+    assert testread.tally_of(filler + "1 failed in 1s") == {"failed": 1}
+    cut = "x" * 9 + "1 failed in 1s"
+    end = NL + "x" * (testread.TALLY_FROM - len(cut) + 8)
+    assert testread.tally_of(cut + end) == {}
 
 
 def test_a_tally_alone_with_one_failed_is_a_failed_call():
