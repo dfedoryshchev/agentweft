@@ -90,7 +90,9 @@ process, and it does it in both directions over the same `transport.py`.
 
 `server.py` publishes what the flows did: the journal, the weekly rollup, gate
 results, and every recent run, plus four tools that start, wait on, answer and
-cancel a run through `runner/door.py`, behind the operator's allowlists.
+cancel a run through `runner/door.py`, behind the operator's allowlists, and a
+fifth, `run_offer`, which starts nothing and says how big the change is and
+which flow would take it.
 `client.py` is the other direction - a flow asking something else what it
 knows. `context.py` turns that into planner prompt text; `preflight.py` turns
 it into a check with a threshold, which is the part that can stop a run.
@@ -101,8 +103,9 @@ kind.
 
 ## state and journal
 
-`runner/state.py` is one small json file per flow: what it last processed.
-one file per flow, not one file with a key per flow - two runs at once used to
+`runner/state.py` is one small json file per flow, place and task
+(`runs/last-run-<flow>-<key>.json`): what it last processed. one file each,
+not one file with a key per flow - two runs at once used to
 read the whole thing, edit their own key and write it all back, and whichever
 finished last wiped the other one out.
 
