@@ -370,10 +370,13 @@ def recommended_in(items, recommend):
 
 
 # a phrase that opens a list of answers inside a question's text
+# "one of many flakes", "either side": a noun phrase, never a list's start
 LISTS = re.compile(r"\b(?:the\s+)?(?:options|choices)\s*(?:are\b\s*:?|:)\s*"
                    r"|\bone of\b(?:\s*:\s*|\s+(?!(?:the|these|those|this"
-                   r"|that|its|their|our|his|her|my|your)\b))"
-                   r"|\beither\s+(?!way\b)", re.I)
+                   r"|that|its|their|our|his|her|them|us|you|many|several"
+                   r"|few|some|both|all|two|three|four|five|my|your)\b))"
+                   r"|\beither\s+(?!(?:way|side|one|case|end|half|of)\b)",
+                   re.I)
 # an item a clause runs on into, not an answer
 PROSE = re.compile(r"^(?:which|that|but|because|so|although|though|unless)\b"
                    r"|\b(?:must|should|would|could|will|can|may|might|shall)"
