@@ -164,20 +164,101 @@ def test_a_run_id_given_that_holds_a_line_break_is_refused(
         p for p in (tmp_path / "runs").iterdir() if p.name.startswith("ok-")]
 
 
-def test_a_place_with_the_separator_in_its_path_is_refused_before_the_first_call(
-        tmp_path, monkeypatch, capsys):
-    a_flow(tmp_path, monkeypatch)
+RUNS_ONE = "    command: [python, -m, pytest, -q, \"{test}\"]"
+RED_TEST = ["gates:", "  - gate: red-test", RUNS_ONE]
+# what the second step says, and the first where one that says what it writes
+# has every other say it too
+NONE = ["writes: none"]
+ON_THE_PATH = {
+    "a red-test gate": (RED_TEST, []),
+    "a red-test gate on one file": ([
+        "gates:", "  - gate: red-test", "    command: [python, t.py]"], []),
+    "a red-first gate": (["gates:", "  - gate: red-first", RUNS_ONE], []),
+    "a step that writes product code": (["writes: product"], NONE),
+    "a step that writes tests": (["writes: tests"] + RED_TEST, NONE),
+}
+OFF_THE_PATH = {
+    "no gate": ([], []),
+    "steps that write nothing": (NONE, NONE),
+    "a step that writes the spec": (["writes: spec"], NONE),
+    "a length gate": (["gates:", "  - gate: length", "    max_lines: 9"], []),
+    "a command gate": (["gates:", "  - gate: command",
+                        "    command: [python, -c, pass]"], []),
+    "a red-test gate on the claim alone": (
+        ["gates:", "  - gate: red-test", "    marker: done"], []),
+}
+
+
+def two_steps(second, first, paused=()):
+    return ("a", list(paused) + first), ("b", second)
+
+
+def split_place(tmp_path, monkeypatch):
+    """-> (a place whose path holds the path separator, the calls made from
+    now on)."""
     calls = []
     monkeypatch.setattr(engine, "call", lambda *a, **kw: calls.append(a) or (
         "done" + NL, False))
     place = tmp_path / ("a" + os.pathsep + "b") / "repo"
     place.mkdir(parents=True)
+    return place, calls
+
+
+def refused(capsys, place):
+    said = [l for l in capsys.readouterr().out.split(NL) if "PYTHONPATH" in l]
+    return len(said) == 1 and repr(os.pathsep) in said[0] and \
+        str(place) in said[0]
+
+
+@pytest.mark.parametrize("runs", sorted(ON_THE_PATH) + ["baseline: on"])
+def test_a_flow_that_runs_tests_is_refused_where_the_separator_splits_its_path(
+        tmp_path, monkeypatch, capsys, runs):
+    d = a_flow(tmp_path, monkeypatch,
+               steps=two_steps(*ON_THE_PATH.get(runs, ([], []))))
+    if runs not in ON_THE_PATH:
+        flow = d / "flow.yaml"
+        flow.write_text(runs + NL + flow.read_text(encoding="utf-8"),
+                        encoding="utf-8")
+    place, calls = split_place(tmp_path, monkeypatch)
     assert ran(monkeypatch, "ok", "--force", "--workdir", str(place)) == 1
     assert calls == []
-    [said] = [l for l in capsys.readouterr().out.split(NL)
-              if "PYTHONPATH" in l]
-    assert repr(os.pathsep) in said and str(place) in said
+    assert refused(capsys, place)
     assert everything(place) == []
+
+
+@pytest.mark.parametrize("steps", sorted(OFF_THE_PATH))
+def test_a_flow_that_runs_no_tests_runs_where_the_separator_is_in_its_path(
+        tmp_path, monkeypatch, capsys, steps):
+    a_flow(tmp_path, monkeypatch, steps=two_steps(*OFF_THE_PATH[steps]))
+    place, calls = split_place(tmp_path, monkeypatch)
+    assert ran(monkeypatch, "ok", "--force", "--workdir", str(place)) == 0
+    assert len(calls) == 2
+    assert "PYTHONPATH" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("runs", sorted(ON_THE_PATH) + ["nothing more"])
+def test_a_resume_is_judged_by_what_its_flow_runs_as_a_start_is(
+        tmp_path, monkeypatch, capsys, runs):
+    paused = ["pause: user"]
+    d = a_flow(tmp_path, monkeypatch, steps=two_steps([], [], paused))
+    place, calls = split_place(tmp_path, monkeypatch)
+    assert ran(monkeypatch, "ok", "--force", "--workdir", str(place)) != 0
+    assert len(calls) == 1
+    [run] = [p.name for p in (tmp_path / "runs").iterdir()
+             if (p / manifest.FILE).is_file()]
+    if runs in ON_THE_PATH:
+        shutil.rmtree(str(d))
+        a_flow(tmp_path, monkeypatch,
+               steps=two_steps(*ON_THE_PATH[runs], paused))
+        monkeypatch.setattr(engine, "call", lambda *a, **kw: calls.append(
+            a) or ("done" + NL, False))
+    capsys.readouterr()
+    code = ran(monkeypatch, "ok", "--resume", run, "--force")
+    if runs in ON_THE_PATH:
+        assert code == 1 and len(calls) == 1
+        assert refused(capsys, place)
+    else:
+        assert code == 0 and len(calls) == 2
 
 
 def test_a_run_id_given_that_names_a_link_is_not_written_through(

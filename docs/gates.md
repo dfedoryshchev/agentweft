@@ -615,9 +615,12 @@ each gate keeps its own demand over the one reading:
   the output. passes when the exit code matches `expect` (default 0). it runs
   in the run's `workdir` (see `docs/flows.md`), so it can check the work
   itself and not only what the step said about it. a place whose path holds
-  the path separator (`:`, on Windows `;`) is refused before the first step,
-  whatever its gates: the test gates put the place on PYTHONPATH, which the
-  separator would split. a `cold:` block gives it
+  the path separator (`:`, on Windows `;`) is refused before the first step
+  of a flow that puts it on a test run's PYTHONPATH, which the separator
+  would split: one with a `red-test` or `red-first` gate that has a command,
+  a `writes: product` step (the start tests run after it) or `baseline: on`.
+  a start and a resume are judged alike, and any other flow runs there, this
+  gate too. a `cold:` block gives it
   a shorter command for a change the risk map says is small (below). a
   bare `python` first word starts the operator's interpreter by its full
   path (`docs/quickstart.md`), and when none is named the gate reads

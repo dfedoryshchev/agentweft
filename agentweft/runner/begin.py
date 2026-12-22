@@ -183,6 +183,17 @@ def carried(name, run, fm):
     return redorder.carry_commit(run.start, name, redorder.test_command(fm))
 
 
+def on_test_path(fm):
+    """-> whether a run of the flow puts its place on a test run's
+    PYTHONPATH: for a red-test or red-first gate with a command (the gate,
+    and each check that runs its tests again), for a step that writes product
+    code (the start tests run against it after) and for `baseline: on`."""
+    return baseline.mode(fm) == baseline.ON or any(
+        s.get("writes") == "product" or any(
+            g.get("gate") in redorder.TEST_GATES and g.get("command")
+            for g in s.get("gates") or []) for s in fm.steps)
+
+
 def answers_to(ended, again, leads):
     """-> the lines naming each answer that decides the park `ended` (a
     leg's record of its stop), `again` the command that carries it on: a
@@ -718,7 +729,8 @@ def set_up(unrecorded):
         from agentweft.guardrails import owngit, starttests
 
         owngit.check(where(fm, started_in or named))
-        split = starttests.split_path(where(fm, started_in or named))
+        split = starttests.split_path(where(fm, started_in or named)) \
+            if on_test_path(fm) else ""
         if split:
             raise ValueError("refused before any step: " + split)
         if pick_up:
