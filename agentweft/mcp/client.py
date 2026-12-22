@@ -55,7 +55,7 @@ class Client(object):
     def _session(self, messages):
         """one process, several messages, replies in order. servers are cheap
         to start and holding one open across a whole run is a thing to get
-        wrong later, not now."""
+        wrong later, not now. -> (replies, err)."""
         from agentweft.guardrails.gates.base import stripped
         from agentweft.providers.launcher import Unlaunchable
 
@@ -66,12 +66,12 @@ class Client(object):
                                encoding="utf-8", timeout=self.timeout,
                                cwd=self.cwd, env=stripped())
         except FileNotFoundError:
-            return [{"error": {"message": self.command[0] + " is not on PATH"}}]
+            return [], self.command[0] + " is not on PATH"
         except Unlaunchable as e:
-            return [{"error": {"message": str(e)}}]
+            return [], str(e)
         except subprocess.TimeoutExpired:
-            return [{"error": {"message": "timed out"}}]
-        return transport.parse_lines(r.stdout or "")
+            return [], "timed out"
+        return transport.parse_lines(r.stdout or ""), ""
 
     def handshake(self):
         return [{"jsonrpc": "2.0", "id": self._next_id(), "method": "initialize",
@@ -79,22 +79,29 @@ class Client(object):
                             "clientInfo": {"name": "agentweft", "version": "0.1"}}},
                 {"jsonrpc": "2.0", "method": "notifications/initialized"}]
 
-    def _last(self, replies):
-        if not replies:
-            return None, "no reply"
-        last = replies[-1]
-        if "error" in last:
-            return None, str(last["error"].get("message", last["error"]))
-        return last, ""
-
-    def call_tool(self, name, arguments=None):
-        msgs = self.handshake() + [
-            {"jsonrpc": "2.0", "id": self._next_id(), "method": "tools/call",
-             "params": {"name": name, "arguments": arguments or {}}}]
-        last, err = self._last(self._session(msgs))
+    def _ask(self, method, params):
+        """-> (the result the server sent back for `method`, err). the answer
+        is the reply whose id is the request's own: a server may notify or log
+        after it, and a line it never finished, or one with another id or with
+        none, answers nothing."""
+        msgs = self.handshake()
+        asked = {"jsonrpc": "2.0", "id": self._next_id(), "method": method,
+                 "params": params}
+        replies, err = self._session(msgs + [asked])
         if err:
             return None, err
-        result = last.get("result", {})
+        for r in replies:
+            if type(r.get("id")) is int and r["id"] == asked["id"]:
+                if "error" in r:
+                    return None, str(r["error"].get("message", r["error"]))
+                return r.get("result", {}), ""
+        return None, "no reply to " + method
+
+    def call_tool(self, name, arguments=None):
+        result, err = self._ask("tools/call",
+                                {"name": name, "arguments": arguments or {}})
+        if err:
+            return None, err
         text = "".join(c.get("text", "") for c in result.get("content") or [])
         # a tool that failed answers with a result, not a protocol error, and
         # its text is the reason. read as an answer it becomes the ranking.
@@ -104,21 +111,15 @@ class Client(object):
 
     def list_tools(self):
         """-> ({name: inputSchema}, err)."""
-        msgs = self.handshake() + [
-            {"jsonrpc": "2.0", "id": self._next_id(), "method": "tools/list",
-             "params": {}}]
-        last, err = self._last(self._session(msgs))
+        result, err = self._ask("tools/list", {})
         if err:
             return None, err
-        tools = last.get("result", {}).get("tools") or []
+        tools = result.get("tools") or []
         return dict((t.get("name"), t.get("inputSchema") or {}) for t in tools), ""
 
     def read_resource(self, uri):
-        msgs = self.handshake() + [
-            {"jsonrpc": "2.0", "id": self._next_id(), "method": "resources/read",
-             "params": {"uri": uri}}]
-        last, err = self._last(self._session(msgs))
+        result, err = self._ask("resources/read", {"uri": uri})
         if err:
             return None, err
-        contents = last.get("result", {}).get("contents") or []
+        contents = result.get("contents") or []
         return "".join(c.get("text", "") for c in contents), ""
