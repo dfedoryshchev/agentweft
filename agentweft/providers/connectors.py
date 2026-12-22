@@ -266,14 +266,17 @@ def operator():
     is none. raises ValueError naming the file and every complaint."""
     import yaml
 
+    from agentweft.flow import reader
+
     path = operator_path()
     if path is None:
         return {}
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = reader.read(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
         raise ValueError(str(path) + ": could not be read: "
-                         + type(e).__name__)
+                         + (str(e) if isinstance(e, reader.Refused)
+                            else type(e).__name__))
     if data is None:
         raise ValueError(str(path) + ": is empty; it needs at least"
                          " `version: 1`")

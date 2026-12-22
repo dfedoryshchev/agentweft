@@ -19,3 +19,25 @@ def test_a_file_nested_too_deep_is_refused_as_yaml_not_a_recursion_error(
     with pytest.raises(yaml.YAMLError) as e:
         reader.read(text)
     assert str(e.value) == "nested too deep to read"
+
+
+CONNECTOR = ("version: 1\nconnectors:\n  mine:\n    adapter: claude-cli\n"
+             "    endpoint: {kind: anthropic}\n    auth: {kind: login}\n")
+
+
+@pytest.mark.parametrize("text, said", [
+    (CONNECTOR + "    models: {strong: {model: m-one}}\n"
+     "    models: {strong: {model: m-two}}\n", "duplicate key: models"),
+    (CONNECTOR + "connectors: {}\n", "duplicate key: connectors"),
+    ("version: 1\nselect: " + "[" * 5000, "nested too deep to read"),
+], ids=["models-twice", "connectors-twice", "nested-too-deep"])
+def test_a_connectors_file_that_says_one_key_twice_is_refused_naming_it(
+        tmp_path, monkeypatch, text, said):
+    from agentweft.providers import connectors
+
+    path = tmp_path / "connectors.yml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setenv(connectors.ENV, str(path))
+    with pytest.raises(ValueError) as e:
+        connectors.operator()
+    assert str(e.value) == str(path) + ": could not be read: " + said
