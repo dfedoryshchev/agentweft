@@ -29,6 +29,7 @@ refused its start.
 import json
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -441,6 +442,26 @@ def reaper(leg):
 def owned():
     """-> the id of the leg this process owns the tree of, None for none."""
     return OWNED.get("leg")
+
+
+def scratch_path(leg):
+    return folder() / (str(leg) + ".tmp")
+
+
+def scratch():
+    """-> the folder the leg this process owns makes its gates' temporary
+    files in, made on first ask: `close` takes it away at the leg's end and
+    the reaper once a killed leg is gone. None when this process owns no
+    leg, for the system's own."""
+    leg = OWNED.get("leg")
+    if leg is None:
+        return None
+    path = scratch_path(leg)
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    return str(path)
 
 
 def noted(pgid):
@@ -1129,5 +1150,6 @@ def close(leg=None):
                 groups_path(leg).unlink()
             except OSError:
                 pass
+    shutil.rmtree(str(scratch_path(leg)), ignore_errors=True)
     OWNED.clear()
     return proof

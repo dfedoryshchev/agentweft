@@ -94,9 +94,12 @@ class CommandGate(Gate):
             return self.broke(why)
         want = int(self.opts.get("expect", 0))
 
+        from agentweft.runner import tree
+
         # a child still holding the file on windows must not turn the
         # verdict into an error
-        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as at:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True,
+                                         dir=tree.scratch()) as at:
             tmp = Path(at) / "output.md"
             tmp.write_text(text, encoding="utf-8")
             argv = [str(tmp) if a == "{file}" else a for a in cmd]

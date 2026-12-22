@@ -13,6 +13,7 @@ and it lives exactly as long as its leg.
 """
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -38,11 +39,13 @@ def main(argv):
     if not isinstance(said, dict) or not isinstance(said.get("pid"), int) \
             or said.get("kind") not in (tree.SESSION, tree.LEDGER):
         return 0
-    if tree.kill(leg, said=said) is True and said["kind"] == tree.LEDGER:
-        try:
-            tree.groups_path(leg, said).unlink()
-        except OSError:
-            pass
+    if tree.kill(leg, said=said) is True:
+        if said["kind"] == tree.LEDGER:
+            try:
+                tree.groups_path(leg, said).unlink()
+            except OSError:
+                pass
+        shutil.rmtree(str(tree.scratch_path(leg)), ignore_errors=True)
     return 0
 
 

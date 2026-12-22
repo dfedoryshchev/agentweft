@@ -125,9 +125,10 @@ def fresh_python(env=None, where=None):
     runs no test (`runs_something`). with `where`, the folder the tests run
     in, a pytest config there whose addopts hold such an option has them
     overridden by the rest of its addopts (`place_addopts`)."""
-    from agentweft.runner import settings
+    from agentweft.runner import settings, tree
 
-    with tempfile.TemporaryDirectory(prefix="agentweft-pyc-") as empty:
+    with tempfile.TemporaryDirectory(prefix="agentweft-pyc-",
+                                     dir=tree.scratch()) as empty:
         out = stripped(env)
         out.update(settings.PLACE_ENV)
         # a .pyc is trusted on source mtime in whole seconds plus size, so a
