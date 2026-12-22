@@ -95,7 +95,8 @@ def spelt_out(data):
 def read(text):
     """-> whatever the file says. two of one key are refused, and so are
     aliases that add more than MOST values. a key a mapping says itself wins
-    over the one a merge (`<<`) brings."""
+    over the one a merge (`<<`) brings. a date that is no day, or a number
+    past the digits python reads, leaves here as python's own ValueError."""
     try:
         data = yaml.load(text, OrderedLoader)
     except RecursionError:

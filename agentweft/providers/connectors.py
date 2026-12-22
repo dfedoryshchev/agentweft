@@ -278,7 +278,6 @@ def operator():
                          + (str(e) if isinstance(e, reader.Refused)
                             else type(e).__name__))
     except ValueError as e:
-        # a date that is no day, a number past the digits python reads
         raise ValueError(str(path) + ": could not be read: " + str(e))
     if data is None:
         raise ValueError(str(path) + ": is empty; it needs at least"
@@ -320,7 +319,6 @@ def check_file(data):
     return bad
 
 
-# what yaml reads a bare key as when it is not text, for the line that says so
 READ_AS = ((bool, "true or false"), (int, "a number"), (float, "a number"),
            (type(None), "null"))
 

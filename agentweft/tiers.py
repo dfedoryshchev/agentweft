@@ -102,7 +102,6 @@ def load(path=None):
     except yaml.YAMLError:
         raise ValueError(str(path) + " is not yaml")
     except ValueError as e:
-        # a date that is no day, a number past the digits python reads
         raise ValueError(str(path) + " is not yaml as written: " + str(e))
     if not isinstance(data, dict):
         raise ValueError(str(path) + " should be a mapping")

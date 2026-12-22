@@ -338,7 +338,6 @@ def read(path):
     except yaml.YAMLError as e:
         raise ValueError(str(path) + ": " + reader.said(e))
     except ValueError as e:
-        # a date that is no day, a number past the digits python reads
         raise ValueError(str(path) + ": not yaml as written: " + str(e))
 
 

@@ -76,8 +76,8 @@ def env(base=None):
         return {k: v for k, v in base.items()
                 if k.upper() not in CREDENTIALS + (KEY_FILE,)
                 and not k.upper().startswith(CREDENTIAL_PREFIXES)
-                # a config key name, not a secret: without it the COUNT left
-                # behind makes every git refuse to start
+                # without it the COUNT left behind makes every git refuse to
+                # start
                 and (git_config_key(k) or not secret_shaped(k))}
     from agentweft.guardrails.gates.base import stripped
 

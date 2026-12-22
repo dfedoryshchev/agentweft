@@ -69,7 +69,6 @@ class CoverageGate(Gate):
                                   " coverage report: there is none at "
                                   + str(where / name))
         except OSError as e:
-            # a folder at the path, or a file this user may not read
             why = e.strerror or str(e)
             return self.could_not(False, "cannot read " + name + ": " + why,
                                   "could not read the coverage report "
