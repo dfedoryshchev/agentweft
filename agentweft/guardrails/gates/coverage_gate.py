@@ -1,4 +1,6 @@
 import fnmatch
+import os
+import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -9,6 +11,9 @@ from agentweft.orchestrate import project
 from .base import Gate, register
 
 KNOWN = ("report", "floor", "paths")
+# a file system that keeps whole seconds, or two, rounds a report written
+# just after the gate was made to before it
+SLACK = 2
 
 
 @register
@@ -26,6 +31,12 @@ class CoverageGate(Gate):
 
     name = "coverage"
     options = KNOWN
+
+    def __init__(self, **opts):
+        super().__init__(**opts)
+        # a step's gates are all made before the first runs, so the command
+        # gate that writes the report runs after this
+        self.made = time.time()
 
     def run(self, text):
         odd = [k for k in self.opts if k not in KNOWN]
@@ -74,6 +85,16 @@ class CoverageGate(Gate):
             return self.could_not(False, "cannot read " + name + ": " + str(e),
                                   "could not read the coverage report "
                                   + name + ": " + str(e))
+
+        try:
+            written = os.stat(str(where / name)).st_mtime
+        except OSError:
+            written = None
+        if written is not None and written < self.made - SLACK:
+            return self.could_not(False, name + " is older than this gate",
+                                  "could not trust the coverage report "
+                                  + name + ": it is older than this gate,"
+                                  " so this run did not write it")
 
         # one file can be written once per class in it, so a line is keyed on
         # the file and covered if any of its copies was hit.

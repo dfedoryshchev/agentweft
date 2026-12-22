@@ -1,5 +1,7 @@
 import json
+import os
 import sys
+import time
 
 import pytest
 
@@ -127,6 +129,16 @@ def test_a_report_path_that_is_a_folder_fails_the_gate_by_name(tmp_path,
     (work / "coverage.xml").mkdir()
     r = gate(work).run("anything")
     assert not r and "coverage.xml" in r.detail, r.detail
+
+
+def test_a_report_left_by_an_earlier_run_fails_the_gate(tmp_path,
+                                                       monkeypatch):
+    work = place(tmp_path, monkeypatch, {"overall": 80})
+    write(work, report({"a.py": [1, 1, 1, 1, 1]}))
+    old = time.time() - 3600
+    os.utime(work / "coverage.xml", (old, old))
+    r = gate(work).run("anything")
+    assert not r and "older" in r.detail, r.detail
 
 
 def test_critical_counts_only_the_files_it_is_pointed_at(tmp_path, monkeypatch):
