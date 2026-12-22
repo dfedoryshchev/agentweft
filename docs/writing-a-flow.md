@@ -5,8 +5,8 @@ copy `flows/_template` and rename it. that is most of it.
     cp -r flows/_template flows/my-flow
 
 it is three files, not six. `planner`, `reviewer` and `verify` come from
-`roles/library/`, so a flow only writes a role file when it has something to
-say that the role does not already say everywhere else.
+`agentweft/roles/library/`, so a flow only writes a role file when it has
+something to say that the role does not already say everywhere else.
 
 ## 1. say what it is for, in one line
 
@@ -23,9 +23,10 @@ the middle of the input and never recovers.
 ## 3. keep the shared rules out
 
 do not put "markdown only" in your role prompts. it is already in
-`fragments/`. do not write the verdict block into your reviewer either; that
-is in `roles/library/reviewer.md` and it gets appended for you. only put rules
-in `instructions.md` that are true for this flow and not for the others.
+`agentweft/skills/output-rules/SKILL.md`, which every role is sent. do not
+write the verdict block into your reviewer either; that is in
+`agentweft/roles/library/reviewer.md` and it gets appended for you. only put
+rules in `instructions.md` that are true for this flow and not for the others.
 
 a test fails if a flow prompt repeats a line the library already says, which
 is there because i pasted that block into five files before writing this
@@ -60,7 +61,7 @@ prompt. `fix-with-test` fixes a bug. `build-feature` builds one from a spec:
   or a file pytest cannot even import (exit 2), stops the run before any code
   is written
 - the worker writes the code, and once the given tests are green it adds the
-  cases around the change (`fragments/tests.md`). a `command` gate runs the
+  cases around the change (`agentweft/fragments/tests.md`). a `command` gate runs the
   whole suite and wants exit 0. a `red-first` gate then runs each new test
   without the code
   (a temporary checkout of the start commit plus the test files) and with it:
@@ -744,7 +745,7 @@ two keys on a step trim what its model spends:
 `claude` cannot act on it: its line says `"applies": false`.
 
 `verbosity` is how much the step says back: `normal`, which is the same as
-leaving it out, or `terse`. a terse step gets `fragments/terse.md` after its
+leaving it out, or `terse`. a terse step gets `agentweft/fragments/terse.md` after its
 rules and a token cap: 8000, or 16000 at `high` and above, where thinking
 needs the room. that is a quarter of the api provider's own default cap, not
 of whatever cap the step would have had. a lower cap already set stays: a
@@ -828,8 +829,8 @@ file, had no failed attempt, no gate issue and no question` and spends
 nothing on it.
 
 once the handoff is written, every run that ends hands the retro role
-(`roles/library/retro.md`) its record, with the retro skill
-(`skills/retro/SKILL.md`) as the procedure: the why line of each failed
+(`agentweft/roles/library/retro.md`) its record, with the retro skill
+(`agentweft/skills/retro/SKILL.md`) as the procedure: the why line of each failed
 attempt (a gate that failed, a send-back, a stop), each gate that could not
 do its job (an `issue`, `docs/gates.md`) and each shell write a step went on
 past after the hook refused it, by seq and step; each step's DID, ASSUMED,
@@ -857,7 +858,7 @@ one line of at most 300 characters, the ones past it counted; the test
 coverage a step named as missing (`docs/flows.md`, "the brief the run
 keeps"), each to keep as a nice-to-do when the run's tests left it
 uncovered; the new python tests of the run that look alike, a lead the
-runner reads at no model cost (`runner/duplicates.py`: in one file, so one
+runner reads at no model cost (`agentweft/runner/duplicates.py`: in one file, so one
 tier, their bodies share at least 80% of their tokens, every string and
 number counted as one), one line per group, and the nice-to-do that names
 two or more tests of a group is kept once a run, a second one refused,
@@ -883,7 +884,7 @@ to change for the file the fix touched, the one change to make first, a `## docs
 one FACTS block. it is granted `read` and nothing else, whatever the flow's
 steps are granted, but on a run it may edit (below).
 
-the FACTS block is the one part the runner acts on (`runner/upkeep.py`):
+the FACTS block is the one part the runner acts on (`agentweft/runner/upkeep.py`):
 a `fact`, a `supersede`, a `re-anchor` and a `retire` are done once each
 holds against the record (`docs/guardrails.md`, "the facts only the runner
 writes"), a new fact written as `by runner from retro`. the runner changes
