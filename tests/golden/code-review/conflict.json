@@ -4,9 +4,7 @@
   "path": [
     "1 worker.md conflict"
   ],
-  "journal": [
-    "<time>  code-review  stopped at worker.md  <secs>s  code-review-<run>  conflict  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  spec conflict: the request contradicts RULES.md:3. which one holds?  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "CONFLICT  code-review  at worker.md"
   ],
@@ -111,7 +109,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

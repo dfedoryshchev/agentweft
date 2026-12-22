@@ -13,8 +13,8 @@ from agentweft.guardrails import signoff
 from agentweft.guardrails.gates import redtest_gate
 from agentweft.mcp import server
 from agentweft.providers import cli_provider
-from agentweft.runner import (cli, engine, errors, prompts, resume, ruling,
-                              state, stops)
+from agentweft.runner import (cli, engine, errors, manifest, prompts, resume,
+                              ruling, state, stops)
 
 REPO = Path(__file__).resolve().parent.parent
 CLAUDE = "provider:\n  provider: cli\n  command: claude\n  model: m-small\n"
@@ -653,6 +653,17 @@ def test_a_flow_kept_out_of_the_journal_writes_no_running_line(
     a_flow(tmp_path, monkeypatch, "f", ["worker"],
            tail=FAKE + "journal: false\n")
     assert engine.main() == 0
+    assert journal() == []
+
+
+def test_a_stop_of_a_flow_kept_out_of_the_journal_is_in_its_folder_only(
+        tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch, "f",
+           ["worker\ngates:\n  - gate: regex\n    pattern: NEVER SAID"],
+           tail=FAKE + "journal: false\n")
+    assert engine.main() == stops.EXIT_STOP
+    assert manifest.load(the_folder()).data["stopped"]["cause"] == stops.GATE
+    assert (the_folder() / "handoff.md").is_file()
     assert journal() == []
 
 

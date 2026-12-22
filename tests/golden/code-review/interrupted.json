@@ -4,9 +4,7 @@
   "path": [
     "1 worker.md crashed"
   ],
-  "journal": [
-    "<time>  code-review  failed at worker.md  <secs>s  code-review-<run>  interrupt  0 calls, 0 tokens  interrupted while worker.md was running  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "INTERRUPTED  code-review  at worker.md"
   ],
@@ -87,7 +85,6 @@
     "code-review-<run>/why.md",
     "code-review-<run>/workdir",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

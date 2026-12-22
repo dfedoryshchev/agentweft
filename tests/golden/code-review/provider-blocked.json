@@ -4,9 +4,7 @@
   "path": [
     "1 worker.md blocked"
   ],
-  "journal": [
-    "<time>  code-review  failed at worker.md  <secs>s  code-review-<run>  provider blocked  0 calls, 1 refused, 0 tokens  the provider's own settings blocked the prompt before the model ran, so the step was not sent back: the cli answered without the model (0 turns, 0 output tokens): UserPromptSubmit operation blocked by hook: a prompt check refused this prompt  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "BLOCKED  code-review  at worker.md"
   ],
@@ -87,7 +85,6 @@
     "code-review-<run>/why.md",
     "code-review-<run>/workdir",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

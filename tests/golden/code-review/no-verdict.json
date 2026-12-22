@@ -6,9 +6,7 @@
     "2 reviewer.md gate failed",
     "3 retro.md ok"
   ],
-  "journal": [
-    "<time>  code-review  failed at reviewer.md  <secs>s  code-review-<run>  gate failed  3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  step reviewer.md was asked for a verdict and its answer has no verdict line  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "FAILED  code-review  at reviewer.md"
   ],
@@ -107,7 +105,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

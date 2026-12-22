@@ -5,9 +5,7 @@
     "1 worker.md refused",
     "2 retro.md ok"
   ],
-  "journal": [
-    "<time>  code-review  refused at worker.md  <secs>s  code-review-<run>  declined  2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2)  REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [],
   "handoff": [
     "# code-review code-review-<run>: refused (spec cited) at worker.md - REFUSED: notes.md:2 \"the rent is due on the 1st\" is money, not notes",
@@ -90,7 +88,6 @@
     "code-review-<run>/why.md",
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

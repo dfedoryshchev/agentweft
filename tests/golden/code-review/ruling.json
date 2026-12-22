@@ -5,9 +5,7 @@
     "1 worker.md parked",
     "2 architect.md escalated"
   ],
-  "journal": [
-    "<time>  code-review  parked at worker.md  <secs>s  code-review-<run>  parked  2 calls, 240 tokens counted (input 200, output 40), unpriced: model-in-replay x2, reported $0.0200 (claude-sub:login x2)  needs a ruling: should the output name who asked for it?  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "PARKED  code-review  at worker.md"
   ],
@@ -110,7 +108,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

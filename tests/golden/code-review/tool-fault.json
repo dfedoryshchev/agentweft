@@ -4,9 +4,7 @@
   "path": [
     "1 worker.md crashed"
   ],
-  "journal": [
-    "<time>  code-review  failed at worker.md  <secs>s  code-review-<run>  exception  0 calls, 1 refused, 0 tokens  Fatal: permission denied: this account may not run here (exit 1)  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "CRASHED  code-review  at worker.md"
   ],
@@ -86,7 +84,6 @@
     "code-review-<run>/why.md",
     "code-review-<run>/workdir",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

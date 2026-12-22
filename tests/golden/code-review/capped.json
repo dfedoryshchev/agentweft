@@ -5,9 +5,7 @@
     "1 worker.md ok -> reviewer.md",
     "2 reviewer.md parked"
   ],
-  "journal": [
-    "<time>  code-review  parked at reviewer.md  <secs>s  code-review-<run>  budget  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "PARKED  code-review  at reviewer.md"
   ],
@@ -95,7 +93,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

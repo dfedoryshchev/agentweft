@@ -6,9 +6,7 @@
     "2 reviewer.md stopped",
     "3 retro.md ok"
   ],
-  "journal": [
-    "<time>  code-review  stopped at reviewer.md  <secs>s  code-review-<run>  merge unchecked  2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2)  the change could not be checked against main with read-only git (main cannot be read now). check by hand that it merges onto main, for one with git merge-tree --write-tree HEAD main once the change is committed  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "UNCHECKED  code-review  main"
   ],
@@ -104,7 +102,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

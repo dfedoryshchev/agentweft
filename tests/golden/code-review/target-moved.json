@@ -6,9 +6,7 @@
     "2 reviewer.md stopped",
     "3 retro.md ok"
   ],
-  "journal": [
-    "<time>  code-review  stopped at reviewer.md  <secs>s  code-review-<run>  target moved  2 calls, 240 tokens counted (input 200, output 40), $0.0020 priced + unpriced: model-in-replay x1, reported $0.0200 (claude-sub:login x2)  main moved to <sha> since the run started, and the change conflicts with it in app.py. rebase onto main (<sha>) and settle app.py, then carry on  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "MOVED  code-review  main"
   ],
@@ -104,7 +102,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

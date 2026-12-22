@@ -5,9 +5,7 @@
     "1 worker.md ok -> reviewer.md",
     "2 reviewer.md refused"
   ],
-  "journal": [
-    "<time>  code-review  failed at reviewer.md  <secs>s  code-review-<run>  refused  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  CLAUDE.md changed in <tmp>/place since the run started, and reviewer.md would start its model there and read it  code-review-<run>/handoff.md"
-  ],
+  "journal": [],
   "index": [
     "REFUSED  code-review  reviewer.md"
   ],
@@ -94,7 +92,6 @@
     "code-review-<run>/workdir",
     "code-review-<run>/worker.md",
     "index.md",
-    "journal.md",
     "last-run-code-review-<key>.json"
   ],
   "steps": [

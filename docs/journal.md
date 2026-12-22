@@ -265,10 +265,10 @@ server find the same records from anywhere.
 
 flows that run several times an hour set `journal: false` - code-review does.
 they still write their step outputs, they just stay out of the weekly number.
-a run that finished is never written down in the journal, but `--resume`
-reads the run's own `manifest.json`, which says it finished, so a stopped run
-of such a flow is carried on like any other and a finished one is not picked
-back up.
+a run of such a flow is not written down in the journal, finished or stopped,
+but `--resume` reads the run's own `manifest.json`, which says how it ended,
+so a stopped run is carried on like any other and a finished one is not
+picked back up.
 
 ## what each step did
 

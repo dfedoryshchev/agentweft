@@ -471,10 +471,11 @@ def go(leg):
             record.save(run.budget)
         if index:
             write_index(index)
-        ending.journal(fm["name"], stops.status(cause, at), started,
-                       run=run_id, cause=cause, spend=run.budget.summary(),
-                       why=why, origin=origin,
-                       handoff=run_id + "/" + summary.FILE, ticks=ticks)
+        if fm.get("journal", True):
+            ending.journal(fm["name"], stops.status(cause, at), started,
+                           run=run_id, cause=cause,
+                           spend=run.budget.summary(), why=why, origin=origin,
+                           handoff=run_id + "/" + summary.FILE, ticks=ticks)
         show(note)
         return stops.exit_code(cause)
 
