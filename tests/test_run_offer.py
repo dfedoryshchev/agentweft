@@ -174,6 +174,41 @@ def test_an_offer_it_cannot_make_is_refused_in_words(home, args, said):
     assert said in got["content"][0]["text"], got
 
 
+def test_a_file_outside_the_place_is_refused_never_sized_as_unchanged(home):
+    from conftest import link_folder
+
+    tmp_path, _, open_ = home
+    repo = tmp_path / "place"
+    repo_in(repo)
+    place = repo / ("s" + chr(0xFC) + "b two")
+    (place / "in").mkdir(parents=True)
+    (place / "in" / ("n" + chr(0xE9) + ".py")).write_text(
+        "def f():\n    return 1\n", encoding="utf-8")
+    link_folder(place / "away", repo)
+    alias = link_folder(tmp_path / "alias", repo) / place.name
+    c = open_(name="claude-code")
+
+    def offer(path):
+        return c.call("run_offer", flow="f", task="x", place=str(place),
+                      files=[path])
+
+    for path in ("../calc.py", "..\\calc.py", "in/../../calc.py",
+                 str(repo / "calc.py"), (repo / "calc.py").as_posix(),
+                 "away/calc.py", "~/calc.py", "a\0b.py"):
+        got = offer(path)
+        assert got["isError"] is True, (path, got)
+        assert got["content"][0]["text"] == path + " is outside " + str(
+            place) + ": files are paths in the place", (path, got)
+    inside = place / "in" / ("n" + chr(0xE9) + ".py")
+    for path in ("in/" + inside.name, str(inside), inside.as_posix(),
+                 "in/../in/" + inside.name,
+                 str(alias / "in" / inside.name)):
+        got = offer(path)
+        assert not got["isError"], (path, got)
+        assert lines_of(data(got)["ask"]["picker"]["question"])[1] == \
+            "not small, unknown blast, 2 logic lines, 1 file", (path, got)
+
+
 def test_a_place_outside_the_allowed_folders_is_refused(home, tmp_path_factory):
     _, _, open_ = home
     away = tmp_path_factory.mktemp("away")

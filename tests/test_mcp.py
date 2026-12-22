@@ -53,6 +53,18 @@ def test_a_run_folder_name_cannot_walk_out_of_the_runs():
     assert "error" in out[0] and "error" in out[1]
 
 
+def test_an_id_a_client_gives_is_one_folder_s_name():
+    name = "fl" + chr(0xF6) + "w-2026-12-22-010203-2"
+    assert server.plain_id(name)
+    for given in ("", ".", "..", ".legs", "a/b", "a\\b", "a/", "/a", "a\\",
+                  "\\\\host\\share\\" + name, str(Path.cwd() / name),
+                  "../runs/" + name, "..\\runs\\" + name, "a" * 201,
+                  "a\0b", "\ud800", None, 5, ["a"], {"a": 1}):
+        assert not server.plain_id(given), given
+    # a drive with no slash is a path only where drives are
+    assert server.plain_id("C:x") is (Path("C:x").name == "C:x")
+
+
 @pytest.mark.parametrize("folder", ["elsewhere", "an" + chr(0xE4) + " two"])
 def test_the_rollup_resource_runs_agentweft_s_own_rollup_from_any_folder(
         tmp_path, monkeypatch, folder):

@@ -341,6 +341,41 @@ def test_the_task_methods_need_the_tasks_extension(home):
     assert reply["error"]["code"] == -32602, reply
 
 
+def test_a_path_given_as_a_run_s_id_is_no_run_whatever_stands_there(home):
+    import shutil
+
+    tmp_path, _, open_ = home
+    c = open_()
+    run = c.call("run_start", flow="f", task="paint it",
+                 place=str(tmp_path / "place"))["taskId"]
+    asked = c.poll(run, ("input_required",))
+    [qid] = asked["inputRequests"]
+    away = tmp_path / ("aw" + chr(0xE4) + "y two")
+    shutil.copytree(tmp_path / "runs" / run, away / run)
+    for given in (str(away / run), (away / run).as_posix(),
+                  "../" + away.name + "/" + run,
+                  "..\\" + away.name + "\\" + run, run + "/../" + run,
+                  run + "/"):
+        for tool, args in (("run_wait", {}), ("run_cancel", {}),
+                           ("run_answer", {"question": qid,
+                                           "text": "blue"})):
+            got = c.call(tool, run=given, **args)
+            assert got["isError"] is True, (tool, given, got)
+            assert given + " is no run here" in got["content"][0]["text"], got
+        for method in ("tasks/get", "tasks/update", "tasks/cancel"):
+            reply = c.send(method, {"taskId": given, "inputResponses": {}})
+            assert reply.get("error", {}).get("message") == \
+                "unknown task id", (method, given, reply)
+        reply = c.send("tools/call", {
+            "name": "run_start", "arguments": {}, "inputResponses": {},
+            "requestState": json.dumps({"run": given, "question": qid})})
+        assert "not one this server wrote" in reply.get("error", {}).get(
+            "message", ""), (given, reply)
+        reply = c.send("resources/read", {"uri": "flows://run/" + given})
+        assert "no such run" in reply["error"]["message"], (given, reply)
+    assert c.ok("tasks/get", {"taskId": run})["status"] == "input_required"
+
+
 def gated(tmp_path):
     """a flow `h` whose first step waits in a gate command that notes its
     pid, allowed beside f and g; -> the notes file."""

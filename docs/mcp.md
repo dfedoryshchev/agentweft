@@ -100,8 +100,10 @@ run another one started, and a run goes on with its server gone.
   session's; any other client gets the question and the answers in its
   text, and `size`, `task`, `question` and `options` in the structured
   half. a flow off the list, a place outside the allowed ones, an empty
-  task, or a file that is not a path (one opening with `-` would be read as
-  a flag) is refused in words.
+  task, a file that is not a path (one opening with `-` would be read as
+  a flag), or one outside the place, as written or where a link leads (the
+  sizer reads the change of the place alone and would call it unchanged),
+  is refused in words.
 
 a result about a run comes in two parts, as its client adapter renders it.
 for the plain one `structuredContent` is the whole result object: its
@@ -166,7 +168,9 @@ for; what is true is said by `tasks/get`: `cancelled` once the run is shown
 stopped, else still `working` with a `statusMessage` saying it was asked to
 stop, and naming the pids still seen once the run's tree was ended from
 outside and something of it is still up. an unknown task id is a -32602
-error. `tasks/get`, `tasks/update` and `tasks/cancel` from a request whose
+error. an id a client gives, a run's or a task's, is one folder's name: a
+path given for one is answered as no run, or an unknown task id, before
+anything is opened for it. `tasks/get`, `tasks/update` and `tasks/cancel` from a request whose
 client capabilities do not declare the tasks extension are refused with
 -32021. `completed` carries the tool result; `failed` an error whose `data`
 is the same view of the run.

@@ -966,6 +966,8 @@ def retried(args, params, legacy):
         held = json.loads(params.get("requestState") or "")
         run, qid = held["run"], held["question"]
     except (ValueError, TypeError, KeyError):
+        run = None
+    if not plain_id(run):
         raise Refused(INVALID, "requestState is not one this server wrote")
     found = now_of(run)
     if found is None or not found["questions"] or \
@@ -1181,6 +1183,23 @@ def size_line(files, place):
     return line
 
 
+def beyond(path, place):
+    """whether the file `path` names is outside `place`, where its links
+    lead or, for a relative one, as written (`shellwrite.outside`, the
+    hook's own reading), or cannot be read as a path. a full path is judged
+    where it leads alone: it may spell the place through a link. the sizer
+    reads the change of the place alone, so it would call such a file
+    unchanged, whatever it holds."""
+    from agentweft.guardrails import shellwrite
+
+    try:
+        real = os.path.realpath(os.path.join(place, path))
+    except (OSError, ValueError):
+        return True
+    return "\0" in path or shellwrite.outside(real, place) or (
+        not os.path.isabs(path) and shellwrite.outside(path, place))
+
+
 def run_offer(args, params, legacy):
     flow, task, files = args.get("flow"), args.get("task"), args.get("files")
     if flow not in allowed():
@@ -1197,6 +1216,10 @@ def run_offer(args, params, legacy):
         place = str(placed(args.get("place")))
     except Refused as e:
         return said(str(e))
+    for f in files:
+        if beyond(f, place):
+            return said(f + " is outside " + place + ": files are paths in"
+                        " the place")
     line = size_line(files, place)
     question_ = offered(flow, place, task, line)
     out = {"flow": flow, "place": place, "task": task, "size": line}
@@ -1223,6 +1246,8 @@ def run_offer(args, params, legacy):
 TOOLS = {"run_start": run_start, "run_wait": run_wait,
          "run_answer": run_answer, "run_cancel": run_cancel,
          "run_offer": run_offer}
+# the tools that take a run's id
+BY_RUN = ("run_wait", "run_answer", "run_cancel")
 
 
 def dialog_by(place=None, found=None):
@@ -1261,29 +1286,47 @@ def tool_call(params, legacy):
         raise Refused(INVALID, "arguments is an object")
     if name == "run_start" and params.get("requestState") is not None:
         return retried(args, params, legacy)
+    if name in BY_RUN and not plain_id(args.get("run")):
+        return no_run(args.get("run") or "")
     return TOOLS[name](args, params, legacy)
 
 
-def run_named(task):
-    """-> the run a task id names: the run of the leg it is, the id itself
-    when it is no plain folder name."""
-    if not task or Path(task).name != task or task.startswith("."):
-        return task
-    return door.run_of(task)
+def plain_id(given):
+    """whether what a client gave as a run's or a task's id is one folder's
+    name (`begin.no_name`), and none of the runs folder's own (`.legs`): an
+    id is joined to the runs folder and the record there opened, so a path
+    given for one, a share's included, would be opened wherever it points."""
+    from agentweft.runner import begin
+
+    try:
+        # beside no_name's own rule: `C:x` holds no slash, and joined to a
+        # folder on Windows it leaves it
+        return isinstance(given, str) and not begin.no_name(given) and \
+            Path(given).name == given and not given.startswith(".")
+    except UnicodeEncodeError:
+        return False
+
+
+def task_id(params):
+    """-> the request's `taskId`. raises Refused for one no task can have."""
+    task = params.get("taskId")
+    if not plain_id(task):
+        raise Refused(INVALID, "unknown task id")
+    return task
 
 
 def task_get(params):
     """-> the task object for `taskId`: a run's id, or, for a client whose
     task follows one leg (`legs_tasked`), the id of any leg of a run."""
-    task = str(params.get("taskId") or "")
-    found = now_of(run_named(task))
+    task = task_id(params)
+    found = now_of(door.run_of(task))
     if found is None:
         raise Refused(INVALID, "unknown task id")
     return task_of(found, task, client_adapter(params))
 
 
 def task_update(params):
-    found = now_of(str(params.get("taskId") or ""))
+    found = now_of(task_id(params))
     if found is None:
         raise Refused(INVALID, "unknown task id")
     try:
@@ -1299,7 +1342,7 @@ def task_cancel(params):
     cancel: the run is asked to stop and given CANCEL_WAIT, and what is true
     of it then (cancelled, still asked to stop, ended before, or still
     running with its pids) is said by tasks/get alone."""
-    run = run_named(str(params.get("taskId") or ""))
+    run = door.run_of(task_id(params))
     if door.status(run) is None:
         raise Refused(INVALID, "unknown task id")
     try:
@@ -1492,9 +1535,8 @@ def read_resource(uri):
         return r.stdout or "nothing yet"
     if uri.startswith("flows://run/"):
         name = uri[len("flows://run/"):]
-        d = state.RUNS / name
-        if not name or name.startswith(".") or Path(name).name != name or \
-                not d.is_dir():
+        d = state.RUNS / name if plain_id(name) else None
+        if d is None or not d.is_dir():
             raise ValueError("no such run: " + uri)
         parts = []
         for f in sorted(p for p in d.rglob("*") if p.is_file()):
