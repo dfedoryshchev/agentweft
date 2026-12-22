@@ -14,6 +14,10 @@ class RegexGate(Gate):
     truths = ("present",)
 
     def run(self, text):
+        odd = [k for k in self.opts if k not in self.options]
+        if odd:
+            return self.broke("unknown option " + ", ".join(map(str, odd))
+                              + ". it takes: " + ", ".join(self.options))
         pattern = self.opts.get("pattern")
         if not isinstance(pattern, str) or not pattern:
             return self.broke("no pattern, so nothing is checked")

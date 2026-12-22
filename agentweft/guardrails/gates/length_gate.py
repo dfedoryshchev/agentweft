@@ -21,6 +21,10 @@ class LengthGate(Gate):
     options = ("max_lines", "min_lines")
 
     def run(self, text):
+        odd = [k for k in self.opts if k not in self.options]
+        if odd:
+            return self.broke("unknown option " + ", ".join(map(str, odd))
+                              + ". it takes: " + ", ".join(self.options))
         limits = []
         for key in ("max_lines", "min_lines"):
             value = self.opts.get(key)

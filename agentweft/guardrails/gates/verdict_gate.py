@@ -29,6 +29,10 @@ class VerdictGate(Gate):
     options = ("passes",)
 
     def run(self, text):
+        odd = [k for k in self.opts if k not in self.options]
+        if odd:
+            return self.broke("unknown option " + ", ".join(map(str, odd))
+                              + ". it takes: " + ", ".join(self.options))
         want = self.opts.get("passes", 1)
         if isinstance(want, bool) or not isinstance(want, int) or want < 1:
             return self.fail("passes: " + repr(want)

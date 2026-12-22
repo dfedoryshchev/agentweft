@@ -52,3 +52,13 @@ def test_length_floor():
 def test_an_unknown_gate_is_an_error_not_a_skip():
     with pytest.raises(ValueError):
         gates.build({"gate": "nonsense"})
+
+
+@pytest.mark.parametrize("config, text", [
+    ({"gate": "regex", "pattern": "TODO", "presnt": False}, "left a TODO"),
+    ({"gate": "length", "max_lines": 2, "max_line": 1}, "a\nb"),
+    ({"gate": "verdict", "passes": 1, "pass": 2}, "PASS: fine")],
+    ids=["regex", "length", "verdict"])
+def test_a_gate_built_with_an_option_it_does_not_take_breaks(config, text):
+    r = gates.build(config).run(text)
+    assert not r and r.broke and "unknown option" in r.detail, r.detail
