@@ -170,3 +170,27 @@ def test_a_task_by_off_its_list_is_refused_before_anything_runs(
     assert code == 1 and said[0]["reason"] == "could_not_start"
     assert not (tmp_path / "runs").exists() or not [
         p for p in (tmp_path / "runs").iterdir() if p.is_dir()]
+
+
+@pytest.mark.parametrize("argv, status", [
+    (["nothere", "--output-format", "json"], 1),
+    (["nothere", "--output-format", "yaml"], 1)])
+def test_run_py_takes_the_output_format_as_agentweft_does(tmp_path, argv,
+                                                          status):
+    import os
+    import subprocess
+    from pathlib import Path
+    top = Path(__file__).resolve().parent.parent
+    env = {k: v for k, v in os.environ.items()
+           if not k.startswith("AGENTWEFT_")}
+    env["AGENTWEFT_HOME"] = str(tmp_path / "home")
+    proc = subprocess.run([sys.executable, str(top / "run.py")] + argv,
+                          cwd=tmp_path, env=env, capture_output=True,
+                          text=True, timeout=120)
+    assert proc.returncode == status, proc.stdout + proc.stderr
+    if argv[-1] == "json":
+        said = json.loads(proc.stdout.strip().splitlines()[-1])
+        assert (said["status"], said["reason"]) == ("failed",
+                                                    "could_not_start")
+    else:
+        assert "takes one of" in proc.stdout
