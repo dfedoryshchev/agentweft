@@ -5,6 +5,7 @@ import errno
 import io
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
@@ -287,6 +288,11 @@ class Full(object):
     def __init__(self, monkeypatch):
         self.real = io.open
         monkeypatch.setattr(io, "open", self.open)
+        # python 3.10's pathlib took io.open into its accessor as it loaded,
+        # so a Path's own writes never see the patch above
+        accessor = getattr(pathlib, "_NormalAccessor", None)
+        if accessor is not None:
+            monkeypatch.setattr(accessor, "open", staticmethod(self.open))
 
     def open(self, file, mode="r", *a, **kw):
         f = self.real(file, mode, *a, **kw)
