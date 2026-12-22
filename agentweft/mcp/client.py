@@ -61,19 +61,24 @@ class Client(object):
 
         payload = "".join(transport.dumps(m) for m in messages)
         try:
+            # on windows a strict decode fails in a thread of `run`'s own and
+            # the output is lost with no error here, so a bad byte is let
+            # through as a surrogate and found by encoding the text again
             r = subprocess.run(started(self.command), input=payload,
                                capture_output=True, text=True,
-                               encoding="utf-8", timeout=self.timeout,
-                               cwd=self.cwd, env=stripped())
+                               encoding="utf-8", errors="surrogateescape",
+                               timeout=self.timeout, cwd=self.cwd,
+                               env=stripped())
+            r.stdout.encode("utf-8")
         except FileNotFoundError:
             return [], self.command[0] + " is not on PATH"
         except Unlaunchable as e:
             return [], str(e)
         except subprocess.TimeoutExpired:
             return [], "timed out"
-        except UnicodeDecodeError:
+        except UnicodeEncodeError:
             return [], "the server's output is not UTF-8 text"
-        return transport.parse_lines(r.stdout or ""), ""
+        return transport.parse_lines(r.stdout), ""
 
     def handshake(self):
         return [{"jsonrpc": "2.0", "id": self._next_id(), "method": "initialize",
@@ -85,27 +90,31 @@ class Client(object):
         """-> (the result the server sent back for `method`, err). the answer
         is the reply whose id is the request's own: a server may notify or log
         after it, and a line it never finished, or one with another id or with
-        none, answers nothing."""
+        none, answers nothing. a line that names a `method` is the server's
+        own request, whose ids it numbers itself. with no answer, the last
+        error on any other line is why (a refused `initialize`, a request the
+        server could not parse and so answers with no id)."""
         msgs = self.handshake()
         asked = {"jsonrpc": "2.0", "id": self._next_id(), "method": method,
                  "params": params}
         replies, err = self._session(msgs + [asked])
         if err:
             return None, err
+        why = "no reply to " + method
         for r in replies:
-            if not isinstance(r, dict) or type(r.get("id")) is not int \
-                    or r["id"] != asked["id"]:
+            if not isinstance(r, dict) or "method" in r:
                 continue
+            ours = type(r.get("id")) is int and r["id"] == asked["id"]
             if "error" in r:
-                e = r["error"]
-                said = str(e.get("message", e) if isinstance(e, dict) else e)
-                return None, said or ("the server refused " + method
-                                      + " and gave no reason")
-            result = r.get("result", {})
-            if not isinstance(result, dict):
-                return None, unread(method)
-            return result, ""
-        return None, "no reply to " + method
+                why = refusal(r["error"], method)
+                if ours:
+                    return None, why
+            elif ours:
+                result = r.get("result")
+                if not isinstance(result, dict):
+                    return None, unread(method)
+                return result, ""
+        return None, why
 
     def call_tool(self, name, arguments=None):
         result, err = self._ask("tools/call",
@@ -142,6 +151,12 @@ class Client(object):
         if text is None:
             return None, unread("resources/read")
         return text, ""
+
+
+def refusal(e, method):
+    """-> why the server refused, in the words of its reply's `error`."""
+    said = str(e.get("message", e or "") if isinstance(e, dict) else e)
+    return said or "the server refused " + method + " and gave no reason"
 
 
 def unread(method):

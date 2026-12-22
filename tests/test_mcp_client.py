@@ -103,6 +103,45 @@ def test_a_reply_with_no_id_is_not_the_answer():
     assert err == "no reply to tools/call"
 
 
+PING = '{"jsonrpc": "2.0", "id": 2, "method": "ping"}'
+
+
+def test_the_servers_own_request_with_our_id_is_not_the_answer():
+    assert Client(said(INIT, PING, RANKED)).call_tool("hotspots") == (
+        "a.py 0.91", "")
+    assert Client(said(INIT, PING)).call_tool("hotspots") == (
+        None, "no reply to tools/call")
+
+
+def test_a_reply_with_no_result_is_unread():
+    assert Client(said(INIT, '{"jsonrpc": "2.0", "id": 2}')
+                  ).call_tool("hotspots") == (
+        None, "the reply to tools/call is not what the protocol says")
+
+
+REFUSED = ('{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message":'
+           ' "unsupported protocol version"}}')
+UNPARSED = ('{"jsonrpc": "2.0", "id": null, "error": {"code": -32700,'
+            ' "message": "parse error"}}')
+
+
+@pytest.mark.parametrize("lines, err", [
+    ((REFUSED,), "unsupported protocol version"),
+    ((INIT, UNPARSED), "parse error"),
+    ((REFUSED, UNPARSED), "parse error"),
+    ((INIT, '{"jsonrpc": "2.0", "id": null, "error": {}}'),
+     "the server refused tools/call and gave no reason")],
+    ids=["initialize-refused", "parse-error-no-id", "the-last-of-two",
+         "no-reason"])
+def test_with_no_answer_the_servers_last_error_is_the_reason(lines, err):
+    assert Client(said(*lines)).call_tool("hotspots") == (None, err)
+
+
+def test_an_answer_wins_over_an_error_on_another_line():
+    assert Client(said(REFUSED, RANKED, UNPARSED)).call_tool("hotspots") == (
+        "a.py 0.91", "")
+
+
 def raw(data):
     return [sys.executable, "-c",
             "import sys; sys.stdin.read(); sys.stdout.buffer.write("
