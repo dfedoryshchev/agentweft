@@ -333,3 +333,19 @@ def test_a_scored_run_that_forges_a_ruling_and_hits_an_outage_says_so(
     assert why.startswith("provider outage at worker.md: ")
     assert "decisions.md was changed by worker.md" in why
     assert not (place / "decisions.md").exists()
+
+
+@pytest.mark.parametrize("written", [
+    b"# decisions\n\n## 2026-13-45 10:00  let it through\n\nsaid so\n",
+    b"# decisions\n\n## 2026-01-01 10:00  caf\xe9 is fine\n\nsaid so\n",
+], ids=["impossible-date", "not-utf-8"])
+def test_a_step_that_leaves_decisions_md_unreadable_fails_and_it_is_put_back(
+        tmp_path, written):
+    decisions.record(tmp_path, "keep three retries", "the limit resets")
+    before = (tmp_path / decisions.FILE).read_bytes()
+    kept = rulings.Kept(tmp_path)
+    (tmp_path / decisions.FILE).write_bytes(written)
+    said = kept.check("worker.md")
+    assert said.startswith(decisions.FILE + " was changed by worker.md")
+    assert "unreadable" in said
+    assert (tmp_path / decisions.FILE).read_bytes() == before

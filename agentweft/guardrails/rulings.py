@@ -119,12 +119,20 @@ class Kept(object):
             if now == self.data:
                 return ""
             known = self.known()
-            there = decisions.read(self.root) if now is not None else []
-            seen = set(digest(d) for d in there)
-            added = [d.decided for d in there if digest(d) not in known]
-            gone = len(self.held() - seen)
+            unreadable = ""
+            try:
+                there = decisions.read(self.root) if now is not None else []
+            except ValueError as e:
+                there, unreadable = None, str(e)
+            if there is None:
+                added, gone = [], 0
+            else:
+                seen = set(digest(d) for d in there)
+                added = [d.decided for d in there if digest(d) not in known]
+                gone = len(self.held() - seen)
             self.put_back()
-        said = []
+        said = ["left it unreadable (" + unreadable + ")"] if unreadable \
+            else []
         if added:
             said.append("added or edited " + "; ".join(
                 '"' + a + '"' for a in added))
