@@ -226,6 +226,32 @@ def test_a_child_that_ended_and_is_not_read_yet_no_longer_runs():
         proc.wait(10)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="an ended child is "
+                    "kept for its parent to read only where there is no job")
+def test_a_child_that_ended_and_is_not_read_yet_reads_gone_with_no_birth():
+    import os
+    import subprocess
+
+    from agentweft.runner import door
+
+    proc = subprocess.Popen([sys.executable, "-c", leg_stub.SLEEPER],
+                            stdin=subprocess.DEVNULL)
+    try:
+        assert door.alive(proc.pid) is True
+        proc.kill()
+        if hasattr(os, "waitid"):
+            os.waitid(os.P_PID, proc.pid, os.WEXITED | os.WNOWAIT)
+        else:
+            end = time.monotonic() + 10
+            while not tree.zombie(proc.pid) and time.monotonic() < end:
+                time.sleep(0.05)
+            assert tree.zombie(proc.pid)
+        assert door.alive(proc.pid) is False
+    finally:
+        proc.kill()
+        proc.wait(10)
+
+
 def test_two_installs_never_name_one_job_for_a_leg_id(tmp_path, monkeypatch):
     from agentweft.runner import state
 

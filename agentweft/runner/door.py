@@ -81,7 +81,7 @@ def alive(pid, born=None):
         return False
     except PermissionError:
         return True
-    return True
+    return not tree.zombie(pid)
 
 
 def kept(name):
