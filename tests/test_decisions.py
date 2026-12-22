@@ -75,3 +75,17 @@ def test_a_hand_written_entry_reads_back_too(tmp_path):
     [d] = decisions.read(tmp_path)
     assert d.decided == "one repo, not two"
     assert d.why == "the two halves were the same shape.\n\n- and a list"
+
+
+@pytest.mark.parametrize("written, said", [
+    (b"## 2026-13-45 10:00  x\n\nwhy\n", "line 1"),
+    (b"# decisions\n\n## 2026-02-30 10:00  x\n\nwhy\n", "line 3"),
+    (b"# decisions\n\n## 2026-01-01 10:00  caf\xe9\n\nwhy\n", "utf-8"),
+], ids=["month-13", "february-30", "cp1252"])
+def test_a_log_that_cannot_be_read_is_refused_naming_the_file(
+        tmp_path, written, said):
+    (tmp_path / decisions.FILE).write_bytes(written)
+    with pytest.raises(ValueError) as e:
+        decisions.read(tmp_path)
+    assert str(e.value).startswith(str(tmp_path / decisions.FILE) + ": ")
+    assert said in str(e.value)

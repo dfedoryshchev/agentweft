@@ -91,16 +91,29 @@ def read(root):
     path = root / FILE
     if not path.exists():
         return []
-    return parse(path.read_text(encoding="utf-8"))
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise ValueError(str(path) + ": not utf-8 text, byte "
+                         + str(e.start) + " cannot be read")
+    try:
+        # as read_text read it: a CRLF or lone CR file reads like LF
+        return parse(text.replace("\r\n", "\n").replace("\r", "\n"))
+    except ValueError as e:
+        raise ValueError(str(path) + ": " + str(e))
 
 
 def parse(text):
     """-> every Decision in the text of a log, oldest first."""
     out = []
-    for line in text.split("\n"):
+    for n, line in enumerate(text.split("\n"), 1):
         m = ENTRY.match(line)
         if m:
-            at = datetime.datetime.strptime(m.group(1), STAMP)
+            try:
+                at = datetime.datetime.strptime(m.group(1), STAMP)
+            except ValueError:
+                raise ValueError("line " + str(n) + ": " + m.group(1)
+                                 + " is not a date and time")
             out.append(Decision(m.group(2), [], at))
         elif out:
             out[-1].why.append(line)
