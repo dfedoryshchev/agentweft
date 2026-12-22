@@ -52,12 +52,19 @@ CHILD_HOME = "child-home"
 
 def spec_paths(workdir):
     """-> the spec files in the place, by path from it."""
+    from agentweft.orchestrate.project import DRIVE
+
     root = Path(workdir)
     out = []
     for glob in snapshot.spec_globs():
+        # the setting may come from a place's .env: a glob from the top of
+        # the machine or one that climbs out names nothing of the place
+        if not glob or glob.startswith("/") or "\\" in glob \
+                or DRIVE.match(glob) or ".." in glob.split("/"):
+            continue
         try:
             hits = sorted(root.glob(glob))
-        except (OSError, ValueError):
+        except (OSError, ValueError, NotImplementedError):
             continue
         for hit in hits:
             inside = sorted(p for p in hit.rglob("*") if p.is_file()) \
