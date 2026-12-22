@@ -179,6 +179,95 @@ def test_a_stop_whose_recommendation_holds_the_command_says_it_once():
                          " on: " + COMMAND + " --max-usd 4"], lines
 
 
+DECIDED = ["- decided by the lead: What should total([]) return? calc.py:2 has"
+           " no value for the empty case, and there is no spec.",
+           "  its decision: return 0 (on record in decisions.md; it rules no"
+           " spec line or test, and is the operator's to overrule)"]
+RUNG = "  rung: worker.md found it, then the lead, architect.md, decided it"
+DOUBT = ("- The test name still says \"does_not_raise_index_error\" but it now"
+         " checks for 0. (worker)")
+# the head a recorded fix-with-test run left, its lead asked by the worker
+DECIDED_HEAD = "\n".join(
+    ["# fix-with-test f-1: done - patcher.md: a guard now returns 0 first", "",
+     "suite: 4 of 4 gates passed; red first: shown on patcher.md: 1 written"
+     " first and red.", "", "## the one decision"] + DECIDED + [RUNG, "",
+     "## why", "- none", "", "## not done", "doubts, left as they are:", DOUBT,
+     "- (+1 " + front.MORE + ")"])
+
+
+def known_of(show):
+    lines = show.split("\n")
+    lines = lines[lines.index("to know:") + 1:]
+    return lines[:lines.index("")]
+
+
+def test_the_lead_s_decision_is_first_of_what_the_operator_must_know():
+    show = show_of(ended(DECIDED_HEAD))
+    assert known_of(show) == DECIDED + [DOUBT, "- and 1 more in the handoff"]
+    assert "waits on you:" not in show and RUNG not in show
+    assert show.count("What should total([]) return?") == 1
+
+
+def test_a_head_with_no_decision_reads_as_before():
+    head = DECIDED_HEAD.replace("\n".join(DECIDED + [RUNG]),
+                                front.NOTHING_WAITS)
+    assert known_of(show_of(ended(head))) == [DOUBT,
+                                              "- and 1 more in the handoff"]
+    assert "decided" not in show_of(ended(head))
+
+
+@pytest.mark.parametrize("opens", [front.LED, front.LED_HANDED,
+                                   front.LED_DEPARTS])
+def test_each_way_the_lead_decides_is_on_the_list(opens):
+    head = DECIDED_HEAD.replace(front.LED, opens)
+    assert known_of(show_of(ended(head)))[0] == \
+        DECIDED[0].replace(front.LED, opens)
+
+
+def test_decisions_come_before_a_cancelled_run_s_open_question():
+    head = CANCELLED_HEAD.replace(WAITING, "\n".join(DECIDED + [WAITING]))
+    know = known_of(show_of(ended(head, status=taskstate.CANCELLED)))
+    assert know == DECIDED + ["- unanswered when cancelled: " + WAITING[2:],
+                              "- total(None) is untested (patcher)"]
+
+
+def test_a_decision_takes_no_place_from_the_work_left_undone():
+    second = [l.replace("total([])", "total(None)") for l in DECIDED]
+    head = DECIDED_HEAD.replace("\n".join(DECIDED), "\n".join(
+        DECIDED + second)).replace("## the one decision", "\n".join(
+            [front.LEFT] + ["- item %d" % i for i in range(5)]
+            + ["", "## the one decision"]))
+    assert known_of(show_of(ended(head))) == DECIDED + second + [
+        "- item %d" % i for i in range(5)] + ["- and 2 more in the handoff"]
+
+
+def test_a_decision_that_names_the_protocol_s_words_stays_on_the_list():
+    asked = "- decided by the lead: is the RECOMMEND line or OPTIONS the answer?"
+    head = DECIDED_HEAD.replace(DECIDED[0], asked)
+    assert known_of(show_of(ended(head)))[0] == asked
+
+
+def test_an_answer_the_operator_gave_is_not_told_to_them():
+    answered = [front.ANSWERED + "which colour?",
+                "  the answer: blue (on record in decisions.md, x)"]
+    head = DECIDED_HEAD.replace("\n".join(DECIDED + [RUNG]),
+                                "\n".join(answered))
+    assert "which colour?" not in show_of(ended(head))
+
+
+def test_a_replayed_run_s_decision_is_on_its_end_view():
+    from pathlib import Path
+
+    kept = json.loads((Path(__file__).parent / "golden" / "build-feature"
+                       / "lead-decides.json").read_text(encoding="utf-8"))
+    head = "\n".join(kept["handoff"])
+    asked = next(l for l in kept["handoff"] if l.startswith(front.LED))
+    lines = show_of(ended(head)).split("\n")
+    assert lines[lines.index("to know:") + 1] == asked
+    assert lines[lines.index(asked) + 1].startswith("  its decision: keep:"
+                                                    " return the product")
+
+
 def test_the_skill_prints_show_once_and_never_the_data_block():
     from test_supervisor_skill import item
 

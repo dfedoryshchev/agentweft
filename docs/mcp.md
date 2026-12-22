@@ -528,15 +528,19 @@ sections, never worded by a model: the outcome line; under `waits on you:`
 what in the head's one decision waits on the operator (not the lead's own
 decisions, nor the operator's answers), a stop saying in the view itself
 what carries it on (`to carry on: <the command>`, once, or `nothing carries
-it on.`), never pointing at a section the view does not show; under `to know:` the work left
+it on.`), never pointing at a section the view does not show; under `to know:`
+first each decision the lead took in the run, in the head's own words (the
+question, then `its decision: <the answer>`, the operator's to overrule; what
+settled it stays in the handoff), then the work left
 undone, the doubts, a defect found beside the change, a test left red, a
-spec line or a check the run did not wait on, five at most, then one line
+spec line or a check the run did not wait on, five of these at most, then one line
 after the last, `- and <n> more in the handoff`, counting the rest and what
 the head itself left out; then `handoff: <path>`. a line the head cut short
 (`...`) is cut back to the last space outside a code span and a link, so no
 word, code span or link is cut through and no backtick is left open. a cancelled run waits on
-nothing: it has no `waits on you:`, and what it waited on is the first line
-under `to know:`, `- unanswered when cancelled: <the question>`. each block
+nothing: it has no `waits on you:`, and what it waited on stands under `to
+know:`, before all but the lead's decisions, `- unanswered when cancelled:
+<the question>`. each block
 stands apart by a blank line, so a markdown view never folds a label into
 the list item above it, and the session prints `show` once and never the
 data the result carries under its first line. Claude Code shows the result

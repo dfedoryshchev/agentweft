@@ -17,8 +17,9 @@ from agentweft.runner import front, taskstate
 
 from .ask import fenced
 
-DECIDED = (front.LED, front.LED_HANDED, front.LED_DEPARTS, front.LEAD_FIXED,
-           front.ANSWERED)
+LED = (front.LED, front.LED_HANDED, front.LED_DEPARTS)
+LED_SO = front.LED_SO.split("{")[0]
+DECIDED = LED + (front.LEAD_FIXED, front.ANSWERED)
 UNWAITED = (front.STALE_LINE.split("{")[0], front.BROKEN_LINE,
             front.SPREAD.split("{")[0])
 NOTES_MOST = 5
@@ -177,6 +178,16 @@ PROTOCOL = re.compile(r"\b(?:QUESTION|NEEDS|HANDOFF|RECOMMEND|OPTIONS|DOUBTS"
                       r"|SETTLED BY|VERDICT|FAILS)\b")
 
 
+def decided(parts):
+    """-> the lines of each decision the lead took in the run, in the head's
+    own words: the question and what was decided, never what settled it."""
+    out = []
+    for e in entries(parts.get(front.OPEN[0]) or []):
+        if e[0].startswith(LED):
+            out += [e[0]] + [l for l in e[1:] if l.startswith(LED_SO)]
+    return out
+
+
 def known(parts, first=()):
     """-> the head's lines the operator must know of, `first` before them:
     the work left undone, a doubt, a defect found beside the change, a test
@@ -208,9 +219,10 @@ def known(parts, first=()):
 
 def view(head, status=None):
     """-> the blocks under an end's outcome line: what waits on the
-    operator, then what he must know, each its label and its lines, none
-    when the head holds neither. a cancelled run waits on nothing: what it
-    waited on is said unanswered, first under what he must know."""
+    operator, then what he must know, the lead's decisions first, each its
+    label and its lines, none when the head holds neither. a cancelled run
+    waits on nothing: what it waited on is said unanswered, after the lead's
+    decisions."""
     parts = sections(head)
     out = []
     waits = waiting_on(parts)
@@ -220,6 +232,7 @@ def view(head, status=None):
         if waits:
             out.append([WAITS] + [l for e in waits for l in e])
         notes = known(parts)
+    notes = decided(parts) + notes
     if notes:
         out.append([KNOW] + notes)
     from agentweft.roles.names import named
