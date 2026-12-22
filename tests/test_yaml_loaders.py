@@ -59,3 +59,33 @@ def test_a_tier_table_that_cannot_be_read_as_written_is_refused_naming_it(
         tiers.load(path)
     assert str(e.value).startswith(str(path) + " ")
     assert said in str(e.value)
+
+
+@pytest.mark.parametrize("text", ["", "- planner.md\n", "just words\n",
+                                  "7\n"],
+                         ids=["empty", "list", "string", "number"])
+def test_a_flow_file_that_is_not_a_mapping_is_refused_naming_it(text):
+    from agentweft.flow import reader, spec
+
+    with pytest.raises(ValueError) as e:
+        spec.load(reader.read(text))
+    assert str(e.value) == "flow.yaml: should be a mapping"
+
+
+@pytest.mark.parametrize("text", [
+    "name: x\nsteps: [a.md]\nsteps: [b.md]\n", "name: [x\n",
+    "name: " + "[" * 5000], ids=["steps-twice", "not-yaml", "nested-too-deep"])
+def test_a_flow_file_that_is_not_yaml_as_written_is_a_value_error(
+        tmp_path, monkeypatch, text):
+    import importlib
+
+    from agentweft.runner import prompts
+
+    config = importlib.import_module("agentweft.runner.config")
+
+    (tmp_path / "f").mkdir()
+    (tmp_path / "f" / "flow.yaml").write_text(text, encoding="utf-8")
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path)])
+    with pytest.raises(ValueError) as e:
+        config.config("f")
+    assert "\n" not in str(e.value)

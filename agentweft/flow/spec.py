@@ -1060,6 +1060,8 @@ def old_key(value):
 
 
 def load(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("flow.yaml: should be a mapping")
     bad = check(raw)
     if bad:
         raise ValueError("flow.yaml: " + "; ".join(bad))

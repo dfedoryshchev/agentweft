@@ -42,3 +42,14 @@ def read(text):
         return yaml.load(text, OrderedLoader)
     except RecursionError:
         raise Refused("nested too deep to read")
+
+
+def said(e):
+    """-> a yaml error of `read` in one line: this reader's own refusal as
+    it is, the parser's as its problem and the line it found it on."""
+    if isinstance(e, Refused):
+        return str(e)
+    mark = getattr(e, "problem_mark", None)
+    where = "line " + str(mark.line + 1) + ": " if mark is not None else ""
+    return "not yaml: " + where + (getattr(e, "problem", None)
+                                   or type(e).__name__)

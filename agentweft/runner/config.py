@@ -1,14 +1,20 @@
 import datetime
 from pathlib import Path
 
+import yaml
+
 from agentweft.flow import reader, spec
 
 from .prompts import flow_path
 
 
 def config(flow):
-    return spec.load(reader.read(flow_path(flow, "flow.yaml").read_text(
-        encoding="utf-8")))
+    text = flow_path(flow, "flow.yaml").read_text(encoding="utf-8")
+    try:
+        raw = reader.read(text)
+    except yaml.YAMLError as e:
+        raise ValueError(reader.said(e))
+    return spec.load(raw)
 
 
 def fanout_step(flow):
