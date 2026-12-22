@@ -47,6 +47,22 @@ def test_a_file_whose_aliases_spell_out_a_few_values_reads_as_before():
     assert reader.read(laughs(3))["l1"][8] == ["x"] * 9
 
 
+@pytest.mark.parametrize("text, said", [
+    ("? [a, b]\n: 1\nname: f\n",
+     "line 1: a key should be a word or a number, not a list"),
+    ("name: f\nsteps:\n  - role: worker\n"
+     "    preflight: {? {mode: park} : 1}\n",
+     "line 4: a key should be a word or a number, not a mapping")],
+    ids=["list", "mapping"])
+def test_a_key_that_is_a_list_or_a_mapping_is_refused_as_yaml_not_a_type_error(
+        text, said):
+    from agentweft.flow import reader
+
+    with pytest.raises(yaml.YAMLError) as e:
+        reader.read(text)
+    assert str(e.value) == said
+
+
 CONNECTOR = ("version: 1\nconnectors:\n  mine:\n    adapter: claude-cli\n"
              "    endpoint: {kind: anthropic}\n    auth: {kind: login}\n")
 

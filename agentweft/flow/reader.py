@@ -19,6 +19,9 @@ class Refused(yaml.YAMLError):
     what is wrong, unlike the parser's."""
 
 
+KINDS = {dict: "mapping", list: "list", set: "set"}
+
+
 def _no_dupes(loader, node, deep=False):
     # safe_load quietly keeps the LAST of two identical keys, so a file with
     # two "steps:" blocks loses the first one and the order changes under you
@@ -27,6 +30,10 @@ def _no_dupes(loader, node, deep=False):
     seen = {}
     for k, v in node.value:
         key = loader.construct_object(k, deep=deep)
+        if isinstance(key, (dict, list, set)):
+            raise Refused("line " + str(k.start_mark.line + 1) + ": a key"
+                          " should be a word or a number, not a "
+                          + KINDS[type(key)])
         if key in seen:
             raise Refused("duplicate key: " + str(key))
         seen[key] = loader.construct_object(v, deep=deep)
