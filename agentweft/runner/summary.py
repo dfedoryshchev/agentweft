@@ -1224,9 +1224,16 @@ def verified_lines(blocks):
     return out
 
 
+# the outcomes of a pass a question stopped: one the lead answered, and one
+# the run waits on
+ASKED_THERE = ("asked", "parked")
+
+
 def red_first(passes, held=True, proof=None):
     """-> the red-first line. `held` False says the run's red-proof record
-    holds no proof, so a red-test gate that went red proved nothing. `proof`
+    holds no proof, so a red-test gate that went red proved nothing: the
+    proof is taken as a step passes, so a red seen only by a pass a question
+    stopped says that, and any other is `not held`. `proof`
     is the run's red proof: given one shown by a gate, the tests the red-first
     replay ran are counted apart (`red_counts`)."""
     step, g = replay(passes)
@@ -1237,6 +1244,7 @@ def red_first(passes, held=True, proof=None):
         if counted:
             return "shown on " + step + ": " + counted
         return "shown on " + step + ", " + g["detail"]
+    asked = ""
     for p in passes:
         for g in p["gates"]:
             if g["gate"] != "red-test" or g.get("skipped") or \
@@ -1249,12 +1257,15 @@ def red_first(passes, held=True, proof=None):
                 return "claimed by " + at(p) + ", nothing was run"
             ran = (" (" + g["detail"]
                    + (", " + g["command"] if g["command"] else "") + ")")
-            if not held:
+            if held:
+                return "gate-proven on " + at(p) + ran
+            if p.get("outcome") not in ASKED_THERE:
                 return ("not held: the red-test gate on " + at(p)
                         + " went red" + ran
                         + ", but the run holds no red proof")
-            return "gate-proven on " + at(p) + ran
-    return "not proven by a gate"
+            asked = ("red on " + at(p) + ran + "; a question stopped the step"
+                     " before it passed, so the run holds no red proof")
+    return asked or "not proven by a gate"
 
 
 def shown(command, test, nt=os.name == "nt"):
@@ -1332,10 +1343,19 @@ def assumed(item):
                 choice = choice + " | " + p
     out = choice.rstrip("?.") + "?"
     if why:
-        out = out + " why: " + why + "."
+        out = out + " why: " + sentence(why)
     if cost:
-        out = out + " if wrong: " + cost + "."
+        out = out + " if wrong: " + sentence(cost)
     return out
+
+
+ENDED = re.compile(r"[.!?][\"'`)\]*_]*$")
+
+
+def sentence(text):
+    """-> `text` with the full stop it ends on, added where the step that
+    wrote it left it out."""
+    return text if ENDED.search(text) else text + "."
 
 
 YES = ("yes", "y", "true", "fixed")
@@ -3001,6 +3021,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     went = [p for p in still if p.get("went_on")]
     asking = stopped_at(every, stopped)
     waits = front.stopped_on(stopped, asking, every)
+    if waits and asking:
+        waits["at"] = next(n for n, p in enumerate(every) if p is asking[-1])
     points, taken = front.questions(every, extra,
                                     asking=went if waits else still,
                                     settled=settled(decided, every, run_id))
@@ -3195,7 +3217,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         if needs:
             out.extend(needs)
         elif stopped:
-            out.append(ended(stopped) + ".")
+            out.append(sentence(ended(stopped)))
             out.append("what " + stopped["at"] + " answered is in runs/"
                        + run_id + "/" + stopped["at"] + ".")
             if command:

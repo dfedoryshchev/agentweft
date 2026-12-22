@@ -128,7 +128,9 @@ def clusters(points, by_line=True):
     stopped on (a NEEDS or CONFLICT nobody answered) come first; the rest
     keep the order they were raised in. each keeps every wording it was
     given under `said`, so a question joined to another by its line is
-    still on record. `by_line` False joins only on the words."""
+    still on record. `count` is how many times the words were raised: a pass
+    (a point's `at`) that says them on two of its lines raised them once.
+    `by_line` False joins only on the words."""
     out = []
     for p in points:
         key = norm(p["text"])
@@ -141,10 +143,14 @@ def clusters(points, by_line=True):
         if home is None:
             home = {"text": p["text"], "roles": [], "count": 0, "refs": [],
                     "keys": [], "rec": "", "size": "", "options": [],
-                    "kind": p["kind"], "said": [], "by": "", "beside": None}
+                    "kind": p["kind"], "said": [], "by": "", "beside": None,
+                    "passes": []}
             out.append(home)
         if key == norm(home["text"]):
-            home["count"] += 1
+            asked = (p["role"], p.get("at"))
+            if p.get("at") is None or asked not in home["passes"]:
+                home["count"] += 1
+            home["passes"].append(asked)
         if p["role"] not in home["roles"]:
             home["roles"].append(p["role"])
         home["refs"].extend(r for r in p["refs"] if r not in home["refs"])

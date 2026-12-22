@@ -1,0 +1,181 @@
+"""a stop's head says one thing once: a question a step asked in one pass was
+raised once, a red the step's gate saw is said as seen where the stop came
+before it could stand as the run's proof, and a sentence a step ended with a
+full stop gets no second one. the page is one a recorded run's worker left,
+replayed on the shipped flow."""
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+import test_golden as golden
+from agentweft.runner import front, summary
+
+NL = chr(10)
+TASK = "total([]) raises IndexError; fix it."
+CALC = NL.join(["def total(xs):", "    result = xs[0]", "    for x in xs[1:]:",
+                "        result += x", "    return result", ""])
+RED = NL.join(["from calc import total", "", "",
+               "def test_total_of_empty_list_does_not_raise_index_error():",
+               "    try:", "        total([])", "    except IndexError as e:",
+               "        raise AssertionError(f\"total([]) raised IndexError:"
+               " {e}\")", ""])
+PAGE = """FAILS: IndexError: list index out of range (calc.py:2 `result = xs[0]`)
+TEST: test_calc.py
+
+""" + RED + """
+HANDOFF
+DID:
+- Wrote a failing test for the bug, as asked. The code is not fixed. The cause is at calc.py:2: `total` reads `xs[0]` without checking whether the list is empty, so `total([])` raises IndexError.
+BECAUSE:
+- There is no spec to settle the return value, so it is left as a question.
+  from: own read
+  led to: QUESTION
+VERIFIED:
+- The new test fails on the unpatched code.
+  cmd: python -m pytest -q test_calc.py
+  saw: 1 failed
+NOT VERIFIED:
+- none
+ASSUMED:
+- A new test file, test_calc.py at the repo root, run with pytest.
+  why: there was no test file or test configuration in the repo, and pytest 9.0.2 is installed.
+  if wrong: the test has to move to wherever the project keeps its tests.
+DOUBTS:
+- none
+QUESTION: What should `total([])` return? The fix at calc.py:2 depends on it, and the test that checks the value should be written once it is known.
+OPTIONS:
+- return 0
+- raise ValueError
+- return None
+SETTLED BY: none
+RECOMMEND: return 0. It matches Python's `sum([])` and is the usual meaning of an empty total.
+SIZE: one line, one file (calc.py)
+MUST NOT MISS:
+- none
+TRIED:
+- none
+READ:
+- calc.py:1-5 - `result = xs[0]` at line 2 is the only place an empty list fails.
+END HANDOFF
+"""
+RED_WAITS = ("red first: red on worker.md (red, exit 1, python -m pytest -q"
+             " test_calc.py); a question stopped the step before it passed, so"
+             " the run holds no red proof")
+CASE = {"place": {"calc.py": CALC}, "git": True, "args": ["--task", TASK],
+        "answers": {"worker.md": [golden.say(PAGE, {"test_calc.py": RED})]}}
+
+
+@pytest.fixture
+def stopped(tmp_path, monkeypatch, capsys):
+    """-> stopped(legs, answers): the head of the last leg of the recorded
+    page's run, replayed on the shipped fix-with-test."""
+    def go(**more):
+        got = golden.replay("fix-with-test", dict(CASE, **more), tmp_path,
+                            monkeypatch, capsys)
+        assert not [r for r in ([got["raised"]] if not isinstance(
+            got["raised"], list) else got["raised"]) if r], got["raised"]
+        return got["handoff"]
+    return go
+
+
+def test_the_red_a_question_stopped_is_said_as_seen_and_not_yet_the_proof(
+        stopped):
+    lines = stopped()
+    assert "- worker.md: PASS red-test - red, exit 1 (python -m pytest -q" \
+        " test_calc.py)" in lines
+    [suite] = [l for l in lines if l.startswith("suite: ")]
+    assert suite == "suite: 1 of 1 gates passed; " + RED_WAITS + "."
+    assert "- " + RED_WAITS in lines
+    assert "not held" not in NL.join(lines)
+
+
+def test_one_ask_of_one_pass_was_raised_once(stopped):
+    lines = stopped()
+    at = lines.index("## the one decision")
+    assert lines[at + 1].startswith("- What should `total([])` return?")
+    assert lines[at + 2] == "  raised by worker"
+
+
+def test_a_sentence_that_ends_in_a_full_stop_gets_no_second_one(stopped):
+    lines = stopped()
+    said = [l for l in lines if l.startswith("- worker: A new test file")]
+    assert len(said) == 2 and len(set(said)) == 1
+    assert said[0] == (
+        "- worker: A new test file, test_calc.py at the repo root, run with"
+        " pytest? why: there was no test file or test configuration in the"
+        " repo, and pytest 9.0.2 is installed. if wrong: the test has to move"
+        " to wherever the project keeps its tests.")
+    assert not [l for l in lines if ".. " in l or l.endswith("..")
+                and not l.endswith("...")]
+
+
+def test_the_leg_after_it_that_was_interrupted_says_the_same_of_the_red(
+        stopped):
+    lines = stopped(
+        legs=[[], ["--resume", golden.LAST, "--answer", "return 0"]],
+        answers={"worker.md": CASE["answers"]["worker.md"]
+                 + [golden.INTERRUPTED]})
+    title = [n for n, l in enumerate(lines) if l.startswith("# ")][-1]
+    assert ": stopped: interrupted at worker.md" in lines[title]
+    assert "- " + RED_WAITS in lines[title:]
+
+
+def a_pass(outcome, detail="red, exit 1", gate="red-test", ok=True, n=1):
+    return {"step": "worker.md", "role": "worker", "n": n, "go": n,
+            "outcome": outcome, "gates": [{
+                "gate": gate, "ok": ok, "detail": detail, "command": "t",
+                "skipped": False, "tests": []}]}
+
+
+def test_a_red_whose_step_passed_and_proved_nothing_is_still_not_held():
+    for outcome in ("ok", "gate failed", "refused", ""):
+        assert summary.red_first([a_pass(outcome)], held=False).startswith(
+            "not held: the red-test gate on worker.md"), outcome
+    for asked in summary.ASKED_THERE:
+        both = [a_pass(asked), a_pass("ok", n=2)]
+        assert summary.red_first(both[:1], held=False).startswith(
+            "red on worker.md (red, exit 1, t); a question stopped the step")
+        assert summary.red_first(both, held=False).startswith("not held: ")
+        assert summary.red_first(both, held=True).startswith("gate-proven on ")
+
+
+def test_a_question_asked_again_by_a_later_pass_is_counted_again():
+    def raised(*at):
+        points = [dict(front.point("worker", "which colour?"), at=n)
+                  for n in at]
+        return front.raised_by(front.clusters(points)[0])
+
+    assert raised(0, 0) == "worker"
+    assert raised(0, 1) == "worker, 2 times"
+    assert raised(0, 0, 2, 2, 3) == "worker, 3 times"
+    unplaced = [front.point("worker", "which colour?")] * 2
+    assert front.raised_by(front.clusters(unplaced)[0]) == "worker, 2 times"
+
+
+@pytest.mark.parametrize("ends, said", [
+    ("it is installed", "it is installed."),
+    ("it is installed.", "it is installed."),
+    ("is it installed?", "is it installed?"),
+    ("the rest is cut...", "the rest is cut..."),
+    ("see `calc.py.`", "see `calc.py.`"), ("(see the spec.)",
+                                           "(see the spec.)"),
+    ("see calc.py:2", "see calc.py:2."), ("version 9.0.2", "version 9.0.2."),
+])
+def test_an_assumed_line_s_parts_each_end_once(ends, said):
+    item = NL.join(["ints only", "why: " + ends, "if wrong: " + ends])
+    assert summary.assumed(item) == "ints only? why: " + said \
+        + " if wrong: " + said
+    assert summary.assumed("ints only | why: " + ends) == \
+        "ints only? why: " + said
+
+
+def test_no_line_of_the_runner_s_says_the_step_s_own_words_as_the_task_s(
+        stopped):
+    lines = stopped()
+    [ran] = [l for l in lines if l.startswith("fix-with-test ran ")]
+    assert ran.endswith(" on: " + TASK)
+    [task] = [l for l in lines if l.startswith("- task: ")]
+    assert task.startswith("- task: " + TASK)
+    assert "do not fix it" not in NL.join(lines)

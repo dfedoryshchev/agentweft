@@ -1079,7 +1079,8 @@ it answers, in order:
   and the doubts left as they are, each once: by its words, or by the spec
   line it cites, with the roles that raised it, and how many times when one
   role raised it again after a send-back, so a doubt that was not fixed says
-  so. a later step's reason is never an answer: when one of another role
+  so (a question one pass asks twice, on its NEEDS line and in its block, was
+  raised once). a later step's reason is never an answer: when one of another role
   names the asking role (`the worker`, `worker's`), leads to a test the
   record holds with the suite passing at or after that step, and points at
   the item by a shared backquoted name or, the role's only item open, a word
@@ -1251,7 +1252,9 @@ green, pins current behaviour, not counted as coverage`, or the failure; else th
 nothing was run` or `not proven by a gate`, and on a flow whose steps say
 what they write and whose red-proof record holds no proof, `not held: the
 red-test gate on <step> went red (...), but the run holds no red proof`
-rather than `gate-proven`), the test order on a flow whose
+rather than `gate-proven`; where every pass that went red there stopped on a
+question before it passed, `red on <step> (...); a question stopped the step
+before it passed, so the run holds no red proof`), the test order on a flow whose
 steps say what they write (`- test order: red before any product code:
 red-test on worker.md (test_calc.py)`, `tests carried from run <run-id>` or
 `tests carried from <sha>`, or `tests skipped: <reason> (--skip tests)`, which
