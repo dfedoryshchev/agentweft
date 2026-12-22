@@ -73,10 +73,11 @@ SHOWN = (
 )
 
 
-def shown_by(steps, invariants):
+def shown_by(steps, invariants, ran=None):
     """-> list of (invariant, ["<gate> on <step>", ...]): the gates the steps
     declare that show each promise when they pass. an empty list is a promise
-    no program in the flow shows."""
+    no program in the flow shows. `ran`, the (gate, step) pairs a run passed
+    with the gate run, leaves out every other one."""
     out = []
     for inv in invariants:
         low = inv.lower()
@@ -86,7 +87,8 @@ def shown_by(steps, invariants):
         for step in steps or []:
             name = step.get("prompt", step.get("role", "?") + ".md")
             for g in step.get("gates") or []:
-                if shows and isinstance(g, dict) and shows(g):
+                if shows and isinstance(g, dict) and shows(g) and (
+                        ran is None or (g["gate"], name) in ran):
                     by.append(g["gate"] + " on " + name)
         out.append((inv, by))
     return out

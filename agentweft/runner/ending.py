@@ -1,5 +1,6 @@
 """what a run writes down as it ends: the journal, the index, the answer."""
 import datetime
+import json
 import re
 import sys
 import time
@@ -9,6 +10,7 @@ from agentweft.guardrails import factsguard, promises
 from .config import steps
 from .gating import NEWLINE
 from .handoff import without
+from . import chain
 from . import investigate
 from . import state
 from . import stopping
@@ -198,6 +200,26 @@ def remember(flow, run, run_id, ended, saved=None):
     save_state(flow, entry, run.workdir, run.task_text)
 
 
+def gates_ran(folder):
+    """-> the (gate, step) pairs that ran and passed, as the newest line of
+    each says, in every leg up to the run folder `folder`. a gate the run
+    skipped passes too, and shows nothing."""
+    from . import manifest
+
+    ran = {}
+    for leg in manifest.legs(folder)[0]:
+        for text in chain.raw(leg):
+            try:
+                line = json.loads(text)
+            except ValueError:
+                continue
+            for g in (line.get("gates") or ()) if isinstance(line, dict) \
+                    else ():
+                ran[(g.get("gate"), line.get("step"))] = bool(
+                    g.get("ok") and not g.get("skipped"))
+    return {pair for pair, shown in ran.items() if shown}
+
+
 def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
            origin=None, signed=(), ticks=None):
     """the end of a run that got through every step. -> the exit code:
@@ -216,10 +238,9 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     for inv, detail in broken:
         print("promise broken: " + inv + " (" + detail + ")")
         write_index("BROKE  " + flow + "  " + inv)
-    # a run that got here passed every gate its steps declare, so a promise
-    # one of those gates shows has been checked, by a program, on the way
     gated = dict((inv, by) for inv, by in promises.shown_by(
-        fm.steps, fm.promises.invariants) if by)
+        fm.steps, fm.promises.invariants,
+        gates_ran(state.RUNS / run_id)) if by)
     skipped = [inv for inv in promises.unchecked(body, fm.promises.invariants)
                if inv not in gated]
     for inv in skipped:

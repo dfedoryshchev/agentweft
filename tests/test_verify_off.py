@@ -248,6 +248,60 @@ def test_shown_by_names_the_gate_and_the_step():
     assert got["the patch is the smallest thing that turns it green"] == []
 
 
+RED_SAID = "the tests are written before the code, and fail without it"
+
+
+def promised(tmp_path, monkeypatch, worker, *args):
+    """a run of a test writer with a red gate, then a worker that answers
+    `worker`, in a flow that promises what that gate shows."""
+    import test_red_order as ro
+
+    place = tmp_path / "repo"
+    if not place.exists():
+        ro.a_repo(place)
+        ro.a_flow(tmp_path, "build", ro.TESTER + ro.WORKER + "promises:" + NL
+                  + "  invariants:" + NL + "    - " + RED_SAID + NL)
+    return ro.running(tmp_path, monkeypatch, place, "build", {
+        "tester.md": ({"tests/test_calc.py": ro.RED_TEST}, ro.TESTER_SAID),
+        "worker.md": worker}, *args)
+
+
+DONE = ({"calc.py": FIXED}, "done")
+
+
+def test_a_red_gate_the_run_skipped_shows_no_promise(tmp_path, monkeypatch,
+                                                     capsys):
+    from agentweft.runner import stops
+
+    code, _ = promised(tmp_path, monkeypatch, DONE, "--skip-tests", "hotfix")
+    assert code == stops.EXIT_OK
+    assert "promise not checked: " + RED_SAID in capsys.readouterr().out
+    journal = (state.RUNS / "journal.md").read_text(encoding="utf-8")
+    assert "1 promise(s) not checked" in journal
+
+
+def test_a_red_gate_that_ran_shows_its_promise(tmp_path, monkeypatch, capsys):
+    from agentweft.runner import stops
+
+    code, _ = promised(tmp_path, monkeypatch, DONE)
+    assert code == stops.EXIT_OK
+    assert "promise not checked" not in capsys.readouterr().out
+
+
+def test_a_gate_an_earlier_leg_ran_shows_its_promise(tmp_path, monkeypatch,
+                                                     capsys):
+    from agentweft.runner import stops
+
+    code, _ = promised(tmp_path, monkeypatch, ({}, ""))
+    assert code != stops.EXIT_OK
+    [first] = [p.name for p in state.RUNS.iterdir()
+               if p.is_dir() and not p.name.startswith(".")]
+    capsys.readouterr()
+    code, called = promised(tmp_path, monkeypatch, DONE, "--resume", first)
+    assert (code, "tester.md" in called) == (stops.EXIT_OK, False)
+    assert "promise not checked" not in capsys.readouterr().out
+
+
 def flow(**more):
     raw = {"name": "x", "steps": [{"role": "worker"}, {"role": "verify"}]}
     raw.update(more)
