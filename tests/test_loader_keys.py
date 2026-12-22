@@ -148,6 +148,25 @@ def test_promises_is_a_mapping_and_invariants_a_list():
         refused(flow(promises={"invariants": "one line"}))
 
 
+@pytest.mark.parametrize("raw, said", [
+    (step(must_produce=5), "step 0: must_produce should be the text the"
+     " step's answer has to hold"),
+    (step(must_produce=True), "step 0: must_produce should be the text the"
+     " step's answer has to hold"),
+    (step(on_redo=["worker"]), "step 0: on_redo should be the role the work"
+     " goes back to"),
+    ({"name": "x", "steps": [{"role": "worker"},
+                             {"role": "reviewer", "on_redo": "wroker"}]},
+     "step 1: on_redo: no step or role called wroker, did you mean worker?"),
+    (flow(promises={"invariants": ["one line", 100]}),
+     "promises: invariant 1 should be a line of text")],
+    ids=["must-produce-number", "must-produce-yes", "on-redo-list",
+         "on-redo-typo", "invariant-number"])
+def test_a_value_the_run_reads_as_text_is_refused_at_load_when_it_is_not(
+        raw, said):
+    assert said in refused(raw)
+
+
 SHIPPED = sorted(p.parent for p in Path("flows").glob("*/flow.yaml")) \
     + sorted(p.parent for p in Path("examples").glob("*/flow.yaml"))
 

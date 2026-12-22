@@ -808,6 +808,10 @@ def check(raw):
         inv = raw["promises"].get("invariants") if not more else None
         if inv is not None and not isinstance(inv, list):
             bad.append("promises: invariants should be a list")
+        elif inv:
+            bad.extend("promises: invariant " + str(j) + " should be a line"
+                       " of text" for j, line in enumerate(inv)
+                       if not isinstance(line, str))
     if raw.get("context") is not None:
         more = block("context", raw["context"], CONTEXT_KNOWN)
         bad.extend(more)
@@ -855,6 +859,12 @@ def check(raw):
                        " acceptance or reads acceptance.md")
         if not isinstance(step.get("writes_tests", False), bool):
             bad.append(at + "writes_tests should be true or false")
+        said = step.get("must_produce")
+        if said is not None and not (isinstance(said, str) and said.strip()):
+            bad.append(at + "must_produce should be the text the step's"
+                       " answer has to hold")
+        if step.get("on_redo") is not None:
+            bad.extend(at + c for c in check_on_redo(step["on_redo"], raw))
         if not isinstance(step.get("brief", True), bool):
             bad.append(at + "brief should be true or false")
         if step.get("writes") is not None and step["writes"] not in WRITES:
@@ -948,6 +958,24 @@ def check(raw):
     bad.extend(check_reviewers(raw))
     bad.extend(police.check_keys(raw))
     return bad
+
+
+def check_on_redo(target, raw):
+    """`on_redo:` is who the work goes back to: a role of the flow, or a
+    step by its name (`runner/router.py`)."""
+    if not isinstance(target, str) or not target:
+        return ["on_redo should be the role the work goes back to"]
+    names = []
+    for s in with_investigator(raw).get("steps") or []:
+        if named(s):
+            for name in (s["role"], step_name(s)):
+                if name not in names and (name == s["role"]
+                                          or step_id(s) == name + ".md"):
+                    names.append(name)
+    if target in names:
+        return []
+    return ["on_redo: no step or role called " + target + meant(target, names)
+            + ". there is: " + ", ".join(names)]
 
 
 def check_continue(step):
