@@ -496,8 +496,8 @@ def diff_of(run, changed):
         or getattr(tree, "start", None)
     if tree is None or not getattr(tree, "git", False) or not start:
         return ""
-    out = summary._git(tree.root, "diff", "--unified=0", "--no-color",
-                       "--no-ext-diff", start, "--", *changed) or ""
+    out = summary._diff(tree.root, "--unified=0", start, "--",
+                        *changed) or ""
     tracked = set(summary._lines(summary._git(
         tree.root, "ls-files", "--", *changed)))
     for path in changed:

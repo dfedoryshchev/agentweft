@@ -67,6 +67,15 @@ def _git(place, *args):
     return r.stdout if r.returncode == 0 else None
 
 
+def _diff(place, *args):
+    """-> what `git diff` prints for `args`, None when git fails: paths under
+    `a/` and `b/`, from the top of the repo and never quoted, whatever the
+    person's own git config says of a diff."""
+    return _git(place, "-c", "core.quotepath=false", "-c",
+                "diff.relative=false", "diff", "--no-color", "--no-ext-diff",
+                "--src-prefix=a/", "--dst-prefix=b/", *args)
+
+
 def cause(line):
     """`CAUSE: <where> - <why>` as a sentence that starts in lower case."""
     return "cause" + line[5:] if line.upper().startswith("CAUSE") else line
@@ -302,22 +311,18 @@ class Tree(object):
                     out["commits"].append((sha, subject))
             for kind, args in (("committed", (self.start, "HEAD")),
                                ("uncommitted", ("HEAD",))):
-                diff = _git(self.place, "-c", "core.quotepath=false",
-                            "diff", "--unified=0", "--no-color",
-                            "--no-ext-diff", *(args + ("--", ".")))
+                diff = _diff(self.place, "--unified=0", *args, "--", ".")
                 for path, span in _ranges(diff).items():
                     out["ranges"][(path, kind)] = span
                 for path, found in _touched(diff).items():
                     names.setdefault(path, set()).update(found)
-        unquoted = ("-c", "core.quotepath=false")
-        committed = _numstat(_git(self.place, *unquoted, "diff", "--numstat",
-                                  self.start, "HEAD", "--", ".")
-                             if self.start else "")
-        uncommitted = _numstat(_git(self.place, *unquoted, "diff",
-                                    "--numstat", "HEAD", "--", ".")
-                               if self.start else "")
-        listed = _git(self.place, *unquoted, "ls-tree", "-r", "--name-only",
-                      "--full-tree", self.start) if self.start else None
+        committed = _numstat(_diff(self.place, "--numstat", self.start,
+                                   "HEAD", "--", ".") if self.start else "")
+        uncommitted = _numstat(_diff(self.place, "--numstat", "HEAD", "--",
+                                     ".") if self.start else "")
+        listed = _git(self.place, "-c", "core.quotepath=false", "ls-tree",
+                      "-r", "--name-only", "--full-tree", self.start) \
+            if self.start else None
         # a listing git could not give counts every test file as one the
         # run started with, so a changed one still owes its ruling
         held = set(_lines(listed)) if listed is not None else None

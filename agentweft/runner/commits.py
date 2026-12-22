@@ -109,7 +109,8 @@ def back(folder, place):
     if code != 0:
         return left + ": git rev-list failed: " + err.strip()
     if out.strip() != "0":
-        _, names, _ = _git(place, "diff", "--name-only", "-z",
+        _, names, _ = _git(place, "-c", "diff.relative=false", "diff",
+                           "--name-only", "-z",
                            kept["was"] + "..." + kept["branch"])
         held = sorted(n for n in names.split("\0") if n)
         shown = ", ".join(held[:SHOWN]) + (

@@ -183,6 +183,42 @@ def test_size_leaves_out_what_a_test_run_writes_on_its_own(tmp_path):
     assert [p for p, _, _ in sizing.changed(repo)] == ["pkg/mul.py"]
 
 
+@pytest.mark.parametrize("said", [
+    {"diff.noprefix": "true"}, {"diff.mnemonicPrefix": "true"},
+    {"diff.srcPrefix": "old/", "diff.dstPrefix": "new/"},
+    {"diff.relative": "true"}, {"color.ui": "always"},
+], ids=["noprefix", "mnemonic", "own prefixes", "relative", "colour"])
+def test_a_change_is_read_the_same_whatever_git_config_says_of_a_diff(
+        tmp_path, said):
+    import subprocess
+    import types
+
+    from agentweft.runner import gating, retro, sizing, summary
+
+    repo = a_repo(tmp_path, {"pkg/calc.py": "x = 1" + NL,
+                             "pkg/gone.py": "y = 1" + NL})
+    place = repo / "pkg"
+    run = types.SimpleNamespace(tree=summary.Tree(place), workdir=place)
+    (place / "calc.py").write_text("x = 2" + NL + "z = 3" + NL,
+                                   encoding="utf-8")
+    (place / "gone.py").unlink()
+
+    def seen():
+        got = run.tree.changes()
+        return (sizing.changed(place), gating.added_since_start(run),
+                [got[k] for k in ("files", "ranges", "names")],
+                retro.diff_of(run, ["pkg/calc.py", "pkg/gone.py"]))
+
+    plain = seen()
+    assert plain[0] == [("pkg/calc.py", ["x = 2", "z = 3"], 1),
+                        ("pkg/gone.py", [], 1)]
+    for key, value in said.items():
+        subprocess.run(["git", "-C", str(repo), "config", key, value],
+                       check=True, capture_output=True)
+    for now, was in zip(seen(), plain):
+        assert now == was
+
+
 @pytest.mark.parametrize("name", ["caf" + E + ".py", "two words.py"])
 def test_a_changed_tracked_file_is_sized_whatever_its_name(tmp_path, name):
     repo = a_repo(tmp_path, {name: "x = 1" + NL})

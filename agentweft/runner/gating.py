@@ -598,14 +598,13 @@ def added_since_start(run):
     many taken out)} for what the run changed since it started, read from
     git, a new file whole; the run's own records and the files dirty before
     it left out. None outside a git work tree with a commit to start from."""
-    from .summary import _git, _porcelain
+    from .summary import _diff, _porcelain
 
     tree = run.tree
     if not tree.git or not tree.start:
         return None
-    files = diffed(_git(run.workdir, "-c", "core.quotepath=false", "diff",
-                        "--unified=0", "--no-color", "--no-ext-diff",
-                        "--no-renames", tree.start, "--", "."))
+    files = diffed(_diff(run.workdir, "--unified=0", "--no-renames",
+                         tree.start, "--", "."))
     for code, rel in _porcelain(run.workdir):
         if code == "??":
             try:

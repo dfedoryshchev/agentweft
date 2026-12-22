@@ -27,7 +27,7 @@ def changed(place, since="HEAD", paths=()):
     from agentweft.guardrails.snapshot import is_litter
 
     from .gating import diffed
-    from .summary import _git, _porcelain
+    from .summary import _diff, _git, _porcelain
 
     top = _git(place, "rev-parse", "--show-toplevel")
     if top is None or _git(place, "rev-parse", "--verify", "--quiet",
@@ -41,9 +41,8 @@ def changed(place, since="HEAD", paths=()):
             named.append(full.relative_to(top).as_posix())
         except ValueError:
             raise ValueError(p + " is outside the work tree " + str(top))
-    files = diffed(_git(place, "-c", "core.quotepath=false", "diff",
-                        "--unified=0", "--no-color", "--no-ext-diff",
-                        "--no-renames", str(since), "--", "."))
+    files = diffed(_diff(place, "--unified=0", "--no-renames", str(since),
+                         "--", "."))
     for code, rel in _porcelain(place):
         if code == "??" and not is_litter(rel) and (top / rel).is_file():
             text = (top / rel).read_text(encoding="utf-8", errors="replace")
