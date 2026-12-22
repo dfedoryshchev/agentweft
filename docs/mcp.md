@@ -118,7 +118,8 @@ of only what the session acts on: nothing while the run works; the run, its
 state and the question's id beside `ask` while it waits on a question asked
 with the picker (the question objects and `show`, the run's words for it
 fenced, for one asked without it); the run, its state and `show` once it
-ended, never the head. `content` is one
+ended, never the head; a cancelled run's block is `show` alone, the outcome
+its first line and said once. `content` is one
 text block for the operator, one line of where the run is: `progress` while
 it works, `run <id> waits on the operator: <the question's first line>`
 while it waits, or the end's state and outcome (`run <id> completed:
@@ -189,12 +190,16 @@ the task at once, its id the run's; its `statusMessage` is the line above
 from the first poll. it is never `input_required`: it completes once the run
 waits on a question or ends, its `result` the tool result `run_wait` would
 give then (the question with `ask`, or the end). the session asks the
-question and calls `run_answer`, which starts the next leg and returns a new
-task whose id is that leg's, carrying the run on to its next question or
-end. `run_wait` on a run still working returns the task of its working leg;
+question and calls `run_answer`, which starts the next leg and returns at
+once a new task whose id is that leg's, carrying the run on to its next
+question or end; a leg refused before it began completes its task with what
+refused it, as an error. `run_wait` on a run still working returns the task of its working leg;
 on a run that waits or ended it answers at once. a task whose leg an answer
-has carried on past reads `completed`; a cancelled run's task reads
-`cancelled`. `tasks/get` and `tasks/cancel` take any leg's id. Claude Code
+has carried on past reads `completed`. a run cancelled from elsewhere (a
+terminal), or not yet stopped when `run_cancel` came back, completes its
+task with the end as its result; one whose end `run_cancel` handed back, or
+that `tasks/cancel` asked for, reads `cancelled`, so an end reaches the
+session once. `tasks/get` and `tasks/cancel` take any leg's id. Claude Code
 keeps a task it polls across a restart of the session; a later session
 takes up a run by `run_wait` with its id, since the run's legs never
 depended on the session.
@@ -529,7 +534,8 @@ the list item above it, and the session prints `show` once and never the
 data the result carries under its first line. Claude Code shows the result
 of a call the session made itself (`run_cancel`, a `run_wait` that comes
 back at once) whole in the tool's box, so after such an end the session
-prints nothing: the view shows once, in the box; an end that comes as a
+prints nothing and promises nothing more: the view shows once, in the box;
+an end that comes as a
 task's result is the one the session prints. a policed run's data line comes first, the
 outcome line and the rest in one fence built the same way. the head and the
 handoff stay in the run's folder, for agents; the session reads the handoff

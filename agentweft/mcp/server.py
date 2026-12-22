@@ -404,33 +404,37 @@ def data_marked(value, source):
 
 
 def shown(found):
-    """-> the one line a client shows the operator for a run: the progress
-    line while it works, the open question's first line while it waits, the
-    end's state and outcome once it ended, with what refused a leg refused
-    before it began; marked as data where a model's
-    words are in it. the model reads the structured half, which a client
-    hands it in place of the text."""
+    """-> `line_of` as a client shows it to the operator, marked as data
+    where a model's words are in it. the model reads the structured half,
+    which a client hands it in place of the text."""
+    text = line_of(found)
+    if policed(found):
+        return police.untrusted(text, "run " + str(found.get("run")))
+    return text
+
+
+def line_of(found):
+    """-> the one line that says where a run is: the progress line while it
+    works, the open question's first line while it waits, the end's state
+    and outcome once it ended, with what refused a leg refused before it
+    began."""
     from agentweft.runner import said as said_
 
     run = str(found.get("run"))
     status = found.get("status")
     if status == taskstate.WORKING:
-        text = moved(found)
-    elif status == taskstate.INPUT and found.get("questions"):
-        text = "run " + run + " waits on the operator: " + question.shown(
+        return moved(found)
+    if status == taskstate.INPUT and found.get("questions"):
+        return "run " + run + " waits on the operator: " + question.shown(
             found["questions"][0]).split("\n")[0]
-    else:
-        end = str(found.get("outcome") or found.get("head") or "")
-        title = str(found.get("head") or "").split("\n")[0]
-        if status == taskstate.CANCELLED and end == stops.outcome(
-                stops.INTERRUPT) and title.startswith("# ") and ": " in title:
-            end = title.partition(": ")[2]
-        if isinstance(found.get("refused"), str):
-            end = end.split("\n")[0] + " " + found["refused"].split("\n")[0]
-        text = said_.ended_line(run, status, found.get("reason"), end)
-    if policed(found):
-        return police.untrusted(text, "run " + run)
-    return text
+    end = str(found.get("outcome") or found.get("head") or "")
+    title = str(found.get("head") or "").split("\n")[0]
+    if status == taskstate.CANCELLED and end == stops.outcome(
+            stops.INTERRUPT) and title.startswith("# ") and ": " in title:
+        end = title.partition(": ")[2]
+    if isinstance(found.get("refused"), str):
+        end = end.split("\n")[0] + " " + found["refused"].split("\n")[0]
+    return said_.ended_line(run, status, found.get("reason"), end)
 
 
 def result_of(found, client=None):
@@ -438,13 +442,18 @@ def result_of(found, client=None):
     (`clients/schema.py`): what kind of result it is, the run's facts, the
     one line for the operator and the full view. `said` and `head` are the
     run's words unmarked, for what the operator reads; the view carries them
-    marked as data for a policed run (`data_marked`)."""
+    marked as data for a policed run (`data_marked`). a cancelled run's
+    `said` opens on `line_of`, which names the step and who cancelled it
+    where the event of its end does not."""
     seen = view(found, client)
     status = found.get("status")
+    own = words(found, client) or found.get("carrying")
+    if status == taskstate.CANCELLED:
+        own = "\n".join([line_of(found)] + (own or "").split("\n")[1:])
     return {"v": 1, "kind": "working" if status == taskstate.WORKING
             else "asks" if status == taskstate.INPUT else "ended",
             "run": found.get("run"), "status": status,
-            "said": cut(words(found, client) or found.get("carrying")),
+            "said": cut(own),
             "head": cut(found.get("head")) if status in ENDED else None,
             "handoff": seen.get("handoff"), "progress": seen.get("progress"),
             "asking": None, "line": shown(found), "view": seen,
@@ -457,7 +466,10 @@ def called(found, error=False, client=None, ask=None):
     the adapter renders none. a run waiting on a question
     the adapter asks with its picker carries `ask` in the structured half:
     the picker alone, its question marked as data for a policed run. `ask` is
-    the Ask already taken for it (`asked_as`), taken here when None."""
+    the Ask already taken for it (`asked_as`), taken here when None. a
+    cancelled run's folded text is its `show` alone, the gap under its
+    outcome widened to `FOLD`: the box a cancel answers in shows the whole
+    of it, so a line above it would say the outcome twice."""
     if client is None:
         from agentweft import clients
 
@@ -484,8 +496,11 @@ def called(found, error=False, client=None, ask=None):
     if structured is not None and getattr(client, "folds", False):
         end = found.get("status") in ENDED and "ask" not in structured \
             and isinstance(structured.get("show"), str)
-        text = text + FOLD + (structured["show"] if end
-                              else json.dumps(structured))
+        if end and found["status"] == taskstate.CANCELLED:
+            text = structured["show"].replace("\n\n", FOLD, 1)
+        else:
+            text = text + FOLD + (structured["show"] if end
+                                  else json.dumps(structured))
         structured = None
     out = {"content": [{"type": "text", "text": text}]}
     if structured is not None:
@@ -498,16 +513,19 @@ def unfolded(result):
     """-> the data a tool's result carries: its structured half, else what a
     folded result (`FOLD`) carries below its line; None for neither. an
     end's fold holds its view alone, as text the session prints, so its run
-    and status are read off the line."""
+    and status are read off the line; a cancelled run's line is the view's
+    own first."""
     if "structuredContent" in result:
         return result["structuredContent"]
     text = ((result.get("content") or [{}])[0] or {}).get("text") or ""
-    if FOLD not in text:
-        return None
-    line, below = text.split(FOLD, 1)
+    line, _, below = text.partition(FOLD)
     if below.lstrip().startswith("{"):
         return json.loads(below)
     m = ENDED_LINE.search(line)
+    if m and m.group(2) == taskstate.CANCELLED:
+        below = text.replace(FOLD, "\n\n", 1)
+    if not below:
+        return None
     return {"run": m.group(1) if m else None,
             "status": m.group(2) if m else None, "show": below.lstrip("\n")}
 
@@ -761,13 +779,15 @@ def leg_task(found, task, client):
     nothing: a task follows one leg, working while that leg works, and
     completes once the run waits on a question or ends, its result the
     tool's result for the run then (`called`); a task whose leg an answer
-    has carried on past is completed too. a cancelled run's task is
-    cancelled."""
+    has carried on past is completed too. a run cancelled from elsewhere (a
+    terminal) completes it the same way, since a cancelled task carries no
+    result; one this client cancelled and was told of (`TOLD`) reads
+    cancelled, so its end is handed over once."""
     run = found["run"]
     status = found["status"]
     if status == taskstate.WORKING and working_leg(found) == task:
         state_ = taskstate.WORKING
-    elif status == taskstate.CANCELLED:
+    elif status == taskstate.CANCELLED and run in TOLD:
         state_ = taskstate.CANCELLED
     else:
         state_ = taskstate.COMPLETED
@@ -798,6 +818,9 @@ def task_made(run, leg, client, carrying):
 # so a second task on a leg would deliver its question twice
 FOLLOWED = set()
 FOLLOWING = threading.Lock()
+# the runs this server's client cancelled itself and has the end of, from
+# the call that cancelled it
+TOLD = set()
 
 
 def legs_tasked(params, legacy):
@@ -1102,6 +1125,11 @@ def run_answer(args, params, legacy):
                           by="relayed:" + client_of(params), detached=True)
     except ValueError as e:
         return said(str(e))
+    client = legs_tasked(params, legacy)
+    if client is not None:
+        # a leg refused before it began ends its task with what refused it
+        return task_made(got["run"], got["leg"], client,
+                         "carries on with the operator's answer")
     if landed(got["leg"]) is False:
         found = door.status(got["run"])
         if found is not None and found.get("refused"):
@@ -1109,10 +1137,6 @@ def run_answer(args, params, legacy):
         return said("the answer did not carry " + got["run"] + " on: leg "
                     + got["leg"] + " ended before it wrote anything. "
                     + (door.printed(got["leg"]) or "it printed nothing"))
-    client = legs_tasked(params, legacy)
-    if client is not None:
-        return task_made(got["run"], got["leg"], client,
-                         "carries on with the operator's answer")
     return said("answered; " + got["leg"] + " carries " + got["run"]
                 + " on. run_wait for what comes next", error=False)
 
@@ -1123,12 +1147,19 @@ def cancelled(run, by, client=None):
     within CANCEL_WAIT (run_wait or a later cancel reads it closed); an
     error carrying the pids when it still runs after its legs were ended
     from outside; the run as it ended when it already had. rendered by
-    `client`, the plain adapter when None."""
-    if door.status(run) is None:
+    `client`, the plain adapter when None. an end it hands back is TOLD
+    before the cancel is asked for, since a poll of the run's task may read
+    the run cancelled before this call returns."""
+    was = door.status(run)
+    if was is None:
         return no_run(run)
+    TOLD.add(was["run"])
+    ended = None
     try:
         found = door.cancel(run, by=by, wait=CANCEL_WAIT)
+        ended = found if found["status"] in ENDED else None
     except door.Ended as e:
+        ended = e.found
         return called(e.found, client=client) if e.found \
             else said(str(e), error=False)
     except door.StillRuns as e:
@@ -1137,6 +1168,9 @@ def cancelled(run, by, client=None):
         return out
     except ValueError as e:
         return said(str(e))
+    finally:
+        if ended is None:
+            TOLD.discard(was["run"])
     return called(found, client=client)
 
 
@@ -1345,6 +1379,7 @@ def task_cancel(params):
     run = door.run_of(task_id(params))
     if door.status(run) is None:
         raise Refused(INVALID, "unknown task id")
+    TOLD.add(run)
     try:
         door.cancel(run, by="operator:dialog", wait=CANCEL_WAIT)
     except (door.Ended, door.StillRuns):
