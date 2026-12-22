@@ -44,6 +44,7 @@ import ast
 import json
 import os
 import posixpath
+import time
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import testedits, testread, worktree
@@ -113,10 +114,13 @@ def over(files):
 
 
 class Order(object):
-    """what the run holds: the start snapshot, a red proof or a skip."""
+    """what the run holds: the start snapshot, a red proof or a skip.
+    `began` is the clock time it was made at, as this leg of the run starts
+    and before any step."""
 
     def __init__(self, start, skip="", proof=None, cmd=None,
                  additions=False, own=()):
+        self.began = time.time()
         self.start = start
         self.own = set(own)
         self.skip = skip

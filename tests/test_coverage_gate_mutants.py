@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from agentweft.guardrails import gates
+from agentweft.guardrails.redorder import Order
 from agentweft.orchestrate import workflow
 
 
@@ -82,7 +83,7 @@ def test_a_missing_report_names_its_path(work):
 def test_a_folder_where_the_report_goes_says_why_it_cannot_read(work):
     (work / "coverage.xml").mkdir()
     r = gate(work).run("")
-    why = os.strerror(errno.EISDIR)
+    why = os.strerror(errno.EACCES if os.name == "nt" else errno.EISDIR)
     assert not r
     assert r.detail == "cannot read coverage.xml: " + why
     assert r.issue == "could not read the coverage report coverage.xml: " + why
@@ -100,24 +101,19 @@ def test_a_report_that_is_not_xml_says_what_the_parser_said(work):
     assert r.issue == "could not read the coverage report coverage.xml: " + why
 
 
-def test_a_report_older_than_the_gate_is_not_trusted(work):
-    write(work, report([("a.py", [("1", "1")])]))
-    g = gate(work)
-    g.made = os.stat(str(work / "coverage.xml")).st_mtime + 2.5
-    r = g.run("")
-    assert not r
-    assert r.detail == "coverage.xml is older than this gate"
-    assert r.issue == ("could not trust the coverage report coverage.xml: it"
-                       " is older than this gate, so this run did not write"
-                       " it")
-
-
-def test_a_report_written_at_the_edge_of_the_slack_is_trusted(work):
+@pytest.mark.parametrize("began, old", [
+    (1000.0, False), (1000.5, True), (None, False)],
+    ids=["at the edge of the slack", "past it", "a gate no run made"])
+def test_a_report_is_old_past_the_slack_before_the_run_began(work, began,
+                                                             old):
     write(work, report([("a.py", [("1", "1")])]))
     os.utime(str(work / "coverage.xml"), (998, 998))
     g = gate(work)
-    g.made = 1000.0
-    assert g.run("")
+    if began is not None:
+        g.order = Order(None)
+        g.order.began = began
+    r = g.run("")
+    assert r.ok and bool(r.would) is old
 
 
 @pytest.mark.parametrize("number, hits", [

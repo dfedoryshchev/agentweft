@@ -6,9 +6,10 @@ import time
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import gates
+from agentweft.guardrails import gates, redorder
+from agentweft.guardrails.gates.base import OBSERVED
 from agentweft.orchestrate import workflow
-from agentweft.runner import engine, prompts, resume, state
+from agentweft.runner import engine, prompts, resume, state, summary, trace
 
 
 def report(lines, rate=None):
@@ -131,14 +132,46 @@ def test_a_report_path_that_is_a_folder_fails_the_gate_by_name(tmp_path,
     assert not r and "coverage.xml" in r.detail, r.detail
 
 
-def test_a_report_left_by_an_earlier_run_fails_the_gate(tmp_path,
-                                                       monkeypatch):
+def a_dated_report(tmp_path, monkeypatch, hits, age):
+    """-> (a coverage gate of a run that began 100s ago over a floor of 80,
+    the report written `age` seconds ago)."""
     work = place(tmp_path, monkeypatch, {"overall": 80})
-    write(work, report({"a.py": [1, 1, 1, 1, 1]}))
-    old = time.time() - 3600
-    os.utime(work / "coverage.xml", (old, old))
-    r = gate(work).run("anything")
-    assert not r and "older" in r.detail, r.detail
+    write(work, report({"a.py": hits}))
+    then = time.time() - age
+    os.utime(work / "coverage.xml", (then, then))
+    order = redorder.Order(None)
+    order.began = time.time() - 100
+    return gates.build({"gate": "coverage"}, where=work, order=order)
+
+
+OLD = ("coverage.xml was written before this leg of the run started, so it"
+       " may be another run's (100% of 2 lines, overall floor is 80)")
+
+
+def test_a_report_left_by_an_earlier_run_is_observed(tmp_path, monkeypatch):
+    r = a_dated_report(tmp_path, monkeypatch, [1, 1], 3600).run("anything")
+    assert (r.ok, r.skipped, r.detail) == (True, True, OBSERVED + OLD)
+    assert r.would == ["coverage: " + OLD]
+    assert summary.would_stop([{"step": "w", "gates": [
+        trace.gate_line(r)]}]) == ["coverage: " + OLD]
+
+
+def test_a_report_an_earlier_step_of_the_run_wrote_is_read(tmp_path,
+                                                           monkeypatch):
+    r = a_dated_report(tmp_path, monkeypatch, [1, 1], 50).run("anything")
+    assert (r.ok, r.skipped, list(r.would)) == (True, False, [])
+    assert r.detail == "100% of 2 lines, overall floor is 80"
+
+
+def test_a_report_of_an_earlier_run_under_the_floor_still_fails(tmp_path,
+                                                                monkeypatch):
+    r = a_dated_report(tmp_path, monkeypatch, [1, 0], 3600).run("anything")
+    assert (r.ok, r.detail) == (False, "50% of 2 lines, overall floor is 80")
+
+
+def test_a_run_s_order_says_when_the_run_began():
+    before = time.time()
+    assert before <= redorder.Order(None).began <= time.time()
 
 
 def test_critical_counts_only_the_files_it_is_pointed_at(tmp_path, monkeypatch):

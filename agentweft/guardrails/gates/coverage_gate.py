@@ -1,6 +1,5 @@
 import fnmatch
 import os
-import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from .base import Gate, register
 
 KNOWN = ("report", "floor", "paths")
 # a file system that keeps whole seconds, or two, rounds a report written
-# just after the gate was made to before it
+# just after the run began to before it
 SLACK = 2
 
 
@@ -31,12 +30,6 @@ class CoverageGate(Gate):
 
     name = "coverage"
     options = KNOWN
-
-    def __init__(self, **opts):
-        super().__init__(**opts)
-        # a step's gates are all made before the first runs, so the command
-        # gate that writes the report runs after this
-        self.made = time.time()
 
     def run(self, text):
         odd = [k for k in self.opts if k not in KNOWN]
@@ -86,16 +79,6 @@ class CoverageGate(Gate):
                                   "could not read the coverage report "
                                   + name + ": " + str(e))
 
-        try:
-            written = os.stat(str(where / name)).st_mtime
-        except OSError:
-            written = None
-        if written is not None and written < self.made - SLACK:
-            return self.could_not(False, name + " is older than this gate",
-                                  "could not trust the coverage report "
-                                  + name + ": it is older than this gate,"
-                                  " so this run did not write it")
-
         # one file can be written once per class in it, so a line is keyed on
         # the file and covered if any of its copies was hit.
         hit = {}
@@ -121,6 +104,20 @@ class CoverageGate(Gate):
         covered = sum(1 for v in hit.values() if v)
         said = (str(covered * 100 // len(hit)) + "% of " + str(len(hit))
                 + " lines, " + floor + " floor is " + str(want))
-        if covered * 100 >= want * len(hit):
-            return self.ok(said)
-        return self.fail(said)
+        if covered * 100 < want * len(hit):
+            return self.fail(said)
+        if self.old(where / name):
+            return self.observed(name + " was written before this leg of the"
+                                 " run started, so it may be another run's ("
+                                 + said + ")")
+        return self.ok(said)
+
+    def old(self, path):
+        """whether the report at `path` was there before the run began. a
+        gate built outside a run has no start to hold it to."""
+        began = getattr(self.order, "began", None)
+        try:
+            return began is not None \
+                and os.stat(str(path)).st_mtime < began - SLACK
+        except OSError:
+            return False
