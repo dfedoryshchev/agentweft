@@ -2292,11 +2292,12 @@ def red_first_held(run, results, step):
 def record_fixed(run, h):
     """-> the `already-broken` line for the mark held in `h` read off the
     newest red-first record of its test (`red_first_held`), "" when there is
-    none, or the test (`judged`) or the product is not as that gate ran
-    them. no test runs."""
+    none, it names no test id or step, or the test (`judged`) or the
+    product is not as that gate ran them. no test runs."""
     held = h.get("record")
     start = getattr(run, "start", None)
-    if not isinstance(held, dict) or not held.get("judged") or start is None:
+    if not isinstance(held, dict) or not held.get("judged") or start is None \
+            or not all(isinstance(held.get(k), str) for k in ("test", "step")):
         return ""
     if judged(start, held["test"]) != held["judged"] \
             or product_seen(start) != held.get("product"):
