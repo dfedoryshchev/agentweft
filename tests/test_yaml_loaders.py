@@ -41,3 +41,21 @@ def test_a_connectors_file_that_says_one_key_twice_is_refused_naming_it(
     with pytest.raises(ValueError) as e:
         connectors.operator()
     assert str(e.value) == str(path) + ": could not be read: " + said
+
+
+@pytest.mark.parametrize("written, said", [
+    (b"connectors:\n  claude: {strong: a}\nconnectors: {}\n",
+     "duplicate key: connectors"),
+    (b"connectors: " + b"[" * 5000, "nested too deep to read"),
+    (b"connectors:\n  caf\xe9: {}\n", "not utf-8"),
+], ids=["connectors-twice", "nested-too-deep", "cp1252"])
+def test_a_tier_table_that_cannot_be_read_as_written_is_refused_naming_it(
+        tmp_path, written, said):
+    from agentweft import tiers
+
+    path = tmp_path / "tiers.yaml"
+    path.write_bytes(written)
+    with pytest.raises(ValueError) as e:
+        tiers.load(path)
+    assert str(e.value).startswith(str(path) + " ")
+    assert said in str(e.value)

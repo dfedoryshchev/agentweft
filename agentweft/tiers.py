@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from agentweft.flow import reader
 from agentweft.flow.spec import LEVELS
 from agentweft.flow.spec import TIERS as MARKS
 from agentweft.providers import connectors, schema
@@ -88,11 +89,16 @@ def load(path=None):
     path = Path(path) if path else SHIPPED
     if not path.is_file():
         raise ValueError(str(path) + " is not there")
-    text = path.read_text(encoding="utf-8")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(str(path) + " is not utf-8 text")
     if not text.strip():
         raise ValueError(str(path) + " is empty")
     try:
-        data = yaml.safe_load(text)
+        data = reader.read(text)
+    except reader.Refused as e:
+        raise ValueError(str(path) + " is not yaml as written: " + str(e))
     except yaml.YAMLError:
         raise ValueError(str(path) + " is not yaml")
     if not isinstance(data, dict):
