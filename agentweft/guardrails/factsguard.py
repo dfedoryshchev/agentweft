@@ -216,7 +216,8 @@ def breaches(line, folder):
             or not line.get("file"):
         return []
     try:
-        said = (Path(folder) / line["file"]).read_text(encoding="utf-8")
+        said = (Path(folder) / line["file"]).read_bytes().decode(
+            "utf-8", "replace")
     except OSError:
         return []
     if not REDO.search(said):

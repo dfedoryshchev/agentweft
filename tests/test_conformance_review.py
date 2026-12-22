@@ -151,3 +151,12 @@ def test_a_convention_line_on_a_verdict_that_is_no_redo_counts_nothing(
                                               writes)
     assert code == stops.EXIT_OK
     assert "contradicted 0" in facts.read(project)[0].get("seen")
+
+
+def test_an_answer_cut_mid_letter_still_names_its_breaches(tmp_path):
+    from agentweft.guardrails import factsguard
+
+    (tmp_path / "reviewer.md").write_bytes(
+        b"VERDICT: redo\nCONVENTION: F-0003\nthe caf\xc3")
+    redo = {"step": "reviewer.md", "outcome": "redo", "file": "reviewer.md"}
+    assert factsguard.breaches(redo, tmp_path) == ["F-0003"]
