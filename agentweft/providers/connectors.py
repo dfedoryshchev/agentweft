@@ -297,12 +297,15 @@ def check_file(data):
     bad = []
     if isinstance(declared, dict):
         for name, block in declared.items():
+            if not isinstance(name, str):
+                bad.append("connectors: " + untext(name, "a connector's"))
+                continue
             bad.extend("connectors: " + str(name) + ": " + c
                        for c in check_connector(name, block))
         rest = dict(data, connectors={})
     else:
         rest = data
-    bad = schema.check(rest) + bad
+    bad = schema.check(rest) + names_refused(data.get("select")) + bad
     if bad:
         return bad
     known = merged(declared if isinstance(declared, dict) else {})
@@ -314,6 +317,41 @@ def check_file(data):
                            " connector")
             elif names.count(name) > 1:
                 bad.append("select: " + where + ": names " + name + " twice")
+    return bad
+
+
+# what yaml reads a bare key as when it is not text, for the line that says so
+READ_AS = ((bool, "true or false"), (int, "a number"), (float, "a number"),
+           (type(None), "null"))
+
+
+def untext(name, whose):
+    """-> the line for a name yaml read as something other than text."""
+    import datetime
+
+    what = next((w for t, w in READ_AS if isinstance(name, t)), None) or (
+        "a date" if isinstance(name, datetime.date) else type(name).__name__)
+    return (str(name) + ": " + whose + " name should be text; yaml reads this"
+            " one as " + what + ": write it in quotes")
+
+
+def names_refused(select):
+    """-> a line for each role or flow `select:` keys by a name yaml read as
+    something other than text, which no step's role or flow would match."""
+    bad = []
+    select = select if isinstance(select, dict) else {}
+    flows = select.get("flows") if isinstance(select.get("flows"), dict) \
+        else {}
+    for where, rules in [("select: ", select)] + [
+            ("select: flows: " + str(f) + ": ", r) for f, r in flows.items()
+            if isinstance(f, str)]:
+        roles = rules.get("roles") if isinstance(rules, dict) else None
+        for role in roles if isinstance(roles, dict) else ():
+            if not isinstance(role, str):
+                bad.append(where + "roles: " + untext(role, "a role's"))
+    for flow in flows:
+        if not isinstance(flow, str):
+            bad.append("select: flows: " + untext(flow, "a flow's"))
     return bad
 
 

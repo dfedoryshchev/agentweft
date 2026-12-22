@@ -227,6 +227,33 @@ def test_an_empty_or_unparseable_operator_file_is_refused(tmp_path,
     assert str(e.value).startswith(str(path) + ": ")
 
 
+STUB = "\n    adapter: stub\n    auth: {kind: none}\n"
+
+
+@pytest.mark.parametrize("text, said", [
+    ("version: 1\nconnectors:\n  1:" + STUB,
+     "connectors: 1: a connector's name should be text"),
+    ("version: 1\nconnectors:\n  yes:" + STUB,
+     "connectors: True: a connector's name should be text"),
+    ("version: 1\nconnectors:\n  2026-01-01:" + STUB,
+     "connectors: 2026-01-01: a connector's name should be text"),
+    ("version: 1\nselect:\n  roles:\n    1: stub\n",
+     "select: roles: 1: a role's name should be text"),
+    ("version: 1\nselect:\n  flows:\n    ~: {default: stub}\n",
+     "select: flows: None: a flow's name should be text"),
+], ids=["number", "yes", "date", "role", "flow"])
+def test_a_name_yaml_reads_as_no_text_is_refused_naming_it(tmp_path,
+                                                           monkeypatch, text,
+                                                           said):
+    path = tmp_path / "connectors.yml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setenv("AGENTWEFT_CONNECTORS", str(path))
+    with pytest.raises(ValueError) as e:
+        connectors.declared()
+    assert str(e.value).startswith(str(path) + ": ")
+    assert said in str(e.value)
+
+
 def test_a_named_operator_file_that_is_not_there_is_refused(tmp_path,
                                                             monkeypatch):
     gone = tmp_path / "nowhere" / "connectors.yml"
