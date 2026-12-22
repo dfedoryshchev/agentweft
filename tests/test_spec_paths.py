@@ -27,3 +27,14 @@ def test_a_file_under_docs_spec_is_a_spec_file_and_no_test(path):
 def test_a_spec_folder_no_spec_glob_names_still_holds_tests(path):
     assert snapshot.is_test(path)
     assert not snapshot.is_spec(path)
+
+
+@pytest.mark.parametrize("path", ["pkg/calc_test.go", "calc_test.go",
+                                  "internal/x/y_test.go"])
+def test_a_go_test_beside_its_code_is_a_test(path):
+    assert snapshot.is_test(path)
+
+
+def test_a_go_file_not_named_like_a_test_is_product():
+    assert not snapshot.is_test("pkg/calc.go")
+    assert not snapshot.is_test("pkg/test.go")
