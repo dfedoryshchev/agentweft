@@ -568,8 +568,11 @@ def named_as(word):
 
 def program(words):
     """-> (its name, lowercased and without a path or .exe, its arguments).
-    a wrapper ahead of it (WRAPPERS) is skipped with its own options."""
+    a wrapper ahead of it (WRAPPERS) is skipped with its own options, and so
+    is a keyword that opens a compound command ahead of it (KEYWORDS)."""
     k = 0
+    while k < len(words) - 1 and words[k] in KEYWORDS:
+        k = k + 1
     while k < len(words) and (re.match(r"^[A-Za-z_][A-Za-z0-9_]*=", words[k])
                               or named_as(words[k]).lower() in WRAPPERS):
         wrapper = named_as(words[k]).lower()
