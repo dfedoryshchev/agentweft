@@ -170,3 +170,23 @@ def test_a_pytest_config_above_the_place_that_only_collects_does_not_pass(
     r = a_pytest_place(tmp_path, "[pytest]\naddopts = " + opt + "\n").run(
         "anything")
     assert not r and "no test ran" in r.detail, r.detail
+
+
+SKIP_ALL = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
+            "    for item in items:\n"
+            "        item.add_marker(pytest.mark.skip(reason='later'))\n")
+
+
+def test_a_pytest_run_that_skipped_every_test_does_not_pass(tmp_path):
+    g = a_pytest_place(tmp_path)
+    (tmp_path / "project" / "conftest.py").write_text(SKIP_ALL,
+                                                      encoding="utf-8")
+    r = g.run("anything")
+    assert not r and "no test ran" in r.detail, r.detail
+
+
+def test_a_pytest_run_that_skipped_some_tests_passes(tmp_path):
+    g = a_pytest_place(tmp_path, tests=(
+        "import pytest\n\n\ndef test_a():\n    assert True\n\n\n"
+        "@pytest.mark.skip(reason='later')\ndef test_b():\n    pass\n"))
+    assert g.run("anything")

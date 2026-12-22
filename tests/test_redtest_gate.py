@@ -550,3 +550,17 @@ def test_red_false_fails_a_config_above_the_place_that_only_collects(
                                + NL).run("patched" + NL
                                          + "TEST: test_bug.py::test_it")
     assert not r and "no test ran" in r.detail, r.detail
+
+
+
+def test_red_false_keeps_a_pytest_run_whose_test_skipped_observed(tmp_path):
+    # tests/test_skipped_not_green.py: a red test that skips is observed and
+    # the run ends done; the all-skipped check is the command gate's alone
+    g = a_patched_pytest_place(tmp_path)
+    (tmp_path / "project" / "conftest.py").write_text(
+        "import pytest" + NL + NL + NL
+        + "def pytest_collection_modifyitems(items):" + NL
+        + "    for item in items:" + NL
+        + "        item.add_marker(pytest.mark.skip(reason='later'))" + NL,
+        encoding="utf-8")
+    assert g.run("patched" + NL + "TEST: test_bug.py::test_it")

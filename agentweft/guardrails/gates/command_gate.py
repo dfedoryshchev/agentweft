@@ -154,6 +154,7 @@ class CommandGate(Gate):
 PYTEST = ("pytest", "py.test")
 COLLECTED = re.compile(r"^=*\s*\d+ tests? collected in [\d.]+s\b")
 NONE_RAN = re.compile(r"^=*\s*no tests ran in [\d.]+s\b")
+NOT_RUN = {"skipped", "deselected", "warning", "warnings"}
 
 
 def runs_pytest(argv):
@@ -164,18 +165,25 @@ def runs_pytest(argv):
     return any(a == "-m" and b == "pytest" for a, b in zip(names, names[1:]))
 
 
-def no_test_ran(argv, output):
+def no_test_ran(argv, output, skips=True):
     """-> why an exit 0 of a pytest run shows no test ran, else "". an ini
     or plugin can add --co, --setup-plan or --setup-only, and pytest exits 0
-    having only collected or planned the tests."""
+    having only collected or planned the tests; a conftest can skip every
+    test, and the closing tally then counts skips alone. `skips` False
+    leaves that second case out."""
     if not runs_pytest(argv):
         return ""
     lines = [line.strip()
              for line in COLOUR.sub("", output or "").splitlines()]
-    if any(TALLY.match(line) for line in lines):
+    tally = next((m for m in map(TALLY.match, reversed(lines)) if m), None)
+    if tally is None:
+        if any(NONE_RAN.match(line) or COLLECTED.match(line)
+               for line in lines):
+            return "no test ran: pytest only collected or planned the tests"
         return ""
-    if any(NONE_RAN.match(line) or COLLECTED.match(line) for line in lines):
-        return "no test ran: pytest only collected or planned the tests"
+    kinds = set(re.findall(r"\d+ (\w+)", tally.group(1)))
+    if skips and kinds and kinds <= NOT_RUN:
+        return "no test ran: pytest skipped every test it ran"
     return ""
 
 

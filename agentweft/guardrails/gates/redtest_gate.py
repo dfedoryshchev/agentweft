@@ -313,7 +313,8 @@ class RedTestGate(Gate):
                     testread.read_exit(code, r.stdout + "\n" + r.stderr, i,
                                        want))) for i in ids], place,
                     unloaded is not None)
-            why = no_test_ran(argv, r.stdout + "\n" + r.stderr)
+            # a red test that skips is the red-first gate's to observe
+            why = no_test_ran(argv, r.stdout + "\n" + r.stderr, skips=False)
             return self.fail("exit 0, but " + why) if why else out
         if want_red and code == 0:
             return self.fail("the test passed before the patch")
