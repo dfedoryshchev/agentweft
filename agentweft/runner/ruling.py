@@ -968,7 +968,37 @@ def settling_quote(said):
     return flat(m.group(1)) if m else ""
 
 
-MARKED = re.compile(r"""([^\s:`'"(),]*[./][^\s:`'"(),]*):(\d+)(?:-(\d+))?""")
+class Words(object):
+    """a pattern of a word-led cite, found where `re` would find it: at the
+    start of a word or right where the last match ended. `re` tries every
+    place inside a long word as well, none of which can match, and that took
+    time that grew with the square of the word."""
+
+    PARTS = re.compile(r"""[\s:`'"(),]""")
+
+    def __init__(self, pattern):
+        self.pattern = re.compile(pattern)
+
+    def finditer(self, text):
+        at = 0
+        while at <= len(text):
+            m = self.pattern.match(text, at)
+            if m and m.end() > at:
+                yield m
+                at = m.end()
+                continue
+            part = self.PARTS.search(text, at)
+            if part is None:
+                return
+            at = part.end()
+
+    def search(self, text):
+        return next(self.finditer(text), None)
+
+
+# the first `.` or `/` is the one the path's own run stops at, so a word
+# with none is passed over in one look
+MARKED = Words(r"""([^\s:`'"(),./]*[./][^\s:`'"(),]*):(\d+)(?:-(\d+))?""")
 
 
 def every_ruled(rel, lines, ruled):
@@ -2238,8 +2268,8 @@ def marks_asked(marks, workdir, start=None):
     return {"id": SPEC_MARKS, "lines": lines, "cites": cites}
 
 
-NAMED_TEST = re.compile(r"""([^\s:`'"(),]+)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"""
-                        r"""(?:\[[^\]\s]*\])?)""")
+NAMED_TEST = Words(r"""([^\s:`'"(),]+)::([A-Za-z_]\w*(?:::[A-Za-z_]\w*)*"""
+                   r"""(?:\[[^\]\s]*\])?)""")
 
 
 def question_ids(question, files):
