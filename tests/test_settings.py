@@ -86,3 +86,15 @@ def test_a_settings_file_saved_with_a_byte_order_mark_reads_its_first_name():
     path = home / settings.SETTINGS_FILE
     path.write_bytes(b"\xef\xbb\xbfAGENTWEFT_MAX_CALLS=5\n")
     assert settings.operator_env() == ([("AGENTWEFT_MAX_CALLS", "5")], path)
+
+
+def test_a_settings_file_line_whose_name_is_no_name_is_refused():
+    home = settings.operator_home()
+    home.mkdir(parents=True)
+    path = home / settings.SETTINGS_FILE
+    for line in ("export AGENTWEFT_MAX_CALLS=5", "AGENTWEFT MAX_CALLS=5",
+                 "AGENTWEFT-MAX-CALLS=5", "5AGENTWEFT=1"):
+        path.write_text("# mine\n" + line + "\n", encoding="utf-8")
+        with pytest.raises(ValueError) as e:
+            settings.operator_env()
+        assert str(e.value) == str(path) + " line 2 is not NAME=value", line

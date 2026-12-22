@@ -226,7 +226,7 @@ def operator_env():
         if not line or line.startswith("#"):
             continue
         k, eq, v = line.partition("=")
-        if not eq or not k.strip():
+        if not eq or not NAME.match(k.strip()):
             raise ValueError(str(path) + " line " + str(n)
                              + " is not NAME=value")
         pairs.append((k.strip(), v.strip()))
