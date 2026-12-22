@@ -289,3 +289,18 @@ def test_a_run_file_cut_mid_letter_is_read_on_resume_not_a_traceback(
     flow = types.SimpleNamespace(steps=[], fm={})
     [ran] = summary._passes_in(folder, {}, flow)
     assert ran["step"] == "worker.md"
+
+
+def test_a_continue_naming_a_run_whose_workdir_file_is_cut_says_so(tmp_path):
+    import types
+    from pathlib import Path
+
+    from agentweft.runner import begin, state
+
+    folder = Path(state.RUNS) / "f-2026-01-01-1"
+    folder.mkdir(parents=True)
+    (folder / "workdir").write_bytes(
+        str(tmp_path / "other").encode("utf-8") + b"\xe2\x82")
+    run = types.SimpleNamespace(workdir=str(tmp_path), start=None)
+    assert begin.carried(folder.name, run, {}) == (
+        None, folder.name + " did not work in " + str(tmp_path))

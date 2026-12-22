@@ -171,7 +171,7 @@ def carried(name, run, fm):
     else is read as a commit the start commit's tests were added after."""
     folder = state.RUNS / name
     if folder.is_dir():
-        was = (folder / "workdir").read_text(encoding="utf-8").strip() \
+        was = resume.text_of(folder / "workdir").strip() \
             if (folder / "workdir").is_file() else ""
         if not was or Path(was).resolve() != Path(run.workdir).resolve():
             return None, name + " did not work in " + str(run.workdir)
