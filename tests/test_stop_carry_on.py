@@ -161,8 +161,8 @@ def test_a_pause_in_a_flow_with_no_journal_is_carried_on_by_resume(
     assert handoff(second)[0].endswith(": done")
 
 
-def test_a_pause_with_no_journal_offers_no_resume_and_says_why(tmp_path,
-                                                              monkeypatch):
+def test_a_pause_with_no_journal_offers_the_command_that_carries_it_on(
+        tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch, "quiet", [("a", ["pause: user"]),
                                             ("b", [])],
            tail="journal: false" + NL)
@@ -170,10 +170,9 @@ def test_a_pause_with_no_journal_offers_no_resume_and_says_why(tmp_path,
     assert run(monkeypatch, "quiet", "--force") != 0
     [first] = folders(tmp_path)
     lines = handoff(first)
-    assert not any("--resume" in l for l in lines), lines
-    assert summary.CARRY_ON not in lines
-    [why] = [l for l in lines if "journal: false" in l]
-    assert "--resume" not in why
+    assert summary.CARRY_ON in lines
+    assert any("agentweft quiet --resume " + first.name in l for l in lines)
+    assert not any("journal: false" in l for l in lines), lines
 
 
 def test_a_finished_run_does_not_ask_what_an_answer_settled(

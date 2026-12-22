@@ -54,8 +54,6 @@ NOT_RUN = "not run: the run was asked to stop"
 CHANGED_AFTER = "the cited lines changed after a finding"
 BLOCKED_WHY = ("the provider's own settings blocked the prompt before the"
                " model ran, so the step was not sent back: ")
-NO_RESUME = ("no command carries this run on: a flow with journal: false"
-             " cannot be resumed")
 
 
 def roles_of(run, todo):
@@ -440,12 +438,6 @@ def go(leg):
                                resume_command(flow, run_id, run.caps),
                                why=why + "," if told is None else told,
                                again=again, handed=handed)
-            if cause == stops.PARKED and run.pause_for(at) \
-                    and not fm.get("journal", True):
-                # the section ends on the line that points at the command
-                # below, a blank line, then the command's block
-                needs = needs[:needs.index(summary.CARRY_ON) - 2] \
-                    + [NO_RESUME]
             print("parked at " + at + ", waiting for " + park.named(waiting))
         else:
             told = why
