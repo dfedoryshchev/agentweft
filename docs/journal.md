@@ -66,11 +66,12 @@ provider family there is not caught.
 ## why a run stopped
 
 a run that stops short says `parked at <step>` when it is waiting for someone
-(a park, a provider outage, a cap), `refused at <step>` when a step declined
-the work citing the spec, `stopped at <step>` when a step found the request
-contradicts the spec or the run's change could not be signed off against its
-branch, and `failed at <step>` otherwise, and its cause is one of a fixed
-list:
+(a park, a provider outage, a cap, the off task check), `refused at <step>`
+when a step declined the work citing the spec, `stopped at <step>` when a
+step found the request contradicts the spec, the run's change could not be
+signed off against its branch, or a step held to a red test had nothing to
+change (`no change`, `none after the answer`), and `failed at <step>`
+otherwise, and its cause is one of a fixed list:
 
 - `gate failed` - a gate failed the step, or the step did not give the router
   what the flow requires of it (an output it must contain, a verdict it can
@@ -117,6 +118,11 @@ list:
   request already holds` nor an `override:`, and the step said none again
   (`docs/gates.md`, red-test). the why opens with the operator's answer and
   the step's `FAILS:` / `TEST:` words; nothing is asked a second time.
+- `no change` - a step held to a red test wrote none and changed nothing,
+  under a ruling or the lead's decision of this run (below). the run ends
+  there as `done: no change` and exits 0.
+- `off task` - the off task check stopped a step (`docs/guardrails.md`). the
+  run waits for the operator.
 - `overlap` - a task of a fanned-out step wrote a file it did not name under
   `FILES:`, two tasks wrote the same file, or a file changed while two tasks
   ran side by side and one did not name it (`docs/flows.md`). the why names
