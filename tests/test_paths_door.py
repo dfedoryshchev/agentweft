@@ -260,3 +260,38 @@ def test_a_working_run_whose_record_keeps_no_path_for_its_place_holds_none(
         assert door.working() == {}, workdir
         assert door.holds() == {}, workdir
         assert door.in_progress(tmp_path) is None, workdir
+
+
+def test_a_head_whose_first_line_is_no_title_is_not_retitled(tmp_path):
+    from agentweft.runner import summary
+
+    folder = tmp_path / "f-1"
+    folder.mkdir()
+    for text in ("", "no title here" + NL + "# f f-1: done", "# no colon"):
+        (folder / summary.FILE).write_text(text, encoding="utf-8")
+        door.retitled(folder, "cancelled")
+        assert (folder / summary.FILE).read_text(encoding="utf-8") == text
+
+
+def test_a_run_ended_or_working_on_a_leg_known_dead_holds_no_place(tmp_path):
+    import subprocess
+
+    place = tmp_path / "place"
+    place.mkdir()
+    done = subprocess.Popen([sys.executable, "-c", "pass"])
+    done.wait()
+    for name, data in (("f-1", {"state": manifest.FINISHED,
+                                "outcome": "done"}),
+                       ("f-2", {})):
+        folder = Path(state.RUNS) / name
+        folder.mkdir(parents=True)
+        record = manifest.Manifest.new(folder, name, "f", "f", ["a.md"],
+                                       ("d", {}))
+        record.data.update(workdir=str(place), **data)
+        record.save()
+    (legs_folder() / "f-2.json").write_text(json.dumps(
+        {"pid": done.pid, "argv": ["f"]}), encoding="utf-8")
+    assert door.up("f-2") is False
+    assert door.holds() == {}
+    assert door.working() == {}
+    assert door.in_progress(place) is None
