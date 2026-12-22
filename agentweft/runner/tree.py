@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 from . import state
+from .manifest import written_whole
 
 JOB = "job"
 SESSION = "session"
@@ -1119,7 +1120,7 @@ def close(leg=None):
     proof = {"pid": me, "at": time.time(), "kind": kind, "proof": shown,
              "killed": len(ended_now) if left == [] else None}
     try:
-        end_path(leg).write_text(json.dumps(proof), encoding="utf-8")
+        written_whole(end_path(leg), json.dumps(proof).encode("utf-8"))
     except OSError:
         pass
     if kind == LEDGER and left == []:

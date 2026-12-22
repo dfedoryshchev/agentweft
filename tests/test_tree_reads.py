@@ -9,6 +9,8 @@ sys.path.insert(0, ".")
 from agentweft.runner import state as runs_state
 from agentweft.runner import tree
 
+from test_path_safety import Full
+
 LEG = "f-2026-12-04-100001"
 
 
@@ -62,6 +64,17 @@ def test_a_close_that_shows_its_tree_empty_proves_it_by_its_kind(
     monkeypatch.setattr(tree, "members", lambda l, said=None: [])
     assert tree.close(LEG)["proof"] == tree.LEDGER
     assert tree.proved(LEG) == tree.LEDGER
+
+
+def test_a_close_whose_disk_is_full_leaves_no_cut_end(tmp_path, monkeypatch):
+    said = owning(tmp_path, monkeypatch, tree.SESSION)
+    registered(said)
+    monkeypatch.setattr(tree, "members", lambda l, said=None: [])
+    with monkeypatch.context() as m:
+        Full(m)
+        assert tree.close(LEG)["proof"] == tree.SESSION
+    assert sorted(p.name for p in tree.folder().iterdir()) == [
+        tree.registration(LEG).name]
 
 
 def test_an_end_proves_only_the_kind_the_leg_registered(tmp_path,
