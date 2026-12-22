@@ -862,15 +862,23 @@ def _pieces(session, earlier=None):
 
     the cli keeps one file per session under its projects folder, in a folder
     named after the working directory. the session id is unique on its own,
-    so the file is found by its name and the folder is never guessed.
+    so the file is found by its name and the folder is never guessed. one
+    that will not read, a folder by that name or a file that will not
+    open, is no transcript.
     """
     if not session:
         return None
-    files = found("*/" + session + ".jsonl")
-    if not files:
+    text = None
+    for path in found("*/" + session + ".jsonl"):
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        break
+    if text is None:
         return None
     out = []
-    for raw in files[0].read_text(encoding="utf-8", errors="replace").split("\n"):
+    for raw in text.split("\n"):
         try:
             data = json.loads(raw)
         except ValueError:
