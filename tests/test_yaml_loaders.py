@@ -89,3 +89,15 @@ def test_a_flow_file_that_is_not_yaml_as_written_is_a_value_error(
     with pytest.raises(ValueError) as e:
         config.config("f")
     assert "\n" not in str(e.value)
+
+
+def test_init_refuses_a_connectors_file_the_run_would_refuse(tmp_path):
+    from agentweft.runner import init
+
+    path = tmp_path / "connectors.yml"
+    path.write_text(CONNECTOR + "    models: {strong: {model: m-one}}\n"
+                    "    models: {strong: {model: m-two}}\n",
+                    encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        init.own_file(path)
+    assert str(e.value).startswith(str(path) + ": duplicate key: models;")

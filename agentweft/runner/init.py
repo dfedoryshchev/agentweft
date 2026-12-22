@@ -581,11 +581,15 @@ def own_file(path):
         raise ValueError("no connectors file given, so nothing was written;"
                          " " + HOW_TO + ", and `agentweft init` again takes"
                          " its path")
+    from agentweft.flow import reader
+
     try:
         text = path.read_text(encoding="utf-8")
-        data = yaml.safe_load(text)
+        data = reader.read(text)
     except OSError as e:
         bad = ["could not be read: " + (e.strerror or type(e).__name__)]
+    except reader.Refused as e:
+        bad = [str(e)]
     except (UnicodeDecodeError, yaml.YAMLError):
         bad = ["is not YAML, so not a connectors file"]
     else:
