@@ -178,7 +178,10 @@ ENVS = {
     "plain": {},
     "PY_COLORS": {"PY_COLORS": "1"},
     "FORCE_COLOR": {"FORCE_COLOR": "1"},
-    "cp1252": {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"},
+    # a windows console's code page; its file names stay utf-8, as on
+    # windows, so a run started under locale C does not make them ascii
+    "cp1252": {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0",
+               "LC_ALL": None, "LC_CTYPE": "C.UTF-8"},
 }
 
 
@@ -212,10 +215,24 @@ def alone(there, test, env=None):
     return r
 
 
+def case_env(base, name):
+    """-> `base` with the case `name` laid over it."""
+    out = dict(base)
+    for key, value in ENVS[name].items():
+        if value is None:
+            out.pop(key, None)
+        else:
+            out[key] = value
+    return out
+
+
 @pytest.fixture(params=sorted(ENVS))
 def shell(request, monkeypatch):
     for key, value in ENVS[request.param].items():
-        monkeypatch.setenv(key, value)
+        if value is None:
+            monkeypatch.delenv(key, raising=False)
+        else:
+            monkeypatch.setenv(key, value)
     return request.param
 
 
