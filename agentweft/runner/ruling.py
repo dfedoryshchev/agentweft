@@ -628,7 +628,9 @@ def as_found(workdir, rel, start=None):
             return None
     if data is None:
         return None
-    return data.decode("utf-8", "replace")
+    # `now_of` reads in text mode, so a file kept in CRLF has LF there
+    return data.decode("utf-8", "replace").replace("\r\n", "\n").replace(
+        "\r", "\n")
 
 
 def conflicts(output):

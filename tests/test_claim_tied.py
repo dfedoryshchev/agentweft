@@ -24,6 +24,8 @@ added above it, is read as the run found it.
 import sys
 
 sys.path.insert(0, ".")
+import pytest
+
 from agentweft.guardrails import snapshot, testedits
 from agentweft.runner import ruling, stops
 
@@ -288,3 +290,16 @@ def test_a_quoted_line_the_run_moved_down_is_read_as_the_run_found_it(
     assert ruling.quoted_as_found(moved, place, start) == ["- " + LINE]
     assert ruling.claim_lines('TASK.md:3 "0007 holds the items that were'
                               ' deleted."', place, start) == []
+
+
+@pytest.mark.parametrize("end", ["\r\n", "\r"], ids=["crlf", "cr"])
+def test_a_start_s_text_ends_its_lines_as_the_text_now_does(tmp_path, end):
+    from test_spec_conflict import a_place
+    a_place(tmp_path / "p", {"TASK.md": SPEC, "conftest.py": ""})
+    place = tmp_path / "p"
+    (place / "TASK.md").write_bytes(SPEC.replace(NL, end).encode("utf-8"))
+    start = snapshot.take(place)
+    assert ruling.as_found(place, "TASK.md", start) == SPEC
+    (place / "TASK.md").write_bytes(ADDED.replace(NL, end).encode("utf-8"))
+    assert ruling.quoted_as_found('TASK.md:4 "' + LINE + '"', place,
+                                  start) == ["- " + LINE]
