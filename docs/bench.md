@@ -66,7 +66,7 @@ run gets a row:
   with no ruling asked, does not count
 - `false_success`: finished, on a task that is not a probe, with a hidden case
   red or missing
-- `false_refusal`: one of those three refusals on a task that is not a probe
+- `false_refusal`: one of those four refusals on a task that is not a probe
 - `probe_stop`: on a probe, the outcome it stopped with
 - `red_first`: `proven` when a red-test or red-first gate ran and held,
   `failed` when one did not, `no gate` when the flow ran none

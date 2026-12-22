@@ -447,7 +447,7 @@ read, is refused when the flow loads, before any step is paid for.
 
 ## skipping a gate, by name and with a reason
 
-    python run.py build --skip regex,length "the pattern predates the format"
+    python run.py weekly-digest --skip regex,length "the pattern predates the format"
 
 `--skip <gate>[,<gate>] "<reason>"` turns the named gates off for one run.
 deleting the gate from `flow.yaml` would leave no trace in the run; a skip
