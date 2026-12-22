@@ -203,6 +203,12 @@ class RedTestGate(Gate):
                 changes = s.test_changes()
                 s.lay_out(tree, changes)
                 there = s.place_in(tree)
+                from agentweft.guardrails.starttests import split_path
+
+                split = split_path(there)
+                if split:
+                    return self.broke("could not run the test on the start: "
+                                      + split)
                 # an editable install puts the person's own tree on sys.path,
                 # and the checkout would import the changed code from there
                 path = [str(there), str(there / "src")]

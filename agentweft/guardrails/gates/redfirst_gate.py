@@ -731,6 +731,11 @@ class RedFirstGate(Gate):
                 argv.append(str(a).replace(RESULTS, str(results)))
             else:
                 argv.append(a)
+        from agentweft.guardrails.starttests import split_path
+
+        split = split_path(where)
+        if split:
+            return None, "could not start: " + split
         # an editable install puts the person's own tree on sys.path, and the
         # checkout without the fix would import the fixed code from there
         path = ([str(first)] if first else []) + [str(where),

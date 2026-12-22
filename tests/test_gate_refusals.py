@@ -2,6 +2,7 @@
 has a test of its own. the paths other files already hold are left to them;
 these are the ones nothing ran."""
 import json
+import os
 import subprocess
 import sys
 
@@ -275,3 +276,49 @@ def test_red_test_with_an_empty_test_line_names_no_test(tmp_path):
     r = g.run("FAILS: assert -1 == 3" + NL + "TEST:" + NL)
     assert not r and not r.broke
     assert r.issue == "could not run a test: no TEST: line names one"
+
+
+# a place whose path holds the path separator
+
+
+def a_split_place(tmp_path):
+    """-> a place in a repo, under a folder whose name holds the path
+    separator, with its product in src/ that its test imports by the
+    PYTHONPATH the gates build: buggy and committed, its test then
+    written."""
+    repo = tmp_path / "repo"
+    place = repo / ("sub" + os.pathsep + "dir")
+    (place / "src").mkdir(parents=True)
+    git(repo, "init", "-q")
+    git(repo, "config", "user.email", "t@t")
+    git(repo, "config", "user.name", "t")
+    (place / "src" / "calc.py").write_text(BUGGY, encoding="utf-8")
+    (place / "tests").mkdir()
+    (place / "tests" / "test_old.py").write_text(
+        "def test_old():" + NL + "    assert True" + NL, encoding="utf-8")
+    git(repo, "add", ".")
+    git(repo, "commit", "-qm", "start")
+    return place
+
+
+def test_red_test_on_the_start_refuses_a_place_whose_path_splits(tmp_path):
+    place = a_split_place(tmp_path)
+    g = gates.build({"gate": "red-test", "command": PYTEST}, where=place,
+                    start=snapshot.take(place))
+    (place / "tests" / "test_calc.py").write_text(RED_AND_GREEN,
+                                                  encoding="utf-8")
+    (place / "src" / "calc.py").write_text(FIXED, encoding="utf-8")
+    r = g.run("FAILS: assert -1 == 3" + NL
+              + "TEST: tests/test_calc.py::test_add")
+    assert not r and r.broke
+    assert "PYTHONPATH" in r.detail and repr(os.pathsep) in r.detail
+
+
+def test_red_first_refuses_a_place_whose_path_splits(tmp_path):
+    place = a_split_place(tmp_path)
+    (place / "tests" / "test_calc.py").write_text(RED_AND_GREEN,
+                                                  encoding="utf-8")
+    g = gates.build({"gate": "red-first", "command": PYTEST}, where=place)
+    r, why = g.ran(PYTEST, "tests/test_calc.py", place)
+    assert r is None
+    assert "PYTHONPATH" in why and repr(os.pathsep) in why
