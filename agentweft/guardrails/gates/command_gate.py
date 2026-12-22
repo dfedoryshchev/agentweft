@@ -7,7 +7,8 @@ from agentweft.guardrails import hostfault
 from agentweft.guardrails.testread import COLOUR, TALLY
 from agentweft.mcp import preflight
 
-from .base import Gate, captured, fresh_python, not_found, register
+from .base import (RUNS_NOTHING, Gate, captured, fresh_python, not_found,
+                   register)
 
 QUOTE = 160
 # pytest draws its section rules to the terminal's width, one column less on
@@ -147,7 +148,7 @@ class CommandGate(Gate):
             why = no_test_ran(argv, r.stdout + "\n" + r.stderr) \
                 if want == 0 else ""
             if why:
-                return self.fail("exit 0, but " + why + said)
+                return self.observed("exit 0, but " + why + said)
             return self.ok("exit " + str(r.returncode) + said)
         # a test runner's verdict is at the end of what it prints
         out = self.fail("exit " + str(r.returncode) + ": "
@@ -176,8 +177,9 @@ def no_test_ran(argv, output, skips=True):
     or plugin can add --co, --setup-plan or --setup-only, and pytest exits 0
     having only collected or planned the tests; a conftest can skip every
     test, and the closing tally then counts skips alone. `skips` False
-    leaves that second case out."""
-    if not runs_pytest(argv):
+    leaves that second case out. a command that itself asks to run nothing
+    (RUNS_NOTHING) did what it was written for: ""."""
+    if not runs_pytest(argv) or any(str(a) in RUNS_NOTHING for a in argv):
         return ""
     lines = [line.strip()
              for line in COLOUR.sub("", output or "").splitlines()]

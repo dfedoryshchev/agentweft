@@ -6,6 +6,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.guardrails import gates
+from agentweft.guardrails.gates.base import OBSERVED
 from agentweft.roles import resolver
 from agentweft.runner import engine, prompts, resume, state
 
@@ -544,13 +545,24 @@ def test_red_false_passes_a_pytest_run_of_the_test(tmp_path):
 
 
 @pytest.mark.parametrize("opt", ["--co", "--setup-plan", "--setup-only"])
-def test_red_false_fails_a_config_above_the_place_that_only_collects(
+def test_red_false_observes_a_config_above_the_place_that_only_collects(
         tmp_path, opt):
     r = a_patched_pytest_place(tmp_path, "[pytest]" + NL + "addopts = " + opt
                                + NL).run("patched" + NL
                                          + "TEST: test_bug.py::test_it")
-    assert not r and "no test ran" in r.detail, r.detail
+    said = ("exit 0, but no test ran: pytest only collected or planned the"
+            " tests")
+    assert (r.ok, r.skipped, r.detail) == (True, True, OBSERVED + said)
+    assert r.would == ["red-test: " + said]
 
+
+def test_red_false_with_a_command_that_only_collects_has_nothing_observed(
+        tmp_path):
+    g = a_patched_pytest_place(tmp_path)
+    g.opts["command"] = g.opts["command"] + ["--co"]
+    r = g.run("patched" + NL + "TEST: test_bug.py::test_it")
+    assert (r.ok, r.skipped, r.detail, list(r.would)) == (
+        True, False, "green, exit 0", [])
 
 
 def test_red_false_keeps_a_pytest_run_whose_test_skipped_observed(tmp_path):

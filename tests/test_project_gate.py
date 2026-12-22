@@ -5,8 +5,9 @@ import sys
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec
+from agentweft.guardrails.gates.base import OBSERVED
 from agentweft.orchestrate import workflow
-from agentweft.runner import stops
+from agentweft.runner import front, stops
 
 from test_red_order import NL, a_flow, a_repo, folders, read, running
 
@@ -66,6 +67,26 @@ def test_a_passing_project_gate_runs_in_the_place_and_is_recorded(
     said = gate_lines(folders()[-1])
     assert said and said[-1]["ok"]
     assert said[-1]["detail"] == "touch: exit 0"
+
+
+def test_a_project_gate_that_ran_no_test_passes_and_is_on_the_head(
+        tmp_path, monkeypatch):
+    place = a_repo(tmp_path / "repo")
+    project_yml(tmp_path, monkeypatch, {"suite": [
+        sys.executable, "-c", "print('== 2 skipped in 0.01s ==')",
+        "-m", "pytest"]})
+    a_flow(tmp_path, "build", gated("suite"))
+    code, called = running(tmp_path, monkeypatch, place, "build",
+                           {"worker.md": ({}, "done")})
+    assert (code, called) == (stops.EXIT_OK, ["worker.md"])
+    said = ("suite: exit 0, but no test ran: pytest skipped every test it"
+            " ran")
+    [line] = gate_lines(folders()[-1])
+    assert (line["ok"], line["detail"]) == (True, OBSERVED + said)
+    assert line["would"] == ["project: " + said]
+    head = read(folders()[-1] / "handoff.md").splitlines()
+    assert head[head.index(front.WOULD_STOP) + 1].startswith(
+        "- project: " + said)
 
 
 def test_an_unknown_project_gate_is_a_load_error_naming_it(tmp_path,

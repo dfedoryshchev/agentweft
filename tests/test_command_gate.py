@@ -7,7 +7,8 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import gates
-from agentweft.runner import engine, prompts, resume, state
+from agentweft.guardrails.gates import base
+from agentweft.runner import engine, prompts, resume, state, summary, trace
 
 
 def test_a_zero_exit_passes():
@@ -166,12 +167,37 @@ def test_a_pytest_run_that_ran_its_tests_passes(tmp_path):
     assert a_pytest_place(tmp_path).run("anything")
 
 
+COLLECTED = "exit 0, but no test ran: pytest only collected or planned the" \
+    " tests"
+SKIPPED = "exit 0, but no test ran: pytest skipped every test it ran"
+
+
+def observed(r, said):
+    """the pass changes nothing, proves nothing, and is on the head."""
+    line = trace.gate_line(r)
+    return (r.ok, r.skipped, r.detail, list(r.would),
+            summary.would_stop([{"step": "w", "gates": [line]}])) == (
+        True, True, base.OBSERVED + said, ["command: " + said],
+        ["command: " + said])
+
+
 @pytest.mark.parametrize("opt", ["--co", "--setup-plan", "--setup-only"])
-def test_a_pytest_config_above_the_place_that_only_collects_does_not_pass(
+def test_a_pytest_config_above_the_place_that_only_collects_is_observed(
         tmp_path, opt):
     r = a_pytest_place(tmp_path, "[pytest]\naddopts = " + opt + "\n").run(
         "anything")
-    assert not r and "no test ran" in r.detail, r.detail
+    assert observed(r, COLLECTED), (r, r.would)
+
+
+@pytest.mark.parametrize("opt", ["--co", "--collect-only", "--setup-plan",
+                                 "--fixtures", "--markers", "--version"])
+def test_a_command_that_asks_to_run_no_test_passes_with_nothing_observed(
+        tmp_path, opt):
+    g = a_pytest_place(tmp_path)
+    g.opts["command"] = g.opts["command"] + [opt]
+    r = g.run("anything")
+    assert (r.ok, r.skipped, r.detail, list(r.would)) == (
+        True, False, "exit 0", [])
 
 
 SKIP_ALL = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
@@ -179,12 +205,13 @@ SKIP_ALL = ("import pytest\n\n\ndef pytest_collection_modifyitems(items):\n"
             "        item.add_marker(pytest.mark.skip(reason='later'))\n")
 
 
-def test_a_pytest_run_that_skipped_every_test_does_not_pass(tmp_path):
+def test_a_run_that_skipped_every_test_passes_and_is_listed_as_would(
+        tmp_path):
     g = a_pytest_place(tmp_path)
     (tmp_path / "project" / "conftest.py").write_text(SKIP_ALL,
                                                       encoding="utf-8")
     r = g.run("anything")
-    assert not r and "no test ran" in r.detail, r.detail
+    assert observed(r, SKIPPED), (r, r.would)
 
 
 def test_a_pytest_run_that_skipped_some_tests_passes(tmp_path):

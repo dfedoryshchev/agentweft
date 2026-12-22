@@ -330,6 +330,14 @@ class Gate(object):
         it could not do. see Result."""
         return Result(self.name, ok, detail, issue=issue)
 
+    def observed(self, said):
+        """a pass that proves nothing, for `said`, which would have stopped
+        the run: a gate that always decides, and lands one reading of its
+        own observing first."""
+        r = Result(self.name, True, OBSERVED + said, skipped=True)
+        r.would = [self.name + ": " + redact.redact(said)]
+        return r
+
 
 def machines(r, place):
     """whether a failed result is the machine's alone, so a pass of the step

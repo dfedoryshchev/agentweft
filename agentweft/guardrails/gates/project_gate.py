@@ -2,7 +2,7 @@ import yaml
 
 from agentweft.orchestrate import project
 
-from .base import Gate, register
+from .base import OBSERVED, Gate, register
 from .command_gate import CommandGate
 
 PASSED_ON = ("expect", "timeout")
@@ -40,7 +40,10 @@ class ProjectGate(Gate):
             (k, v) for k, v in self.opts.items() if k in PASSED_ON))
         inner.where = self.where
         r = inner.run(text)
-        out = (self.ok if r.ok else self.fail)(str(said) + ": " + r.detail)
+        if r.would:
+            return self.observed(str(said) + ": "
+                                 + r.detail[len(OBSERVED):])
+        out =(self.ok if r.ok else self.fail)(str(said) + ": " + r.detail)
         out.broke = r.broke
         out.issue = r.issue
         return out

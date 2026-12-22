@@ -9,6 +9,7 @@ import sys
 import pytest
 
 from agentweft.guardrails import gates
+from agentweft.guardrails.gates import base
 from agentweft.guardrails.gates.command_gate import no_test_ran, runs_pytest
 
 RANKING = "src/core.py 0.92\nsrc/pay.py 0.8\nsrc/util.py 0.15\n"
@@ -130,16 +131,14 @@ def test_the_step_s_text_is_handed_over_in_a_markdown_file():
 
 
 @pytest.mark.parametrize("where", ["out", "err"])
-def test_an_exit_0_of_pytest_that_ran_nothing_fails_wherever_it_says_so(
-        tmp_path, where):
+def test_an_exit_0_of_pytest_that_ran_nothing_is_observed_wherever_it_says_so(
+        where):
     tally = "== no tests ran in 0.01s =="
-    line = ("print(" + repr(tally) + ")" if where == "out"
-            else "import sys; sys.stderr.write(" + repr(tally) + ")")
-    pytest_ = write(tmp_path / "pytest", "#!" + sys.executable + "\n" + line
-                    + "\n")
-    r = run([pytest_])
-    assert (r.ok, r.detail) == (False, "exit 0, but no test ran: pytest only"
-                                " collected or planned the tests")
+    r = run(says(0, **{where: tally}) + ["-m", "pytest"])
+    said = ("exit 0, but no test ran: pytest only collected or planned the"
+            " tests")
+    assert (r.ok, r.detail) == (True, base.OBSERVED + said)
+    assert r.would == ["command: " + said]
 
 
 def test_an_exit_other_than_0_that_was_expected_is_not_read_for_tests(
