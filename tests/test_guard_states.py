@@ -223,8 +223,7 @@ def held_as(runs, place, how):
 GIT = "git --no-optional-locks "
 SHELLS = ["Bash", "PowerShell"]
 LANE_LINES = [
-    "agentweft --help", "agentweft -h", "agentweft status",
-    "agentweft status --json", "agentweft status f-1",
+    "agentweft --help", "agentweft -h", "agentweft status f-1",
     "agentweft status f-1 --json", "agentweft questions f-1",
     "agentweft events f-1", "agentweft events f-1 --since 3",
     "agentweft list", "agentweft list --json", "agentweft doctor",
@@ -267,6 +266,7 @@ def test_the_relayed_form_takes_the_flags_the_answer_command_reads():
 @pytest.mark.parametrize("how", ["working", "input_required"])
 @pytest.mark.parametrize("command", [
     "agentweft size calc.py", "agentweft.exe status f-1",
+    "agentweft status", "agentweft status --json",
     GIT + "status", GIT + "log --oneline -3", GIT + "diff",
     GIT + "diff -- calc.py", GIT + "show HEAD", GIT + "rev-parse HEAD",
     GIT + "branch", GIT + "branch --show-current", "ls", "ls -la", "dir",

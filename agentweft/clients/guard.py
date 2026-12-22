@@ -54,7 +54,6 @@ RELAYED = re.compile("agentweft answer " + RUN_ID + " --option " + NAME
                      + " --relayed " + NAME)
 LANE = tuple(re.compile(p) for p in (
     "agentweft --help", "agentweft -h",
-    "agentweft status", "agentweft status --json",
     "agentweft status " + RUN_ID, "agentweft status " + RUN_ID + " --json",
     "agentweft questions " + RUN_ID,
     "agentweft events " + RUN_ID,
