@@ -1149,7 +1149,7 @@ def lines_of(workdir, rel, first, last, start=None):
     newline is not a line."""
     text = as_found(workdir, rel, start)
     if text is None:
-        return None, rel + " was not there when the run started"
+        return None, rel + " " + unfound_why(workdir, rel, start)
     lines = text.split("\n")
     if len(lines) > 1 and lines[-1] == "":
         lines.pop()
@@ -1157,6 +1157,38 @@ def lines_of(workdir, rel, first, last, start=None):
         return None, (rel + " had " + str(len(lines)) + " lines when the run"
                       " started")
     return lines, ""
+
+
+def unfound_why(workdir, rel, start=None):
+    """-> why `as_found` has no text of `rel`: it is outside the place, it is
+    a folder or will not open where the file now is all the run has, it
+    changed in a place outside git, which keeps only its hash, or it was not
+    there when the run started."""
+    root = Path(workdir).resolve()
+    path = (root / rel).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return "is outside the place"
+    if start is None or not getattr(start, "hashed", False):
+        if path.is_dir():
+            return "is a folder, not a file"
+        if path.exists():
+            try:
+                path.read_bytes()
+            except OSError as e:
+                return "could not be read: " + type(e).__name__
+        return "was not there when the run started"
+    try:
+        key = path.relative_to(start.root).as_posix()
+    except (TypeError, ValueError):
+        key = None
+    if key is not None and not start.start and key not in start.loose \
+            and any(key in held for held in (start.tests, start.specs,
+                                             start.product)):
+        return ("changed since the run started, and outside git the run"
+                " keeps no copy of it as it was")
+    return "was not there when the run started"
 
 
 def at_line(workdir, rel, first, last, start=None):
