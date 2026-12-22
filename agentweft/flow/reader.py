@@ -20,6 +20,16 @@ class Refused(yaml.YAMLError):
 
 
 KINDS = {dict: "mapping", list: "list", set: "set"}
+MERGE = "tag:yaml.org,2002:merge"
+
+
+def _key(loader, node, deep):
+    key = loader.construct_object(node, deep=deep)
+    if isinstance(key, (dict, list, set)):
+        raise Refused("line " + str(node.start_mark.line + 1) + ": a key"
+                      " should be a word or a number, not a "
+                      + KINDS[type(key)])
+    return key
 
 
 def _no_dupes(loader, node, deep=False):
@@ -27,17 +37,24 @@ def _no_dupes(loader, node, deep=False):
     # two "steps:" blocks loses the first one and the order changes under you
     # with nothing in the output to say why. the same is true of two "agents:"
     # in one phase, which is why this is not the flow file's rule any more.
-    seen = {}
+    own = set()
     for k, v in node.value:
-        key = loader.construct_object(k, deep=deep)
-        if isinstance(key, (dict, list, set)):
-            raise Refused("line " + str(k.start_mark.line + 1) + ": a key"
-                          " should be a word or a number, not a "
-                          + KINDS[type(key)])
-        if key in seen:
+        if k.tag == MERGE:
+            # a merged mapping is read first, so its own keys are held to
+            # the same rule and it holds each key once
+            loader.construct_object(v, deep=deep)
+        key = k.value if k.tag == MERGE else _key(loader, k, deep)
+        if key in own:
             raise Refused("duplicate key: " + str(key))
-        seen[key] = loader.construct_object(v, deep=deep)
-    return seen
+        own.add(key)
+    loader.flatten_mapping(node)
+    kept = {}
+    for k, v in node.value:
+        kept[_key(loader, k, deep)] = (k, v)
+    # without this, merges of merges grow by a power at each level
+    node.value = list(kept.values())
+    return dict((key, loader.construct_object(v, deep=deep))
+                for key, (_, v) in kept.items())
 
 
 OrderedLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _no_dupes)
@@ -77,13 +94,14 @@ def spelt_out(data):
 
 def read(text):
     """-> whatever the file says. two of one key are refused, and so are
-    aliases that spell out more than MOST values."""
+    aliases that add more than MOST values. a key a mapping says itself wins
+    over the one a merge (`<<`) brings."""
     try:
         data = yaml.load(text, OrderedLoader)
     except RecursionError:
         raise Refused("nested too deep to read")
     spelt, held = spelt_out(data)
-    if spelt > MOST and spelt > held:
+    if spelt - held > MOST:
         raise Refused("aliases that spell out more than " + str(MOST)
                       + " values: too many to read")
     return data

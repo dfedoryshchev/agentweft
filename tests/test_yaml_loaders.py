@@ -213,3 +213,123 @@ def test_a_step_with_no_name_or_no_gate_name_is_refused_where_a_key_reads_it(
         spec.load(reader.read(text))
     assert str(e.value).startswith("flow.yaml: ")
     assert said in str(e.value)
+
+
+def test_a_connector_merged_from_another_loads(tmp_path, monkeypatch):
+    from agentweft.providers import connectors
+
+    path = tmp_path / "connectors.yml"
+    path.write_text(CONNECTOR.replace("  mine:", "  mine: &gw")
+                    + "    models: {strong: {model: m-one}}\n"
+                    "  other:\n    <<: *gw\n"
+                    "    models: {strong: {model: m-two}}\n",
+                    encoding="utf-8")
+    monkeypatch.setenv(connectors.ENV, str(path))
+    got = connectors.operator()["connectors"]
+    assert got["other"] == dict(got["mine"],
+                                models={"strong": {"model": "m-two"}})
+    assert got["mine"]["models"] == {"strong": {"model": "m-one"}}
+
+
+def test_a_price_merged_from_another_model_loads(tmp_path):
+    from agentweft.guardrails import prices
+
+    path = tmp_path / "prices.yaml"
+    path.write_text(
+        "source: https://prices.example\nchecked: 2026-10-12\n"
+        "web_search_per_1000: 10\nmodels:\n  m-big: &big\n    input: 5\n"
+        "    cache_write_5m: 6.25\n    cache_write_1h: 10\n"
+        "    cache_read: 0.50\n    output: 25\n"
+        "  m-own:\n    <<: *big\n    output: 30\n", encoding="utf-8")
+    table = prices.load(path)
+    assert table.rates("m-own").input == table.rates("m-big").input
+    assert table.rates("m-own").output == table.rates("m-big").output * 30 / 25
+
+
+def test_a_tier_table_merged_from_another_entry_loads(tmp_path):
+    from agentweft import tiers
+
+    path = tmp_path / "tiers.yaml"
+    path.write_text("a: &a {strong: one, light: two}\n"
+                    "b: {<<: *a, light: three}\n", encoding="utf-8")
+    assert tiers.load(path)["b"] == {"strong": "one", "light": "three"}
+
+
+@pytest.mark.parametrize("text, said", [
+    ("a: &a {x: 1}\nb: {<<: *a, y: 1, y: 2}\n", "duplicate key: y"),
+    ("a: &a {x: 1}\nb: {<<: *a, <<: *a}\n", "duplicate key: <<"),
+    ("b: {<<: {x: 1, x: 2}}\n", "duplicate key: x"),
+    ("b: {<<: [{x: 1}, {y: 1, y: 2}]}\n", "duplicate key: y")],
+    ids=["an-own-key", "the-merge", "in-the-merged", "in-one-of-a-list"])
+def test_a_key_said_twice_beside_or_in_a_merge_is_still_refused(text, said):
+    from agentweft.flow import reader
+
+    with pytest.raises(reader.Refused) as e:
+        reader.read(text)
+    assert str(e.value) == said
+
+
+def test_a_merge_of_no_mapping_is_refused_with_the_line_it_is_on():
+    from agentweft.flow import reader
+
+    with pytest.raises(yaml.YAMLError) as e:
+        reader.read("a: 1\nb: {<<: 5}\n")
+    assert reader.said(e.value).startswith("not yaml: line 2: expected a"
+                                           " mapping")
+
+
+@pytest.mark.parametrize("text", [
+    "a: &a {x: 1, y: 2}\nb: {<<: *a}\n",
+    "a: &a {x: 1, y: 2}\nb:\n  y: 3\n  <<: *a\n  z: 4\n",
+    "a: &a {x: 1}\nb: &b {x: 2, y: 2}\nc: {<<: [*a, *b]}\n",
+    "a: &a {x: 1}\nb: &b {<<: *a, x: 2}\nc: {<<: *b, y: 3}\nd: *b\n",
+    "a: &a {deep: {x: [1, 2]}}\nb: {<<: *a}\nc: {<<: *a, deep: 1}\n",
+    "b: {<<: {x: 1}, y: 2}\nc: {<<: []}\nd: {<<: {}}\n",
+    '"<<": 1\nb: 2\n',
+    "a: &a [1, 2]\nb: *a\nc: &c text\nd: *c\n",
+    "a: |\n  two\n  lines\nb: >\n  one\n  line\nc: 'it''s'\nd: \"\\u00e9\"\n",
+    "7: a\n2.5: b\ntrue: c\nnull: d\n2026-01-02: e\n",
+    "a: 2026-01-02\nb: 2026-01-02T03:04:05Z\nc: ~\nd:\ne: 0x1f\nf: 1_000\n",
+    "a: !!set {x, y}\nb: !!binary aGk=\n",
+    "- a\n- {b: 1}\n- [c]\n", "just words\n", "", "--- {a: 1}\n...\n",
+], ids=["merge", "own-key-first", "merge-of-two", "merge-of-a-merge",
+        "nested-values", "merge-inline-or-empty", "quoted-merge-sign",
+        "aliases", "strings", "keys-of-each-kind", "values-of-each-kind",
+        "tags", "list", "text", "empty", "one-document"])
+def test_what_safe_load_reads_with_no_key_twice_reads_the_same(text):
+    from agentweft.flow import reader
+
+    want, got = yaml.safe_load(text), reader.read(text)
+    assert got == want
+    if isinstance(want, dict):
+        assert list(got) == list(want)
+
+
+@pytest.mark.parametrize("name", ["guardrails/prices.yaml",
+                                  "providers/tiers.yaml"])
+def test_each_shipped_table_reads_as_safe_load_reads_it(name):
+    from pathlib import Path
+
+    import agentweft
+    from agentweft.flow import reader
+
+    text = (Path(agentweft.__file__).parent / name).read_text(
+        encoding="utf-8")
+    assert reader.read(text) == yaml.safe_load(text)
+
+
+def test_merges_of_merges_never_grow_past_the_keys_they_name():
+    from agentweft.flow import reader
+
+    lines = ["l0: &l0 {x: 1, y: 2}"]
+    for i in range(1, 30):
+        lines.append("l%d: &l%d {<<: [%s]}" % (i, i, ", ".join(
+            ["*l%d" % (i - 1)] * 9)))
+    assert reader.read("\n".join(lines) + "\n")["l29"] == {"x": 1, "y": 2}
+
+
+def test_a_long_file_with_one_alias_to_one_value_reads():
+    from agentweft.flow import reader
+
+    text = "a: &x [1]\nb: *x\nc: [" + ", ".join(["1"] * 100001) + "]\n"
+    assert len(reader.read(text)["c"]) == 100001
