@@ -1,0 +1,59 @@
+"""how the command gate cuts what a run printed down to its quote, redraws
+a section rule, and reads the reds a pytest summary names, held exactly:
+each case here kills a mutant the gate's own tests let through."""
+import pytest
+
+from agentweft.guardrails.gates.command_gate import red_named, tail
+
+
+@pytest.mark.parametrize("output, limit, quoted", [
+    ("abcdefghij", 10, "abcdefghij"),
+    ("head\nab cdefghi", 10, "ab cdefghi"),
+    ("xx\n\n  abcdefg", 10, "  abcdefg"),
+    ("xx\n\nXbcdefghi", 10, "Xbcdefghi"),
+    ("xx\n\r\nabcdefgh", 10, "abcdefgh"),
+    ("0123456789a\nbcdefghi", 10, "bcdefghi"),
+    ("0123456789abcdefgh\nz", 10, "z"),
+    ("0123456789abcde\n  z", 10, "  z"),
+    ("0123456789abcd\n\r\nxy", 10, "xy"),
+    ("0123456789abcdef\nXyz", 10, "Xyz"),
+    ("0123456789a bcdefghi", 10, "bcdefghi"),
+    ("0123456789ab cd efgh", 10, "cd efgh"),
+    ("0123456789abcd efghi", 10, "efghi"),
+    ("0123456789abcde fghi", 10, "abcde fghi"),
+    ("0123456789abcde fghij", 11, "abcde fghij"),
+    ("0123456789abcdefghij", 10, "abcdefghij")],
+    ids=["as long as the quote", "a line break just before the cut",
+         "blanks after that break kept", "a letter after that break kept",
+         "a cr lf after that break dropped", "the oldest whole line",
+         "a one letter last line", "blanks starting the last line kept",
+         "a cr lf starting the last line dropped",
+         "a letter starting the last line kept", "a word early in the cut",
+         "the first word, not the last", "a word before the middle",
+         "a word at the middle", "a word at the middle of an odd quote",
+         "no line and no word"])
+def test_the_quote_starts_where_the_cut_says(output, limit, quoted):
+    assert tail(output, limit) == quoted
+
+
+@pytest.mark.parametrize("rule, drawn", [
+    ("=== ab ===", "=" * 38 + " ab " + "=" * 38),
+    ("=== abc ===", "=" * 37 + " abc " + "=" * 38),
+    ("=== " + "t" * 78 + " ===", "= " + "t" * 78 + " =")],
+    ids=["an even title", "an odd title", "a title wider than the rule"])
+def test_a_section_rule_is_redrawn_80_wide_around_its_title(rule, drawn):
+    assert tail(rule) == drawn
+
+
+SUMMARY = "=" * 10 + " short test summary info " + "=" * 10
+
+
+@pytest.mark.parametrize("output, named", [
+    ("FAILED t.py::other\n" + SUMMARY + "\nFAILED t.py::a\n1 failed in 0.1s",
+     ["t.py::a"]),
+    (SUMMARY + "\n1 passed in 0.1s", None),
+    (SUMMARY + "\nFAILED t.py::a\n2 failed in 0.1s", None)],
+    ids=["a red line before the summary", "a summary with no red",
+         "a count the summary does not match"])
+def test_the_reds_are_read_off_the_summary_alone(output, named):
+    assert red_named(output) == named
