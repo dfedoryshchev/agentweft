@@ -862,7 +862,7 @@ def searched(argv, env):
     step can leave a file of the program's name. raises FileNotFoundError
     when no full folder holds one. on Windows a .cmd or .bat file is started
     only when the word names it with its extension (`npm.cmd`), and a
-    PowerShell script never."""
+    `.ps1` script never."""
     from agentweft.guardrails.gates import interpreter
     from agentweft.providers import launcher
 
