@@ -65,24 +65,57 @@ def key_of(line):
 
 
 WRAP = re.compile(r"^([*`_]+)(.*?)\1$", re.S)
-OPENS = re.compile(r"^\s*(?:#+\s+)?(?:[-*+]\s+)?([*`_]*)")
+OPENS = re.compile(r"^\s*(?:(?:[-*+]|#+)\s+)*([*`_\s]*)")
+RUN = re.compile(r"[*`_]+")
+MARKS = "*`_"
+
+
+def common(a, b):
+    """-> how many characters `a` and `b` open with alike."""
+    n = 0
+    while n < min(len(a), len(b)) and a[n] == b[n]:
+        n = n + 1
+    return n
+
+
+def opened(text):
+    """-> the marks `text` opens with."""
+    return text[:len(text) - len(text.lstrip(MARKS))]
+
+
+def paired(text):
+    return len(RUN.findall(text)) % 2 == 0
 
 
 def words(line, at):
     """-> what `line`, a taught line whose words start at `at`, says after
-    its colon, the bold or code marks taken off that wrap the words, or that
-    open before the key and close right after the colon or at the line's
-    end."""
-    rest = line[at:].strip()
+    its colon, without the bold or code marks around it. each mark that opens
+    before the key closes once, the last opened first: before the colon,
+    right after it, or at the line's end. a close is taken off the words only
+    where they still pair up without it, or hold no mark where they start, so
+    a mark of their own stays."""
     lead = OPENS.match(line)
-    close = lead.group(1)[::-1]
-    key = line[lead.end():at].rstrip().rstrip(":").rstrip()
-    if close and not key.endswith(close):
-        if rest.startswith(close) and not rest.endswith(close):
-            rest = rest[len(close):]
-        elif rest.endswith(close) and not rest.startswith(close):
-            rest = rest[:-len(close)]
-    return unwrapped(rest)
+    raw = line[at:].strip()
+    key = line[lead.end():at].rstrip()
+    glued = key.endswith(":") and line[at - 1:at] == ":"
+    owed = "".join(lead.group(1).split())[::-1]
+    key = key.rstrip(":")
+    shut = key[len(key.rstrip(MARKS + " \t")):]
+    left = owed[common(owed, "".join(shut.split())):]
+    after = common(left, opened(raw)) if glued else 0
+    for n in ((after, 0) if after else (0,)):
+        said, tail = raw[n:], left[n:]
+        if not said.endswith(tail):
+            continue
+        said = said[:len(said) - len(tail)]
+        if n and not tail and said[:1].isspace() or paired(said) or (
+                tail and not opened(said.strip())):
+            return unwrapped(said)
+    inner = raw[:len(raw) - len(owed)]
+    if owed and not left and not paired(raw) and raw.endswith(owed) and \
+            re.search(r"[\w.?!]$", inner):
+        return unwrapped(inner)
+    return unwrapped(raw)
 
 
 SPACED = re.compile(r"^[*`_]+(?=\s)|(?<=\s)[*`_]+$")

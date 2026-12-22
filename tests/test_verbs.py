@@ -1,6 +1,8 @@
 """the labelled lines of an answer, read one way: outside fences, not quoted,
 whatever their case, bullet or bold."""
+import itertools
 import sys
+import time
 
 import pytest
 
@@ -90,6 +92,67 @@ def test_key_of_normalises_the_name_and_strips_the_decoration():
 def test_key_of_takes_off_only_decoration_that_wraps_the_whole_rest(line,
                                                                     rest):
     assert verbs.key_of(line)[1] == rest
+
+
+@pytest.mark.parametrize("line, rest", [
+    ("**`NEEDS`: none**", "none"),
+    ("***NEEDS:** none*", "none"),
+    ("***NEEDS:* none**", "none"),
+    ("**NEEDS:** `none`", "none"),
+    ("**NEEDS:**none**", "none"),
+    ("**NEEDS:****none**", "none"),
+    ("- - **NEEDS: none**", "none"),
+    ("**NEEDS: none", "none"),
+    ("**NEEDS:** is a*b right?*", "is a*b right?*"),
+    ("**NEEDS:** matches src/**", "matches src/**"),
+    ("**NEEDS:**", ""),
+    ("NEEDS: **", ""),
+])
+def test_a_mark_that_opens_before_the_key_closes_once(line, rest):
+    assert verbs.key_of(line)[1] == rest
+
+
+MARKS = ["", "*", "**", "***", "_", "__", "`", "**`", "*`", "**_", "_**"]
+PLAIN = ["none", "which one?"]
+MARKED = ["`a` became `b`", "is a*b right?", "made it **bold**",
+          "which: `a`, `b` or `c`", "matches src/**",
+          "src/*.py and __init__.py", "a_b"]
+
+
+def nestings():
+    """-> (the line, the plain line) for each way the three marks can sit
+    around the key, the value and the line: the key's closed before the colon,
+    after it, and with a space before the line's close. a value with marks of
+    its own takes none around it, and a line in code none inside."""
+    for line, key, value in itertools.product(MARKS, repeat=3):
+        for said in PLAIN if value else PLAIN + MARKED:
+            if "`" in line and "`" in key + value + said:
+                continue
+            words = value + said + value[::-1]
+            for head in ("", "- ", "- - ", "## "):
+                front = head + line + key
+                plain = "NEEDS: " + said
+                yield (front + "NEEDS" + key[::-1] + ": " + words
+                       + line[::-1]), plain
+                if key:
+                    yield (front + "NEEDS:" + key[::-1] + " " + words
+                           + line[::-1]), plain
+                    yield (front + "NEEDS:" + key[::-1] + " " + words + " "
+                           + line[::-1]), plain
+
+
+def test_every_nesting_of_the_marks_reads_as_the_plain_line():
+    wrong = [(line, verbs.key_of(line)) for line, plain in nestings()
+             if verbs.key_of(line)[:2] != verbs.key_of(plain)[:2]]
+    assert not wrong, (len(wrong), wrong[:20])
+
+
+def test_a_long_run_of_marks_is_read_in_the_time_of_its_length():
+    before = time.perf_counter()
+    for line in ("**NEEDS: " + "*a" * 20000, "*" * 20000 + "NEEDS: a",
+                 "NEEDS: " + "* " * 20000, "**NEEDS: " + "a* " * 20000):
+        verbs.key_of(line)
+    assert time.perf_counter() - before < 10
 
 
 @pytest.mark.parametrize("mark", ["**", "`", "__", "*"])
