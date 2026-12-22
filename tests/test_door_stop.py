@@ -422,6 +422,28 @@ def test_a_leg_killing_its_tree_at_its_deadline_lets_no_thread_go_on(
     assert got == {"LAST": False, "BIRTH": False}
 
 
+def test_a_canceller_killed_while_it_settles_leaves_status_to_settle(no_verb):
+    start, watched = no_verb
+    leg = start(env={"LEG_DEAF": "1", "AGENTWEFT_ASKED_WAIT": "1"})
+    gate = leg.wait_for_gate()
+    run = test_real_leg_tree.RUN
+    stopping.stop_run(run, "operator:cli")
+    assert leg.proc.wait(30) not in (0, None)
+    end = time.monotonic() + 15
+    while time.monotonic() < end and leg_stub.up(gate):
+        time.sleep(0.05)
+    assert not leg_stub.up(gate)
+    # what a canceller killed inside `settle` leaves: its lock, its pid gone
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait(10)
+    lock = Path(runs_state.RUNS) / door.LEGS / (run + ".settling")
+    lock.write_text(str(gone.pid), encoding="utf-8")
+    found = door.status(run)
+    assert (found["status"], found.get("proof")) == (taskstate.CANCELLED,
+                                                     OWNS_BY), found
+    assert watched.lies == []
+
+
 def test_a_canceller_killed_after_its_ask_leaves_status_to_settle(no_verb):
     start, watched = no_verb
     leg = start(env={"LEG_DEAF": "1", "AGENTWEFT_ASKED_WAIT": "1"})

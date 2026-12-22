@@ -1162,20 +1162,7 @@ def settle(run):
     said = {"by": asked["by"], "at": datetime.datetime.now(
         datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "proof": proof}
     lock = Path(state.RUNS) / LEGS / (origin + ".settling")
-    try:
-        with open(lock, "x", encoding="utf-8") as f:
-            f.write(str(os.getpid()))
-    except FileExistsError:
-        try:
-            stale = time.time() - lock.stat().st_mtime > SETTLE_STALE
-        except OSError:
-            stale = False
-        if stale:
-            try:
-                lock.unlink()
-            except OSError:
-                pass
-        # another status or cancel is writing it: the next read sees it
+    if not took(lock):
         return None
     try:
         folder = newest(run)
@@ -1189,6 +1176,37 @@ def settle(run):
         except OSError:
             pass
     return proof
+
+
+def took(lock):
+    """-> whether this process now holds a settle's lock. a lock whose
+    writer has died, by its pid or its age, is removed and taken."""
+    for _ in range(2):
+        try:
+            with open(lock, "x", encoding="utf-8") as f:
+                f.write(str(os.getpid()))
+            return True
+        except FileExistsError:
+            pass
+        try:
+            said = lock.read_text(encoding="utf-8").strip()
+            stale = time.time() - lock.stat().st_mtime > SETTLE_STALE
+        except OSError:
+            return False
+        if said.isdigit():
+            try:
+                os.kill(int(said), 0)
+            except ProcessLookupError:
+                stale = True
+            except OSError:
+                pass
+        if not stale:
+            return False
+        try:
+            lock.unlink()
+        except OSError:
+            pass
+    return False
 
 
 # how old a settle's lock is when the process that took it is taken to
