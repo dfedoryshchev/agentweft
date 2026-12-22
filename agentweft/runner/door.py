@@ -94,9 +94,17 @@ def kept(name):
 def leg_of(folder):
     path = Path(str(kept(Path(folder).name)) + ".json")
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    return data if isinstance(data, dict) else {}
+
+
+def argv_of(data):
+    """-> the argv a leg file `data` keeps, [] when it keeps none or one
+    that is not a list."""
+    argv = data.get("argv") if isinstance(data, dict) else None
+    return argv if isinstance(argv, list) else []
 
 
 def up(leg):
@@ -211,7 +219,7 @@ def started_legs():
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        argv = (data.get("argv") if isinstance(data, dict) else None) or []
+        argv = argv_of(data)
         if not argv:
             continue
         after = None
@@ -278,8 +286,7 @@ def run_of(leg):
         record = manifest.load(Path(state.RUNS) / leg)
         if record is not None:
             return record.origin
-        data = leg_of(Path(state.RUNS) / leg)
-        argv = (data.get("argv") if isinstance(data, dict) else None) or []
+        argv = argv_of(leg_of(Path(state.RUNS) / leg))
         if "--resume" not in argv or argv.index("--resume") + 1 >= len(argv):
             break
         leg = str(argv[argv.index("--resume") + 1])
@@ -584,9 +591,8 @@ def let_go(leg):
     place = record.data.get("workdir") if record is not None else None
     if place:
         release(place, str(leg))
-    data = leg_of(Path(state.RUNS) / str(leg))
-    argv = (data.get("argv") if isinstance(data, dict) else None) or []
-    if isinstance(argv, list) and "--workdir" in argv[:-1]:
+    argv = argv_of(leg_of(Path(state.RUNS) / str(leg)))
+    if "--workdir" in argv[:-1]:
         started_in = argv[argv.index("--workdir") + 1]
         if started_in != place:
             release(started_in, str(leg))
@@ -886,7 +892,7 @@ def unstarted(run):
     if not isinstance(run, str) or not run or Path(run).name != run:
         return None
     data = leg_of(Path(state.RUNS) / run)
-    argv = data.get("argv") if isinstance(data, dict) else None
+    argv = argv_of(data)
     if not argv:
         return None
     flow = str(argv[0])
