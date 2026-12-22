@@ -73,7 +73,7 @@ def cmd_events():
         print("--since takes the number of the last event seen")
         return 1
     since = int(since)
-    if not events.legs_of(run):
+    if not events.legs_of(run) and door.status(run) is None:
         print("no run called " + run)
         return 1
     while True:

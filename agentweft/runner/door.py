@@ -949,7 +949,7 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     said_stop(run)
     found = result.of_run(run)
     if found is None:
-        raise ValueError("no run called " + str(run))
+        raise ValueError(never_began(run, ", not waiting on a question"))
     refused = refused_after(found.get("leg")) \
         if found["status"] == taskstate.INPUT else None
     if refused is not None:
@@ -1016,13 +1016,27 @@ def next_leg(run, found, more, env, detached):
             ("pid" if detached else "exit"): got}
 
 
+def never_began(run, why):
+    """-> why a verb refuses `run`, which has no record of its own: no such
+    run, or one whose first leg a verb started and that never wrote its
+    folder, said as `status` reads it."""
+    early = unstarted(run)
+    if early is None:
+        return "no run called " + str(run)
+    if early["status"] == taskstate.WORKING:
+        return str(run) + " is working"
+    return str(run) + " is " + early["status"] + why
+
+
 def resume(run, args=(), detached=False):
     """-> {"run", "leg", "exit" or "pid"}: start the next leg of a run that
     died or was left waiting. raises ValueError for a run paused for its go
     or waiting at its cap: only an answer carries those on."""
     found = result.of_run(run)
     if found is None:
-        raise ValueError("no run called " + str(run))
+        raise ValueError(never_began(run, "; its first leg ended before it"
+                                     " wrote anything, so there is nothing"
+                                     " to carry on"))
     if found["status"] in (taskstate.COMPLETED, taskstate.CANCELLED):
         raise ValueError(str(run) + " is " + found["status"]
                          + "; there is nothing to carry on")
