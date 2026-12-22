@@ -57,6 +57,22 @@ def emit(stdout, data):
     stream.flush()
 
 
+def printed(said):
+    """whether `said` is only what a command printed: one block of PRINTED
+    or more, each to its first close, and nothing but space between them."""
+    at = 0
+    while at < len(said):
+        tag = next((t for t in PRINTED if said.startswith("<" + t + ">", at)),
+                   None)
+        end = said.find("</" + tag + ">", at) if tag else -1
+        if end < 0:
+            return False
+        at = end + len(tag) + 3
+        while at < len(said) and said[at].isspace():
+            at = at + 1
+    return True
+
+
 def unmarked(text):
     """-> what the operator typed in a line Claude Code wrote whole as its
     own markup: a command with its arguments, `/<name> <arguments>`, or a
@@ -71,10 +87,7 @@ def unmarked(text):
     m = SHELL.fullmatch(said)
     if m:
         return "! " + m.group(1).strip()
-    if any(said.startswith("<" + t + ">") for t in PRINTED) and \
-            any(said.endswith("</" + t + ">") for t in PRINTED):
-        return ""
-    return text
+    return "" if printed(said) else text
 
 
 def typed(entry):

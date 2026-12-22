@@ -133,6 +133,9 @@ def test_what_was_typed_inside_the_client_s_markup_is_kept(
     "see: " + command("/clear", ""),
     OUTPUT + " is what it printed",
     "it printed " + OUTPUT,
+    OUTPUT + "\nfix the crash this shows\n" + OUTPUT,
+    OUTPUT + " and " + SHELL_OUT,
+    "<bash-stdout>x</bash-stdout> why? <bash-stderr></bash-stderr>",
     "strip command-name, command-message and command-args",
     "<command-name>", "<bash-input>x"])
 def test_text_that_mentions_the_client_s_markup_stays_whole(tmp_path, text):
