@@ -869,6 +869,9 @@ def facts_of(line, root=None):
     out["checked_said"] = line.get("checked_said")
     if line.get("cap_pass"):
         out["cap_pass"] = True
+    held = stops.park_of(line)
+    if held:
+        out["held_by"] = held[0]
     out["prevented"] = [g.get("gate") or "a gate" for g in line.get("gates")
                         or [] if isinstance(g, dict) and g.get("prevented")]
     if line.get("prevented"):
@@ -1224,9 +1227,22 @@ def verified_lines(blocks):
     return out
 
 
-# the outcomes of a pass a question stopped: one the lead answered, and one
-# the run waits on
-ASKED_THERE = ("asked", "parked")
+# what holds a park where a question stopped the step before it passed. every
+# other park asks nothing, or is of a step that passed
+ASKED_BY = (stops.BY_MARK, stops.BY_UNREAD, stops.BY_SPLIT,
+            stops.BY_START_TEST, stops.BY_NO_RECOMMENDATION,
+            stops.BY_ESCALATED, stops.BY_REFUSED, stops.BY_UNASKED,
+            stops.BY_NO_LEAD, stops.BY_LEAD_OWN, stops.BY_CONSULT,
+            stops.BY_CONSULT_UNPAID, stops.BY_WRONG_TEST, stops.BY_SPEC_EDIT,
+            stops.BY_TEST_EDIT)
+
+
+def asked_there(p):
+    """whether a question stopped the pass `p`: one the lead answered, or
+    one the run waits on, by what its line says held it. a park whose line
+    says nothing of that claims no question."""
+    return p.get("outcome") == "asked" or p.get("outcome") == "parked" and \
+        (p.get("facts") or {}).get("held_by") in ASKED_BY
 
 
 def red_first(passes, held=True, proof=None):
@@ -1259,7 +1275,7 @@ def red_first(passes, held=True, proof=None):
                    + (", " + g["command"] if g["command"] else "") + ")")
             if held:
                 return "gate-proven on " + at(p) + ran
-            if p.get("outcome") not in ASKED_THERE:
+            if not asked_there(p):
                 return ("not held: the red-test gate on " + at(p)
                         + " went red" + ran
                         + ", but the run holds no red proof")

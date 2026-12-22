@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 import test_golden as golden
-from agentweft.runner import front, summary
+from agentweft.runner import front, stops, summary
 
 NL = chr(10)
 TASK = "total([]) raises IndexError; fix it."
@@ -122,23 +122,66 @@ def test_the_leg_after_it_that_was_interrupted_says_the_same_of_the_red(
     assert "- " + RED_WAITS in lines[title:]
 
 
-def a_pass(outcome, detail="red, exit 1", gate="red-test", ok=True, n=1):
+def a_pass(outcome, by=None, n=1):
+    line = {stops.PARK: stops.park_by(by)} if by else {}
     return {"step": "worker.md", "role": "worker", "n": n, "go": n,
-            "outcome": outcome, "gates": [{
-                "gate": gate, "ok": ok, "detail": detail, "command": "t",
-                "skipped": False, "tests": []}]}
+            "outcome": outcome, "facts": summary.facts_of(line), "gates": [{
+                "gate": "red-test", "ok": True, "detail": "red, exit 1",
+                "command": "t", "skipped": False, "tests": []}]}
 
 
-def test_a_red_whose_step_passed_and_proved_nothing_is_still_not_held():
-    for outcome in ("ok", "gate failed", "refused", ""):
-        assert summary.red_first([a_pass(outcome)], held=False).startswith(
-            "not held: the red-test gate on worker.md"), outcome
-    for asked in summary.ASKED_THERE:
-        both = [a_pass(asked), a_pass("ok", n=2)]
-        assert summary.red_first(both[:1], held=False).startswith(
-            "red on worker.md (red, exit 1, t); a question stopped the step")
+NOT_HELD = "not held: the red-test gate on worker.md went red"
+ASKED = "red on worker.md (red, exit 1, t); a question stopped the step before"
+
+
+@pytest.mark.parametrize("outcome", ["ok", "gate failed", "refused", "parked",
+                                     ""])
+def test_a_red_whose_step_no_question_stopped_is_not_held(outcome):
+    assert summary.red_first([a_pass(outcome)], held=False).startswith(NOT_HELD)
+
+
+@pytest.mark.parametrize("by, said", [
+    (stops.BY_MARK, ASKED), (stops.BY_UNREAD, ASKED), (stops.BY_SPLIT, ASKED),
+    (stops.BY_START_TEST, ASKED), (stops.BY_NO_RECOMMENDATION, ASKED),
+    (stops.BY_ESCALATED, ASKED), (stops.BY_REFUSED, ASKED),
+    (stops.BY_UNASKED, ASKED), (stops.BY_NO_LEAD, ASKED),
+    (stops.BY_LEAD_OWN, ASKED), (stops.BY_CONSULT, ASKED),
+    (stops.BY_CONSULT_UNPAID, ASKED), (stops.BY_WRONG_TEST, ASKED),
+    (stops.BY_SPEC_EDIT, ASKED), (stops.BY_TEST_EDIT, ASKED),
+    (stops.BY_FENCE, NOT_HELD), (stops.BY_OFF_TASK, NOT_HELD),
+    (stops.BY_NOT_SHOWN, NOT_HELD), (stops.BY_UNFIXED, NOT_HELD),
+    (stops.BY_UNPROVEN, NOT_HELD), (stops.BY_REDO_CAP, NOT_HELD),
+    (stops.BY_FALLBACK, NOT_HELD), (stops.BY_PAUSE, NOT_HELD),
+    (stops.BY_PREFLIGHT, NOT_HELD)])
+def test_what_held_a_park_says_whether_a_question_stopped_the_red(by, said):
+    assert summary.red_first([a_pass("parked", by)], held=False).startswith(
+        said)
+
+
+def test_a_red_a_question_stopped_gives_way_to_a_later_pass_s():
+    for first in (a_pass("asked"), a_pass("parked", stops.BY_NO_LEAD)):
+        both = [first, a_pass("ok", n=2)]
+        assert summary.red_first(both[:1], held=False).startswith(ASKED)
         assert summary.red_first(both, held=False).startswith("not held: ")
         assert summary.red_first(both, held=True).startswith("gate-proven on ")
+
+
+def test_a_step_that_passed_and_paused_is_not_said_to_have_asked(
+        tmp_path, monkeypatch):
+    import test_red_order as ro
+
+    place = ro.a_plain_place(tmp_path / "plain")
+    (place / "tests").mkdir()
+    (place / ro.SUPPLIED).write_text(ro.RED_TEST, encoding="utf-8")
+    ro.a_flow(tmp_path, "build", ro.TESTER.replace(
+        "    gates:", "    pause: user" + NL + "    gates:") + ro.WORKER)
+    _, called = ro.running(tmp_path, monkeypatch, place, "build", {
+        "tester.md": ({}, ro.NAMES_SUPPLIED),
+        "worker.md": ({"calc.py": ro.FIXED}, "done")})
+    assert called == ["tester.md"]
+    head = ro.read(ro.folders()[-1] / "handoff.md")
+    assert "not held: the red-test gate on tester.md went red" in head
+    assert "a question stopped the step" not in head
 
 
 def test_a_question_asked_again_by_a_later_pass_is_counted_again():
