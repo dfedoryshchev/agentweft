@@ -324,12 +324,13 @@ def load(path=None):
 
 
 def read(path):
-    """-> what the file at `path` says, or a ValueError in one line naming
-    it."""
+    """-> what the file at `path` says, read by the one yaml reader, which
+    refuses a key said twice (safe_load would keep the last), or a
+    ValueError in one line naming it."""
     from agentweft.flow import reader
 
     try:
-        return yaml.safe_load(path.read_text(encoding="utf-8"))
+        return reader.read(path.read_text(encoding="utf-8"))
     except UnicodeDecodeError:
         raise ValueError(str(path) + ": is not utf-8 text")
     except RecursionError:

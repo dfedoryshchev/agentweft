@@ -148,6 +148,26 @@ def test_a_table_that_is_not_yaml_as_written_is_refused_naming_it(tmp_path,
     assert "\n" not in str(e.value)
 
 
+RATES = ("    input: 5\n    cache_write_5m: 6.25\n    cache_write_1h: 10\n"
+         "    cache_read: 0.50\n    output: 25\n")
+
+
+@pytest.mark.parametrize("text, twice", [
+    ("models:\n  m-x:\n" + RATES + "  m-x:\n" + RATES.replace("5", "0"),
+     "m-x"),
+    ("models:\n  m-x:\n" + RATES + "    input: 0\n", "input"),
+    ("models:\n  m-x:\n" + RATES + "models: {}\n", "models")],
+    ids=["model-twice", "rate-twice", "models-twice"])
+def test_a_table_that_says_one_key_twice_is_refused_naming_it(tmp_path, text,
+                                                              twice):
+    path = tmp_path / "prices.yaml"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError) as e:
+        prices.load(path)
+    assert str(e.value).startswith(str(path) + ": ")
+    assert "duplicate key: " + twice in str(e.value)
+
+
 def test_a_table_of_your_own_is_read_over_the_shipped_one(tmp_path,
                                                           monkeypatch):
     monkeypatch.delenv("PRICES", raising=False)
