@@ -1,6 +1,8 @@
 """the six verbs, each one function every face wraps: a leg started by a verb
 is a process of its own on a fake provider, read back from its folder."""
 import json
+import os
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -91,6 +93,51 @@ def test_a_leg_started_in_a_place_holding_an_agentweft_folder_runs_this_one(
     monkeypatch.chdir(place)
     assert door.spawn(["--help"], "f-shadow", {}, detached=False) == 0
     assert not marker.exists()
+
+
+def test_a_leg_s_launcher_loads_nothing_from_the_folder_it_starts_in(
+        tmp_path):
+    (tmp_path / "runpy.py").write_text("raise SystemExit('shadowed')" + NL,
+                                       encoding="utf-8")
+    # python 3.10 has runpy as a plain file, 3.11 on have it built in
+    argv = [door.LAUNCH[0], "-X", "frozen_modules=off"] + door.LAUNCH[1:]
+    r = subprocess.run(argv + ["--help"], cwd=str(tmp_path),
+                       capture_output=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr
+
+
+def an_install(root, said):
+    """a stand-in install at `root`: an agentweft that prints `said`, and
+    beside it a module named as one of the standard library's."""
+    (root / "agentweft" / "part").mkdir(parents=True)
+    (root / "agentweft" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "agentweft" / "part" / "__init__.py").write_text(
+        "SAID = " + repr(said) + NL, encoding="utf-8")
+    (root / "agentweft" / "__main__.py").write_text(
+        "import json, os, sys" + NL + "from agentweft.part import SAID" + NL
+        + "from . import part" + NL
+        + "print(SAID, hasattr(json, 'STRAY'), os.getcwd(), *sys.argv[1:])"
+        + NL, encoding="utf-8")
+    (root / "json.py").write_text("STRAY = 1" + NL, encoding="utf-8")
+    return root
+
+
+@pytest.mark.parametrize("safe", [False, True])
+def test_a_leg_runs_its_install_with_the_standard_library_ahead_of_it(
+        tmp_path, safe):
+    own = an_install(tmp_path / "own", "own")
+    other = an_install(tmp_path / "other", "other")
+    (other / "json.py").unlink()
+    place = an_install(tmp_path / "place", "place")
+    env = dict(os.environ, PYTHONPATH=str(other))
+    env.pop("PYTHONSAFEPATH", None)
+    if safe:
+        env["PYTHONSAFEPATH"] = "1"
+    r = subprocess.run(door.launched(own) + ["a", "b c"], cwd=str(place),
+                       env=env, capture_output=True, encoding="utf-8",
+                       timeout=60)
+    assert r.stdout.split() == ["own", "False"] + str(place).split() \
+        + ["a", "b", "c"], r.stderr
 
 
 def a_place(tmp_path):

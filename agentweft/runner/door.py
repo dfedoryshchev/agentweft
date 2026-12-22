@@ -38,14 +38,33 @@ LEGS = ".legs"
 # CREATE_BREAKAWAY_FROM_JOB: the leg leaves the job its caller's console or
 # host put it in, so closing that window does not end it
 BREAKAWAY = 0x01000000
-# what starts a leg: this interpreter running this install's agentweft. not
-# `-m`, which puts the folder the leg starts in first on its path, where a
-# place's own agentweft folder would be imported in place of this one
-LAUNCH = [sys.executable, "-c",
-          "import runpy, sys; sys.path[0] = "
-          + ascii(str(Path(__file__).resolve().parents[2]))
-          + "; runpy.run_module('agentweft', run_name='__main__',"
-          " alter_sys=True)"]
+
+
+def launched(root):
+    """-> what starts a leg: this interpreter running the agentweft under
+    `root`. not `-m`, which puts the folder the leg starts in first on its
+    path, where a place's own agentweft folder, or a module of its own named
+    as one of the standard library's, would be imported instead. `root` goes
+    last on the path: it can be a site-packages folder, which python reads
+    after the standard library."""
+    return [sys.executable, "-c", "\n".join([
+        "import sys",
+        "sys.path[:] = [p for p in sys.path if p]",
+        "import importlib.util, os, runpy",
+        "root = " + ascii(str(root)),
+        "home = os.path.join(root, 'agentweft')",
+        "spec = importlib.util.spec_from_file_location('agentweft',"
+        " os.path.join(home, '__init__.py'),"
+        " submodule_search_locations=[home])",
+        "sys.modules['agentweft'] = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(sys.modules['agentweft'])",
+        "if root not in sys.path:",
+        "    sys.path.append(root)",
+        "runpy.run_module('agentweft', run_name='__main__',"
+        " alter_sys=True)"])]
+
+
+LAUNCH = launched(Path(__file__).resolve().parents[2])
 # a verb's leg runs on the JSON face, so its exit is the result object's
 JSON_FACE = ("--output-format", "json")
 
