@@ -133,10 +133,11 @@ def test_what_the_parked_step_produced_is_read_back_as_utf8(tmp_path, monkeypatc
     assert resume.step_output("demo-1", "reviewer.md") == smart
 
 
-def test_a_flow_that_does_not_journal_is_not_resumed(tmp_path, monkeypatch,
-                                                    capsys):
-    """it journals a stop and never the clean run after it, so a resume would
-    pick a finished run back up at a step that had since gone through."""
+def test_a_flow_that_does_not_journal_does_not_pick_a_finished_run_back_up(
+        tmp_path, monkeypatch, capsys):
+    """it journals a stop and never the clean run after it; the run's own
+    record says it finished, so a resume does not pick it back up at a step
+    that had since gone through."""
     from agentweft.runner import prompts
 
     flow = tmp_path / "flows" / "quiet"
@@ -174,7 +175,7 @@ def test_a_flow_that_does_not_journal_is_not_resumed(tmp_path, monkeypatch,
     engine.main()
     said = capsys.readouterr().out
     assert "picking" not in said
-    assert "journal: false" in said
+    assert "finished. there is nothing to pick up" in said
 
 
 def test_a_step_that_left_nothing_behind_reads_as_empty(tmp_path, monkeypatch):

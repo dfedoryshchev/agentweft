@@ -113,6 +113,20 @@ def test_start_runs_a_leg_and_status_reads_it(legs, monkeypatch):
     assert door.of_events(got["run"], since=first["seq"])[0]["seq"] == 2
 
 
+def test_go_carries_on_a_pause_in_a_flow_with_no_journal(legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", ["pause: user"]), ("b", [])],
+           tail="journal: false" + NL
+           + fake({"a.md": ["done a"], "b.md": ["done b"]}))
+    got = door.start("f", place=a_place(legs))
+    found = door.status(got["run"])
+    assert found["status"] == "input_required"
+    [q] = found["questions"]
+    assert [o["id"] for o in q["options"]] == ["go"]
+    then = door.answer(got["run"], "go", question_id=q["id"])
+    assert then["exit"] == 0
+    assert door.status(got["run"])["status"] == "completed"
+
+
 def test_an_answer_reaches_the_runner_as_the_string_answer_takes(
         legs, monkeypatch):
     said = asks_then_answers(legs, monkeypatch)

@@ -349,10 +349,6 @@ def set_up(unrecorded):
     except ValueError as e:
         print(flow + "/flow.yaml is wrong: " + str(e))
         return 1
-    if resuming and not fm.get("journal", True):
-        print(flow + " has journal: false, so a run that finished is never "
-              "written down and --resume cannot tell it from one that stopped")
-        return 1
     skipped, wrong = skips.given(sys.argv)
     wrong = wrong or skips.unused(skipped, fm)
     if wrong:

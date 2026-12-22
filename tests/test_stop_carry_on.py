@@ -144,6 +144,23 @@ def test_a_declined_run_ends_saying_it_ended_with_no_resume_line(
     assert "ended" in tail[-1]
 
 
+def test_a_pause_in_a_flow_with_no_journal_is_carried_on_by_resume(
+        tmp_path, monkeypatch, capsys):
+    a_flow(tmp_path, monkeypatch, "quiet", [("a", ["pause: user"]),
+                                            ("b", [])],
+           tail="journal: false" + NL)
+    asked = answering(monkeypatch)
+    assert run(monkeypatch, "quiet", "--force") != 0
+    [first] = folders(tmp_path)
+    asked[:] = []
+    capsys.readouterr()
+    assert run(monkeypatch, "quiet", "--force", "--resume", first.name) == 0
+    assert asked == ["b.md"]
+    assert "journal: false" not in capsys.readouterr().out
+    [_, second] = folders(tmp_path)
+    assert handoff(second)[0].endswith(": done")
+
+
 def test_a_pause_with_no_journal_offers_no_resume_and_says_why(tmp_path,
                                                               monkeypatch):
     a_flow(tmp_path, monkeypatch, "quiet", [("a", ["pause: user"]),
