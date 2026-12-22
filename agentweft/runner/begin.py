@@ -224,9 +224,11 @@ LONGEST = 200
 
 def no_name(name):
     """whether `name` is not one folder's name: empty, `.` or `..`, a path,
-    or longer than LONGEST bytes."""
+    longer than LONGEST bytes, or holding a control character such as a line
+    break, which the line-based journal and index would split on."""
     return not name or name in (".", "..") or "/" in name or "\\" in name \
-        or "\0" in name or os.path.isabs(name) \
+        or any(ord(c) < 32 or ord(c) == 127 for c in name) \
+        or os.path.isabs(name) \
         or len(name.encode("utf-8", "surrogateescape")) > LONGEST
 
 
@@ -235,7 +237,8 @@ def given_wrong():
     given = os.environ.get(RUN_ID)
     if given and no_name(given):
         return RUN_ID + " is not a run id: a run id names one folder in " \
-            + str(state.RUNS) + ", in at most " + str(LONGEST) + " bytes"
+            + str(state.RUNS) + ", in at most " + str(LONGEST) \
+            + " bytes on one line"
     return ""
 
 

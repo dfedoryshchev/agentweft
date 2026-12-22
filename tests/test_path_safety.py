@@ -153,6 +153,17 @@ def test_a_run_id_given_that_is_no_folder_name_is_refused_on_the_json_face(
     assert said["head"].startswith(begin.RUN_ID + " is not a run id")
 
 
+@pytest.mark.parametrize("cut", [NL, chr(13)])
+def test_a_run_id_given_that_holds_a_line_break_is_refused(
+        tmp_path, monkeypatch, capsys, cut):
+    a_flow(tmp_path, monkeypatch)
+    monkeypatch.setenv(begin.RUN_ID, "ok-a" + cut + "b")
+    assert ran(monkeypatch, "ok", "--force") == 1
+    assert begin.RUN_ID + " is not a run id" in capsys.readouterr().out
+    assert not (tmp_path / "runs").exists() or not [
+        p for p in (tmp_path / "runs").iterdir() if p.name.startswith("ok-")]
+
+
 def test_a_run_id_given_that_names_a_link_is_not_written_through(
         tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch)
