@@ -11,7 +11,7 @@ from the top of a clone, in a virtual environment:
     pytest
 
 `pip install -e .` brings agentweft's own dependencies (`requirements-dev.txt`
-holds only pytest and setuptools); without it the run stops at
+holds what the tests alone import: pytest, hypothesis and setuptools); without it the run stops at
 `tests/conftest.py` with `No module named 'httpx'`.
 
 they run on the fake provider, so nothing is called and nothing costs anything.

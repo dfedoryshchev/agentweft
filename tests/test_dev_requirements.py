@@ -55,6 +55,14 @@ def imported():
     return found
 
 
+def test_the_dev_extra_and_requirements_dev_txt_are_one_list():
+    said = re.search(r"(?ms)^dev = (\[.*?\])$", (ROOT / "pyproject.toml")
+                     .read_text(encoding="utf-8"))
+    listed = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8")
+    assert sorted(ast.literal_eval(said.group(1))) == sorted(
+        line.strip() for line in listed.splitlines() if line.strip())
+
+
 def test_the_tests_import_pytest_and_yaml():
     assert {"pytest", "yaml"} <= set(imported())
 

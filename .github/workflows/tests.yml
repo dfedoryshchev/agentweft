@@ -22,6 +22,17 @@ jobs:
       - run: python -m pip install -e . -r requirements-dev.txt
       - run: python -m pytest -q
 
+  # the gates read pytest's own output, and the installs above take the newest
+  pytest-8:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e . -r requirements-dev.txt "pytest<9"
+      - run: python -m pytest -q
+
   pytest-macos:
     runs-on: macos-latest
     steps:
