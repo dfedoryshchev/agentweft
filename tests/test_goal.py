@@ -17,6 +17,7 @@ from agentweft.providers import cli_provider
 from agentweft.runner import consult, engine, goal, prompts, resume, state
 
 from test_build_feature_flow import AFTER, ALL, BEFORE, TASK, TEST
+from test_path_safety import Full
 
 NL = chr(10)
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
@@ -163,3 +164,14 @@ def test_the_business_analyst_consult_is_handed_the_goal():
     assert GOAL not in architect
     run.goal = None
     assert HEAD not in consult.brief(run, "ba", "what", "NEEDS: x?", "", [])
+
+
+def test_the_goal_is_kept_whole_when_the_disk_fills(tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    goal.save(folder, GOAL)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            goal.save(folder, "another goal")
+    assert goal.saved(folder) == GOAL
+    assert sorted(p.name for p in folder.iterdir()) == [goal.FILE]

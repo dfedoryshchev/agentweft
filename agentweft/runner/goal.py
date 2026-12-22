@@ -13,6 +13,8 @@ none, nothing is added anywhere: the prompts are what they were.
 """
 from pathlib import Path
 
+from .manifest import written_whole
+
 FILE = "goal.md"
 FLAGS = ("--goal", "--goal-file")
 
@@ -59,7 +61,7 @@ def settle(asked, started_on, pick_up):
 
 def save(folder, text):
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / FILE).write_bytes(text.encode("utf-8"))
+    written_whole(folder / FILE, text.encode("utf-8"))
 
 
 def saved(folder):
