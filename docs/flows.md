@@ -281,9 +281,9 @@ role can be two steps with a file each. that is how a flow runs a reviewer
 twice from two fixed positions - one told to cut, one told to say what is
 missing. that is a shape a flow can take, not a measured gain: no run here
 has compared two fixed positions with one reviewer. both steps get the
-role's contract out of
-`roles/library/`; what differs is the flow's own file. a pair like that wants
-a step after it that ends the argument, which is `reports` below.
+role's contract out of `agentweft/roles/library/`; what differs is the flow's
+own file. a pair like that wants a step after it that ends the argument, which
+is `reports` below.
 `examples/personas` is the whole shape in four steps.
 
 `tier` on a step is a class of work - `light`, `standard`, `strong` or
@@ -356,10 +356,10 @@ top, a named cut point at the list's first k entries. until a measured line
 backs them the list holds cuts only.
 
 `verbosity` on a step is how much it says back: `normal`, the same as saying
-nothing, or `terse`, which adds `fragments/terse.md` to the step's prompt and
-caps its answer (`writing-a-flow.md`, "say how hard a step thinks and how
-much it says"). a terse step that may write a file is refused when the flow
-loads.
+nothing, or `terse`, which adds `agentweft/fragments/terse.md` to the step's
+prompt and caps its answer (`writing-a-flow.md`, "say how hard a step thinks
+and how much it says"). a terse step that may write a file is refused when the
+flow loads.
 
 `tools` on a step is what it may touch: any of `read`, `grep`, `write`,
 `edit`, `shell`, `browser`, and the checker refuses a word that is not one of
@@ -471,7 +471,8 @@ while a step with `reports` is given several different roles' work and has to
 decide between them. each report arrives under the name of the step that wrote
 it, because a judge that cannot tell whose report is whose can only average
 them. the conflict table out of `agentweft/orchestrate/agents/architect.md`
-goes with them, and `roles/library/judge.md` is what the role itself is told.
+goes with them, and `agentweft/roles/library/judge.md` is what the role itself
+is told.
 
 a name in that list is a ROLE or a STEP. a role stands for every step that
 declared it, a step stands for itself and is its prompt file without the
@@ -520,29 +521,29 @@ line, and checked after the step as above. a `tools:` on the step is used
 instead.
 
 `writes_tests: true` on a step means it writes the tests around the change
-once the change is green, and it is sent
-`fragments/tests.md` after its own words: every behaviour, input class, output
-shape, error path, caller and option pair the change reaches, each case once,
-expected values from the spec and never from running the code, and a
-`NEEDS:` line for a case the spec does not decide. the levels go in as values,
-one line each: unit always; integration from `tests_integration` at the top of
-the flow - `true`, `false`, or `auto` (the default), which is on where the
-project has an entry point (`[project.scripts]` in `pyproject.toml`, a
-`__main__.py` at the top or in a package one level down, or a `main.py`); e2e
-from `tests_e2e`, off unless the flow turns it on. a level that is off is
-named in the prompt as one not to write. `fix-with-test` marks its patcher,
-`build-feature` its worker. the step that writes the first tests is not
-marked: the fix-with-test worker writes the minimum that fails for the reason
-the report gives, and the build-feature tester one test per planned behaviour
-and nothing beyond them. the fix-with-test worker still looks for every place
-the symptom can come from before it writes that test, following the input
-through the code and probing it (a probe never sets what a test expects), and
-names each cause it finds; the patcher fixes and tests each named cause or
-says in a doubt why not. those first tests are what the request is checked against the
-spec on, so a run that stops on a `CONFLICT:` stops before anything is spent
-on cases for a request that may be wrong. the cases written after green are
-replayed by the `red-first` gate, which reports each one as red without the
-change or as a pin (`docs/gates.md`).
+once the change is green, and it is sent `agentweft/fragments/tests.md` after
+its own words: every behaviour, input class, output shape, error path, caller
+and option pair the change reaches, each case once, expected values from the
+spec and never from running the code, and a `NEEDS:` line for a case the spec
+does not decide. the levels go in as values, one line each: unit always;
+integration from `tests_integration` at the top of the flow - `true`, `false`,
+or `auto` (the default), which is on where the project has an entry point
+(`[project.scripts]` in `pyproject.toml`, a `__main__.py` at the top or in a
+package one level down, or a `main.py`); e2e from `tests_e2e`, off unless the
+flow turns it on. a level that is off is named in the prompt as one not to
+write. `fix-with-test` marks its patcher, `build-feature` its worker. the step
+that writes the first tests is not marked: the fix-with-test worker writes the
+minimum that fails for the reason the report gives, and the build-feature
+tester one test per planned behaviour and nothing beyond them. the
+fix-with-test worker still looks for every place the symptom can come from
+before it writes that test, following the input through the code and probing it
+(a probe never sets what a test expects), and names each cause it finds; the
+patcher fixes and tests each named cause or says in a doubt why not. those
+first tests are what the request is checked against the spec on, so a run that
+stops on a `CONFLICT:` stops before anything is spent on cases for a request
+that may be wrong. the cases written after green are replayed by the
+`red-first` gate, which reports each one as red without the change or as a pin
+(`docs/gates.md`).
 
 `schedule` is checked before anything runs. `python run.py weekly-digest
 --force` ignores it.
@@ -609,14 +610,14 @@ anyway). without the key or the flag a run works in the place, as above.
 
 ## the rules every role gets
 
-`fragments/` is concatenated onto every role prompt in every flow. that is
-where "markdown only", "no preamble" and "never invent a number" live. if a
-rule is true for every flow it belongs there, not copied into four files.
+`agentweft/fragments/` is concatenated onto every role prompt in every flow.
+that is where "markdown only", "no preamble" and "never invent a number" live.
+if a rule is true for every flow it belongs there, not copied into four files.
 
 ## the words a role gets in every flow
 
-`roles/library/` is the same idea one level down. fragments are what every
-role is told; the library is what one role is told wherever it turns up - a
+`agentweft/roles/library/` is the same idea one level down. fragments are what
+every role is told; the library is what one role is told wherever it turns up - a
 reviewer answers with a verdict line, a merge adds nothing that was not in the
 parts, a planner does not do the work, a verify does not improve what it was
 handed.

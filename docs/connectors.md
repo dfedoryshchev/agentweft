@@ -9,7 +9,9 @@ clone ships a project's files, and where a credential comes from and where it
 goes is the operator's to say. the schema it is held to prints with `python
 -m agentweft.providers.schema`. a connector's name, and a role's or a
 flow's under `select:`, is text: a bare `1`, `yes` or `2026-01-01` is read by
-yaml as a number, true or a date, and is refused: write it in quotes.
+yaml as a number, true or a date, and is refused: write it in quotes. a block
+can take another's keys with a yaml merge (`<<: *name`), and a key it says
+itself wins; one key said twice in a block is refused.
 
 each example below is a whole file; the tests load every one of them.
 

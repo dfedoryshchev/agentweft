@@ -535,6 +535,25 @@ read `<hidden>` too; other secrets a test prints are kept as printed. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 
+## an exit 0 that ran no test
+
+pytest exits 0 when it only collected or planned the tests (`--co`,
+`--setup-plan`, `--setup-only` in a config or a plugin), and when every test
+it ran was skipped. a `command` or `project` gate whose command starts pytest
+reads that off what pytest printed, and passes observing: the detail is
+`observed only, the outcome is not changed for it: exit 0, but no test ran:
+...` and the handoff lists it below `would stop the run, observed only`. a
+`red-test` gate with `red: false` does the same for a run that only collected
+or planned. a command that asks for it itself (`pytest --co`, `--fixtures`,
+`--markers`) did what it was written for, and gets no line.
+
+an option of that kind in `PYTEST_ADDOPTS`, or in the `addopts` of the pytest
+config at the top of the folder the tests run in, is taken out before the run,
+so the tests do run. one limit: on python 3.10 with no `tomli` installed
+nothing reads a `pyproject.toml`, so an option in its `addopts` stays in, and
+only the observed line above says so. `pytest.ini`, `tox.ini` and `setup.cfg`
+are read on every python.
+
 ## a test that never ran: its fixture is not found
 
 a test that names a fixture pytest cannot find never ran: pytest raised its
@@ -605,7 +624,8 @@ each gate keeps its own demand over the one reading:
   run found it, below), passes as `exit 1, red as found: <ids> (each red
   when the run started)`. one red the run did not find red (a test the step
   turned red, one the run added, a flaky one), a count the names do not
-  match, or an output with no summary to read keeps the fail.
+  match, or an output with no summary to read keeps the fail. a pytest run
+  can exit 0 with no test run: see "an exit 0 that ran no test" above.
 - **red-test** - `marker` (default `FAILS:`) has to be in the output, or with
   `red: false` has to be gone from it. with `command: [...]` that is only the
   claim: the step names its test on a `TEST:` line, as a file or as
@@ -706,7 +726,10 @@ each gate keeps its own demand over the one reading:
   lines, not branches, and a line is covered if any copy of it in the report
   was hit. it runs nothing, so the command that writes the report goes in a
   command gate before it. no `project.yml`, or one with no number for the
-  floor, is a failure and not a pass.
+  floor, is a failure and not a pass. a report at the floor that was written
+  before this leg of the run started may be another run's: it passes
+  observing, and the handoff lists it below `would stop the run, observed
+  only`. one under the floor fails, however old it is.
 - **reject** - the `immediate_reject` rules in `project.yml` that carry a
   `pattern`, searched for in the output with `^` and `$` meaning a line, as in
   `regex`. a match
@@ -1468,8 +1491,9 @@ written into a flow every codebase shares.
 ## why command matters
 
 anything with a cli is a check now, without me writing an adapter. a linter, a
-spell checker, a test runner, something that does not exist yet. the gate does
-not know or care what it is - it looks at the exit code.
+spell checker, a test runner, something that does not exist yet. the gate looks
+at the exit code. pytest is the one it knows by name: it reads which tests were
+red, and an exit 0 that ran none.
 
 that is the whole extension point of this repo. if you want a check i have not
 thought of, you do not write a plugin, you write a program.
