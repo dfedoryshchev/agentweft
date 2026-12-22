@@ -257,3 +257,18 @@ def test_an_old_state_file_naming_no_place_is_empty(tmp_path, monkeypatch,
     (state.STATE_DIR / "f.json").write_text(json.dumps(
         {"workdir": said, "last_run": "a.md"}), encoding="utf-8")
     assert state.load_state("f", tmp_path) == {}
+
+
+def test_a_kept_state_nested_past_what_json_reads_is_empty(tmp_path,
+                                                           monkeypatch):
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    state.RUNS.mkdir()
+    deep = 200000
+    text = '{"a": ' * deep + "1" + "}" * deep
+    state.STATE.write_text(text, encoding="utf-8")
+    assert state.load_state("f", tmp_path) == {}
+    state._path("f", tmp_path, None).write_text(text, encoding="utf-8")
+    assert state.load_state("f", tmp_path) == {}
+    assert state.last_output("f", tmp_path) is None

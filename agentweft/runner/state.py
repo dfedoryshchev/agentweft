@@ -43,7 +43,7 @@ def _kept(p):
     that cannot be opened still raises."""
     try:
         kept = json.loads(p.read_bytes().decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return kept if isinstance(kept, dict) else {}
 
