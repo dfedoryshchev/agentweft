@@ -47,3 +47,12 @@ def test_a_coloured_failed_call_reads_as_one_from_the_console_alone(txt):
     code, console, test, case = recorded(txt)
     assert testread.failed_in_call(code, console, test) == (
         (case.state, case.phase) == (testread.FAILED, testread.CALL))
+
+
+@runs("suite-*")
+def test_a_command_gate_names_every_red_test_its_junit_file_records(txt):
+    from agentweft.guardrails.gates.command_gate import red_named
+    console = txt.read_text(encoding="utf-8")
+    found = testread.read(txt.with_suffix(".xml"), FILES)
+    red = sorted(t for t, c in found.items() if c.state in testread.RED)
+    assert red and sorted(red_named(console) or []) == red

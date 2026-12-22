@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.guardrails import hostfault
+from agentweft.guardrails.testread import COLOUR
 from agentweft.mcp import preflight
 
 from .base import Gate, captured, fresh_python, not_found, register
@@ -154,21 +155,24 @@ COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
 
 def red_named(output):
     """-> the test ids a pytest run's short summary names FAILED or ERROR,
-    in its order, when they are every red its closing count line counts;
-    None for no summary, no count line, a count it does not match, or no
-    red at all."""
-    lines = (output or "").splitlines()
-    named, seen = [], False
+    in its order, when its lines are every red its closing count line
+    counts (a test that failed and then broke in teardown is counted, and
+    named, twice); None for no summary, no count line, a count it does not
+    match, or no red at all. colour codes are taken out first."""
+    lines = COLOUR.sub("", output or "").splitlines()
+    named, seen, said = [], False, 0
     for line in lines:
         if SUMMARY.match(line.strip()):
             seen = True
             continue
         m = RED_LINE.match(line.strip()) if seen else None
-        if m and m.group(2) not in named:
-            named.append(m.group(2))
+        if m:
+            said += 1
+            if m.group(2) not in named:
+                named.append(m.group(2))
     counts = next((COUNTS.match(line.strip()) for line in reversed(lines)
                    if COUNTS.match(line.strip())), None)
     if not named or counts is None:
         return None
     reds = sum(int(n) for n, _ in COUNTED.findall(counts.group(1)))
-    return named if reds == len(named) else None
+    return named if reds == said else None
