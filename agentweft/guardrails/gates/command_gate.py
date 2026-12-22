@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.guardrails import hostfault
-from agentweft.guardrails.testread import COLOUR
+from agentweft.guardrails.testread import COLOUR, TALLY
 from agentweft.mcp import preflight
 
 from .base import Gate, captured, fresh_python, not_found, register
@@ -138,6 +138,10 @@ class CommandGate(Gate):
                                   + "s")
 
         if r.returncode == want:
+            why = no_test_ran(argv, r.stdout + "\n" + r.stderr) \
+                if want == 0 else ""
+            if why:
+                return self.fail("exit 0, but " + why + said)
             return self.ok("exit " + str(r.returncode) + said)
         # a test runner's verdict is at the end of what it prints
         out = self.fail("exit " + str(r.returncode) + ": "
@@ -145,6 +149,34 @@ class CommandGate(Gate):
         out.host = hostfault.of_run(r.stdout + "\n" + r.stderr)
         out.failing = red_named(r.stdout)
         return out
+
+
+PYTEST = ("pytest", "py.test")
+COLLECTED = re.compile(r"^=*\s*\d+ tests? collected in [\d.]+s\b")
+NONE_RAN = re.compile(r"^=*\s*no tests ran in [\d.]+s\b")
+
+
+def runs_pytest(argv):
+    """-> True when `argv` starts pytest itself or `-m pytest`."""
+    names = [Path(str(a)).name for a in argv or ()]
+    if names and names[0].removesuffix(".exe") in PYTEST:
+        return True
+    return any(a == "-m" and b == "pytest" for a, b in zip(names, names[1:]))
+
+
+def no_test_ran(argv, output):
+    """-> why an exit 0 of a pytest run shows no test ran, else "". an ini
+    or plugin can add --co, --setup-plan or --setup-only, and pytest exits 0
+    having only collected or planned the tests."""
+    if not runs_pytest(argv):
+        return ""
+    lines = [line.strip()
+             for line in COLOUR.sub("", output or "").splitlines()]
+    if any(TALLY.match(line) for line in lines):
+        return ""
+    if any(NONE_RAN.match(line) or COLLECTED.match(line) for line in lines):
+        return "no test ran: pytest only collected or planned the tests"
+    return ""
 
 
 SUMMARY = re.compile(r"^=+ short test summary info =+$")

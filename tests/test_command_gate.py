@@ -1,6 +1,8 @@
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import gates
 from agentweft.runner import engine, prompts, resume, state
@@ -143,3 +145,28 @@ def test_a_run_with_no_workdir_still_gates_where_it_was_started(tmp_path,
     monkeypatch.setattr(sys, "argv", ["run.py", "placed-gate", "--force"])
     engine.main()
     assert "FAIL command" in gates_md(tmp_path)
+
+
+def a_pytest_place(tmp_path, ini="", tests=None):
+    place = tmp_path / "project"
+    (place / "tests").mkdir(parents=True)
+    (place / "tests" / "test_a.py").write_text(tests or (
+        "def test_a():\n    assert True\n"), encoding="utf-8")
+    if ini:
+        # a config above the place: pytest finds it, the place has none
+        (tmp_path / "pytest.ini").write_text(ini, encoding="utf-8")
+    return gates.build({"gate": "command", "command": [
+        sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "tests"]},
+        where=place)
+
+
+def test_a_pytest_run_that_ran_its_tests_passes(tmp_path):
+    assert a_pytest_place(tmp_path).run("anything")
+
+
+@pytest.mark.parametrize("opt", ["--co", "--setup-plan", "--setup-only"])
+def test_a_pytest_config_above_the_place_that_only_collects_does_not_pass(
+        tmp_path, opt):
+    r = a_pytest_place(tmp_path, "[pytest]\naddopts = " + opt + "\n").run(
+        "anything")
+    assert not r and "no test ran" in r.detail, r.detail

@@ -7,7 +7,7 @@ from agentweft.guardrails import testread, worktree
 from agentweft.guardrails.snapshot import changed, test_ids
 
 from .base import Gate, captured, fresh_python, not_found, register
-from .command_gate import tail
+from .command_gate import no_test_ran, tail
 
 TEST = "TEST:"
 
@@ -313,7 +313,8 @@ class RedTestGate(Gate):
                     testread.read_exit(code, r.stdout + "\n" + r.stderr, i,
                                        want))) for i in ids], place,
                     unloaded is not None)
-            return out
+            why = no_test_ran(argv, r.stdout + "\n" + r.stderr)
+            return self.fail("exit 0, but " + why) if why else out
         if want_red and code == 0:
             return self.fail("the test passed before the patch")
         label, why = unloaded(r.stdout + "\n" + r.stderr) if unloaded \

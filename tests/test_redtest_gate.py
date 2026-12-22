@@ -523,3 +523,30 @@ def test_a_red_test_with_the_product_as_it_started_runs_in_the_place(
     r = a_command_gate(place, start).run(NAMES_IT)
     assert r, r.detail
     assert r.detail.startswith("red, exit 1")
+
+
+def a_patched_pytest_place(where, ini=""):
+    place = where / "project"
+    place.mkdir()
+    a_test(place, "def test_it():" + NL + "    assert True")
+    if ini:
+        # a config above the place: pytest finds it, the place has none
+        (where / "pytest.ini").write_text(ini, encoding="utf-8")
+    return gates.build({"gate": "red-test", "red": False, "command": [
+        sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "{test}"]},
+        where=place)
+
+
+def test_red_false_passes_a_pytest_run_of_the_test(tmp_path):
+    r = a_patched_pytest_place(tmp_path).run("patched" + NL
+                                             + "TEST: test_bug.py::test_it")
+    assert r, r.detail
+
+
+@pytest.mark.parametrize("opt", ["--co", "--setup-plan", "--setup-only"])
+def test_red_false_fails_a_config_above_the_place_that_only_collects(
+        tmp_path, opt):
+    r = a_patched_pytest_place(tmp_path, "[pytest]" + NL + "addopts = " + opt
+                               + NL).run("patched" + NL
+                                         + "TEST: test_bug.py::test_it")
+    assert not r and "no test ran" in r.detail, r.detail
