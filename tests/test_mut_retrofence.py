@@ -1,0 +1,42 @@
+"""how the retro's fence counts an edit's lines, reads a file's text and
+finds a link on the way to a path, held exactly: each case here kills a
+mutant the fence's own tests let through."""
+import os
+
+import pytest
+
+from agentweft.guardrails import retrofence
+
+
+@pytest.mark.parametrize("was, has, counted", [
+    (b"a\nb\nc\n", b"a\nb\nc\n", (0, 0)),
+    (b"a\nb\nc\n", b"a\nx\ny\nc\n", (2, 1)),
+    (b"a\nb\nc\nd\n", b"a\nc\n", (0, 2)),
+    (b"a\nb\nc\nd\ne\n", b"x\nb\nc\nd\ny\n", (2, 2)),
+    (None, b"a\nb\n", (3, 0))],
+    ids=["no change", "two lines for one", "two lines out",
+         "two hunks apart", "a new file"])
+def test_an_edit_is_counted_in_lines_added_and_taken_out(was, has, counted):
+    assert retrofence.counts(was, has) == counted
+
+
+def test_the_lines_an_edit_adds_are_read_whole():
+    assert retrofence.added_lines(b"a\nb\n", b"a\n+b\nb\n") == ["+b"]
+    assert retrofence.added_lines(b"a\nb\nc\nd\ne\n",
+                                  b"x\nb\nc\nd\ny\n") == ["x", "y"]
+
+
+def test_a_files_text_is_its_lines_with_windows_ends_read_as_one():
+    assert retrofence.text_of(b"a b\r\nc\xff") == ["a b", "c\ufffd"]
+    assert retrofence.text_of(None) == []
+
+
+def test_the_first_link_on_the_way_to_a_path(tmp_path):
+    (tmp_path / "real" / "deep").mkdir(parents=True)
+    (tmp_path / "pkg").mkdir()
+    os.symlink(tmp_path / "real", tmp_path / "pkg" / "out")
+    assert retrofence.linked_way(tmp_path, "pkg/out/deep/a.py") == "pkg/out"
+    assert retrofence.linked_way(tmp_path, "pkg/a.py") == ""
+    os.symlink(tmp_path / "real", tmp_path / "top")
+    assert retrofence.linked_way(tmp_path, "top/a.py") == "top"
+    assert retrofence.linked_way(tmp_path, "top/deep/a.py") == "top"
