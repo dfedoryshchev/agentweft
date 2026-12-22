@@ -163,6 +163,8 @@ NOT_REGULAR = "it is no longer the regular file it was"
 MODE = "its exec bits moved"
 MODE_BACK = "its exec bits put back"
 NEW_FOLDER = "a new folder is left as it is"
+INSIDE = ("it was inside {}, which was put back as what it was, so it went"
+          " with the folder")
 # under the run folder: what a put-back found before it overwrote or removed
 SAVED = "retro-put-back"
 NOT_SAVED = "what was there could not be saved first, so it was not put back: "
@@ -1564,6 +1566,17 @@ def failed(fenced, before, moved, why):
             restore(fenced, before, entry, why)
 
 
+def put_back_above(fenced, rel):
+    """-> the path above `rel` whose entry was put back, "" for none: what
+    the retro wrote under it went with the folder it was put back over."""
+    done = set(e["path"] for e in fenced.entries if e["gate"] == RESTORED)
+    parts = rel.split("/")[:-1]
+    for n in range(1, len(parts) + 1):
+        if "/".join(parts[:n]) in done:
+            return "/".join(parts[:n])
+    return ""
+
+
 def held(fenced, before, moved, cap, refuse, tests, explained, record,
          first=None):
     for rel, was, now in moved:
@@ -1575,6 +1588,10 @@ def held(fenced, before, moved, cap, refuse, tests, explained, record,
         left = left_as_is(before, rel, was, now)
         if left:
             leave(entry, left)
+            continue
+        above = put_back_above(fenced, rel)
+        if above:
+            restore(fenced, before, entry, INSIDE.format(above))
             continue
         if was.kind is None and now.kind == FOLDER:
             leave(entry, NEW_FOLDER)
