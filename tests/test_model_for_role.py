@@ -10,6 +10,7 @@ from agentweft.flow import spec
 from agentweft.runner import cli, engine, models
 
 from conftest import found
+from test_path_safety import Full
 from test_trace import CLAUDE, FAKE, a_flow, answer, every_line, folders, \
     lines, no_waiting
 
@@ -410,3 +411,17 @@ def test_one_step_refuses_a_flag_it_cannot_use_before_anything_is_asked(
     assert cli.cmd_step() == 1
     assert cli_.calls == []
     assert said in capsys.readouterr().out
+
+
+def test_the_models_a_run_was_started_with_are_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    was = {"worker": "claude-opus-4-1", "reviewer": "claude-haiku-4-5"}
+    models.save(folder, was)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            models.save(folder, {"worker": "claude-sonnet-4-5"})
+    assert models.load(folder) == was
+    assert sorted(p.name for p in folder.iterdir()) == [models.FILE]

@@ -20,6 +20,8 @@ order, before the provider's own.
 from agentweft.flow.spec import LEVELS, OLD_TIERS, RETRO, TIERS
 from agentweft.providers import schema
 
+from .manifest import written_whole
+
 FLAG = "--model-for"
 TIER_FLAG = "--tier-for"
 FILE = "models"
@@ -164,7 +166,7 @@ def is_tier(value):
 
 def save(folder, chosen, name=FILE):
     if chosen:
-        (folder / name).write_text(said(chosen), encoding="utf-8")
+        written_whole(folder / name, said(chosen).encode("utf-8"))
 
 
 def load(folder, name=FILE):
