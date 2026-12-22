@@ -544,6 +544,9 @@ class CodexCli(Provider):
             return False, str(e)
         if found is None:
             return False, self.command + " is not on PATH"
+        keyless = connectors.key_refused(self)
+        if keyless:
+            return False, keyless
         v = self.version()
         if v is None:
             return False, ("could not read " + self.command + " --version: "

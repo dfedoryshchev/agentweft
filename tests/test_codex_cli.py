@@ -170,6 +170,41 @@ def test_the_version_check_hands_codex_no_key(tmp_path, monkeypatch):
     assert p.version() == (0, 9, 1)
 
 
+LONG_FOLDER = "a-folder-with-a-long-name-for-cl" + chr(233) + "s"
+
+
+def test_the_check_says_a_missing_key_file_whole(tmp_path, monkeypatch):
+    build(tmp_path, monkeypatch, OPENAI_KEY)
+    missing = tmp_path / LONG_FOLDER / "missing.txt"
+    path = tmp_path / "operator" / "connectors.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["connectors"]["cx"]["auth"]["file"] = str(missing)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    p = providers.build("cx", where=str(tmp_path / "place"))
+    p.transport = Codex(stdout="codex-cli 0.9.1\n")
+    ok, detail = p.check()
+    assert not ok
+    assert str(missing) in detail
+    assert detail.endswith("write the key into it, or pick another connector")
+
+
+def test_the_check_says_a_codex_inside_the_place_whole(tmp_path, monkeypatch):
+    build(tmp_path, monkeypatch, OPENAI_KEY)
+    inside = tmp_path / "place" / LONG_FOLDER / "codex"
+    inside.parent.mkdir(parents=True)
+    inside.write_text("", encoding="utf-8")
+    path = tmp_path / "operator" / "connectors.yml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["connectors"]["cx"]["binary"] = str(inside)
+    path.write_text(yaml.safe_dump(data), encoding="utf-8")
+    p = providers.build("cx", where=str(tmp_path / "place"))
+    p.transport = Codex(stdout="codex-cli 0.9.1\n")
+    ok, detail = p.check()
+    assert not ok
+    assert detail.endswith("a credential goes only to a codex outside the"
+                           " place")
+
+
 @pytest.mark.parametrize("grant", [["read", "edit"], ["write"],
                                    ["read", "write", "edit"]])
 def test_a_grant_that_writes_without_the_shell_is_refused_before_any_call(
