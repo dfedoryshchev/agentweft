@@ -161,6 +161,22 @@ def test_a_pause_in_a_flow_with_no_journal_is_carried_on_by_resume(
     assert handoff(second)[0].endswith(": done")
 
 
+def test_a_leg_a_later_leg_carried_on_to_done_is_not_picked_up_again(
+        tmp_path, monkeypatch, capsys):
+    a_flow(tmp_path, monkeypatch, "twice", [("a", ["pause: user"]),
+                                            ("b", [])])
+    asked = answering(monkeypatch)
+    assert run(monkeypatch, "twice", "--force") != 0
+    [first] = folders(tmp_path)
+    assert run(monkeypatch, "twice", "--force", "--resume", first.name) == 0
+    asked[:] = []
+    capsys.readouterr()
+    assert run(monkeypatch, "twice", "--force", "--resume", first.name) == 1
+    assert asked == []
+    assert len(folders(tmp_path)) == 2
+    assert "finished. there is nothing to pick up" in capsys.readouterr().out
+
+
 def test_a_pause_with_no_journal_offers_the_command_that_carries_it_on(
         tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch, "quiet", [("a", ["pause: user"]),

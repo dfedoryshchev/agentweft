@@ -396,6 +396,12 @@ def set_up(unrecorded):
         if resume.finished(pick_up, found):
             print(pick_up + " finished. there is nothing to pick up")
             return 1
+        legs = events.legs_of(pick_up) if found is not None else []
+        if legs and legs[-1].name != pick_up and resume.finished(
+                legs[-1].name, manifest.load(legs[-1])):
+            print(pick_up + " was carried on to its end by " + legs[-1].name
+                  + ", so the run finished. there is nothing to pick up")
+            return 1
         forced = valued(manifest.FORCE_OWNER)
         if forced == "":
             print(manifest.FORCE_OWNER + " needs why the run is carried on"
