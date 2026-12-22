@@ -46,8 +46,6 @@ STARTED_IN_PLACE = None
 CAPS = ("max_calls", "max_tokens", "max_turns")
 TRUE = ("1", "true", "yes", "on")
 FALSE = ("0", "false", "no", "off")
-# the settings that are true or false, or the one word here that leaves it to
-# the run
 AUTO = {"tests_integration": "auto"}
 
 LOOSENS = "loosens a guard"
@@ -133,7 +131,10 @@ ABOUT = {
                    " project: a run checks its change against them, may add"
                    " a line to one and parks for the operator rather than"
                    " rewrite one. a project's own orchestrate/project.yml"
-                   " `spec:` list is read when this is not set",
+                   " `spec:` list is read when this is not set. a glob that"
+                   " starts at `/` or a drive, climbs out with `..`, or"
+                   " holds an empty or `.` part refuses the run; a backslash"
+                   " is read as `/` on Windows and refused elsewhere",
                    "a run that changes a spec"),
     "timeout": ("the seconds one model call may take before it is ended and"
                 " tried again", "a slow call"),
@@ -433,8 +434,16 @@ def parsed(key, text):
 
 def unread(flow=None):
     """-> a line for each yes/no setting the environment holds as no such
-    word and the flow does not set, naming it; [] when there is none."""
+    word and the flow does not set, and for each spec glob it holds that can
+    name no file of the place, naming it; [] when there is none."""
+    from agentweft.guardrails import snapshot
+    from agentweft.orchestrate import project
+
     out = []
+    if from_env("spec_globs") is not None:
+        out += [env_name("spec_globs") + ": " + glob + " should be "
+                + project.SPEC_SHAPE for glob in snapshot.spec_globs()
+                if project.out_of_shape(glob)]
     for key in sorted(DEFAULTS):
         if not isinstance(DEFAULTS[key], bool) and key not in AUTO:
             continue

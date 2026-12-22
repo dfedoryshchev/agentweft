@@ -63,7 +63,7 @@ a setting is `AGENTWEFT_<NAME>`. a step or a flow that sets it wins; else the sh
 ## AGENTWEFT_SPEC_GLOBS
 
 - default: `TASK.md,SPEC*.md,docs/spec*`
-- what it does: the files that say what the project must do (a spec, the requirements), as globs from the top of the project: a run checks its change against them, may add a line to one and parks for the operator rather than rewrite one. a project's own orchestrate/project.yml `spec:` list is read when this is not set
+- what it does: the files that say what the project must do (a spec, the requirements), as globs from the top of the project: a run checks its change against them, may add a line to one and parks for the operator rather than rewrite one. a project's own orchestrate/project.yml `spec:` list is read when this is not set. a glob that starts at `/` or a drive, climbs out with `..`, or holds an empty or `.` part refuses the run; a backslash is read as `/` on Windows and refused elsewhere
 - first matters: a run that changes a spec
 - whose: a preference a project may set
 

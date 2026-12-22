@@ -154,9 +154,13 @@ def spec_globs():
     """-> the globs a spec file is named by: `AGENTWEFT_SPEC_GLOBS` when it
     is set (the operator's `settings.env` or shell), else the `spec:` list
     of the project.yml the run started with, else the default
-    (`runner/settings.py`)."""
+    (`runner/settings.py`). on Windows a backslash in the environment's
+    globs is read as `/`."""
     from agentweft.runner import settings
 
+    said = settings.from_env("spec_globs")
+    if said is not None and settings.windows():
+        return tuple(g.replace("\\", "/") for g in said)
     return tuple(settings.get("spec_globs", default=project_globs))
 
 

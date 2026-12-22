@@ -35,6 +35,20 @@ def test_a_go_test_beside_its_code_is_a_test(path):
     assert snapshot.is_test(path)
 
 
+@pytest.mark.parametrize("on, held", [(True, ["docs/spec/a.md"]),
+                                      (False, [])])
+def test_a_spec_glob_written_with_a_backslash_is_read_on_windows_alone(
+        tmp_path, monkeypatch, on, held):
+    from agentweft.runner import run, settings
+
+    monkeypatch.setattr(settings, "windows", lambda: on)
+    monkeypatch.setenv("AGENTWEFT_SPEC_GLOBS", "docs\\spec*")
+    (tmp_path / "docs" / "spec").mkdir(parents=True)
+    (tmp_path / "docs" / "spec" / "a.md").write_text("x", encoding="utf-8")
+    assert run.spec_paths(tmp_path) == held
+    assert snapshot.is_spec("docs/spec/a.md") is on
+
+
 def test_a_go_file_not_named_like_a_test_is_product():
     assert not snapshot.is_test("pkg/calc.go")
     assert not snapshot.is_test("pkg/test.go")

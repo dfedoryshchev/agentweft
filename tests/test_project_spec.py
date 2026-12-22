@@ -103,6 +103,10 @@ def test_a_bad_glob_stops_the_run_before_any_step(tmp_path, monkeypatch,
                           " top of the place"),
     (["docs\\api.md"], "spec: docs\\api.md should be a glob from the top of"
                        " the place"),
+    (["./docs/*.md"], "spec: ./docs/*.md should be a glob from the top of"
+                      " the place"),
+    (["docs//*.md"], "spec: docs//*.md should be a glob from the top of the"
+                     " place"),
 ])
 def test_a_spec_list_that_names_no_file_of_the_place_is_refused(said,
                                                                 complaint):

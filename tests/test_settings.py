@@ -70,6 +70,41 @@ def test_a_yes_no_setting_the_shell_sets_to_no_such_word_refuses_the_run(
     assert asked == []
 
 
+def test_a_spec_glob_out_of_shape_refuses_the_run_naming_it(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import engine, prompts
+
+    flow = tmp_path / "flows" / "one"
+    flow.mkdir(parents=True)
+    (flow / "worker.md").write_text("you are the worker.\n", encoding="utf-8")
+    (flow / "flow.yaml").write_text("name: one\nsteps:\n  - role: worker\n"
+                                    "    prompt: worker.md\n",
+                                    encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    asked = []
+    monkeypatch.setattr(engine, "call", lambda prompt, timeout=None, cap=3,
+                        step="?", provider=None: (asked.append(step)
+                                                  or ("done\n", False)))
+    for glob in ("../spec.md", "/etc/*.md", "C" + ":/spec.md", "./docs/spec*",
+                 "docs//spec*", "docs/"):
+        monkeypatch.setenv("AGENTWEFT_SPEC_GLOBS", "TASK.md, " + glob)
+        monkeypatch.setattr(sys, "argv", ["run.py", "one", "--force"])
+        assert engine.main() == 1, glob
+        assert ("AGENTWEFT_SPEC_GLOBS: " + glob + " should be a glob from the"
+                " top of the place" in capsys.readouterr().out), glob
+    assert asked == []
+
+
+def test_a_backslash_in_a_spec_glob_is_refused_only_off_windows(monkeypatch):
+    monkeypatch.setenv("AGENTWEFT_SPEC_GLOBS", "docs\\spec*,TASK.md")
+    monkeypatch.setattr(settings, "windows", lambda: True)
+    assert settings.unread() == []
+    monkeypatch.setattr(settings, "windows", lambda: False)
+    assert settings.unread() == ["AGENTWEFT_SPEC_GLOBS: docs\\spec* should be"
+                                 " a glob from the top of the place"]
+
+
 def test_a_settings_file_that_is_not_utf8_is_refused_naming_the_line():
     home = settings.operator_home()
     home.mkdir(parents=True)

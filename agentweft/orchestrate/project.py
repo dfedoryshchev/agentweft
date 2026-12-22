@@ -335,6 +335,17 @@ def _check_fence(bad, block):
         _strings(bad, "fence: skip", block["skip"])
 
 
+SPEC_SHAPE = "a glob from the top of the place"
+
+
+def out_of_shape(glob):
+    """whether a spec glob can name no file of the place: a full path, one
+    that climbs out, a backslash, or an empty or `.` part, which no path of
+    the place holds."""
+    return "\\" in glob or DRIVE.match(glob) is not None \
+        or any(part in ("", ".", "..") for part in glob.split("/"))
+
+
 def _check_spec(bad, block):
     if not isinstance(block, list):
         bad.append("spec: should be a list")
@@ -344,10 +355,8 @@ def _check_spec(bad, block):
     for glob in block:
         if not isinstance(glob, str):
             bad.append("spec: " + str(glob) + " should be str")
-        elif not glob or glob.startswith("/") or "\\" in glob \
-                or DRIVE.match(glob) or ".." in glob.split("/"):
-            bad.append("spec: " + glob + " should be a glob from the top of"
-                       " the place")
+        elif out_of_shape(glob):
+            bad.append("spec: " + glob + " should be " + SPEC_SHAPE)
 
 
 def _check_connectors(bad, block):
