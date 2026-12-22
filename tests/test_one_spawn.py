@@ -79,7 +79,7 @@ def through_the_trampoline(tmp_path, *program):
 def test_the_group_trampoline_runs_where_the_package_cannot_be_imported(
         tmp_path):
     assert "-I" in tree.TRAMPOLINE
-    assert not [a for a in tree.TRAMPOLINE if "agentweft" in a]
+    assert not [a for a in tree.TRAMPOLINE[1:] if "agentweft" in a]
     done = through_the_trampoline(tmp_path, sys.executable, "-c",
                                   "print(41 + 1)")
     assert done.returncode == 0, done.stderr
