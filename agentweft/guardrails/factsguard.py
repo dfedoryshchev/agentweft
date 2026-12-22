@@ -928,6 +928,14 @@ class Store(object):
             if data.startswith(LINKED):
                 continue
             path = self.root / rel
+            # a file a step left where a folder of the store was is taken
+            # away, so the store goes back in its own folders
+            parts = Path(rel).parts[:-1]
+            for n in range(1, len(parts) + 1):
+                way = self.root.joinpath(*parts[:n])
+                if os.path.lexists(str(way)) and not is_link(way) \
+                        and not way.is_dir():
+                    way.unlink()
             path.parent.mkdir(parents=True, exist_ok=True)
             written_whole(path, data)
         if base.is_dir() and not is_link(base):
