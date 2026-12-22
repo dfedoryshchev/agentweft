@@ -209,6 +209,14 @@ def test_no_promise_of_the_flow_is_left_to_a_model():
     assert not [i for i in fm.promises.invariants if "before the patch" in i]
 
 
+@pytest.mark.parametrize("name", ["build-feature", "_preset"])
+def test_the_promise_that_the_tests_fail_without_the_code_is_shown(name):
+    fm = runner.config(name)
+    shown = dict(promises.shown_by(fm.steps, fm.promises.invariants))
+    assert shown["the tests are written before the code, and fail without"
+                 " it"] == ["red-test on tester.md", "red-first on worker.md"]
+
+
 def test_show_names_the_gate_behind_each_promise(monkeypatch, capsys):
     from agentweft.runner import cli
     monkeypatch.setattr(prompts, "FLOW_ROOT", [str(FLOWS)])

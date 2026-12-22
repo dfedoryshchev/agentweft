@@ -65,7 +65,8 @@ def _red_test(g, red):
 # suite passes with the patch" is the suite's and not the one test's.
 SHOWN = (
     (("suite passes",), lambda g: g.get("gate") == "command"),
-    (("fails on the unpatched code", "fails without the fix"),
+    (("fails on the unpatched code", "fails without the fix",
+      "fail without it"),
      lambda g: _red_test(g, True) or g.get("gate") == "red-first"),
     (("passes with the patch", "passes with the fix"),
      lambda g: _red_test(g, False)),
