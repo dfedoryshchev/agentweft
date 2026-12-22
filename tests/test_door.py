@@ -270,6 +270,48 @@ def test_cancel_closes_a_parked_run_and_nothing_carries_it_on(legs,
         door.answer(got["run"], "answer", "blue")
 
 
+def journalled(legs):
+    path = legs / "runs" / "journal.md"
+    return path.read_text(encoding="utf-8").splitlines() \
+        if path.is_file() else []
+
+
+@pytest.mark.parametrize("kept_out", [True, False])
+def test_a_cancel_of_a_flow_kept_out_of_the_journal_is_in_its_folder_only(
+        legs, monkeypatch, kept_out):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=("journal: false" + NL if kept_out else "")
+           + fake({"a.md": ["NEEDS: which colour?"]}))
+    got = door.start("f", place=a_place(legs))
+    before = journalled(legs)
+    assert door.cancel(got["run"])["status"] == "cancelled"
+    after = journalled(legs)
+    if kept_out:
+        assert before == after == []
+    else:
+        assert len(after) == len(before) + 1
+        assert "cancelled by operator:cli" in after[-1]
+    head = (door.newest(got["run"]) / "handoff.md").read_text(encoding="utf-8")
+    assert head.startswith("# f " + got["run"] + ": cancelled")
+
+
+@pytest.mark.parametrize("gone", ["the flow file", "a flow file cut short"])
+def test_a_cancel_whose_flow_file_cannot_be_read_is_in_the_journal(
+        legs, monkeypatch, gone):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail="journal: false" + NL
+           + fake({"a.md": ["NEEDS: which colour?"]}))
+    got = door.start("f", place=a_place(legs))
+    [path] = legs.rglob("flow.yaml")
+    if gone == "the flow file":
+        path.unlink()
+    else:
+        path.write_text("name: [", encoding="utf-8")
+    assert door.cancel(got["run"])["status"] == "cancelled"
+    [line] = journalled(legs)
+    assert "cancelled by operator:cli" in line
+
+
 SLOW = ("gates:", "  - gate: command",
         "    command: [" + json.dumps(sys.executable).replace("\\\\", "/")
         + ", -c, \"import time; time.sleep(60)\"]")

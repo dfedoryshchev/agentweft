@@ -1321,7 +1321,7 @@ SETTLE_STALE = 10
 
 def closed_on(folder, said):
     """write `cancelled` on the record of the run's newest leg, and its line
-    in the journal. a place still on the run's own branch goes back to the
+    in the journal of a flow that is written there. a place still on the run's own branch goes back to the
     branch the run started from when it can (`commits.back`); what became of
     it is kept under `cancelled` as `place` and said on the head. the record
     is saved first, with what is not yet told (`untold`), so a close cut off
@@ -1353,14 +1353,28 @@ def closed_on(folder, said):
         record.data["state"] = manifest.STOPPED
         record.data["stopped"] = {"step": at, "cause": stops.INTERRUPT,
                                   "why": why}
-    said["untold"] = {"head": True, "journal": True, "lost_end": lost_end,
-                      "at": at}
+    said["untold"] = {"head": True, "journal": in_the_journal(record),
+                      "lost_end": lost_end, "at": at}
     record.data["cancelled"] = said
     if record.data.get("outcome") is None or was in (taskstate.INPUT,
                                                      taskstate.FAILED):
         record.data["outcome"] = stops.outcome(stops.INTERRUPT)
     record.save()
     told(record)
+
+
+def in_the_journal(record):
+    """-> whether the flow of `record`'s run has its lines in the journal, by
+    its `journal:` key where the run read it; so for a flow that cannot be
+    read there any more."""
+    from agentweft.flow import reader
+
+    try:
+        said = reader.read(Path(record.data["flows"]).joinpath(
+            record.data["flow"], "flow.yaml").read_text(encoding="utf-8"))
+        return bool(said.get("journal", True))
+    except Exception:
+        return True
 
 
 def untold(record):
