@@ -73,6 +73,24 @@ def step_name(step):
     return name[:-3] if name.endswith(".md") else name
 
 
+def named(step):
+    """whether a step has a role that is a name, and a prompt that is a file
+    name when it has one: a step `step_id` can name. the check refuses any
+    other, and the checks that read the steps by name pass over it."""
+    if not isinstance(step, dict) or not isinstance(step.get("role"), str) \
+            or not step["role"]:
+        return False
+    return "prompt" not in step or (isinstance(step["prompt"], str)
+                                    and bool(step["prompt"]))
+
+
+def gates_of(step):
+    """-> the step's gates that are mappings, [] when `gates:` is no list."""
+    gates = step.get("gates")
+    return [g for g in gates if isinstance(g, dict)] \
+        if isinstance(gates, list) else []
+
+
 def steps_named(steps, name):
     """-> the steps `name` stands for, in flow order.
 
@@ -382,8 +400,8 @@ DECLARED = ("project", "coverage", "reject")
 
 def guards(step):
     """-> what of NEVER the step carries, "" for none."""
-    gates = [g.get("gate") for g in step.get("gates") or []
-             if isinstance(g, dict)]
+    gates = [g.get("gate") for g in gates_of(step)
+             if isinstance(g.get("gate"), str)]
     if step.get("writes") == "tests" or "red-test" in gates \
             or "red-first" in gates:
         return "the red test"
@@ -466,7 +484,7 @@ def check_sacrifice(raw):
     if not isinstance(said, list):
         return ["sacrifice should be a list, one step or role per line"]
     steps = [s for s in with_investigator(raw).get("steps") or []
-             if isinstance(s, dict) and "role" in s]
+             if named(s)]
     names = []
     for s in steps:
         for name in (s["role"], step_name(s)):
@@ -559,7 +577,7 @@ def check_gates(at, gates):
         if name is None:
             bad.append(at + "gate " + str(j) + " has no gate name")
             continue
-        if name not in registry:
+        if not isinstance(name, str) or name not in registry:
             bad.append(at + "no such gate " + str(name) + meant(name, registry)
                        + ". there is: " + ", ".join(sorted(registry)))
             continue
@@ -682,8 +700,8 @@ def may_write(step):
 def proves_red(step):
     """whether the step has a red-test gate that wants red and runs a
     command to see it."""
-    for g in step.get("gates") or []:
-        if not isinstance(g, dict) or g.get("gate") != "red-test":
+    for g in gates_of(step):
+        if g.get("gate") != "red-test":
             continue
         red = g.get("red", True)
         if isinstance(red, str):
@@ -696,9 +714,9 @@ def proves_red(step):
 def own_gate(step):
     """whether the step carries a red-first gate whose command takes
     `{test}`."""
-    return any(isinstance(g, dict) and g.get("gate") == "red-first"
+    return any(g.get("gate") == "red-first"
                and isinstance(g.get("command"), (list, tuple))
-               and "{test}" in g["command"] for g in step.get("gates") or [])
+               and "{test}" in g["command"] for g in gates_of(step))
 
 
 def own_steps(raw):
@@ -708,8 +726,7 @@ def own_steps(raw):
     if raw.get(RED_PROOF) != OWN_STEP:
         return set()
     return set(step_id(s) for s in raw.get("steps") or []
-               if isinstance(s, dict) and (s.get("prompt") or s.get("role"))
-               and s.get("writes") == "product" and own_gate(s))
+               if named(s) and s.get("writes") == "product" and own_gate(s))
 
 
 def check_red_proof(raw):
@@ -720,8 +737,7 @@ def check_red_proof(raw):
     return [RED_PROOF + ": " + OWN_STEP + " needs a red-first gate with {test}"
             " in its command on " + step_name(s) + ", which writes product"
             for s in raw.get("steps") or []
-            if isinstance(s, dict) and (s.get("prompt") or s.get("role"))
-            and s.get("writes") == "product" and not own_gate(s)]
+            if named(s) and s.get("writes") == "product" and not own_gate(s)]
 
 
 def check(raw):
@@ -977,11 +993,10 @@ def lead_of(raw):
     said = raw.get("lead") if hasattr(raw, "get") else None
     if not isinstance(said, str) or said == NO_LEAD:
         return None
-    steps = [s for s in raw.get("steps") or [] if isinstance(s, dict)
-             and "role" in s]
-    named = steps_named(steps, said) or [s for s in steps
+    steps = [s for s in raw.get("steps") or [] if named(s)]
+    found = steps_named(steps, said) or [s for s in steps
                                          if step_id(s) == said]
-    return step_id(named[0]) if named else None
+    return step_id(found[0]) if found else None
 
 
 def off_lead(raw):
@@ -1005,8 +1020,7 @@ def check_lead(raw):
         return ["lead should be a step of the flow, or " + NO_LEAD]
     if said == NO_LEAD or off_lead(raw):
         return []
-    steps = [s for s in raw.get("steps") or [] if isinstance(s, dict)
-             and "role" in s]
+    steps = [s for s in raw.get("steps") or [] if named(s)]
     found = lead_of(raw)
     if found is None:
         names = [step_name(s) for s in steps]

@@ -159,3 +159,28 @@ def test_a_flow_step_naming_its_role_or_prompt_with_no_name_is_refused(text):
     with pytest.raises(ValueError) as e:
         spec.load(reader.read(text))
     assert str(e.value).startswith("flow.yaml: ")
+
+
+@pytest.mark.parametrize("text, said", [
+    ("name: f\nlead: worker\nsteps:\n  - role:\n",
+     "step 0: role should be a name"),
+    ("name: f\nsacrifice: [worker]\nsteps:\n  - role: worker\n"
+     "  - role: 7\n", "step 1: role should be a name"),
+    ("name: f\nred_proof: own-step\nsteps:\n  - role: [a]\n"
+     "    writes: product\n", "step 0: role should be a name"),
+    ("name: f\nlead: worker\nsteps:\n  - role: other\n    prompt: 7\n",
+     "step 0: prompt should be a file name"),
+    ("name: f\nsteps:\n  - role: worker\n    gates:\n      - gate: [a]\n",
+     "step 0: no such gate ['a']"),
+    ("name: f\nsteps:\n  - role: worker\n    writes: tests\n    gates: 7\n",
+     "step 0: gates should be a list")],
+    ids=["role-empty-lead", "role-number-sacrifice", "role-list-red-proof",
+         "prompt-number-lead", "gate-name-list", "gates-number-tests"])
+def test_a_step_with_no_name_or_no_gate_name_is_refused_where_a_key_reads_it(
+        text, said):
+    from agentweft.flow import reader, spec
+
+    with pytest.raises(ValueError) as e:
+        spec.load(reader.read(text))
+    assert str(e.value).startswith("flow.yaml: ")
+    assert said in str(e.value)
