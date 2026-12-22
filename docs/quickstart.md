@@ -199,10 +199,11 @@ full path, the first of:
 - the first `python` in a folder of the operator's `PATH` given as a full
   path (on Windows only `python.exe`; `PATHEXT` is not read)
 
-never one found in the project folder or the current folder, and never the
-one agentweft itself runs on. with the `.venv` active, that is the `.venv`
-one. it needs pytest and whatever the project's tests import: `pip install
-pytest` there first. a run whose gates find no python, or a python that cannot
+never one found in the project folder or the current folder, and never
+agentweft's own interpreter unless one of those three names it. with the
+`.venv` active, that is the `.venv` one. it needs pytest and whatever the
+project's tests import: `pip install pytest` there first. a run whose gates
+find no python, or a python that cannot
 start pytest, refuses to start and says why, before any call is paid for. the
 gates `--skip` turns off need no python; on a resume the steps already done
 still count, since a step sent back can run their gates again.

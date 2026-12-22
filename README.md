@@ -44,10 +44,11 @@ a `--task-file` path is read from the folder agentweft starts in, not from
 the gates of those two flows run `python -m pytest` in the project, on the
 operator's python: the file `AGENTWEFT_PYTHON` names, else the active
 environment's (`VIRTUAL_ENV`), else the first `python` in a folder of `PATH`
-given as a full path; never one found in the project folder, and never the
-one agentweft itself runs on. with the environment above active, that is the
-`.venv` one, which has no pytest until it is added: `pip install pytest`
-there, and whatever the project's tests import. a run whose gates have no
+given as a full path; never one found in the project folder, and never
+agentweft's own interpreter unless one of those three names it. with the
+environment above active, that is the `.venv` one, which has no pytest until
+it is added: `pip install pytest` there, and whatever the project's tests
+import. a run whose gates have no
 python, or one that cannot start pytest, refuses to start and says why,
 before anything is spent. `agentweft doctor` says which python the gates
 start and whether it can start pytest, and which model a step asks for and
@@ -78,8 +79,9 @@ and every step's line in `steps.jsonl` records what it was asked to run on.
       reviewer.md
       instructions.md rules for this flow only
 
-what a role IS lives once, in `roles/library/`, and is appended to whichever
-flow uses it. a flow with nothing to add to a role does not need a file for it.
+what a role IS lives once, in `agentweft/roles/library/`, and is appended to
+whichever flow uses it. a flow with nothing to add to a role does not need a
+file for it.
 
     name: weekly-digest
     steps:
@@ -150,10 +152,12 @@ your own settings, so the repo's settings hooks, `env` block, key helper and
 `.mcp.json` servers never start. its `.env` may set a preference or the
 variables its `project.yml` says its tests read, which reach only the
 gates; anything else, a credential, a `PATH`, a git or python steering name,
-stops the run before any process starts. its `project.yml` connectors may
-pick a model and its effort, never a key, a command, a host, a built-in
-connector's login or the stub's canned answers. agentweft's own git runs
-with the repo's fsmonitor and hooks off, the hooks its config declares
+stops the run before any process starts. its `project.yml` declares no
+connectors: a `connectors:` block there refuses the run at load, and a step
+names one of the operator's by `provider: <name>`, so nothing in the repo
+picks a key, a command, a host, a login or the stub's canned answers.
+agentweft's own git runs with the repo's fsmonitor and hooks off, the hooks
+its config declares
 (`hook.<name>.command`) included, and refuses a repo whose config git cannot
 read or whose hooks it cannot switch off; no step's edit tool writes into
 `.git`. what it can still do: run its own code in its tests (the gates run
