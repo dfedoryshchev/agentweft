@@ -1641,10 +1641,10 @@ def a_test_file_run(tmp_path, now, before=STARTED, loose=None):
     `now`; `loose` is what the file held, uncommitted, when the run began."""
     place = a_repo(tmp_path / "repo")
     path = place / "tests" / "test_calc.py"
-    path.write_text(before, encoding="utf-8")
+    path.write_bytes(before.encode("utf-8"))
     git(place, "commit", "-qam", "tests")
     if loose is not None:
-        path.write_text(loose, encoding="utf-8")
+        path.write_bytes(loose.encode("utf-8"))
     from agentweft.guardrails import snapshot
 
     start, shot = summary.tree(place), snapshot.take(place)
@@ -1807,12 +1807,12 @@ def shape_run(tmp_path, now, loose=None, sub="", name="test_calc.py",
     place = root / sub if sub else root
     path = place / "tests" / name
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(start, encoding="utf-8")
+    # bytes, as `now` is written: text mode ends lines in CRLF on
+    # windows, and a file left untouched would read as changed there
+    path.write_bytes(start.encode("utf-8"))
     git(root, "add", ".")
     git(root, "commit", "-qm", "shape")
     if loose is not None:
-        # bytes, as `now` is written: text mode ends lines in CRLF on
-        # windows, and a file left untouched would read as changed there
         path.write_bytes(loose.encode("utf-8"))
     from agentweft.guardrails import snapshot
 
