@@ -713,9 +713,12 @@ def set_up(unrecorded):
             inside, made = worktrees.make(fm, named, run_id, tree_base)
             unrecorded.append(made)
             named = str(inside)
-        from agentweft.guardrails import owngit
+        from agentweft.guardrails import owngit, starttests
 
         owngit.check(where(fm, started_in or named))
+        split = starttests.split_path(where(fm, started_in or named))
+        if split:
+            raise ValueError("refused before any step: " + split)
         if pick_up:
             from .asking import restore_kept
 

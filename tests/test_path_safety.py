@@ -164,6 +164,22 @@ def test_a_run_id_given_that_holds_a_line_break_is_refused(
         p for p in (tmp_path / "runs").iterdir() if p.name.startswith("ok-")]
 
 
+def test_a_place_with_the_separator_in_its_path_is_refused_before_the_first_call(
+        tmp_path, monkeypatch, capsys):
+    a_flow(tmp_path, monkeypatch)
+    calls = []
+    monkeypatch.setattr(engine, "call", lambda *a, **kw: calls.append(a) or (
+        "done" + NL, False))
+    place = tmp_path / ("a" + os.pathsep + "b") / "repo"
+    place.mkdir(parents=True)
+    assert ran(monkeypatch, "ok", "--force", "--workdir", str(place)) == 1
+    assert calls == []
+    [said] = [l for l in capsys.readouterr().out.split(NL)
+              if "PYTHONPATH" in l]
+    assert repr(os.pathsep) in said and str(place) in said
+    assert everything(place) == []
+
+
 def test_a_run_id_given_that_names_a_link_is_not_written_through(
         tmp_path, monkeypatch):
     a_flow(tmp_path, monkeypatch)

@@ -611,7 +611,10 @@ each gate keeps its own demand over the one reading:
 - **command** - `command: [...]`, with `{file}` replaced by a temp file holding
   the output. passes when the exit code matches `expect` (default 0). it runs
   in the run's `workdir` (see `docs/flows.md`), so it can check the work
-  itself and not only what the step said about it. a `cold:` block gives it
+  itself and not only what the step said about it. a place whose path holds
+  the path separator (`:`, on Windows `;`) is refused before the first step,
+  whatever its gates: the test gates put the place on PYTHONPATH, which the
+  separator would split. a `cold:` block gives it
   a shorter command for a change the risk map says is small (below). a
   bare `python` first word starts the operator's interpreter by its full
   path (`docs/quickstart.md`), and when none is named the gate reads
@@ -967,8 +970,9 @@ read from the place and not the top of the repo, and a `*` never crosses a
 in `orchestrate/project.yml`, `spec: [docs/*.md, rules]` (a glob that names
 a folder names every file under it), read once from the copy the run started
 with; `AGENTWEFT_SPEC_GLOBS` (a comma list, in the operator's `settings.env`)
-wins over both when it is set. a `spec:` entry that is absolute, climbs out
-with `..`, or is empty stops the run before its first step. the test
+wins over both when it is set. a `spec:` entry or a glob of the setting that
+is absolute, climbs out with `..`, or is empty stops the run before its first
+step, naming it. the test
 runner's own files are in none of the three: `conftest.py` anywhere, `pytest.ini`,
 `.coverage*`, and anything under `.hypothesis/` or `.pytest_cache/`. nor are
 the runner's own files in the place, `decisions.md` and the `.md` files
