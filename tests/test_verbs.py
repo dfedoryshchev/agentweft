@@ -2,6 +2,8 @@
 whatever their case, bullet or bold."""
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import handoff, verbs
 
@@ -61,3 +63,30 @@ def test_key_of_normalises_the_name_and_strips_the_decoration():
     assert verbs.key_of("DID:") == ("DID", "", False, True)
     assert verbs.key_of("calc.py: add returns a + b") is None
     assert verbs.key_of("just prose") is None
+
+
+@pytest.mark.parametrize("line, rest", [
+    ("DID: added a test for __eq__", "added a test for __eq__"),
+    ("DID: `a` became `b`", "`a` became `b`"),
+    ("NEEDS: which: `a`, `b` or `c`", "which: `a`, `b` or `c`"),
+    ("NEEDS: is a*b right?*", "is a*b right?*"),
+    ("DID: **all of it**", "all of it"),
+    ("RECOMMEND: `0`", "0"),
+    ("READ: **`spec.md`**", "spec.md"),
+    ("DID: **a * b**", "a * b"),
+])
+def test_key_of_takes_off_only_decoration_that_wraps_the_whole_rest(line,
+                                                                    rest):
+    assert verbs.key_of(line)[1] == rest
+
+
+def test_a_needs_ending_in_a_code_span_offers_it_whole():
+    from agentweft.runner import question
+
+    v = verbs.parse("NEEDS: which: `a`, `b` or `c`")
+    assert question.offered(v.needs) == ["a", "b", "c"]
+
+
+def test_the_close_of_a_bold_key_is_no_part_of_its_words():
+    assert verbs.key_of("**NEEDS:**which?")[1] == "which?"
+    assert verbs.key_of("- `CITES:` `a.py:3`")[1] == "a.py:3"

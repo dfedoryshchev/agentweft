@@ -60,8 +60,31 @@ def key_of(line):
         return None
     raw = m.group(1)
     name = " ".join(raw.upper().replace("-", " ").replace("_", " ").split())
-    rest = m.group(2).strip().strip("*`_").strip()
-    return name, rest, BULLET.match(line) is not None, raw == raw.upper()
+    rest = m.group(2)
+    lead = OPENS.match(line).group(1)
+    if lead and rest.startswith(lead) and not rest.endswith(lead):
+        rest = rest[len(lead):]
+    return name, unwrapped(rest), BULLET.match(line) is not None, \
+        raw == raw.upper()
+
+
+WRAP = re.compile(r"^([*`_]+)(.*?)\1$", re.S)
+# the run that opens a bold or code key, closed after its colon
+OPENS = re.compile(r"^\s*(?:[-*+]\s+)?([*`_]*)")
+SPACED = re.compile(r"^[*`_]+(?=\s)|(?<=\s)[*`_]+$")
+
+
+def unwrapped(rest):
+    """-> `rest` with each run of `*`, `_` or backticks taken off that wraps
+    it whole, and each that a space parts from the words (the close of a
+    bold key, `**NEEDS:** which?`); a run on one end only, or one the words
+    hold again inside (`a` became `b`), is part of the words."""
+    rest = SPACED.sub("", rest.strip()).strip()
+    m = WRAP.match(rest)
+    while m and m.group(2).strip() and m.group(1) not in m.group(2):
+        rest = m.group(2).strip()
+        m = WRAP.match(rest)
+    return rest.strip("*`_").strip() if not rest.strip("*`_ ") else rest
 
 
 def unquoted(text):
