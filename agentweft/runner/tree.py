@@ -992,20 +992,36 @@ def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
     except BaseException:
         # in a group of its own it no longer hears the ctrl-c the runner got
         end_tree(proc, job)
+        put_down(proc, hands, 1)
         raise
     killed = end_tree(proc, job)
-    for t in hands:
-        t.join(5)
-    try:
-        code = proc.wait(5)
-    except subprocess.TimeoutExpired:
-        code = None
+    code = put_down(proc, hands, 5)
     if ended_it:
         code = 0
     if raw:
         return Ran(code, b"".join(out), b"".join(err), killed, timed_out)
     return Ran(code, text(b"".join(out)), text(b"".join(err)), killed,
                timed_out)
+
+
+def put_down(proc, hands, secs):
+    """-> proc's exit code once it is waited for, None when it is still
+    running after `secs`. the pipes whose reader has finished are closed; a
+    reader still held by a process left in the background keeps its pipe,
+    since closing it would wait for that read."""
+    for t in hands:
+        t.join(secs)
+    try:
+        code = proc.wait(secs)
+    except subprocess.TimeoutExpired:
+        code = None
+    for t, pipe in zip(hands, (proc.stdout, proc.stderr, proc.stdin)):
+        if pipe is not None and not t.is_alive():
+            try:
+                pipe.close()
+            except OSError:
+                pass
+    return code
 
 
 def ran(argv, run=None, **how):
