@@ -265,3 +265,26 @@ def test_a_run_from_before_manifests_with_no_line_starts_at_its_first_missing_ou
     for step in STEPS:
         (folder / step).write_text("out\n", encoding="utf-8")
     assert resume.start_at(RUN, STEPS) is None
+
+
+def test_a_run_file_cut_mid_letter_is_read_on_resume_not_a_traceback(
+        tmp_path):
+    import types
+    from pathlib import Path
+
+    from agentweft.runner import result, state, summary
+
+    folder = Path(state.RUNS) / "f-2026-01-01-1"
+    folder.mkdir(parents=True)
+    (folder / "worker.md").write_bytes(b"done, caf\xc3")
+    (folder / "workdir").write_bytes(str(tmp_path).encode("utf-8") + b"\xe2\x82")
+    (folder / summary.FILE).write_bytes(b"# summary\r\n\r\nall caf\xc3")
+    (folder / "steps.jsonl").write_text(
+        '{"seq": 1, "step": "worker.md", "file": "worker.md"}\n',
+        encoding="utf-8")
+    assert resume.step_output(folder.name, "worker.md").startswith("done, caf")
+    assert resume.workdir(folder.name).startswith(str(tmp_path))
+    assert "all caf" in result.head_of(folder)
+    flow = types.SimpleNamespace(steps=[], fm={})
+    [ran] = summary._passes_in(folder, {}, flow)
+    assert ran["step"] == "worker.md"

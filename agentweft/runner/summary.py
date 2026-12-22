@@ -949,7 +949,9 @@ def _passes_in(folder, roles, fm):
         return out
     root = None
     if (folder / "workdir").is_file():
-        root = (folder / "workdir").read_text(encoding="utf-8").strip() or None
+        from .resume import text_of
+
+        root = text_of(folder / "workdir").strip() or None
     seqs = []
     for raw in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
@@ -985,7 +987,9 @@ def line_pass(line, folder, roles, fm, root=None):
     said = ""
     kept = line.get("file")
     if kept and (folder / kept).is_file():
-        said = (folder / kept).read_text(encoding="utf-8")
+        from .resume import text_of
+
+        said = text_of(folder / kept)
     return a_pass(step, roles.get(step, step), line.get("seconds") or 0,
                   line.get("handoff"),
                   _gates(line.get("gates"), gate_commands(fm, step, said),

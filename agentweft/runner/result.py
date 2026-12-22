@@ -148,7 +148,9 @@ def head_of(folder):
     path = Path(folder) / summary.FILE
     if not path.is_file():
         return None
-    lines = path.read_text(encoding="utf-8").split("\n")
+    from .resume import text_of
+
+    lines = text_of(path).split("\n")
     return "\n".join(summary.top(lines))
 
 

@@ -83,13 +83,20 @@ def step_output(run_id, step):
     # a single smart quote in it came back as a UnicodeDecodeError, and only
     # ever on resume, which is the least convenient place to find out.
     p = state.RUNS / run_id / step
-    return p.read_text(encoding="utf-8") if p.exists() else ""
+    return text_of(p) if p.exists() else ""
+
+
+def text_of(p):
+    """-> the text of a file the runner wrote, read the way read_text reads
+    it, but past a last letter a stop cut short: replaced, not a traceback."""
+    text = p.read_bytes().decode("utf-8", "replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def workdir(run_id):
     """-> the place that run worked in, or "" for a run that never said."""
     p = state.RUNS / run_id / "workdir"
-    return p.read_text(encoding="utf-8").strip() if p.exists() else ""
+    return text_of(p).strip() if p.exists() else ""
 
 
 def runs_for(flow):
