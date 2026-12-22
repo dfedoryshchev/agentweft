@@ -283,7 +283,11 @@ connector with a login on any endpoint but `{kind: anthropic}` is refused
 when the file is read, a `base_url` naming that host included; a login, key
 or cloud chain is handed to `claude` only, never to another `command:`. a
 `base_url` holding a backslash, a space or a control character names no host
-and is refused. a `key` goes only to the host of the connector that declares it; a
+and is refused. a `key` goes only to the host and port of the connector that
+declares it (`https://h` and `https://h:443` are one place, `https://h:8443`
+another), and over plain `http` only to a loopback host (`localhost`,
+`127.0.0.0/8`, `::1`): a key connector whose `base_url` is `http` to any
+other host is refused when the file is read; a
 `cloud-chain` only to its cloud's endpoint for the declared region
 (`bedrock-runtime.<region>.amazonaws.com`); `none` carries nothing. an http
 call never follows a redirect with the credential on it. `models` maps the tier words `light`,
@@ -616,7 +620,8 @@ http api (`openai-chat`) and a runner that edits files (`codex-cli`).
 `<base_url>/chat/completions`), and auth `key` or `none`, never a login. a key
 goes as `Authorization: Bearer` (the default, `scheme: bearer`) or, with
 `scheme: api-key`, in Azure's `api-key` header; `x-api-key` is refused at
-load. it goes only to its own connector's host, like every key:
+load. it goes only to its own connector's host and port, and over plain
+`http` only to a loopback host, like every key:
 
     connectors:
       openai:

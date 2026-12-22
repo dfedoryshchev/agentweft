@@ -86,8 +86,9 @@ vault = "acme_agentweft.vault:Vault"
 auth: {kind: vault, path: team, scheme: bearer}
 ```
 
-a plug's key is held where a key is held: it goes only to the host of the
-connector that declares it, in the `scheme` the block says (`x-api-key`,
+a plug's key is held where a key is held: it goes only to the host and port
+of the connector that declares it, over plain `http` only to a loopback
+host, in the `scheme` the block says (`x-api-key`,
 `bearer` or `api-key`, one the adapter takes), is read at each call and kept nowhere but the process's memory,
 where the redaction finds it, and is refused when it is shorter than a key
 can be. a plug is loaded only when a connector's `auth:` names its kind.
