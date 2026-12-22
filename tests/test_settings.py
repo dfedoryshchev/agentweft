@@ -23,3 +23,16 @@ def test_an_explicit_zero_is_not_treated_as_absent():
 
 def test_an_unknown_key_is_none_rather_than_a_guess():
     assert settings.get("nonsense") is None
+
+
+def test_a_tests_integration_of_false_in_the_shell_reads_as_false(
+        monkeypatch, tmp_path):
+    from agentweft.runner import levels
+
+    monkeypatch.setenv("AGENTWEFT_TESTS_INTEGRATION", "false")
+    assert levels.levels({}, str(tmp_path))[1][:2] == ("integration", False)
+    for word, read in (("false", False), ("no", False), ("0", False),
+                       ("true", True), ("on", True), ("auto", "auto")):
+        monkeypatch.setenv("AGENTWEFT_TESTS_INTEGRATION", word)
+        assert settings.get("tests_integration") == read, word
+        assert type(settings.get("tests_integration")) is type(read), word

@@ -46,6 +46,9 @@ STARTED_IN_PLACE = None
 CAPS = ("max_calls", "max_tokens", "max_turns")
 TRUE = ("1", "true", "yes", "on")
 FALSE = ("0", "false", "no", "off")
+# the settings that are true or false, or the one word here that leaves it to
+# the run
+AUTO = {"tests_integration": "auto"}
 
 LOOSENS = "loosens a guard"
 CREDENTIAL = "picks a credential or where one is sent"
@@ -405,11 +408,13 @@ def parsed(key, text):
     what is wrong with it rather than this guessing."""
     like = DEFAULTS.get(key)
     word = text.strip()
-    if isinstance(like, bool):
+    if isinstance(like, bool) or key in AUTO:
         if word.lower() in TRUE:
             return True
         if word.lower() in FALSE:
             return False
+        if key in AUTO and word.lower() == AUTO[key]:
+            return AUTO[key]
         return word
     if isinstance(like, int):
         try:
