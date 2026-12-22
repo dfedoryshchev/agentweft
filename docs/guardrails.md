@@ -1,9 +1,9 @@
 # guardrails
 
-five things stop a flow doing something stupid. none of them are prompts,
-which is the point - a prompt asking nicely is not a control.
+the checks below stop a flow doing something stupid. none of them are
+prompts, which is the point - a prompt asking nicely is not a control.
 
-a fifth one does not stop anything and says so on the tin. it is last, and
+one more does not stop anything and says so on the tin. it is last, and
 the reason it is in here at all is at the bottom.
 
 ## the spend cap
@@ -81,7 +81,10 @@ park carries on only once the cap is raised. raise it for that resume with
 flow, so the resume then needs `--force`). the handoff ends on that command,
 with `<n>` where the new cap goes:
 
-    python run.py weekly-digest --resume <run-id> --max-calls 30
+    agentweft weekly-digest --resume <run-id> --max-calls <n>
+
+it adds `--flows <dir>` when the run was started with one, and says
+`--max-tokens <n>` for a token cap.
 
 a cap given on the command line is the run's, kept in its manifest and in the
 manifest of every leg after it: a resume that does not name it carries on under
@@ -156,8 +159,8 @@ billed at a tenth of an input token or less in the shipped table, and on a
 that counted it stopped runs that cost cents. when it trips, the reason names the parts, and the cache reads it
 left out:
 
-    token cap: 851 > 850 (851 counted: input 10, cache_creation 800, output 41; cache_read 12000 not counted)
-    token cap: 105 > 100 (90 counted: input 90, output 0, + ~15 estimated)
+    token cap: 851 of 850 spent, 100% (851 counted: input 10, cache_creation 800, output 41; cache_read 12000 not counted)
+    token cap: 105 of 100 spent, 105% (90 counted: input 90, output 0, + ~15 estimated)
 
 `max_calls` counts every go, failed ones included, except a go the provider
 turned away and counted at 0 tokens, such as the account's usage limit. that
