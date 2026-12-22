@@ -40,3 +40,26 @@ def test_a_test_line_that_is_no_test_is_refused_not_run(line):
 def test_a_step_says_it_wrote_no_test_only_on_its_test_line():
     assert rt.says_no_test("no line here") is False
     assert rt.says_no_test("TEST: none") is True
+
+
+@pytest.mark.parametrize("marked", [
+    "**TEST:** tests/test_b.py", "**TEST: tests/test_b.py**",
+    "`TEST: tests/test_b.py`", "**TEST:** one new case", "**TEST:**",
+    "**TEST:** none"])
+@pytest.mark.parametrize("plain, named", [
+    ("TEST: tests/test_a.py", "tests/test_a.py"), ("TEST: none", "none"),
+    ("TEST: tests/a.py and tests/b.py", "")],
+    ids=["a test", "none", "no form it reads"])
+def test_the_plain_test_line_decides_beside_a_marked_one(marked, plain, named):
+    for text in (marked + "\n" + plain, plain + "\n" + marked):
+        assert rt.read_test(text) == rt.read_test(plain)
+        assert rt.read_test(text)[0] == named
+
+
+def test_a_test_line_quoted_in_a_fence_never_hides_that_none_was_written():
+    assert rt.says_no_test(
+        "```\nTEST: tests/test_a.py\n```\nTEST: none") is True
+
+
+def test_a_marked_test_line_alone_names_no_test_so_the_step_is_asked_again():
+    assert rt.read_test("**TEST:** tests/test_b.py") == ("", "", "")
