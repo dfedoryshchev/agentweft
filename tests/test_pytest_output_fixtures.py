@@ -78,3 +78,10 @@ def test_an_exit_0_of_a_skipped_or_xfailed_test_reads_as_its_junit_file(txt):
     code, console, test, case = recorded(txt)
     assert code == 0 and case.state in (testread.SKIPPED, testread.XFAIL)
     assert testread.read_exit(code, console, test).state == case.state
+
+
+@runs("rN-*")
+def test_a_red_run_with_no_short_summary_reads_as_its_junit_file(txt):
+    code, console, test, case = recorded(txt)
+    got = testread.read_exit(code, console, test)
+    assert (got.state, got.phase) == (case.state, case.phase)

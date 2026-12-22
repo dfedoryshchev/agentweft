@@ -36,6 +36,7 @@ READ_FROM = "results: junit alone, state and phase by its elements"
 PHASES = ((SETUP, 'failed on setup with "'), (TEARDOWN,
                                               'failed on teardown with "'))
 TEARDOWN_HEADER = re.compile(r"^_+ ERROR at teardown of .+ _+$", re.M)
+TORN = re.compile(r"^_+ ERROR at teardown of (.+?) _+$", re.M)
 E_LINE = re.compile(r"^E\s+(.+)$", re.M)
 NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
 # pytest's junit writer keeps the colour codes of a traceback it formatted
@@ -240,7 +241,9 @@ def read_exit(returncode, console, test, expect=1):
     line says the call failed too, and an `ERROR <its file>` line is its
     collection. a place whose `-r` option leaves those lines out prints no
     line naming any test: then pytest's closing tally is read, failed and no
-    error being the call's and any error an error with no phase. a red run
+    error being the call's and any error an error with no phase, but for
+    one test whose call failed and whose teardown then broke, which is the
+    call's (`torn_after_failing`). a red run
     whose console names it nowhere is FAILED with no phase: nothing says
     how. an exit 0 is a pass unless pytest's closing tally counts nothing
     passed and a skip or xfail: a skipped test exits 0 too, and with no
@@ -268,6 +271,8 @@ def read_exit(returncode, console, test, expect=1):
                 collected = named(line[6:], rel)
     if returncode == expect and not listed:
         if tally.get("error"):
+            if torn_after_failing(console, test):
+                return Case(FAILED, CALL, "", console)
             return Case(ERROR, "", "", console)
         if tally.get("failed"):
             return Case(FAILED, CALL, "", console)
@@ -281,6 +286,27 @@ def read_exit(returncode, console, test, expect=1):
     if returncode == expect:
         return Case(FAILED, "", "", console or "")
     return None
+
+
+def torn_after_failing(console, test):
+    """-> True when a console with no short summary shows `test` alone, its
+    call failed and its teardown then broke: the closing tally counts one
+    failed and one error and nothing else, and the error is the teardown of
+    `test` by its section header. the call's failure is the one a junit file
+    records."""
+    counts = {}
+    for line in console.splitlines():
+        m = TALLY.match(line.strip())
+        if m:
+            counts = dict((kind, int(n)) for n, kind in
+                          re.findall(r"(\d+) (\w+)", m.group(1)))
+    counts.pop("warning", None)
+    counts.pop("warnings", None)
+    if counts != {"failed": 1, "error": 1}:
+        return False
+    name = test.rpartition("::")[2]
+    return any(m.group(1) == name or m.group(1).endswith("." + name)
+               for m in TORN.finditer(console))
 
 
 def unran_green(console):
