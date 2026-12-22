@@ -635,7 +635,7 @@ def set_up(unrecorded):
     if pick_up:
         start = resume.start_at(pick_up, investigate.held(fm, order, found),
                                 found)
-        if start is None and found is not None and found.finishing:
+        if start is None and found is not None and found.all_passed:
             passed = [s for s in order if (found.step(s) or {}).get(
                 "state") in manifest.DONE]
             end_cut = bool(passed)

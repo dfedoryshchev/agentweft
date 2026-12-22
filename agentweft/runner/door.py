@@ -858,7 +858,7 @@ def looked(run):
                          exit=taskstate.exit_of(state_, reason))
             record = manifest.load(Path(state.RUNS) / str(found["leg"]))
             if found["outcome"] is None and record is not None and \
-                    record.finishing:
+                    record.all_passed:
                 found["outcome"] = CUT_END
     return found
 

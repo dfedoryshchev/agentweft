@@ -557,14 +557,20 @@ class Manifest(object):
             self.data["state"] = STOPPED
 
     @property
+    def all_passed(self):
+        """whether every step of the leg passed and it is not yet finished,
+        stopped or cancelled: a dead leg so is one cut off in its end,
+        whether or not it had kept its work's tree."""
+        return self.state == RUNNING and self.data.get("stopped") is None \
+            and not self.data.get("cancelled") and bool(self.data["steps"]) \
+            and all(s.get("state") in DONE for s in self.data["steps"])
+
+    @property
     def finishing(self):
         """whether every step of the leg passed and it is writing its end
         (its handoff, acceptance checks and retro): its work's `tree` is
         kept (`done_in`) and it is not yet finished."""
-        return self.state == RUNNING and self.data.get("tree") is not None \
-            and self.data.get("stopped") is None \
-            and not self.data.get("cancelled") \
-            and all(s.get("state") in DONE for s in self.data["steps"])
+        return self.all_passed and self.data.get("tree") is not None
 
     @property
     def question(self):
