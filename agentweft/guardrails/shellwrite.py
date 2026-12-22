@@ -2032,7 +2032,10 @@ def recovered(session):
     if not found:
         return None
     hit = set()
-    raw = found[0].read_text(encoding="utf-8", errors="replace")
+    try:
+        raw = found[0].read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
     for n, line in enumerate(raw.split("\n")):
         try:
             data = json.loads(line)

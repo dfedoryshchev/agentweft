@@ -298,3 +298,14 @@ def test_a_transcript_row_that_is_no_object_is_read_past_when_traps_are_counted(
         "[1, 2]\n7\nnull\n\"text\"\n" + json.dumps(TRAP) + "\n",
         encoding="utf-8")
     assert shellwrite.recovered("s-2") == 1
+
+
+@pytest.mark.parametrize("shape", ["folder", "dangling link"])
+def test_a_transcript_that_cannot_be_read_counts_no_trap(projects, tmp_path,
+                                                         shape):
+    path = projects / "s-3.jsonl"
+    if shape == "folder":
+        path.mkdir()
+    else:
+        path.symlink_to(tmp_path / "nowhere.jsonl")
+    assert shellwrite.recovered("s-3") is None
