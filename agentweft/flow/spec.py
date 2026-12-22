@@ -815,6 +815,13 @@ def check(raw):
             bad.append("step " + str(i) + " has no role")
             continue
         at = "step " + str(i) + ": "
+        if not isinstance(step["role"], str) or not step["role"]:
+            bad.append(at + "role should be a name")
+            continue
+        if "prompt" in step and not (isinstance(step["prompt"], str)
+                                     and step["prompt"]):
+            bad.append(at + "prompt should be a file name")
+            continue
         for key in step:
             if key == OLD_KEY:
                 bad.append(at + old_key(step[key]))
@@ -1062,6 +1069,8 @@ def old_key(value):
 def load(raw):
     if not isinstance(raw, dict):
         raise ValueError("flow.yaml: should be a mapping")
+    if not isinstance(raw.get("steps", []), list):
+        raise ValueError("flow.yaml: steps should be a list")
     bad = check(raw)
     if bad:
         raise ValueError("flow.yaml: " + "; ".join(bad))

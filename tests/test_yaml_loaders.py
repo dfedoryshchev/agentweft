@@ -101,3 +101,19 @@ def test_init_refuses_a_connectors_file_the_run_would_refuse(tmp_path):
     with pytest.raises(ValueError) as e:
         init.own_file(path)
     assert str(e.value).startswith(str(path) + ": duplicate key: models;")
+
+
+@pytest.mark.parametrize("text", [
+    "name: f\nsteps:\n  - role:\n", "name: f\nsteps:\n  - role: 7\n",
+    "name: f\nsteps:\n  - role: [a]\n",
+    "name: f\nsteps:\n  - role: worker\n    prompt: 7\n",
+    "name: f\nsteps:\n  - role: worker\n    prompt:\n",
+    "name: f\nsteps: 7\n"],
+    ids=["role-empty", "role-number", "role-list", "prompt-number",
+         "prompt-empty", "steps-number"])
+def test_a_flow_step_naming_its_role_or_prompt_with_no_name_is_refused(text):
+    from agentweft.flow import reader, spec
+
+    with pytest.raises(ValueError) as e:
+        spec.load(reader.read(text))
+    assert str(e.value).startswith("flow.yaml: ")
