@@ -43,6 +43,8 @@ from agentweft.flow.spec import RETRO, off_lead, step_id
 from agentweft.providers import connectors
 from agentweft.providers.route import FELL
 
+from .manifest import written_whole
+
 V = 1
 FILE = "selection.json"
 CONNECTOR_FLAG = "--connector"
@@ -186,8 +188,8 @@ def document(table, flow, run_default=None, per=None):
 
 
 def save(folder, doc):
-    (folder / FILE).write_text(json.dumps(doc, indent=2, sort_keys=True)
-                               + "\n", encoding="utf-8")
+    written_whole(folder / FILE, (json.dumps(doc, indent=2, sort_keys=True)
+                                  + "\n").encode("utf-8"))
 
 
 def load(folder):

@@ -12,6 +12,7 @@ from agentweft.flow import spec
 from agentweft.providers import connectors
 from agentweft.runner import cli, engine, selection
 
+from test_path_safety import Full
 from test_trace import a_flow, answer, folders, lines
 
 STUB = {"adapter": "stub", "auth": {"kind": "none"},
@@ -537,3 +538,17 @@ def test_a_standing_connector_carries_its_takeover_and_model(tmp_path,
         {"connector": "s2", "takeover": "auto", "model": "m-strong"},
         {"connector": "s3", "takeover": "ask", "model": "m-other"}]
     assert selection.takeover(entry, "outage")["observing"] == "would_move"
+
+
+def test_the_connector_table_is_kept_whole_when_the_disk_fills(tmp_path,
+                                                               monkeypatch):
+    folder = tmp_path / "run"
+    folder.mkdir()
+    was = selection.document([], "f", "s1", {"worker": "s2"})
+    selection.save(folder, was)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            selection.save(folder, selection.document([], "f", "s2"))
+    assert selection.load(folder) == was
+    assert sorted(p.name for p in folder.iterdir()) == [selection.FILE]
