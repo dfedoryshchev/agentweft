@@ -518,7 +518,8 @@ def listed(part, either):
     out = []
     for words in said:
         words = words.strip().rstrip(".:;").strip()
-        if len(words) > 1 and words[0] == words[-1] and words[0] in "`\"":
+        if len(words) > 1 and words[0] == words[-1] and words[0] in "`\"'" \
+                and words[0] not in words[1:-1]:
             words = words[1:-1].strip()
         elif PROSE.search(words):
             return []

@@ -37,3 +37,17 @@ def test_a_test_question_with_a_long_word_in_it_is_read_at_once():
 ])
 def test_a_cue_that_opens_no_list_reads_no_answers(text):
     assert question.offered(text) == []
+
+
+@pytest.mark.parametrize("text, want", [
+    ("Which label: 'red' or 'blue'?", ["red", "blue"]),
+    ("Options are 'utf-8', 'latin-1' or 'ascii'.",
+     ["utf-8", "latin-1", "ascii"]),
+])
+def test_single_quoted_answers_are_offered_without_their_quotes(text, want):
+    assert question.offered(text) == want
+
+
+def test_quotes_inside_an_answer_are_kept():
+    assert question.offered("Options are 'a' and 'b', or c.") == \
+        ["'a' and 'b'", "c"]
