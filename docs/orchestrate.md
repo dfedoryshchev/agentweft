@@ -139,7 +139,7 @@ explanations of each.
 
 ## which side gave
 
-9 ideas have a name on both sides, 19 exist only as a flow key and 7 only as a
+9 ideas have a name on both sides, 63 exist only as a flow key and 7 only as a
 phase key. i expected the phase file to give, on the grounds that its words
 were words and the flow side's were machinery, and a word moves in an
 afternoon. the words that could move have: `name` and `agents` are pairs now
@@ -180,10 +180,12 @@ than whatever ran last, and that table goes out with them, read off
 19 to 20 because `reports` is a flow key with nothing to pair with: the
 architect names the three reports it judges in its own prose, which is the same
 shape as the paths `hardcoded()` counts, the wiring written where only a model
-can read it. `docs/flows.md` has the key and `roles/library/judge.md` has the
-role. `workdir` took the count to 21 the same way: a phase has no word for the
-directory a run works in. it came back down to 19 when the loader stopped
-taking `temperature` and `note`, the two flow keys nothing read.
+can read it. `docs/flows.md` has the key and
+`agentweft/roles/library/judge.md` has the role. `workdir` took the count to
+21 the same way: a phase has no word for the directory a run works in. it
+came back down to 19 when the loader stopped taking `temperature` and `note`,
+the two flow keys nothing read, and is 63 now, as the loader has taken more
+keys since.
 
 it is worth being exact about what the judge is, because the repo already had a
 fan-in and this is not it. `merge` takes one role's fanned-out parts and is told
@@ -321,21 +323,11 @@ declares and no flow names is still not run. a `fence:` block
 turns on the scope fence for every run (see `docs/guardrails.md`), and a
 `spec:` list names the files that are the spec, in place of `TASK.md`,
 `SPEC*.md` and `docs/spec*` (see `docs/gates.md`). a `connectors:` block
-names provider blocks a step can pick by name, merged under the flow's own,
-and each may set only the keys `PROJECT_CONNECTOR_KEYS` lists for its
-provider: `provider` (`cli` or `api`; `fake`, the stub, is refused, since
-its answers would stand in for a model's), `model`, `tier`, `effort`, `auth`
-(`subscription` or `inherit`), and the provider's tuning (`max_turns` for
-`cli`, no looser than the run's own runaway guard; `max_tokens` for `api`).
-a block under a built-in's name (`claude-sub`, `claude-api`, `stub`) may set
-only `model`, `tier`, `effort` and `max_turns` (`PROJECT_BUILT_IN_KEYS`),
-where the built-in's provider takes them, never its provider or its `auth`.
-any other key is refused at load, naming it; where a
-credential comes from or goes (`auth: api-key`, `key_file`, `command`,
-`url`, `env`) is the operator's, in the flow or their own environment (see
-`docs/providers.md`, "connectors"), and a key a provider grows later is
-refused here until the list names it. an `env:` list names the variables the project's own tests
-read (`env: [DATABASE_URL]`): a `.env` inside the place may set those, and
+is refused at load: a connector is declared only in the operator's
+connectors file, and a step names one by `provider: <name>` (see
+`docs/providers.md`, "connectors"). an `env:` list names the variables the
+project's own tests read (`env: [DATABASE_URL]`): a `.env` inside the place
+may set those, and
 they reach the gates that run the tests and nothing else, never agentweft's
 own environment or the model's process; a name that steers a program
 (`GIT_*`, `PYTHON*`, `PATH`, the classes in `docs/quickstart.md`) is refused
@@ -350,6 +342,6 @@ read, grep, write, edit, shell, browser`. a tier is `spec.TIERS` and a grant is
 `strong` means is how one repo grows two answers.
 
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats
-name a path in their own prose; 0 of the 20 steps on the flow side do, because
+name a path in their own prose; 0 of the 24 steps on the flow side do, because
 a flow's prompt names nothing outside itself. that row is the gap, and it does
 not move until a seat's pre-work comes from the file.
