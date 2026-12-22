@@ -206,17 +206,22 @@ def operator_home():
 def operator_env():
     """-> (the (name, value) pairs of the operator's settings file, its
     path), ([], None) when there is none or no operator folder can be
-    named. raises ValueError for a line that is not NAME=value."""
+    named. raises ValueError for a line that is not NAME=value or not
+    UTF-8 text."""
     try:
         path = operator_home() / SETTINGS_FILE
     except ValueError:
         return [], None
     try:
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+        data = path.read_bytes()
+    except OSError:
         return [], None
+    text = data.decode("utf-8-sig", errors="surrogateescape")
     pairs = []
     for n, line in enumerate(text.splitlines(), 1):
+        if any("\udc80" <= c <= "\udcff" for c in line):
+            raise ValueError(str(path) + " line " + str(n)
+                             + " is not UTF-8 text")
         line = line.strip()
         if not line or line.startswith("#"):
             continue

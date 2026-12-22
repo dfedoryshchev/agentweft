@@ -1,5 +1,7 @@
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import settings
 
@@ -66,3 +68,21 @@ def test_a_yes_no_setting_the_shell_sets_to_no_such_word_refuses_the_run(
                 in capsys.readouterr().out), name
         monkeypatch.delenv(name)
     assert asked == []
+
+
+def test_a_settings_file_that_is_not_utf8_is_refused_naming_the_line():
+    home = settings.operator_home()
+    home.mkdir(parents=True)
+    path = home / settings.SETTINGS_FILE
+    path.write_bytes(b"AGENTWEFT_MAX_CALLS=5\n# caf\xe9, in cp1252\n")
+    with pytest.raises(ValueError) as e:
+        settings.operator_env()
+    assert str(e.value) == str(path) + " line 2 is not UTF-8 text"
+
+
+def test_a_settings_file_saved_with_a_byte_order_mark_reads_its_first_name():
+    home = settings.operator_home()
+    home.mkdir(parents=True)
+    path = home / settings.SETTINGS_FILE
+    path.write_bytes(b"\xef\xbb\xbfAGENTWEFT_MAX_CALLS=5\n")
+    assert settings.operator_env() == ([("AGENTWEFT_MAX_CALLS", "5")], path)
