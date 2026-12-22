@@ -36,6 +36,7 @@ READ_FROM = "results: junit alone, state and phase by its elements"
 PHASES = ((SETUP, 'failed on setup with "'), (TEARDOWN,
                                               'failed on teardown with "'))
 TEARDOWN_HEADER = re.compile(r"^_+ ERROR at teardown of .+ _+$", re.M)
+ONE_ITEM = re.compile(r"^collected 1 item\b", re.M)
 TORN = re.compile(r"^_+ ERROR at teardown of (.+?) _+$", re.M)
 E_LINE = re.compile(r"^E\s+(.+)$", re.M)
 NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
@@ -237,7 +238,9 @@ def read_exit(returncode, console, test, expect=1):
     and `expect`, with no line naming the test or its file). the console is
     read with its colour codes taken out. the state is the exit's; on
     `expect`, a summary line `ERROR <id>` makes it an error
-    (setup, or teardown when pytest's header says so) unless a `FAILED <id>`
+    (setup, or teardown when pytest's header says so or, with no header,
+    the run collected one item and its tally counts one pass and one error:
+    a test whose setup broke never passed) unless a `FAILED <id>`
     line says the call failed too, and an `ERROR <its file>` line is its
     collection. a place whose `-r` option leaves those lines out prints no
     line naming any test: then pytest's closing tally is read, failed and no
@@ -279,7 +282,9 @@ def read_exit(returncode, console, test, expect=1):
     if failed is not None:
         return Case(FAILED, CALL, failed, console)
     if errored is not None:
-        phase = TEARDOWN if TEARDOWN_HEADER.search(console) else SETUP
+        phase = TEARDOWN if TEARDOWN_HEADER.search(console) \
+            or ONE_ITEM.search(console) \
+            and tally_of(console) == {"passed": 1, "error": 1} else SETUP
         return Case(ERROR, phase, errored, console)
     if collected is not None:
         return Case(ERROR, COLLECTION, collected, console)
@@ -288,12 +293,9 @@ def read_exit(returncode, console, test, expect=1):
     return None
 
 
-def torn_after_failing(console, test):
-    """-> True when a console with no short summary shows `test` alone, its
-    call failed and its teardown then broke: the closing tally counts one
-    failed and one error and nothing else, and the error is the teardown of
-    `test` by its section header. the call's failure is the one a junit file
-    records."""
+def tally_of(console):
+    """-> {kind: count} of pytest's closing tally, warnings left out, {} for
+    none."""
     counts = {}
     for line in console.splitlines():
         m = TALLY.match(line.strip())
@@ -302,7 +304,16 @@ def torn_after_failing(console, test):
                           re.findall(r"(\d+) (\w+)", m.group(1)))
     counts.pop("warning", None)
     counts.pop("warnings", None)
-    if counts != {"failed": 1, "error": 1}:
+    return counts
+
+
+def torn_after_failing(console, test):
+    """-> True when a console with no short summary shows `test` alone, its
+    call failed and its teardown then broke: the closing tally counts one
+    failed and one error and nothing else, and the error is the teardown of
+    `test` by its section header. the call's failure is the one a junit file
+    records."""
+    if tally_of(console) != {"failed": 1, "error": 1}:
         return False
     name = test.rpartition("::")[2]
     return any(m.group(1) == name or m.group(1).endswith("." + name)

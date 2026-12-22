@@ -85,3 +85,10 @@ def test_a_red_run_with_no_short_summary_reads_as_its_junit_file(txt):
     code, console, test, case = recorded(txt)
     got = testread.read_exit(code, console, test)
     assert (got.state, got.phase) == (case.state, case.phase)
+
+
+@runs("tbno-*")
+def test_a_teardown_error_with_no_traceback_reads_as_its_junit_file(txt):
+    code, console, test, case = recorded(txt)
+    got = testread.read_exit(code, console, test)
+    assert (got.state, got.phase) == (case.state, case.phase)
