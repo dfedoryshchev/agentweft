@@ -314,13 +314,31 @@ def where_from(path=None):
 
 
 def load(path=None):
-    """-> the Table in force. read again whenever the file changes."""
+    """-> the Table in force. read again whenever the file changes. a file
+    that is not yaml as written, or not a table, is a ValueError naming it."""
     path = where_from(path).resolve()
     key = (str(path), path.stat().st_mtime_ns)
     if key not in CACHE:
-        CACHE[key] = Table(yaml.safe_load(path.read_text(encoding="utf-8")),
-                           str(path.name))
+        CACHE[key] = Table(read(path), str(path.name))
     return CACHE[key]
+
+
+def read(path):
+    """-> what the file at `path` says, or a ValueError in one line naming
+    it."""
+    from agentweft.flow import reader
+
+    try:
+        return yaml.safe_load(path.read_text(encoding="utf-8"))
+    except UnicodeDecodeError:
+        raise ValueError(str(path) + ": is not utf-8 text")
+    except RecursionError:
+        raise ValueError(str(path) + ": nested too deep to read")
+    except yaml.YAMLError as e:
+        raise ValueError(str(path) + ": " + reader.said(e))
+    except ValueError as e:
+        # a date that is no day, a number past the digits python reads
+        raise ValueError(str(path) + ": not yaml as written: " + str(e))
 
 
 CENT_HUNDREDTH = Decimal("0.0001")

@@ -131,6 +131,23 @@ def test_a_negative_or_wordy_rate_is_refused(tmp_path):
             prices.load(path)
 
 
+@pytest.mark.parametrize("written", [
+    b"models: [\n", b"models: " + b"[" * 5000, b"models:\n  caf\xe9: {}\n",
+    b"source: !!python/object:os.getcwd {}\nmodels: {}\n",
+    b"models:\n  m-x: *nowhere\n", b"checked: 2026-02-30\nmodels: {}\n",
+    b"models: {}\n\t\n"],
+    ids=["not-yaml", "nested-too-deep", "cp1252", "python-tag",
+         "unknown-alias", "no-such-day", "tab"])
+def test_a_table_that_is_not_yaml_as_written_is_refused_naming_it(tmp_path,
+                                                                  written):
+    path = tmp_path / "prices.yaml"
+    path.write_bytes(written)
+    with pytest.raises(ValueError) as e:
+        prices.load(path)
+    assert str(e.value).startswith(str(path) + ": ")
+    assert "\n" not in str(e.value)
+
+
 def test_a_table_of_your_own_is_read_over_the_shipped_one(tmp_path,
                                                           monkeypatch):
     monkeypatch.delenv("PRICES", raising=False)

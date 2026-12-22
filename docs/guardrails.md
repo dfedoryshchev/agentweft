@@ -307,7 +307,9 @@ the place too. whenever a `prices.yaml` in the directory you run from is
 left unread this way, the run says so once, naming the shipped table it
 prices on.
 a table with a rate missing, negative or not a number is refused
-with the model and the rate named.
+with the model and the rate named, and one that is not yaml as written
+(not utf-8, broken, nested too deep, a tag or a date yaml cannot make) is
+refused in one line naming the file.
 
     claude-opus-5-5:
       input: 4
