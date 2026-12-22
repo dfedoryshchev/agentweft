@@ -629,6 +629,7 @@ def operator_file(choice):
         return "", False
     text = file_text(choice)
     said = aside(path)
+    not_linked(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     return said + "wrote " + str(path), False
@@ -672,6 +673,18 @@ def aside(path):
     return "the earlier " + path.name + " is kept at " + str(old) + "\n"
 
 
+def not_linked(path):
+    """raises ValueError when `path` is a link or a junction, dangling or
+    not: init writes a plain file of the operator's folder, never through a
+    link to wherever it points."""
+    from agentweft.guardrails import factsguard
+
+    if factsguard.is_link(path):
+        raise ValueError(str(path) + " is a link, and init writes only a"
+                         " plain file there, so nothing was written: take"
+                         " the link away and run init again")
+
+
 def copied(path):
     """-> what init says on copying the operator's own connectors file at
     `path` to their agentweft folder; raises ValueError, writing nothing,
@@ -681,6 +694,7 @@ def copied(path):
     text, default = own_file(path)
     target = settings.operator_home() / connectors.FILE
     said = aside(target)
+    not_linked(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
     return (said + "copied " + str(path) + " to " + str(target)
@@ -696,6 +710,7 @@ def settings_file(force):
     path = settings.operator_home() / settings.SETTINGS_FILE
     if path.exists() and not force:
         return path, str(path) + ": already there, left as it is"
+    not_linked(path)
     kept = []
     if path.exists():
         kept = [l for l in path.read_text(encoding="utf-8").splitlines()
@@ -916,7 +931,11 @@ def cmd_init():
                 print(str(e))
                 return 1
     print(said)
-    print(settings_file("--force" in given)[1])
+    try:
+        print(settings_file("--force" in given)[1])
+    except ValueError as e:
+        print(str(e))
+        return 1
     print(summary())
     from . import doctor
 

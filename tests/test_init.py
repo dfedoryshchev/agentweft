@@ -78,6 +78,23 @@ def test_init_yes_writes_nothing_where_it_starts_and_asks_nothing(
     assert "agentweft minimal --force --flows" in out
 
 
+@pytest.mark.parametrize("name", ["connectors.yml", settings.SETTINGS_FILE])
+def test_init_writes_nothing_through_a_dangling_link_in_the_operator_folder(
+        place, monkeypatch, capsys, tmp_path, name):
+    answers(monkeypatch)
+    home = settings.operator_home()
+    home.mkdir(parents=True, exist_ok=True)
+    victim = tmp_path / "victim"
+    try:
+        os.symlink(str(victim), str(home / name))
+    except (OSError, NotImplementedError) as e:
+        pytest.skip("needs a symbolic link: " + str(e))
+    assert agentweft(monkeypatch, "init", "--yes") == 1
+    assert not victim.exists()
+    assert (home / name).is_symlink()
+    assert str(home / name) + " is a link" in capsys.readouterr().out
+
+
 def choose(count, default):
     return "choose 1-" + str(count) + ", or Enter for " + default + ": "
 
