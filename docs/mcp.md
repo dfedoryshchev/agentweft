@@ -99,7 +99,9 @@ run another one started, and a run goes on with its server gone.
   so the size reaches the operator in the program's words and never in the
   session's; it is laid out as words under the sizer's line, the header, the
   options, then the question to the end of the text, never as JSON, which
-  the session would show above the picker. any other client gets the question and the answers in its
+  the session would show above the picker. the line counts the change the
+  files hold now, so a file its task has not touched yet is `0 logic
+  lines`, and stays `not small`. any other client gets the question and the answers in its
   text, and `size`, `task`, `question` and `options` in the structured
   half. a flow off the list, a place outside the allowed ones, an empty
   task, a file that is not a path (one opening with `-` would be read as
