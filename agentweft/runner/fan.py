@@ -27,6 +27,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .manifest import written_whole
+
 TASK = "TASK:"
 FILES = "FILES:"
 SKIP_DIRS = ("__pycache__", "node_modules", "venv", ".venv")
@@ -233,8 +235,8 @@ def since(start, now, found, step):
 
 def save(folder, start):
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / FILE).write_text(json.dumps(start, sort_keys=True),
-                                     encoding="utf-8")
+    written_whole(Path(folder) / FILE,
+                  json.dumps(start, sort_keys=True).encode("utf-8"))
 
 
 def load(folder):

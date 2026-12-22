@@ -15,6 +15,7 @@ from agentweft.runner import (engine, fan, fanout, handoff, manifest, prompts,
                               stopping, stops, tree)
 
 import leg_stub
+from test_path_safety import Full
 
 
 @pytest.fixture
@@ -208,3 +209,16 @@ def test_an_ask_heard_after_the_run_finished_leaves_it_finished(
     assert record.data["state"] == manifest.FINISHED
     assert record.data.get("stopped") is None
     assert not stopping.STOP.is_set()
+
+
+def test_where_a_fan_started_is_kept_whole_when_the_disk_fills(tmp_path,
+                                                               monkeypatch):
+    folder = tmp_path / "run"
+    was = {"a.py": "0" * 64, "b.py": "1" * 64}
+    fan.save(folder, was)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            fan.save(folder, {"c.py": "2" * 64})
+    assert fan.load(folder) == was
+    assert sorted(p.name for p in folder.iterdir()) == [fan.FILE]
