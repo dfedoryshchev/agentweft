@@ -81,6 +81,27 @@ def test_the_levels_reached():
     assert {c["invariant"] for c in stub["checks"]} <= {7, 9, 10}
 
 
+def test_a_recorded_http_reply_can_close_mid_body(tmp_path):
+    import httpx
+
+    body = {"type": "message", "role": "assistant", "model": "m",
+            "content": [{"type": "text", "text": "cut short"}],
+            "stop_reason": "end_turn"}
+    played = {"status": 200, "body": body, "closed_after": 12}
+    assert schema.check(played, schema.HTTP_REPLY) == []
+    got = []
+    with httpx.Client(transport=checks.Recorder(played).http()) as client:
+        with client.stream("POST", checks.GATEWAY + "/messages") as r:
+            with pytest.raises(httpx.RemoteProtocolError):
+                for chunk in r.iter_raw():
+                    got.append(chunk)
+    assert b"".join(got) == json.dumps(body).encode("utf-8")[:12]
+    cls = api_provider.ApiProvider
+    reply = checks.ask(cls, checks.built(cls, tmp_path),
+                       checks.Recorder(played))
+    assert not reply and reply.retryable
+
+
 def test_every_shipped_fixture_fits_its_schema_and_is_ascii():
     paths = sorted(checks.FIXTURES.glob("*/*.json"))
     assert len(paths) >= 20

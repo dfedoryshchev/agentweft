@@ -109,10 +109,39 @@ class Recorder(object):
                 headers = dict((k, v) for k, v in headers.items()
                                if k.lower() != "location")
                 headers["location"] = ELSEWHERE
+            cut = self.reply.get("closed_after")
+            if cut is not None:
+                return closed_after(status, headers, body, cut)
             if isinstance(body, dict):
                 return httpx.Response(status, json=body, headers=headers)
             return httpx.Response(status, text=body or "", headers=headers)
         return httpx.MockTransport(handle)
+
+
+def closed_after(status, headers, body, cut):
+    """-> a response whose peer closes the connection once the first `cut`
+    bytes of `body` are sent, its length declared whole as a server's
+    would be."""
+    import httpx
+
+    data = (json.dumps(body) if isinstance(body, dict)
+            else body or "").encode("utf-8")
+    headers = dict(headers)
+    if isinstance(body, dict) and not any(k.lower() == "content-type"
+                                          for k in headers):
+        headers["content-type"] = "application/json"
+    headers["content-length"] = str(len(data))
+
+    class Closed(httpx.SyncByteStream):
+        def __iter__(self):
+            if cut:
+                yield data[:cut]
+            raise httpx.RemoteProtocolError(
+                "peer closed connection without sending complete message"
+                " body (received " + str(min(cut, len(data))) + " bytes,"
+                " expected " + str(len(data)) + ")")
+
+    return httpx.Response(status, headers=headers, stream=Closed())
 
 
 def adapter_of(name):

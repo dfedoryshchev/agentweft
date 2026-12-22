@@ -30,7 +30,8 @@ HTTP_REPLY = {
     "properties": {"status": {"type": "integer", "minimum": 100},
                    "headers": {"type": "object",
                                "additionalProperties": {"type": "string"}},
-                   "body": {"type": ["object", "string"]}}}
+                   "body": {"type": ["object", "string"]},
+                   "closed_after": {"type": "integer", "minimum": 0}}}
 
 FIXTURE = {
     "$schema": DRAFT,
