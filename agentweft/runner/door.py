@@ -1388,30 +1388,57 @@ def untold(record):
 def told(record):
     """write what the close of `record`'s run has not told yet: the cancel on
     the head of its handoff and its line in the journal. what cannot be
-    written is said, and kept for the next status or cancel."""
+    written is said the first time, and kept for a later status or cancel
+    (`due`)."""
+    from . import summary
+
     left = untold(record)
     if left is None:
         return
-    said, folder = record.data["cancelled"], record.folder
-    if left.get("head") and head_told(record, said, left.get("at")):
+    said, tries = record.data["cancelled"], tries_of(left)
+    if left.get("head") and (
+            not tries or writable(record.folder / summary.FILE)) and \
+            head_told(record, said, left.get("at")):
         del left["head"]
     if left.get("journal"):
         try:
             journalled(record, said, left)
             del left["journal"]
         except OSError as e:
-            manifest.unwritten(Path(state.RUNS) / "journal.md", e)
+            if not tries:
+                manifest.unwritten(Path(state.RUNS) / "journal.md", e)
     if not left.get("head") and not left.get("journal"):
         del said["untold"]
+    else:
+        left["tries"], left["tried"] = tries + 1, time.time()
     record.save()
+
+
+# how long a status or cancel leaves what two tries could not write
+RETOLD_S = 60
+
+
+def tries_of(left):
+    n = left.get("tries")
+    return n if isinstance(n, int) else 0
+
+
+def due(left):
+    """whether what a close has not told (`left`) is tried again now: the
+    next call tries it once more, and each after that only once RETOLD_S
+    have gone since the last try."""
+    last = left.get("tried")
+    return tries_of(left) < 2 or not isinstance(last, (int, float)) or \
+        not 0 <= time.time() - last < RETOLD_S
 
 
 def retold(run, leg):
     """finish the close of the cancelled run `run`, whose newest leg is
     `leg`, when the process that closed it was cut off in it. -> whether
-    there was anything to finish."""
+    there was anything to finish that is `due`."""
     folder = Path(state.RUNS) / str(leg)
-    if untold(manifest.load(folder)) is None:
+    left = untold(manifest.load(folder))
+    if left is None or not due(left):
         return False
     with settling(run) as mine:
         if mine:
@@ -1429,10 +1456,10 @@ def head_told(record, said, at):
     lines = [NO_NEXT_LEG]
     if said.get("place"):
         lines.append("the place: " + said["place"] + ".")
-    return uncarried(folder, asked) and retitled(
-        folder, CANCELLED + (" at " + at if at else "") + " by "
-        + stops.flat(str(said.get("by")))) and all(
-            on_head(folder, line) for line in lines)
+    ended = CANCELLED + (" at " + at if at else "") + " by " \
+        + stops.flat(str(said.get("by")))
+    return uncarried(folder, asked) and titled(record, ended) and retitled(
+        folder, ended) and all(on_head(folder, line) for line in lines)
 
 
 def journalled(record, said, left):
@@ -1604,8 +1631,7 @@ def uncarried(folder, asked=None):
             continue
         out.append(line)
     out = once(out)
-    return out == lines or manifest.written_whole(
-        path, "\n".join(out).encode("utf-8"))
+    return out == lines or head_written(path, out)
 
 
 def head_lines(folder):
@@ -1615,12 +1641,54 @@ def head_lines(folder):
 
     path = Path(folder) / summary.FILE
     try:
-        return path, path.read_text(encoding="utf-8").split("\n")
+        text = path.read_bytes().decode("utf-8", "surrogateescape")
+        return path, text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     except FileNotFoundError:
         pass
     except OSError as e:
         manifest.unwritten(path, e)
     return path, None
+
+
+def head_written(path, lines):
+    """write `lines`, read by `head_lines`, back to `path`: a byte of it that
+    is no utf-8 stays as it was. -> as `manifest.written_whole`."""
+    return manifest.written_whole(path, "\n".join(lines).encode(
+        "utf-8", "surrogateescape"))
+
+
+def titled(record, said):
+    """put a title with the outcome `said` on a handoff that was cut off
+    before its own was whole. -> as `uncarried`."""
+    path, lines = head_lines(record.folder)
+    if lines is None:
+        return not path.is_file()
+    if lines[0].startswith("# ") and ": " in lines[0]:
+        return True
+    title = "# " + str(record.data.get("name") or record.data.get("flow")) \
+        + " " + str(record.origin) + ": "
+    lines[0:1 if title.startswith(lines[0]) else 0] = [title + said]
+    return head_written(path, lines)
+
+
+def writable(path):
+    """whether `path` takes its own bytes again now, asked without a wait
+    and without a word."""
+    try:
+        data = path.read_bytes()
+        tmp = manifest.writer_tmp(path)
+        try:
+            tmp.write_bytes(data)
+            manifest.replaced(tmp, path, 0)
+        except PermissionError:
+            manifest.in_place(path, data)
+        finally:
+            tmp.unlink(missing_ok=True)
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return True
 
 
 def section_of(lines, head):
@@ -1646,7 +1714,7 @@ def retitled(folder, said):
     if not lines[0].startswith("# ") or ": " not in lines[0]:
         return True
     lines[0] = lines[0].partition(": ")[0] + ": " + said
-    return manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
+    return head_written(path, lines)
 
 
 def on_head(folder, line):
@@ -1658,7 +1726,7 @@ def on_head(folder, line):
     if line in lines:
         return True
     lines[1:1] = ["", line]
-    return manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
+    return head_written(path, lines)
 
 
 def cancel(run, by="operator:cli", wait=None):

@@ -225,6 +225,55 @@ def test_a_write_in_place_never_goes_through_a_second_name(tmp_path,
     assert "not written" in capsys.readouterr().err
 
 
+TITLE = b"# f f-1: cancelled at a.md by operator:cli"
+
+
+@pytest.mark.parametrize("left, kept", [
+    (b"# f f-1: waiting for the operator\n\ncaf\xe9\n", b"caf\xe9\n"),
+    (b"# f f-1: waiting for the operator\n\ncaf\xc3", b"caf\xc3"),
+    (b"", b""), (b"# f f", b""), (b"# f f-1:", b""),
+    (b"# f f-1: wai", b""), (b"\nleft\n", b"left\n")],
+    ids=["not utf-8", "cut in a letter", "empty", "cut in its title",
+         "cut before the outcome", "cut in the outcome", "no title"])
+def test_a_cancel_is_told_once_on_a_handoff_of_any_bytes(
+        tmp_path, monkeypatch, left, kept):
+    folder = a_waiting_run(tmp_path, monkeypatch)
+    (folder / summary.FILE).write_bytes(left)
+    stopping.stop_run("f-1", "operator:cli")
+    assert [door.status("f-1")["status"] for _ in range(3)] == [
+        "cancelled"] * 3
+    now = (folder / summary.FILE).read_bytes()
+    assert now.split(b"\n")[0] == TITLE and now.count(b"# f f") == 1
+    assert now.count(door.NO_NEXT_LEG.encode("utf-8")) == 1
+    assert now.endswith(kept)
+    assert "untold" not in manifest.load(folder).data["cancelled"]
+
+
+def test_a_handoff_nothing_can_write_is_said_once_and_not_tried_each_poll(
+        tmp_path, monkeypatch, capsys):
+    folder = a_waiting_run(tmp_path, monkeypatch)
+    held = refusing(monkeypatch, summary.FILE)
+    tried, real = [], manifest.replaced
+
+    def counted(tmp, path, *a, **k):
+        if Path(path).name == summary.FILE:
+            tried.append(path)
+        return real(tmp, path, *a, **k)
+
+    monkeypatch.setattr(manifest, "replaced", counted)
+    stopping.stop_run("f-1", "operator:cli")
+    for _ in range(6):
+        assert door.status("f-1")["status"] == "cancelled"
+    assert capsys.readouterr().err.count(summary.FILE + " not written: ") == 1
+    assert len(tried) == 2
+    assert told(folder) == (0, 1)
+    del held[:]
+    monkeypatch.setattr(door, "RETOLD_S", 0)
+    door.status("f-1")
+    assert told(folder) == (1, 1)
+    assert "untold" not in manifest.load(folder).data["cancelled"]
+
+
 @pytest.mark.parametrize("again", ["status", "cancel"])
 @pytest.mark.parametrize("cut", ["before the head", "before the journal",
                                  "the head held"])
