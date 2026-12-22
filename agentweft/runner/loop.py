@@ -382,11 +382,11 @@ def go(leg):
             trail.close(entry, outcome, why=why, cause=cause)
         folder.mkdir(parents=True, exist_ok=True)
         held_by = stops.park_said({stops.PARK: hold})
-        (folder / "why.md").write_text(
+        manifest.written_whole(folder / "why.md", (
             "stopped at " + at + NEWLINE + "cause      " + cause + NEWLINE
             + ("kind       " + ruling.ASKED + NEWLINE if question else "")
             + ("held by    " + held_by + NEWLINE if held_by else "")
-            + NEWLINE + why + NEWLINE, encoding="utf-8")
+            + NEWLINE + why + NEWLINE).encode("utf-8"))
         if question:
             (folder / "question.md").write_text(question + NEWLINE,
                                                 encoding="utf-8")

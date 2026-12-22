@@ -383,3 +383,29 @@ def test_the_start_snapshot_is_kept_whole_when_the_disk_fills(
     assert (folder / snapshot.FILE).read_bytes() == was
     assert snapshot.load(folder) is not None
     assert sorted(p.name for p in folder.iterdir()) == [snapshot.FILE]
+
+
+class FullFor(Full):
+    """Full, for the files whose name starts with `name` alone."""
+
+    def __init__(self, monkeypatch, name):
+        self.name = name
+        Full.__init__(self, monkeypatch)
+
+    def open(self, file, mode="r", *a, **kw):
+        if not os.path.basename(str(file)).startswith(self.name):
+            return self.real(file, mode, *a, **kw)
+        return Full.open(self, file, mode, *a, **kw)
+
+
+def test_a_stop_whose_disk_fills_leaves_no_cut_why_md(tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch, steps=(("a", ["pause: user"]), ("b", [])))
+    FullFor(monkeypatch, "why.md")
+    try:
+        ran(monkeypatch, "ok", "--force")
+    except OSError:
+        pass
+    [run] = [p for p in (tmp_path / "runs").iterdir()
+             if (p / manifest.FILE).is_file()]
+    assert not (run / "why.md").exists()
+    assert not [p for p in run.iterdir() if p.name.startswith("why.md")]
