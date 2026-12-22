@@ -254,7 +254,9 @@ def test_a_working_run_whose_record_keeps_no_path_for_its_place_holds_none(
     folder.mkdir(parents=True)
     record = manifest.Manifest.new(folder, "f-1", "f", "f", ["a.md"],
                                    ("d", {}))
-    for workdir in ("a" + chr(0) + "b", 5, ["x"]):
+    # windows resolves a name with a NUL byte, to a path no place can have
+    odd = [] if sys.platform == "win32" else ["a" + chr(0) + "b"]
+    for workdir in odd + [5, ["x"]]:
         record.data.update(workdir=workdir)
         record.save()
         assert door.working() == {}, workdir

@@ -11,6 +11,7 @@ import pytest
 from agentweft.providers import connectors
 from agentweft.runner import init, settings
 
+from conftest import link_file
 from test_init import agentweft, mine, place  # noqa: F401
 
 OWN = ("version: 1\nconnectors:\n  mine:\n    adapter: stub\n"
@@ -39,7 +40,8 @@ def test_no_file_given_says_how_to_write_one():
 
 def test_a_file_that_cannot_be_read_says_why(tmp_path):
     assert refused(tmp_path) == (str(tmp_path) + ": could not be read: "
-                                 + os.strerror(errno.EISDIR)
+                                 + os.strerror(errno.EACCES if os.name == "nt"
+                                               else errno.EISDIR)
                                  + "; nothing was written. " + init.HOW_TO)
 
 
@@ -101,7 +103,7 @@ def test_a_copy_is_never_written_through_a_link(tmp_path, home):
     home.mkdir(parents=True)
     elsewhere = tmp_path / "elsewhere.yml"
     target = home / connectors.FILE
-    target.symlink_to(elsewhere)
+    link_file(target, elsewhere)
     with pytest.raises(ValueError) as e:
         init.copied(own)
     assert str(e.value) == (str(target) + " is a link, and init writes only"

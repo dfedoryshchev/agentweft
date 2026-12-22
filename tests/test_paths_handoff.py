@@ -4,7 +4,10 @@ block that does not close. what cannot be read backs nothing and is said to
 be unread, never taken for a step's account.
 """
 import json
+import socket
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.runner import handoff
@@ -191,10 +194,10 @@ def test_both_readers_of_a_transcript_pass_over_one_that_will_not_read(
     assert handoff.pieces("s-1") == row["message"]["content"]
 
 
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"),
+                    reason="needs a socket kept as a file")
 def test_a_transcript_that_will_not_open_reads_as_no_transcript(
         tmp_path, monkeypatch):
-    import socket
-
     folder = tmp_path / "p" / "D--x"
     folder.mkdir(parents=True)
     held = socket.socket(socket.AF_UNIX)

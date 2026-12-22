@@ -109,10 +109,13 @@ def test_a_pid_that_ended_and_was_reaped_does_not_run():
     assert door.alive(dead_pid()) is False
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="windows runs no process 1")
 def test_the_first_process_runs():
     assert door.alive(1) is True
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="windows is asked for a"
+                    " handle, never sent a signal")
 def test_a_pid_this_user_may_not_signal_runs(monkeypatch):
     def refused(pid, sig):
         raise PermissionError(1, "Operation not permitted")

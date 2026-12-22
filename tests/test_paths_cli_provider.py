@@ -17,8 +17,11 @@ sys.path.insert(0, ".")
 from agentweft import providers
 from agentweft.providers import cli_provider, launcher
 from agentweft.runner import handoff
+from conftest import link_file
 
 GATEWAY = "https://gw.example/anthropic"
+SHELL = pytest.mark.skipif(os.name == "nt", reason="the stand-in program is a"
+                           " shell script, which windows does not start")
 
 
 @pytest.fixture
@@ -135,7 +138,7 @@ def test_a_transcript_link_that_loops_is_passed_by_and_strictly_not_sure(
         projects):
     since = time.time()
     loop = projects / "loop.jsonl"
-    loop.symlink_to(loop)
+    link_file(loop, loop)
     assert cli_provider.started_for("go", since) is None
     with pytest.raises(OSError):
         cli_provider.started_for("go", since, strict=True)
@@ -227,6 +230,7 @@ def test_a_powershell_claude_fails_its_check_with_the_fix(tmp_path):
     assert ok is False and "PowerShell" in said and "binary:" in said
 
 
+@SHELL
 def test_a_claude_whose_version_does_not_read_fails_its_check(tmp_path,
                                                               stubs):
     stubs("claude", 'if [ "$1" = "--version" ]; then echo "claude, no build";'
@@ -236,6 +240,7 @@ def test_a_claude_whose_version_does_not_read_fails_its_check(tmp_path,
     assert said == "could not read claude --version: claude, no build"
 
 
+@SHELL
 def test_a_claude_gone_before_its_login_is_asked_fails_its_check(tmp_path,
                                                                  stubs):
     stubs("claude", 'if [ "$1" = "--version" ]; then /bin/rm -f "$0";'
@@ -249,6 +254,7 @@ def test_a_claude_gone_before_its_login_is_asked_fails_its_check(tmp_path,
     assert "logged in (" not in said
 
 
+@SHELL
 def test_a_command_that_runs_out_of_time_is_a_retryable_timeout(tmp_path,
                                                                 stubs):
     stubs("slowtool", "exec /bin/sleep 30")

@@ -8,8 +8,11 @@ import pytest
 
 from agentweft.runner import tree
 
+SHELL = pytest.mark.skipif(os.name == "nt", reason="the stand-in program is a"
+                           " shell script, which windows does not start")
 
-def program(folder, name="tool"):
+
+def program(folder, name="tool.exe" if os.name == "nt" else "tool"):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / name
     path.write_text("#!/bin/sh\necho ran\n", encoding="utf-8")
@@ -41,6 +44,7 @@ def test_a_program_named_by_a_path_is_left_as_it_is(argv):
     assert tree.searched(argv, {"PATH": "/nowhere"}) == argv
 
 
+@SHELL
 def test_a_bare_program_is_started_by_its_full_path(tmp_path):
     path = program(tmp_path / "bin")
     env = dict(os.environ, PATH=str(tmp_path / "bin"))
@@ -61,6 +65,7 @@ def test_a_stand_in_for_popen_is_handed_argv_as_it_is():
     assert seen == [["tool", "x"]]
 
 
+@SHELL
 def test_a_leg_s_process_gets_the_environment_it_was_given(tmp_path):
     folder = tmp_path / "bin"
     folder.mkdir()

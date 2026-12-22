@@ -1,5 +1,7 @@
 """what the resolver of the gates' python says and finds, held exactly:
 each case here kills a mutant the resolver's own tests let through."""
+import os
+
 import pytest
 
 from agentweft.guardrails.gates import interpreter
@@ -149,10 +151,11 @@ def test_on_windows_path_s_hit_in_another_case_is_the_same_file():
 def test_a_kept_interpreter_is_found_in_the_environ_given_on_disk(
         tmp_path, monkeypatch):
     monkeypatch.setattr(interpreter, "KEPT", {})
-    (tmp_path / "a" / "python3").mkdir(parents=True)
+    name = "python3.exe" if os.name == "nt" else "python3"
+    (tmp_path / "a" / name).mkdir(parents=True)
     (tmp_path / "b").mkdir()
-    exe = tmp_path / "b" / "python3"
+    exe = tmp_path / "b" / name
     exe.write_text("")
     exe.chmod(0o755)
-    path = str(tmp_path / "a") + ":" + str(tmp_path / "b")
+    path = str(tmp_path / "a") + os.pathsep + str(tmp_path / "b")
     assert interpreter.kept("python3", {"PATH": path}).path == str(exe)

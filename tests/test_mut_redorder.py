@@ -2,6 +2,7 @@
 with, how it keys a test path and what a saved proof reads back as, held
 exactly: each case here kills a mutant the proof's own tests let through."""
 import json
+import os
 import types
 
 import pytest
@@ -44,10 +45,11 @@ def test_the_command_that_runs_one_test(steps, cmd):
 @pytest.mark.parametrize("path, key", [
     ("tests\\test_a.py", "tests/test_a.py"),
     ("./tests/test_a.py", "tests/test_a.py"),
-    ("Tests/Test_A.py", "Tests/Test_A.py"),
+    ("Tests/Test_A.py", "tests/test_a.py" if os.name == "nt"
+     else "Tests/Test_A.py"),
     (None, ".")],
     ids=["a windows separator", "a leading dot folder",
-         "case kept on posix", "no path"])
+         "case kept where the system keeps it", "no path"])
 def test_a_test_path_is_one_key(path, key):
     assert redorder.norm(path) == key
 

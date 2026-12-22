@@ -13,9 +13,12 @@ import shutil
 import subprocess
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import retrofence, snapshot
 from agentweft.guardrails.shellwrite import JOURNAL_FILE, PRE
+from conftest import link_file, link_folder
 from test_commit_modes import git
 from test_retro_fence import START, a_repo, put_all
 
@@ -36,6 +39,8 @@ def gates(out):
     return dict((e["path"], (e["gate"], e["why"])) for e in out.entries)
 
 
+@pytest.mark.skipif(os.name == "nt", reason="windows says a name past its"
+                    " limit is not there")
 def test_a_path_whose_name_is_too_long_to_stat_is_held_as_unreadable(
         tmp_path):
     seen = retrofence.look(tmp_path / ("x" * 300))
@@ -90,7 +95,7 @@ def test_a_put_back_never_writes_through_a_folder_on_the_way_that_is_a_link(
     elsewhere.mkdir()
     (elsewhere / "guide.md").write_text("theirs" + NL, encoding="utf-8")
     shutil.rmtree(str(where / "docs"))
-    (where / "docs").symlink_to(elsewhere, target_is_directory=True)
+    link_folder(where / "docs", elsewhere)
     assert retrofence.put_back(before, "docs/guide.md") \
         == retrofence.LINKED_WAY.format("docs")
     assert (elsewhere / "guide.md").read_text(encoding="utf-8") \
@@ -113,7 +118,7 @@ def test_a_doc_the_retro_turns_into_a_link_is_saved_and_put_back(tmp_path):
     run = tmp_path / "run"
     before = kept(where)
     (where / "README.md").unlink()
-    os.symlink("app.py", str(where / "README.md"))
+    link_file(where / "README.md", "app.py")
     out = retrofence.hold(before, folder=run)
     [entry] = out.entries
     assert (entry["gate"], entry["why"]) == ("restored", retrofence.A_LINK)
@@ -146,6 +151,7 @@ def test_a_doc_the_retro_turns_into_a_folder_is_saved_whole_and_put_back(
             == START["README.md"]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="windows has no execute bit")
 def test_a_doc_whose_exec_bits_alone_moved_is_put_back(tmp_path):
     where = place(tmp_path)
     before = kept(where)
@@ -333,7 +339,8 @@ def test_an_unread_journal_in_a_place_git_stops_listing_puts_all_back(
     where = place(tmp_path)
     before = kept(where)
     put_all(where, {"README.md": "# changed" + NL, "app.py": "x = 2" + NL})
-    shutil.rmtree(str(where / ".git"))
+    # moved, not removed: git's objects are read-only, which windows holds
+    os.rename(str(where / ".git"), str(tmp_path / "git-gone"))
     out = retrofence.hold(before, journal=journal(tmp_path / "j", [
         {"path": "README.md"}]))
     why = retrofence.JOURNAL_UNREAD + "it has no opening line"
@@ -365,7 +372,8 @@ def test_a_journaled_write_in_a_place_git_stops_listing_says_so(tmp_path):
     before = kept(where)
     opened = journaled_write(tmp_path / "run", where, "app.py")
     put_all(where, {"app.py": "x = 2" + NL})
-    shutil.rmtree(str(where / ".git"))
+    # moved, not removed: git's objects are read-only, which windows holds
+    os.rename(str(where / ".git"), str(tmp_path / "git-gone"))
     out = retrofence.hold(before, journal=opened)
     assert out.note.startswith(retrofence.NOT_SAID + "Unlisted: ")
     assert gates(out) == {"app.py": (

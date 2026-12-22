@@ -76,6 +76,9 @@ def installed(built, tmp_path_factory):
     import site
     import venv
 
+    import httpx
+    import yaml
+
     home = tmp_path_factory.mktemp("venv")
     # linked, not copied, on posix: a copied relocatable python 3.10 does not
     # find its standard library
@@ -89,11 +92,13 @@ def installed(built, tmp_path_factory):
         [str(python), "-c", "import sysconfig; print(sysconfig.get_paths()"
          "['purelib'])"], check=True, capture_output=True,
         text=True).stdout.strip()
+    # where this host keeps them, a user's own folder included
+    folders = site.getsitepackages() + [
+        str(pathlib.Path(m.__file__).parent.parent) for m in (yaml, httpx)]
     # a plain path line runs none of the .pth files in those folders, so the
     # checkout's editable finder stays out
     pathlib.Path(purelib, "outer.pth").write_text(
-        os.linesep.join(site.getsitepackages()) + os.linesep,
-        encoding="utf-8")
+        "\n".join(dict.fromkeys(folders)) + "\n", encoding="utf-8")
     return bin_dir
 
 

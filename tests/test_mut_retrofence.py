@@ -1,11 +1,10 @@
 """how the retro's fence counts an edit's lines, reads a file's text and
 finds a link on the way to a path, held exactly: each case here kills a
 mutant the fence's own tests let through."""
-import os
-
 import pytest
 
 from agentweft.guardrails import retrofence
+from conftest import link_folder
 
 
 @pytest.mark.parametrize("was, has, counted", [
@@ -34,10 +33,10 @@ def test_a_files_text_is_its_lines_with_windows_ends_read_as_one():
 def test_the_first_link_on_the_way_to_a_path(tmp_path):
     (tmp_path / "real" / "deep").mkdir(parents=True)
     (tmp_path / "pkg").mkdir()
-    os.symlink(tmp_path / "real", tmp_path / "pkg" / "out")
+    link_folder(tmp_path / "pkg" / "out", tmp_path / "real")
     assert retrofence.linked_way(tmp_path, "pkg/out/deep/a.py") == "pkg/out"
     assert retrofence.linked_way(tmp_path, "pkg/a.py") == ""
-    os.symlink(tmp_path / "real", tmp_path / "top")
+    link_folder(tmp_path / "top", tmp_path / "real")
     assert retrofence.linked_way(tmp_path, "top/a.py") == "top"
     assert retrofence.linked_way(tmp_path, "top/deep/a.py") == "top"
 

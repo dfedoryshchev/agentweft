@@ -3,6 +3,7 @@ a folder or past its end, a line that quotes nothing, a record in the wrong
 shape. each one reads as no ruling and no placed line, with a why that names
 what is wrong, never a quote taken as found.
 """
+import socket
 import subprocess
 import sys
 
@@ -239,10 +240,10 @@ def test_a_cite_out_of_the_place_is_never_read(repo, tmp_path):
     assert why == "../outside.md is outside the place"
 
 
+@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"),
+                    reason="needs a socket kept as a file")
 def test_a_cite_of_a_file_there_that_will_not_open_says_it_could_not_be_read(
         tmp_path):
-    import socket
-
     where = tmp_path / "s"
     where.mkdir()
     held = socket.socket(socket.AF_UNIX)

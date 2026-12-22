@@ -3,9 +3,12 @@ gone, a cite of a file that is a folder, gone or off the place, a step line
 of the wrong shape, and a gate that failed or ran nothing, each read as
 not known or said as it is, never as a pass."""
 import json
+import os
 import subprocess
 import sys
 import types
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.runner import handoff, summary
@@ -78,6 +81,8 @@ def test_a_path_git_quotes_in_a_diff_is_read_unquoted():
     assert summary._unquote("a.py") == "a.py"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="windows takes no quote or"
+                    " backslash in a file name")
 def test_a_file_whose_name_git_escapes_keeps_its_lines_under_its_own_name(
         tmp_path):
     place = a_repo(tmp_path, {'we"ird.py': "x = 1" + NL,

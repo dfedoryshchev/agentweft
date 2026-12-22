@@ -16,6 +16,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.guardrails import factsguard
 from agentweft.orchestrate import facts
+from conftest import link_file, link_folder
 
 NL = chr(10)
 CODE = NL.join(["import os", "", "def parse(line):", "    if not line:",
@@ -221,6 +222,7 @@ def test_a_ledger_lock_that_cannot_be_opened_lets_the_write_go_on_alone(
     assert ledger.gate.is_dir()
 
 
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a POSIX pipe")
 def test_a_pipe_a_step_leaves_under_facts_is_never_opened(tmp_path):
     store, _ = a_kept_store(tmp_path)
     os.mkfifo(str(tmp_path / "facts" / "pkg" / "pipe.md"))
@@ -249,7 +251,7 @@ def test_an_index_is_never_written_through_a_facts_folder_that_is_a_link(
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
     store, record = a_store(root)
-    (root / "facts").symlink_to(elsewhere, target_is_directory=True)
+    link_folder(root / "facts", elsewhere)
     store.index()
     assert list(elsewhere.iterdir()) == []
     assert store.propose(["- a guard"]) == store.astray()
@@ -282,7 +284,7 @@ def test_a_change_or_a_count_on_an_astray_store_writes_nothing(tmp_path):
     store, _ = a_kept_store(root)
     [fact] = store.read()
     shutil.move(str(root / "facts"), str(elsewhere))
-    (root / "facts").symlink_to(elsewhere, target_is_directory=True)
+    link_folder(root / "facts", elsewhere)
     was = files_in(elsewhere)
     assert store.astray()
     assert store.change("F-0001", lambda f: f.put("claim", "moved")) is None
@@ -359,8 +361,8 @@ def test_applied_writes_take_only_the_entries_that_name_a_path_and_a_hash(
 def test_a_link_the_store_held_from_its_start_is_kept_as_a_step_edit_goes(
         tmp_path):
     store, _ = a_kept_store(tmp_path)
-    os.symlink(os.path.join("..", "..", "pkg", "a.py"),
-               str(tmp_path / "facts" / "pkg" / "code.md"))
+    link_file(tmp_path / "facts" / "pkg" / "code.md",
+              os.path.join("..", "..", "pkg", "a.py"))
     store.taken()
     was = store_bytes(tmp_path)
     put(tmp_path, "facts/pkg/a.py.md", entry("F-0001", "pkg/a.py",
@@ -379,7 +381,7 @@ def test_a_facts_link_a_step_leaves_where_there_was_no_store_is_taken_away(
     elsewhere = tmp_path / "elsewhere"
     put(elsewhere, "pkg/a.py.md", entry("F-0001", "pkg/a.py", "forged"))
     store, _ = a_store(root)
-    (root / "facts").symlink_to(elsewhere, target_is_directory=True)
+    link_folder(root / "facts", elsewhere)
     said = store.check("worker.md")
     assert said.startswith("facts was changed by worker.md")
     assert not os.path.lexists(str(root / "facts"))

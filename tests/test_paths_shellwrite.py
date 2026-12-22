@@ -13,6 +13,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.guardrails import shellwrite
 from agentweft.runner import handoff
+from conftest import link_file
 
 
 def place_of(tmp_path):
@@ -193,7 +194,8 @@ def test_a_retro_write_whose_journal_is_gone_cut_or_not_utf8_is_refused(
     code, said = shellwrite.decide(retro_argv(denials, where, opened),
                                    edit(where / "a.md", where, content="b"))
     assert code == 2
-    assert said == shellwrite.NO_COPY.format(str(where / "a.md"), kind)
+    assert said == shellwrite.NO_COPY.format(
+        shellwrite.path_snippet(str(where / "a.md")), kind)
     [line] = lines(denials)
     assert line["retro"] == "journal"
     assert not (opened / shellwrite.PRE).exists()
@@ -307,5 +309,5 @@ def test_a_transcript_that_cannot_be_read_counts_no_trap(projects, tmp_path,
     if shape == "folder":
         path.mkdir()
     else:
-        path.symlink_to(tmp_path / "nowhere.jsonl")
+        link_file(path, tmp_path / "nowhere.jsonl")
     assert shellwrite.recovered("s-3") is None
