@@ -310,8 +310,8 @@ agentweft.tiers check` holds it (every id priced, each the newest of its
 family the price table prices, every tier mapped, the ladder cheapest first,
 every shipped flow and role named) and the suite runs it. a model of a mapped
 family newer than its tier's id that the price table does not price runs
-unpriced and moves no tier until its price is in the table: `provider` says so
-for a step that asks for it, and `spend` once per such model that answered a
+unpriced and moves no tier until its price is in the table: `agentweft
+doctor` says so for a step that asks for it, and `spend` once per such model that answered a
 step or a fanned step's task, with how many answers it gave (`notice: <model>
 is newer than <id>, the model the <tier> tier maps, ...`). a
 run reads its map: a tier asked of `claude-sub` or `claude-api` takes the id
