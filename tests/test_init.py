@@ -717,6 +717,14 @@ def test_step_works_in_the_workdir_it_is_given(place, monkeypatch, tmp_path):
     assert seen["workdir"] == str(tmp_path)
 
 
+def test_step_says_a_workdir_that_is_not_there_and_exits_1(
+        place, monkeypatch, tmp_path, capsys):
+    assert agentweft(monkeypatch, "step", "minimal", "worker", "--flows",
+                     str(REPO / "examples"), "--workdir",
+                     str(tmp_path / "gone")) == 1
+    assert "no such directory" in capsys.readouterr().out
+
+
 # the environment level
 
 

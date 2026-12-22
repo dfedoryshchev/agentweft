@@ -518,9 +518,13 @@ def cmd_step():
     table = [r.entry() for r in routes.values()]
     by_role = resolver.resolve(spec.raw, prompts.flow_path(flow),
                                spec.promises.as_prompt())
-    run = Run(flow, spec, by_role, task=asked, workdir=workdir,
-              chosen=chosen, efforts=efforts, routes=routes,
-              connector=run_default)
+    try:
+        run = Run(flow, spec, by_role, task=asked, workdir=workdir,
+                  chosen=chosen, efforts=efforts, routes=routes,
+                  connector=run_default)
+    except ValueError as e:
+        print(str(e))
+        return 1
     named = steps_named(spec.steps, name)
     step = step_id(named[0]) if named else name + ".md"
     entry = [r for r in table if r["step"] == step]
