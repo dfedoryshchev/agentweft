@@ -533,10 +533,12 @@ class Order(object):
         return line
 
     def save(self, folder):
+        from agentweft.runner.manifest import written_whole
+
         Path(folder).mkdir(parents=True, exist_ok=True)
-        (Path(folder) / FILE).write_text(
-            json.dumps({"skip": self.skip, "proof": self.proof}, indent=1,
-                       sort_keys=True), encoding="utf-8")
+        written_whole(Path(folder) / FILE, json.dumps(
+            {"skip": self.skip, "proof": self.proof}, indent=1,
+            sort_keys=True).encode("utf-8"))
 
 
 def _bound(alias, module):

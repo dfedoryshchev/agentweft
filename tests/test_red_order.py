@@ -14,6 +14,8 @@ from agentweft.guardrails.gates.base import Result
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, state, stops
 
+from test_path_safety import Full
+
 NL = chr(10)
 RETRO = "retro.md"
 BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
@@ -831,3 +833,16 @@ def test_a_supplied_red_the_fix_leaves_red_fails_red_first(tmp_path,
     assert code != stops.EXIT_OK
     assert UNRELATED + ", supplied, red at the start, does not pass" in read(
         folders()[-1] / "gates.md")
+
+
+def test_the_proof_a_run_holds_is_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    proof = {"test": "tests/test_calc.py::test_add", "step": "tester.md"}
+    redorder.Order(None, proof=proof).save(folder)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            redorder.Order(None, skip="no test runner here").save(folder)
+    assert redorder.load(folder) == ("", proof)
+    assert sorted(p.name for p in folder.iterdir()) == [redorder.FILE]
