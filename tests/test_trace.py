@@ -781,3 +781,24 @@ def test_the_server_reads_a_run_with_its_step_files(tmp_path, monkeypatch):
     text = server.read_resource("flows://run/" + run_id)
     assert "## steps/001-worker.md" in text
     assert "## steps.jsonl" in text
+
+
+def test_a_record_line_that_is_not_a_table_is_read_past(tmp_path):
+    import types
+
+    from agentweft.runner import retro, summary
+
+    (tmp_path / trace.FILE).write_text(
+        '{"seq": 4, "step": "a.md"}\n7\n["b.md"]\n"c.md"\nnull\n',
+        encoding="utf-8")
+    assert trace.Trail(tmp_path).open("b.md", [], None, None).seq == 5
+    assert summary.cases(tmp_path / trace.FILE) == []
+    assert summary.cases(tmp_path / trace.FILE, every=True) == [None]
+    flow = types.SimpleNamespace(steps=[])
+    assert [p["step"] for p in summary.passes_of(tmp_path, {}, flow)] \
+        == ["a.md"]
+    retro.view(tmp_path)
+    assert (tmp_path / retro.VIEW / trace.FILE).read_text(
+        encoding="utf-8").count("\n") == 1
+    assert [l.get("step") for l, _ in retro.recorded(
+        trace.Trail(tmp_path), tmp_path)] == ["a.md"]

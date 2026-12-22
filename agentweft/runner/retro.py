@@ -135,9 +135,11 @@ def recorded(trail, earlier=None, since=True):
             for raw in path.read_bytes().decode(
                     "utf-8", "replace").split("\n"):
                 try:
-                    out.append((json.loads(raw), leg))
+                    line = json.loads(raw)
                 except ValueError:
                     continue
+                if isinstance(line, dict):
+                    out.append((line, leg))
     out.extend((entry.written or {}, trail.folder)
                for entry, _ in trail.closed)
     seen = [i for i, (l, _) in enumerate(out) if l.get("step") == STEP]
@@ -593,6 +595,8 @@ def view(folder, into=None):
         try:
             line = json.loads(text)
         except ValueError:
+            continue
+        if not isinstance(line, dict):
             continue
         if isinstance(line.get("handoff"), dict) \
                 and line["handoff"].get("because"):

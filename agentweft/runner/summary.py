@@ -956,7 +956,7 @@ def _passes_in(folder, roles, fm):
             line = json.loads(raw)
         except ValueError:
             continue
-        if line.get("outcome") == trace.WARM:
+        if not isinstance(line, dict) or line.get("outcome") == trace.WARM:
             continue
         out.append(line_pass(line, folder, roles, fm, root))
         seqs.append(line.get("seq"))
@@ -1009,6 +1009,8 @@ def cases(path, every=False):
         try:
             line = json.loads(raw)
         except ValueError:
+            continue
+        if not isinstance(line, dict):
             continue
         if every and line.get("outcome") != trace.WARM:
             out.append(line["case"] if isinstance(line.get("case"), dict)
