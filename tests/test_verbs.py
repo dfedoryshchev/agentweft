@@ -74,10 +74,62 @@ def test_key_of_normalises_the_name_and_strips_the_decoration():
     ("RECOMMEND: `0`", "0"),
     ("READ: **`spec.md`**", "spec.md"),
     ("DID: **a * b**", "a * b"),
+    ("**NEEDS: none**", "none"),
+    ("- **DECIDED: keep**", "keep"),
+    ("## **NEEDS: none**", "none"),
+    ("***NEEDS: none***", "none"),
+    ("**`NEEDS: none`**", "none"),
+    ("`NEEDS: none`", "none"),
+    ("__DID: added __init____", "added __init__"),
+    ("**FIX: rename `a` to `b`**", "rename `a` to `b`"),
+    ("**NEEDS: which: `a`, `b` or `c`**", "which: `a`, `b` or `c`"),
+    ("**DID**: made it **bold**", "made it **bold**"),
+    ("**DID:** made it **bold**", "made it **bold**"),
+    ("`DID`: `a` became `b`", "`a` became `b`"),
 ])
 def test_key_of_takes_off_only_decoration_that_wraps_the_whole_rest(line,
                                                                     rest):
     assert verbs.key_of(line)[1] == rest
+
+
+@pytest.mark.parametrize("mark", ["**", "`", "__", "*"])
+def test_a_line_marked_whole_reads_as_the_plain_one(mark):
+    from agentweft.runner import acceptance, asking, lead, wouldpass, wrongtest
+
+    def lines(*said):
+        return "\n".join(mark + s + mark for s in said)
+
+    def alike(read, *said):
+        plain = read("\n".join(said))
+        assert plain
+        assert read(lines(*said)) == plain
+
+    assert wouldpass.read(lines("WOULD PASS: none")) is None
+    alike(wouldpass.read, "WOULD PASS: it adds one", "CATCH: a list of two")
+    alike(wrongtest.claims, "WRONG TEST: tests/a.py::test_x", "why: it is 3",
+          'spec: S.md:3 "it is 3"')
+    alike(lead.read, "DECIDED: keep", "why: S.md:3")
+    alike(lambda t: lead.each(t, (1, 2)), "DECIDED 1: keep", "why: S.md:3",
+          "ESCALATE 2: the spec is silent")
+    alike(lead.finding_answers, "FIX 1: S.md:3 for the old path",
+          'STALE 2: S.md:4 "one" -> "two"')
+    alike(lambda t: asking.lead_fixes(t, (1,)), "FIX 1: S.md:3 for the path")
+    alike(lambda t: asking.lead_stales(t, (2,)),
+          'STALE 2: S.md:4 "one" -> "two"')
+    alike(acceptance.claims, 'ITEM: "it reads a list"')
+
+
+def test_a_numbered_answer_with_a_bold_key_reads_as_the_plain_one():
+    from agentweft.runner import acceptance, asking, lead
+
+    assert lead.each("**DECIDED 1:** keep\nwhy: S.md:3", (1,))[0] == {
+        1: ("keep", "S.md:3")}
+    assert asking.lead_fixes("**FIX 1:** S.md:3 for it", (1,)) == {
+        1: ("S.md:3 for it", [])}
+    assert asking.lead_stales('**STALE 2:** S.md:4 "one" -> "two"', (2,)) == {
+        2: ("S.md", 4, "one", "two")}
+    assert acceptance.claims('**ITEM:** "it reads a list"') == [
+        ("it reads a list", None)]
 
 
 def test_a_needs_ending_in_a_code_span_offers_it_whole():

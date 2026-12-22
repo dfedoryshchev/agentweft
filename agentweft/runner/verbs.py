@@ -60,17 +60,31 @@ def key_of(line):
         return None
     raw = m.group(1)
     name = " ".join(raw.upper().replace("-", " ").replace("_", " ").split())
-    rest = m.group(2)
-    lead = OPENS.match(line).group(1)
-    if lead and rest.startswith(lead) and not rest.endswith(lead):
-        rest = rest[len(lead):]
-    return name, unwrapped(rest), BULLET.match(line) is not None, \
+    return name, words(line, m.start(2)), BULLET.match(line) is not None, \
         raw == raw.upper()
 
 
 WRAP = re.compile(r"^([*`_]+)(.*?)\1$", re.S)
-# the run that opens a bold or code key, closed after its colon
-OPENS = re.compile(r"^\s*(?:[-*+]\s+)?([*`_]*)")
+OPENS = re.compile(r"^\s*(?:#+\s+)?(?:[-*+]\s+)?([*`_]*)")
+
+
+def words(line, at):
+    """-> what `line`, a taught line whose words start at `at`, says after
+    its colon, the bold or code marks taken off that wrap the words, or that
+    open before the key and close right after the colon or at the line's
+    end."""
+    rest = line[at:].strip()
+    lead = OPENS.match(line)
+    close = lead.group(1)[::-1]
+    key = line[lead.end():at].rstrip().rstrip(":").rstrip()
+    if close and not key.endswith(close):
+        if rest.startswith(close) and not rest.endswith(close):
+            rest = rest[len(close):]
+        elif rest.endswith(close) and not rest.startswith(close):
+            rest = rest[:-len(close)]
+    return unwrapped(rest)
+
+
 SPACED = re.compile(r"^[*`_]+(?=\s)|(?<=\s)[*`_]+$")
 
 

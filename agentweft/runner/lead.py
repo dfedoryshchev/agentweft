@@ -108,13 +108,14 @@ def each(output, wanted):
         n = int(m.group(2))
         if n not in wanted or n in decided or n in escalated:
             continue
+        said = verbs.words(line, m.start(3))
         if m.group(1).upper() == ESCALATE:
-            escalated[n] = m.group(3)
+            escalated[n] = said
             continue
         after = next((l for _, l in seen[i + 1:] if l.strip()), "")
         why = verbs.key_of(after)
-        if m.group(3) and why is not None and why[0] == WHY and why[1]:
-            decided[n] = (m.group(3), why[1])
+        if said and why is not None and why[0] == WHY and why[1]:
+            decided[n] = (said, why[1])
     return decided, escalated, None
 
 
@@ -274,7 +275,8 @@ def finding_answers(output):
         m = ANSWER_N.match(line)
         if not m or int(m.group(2)) in out:
             continue
-        said = m.group(1).upper() + " " + m.group(2) + ": " + m.group(3)
+        said = m.group(1).upper() + " " + m.group(2) + ": " \
+            + verbs.words(line, m.start(3))
         after = next((l.strip() for _, l in seen[i + 1:] if l.strip()), "")
         if m.group(1).upper() == "FIX" and MARK_UNDER.match(after):
             said += "; " + after.lstrip("- ")

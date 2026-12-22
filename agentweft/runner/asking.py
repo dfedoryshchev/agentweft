@@ -423,8 +423,8 @@ def each_to_lead(run, step, question, given, where, folder, out):
 
 FOUND_LINE = re.compile(r"^\s*(fixed|test)\s*:\s*(.*?)\s*$", re.I)
 FIX_N = re.compile(r"^[\s*_`-]*FIX\s+(\d+)[\s*_`]*:\s*(.*?)\s*$", re.I)
-STALE_N = re.compile(r'^[\s*_`-]*STALE\s+(\d+)[\s*_`]*:\s*(\S+?):(\d+)\s+"(.*)"'
-                     r'\s*->\s*"(.*)"\s*$')
+STALE_N = re.compile(r'^[\s*_`-]*STALE\s+(\d+)[\s*_`]*:(?:[*_`]+\s)?\s*(\S+?)'
+                     r':(\d+)\s+"(.*)"\s*->\s*"(.*)"[\s*_`]*$')
 
 
 def split_found(item):
@@ -968,7 +968,7 @@ def lead_fixes(output, wanted):
         if n in out:
             out[n][1].extend(x for x in marks if x not in out[n][1])
         else:
-            out[n] = (m.group(2), marks)
+            out[n] = (verbs.words(line, m.start(2)), marks)
     return out
 
 
