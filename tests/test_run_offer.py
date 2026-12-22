@@ -276,6 +276,101 @@ def test_a_file_outside_the_place_is_refused_never_sized_as_unchanged(home):
             "not small, unknown blast, 2 logic lines, 1 file", (path, got)
 
 
+SHARES = ["\\\\host.example\\share\\x.py", "//host.example/share/x.py",
+          "\\/host.example\\share/x.py", "///host.example/share/x.py",
+          "\\\\?\\UNC\\host.example\\share\\x.py",
+          "//?/unc/host.example/share/x.py",
+          "\\\\.\\UNC\\host.example\\share\\x.py",
+          "\\\\?\\GLOBALROOT\\Device\\Mup\\host.example\\share\\x.py",
+          "\\\\host.example"]
+
+
+@pytest.fixture
+def resolved(monkeypatch):
+    """every path given to the resolver; one on the host is never opened."""
+    seen, real = [], os.path.realpath
+
+    def realpath(path, **how):
+        seen.append(str(path))
+        return str(path) if "host.example" in str(path) \
+            else real(path, **how)
+
+    monkeypatch.setattr(os.path, "realpath", realpath)
+    monkeypatch.setattr(Path, "resolve", lambda self, strict=False: Path(
+        realpath(self)))
+    monkeypatch.setattr(Path, "is_dir", lambda self: seen.append(
+        str(self)) or os.path.isdir(realpath(self)))
+    return seen
+
+
+@pytest.mark.parametrize("path", SHARES + ["Q:in/a.py", "q:a.py", "Q:"])
+def test_a_share_or_a_drive_s_own_folder_is_refused_before_it_is_resolved(
+        tmp_path, resolved, path):
+    assert server.beyond(path, str(tmp_path)) is True
+    assert not [p for p in resolved if path in p or "host.example" in p]
+
+
+def test_a_file_on_the_place_s_own_share_is_judged_where_it_leads(resolved):
+    place = "\\\\host.example\\share\\repo"
+    server.beyond("\\\\HOST.example\\share\\repo\\a.py", place)
+    assert [p for p in resolved if p.endswith("a.py")]
+
+
+@pytest.mark.parametrize("place", ["\\\\host.example\\share\\repo",
+                                   "//host.example/share/repo"])
+def test_a_place_on_a_share_no_root_is_on_is_refused_unopened(
+        monkeypatch, tmp_path, resolved, place):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(server, "operator_mcp", lambda: {})
+    with pytest.raises(server.Refused):
+        server.placed(place)
+    assert not [p for p in resolved if "host.example" in p]
+
+
+def test_a_place_on_a_share_the_operator_named_is_still_looked_at(
+        monkeypatch, resolved):
+    monkeypatch.setattr(server, "operator_mcp", lambda: {
+        "places": ["//host.example/share"]})
+    with pytest.raises(server.Refused):
+        server.placed("//host.example/share/repo")
+    assert [p for p in resolved if "repo" in p]
+
+
+@pytest.mark.parametrize("target", SHARES[:5])
+def test_a_redirect_to_a_share_is_a_write_and_nothing_opens_it(
+        tmp_path, resolved, target):
+    from agentweft.guardrails import shellwrite
+
+    assert shellwrite.is_sink("'" + target + "'", str(tmp_path),
+                              temps=[]) is False
+    assert not [p for p in resolved if "host.example" in p]
+
+
+def test_neither_child_reads_a_module_beside_the_package(tmp_path):
+    """an install keeps agentweft in a folder with every other package's."""
+    import shutil
+
+    site = tmp_path / "site"
+    shutil.copytree(REPO / "agentweft", site / "agentweft",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(REPO / "rollup.py", site / "rollup.py")
+    for name in ("json", "datetime"):
+        (site / (name + ".py")).write_text(
+            "raise SystemExit('the stray one')\n", encoding="utf-8")
+    code = ("import sys; sys.path.append(" + ascii(str(site)) + ")\n"
+            "from agentweft.mcp import server\n"
+            "print(server.__file__)\n"
+            "print(server.size_line(['a.py'], " + ascii(str(tmp_path)) + "))\n"
+            "print(server.read_resource('flows://rollup'))\n")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    got = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path),
+                         capture_output=True, text=True, env=env)
+    where, line, rollup = got.stdout.split("\n", 2)
+    assert Path(where).is_relative_to(site), got
+    assert not line.startswith("not sized: the sizer"), got
+    assert "did not run" not in rollup, got
+
+
 def test_a_place_outside_the_allowed_folders_is_refused(home, tmp_path_factory):
     _, _, open_ = home
     away = tmp_path_factory.mktemp("away")

@@ -138,6 +138,16 @@ def rooted():
     prompts.FLOW_ROOT[0] = str(flows_root())
 
 
+def unshared(place):
+    """whether `place` is written on a share that no folder a run may start
+    in is on, as the operator wrote it or where it leads."""
+    from agentweft.guardrails.shellwrite import share_of
+
+    share = share_of(place)
+    return bool(share) and share not in [share_of(str(p)) for p in list(
+        operator_mcp().get("places") or ()) + roots()]
+
+
 def placed(place):
     """-> the folder `place` names, checked to be one a run may start in.
     raises Refused for anything else."""
@@ -147,6 +157,10 @@ def placed(place):
     p = Path(place).expanduser()
     if not p.is_absolute():
         raise Refused(INVALID, "place should be a full path: " + place)
+    if unshared(str(p)):
+        raise Refused(INVALID, place + " is on a share none of the folders a"
+                      " run may start in is on (mcp: places: in the"
+                      " operator's connectors file)")
     p = p.resolve()
     if not p.is_dir():
         raise Refused(INVALID, "no folder at " + str(p))
@@ -1207,14 +1221,15 @@ def laid_out(picker):
 
 def size_line(files, place):
     """-> the line `agentweft size <files> --workdir <place> --brief` prints,
-    run as that command from this install's own folder: `-m` looks in the
-    folder it starts in first, and the place may hold an `agentweft`."""
-    argv = [sys.executable, "-m", "agentweft", "size"] + list(files) + [
+    run as that command the way a leg is (`door.launched`): the place, or
+    the folder this package sits in, may hold modules named as python's."""
+    own = state.HERE.parent
+    argv = door.launched(own) + ["size"] + list(files) + [
         "--workdir", place, "--brief"]
     from agentweft.runner import stopping
 
     try:
-        r = child(argv, SIZE_S, cwd=str(state.HERE.parent))
+        r = child(argv, SIZE_S, cwd=str(own))
     except OSError as e:
         return "not sized: the sizer did not start: " + type(e).__name__
     except stopping.Asked:
@@ -1229,15 +1244,23 @@ def size_line(files, place):
     return line
 
 
+DRIVE_FOLDER = re.compile(r"^[A-Za-z]:(?![\\/])")
+
+
 def beyond(path, place):
     """whether the file `path` names is outside `place`, where its links
     lead or, for a relative one, as written (`shellwrite.outside`, the
     hook's own reading), or cannot be read as a path. a full path is judged
-    where it leads alone: it may spell the place through a link. the sizer
-    reads the change of the place alone, so it would call such a file
-    unchanged, whatever it holds."""
+    where it leads alone: it may spell the place through a link. one on a
+    share the place is not on, or read from a drive's own folder (`Q:a.py`),
+    is outside as written, and nothing resolves it. the sizer reads the
+    change of the place alone, so it would call such a file unchanged,
+    whatever it holds."""
     from agentweft.guardrails import shellwrite
 
+    if shellwrite.share_of(path) not in ("", shellwrite.share_of(place)) or \
+            DRIVE_FOLDER.match(path):
+        return True
     try:
         real = os.path.realpath(os.path.join(place, path))
     except (OSError, ValueError):
@@ -1574,7 +1597,7 @@ def read_resource(uri):
             else "no gates have run yet"
     if uri == "flows://rollup":
         own = state.HERE.parent
-        r = child([sys.executable, str(own / "rollup.py")], ROLLUP_S,
+        r = child(door.launched(own, own / "rollup.py"), ROLLUP_S,
                   cwd=str(own))
         if r.timed_out or r.returncode:
             return "the rollup did not run (" + (

@@ -628,6 +628,8 @@ def is_sink(target, cwd, scratch=None, temps=None):
     path = t if named is None else named
     if scratch and not outside(path, scratch, cwd):
         return True
+    if share_of(path) not in ("", share_of(str(cwd))):
+        return False
     # real paths: a temp folder reached through a link (macos's /var is one)
     # is named either way, by the model and by gettempdir
     full = os.path.normcase(os.path.realpath(os.path.join(cwd, path)))
@@ -1544,6 +1546,20 @@ def below(whole, top):
     if a.startswith(b + "/"):
         return whole[len(b) + 1:]
     return None
+
+
+UNC = re.compile(r"^//[?.]/UNC(?=/|$)", re.I)
+DEVICE_DRIVE = re.compile(r"^//[?.]/[A-Za-z]:(?=/|$)")
+
+
+def share_of(path):
+    """-> the share a path names as it is written, as `//host/share` in lower
+    case, "" for a path on none. windows asks the host for one as soon as
+    anything resolves it, so who may name one is judged on the words."""
+    said = path.replace("\\", "/")
+    if not said.startswith("//") or DEVICE_DRIVE.match(said):
+        return ""
+    return "/".join(UNC.sub("/", said).split("/")[:4]).lower()
 
 
 def outside(path, place, base=None):

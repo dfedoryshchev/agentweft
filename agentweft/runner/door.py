@@ -40,9 +40,10 @@ LEGS = ".legs"
 BREAKAWAY = 0x01000000
 
 
-def launched(root):
+def launched(root, script=None):
     """-> what starts a leg: this interpreter running the agentweft under
-    `root`. not `-m`, which puts the folder the leg starts in first on its
+    `root`, or the file `script` with that agentweft to import. not `-m`,
+    which puts the folder the leg starts in first on its
     path, where a place's own agentweft folder, or a module of its own named
     as one of the standard library's, would be imported instead. `root` goes
     last on the path: it can be a site-packages folder, which python reads
@@ -61,7 +62,8 @@ def launched(root):
         "if root not in sys.path:",
         "    sys.path.append(root)",
         "runpy.run_module('agentweft', run_name='__main__',"
-        " alter_sys=True)"])]
+        " alter_sys=True)" if script is None else
+        "runpy.run_path(" + ascii(str(script)) + ", run_name='__main__')"])]
 
 
 LAUNCH = launched(Path(__file__).resolve().parents[2])

@@ -107,7 +107,10 @@ run another one started, and a run goes on with its server gone.
   task, a file that is not a path (one opening with `-` would be read as
   a flag), or one outside the place, as written or where a link leads (the
   sizer reads the change of the place alone and would call it unchanged),
-  is refused in words.
+  is refused in words. a file or a place written on a share
+  (`\\host\share`, `//host/share`, `\\?\UNC\...`) no allowed folder is on,
+  and a file read from a drive's own folder (`Q:in/a.py`), are refused as
+  written: nothing asks the host for them.
 
 a result about a run comes in two parts, as its client adapter renders it.
 for the plain one `structuredContent` is the whole result object: its
@@ -180,8 +183,9 @@ client capabilities do not declare the tasks extension are refused with
 -32021. `completed` carries the tool result; `failed` an error whose `data`
 is the same view of the run.
 the server's own child processes (the sizer and the rollup) are agentweft's
-own, started from its install folder, never found through the place or the
-folder the server was started in, and hold no provider credential. they
+own, started as a leg is, never found through the place or the folder the
+server was started in, with python's own modules read before any beside the
+package, and hold no provider credential. they
 start on a console no window shows, since a server a client starts may have
 no console of its own.
 

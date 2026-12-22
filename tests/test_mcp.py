@@ -93,7 +93,8 @@ def test_a_rollup_that_did_not_run_says_so(monkeypatch):
                         tree.Ran(None, "", "", 1, timed_out=True))
     assert server.read_resource("flows://rollup") == \
         "the rollup did not run (it took over 60s)"
-    assert Path(ran[0][1]).is_absolute()
+    own = Path(server.__file__).resolve().parents[2]
+    assert ran == [server.door.launched(own, own / "rollup.py")]
 
 
 def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():
