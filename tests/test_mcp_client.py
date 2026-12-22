@@ -1,4 +1,5 @@
 import sys
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.mcp import context
@@ -100,3 +101,62 @@ def test_a_reply_with_no_id_is_not_the_answer():
                        ).call_tool("hotspots")
     assert text is None
     assert err == "no reply to tools/call"
+
+
+def raw(data):
+    return [sys.executable, "-c",
+            "import sys; sys.stdin.read(); sys.stdout.buffer.write("
+            + repr(data) + "); sys.stdout.flush()"]
+
+
+def test_a_server_whose_output_is_not_utf_8_is_a_reason_not_a_crash():
+    text, err = Client(raw(b"\xff\n")).call_tool("hotspots")
+    assert text is None
+    assert err == "the server's output is not UTF-8 text"
+
+
+def test_a_line_nested_past_what_json_reads_is_no_reply():
+    deep = [sys.executable, "-c",
+            "import sys; sys.stdin.read(); print(" + repr(INIT)
+            + "); print('[' * 200000 + ']' * 200000)"]
+    text, err = Client(deep).call_tool("hotspots")
+    assert text is None
+    assert err == "no reply to tools/call"
+
+
+SHAPE = "the reply to tools/call is not what the protocol says"
+
+
+@pytest.mark.parametrize("line, err", [
+    ('1', "no reply to tools/call"),
+    ('null', "no reply to tools/call"),
+    ('["x"]', "no reply to tools/call"),
+    ('{"jsonrpc": "2.0", "id": 2, "error": "boom"}', "boom"),
+    ('{"jsonrpc": "2.0", "id": 2, "error": ""}',
+     "the server refused tools/call and gave no reason"),
+    ('{"jsonrpc": "2.0", "id": 2, "error": {"message": ""}}',
+     "the server refused tools/call and gave no reason"),
+    ('{"jsonrpc": "2.0", "id": 2, "result": []}', SHAPE),
+    ('{"jsonrpc": "2.0", "id": 2, "result": {"content": ["a.py"]}}', SHAPE),
+    ('{"jsonrpc": "2.0", "id": 2, "result": {"content": [{"text": 5}]}}',
+     SHAPE),
+    ('{"jsonrpc": "2.0", "id": 2, "result": {"content": {"text": "a"}}}',
+     SHAPE),
+])
+def test_a_call_reply_of_the_wrong_shape_is_a_reason_not_a_crash(line, err):
+    assert Client(said(INIT, line)).call_tool("hotspots") == (None, err)
+
+
+@pytest.mark.parametrize("tools", ['["hotspots"]', '[{"name": null}]',
+                                   '[{"name": 5}]', '{"hotspots": {}}',
+                                   '[{"name": "x", "inputSchema": ["dir"]}]'])
+def test_a_tool_list_of_the_wrong_shape_is_a_reason_not_a_crash(tools):
+    line = '{"jsonrpc": "2.0", "id": 2, "result": {"tools": ' + tools + '}}'
+    assert context.risk_map({"command": said(INIT, line)}) == (
+        "", "the reply to tools/list is not what the protocol says")
+
+
+def test_a_resource_reply_of_the_wrong_shape_is_a_reason_not_a_crash():
+    line = '{"jsonrpc": "2.0", "id": 2, "result": {"contents": ["x"]}}'
+    assert Client(said(INIT, line)).read_resource("x://y") == (
+        None, "the reply to resources/read is not what the protocol says")

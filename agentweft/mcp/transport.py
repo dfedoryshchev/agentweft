@@ -18,7 +18,7 @@ def parse_lines(text):
             continue
         try:
             out.append(json.loads(line))
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
     return out
 

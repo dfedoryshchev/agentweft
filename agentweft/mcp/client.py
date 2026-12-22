@@ -71,6 +71,8 @@ class Client(object):
             return [], str(e)
         except subprocess.TimeoutExpired:
             return [], "timed out"
+        except UnicodeDecodeError:
+            return [], "the server's output is not UTF-8 text"
         return transport.parse_lines(r.stdout or ""), ""
 
     def handshake(self):
@@ -91,10 +93,18 @@ class Client(object):
         if err:
             return None, err
         for r in replies:
-            if type(r.get("id")) is int and r["id"] == asked["id"]:
-                if "error" in r:
-                    return None, str(r["error"].get("message", r["error"]))
-                return r.get("result", {}), ""
+            if not isinstance(r, dict) or type(r.get("id")) is not int \
+                    or r["id"] != asked["id"]:
+                continue
+            if "error" in r:
+                e = r["error"]
+                said = str(e.get("message", e) if isinstance(e, dict) else e)
+                return None, said or ("the server refused " + method
+                                      + " and gave no reason")
+            result = r.get("result", {})
+            if not isinstance(result, dict):
+                return None, unread(method)
+            return result, ""
         return None, "no reply to " + method
 
     def call_tool(self, name, arguments=None):
@@ -102,7 +112,9 @@ class Client(object):
                                 {"name": name, "arguments": arguments or {}})
         if err:
             return None, err
-        text = "".join(c.get("text", "") for c in result.get("content") or [])
+        text = texts(result.get("content"))
+        if text is None:
+            return None, unread("tools/call")
         # a tool that failed answers with a result, not a protocol error, and
         # its text is the reason. read as an answer it becomes the ranking.
         if result.get("isError"):
@@ -115,11 +127,33 @@ class Client(object):
         if err:
             return None, err
         tools = result.get("tools") or []
-        return dict((t.get("name"), t.get("inputSchema") or {}) for t in tools), ""
+        if not isinstance(tools, list) or not all(
+                isinstance(t, dict) and isinstance(t.get("name"), str)
+                and isinstance(t.get("inputSchema") or {}, dict)
+                for t in tools):
+            return None, unread("tools/list")
+        return dict((t["name"], t.get("inputSchema") or {}) for t in tools), ""
 
     def read_resource(self, uri):
         result, err = self._ask("resources/read", {"uri": uri})
         if err:
             return None, err
-        contents = result.get("contents") or []
-        return "".join(c.get("text", "") for c in contents), ""
+        text = texts(result.get("contents"))
+        if text is None:
+            return None, unread("resources/read")
+        return text, ""
+
+
+def unread(method):
+    return "the reply to " + method + " is not what the protocol says"
+
+
+def texts(items):
+    """-> the text of a reply's content or contents list joined, or None when
+    the list or one of its items is not the shape the protocol gives it."""
+    items = items or []
+    if not isinstance(items, list) or not all(
+            isinstance(c, dict) and isinstance(c.get("text", ""), str)
+            for c in items):
+        return None
+    return "".join(c.get("text", "") for c in items)
