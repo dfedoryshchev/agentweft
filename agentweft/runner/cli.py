@@ -533,13 +533,16 @@ def cmd_step():
     previous = ""
     if not os.isatty(0):
         previous = sys.stdin.read()
-    from .errors import Outage
+    from .errors import Fatal, Outage
 
     try:
         out = run.step(step, previous=Handoff("stdin", previous))
     except Outage as e:
         print("provider outage: limit reached, resets " + e.resets)
         return 2
+    except Fatal as e:
+        print(str(e))
+        return 1
     print(out.output)
     return 0
 

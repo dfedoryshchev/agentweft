@@ -701,6 +701,19 @@ def test_show_reads_the_examples_with_flows(place, monkeypatch, capsys):
     assert "one paragraph" in capsys.readouterr().out
 
 
+def test_step_says_a_provider_that_cannot_run_and_exits_1(
+        place, monkeypatch, capsys):
+    from agentweft.runner import errors
+
+    def fatal(self, step, previous=None, **kw):
+        raise errors.Fatal("could not read the version of claude")
+    monkeypatch.setattr(engine.Run, "step", fatal)
+    monkeypatch.setattr(os, "isatty", lambda fd: True)
+    assert agentweft(monkeypatch, "step", "minimal", "worker", "--flows",
+                     str(REPO / "examples")) == 1
+    assert "could not read the version of claude" in capsys.readouterr().out
+
+
 def test_step_works_in_the_workdir_it_is_given(place, monkeypatch, tmp_path):
     seen = {}
 
