@@ -700,14 +700,16 @@ def flow_args():
     return out
 
 
-def flows_of(kept):
-    """-> the --flows the next leg of a run starts with: the folder this
-    process was pointed at (--flows, or a server's own), else the folder the
-    run's newest leg kept in its manifest (`kept`), so a verb from any
-    terminal finds the flow the run started from."""
+def flows_of(kept, flow):
+    """-> the --flows the next leg of a run of `flow` starts with: the folder
+    this process was pointed at (--flows, or a server's own), else the folder
+    the run's newest leg kept in its manifest (`kept`) while it still holds
+    the flow, so a verb from any terminal finds the flow the run started
+    from, else the one a start from here would read."""
     from .prompts import FLOW_ROOT
 
-    if "--flows" in sys.argv or FLOW_ROOT[0] != "flows" or not kept:
+    if "--flows" in sys.argv or FLOW_ROOT[0] != "flows" or not kept \
+            or not os.path.isdir(os.path.join(kept, flow)):
         return flow_args()
     return ["--flows", str(Path(kept).resolve())]
 
@@ -1009,7 +1011,7 @@ def next_leg(run, found, more, env, detached):
         held.write_bytes(more[i + 1].encode("utf-8"))
         more[i:i + 2] = ["--answer-file", str(held)]
     argv = [found["flow"], "--resume", folder.name] + flows_of(
-        kept_.get("flows")) + more
+        kept_.get("flows"), found["flow"]) + more
     got = None
     try:
         got = spawn(argv, run_id, env, detached)

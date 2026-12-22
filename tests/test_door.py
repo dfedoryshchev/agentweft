@@ -347,3 +347,24 @@ def test_a_leg_a_verb_starts_without_flows_finds_the_run_s_flow(
     if verb[0] == "answer":
         assert code == 0
         assert door.status(got["run"])["status"] == "completed"
+
+
+def test_a_leg_finds_its_flow_where_it_is_now_when_the_kept_folder_is_gone(
+        legs, monkeypatch, capsys):
+    from agentweft.runner import prompts
+
+    said = asks_then_answers(legs, monkeypatch)
+    got = door.start("f", place=a_place(legs))
+    said.write_text("done b" + NL, encoding="utf-8")
+    renamed = legs / "renamed"
+    renamed.mkdir()
+    (legs / "flows").rename(renamed / "flows")
+    monkeypatch.chdir(renamed)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", ["agentweft", "answer", got["run"],
+                                      "--option", "answer", "--text", "blue"])
+    code = cli.entrypoint()
+    assert "no flow called f" not in capsys.readouterr().out
+    assert code == 0
+    assert door.status(got["run"])["status"] == "completed"
