@@ -8,19 +8,21 @@ from agentweft.runner import begin, state
 
 @pytest.mark.parametrize("name", [
     "", ".", "..", "a/b", "a\\b", "a\0b", "a\nb", "a\x1fb", "a\x7fb",
-    "/abs", "x" * (begin.LONGEST + 1), "\u00e9" * (begin.LONGEST // 2 + 1)],
+    "/abs", "C:x", "c:", "x" * (begin.LONGEST + 1),
+    "\u00e9" * (begin.LONGEST // 2 + 1)],
     ids=["empty", "dot", "dot dot", "a slash", "a backslash", "a nul",
          "a line break", "the last control below a space", "a delete",
-         "a full path", "one byte too long", "one two-byte letter too long"])
+         "a full path", "a path from a drive's own folder", "a drive",
+         "one byte too long", "one two-byte letter too long"])
 def test_a_name_that_is_not_one_folder_s_is_refused(name):
     assert begin.no_name(name)
 
 
 @pytest.mark.parametrize("name", [
-    "run-1", "a b", "a~b", "x" * begin.LONGEST,
+    "run-1", "a b", "a~b", "job:12", "x" * begin.LONGEST,
     "\u00e9" * (begin.LONGEST // 2)],
-    ids=["plain", "a space", "a tilde", "the longest", "the longest in"
-         " two-byte letters"])
+    ids=["plain", "a space", "a tilde", "a colon after a word",
+         "the longest", "the longest in two-byte letters"])
 def test_a_name_that_is_one_folder_s_is_taken(name):
     assert not begin.no_name(name)
 

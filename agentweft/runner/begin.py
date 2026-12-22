@@ -1,5 +1,6 @@
 """a run's setup from its command line: a fresh run, or one carried on."""
 import datetime
+import ntpath
 import os
 import sys
 import time
@@ -224,11 +225,12 @@ LONGEST = 200
 
 def no_name(name):
     """whether `name` is not one folder's name: empty, `.` or `..`, a path,
-    longer than LONGEST bytes, or holding a control character such as a line
-    break, which the line-based journal and index would split on."""
+    one from a drive (`C:x`), longer than LONGEST bytes, or holding a control
+    character such as a line break, which the line-based journal and index
+    would split on."""
     return not name or name in (".", "..") or "/" in name or "\\" in name \
         or any(ord(c) < 32 or ord(c) == 127 for c in name) \
-        or os.path.isabs(name) \
+        or os.path.isabs(name) or ntpath.splitdrive(name)[0] != "" \
         or len(name.encode("utf-8", "surrogateescape")) > LONGEST
 
 

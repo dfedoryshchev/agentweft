@@ -141,8 +141,23 @@ def test_a_tracked_bytecode_file_a_step_changes_moves_the_fingerprint(
     assert snapshot.fingerprint(tmp_path) != before
 
 
+def test_a_change_moves_the_fingerprint_where_git_names_files_from_the_folder(
+        tmp_path):
+    place = tmp_path / "sub"
+    place.mkdir()
+    a_repo(tmp_path)
+    (place / "own.py").write_text("x = 1" + NL, encoding="utf-8")
+    a_repo(tmp_path)
+    subprocess.run(["git", "-C", str(tmp_path), "config", "diff.relative",
+                    "true"], check=True)
+    (place / "own.py").write_text("x = 2" + NL, encoding="utf-8")
+    before = snapshot.fingerprint(place)
+    (place / "own.py").write_text("x = 3" + NL, encoding="utf-8")
+    assert snapshot.fingerprint(place) != before
+
+
 @pytest.mark.parametrize("rel, tooling", [
-    ("src/x.pyo", False), ("src/x.pyc", False),
+    ("src/x.pyo", False),("src/x.pyc", False),
     ("src/__pycache__/x.cpython-312.pyc", False),
     (".pytest_cache/v/x.pyc", True), (".hypothesis/x.pyc", True),
     (".coverage", True), (".coveragerc", True), ("conftest.py", True),

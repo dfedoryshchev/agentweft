@@ -509,7 +509,8 @@ def fingerprint(place, own=None):
         root = Path(top.strip()).resolve()
         head = (_git(place, "rev-parse", "--verify", "--quiet", "HEAD")
                 or "").strip()
-        listed = _git(place, "diff", "--name-only", "-z", "HEAD", "--", ".") \
+        listed = _git(place, "diff", "--no-relative", "--name-only", "-z",
+                      "HEAD", "--", ".") \
             if head else _git(place, "ls-files", "-z", "--full-name",
                               "--cached", "--", ".")
         untracked = _git(place, "ls-files", "-z", "--full-name", "--others",
