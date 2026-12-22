@@ -1053,14 +1053,9 @@ def add(folder, report, shadow):
     reads the place after the handoff and its keep. in shadow its hits and
     whether it was read are counted like a step's; what it read and took no
     action from is kept on or in shadow."""
-    import json
-
-    try:
-        said = json.loads((folder / KEPT).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        said = {}
-    hits = list(said.get("hits") or [])
-    read = [(p[0], p[1]) for p in said.get("read") or []
+    said = kept_of(folder)
+    hits = said["hits"]
+    read = [(p[0], p[1]) for p in said["read"]
             if isinstance(p, list) and len(p) == 2]
     steps = said.get("steps") if isinstance(said.get("steps"), int) else 0
     unread = said.get("unread") if isinstance(said.get("unread"), int) else 0
@@ -1074,22 +1069,34 @@ def add(folder, report, shadow):
     keep(folder, hits, read, steps, unread)
 
 
+def kept_of(folder):
+    """-> what a leg's kept file in `folder` holds, read as an object whose
+    hits and reads are lists: a file that is not there, cannot be read or is
+    of another shape holds nothing."""
+    import json
+
+    try:
+        said = json.loads((folder / KEPT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        said = None
+    said = said if isinstance(said, dict) else {}
+    out = dict(said)
+    for key in ("hits", "read"):
+        out[key] = said[key] if isinstance(said.get(key), list) else []
+    return out
+
+
 def kept_before(folders):
     """-> (hit lines, (step, `read_told` item) pairs, steps read, steps not
     read) of the legs in `folders`, oldest first, each line and step marked
     with its leg. a leg with no file, or one that cannot be read, adds
     nothing."""
-    import json
-
     hits, read, steps, unread = [], [], 0, 0
     for folder in folders:
-        try:
-            said = json.loads((folder / KEPT).read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+        said = kept_of(folder)
         leg = " (leg " + folder.name + ")"
-        hits.extend(str(h) + leg for h in said.get("hits") or [])
-        for pair in said.get("read") or []:
+        hits.extend(str(h) + leg for h in said["hits"])
+        for pair in said["read"]:
             if isinstance(pair, list) and len(pair) == 2 and \
                     isinstance(pair[1], dict):
                 t = dict(pair[1])
