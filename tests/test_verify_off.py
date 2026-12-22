@@ -302,6 +302,54 @@ def test_a_gate_an_earlier_leg_ran_shows_its_promise(tmp_path, monkeypatch,
     assert "promise not checked" not in capsys.readouterr().out
 
 
+SUITE_SAID = "the whole suite passes with the patch"
+SUITE = '["python", "-m", "pytest", "-q"]'
+NO_TEST_RAN = '["python", "-m", "pytest", "-q", "slow"]'
+LINT = '["python", "-c", "pass"]'
+
+
+@pytest.mark.parametrize("first, second, shown", [
+    (SUITE, LINT, True), (LINT, SUITE, True),
+    (SUITE, NO_TEST_RAN, True), (NO_TEST_RAN, SUITE, True),
+    (NO_TEST_RAN, LINT, False), (LINT, NO_TEST_RAN, False)],
+    ids=["suite, lint", "lint, suite", "suite, none ran", "none ran, suite",
+         "none ran, lint", "lint, none ran"])
+def test_the_suite_s_promise_is_read_off_the_gate_that_ran_the_tests(
+        tmp_path, monkeypatch, capsys, first, second, shown):
+    import test_red_order as ro
+    from agentweft.runner import stops
+
+    place = ro.a_repo(tmp_path / "repo")
+    (place / "slow").mkdir()
+    (place / "slow" / "test_s.py").write_text(
+        "import pytest" + NL + NL + NL + "@pytest.mark.skip" + NL
+        + "def test_s():" + NL + "    pass" + NL, encoding="utf-8")
+    ro.a_flow(tmp_path, "build", "  - role: worker" + NL
+              + "    prompt: worker.md" + NL + "    gates:" + NL + "".join(
+                  "      - gate: command" + NL + "        command: " + c + NL
+                  for c in (first, second))
+              + "promises:" + NL + "  invariants:" + NL + "    - " + SUITE_SAID
+              + NL)
+    code, _ = ro.running(tmp_path, monkeypatch, place, "build",
+                         {"worker.md": ({}, "done")})
+    assert code == stops.EXIT_OK
+    assert ("promise not checked: " + SUITE_SAID
+            not in capsys.readouterr().out) is shown
+
+
+def test_each_of_two_red_test_gates_of_a_step_shows_its_own_promise():
+    red, green = "it fails without the fix", "it passes with the fix"
+    gates = [{"gate": "red-test", "red": True},
+             {"gate": "red-test", "red": False}]
+    for order in (gates, gates[::-1]):
+        steps = [{"role": "worker", "prompt": "w.md", "gates": order}]
+        for n, ran in enumerate(order):
+            got = dict(promises.shown_by(steps, [red, green],
+                                         {("red-test", "w.md", n)}))
+            assert [i for i in got if got[i]] == [red if ran["red"]
+                                                  else green]
+
+
 def flow(**more):
     raw = {"name": "x", "steps": [{"role": "worker"}, {"role": "verify"}]}
     raw.update(more)

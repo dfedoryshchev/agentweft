@@ -73,11 +73,37 @@ SHOWN = (
 )
 
 
+def numbered(gates):
+    """-> [(name, n, gate)] for each of a step's gates or of their results,
+    `n` its place among those of its name: two gates of one name are told
+    apart by it."""
+    out, seen = [], {}
+    for g in gates or []:
+        if isinstance(g, dict):
+            name = g.get("gate")
+            out.append((name, seen.get(name, 0), g))
+            seen[name] = seen.get(name, 0) + 1
+    return out
+
+
+def testing(gates):
+    """-> `gates`, those of a step that fit one promise, without the commands
+    that run no test when another of them runs pytest: a lint beside the
+    suite shows nothing of the suite."""
+    from .starttests import pytest_at
+
+    tests = [g for g in gates if g[0] == "command"
+             and isinstance(g[2].get("command"), (list, tuple))
+             and pytest_at(g[2]["command"]) is not None]
+    return tests or gates
+
+
 def shown_by(steps, invariants, ran=None):
     """-> list of (invariant, ["<gate> on <step>", ...]): the gates the steps
     declare that show each promise when they pass. an empty list is a promise
-    no program in the flow shows. `ran`, the (gate, step) pairs a run passed
-    with the gate run, leaves out every other one."""
+    no program in the flow shows. `ran`, the (gate, step, its place among the
+    step's gates of that name) of each gate a run passed with the gate run,
+    leaves out every other one."""
     out = []
     for inv in invariants:
         low = inv.lower()
@@ -86,10 +112,11 @@ def shown_by(steps, invariants, ran=None):
         by = []
         for step in steps or []:
             name = step.get("prompt", step.get("role", "?") + ".md")
-            for g in step.get("gates") or []:
-                if shows and isinstance(g, dict) and shows(g) and (
-                        ran is None or (g["gate"], name) in ran):
-                    by.append(g["gate"] + " on " + name)
+            fit = [g for g in numbered(step.get("gates"))
+                   if shows and shows(g[2])]
+            for gate, n, _ in testing(fit):
+                if ran is None or (gate, name, n) in ran:
+                    by.append(gate + " on " + name)
         out.append((inv, by))
     return out
 

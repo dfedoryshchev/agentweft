@@ -201,9 +201,10 @@ def remember(flow, run, run_id, ended, saved=None):
 
 
 def gates_ran(folder):
-    """-> the (gate, step) pairs that ran and passed, as the newest line of
-    each says, in every leg up to the run folder `folder`. a gate the run
-    skipped passes too, and shows nothing."""
+    """-> (gate, step, its place among the step's gates of that name) of each
+    gate that ran and passed, as the newest line of each says, in every leg
+    up to the run folder `folder`. a gate the run skipped passes too, and
+    shows nothing."""
     from . import manifest
 
     ran = {}
@@ -213,11 +214,12 @@ def gates_ran(folder):
                 line = json.loads(text)
             except ValueError:
                 continue
-            for g in (line.get("gates") or ()) if isinstance(line, dict) \
-                    else ():
-                ran[(g.get("gate"), line.get("step"))] = bool(
+            if not isinstance(line, dict):
+                continue
+            for name, n, g in promises.numbered(line.get("gates")):
+                ran[(name, line.get("step"), n)] = bool(
                     g.get("ok") and not g.get("skipped"))
-    return {pair for pair, shown in ran.items() if shown}
+    return {gate for gate, shown in ran.items() if shown}
 
 
 def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
