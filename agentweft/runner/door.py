@@ -670,6 +670,18 @@ def flow_args():
     return out
 
 
+def flows_of(kept):
+    """-> the --flows the next leg of a run starts with: the folder this
+    process was pointed at (--flows, or a server's own), else the folder the
+    run's newest leg kept in its manifest (`kept`), so a verb from any
+    terminal finds the flow the run started from."""
+    from .prompts import FLOW_ROOT
+
+    if "--flows" in sys.argv or FLOW_ROOT[0] != "flows" or not kept:
+        return flow_args()
+    return ["--flows", str(Path(kept).resolve())]
+
+
 def off_day(flow):
     """whether `flow` keeps a schedule that is not due today: a start asked
     now runs it anyway (--force), and a flow due today starts without that
@@ -952,7 +964,8 @@ def next_leg(run, found, more, env, detached):
     if swept(folder.name) is False:
         raise ValueError(str(found["run"]) + ": what its leg " + folder.name
                          + " started still runs")
-    place = manifest.load(folder).data.get("workdir")
+    kept_ = manifest.load(folder).data
+    place = kept_.get("workdir")
     run_id = new_id(found["flow"])
     if place:
         take(place, run_id, None if detached else os.getpid(),
@@ -965,7 +978,8 @@ def next_leg(run, found, more, env, detached):
         held = Path(str(kept(run_id)) + ".answer")
         held.write_bytes(more[i + 1].encode("utf-8"))
         more[i:i + 2] = ["--answer-file", str(held)]
-    argv = [found["flow"], "--resume", folder.name] + flow_args() + more
+    argv = [found["flow"], "--resume", folder.name] + flows_of(
+        kept_.get("flows")) + more
     got = None
     try:
         got = spawn(argv, run_id, env, detached)

@@ -324,3 +324,26 @@ def test_a_verb_refuses_a_run_id_that_is_no_folder_name(legs, monkeypatch,
     assert cli.entrypoint() == 1
     assert "is not a run id" in capsys.readouterr().out
     assert door.status(run)["status"] == "input_required"
+
+
+@pytest.mark.parametrize("verb", [["answer", "--option", "answer",
+                                   "--text", "blue"], ["resume"]])
+def test_a_leg_a_verb_starts_without_flows_finds_the_run_s_flow(
+        legs, monkeypatch, capsys, verb):
+    from agentweft.runner import prompts
+
+    said = asks_then_answers(legs, monkeypatch)
+    got = door.start("f", place=a_place(legs))
+    said.write_text("done b" + NL, encoding="utf-8")
+    elsewhere = legs / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", ["agentweft", verb[0], got["run"]]
+                        + verb[1:])
+    code = cli.entrypoint()
+    assert "no flow called f" not in capsys.readouterr().out
+    if verb[0] == "answer":
+        assert code == 0
+        assert door.status(got["run"])["status"] == "completed"

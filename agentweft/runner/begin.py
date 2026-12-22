@@ -1051,6 +1051,7 @@ def set_up(unrecorded):
         route.ups.update(found.data.get("raised") or {})
     record.data["raised"] = route.ups
     record.data["brief"] = briefing.kept(run.briefed, run.handed)
+    record.data["flows"] = str(Path(prompts.FLOW_ROOT[0]).resolve())
     if held:
         record.data["caps"] = held
     if made:
