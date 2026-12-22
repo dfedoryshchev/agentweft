@@ -578,7 +578,7 @@ class RedFirstGate(Gate):
                 break
         for i in ids:
             if i not in said:
-                said[i] = self.one(cmd, i, where, adds)
+                said[i] = self.one(cmd, i, where, adds, skips)
         return said
 
     def batch(self, cmd, ids, where, adds=None, skips=()):
@@ -683,15 +683,21 @@ class RedFirstGate(Gate):
             return "red", kind
         return "error", kind or "a collection error"
 
-    def one(self, cmd, test, where, adds=None):
+    def one(self, cmd, test, where, adds=None, skips=()):
         """-> (red | green | error | exit N | timed out | not on PATH |
         could not start: why, kind). `adds(output)` says whether an import
-        or name error misses what the fix adds, which makes it red."""
+        or name error misses what the fix adds, which makes it red. one of
+        `skips` whose exit 0 the console reads as a skip or xfail is green
+        and added to `would`, as `batch` observes it."""
         r, why = self.ran(cmd, test, where)
         if r is None:
             self.keep(test, why)
             return why, ""
         if r.returncode == 0:
+            if test in skips and self.would is not None and testread.read_exit(
+                    0, r.stdout + "\n" + r.stderr, test).state in (
+                        testread.SKIPPED, testread.XFAIL):
+                self.would.append(test + " " + SKIPPED)
             return "green", ""
         output = r.stdout + "\n" + r.stderr
         self.keep(test, output)

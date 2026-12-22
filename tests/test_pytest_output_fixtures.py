@@ -71,3 +71,10 @@ def test_a_report_that_does_not_parse_scores_no_case(tmp_path):
     broken = tmp_path / "results.xml"
     broken.write_text("<testsuites><testsuite tests=", encoding="utf-8")
     assert scorer.cases(broken) == {}
+
+
+@runs("[sx][kf]*-test_*")
+def test_an_exit_0_of_a_skipped_or_xfailed_test_reads_as_its_junit_file(txt):
+    code, console, test, case = recorded(txt)
+    assert code == 0 and case.state in (testread.SKIPPED, testread.XFAIL)
+    assert testread.read_exit(code, console, test).state == case.state

@@ -242,9 +242,11 @@ def read_exit(returncode, console, test, expect=1):
     line naming any test: then pytest's closing tally is read, failed and no
     error being the call's and any error an error with no phase. a red run
     whose console names it nowhere is FAILED with no phase: nothing says
-    how."""
+    how. an exit 0 is a pass unless pytest's closing tally counts nothing
+    passed and a skip or xfail: a skipped test exits 0 too, and with no
+    tally (`-qq`) nothing says it was."""
     if returncode == 0:
-        return Case(PASSED, CALL, "", console or "")
+        return Case(unran_green(console), CALL, "", console or "")
     console = COLOUR.sub("", console or "")
     failed = errored = collected = None
     listed = False
@@ -279,6 +281,22 @@ def read_exit(returncode, console, test, expect=1):
     if returncode == expect:
         return Case(FAILED, "", "", console or "")
     return None
+
+
+def unran_green(console):
+    """-> the state an exit 0 reads as: SKIPPED or XFAIL when the closing
+    tally counts that and no pass, else PASSED."""
+    tally = {}
+    for line in COLOUR.sub("", console or "").splitlines():
+        m = TALLY.match(line.strip())
+        if m:
+            tally = dict((kind, int(n)) for n, kind in
+                         re.findall(r"(\d+) (\w+)", m.group(1)))
+    if tally.get("passed") or tally.get("xpassed"):
+        return PASSED
+    if tally.get("xfailed"):
+        return XFAIL
+    return SKIPPED if tally.get("skipped") else PASSED
 
 
 def failed_in_call(returncode, console, test):

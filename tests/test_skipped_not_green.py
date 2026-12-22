@@ -281,3 +281,19 @@ def test_the_batch_observes_a_skipped_test_only_among_those_it_is_given(
                          skips={"test_s.py::test_s"})
     assert said == {}
     assert gate.would == ["test_s.py::test_s " + redfirst_gate.SKIPPED]
+
+
+def test_a_test_run_alone_that_skips_with_the_fix_is_observed(tmp_path):
+    (tmp_path / "test_s.py").write_text(
+        "import pytest" + NL + NL + NL + "@pytest.mark.skip(reason='x')" + NL
+        + "def test_s():" + NL + "    assert False" + NL, encoding="utf-8")
+    alone = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
+             "{test}"]
+    gate = redfirst_gate.RedFirstGate(command=alone)
+    gate.would = []
+    said = gate.side(alone, ["test_s.py::test_s"], tmp_path)
+    assert said == {"test_s.py::test_s": ("green", "")} and gate.would == []
+    said = gate.side(alone, ["test_s.py::test_s"], tmp_path,
+                     skips={"test_s.py::test_s"})
+    assert said == {"test_s.py::test_s": ("green", "")}
+    assert gate.would == ["test_s.py::test_s " + redfirst_gate.SKIPPED]
