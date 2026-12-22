@@ -795,11 +795,16 @@ def tasks_done(folder, step):
     if not path.exists():
         return {}
     out = {}
-    for text in path.read_text(encoding="utf-8").split("\n"):
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             row = json.loads(text)
         except ValueError:
             continue
-        if row.get("step") == step and row.get("output"):
+        if not isinstance(row, dict) or row.get("step") != step \
+                or not row.get("output"):
+            continue
+        try:
             out[(row["task"], row["line"])] = row
+        except (KeyError, TypeError):
+            continue
     return out

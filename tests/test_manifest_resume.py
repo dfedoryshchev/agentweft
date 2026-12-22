@@ -350,3 +350,17 @@ def test_a_journal_line_reads_back_the_run_it_resumes():
         assert stops.read(text).run == "x-2"
     assert stops.read(stop).why == "it failed"
     assert stops.read(ok).spend == "1 call"
+
+
+def test_the_tasks_record_is_read_past_a_row_cut_mid_letter_or_not_a_task(
+        tmp_path):
+    from agentweft.runner import manifest
+
+    done = {"step": "work.md", "task": 1, "line": "one", "output": "1.md"}
+    (tmp_path / manifest.TASKS).write_bytes(
+        (json.dumps(done) + NL + "[1]" + NL + "\"work.md\"" + NL
+         + json.dumps({"step": "work.md", "output": "2.md"}) + NL
+         + json.dumps({"step": "work.md", "task": [3], "line": "three",
+                       "output": "3.md"}) + NL).encode("utf-8")
+        + b'{"step": "work.md", "task": 4, "line": "caf\xc3')
+    assert manifest.tasks_done(tmp_path, "work.md") == {(1, "one"): done}
