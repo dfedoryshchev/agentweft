@@ -56,3 +56,18 @@ def test_a_command_gate_names_every_red_test_its_junit_file_records(txt):
     found = testread.read(txt.with_suffix(".xml"), FILES)
     red = sorted(t for t, c in found.items() if c.state in testread.RED)
     assert red and sorted(red_named(console) or []) == red
+
+
+@pytest.mark.parametrize("xml", sorted(HERE.glob("*/plan-*.xml")),
+                         ids=lambda p: p.parent.name + "/" + p.stem)
+def test_a_report_of_a_run_that_only_planned_its_tests_scores_no_case(xml):
+    from agentweft.bench import scorer
+    assert testread.read(xml, FILES) is None
+    assert scorer.cases(xml) == {}
+
+
+def test_a_report_that_does_not_parse_scores_no_case(tmp_path):
+    from agentweft.bench import scorer
+    broken = tmp_path / "results.xml"
+    broken.write_text("<testsuites><testsuite tests=", encoding="utf-8")
+    assert scorer.cases(broken) == {}

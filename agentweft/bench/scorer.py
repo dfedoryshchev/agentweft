@@ -14,6 +14,7 @@ import tempfile
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
+from agentweft.guardrails import testread
 from agentweft.runner import ruling, stops, tree
 
 FEATURE = "feature"
@@ -92,9 +93,12 @@ def bounded(argv, where, env, limit):
 
 
 def cases(report):
-    """-> {case: passed} from a junit report, skipped cases left out."""
+    """-> {case: passed} from a junit report, skipped cases left out. a
+    report the test reader takes as no run (one that does not parse, or a
+    --setup-plan or --setup-only run listing cases it never ran) is no
+    case."""
     out = {}
-    if not report.is_file():
+    if not report.is_file() or testread.read(report, []) is None:
         return out
     for case in ElementTree.parse(str(report)).iter("testcase"):
         if case.find("skipped") is not None:
