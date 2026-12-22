@@ -52,8 +52,14 @@ SUMMARY = "=" * 10 + " short test summary info " + "=" * 10
     ("FAILED t.py::other\n" + SUMMARY + "\nFAILED t.py::a\n1 failed in 0.1s",
      ["t.py::a"]),
     (SUMMARY + "\n1 passed in 0.1s", None),
-    (SUMMARY + "\nFAILED t.py::a\n2 failed in 0.1s", None)],
+    (SUMMARY + "\nFAILED t.py::a\n2 failed in 0.1s", None),
+    (SUMMARY + "\nFAILED t.py::a\n"
+     "1 failed, 1 passed, 2 subtests passed in 0.36s", ["t.py::a"]),
+    (SUMMARY + "\nSUBFAILED(i=1) t.py::a\nFAILED t.py::a\n"
+     "2 failed, 2 subtests passed in 0.36s", None)],
     ids=["a red line before the summary", "a summary with no red",
-         "a count the summary does not match"])
+         "a count the summary does not match",
+         "a tally that counts subtests passed",
+         "a failed subtest counted and not named"])
 def test_the_reds_are_read_off_the_summary_alone(output, named):
     assert red_named(output) == named

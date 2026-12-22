@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.guardrails import hostfault
-from agentweft.guardrails.testread import COLOUR, TALLY
+from agentweft.guardrails.testread import COLOUR, COUNTED, TALLY
 from agentweft.mcp import preflight
 
 from .base import (RUNS_NOTHING, Gate, captured, fresh_python, not_found,
@@ -191,8 +191,6 @@ def no_test_ran(argv, output, skips=True):
 
 SUMMARY = re.compile(r"^=+ short test summary info =+$")
 RED_LINE = re.compile(r"^(FAILED|ERROR) (\S+)(?: - .*)?$")
-COUNTS = re.compile(r"^=*\s*((?:\d+ \w+(?:, )?)+) in [\d.]+s\b")
-COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
 
 
 def red_named(output):
@@ -212,8 +210,8 @@ def red_named(output):
             said += 1
             if m.group(2) not in named:
                 named.append(m.group(2))
-    counts = next((COUNTS.match(line.strip()) for line in reversed(lines)
-                   if COUNTS.match(line.strip())), None)
+    counts = next((TALLY.match(line.strip()) for line in reversed(lines)
+                   if TALLY.match(line.strip())), None)
     if not named or counts is None:
         return None
     reds = sum(int(n) for n, _ in COUNTED.findall(counts.group(1)))

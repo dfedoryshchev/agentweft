@@ -20,9 +20,13 @@ def junit(tmp_path, body):
 @pytest.mark.parametrize("console, counts", [
     ("", {}),
     ("== 1 passed, 1 warning in 0.10s ==", {"passed": 1}),
-    ("== 2 failed, 3 warnings in 0.10s ==", {"failed": 2})],
-    ids=["no tally", "one warning", "warnings"])
-def test_the_tally_leaves_the_warnings_out(console, counts):
+    ("== 2 failed, 3 warnings in 0.10s ==", {"failed": 2}),
+    ("1 failed, 2 skipped, 3 subtests passed in 0.36s",
+     {"failed": 1, "skipped": 2}),
+    ("3 subtests passed, 1 error in 0.36s", {"error": 1})],
+    ids=["no tally", "one warning", "warnings", "subtests last",
+         "subtests first"])
+def test_the_tally_counts_tests_and_no_warnings_or_subtests(console, counts):
     assert testread.tally_of(console) == counts
 
 
@@ -52,8 +56,10 @@ def test_a_pass_with_nothing_printed_keeps_no_text():
 @pytest.mark.parametrize("console, state", [
     ("\x1b[33m== 1 skipped in 0.01s ==\x1b[0m", "SKIPPED"),
     ("== 1 passed, 1 skipped in 0.01s ==", "PASSED"),
-    ("== 1 xpassed, 1 skipped in 0.01s ==", "PASSED")],
-    ids=["a coloured skip", "a pass beside a skip", "an xpass beside a skip"])
+    ("== 1 xpassed, 1 skipped in 0.01s ==", "PASSED"),
+    ("1 skipped, 2 subtests passed in 0.01s", "SKIPPED")],
+    ids=["a coloured skip", "a pass beside a skip", "an xpass beside a skip",
+         "a skip after its subtests passed"])
 def test_an_exit_0_is_read_by_its_tally(console, state):
     assert testread.unran_green(console) == state
 

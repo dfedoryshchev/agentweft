@@ -386,6 +386,42 @@ def test_a_failed_subtest_fails_its_test(tmp_path):
     assert found[FILE + "::test_all"].state == P
 
 
+@pytest.mark.parametrize("ini", ["", "addopts = -rN"])
+def test_a_tally_with_subtests_is_read(tmp_path, ini):
+    if MAJOR < 9:
+        pytest.skip("subtests are built into pytest from 9 on")
+    there = a_module(tmp_path, {FILE: NL.join([
+        "import pytest",
+        "",
+        "",
+        "@pytest.fixture",
+        "def broken_after():",
+        "    yield",
+        "    raise RuntimeError('teardown broke')",
+        "",
+        "",
+        "def test_red(subtests, broken_after):",
+        "    with subtests.test(i=1):",
+        "        assert True",
+        "    assert False, 'after its subtest'",
+        "",
+        "",
+        "def test_left(subtests):",
+        "    with subtests.test(i=1):",
+        "        assert True",
+        "    pytest.skip('after its subtest')", ""])}, ini)
+    r = alone(there, FILE + "::test_red")
+    assert "1 failed, 1 error, 1 subtests passed in " in testread.COLOUR.sub(
+        "", r.stdout)
+    case = testread.read_exit(r.returncode, r.stdout, FILE + "::test_red")
+    assert case.state == F
+    if not ini:
+        assert red_named(r.stdout) == [FILE + "::test_red"]
+    r = alone(there, FILE + "::test_left")
+    assert testread.read_exit(r.returncode, r.stdout, FILE + "::test_left"
+                              ).state == S
+
+
 def a_module(tmp_path, files, ini=""):
     files = dict(files)
     if ini:

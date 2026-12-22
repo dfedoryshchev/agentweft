@@ -43,7 +43,7 @@ NAMED = re.compile(r"^[A-Za-z_][\w.]*(?:Error|Exception)\b")
 # pytest's junit writer keeps the colour codes of a traceback it formatted
 # for a terminal, the escape byte written out as the text `#x1B`
 COLOUR = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]")
-TALLY = re.compile(r"^=*\s*((?:\d+ \w+(?:, )?)+) in [\d.]+s\b")
+TALLY = re.compile(r"^=*\s*((?:\d+ (?:subtests )?\w+(?:, )?)+) in [\d.]+s\b")
 COUNTED = re.compile(r"(\d+) (failed|errors?)\b")
 NOT_FOUND = re.compile(r"^E?\s*fixture '([^']+)' not found\s*$", re.M)
 # what a gate does with a test that never ran for a fixture pytest could not
@@ -294,16 +294,16 @@ def read_exit(returncode, console, test, expect=1):
 
 
 def tally_of(console):
-    """-> {kind: count} of pytest's closing tally, warnings left out, {} for
-    none."""
+    """-> {kind: count} of pytest's closing tally, its warnings and the
+    subtests that passed left out, {} for none."""
     counts = {}
     for line in console.splitlines():
         m = TALLY.match(line.strip())
         if m:
             counts = dict((kind, int(n)) for n, kind in
                           re.findall(r"(\d+) (\w+)", m.group(1)))
-    counts.pop("warning", None)
-    counts.pop("warnings", None)
+    for kind in ("warning", "warnings", "subtests"):
+        counts.pop(kind, None)
     return counts
 
 
