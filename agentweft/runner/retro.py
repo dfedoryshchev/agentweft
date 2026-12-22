@@ -1473,9 +1473,9 @@ def first_on_head(folder, ruled):
         return
     lines = path.read_text(encoding="utf-8").split("\n")
     at = 2 if len(lines) > 2 and lines[1] == "" else 1
-    path.write_text("\n".join(lines[:at] + [
-        AFTER_STOP + r.rstrip(".") + "." for r in ruled] + lines[at:]),
-        encoding="utf-8")
+    manifest.written_whole(path, "\n".join(lines[:at] + [
+        AFTER_STOP + r.rstrip(".") + "." for r in ruled]
+        + lines[at:]).encode("utf-8"))
 
 
 def scoped(run, trail, earlier, store, done):

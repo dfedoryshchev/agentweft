@@ -1009,7 +1009,8 @@ def set_up(unrecorded):
     run.kept.keep_in(folder)
     run.facts.keep_in(folder)
     run.committer.keep_in(folder)
-    (folder / "workdir").write_text(str(run.workdir), encoding="utf-8")
+    manifest.written_whole(folder / "workdir",
+                           str(run.workdir).encode("utf-8"))
     if run.start is not None and run.start.hashed:
         run.start.save(folder)
     if run.suite == baseline.ON and run.suite_baseline() is None:

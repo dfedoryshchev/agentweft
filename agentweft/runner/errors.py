@@ -9,7 +9,6 @@ import errno
 import os
 import re
 
-# no room left on the disk, or none left in the operator's quota on it
 FULL = tuple(n for n in (errno.ENOSPC, getattr(errno, "EDQUOT", None))
              if n is not None)
 

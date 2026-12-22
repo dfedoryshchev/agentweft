@@ -388,8 +388,8 @@ def go(leg):
             + ("held by    " + held_by + NEWLINE if held_by else "")
             + NEWLINE + why + NEWLINE).encode("utf-8"))
         if question:
-            (folder / "question.md").write_text(question + NEWLINE,
-                                                encoding="utf-8")
+            manifest.written_whole(folder / "question.md",
+                                   (question + NEWLINE).encode("utf-8"))
         parked = cause in (stops.PARKED, stops.OFF_TASK)
         if handed or rerun:
             kept = manifest.NOT_RUN

@@ -2775,7 +2775,7 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     elif police and not found and "## carry forward" in lines:
         put = lines.index("## carry forward")
         lines[put:put] = ["## police"] + police + [""]
-    Path(path).write_text(redact("\n".join(lines)), encoding="utf-8")
+    manifest.written_whole(path, redact("\n".join(lines)).encode("utf-8"))
 
 
 def wall(passes, clock):
@@ -4321,5 +4321,6 @@ def write(folder, lines):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / FILE
-    path.write_text(redact("\n".join(lines) + "\n"), encoding="utf-8")
+    manifest.written_whole(path, redact("\n".join(lines) + "\n").encode(
+        "utf-8"))
     return path

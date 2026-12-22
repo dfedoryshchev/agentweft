@@ -20,6 +20,7 @@ from .gating import (LEFT_OUT, SIZED, and_forged, boundary_note, check_step,
                      gate_why, off_task, outage_why, police_line,
                      preflight_after,
                      preflight_before, reviewers_on, risk_map)
+from .manifest import written_whole
 from .run import Run
 
 # the run id a scored case's retro is told, in place of a live run's
@@ -123,10 +124,10 @@ def stopped_why(folder, stopped):
         return
     held_by = stops.park_said(stopped)
     try:
-        (folder / "why.md").write_text(
+        written_whole(folder / "why.md", (
             "stopped at " + stopped["at"] + "\ncause      " + stopped["cause"]
             + ("\nheld by    " + held_by if held_by else "")
-            + "\n\n" + stopped["why"] + "\n", encoding="utf-8")
+            + "\n\n" + stopped["why"] + "\n").encode("utf-8"))
     except OSError as e:
         print("why.md not written for the retro: " + type(e).__name__ + ": "
               + str(e))

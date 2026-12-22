@@ -404,7 +404,7 @@ def own(leg, run=None):
         end_path(leg).unlink()
     except OSError:
         pass
-    registration(leg).write_text(json.dumps(said), encoding="utf-8")
+    written_whole(registration(leg), json.dumps(said).encode("utf-8"))
     return kind
 
 

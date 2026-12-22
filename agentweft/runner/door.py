@@ -317,8 +317,8 @@ def now():
 
 
 def write_leg(run_id, data):
-    Path(str(kept(run_id)) + ".json").write_text(json.dumps(data),
-                                                 encoding="utf-8")
+    manifest.written_whole(Path(str(kept(run_id)) + ".json"),
+                           json.dumps(data).encode("utf-8"))
 
 
 def new_id(flow):
@@ -1491,7 +1491,7 @@ def uncarried(folder, asked=None):
         out.append(line)
     out = once(out)
     if out != lines:
-        path.write_text("\n".join(out), encoding="utf-8")
+        manifest.written_whole(path, "\n".join(out).encode("utf-8"))
 
 
 def section_of(lines, head):
@@ -1520,7 +1520,7 @@ def retitled(folder, said):
     if not lines or not lines[0].startswith("# ") or ": " not in lines[0]:
         return
     lines[0] = lines[0].partition(": ")[0] + ": " + said
-    path.write_text("\n".join(lines), encoding="utf-8")
+    manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
 
 
 def on_head(folder, line):
@@ -1533,7 +1533,7 @@ def on_head(folder, line):
     except OSError:
         return
     lines[1:1] = ["", line]
-    path.write_text("\n".join(lines), encoding="utf-8")
+    manifest.written_whole(path, "\n".join(lines).encode("utf-8"))
 
 
 def cancel(run, by="operator:cli", wait=None):
