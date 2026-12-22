@@ -144,11 +144,12 @@ declaration checks run for it).
 a fixture is a json file (`schema.FIXTURE`): what the step asked (`step`:
 a tier, a model, an effort, a grant, whether it keeps its session), the raw
 reply the transport plays back (`reply`: `exit`, `stdout`, `stderr` for a
-process; `status` and `body` for http), what the wire must and must not get
-(`wire_gets`), the reply the adapter must make of it (`expect`: its kind,
-text, answering model, usage, served kind, session), the capabilities it
-exercises, and where it came from (`source`). the shipped sets cover the
-wires core speaks, under `agentweft/conformance/fixtures/claude-cli`,
+process; `status`, `body` and any `headers` for http), what the wire must
+and must not get (`wire_gets`), the reply the adapter must make of it
+(`expect`: its kind, text, answering model, usage, served kind, session),
+the capabilities it exercises, and where it came from (`source`). the
+shipped sets cover the wires core speaks, under
+`agentweft/conformance/fixtures/claude-cli`,
 `fixtures/anthropic-messages`, `fixtures/openai-chat` and
 `fixtures/codex-cli`; each says whether it is a recorded page, scrubbed,
 derived from the published wire with no record behind it, or (codex-cli)

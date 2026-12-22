@@ -104,8 +104,10 @@ class Recorder(object):
                                                               "replace")})
             body = self.reply.get("body")
             status = self.reply.get("status", 200)
-            headers = {}
+            headers = dict(self.reply.get("headers") or {})
             if 300 <= status < 400:
+                headers = dict((k, v) for k, v in headers.items()
+                               if k.lower() != "location")
                 headers["location"] = ELSEWHERE
             if isinstance(body, dict):
                 return httpx.Response(status, json=body, headers=headers)

@@ -60,6 +60,18 @@ def test_a_messages_content_that_is_not_a_list_of_blocks_is_no_answer(
     assert "content" in reply.detail
 
 
+def test_a_recorded_http_reply_carries_its_headers_to_the_adapter(tmp_path):
+    played = {"status": 429, "headers": {"retry-after": "7"}, "body": {
+        "error": {"message": "Rate limit reached", "type": "requests",
+                  "code": "rate_limit_exceeded"}}}
+    assert schema.check(played, schema.HTTP_REPLY) == []
+    cls = checks.adapter_of("openai-chat")
+    reply = checks.ask(cls, checks.built(cls, tmp_path),
+                       checks.Recorder(played))
+    assert not reply and reply.retryable
+    assert reply.retry_after == 7
+
+
 def test_the_levels_reached():
     assert checks.run("claude-cli")["level"] == "agentic"
     assert checks.run("anthropic-messages")["level"] == "text"

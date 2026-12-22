@@ -28,6 +28,8 @@ HTTP_REPLY = {
     "type": "object", "x-unknown": "is not a key of an http reply",
     "required": ["status", "body"], "additionalProperties": False,
     "properties": {"status": {"type": "integer", "minimum": 100},
+                   "headers": {"type": "object",
+                               "additionalProperties": {"type": "string"}},
                    "body": {"type": ["object", "string"]}}}
 
 FIXTURE = {
