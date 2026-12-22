@@ -65,10 +65,17 @@ def is_litter(path):
             or any(p in TOOLING_DIRS for p in parts[:-1]))
 
 
+TEST_SIGN = re.compile(TEST_PATH.pattern.replace("|spec|", "|", 1))
+
+
 def is_test(path):
     if is_bytecode(path):
         return False
-    return TEST_PATH.search(path) is not None
+    if TEST_PATH.search(path) is None:
+        return False
+    # rspec's spec/ folder, where a spec glob names the file, as docs/spec*
+    # does, holds the spec and not its tests
+    return TEST_SIGN.search(path) is not None or not _spec_named(path)
 
 
 def _git(place, *args, text=True):
@@ -165,6 +172,10 @@ def is_spec(path):
     glob names, or one inside a folder a spec glob names."""
     if is_test(path):
         return False
+    return _spec_named(path)
+
+
+def _spec_named(path):
     parts = path.split("/")
     heads = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
     return any(g.match(h) for g in spec_re() for h in heads)
