@@ -607,11 +607,16 @@ def spawn(argv, run_id, env, detached):
     full = list(LAUNCH) + list(argv) + [JSON_FACE[0], JSON_FACE[1]]
     output = Path(str(base) + ".out")
     if not detached:
-        r = subprocess.run(full, env=env, stdin=subprocess.DEVNULL,
-                           capture_output=True, encoding="utf-8",
-                           errors="replace")
-        output.write_text(r.stdout + r.stderr, encoding="utf-8")
-        return r.returncode
+        p = subprocess.Popen(full, env=env, stdin=subprocess.DEVNULL,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                             encoding="utf-8", errors="replace")
+        try:
+            said, told = p.communicate()
+        except BaseException:
+            let_end(p, run_id, by)
+            raise
+        output.write_text(said + told, encoding="utf-8")
+        return p.returncode
     out = open(output, "ab")
     kw = {"env": env, "stdin": subprocess.DEVNULL, "stdout": out,
           "stderr": subprocess.STDOUT}
@@ -641,6 +646,25 @@ def spawn(argv, run_id, env, detached):
     write_leg(run_id, {"pid": p.pid, "born": tree.born(p.pid), "apart": apart,
                        "argv": list(argv)})
     return p.pid
+
+
+def let_end(p, run_id, by):
+    """the caller waiting on an attached leg was interrupted: the leg is
+    asked to stop as a cancel asks it and waited for, so it ends its calls,
+    removes what it made and writes its end; it is killed only once it is
+    past the time a leg asked is given, or the caller is interrupted
+    again."""
+    try:
+        stopping.ask(run_id, by)
+        p.communicate(timeout=stopping.ASKED_WAIT + stopping.KILLED_WAIT)
+    except BaseException:
+        p.kill()
+        p.wait()
+    finally:
+        try:
+            stopping.path(run_id).unlink()
+        except OSError:
+            pass
 
 
 # elsewhere than Windows a child that ended stays in the process table, and

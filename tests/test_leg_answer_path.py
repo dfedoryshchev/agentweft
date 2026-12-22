@@ -20,9 +20,14 @@ def seen(tmp_path, monkeypatch):
     got = []
 
     class FakePopen:
+        returncode = 0
+
         def __init__(self, argv, env=None, **kw):
             got.append((list(argv), dict(env or {})))
             self.pid = 4242
+
+        def communicate(self, timeout=None):
+            return "", ""
 
     def fake_run(argv, env=None, **kw):
         got.append((list(argv), dict(env or {})))
