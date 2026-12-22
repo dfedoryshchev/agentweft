@@ -1,0 +1,107 @@
+"""which run ids begin refuses, from the command line or the environment,
+and what a run of this place carries, held exactly: each case here kills a
+mutant begin's own tests let through."""
+import pytest
+
+from agentweft.runner import begin, state
+
+
+@pytest.mark.parametrize("name", [
+    "", ".", "..", "a/b", "a\\b", "a\0b", "a\nb", "a\x1fb", "a\x7fb",
+    "/abs", "x" * (begin.LONGEST + 1), "\u00e9" * (begin.LONGEST // 2 + 1)],
+    ids=["empty", "dot", "dot dot", "a slash", "a backslash", "a nul",
+         "a line break", "the last control below a space", "a delete",
+         "a full path", "one byte too long", "one two-byte letter too long"])
+def test_a_name_that_is_not_one_folder_s_is_refused(name):
+    assert begin.no_name(name)
+
+
+@pytest.mark.parametrize("name", [
+    "run-1", "a b", "a~b", "x" * begin.LONGEST,
+    "\u00e9" * (begin.LONGEST // 2)],
+    ids=["plain", "a space", "a tilde", "the longest", "the longest in"
+         " two-byte letters"])
+def test_a_name_that_is_one_folder_s_is_taken(name):
+    assert not begin.no_name(name)
+
+
+def test_a_run_id_the_environment_gives_that_is_not_one_is_said_so(
+        monkeypatch):
+    monkeypatch.setenv(begin.RUN_ID, "a/b")
+    assert begin.given_wrong() == (
+        begin.RUN_ID + " is not a run id: a run id names one folder in "
+        + str(state.RUNS) + ", in at most " + str(begin.LONGEST)
+        + " bytes on one line")
+
+
+@pytest.mark.parametrize("given", [None, "", "run-1"])
+def test_no_run_id_or_a_good_one_is_not_wrong(monkeypatch, given):
+    if given is None:
+        monkeypatch.delenv(begin.RUN_ID, raising=False)
+    else:
+        monkeypatch.setenv(begin.RUN_ID, given)
+    assert begin.given_wrong() == ""
+
+
+class Run(object):
+    def __init__(self, workdir):
+        self.workdir, self.start = str(workdir), "0" * 40
+
+
+def a_run(name, workdir=None, raw=None):
+    folder = state.RUNS / name
+    folder.mkdir(parents=True)
+    if raw is not None:
+        (folder / "workdir").write_bytes(raw)
+    elif workdir is not None:
+        (folder / "workdir").write_text(str(workdir) + "\n", encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize("given", ["none", "elsewhere", "cut short"])
+def test_a_run_that_did_not_work_here_carries_nothing(tmp_path, given):
+    here = tmp_path / "here"
+    here.mkdir()
+    if given == "none":
+        a_run("r1")
+    elif given == "elsewhere":
+        a_run("r1", tmp_path)
+    else:
+        a_run("r1", raw=str(here).encode("utf-8") + b"\xe2")
+    assert begin.carried("r1", Run(here), {}) == (
+        None, "r1 did not work in " + str(here))
+
+
+def test_a_run_here_whose_record_does_not_hold_says_why(tmp_path):
+    from agentweft.runner import chain
+
+    here = tmp_path / "here"
+    here.mkdir()
+    folder = a_run("r1", here)
+    (folder / "steps.jsonl").write_text("not a line of json\n{}\n",
+                                        encoding="utf-8")
+    broke = chain.verify(folder).broken
+    assert broke
+    assert begin.carried("r1", Run(here), {}) == (
+        None, "r1's record does not hold: " + broke)
+
+
+def test_a_run_here_carries_its_own_proof_and_a_commit_carries_the_commit_s(
+        tmp_path, monkeypatch):
+    from agentweft.guardrails import redorder
+
+    here = tmp_path / "here"
+    here.mkdir()
+    folder = a_run("r1", here)
+    asked = []
+    monkeypatch.setattr(redorder, "carry_run",
+                        lambda *a: asked.append(("run",) + a) or ("p", ""))
+    monkeypatch.setattr(redorder, "carry_commit",
+                        lambda *a: asked.append(("commit",) + a) or ("q", ""))
+    monkeypatch.setattr(redorder, "test_command",
+                        lambda fm: ["pytest", fm["name"]])
+    run = Run(here)
+    assert begin.carried("r1", run, {"name": "f"}) == ("p", "")
+    assert begin.carried("abc123", run, {"name": "f"}) == ("q", "")
+    assert asked == [("run", folder, "r1", run.start),
+                     ("commit", run.start, "abc123", ["pytest", "f"])]
