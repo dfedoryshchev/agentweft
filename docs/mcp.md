@@ -170,8 +170,11 @@ error. `tasks/get`, `tasks/update` and `tasks/cancel` from a request whose
 client capabilities do not declare the tasks extension are refused with
 -32021. `completed` carries the tool result; `failed` an error whose `data`
 is the same view of the run.
-the server's own child processes (the rollup) start on a console no window
-shows, since a server a client starts may have no console of its own.
+the server's own child processes (the sizer and the rollup) are agentweft's
+own, started from its install folder, never found through the place or the
+folder the server was started in, and hold no provider credential. they
+start on a console no window shows, since a server a client starts may have
+no console of its own.
 
 ### a task a leg
 
@@ -540,7 +543,8 @@ the question, so a run it starts is asked through the picker too.
 ## the resources
 
 - `flows://journal` - the run journal
-- `flows://rollup` - what `python rollup.py` prints
+- `flows://rollup` - what the clone's own `python rollup.py` prints, or that
+  it did not run and how it ended
 - `flows://gates` - the `gates.md` of the ten newest runs that have one, each
   under its run id
 - `flows://run/<run-id>` - every file one run left, its per-pass step files

@@ -1,6 +1,10 @@
 import io
 import json
+import subprocess
 import sys
+from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, ".")
 from agentweft.mcp import server
@@ -47,6 +51,37 @@ def test_a_run_folder_name_cannot_walk_out_of_the_runs():
                {"jsonrpc": "2.0", "id": 2, "method": "resources/read",
                 "params": {"uri": "flows://run/.legs", "_meta": META}}])
     assert "error" in out[0] and "error" in out[1]
+
+
+@pytest.mark.parametrize("folder", ["elsewhere", "an" + chr(0xE4) + " two"])
+def test_the_rollup_resource_runs_agentweft_s_own_rollup_from_any_folder(
+        tmp_path, monkeypatch, folder):
+    away = tmp_path / folder
+    away.mkdir()
+    (away / "rollup.py").write_text("print('not the rollup')\n",
+                                    encoding="utf-8")
+    own = Path(server.__file__).resolve().parents[2]
+    printed = subprocess.run([sys.executable, str(own / "rollup.py")],
+                             cwd=str(own), capture_output=True)
+    assert printed.returncode == 0 and printed.stdout, printed
+    monkeypatch.chdir(away)
+    assert server.read_resource("flows://rollup").split() == \
+        printed.stdout.decode("utf-8").split()
+
+
+def test_a_rollup_that_did_not_run_says_so(monkeypatch):
+    from agentweft.runner import tree
+
+    ran = []
+    monkeypatch.setattr(server, "child", lambda argv, timeout, cwd=None:
+                        ran.append(argv) or tree.Ran(2, "", "no file\n", 0))
+    assert server.read_resource("flows://rollup") == \
+        "the rollup did not run (exit 2)"
+    monkeypatch.setattr(server, "child", lambda argv, timeout, cwd=None:
+                        tree.Ran(None, "", "", 1, timed_out=True))
+    assert server.read_resource("flows://rollup") == \
+        "the rollup did not run (it took over 60s)"
+    assert Path(ran[0][1]).is_absolute()
 
 
 def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():

@@ -6,6 +6,7 @@ words of its own. held over stdio, the line against the CLI's own `size
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -93,6 +94,51 @@ def test_a_place_the_sizer_cannot_read_says_why_in_its_own_line(home):
     assert lines_of(data(got)["ask"]["picker"]["question"])[1] + "\n" == cli
 
 
+@pytest.mark.parametrize("name, written", [
+    ("place", str), ("pl" + chr(0xE4) + "ce two", Path.as_posix)],
+    ids=["own separators", "forward slashes, not ascii"])
+def test_an_agentweft_placed_in_the_place_is_never_started_as_the_sizer(
+        home, name, written):
+    tmp_path, _, open_ = home
+    place = tmp_path / name
+    place.mkdir(exist_ok=True)
+    repo_in(place)
+    ran = tmp_path / "its-own-ran.txt"
+    (place / "agentweft").mkdir()
+    (place / "agentweft" / "__init__.py").write_text("", encoding="utf-8")
+    (place / "agentweft" / "__main__.py").write_text(
+        "open(" + ascii(str(ran)) + ", 'w', encoding='utf-8').close()\n"
+        "print('small, low blast, 0 logic lines, 1 file')\n",
+        encoding="utf-8")
+    c = open_(name="claude-code")
+    got = c.call("run_offer", flow="f", task="x", place=written(place),
+                 files=["calc.py"])
+    assert not got["isError"], got
+    assert not ran.exists(), "the place's own agentweft ran as the sizer"
+    assert lines_of(data(got)["ask"]["picker"]["question"])[1] == \
+        "not small, unknown blast, 2 logic lines, 1 file"
+
+
+def test_the_sizer_is_handed_no_provider_credential(tmp_path, monkeypatch):
+    held = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "AWS_SECRET_ACCESS_KEY",
+            "CODEX_ACCESS_TOKEN"]
+    for name in held:
+        monkeypatch.setenv(name, "not-a-key")
+    monkeypatch.setenv("AN_ORDINARY_NAME", "d" + chr(0xE9) + "j" + chr(0xE0))
+    seen = []
+
+    def run(argv, **kw):
+        seen.append(kw["env"])
+        return tree.Ran(0, "small: 1 file\n", "", 0)
+
+    monkeypatch.setattr(tree, "run", run)
+    assert server.size_line(["calc.py"], str(tmp_path)) == "small: 1 file"
+    [env] = seen
+    assert not set(held) & {k.upper() for k in env}
+    assert env["AN_ORDINARY_NAME"] == os.environ["AN_ORDINARY_NAME"]
+    assert env["PYTHONIOENCODING"] == "utf-8"
+
+
 def test_a_client_with_no_picker_reads_the_same_line_in_its_text(home):
     tmp_path, _, open_ = home
     repo_in(tmp_path / "place")
@@ -169,7 +215,7 @@ def test_every_way_the_sizer_ends_is_one_line_of_the_offer(
         stopping.TAKEN.clear()
     [(argv, timeout, cwd)] = seen
     assert argv[-4:] == ["a.py", "--workdir", "place", "--brief"]
-    assert timeout == server.SIZE_S and cwd == "place"
+    assert timeout == server.SIZE_S and cwd == str(REPO)
 
 
 def test_the_tool_is_listed_with_the_flows_a_run_may_start():

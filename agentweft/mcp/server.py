@@ -1159,13 +1159,14 @@ def offered(flow, place, task, line):
 
 def size_line(files, place):
     """-> the line `agentweft size <files> --workdir <place> --brief` prints,
-    run as that command."""
+    run as that command from this install's own folder: `-m` looks in the
+    folder it starts in first, and the place may hold an `agentweft`."""
     argv = [sys.executable, "-m", "agentweft", "size"] + list(files) + [
         "--workdir", place, "--brief"]
     from agentweft.runner import stopping
 
     try:
-        r = child(argv, SIZE_S, cwd=place)
+        r = child(argv, SIZE_S, cwd=str(state.HERE.parent))
     except OSError as e:
         return "not sized: the sizer did not start: " + type(e).__name__
     except stopping.Asked:
@@ -1428,12 +1429,14 @@ def resources():
 def child(argv, timeout, cwd=None):
     """a python process of this repo's, both ends of its pipe in utf-8: left
     to the platform, each end picks the locale's, which cannot hold every
-    character a model or a flow name has. on a console no window shows: a
+    character a model or a flow name has. no provider credential is handed
+    on: none of these calls a model. on a console no window shows: a
     server a client starts may have none, and a console program started
     from a process with none opens a window of its own."""
+    from agentweft.guardrails.gates import base
     from agentweft.runner import tree
 
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env = dict(base.stripped(), PYTHONIOENCODING="utf-8")
     return tree.run(argv, cwd=cwd, timeout=timeout, env=env, hidden=True)
 
 
@@ -1453,6 +1456,9 @@ def journaled(text):
         if said_ is not None and said_.run:
             out.append(state.RUNS / said_.run)
     return out
+
+
+ROLLUP_S = 60
 
 
 def read_resource(uri):
@@ -1476,7 +1482,13 @@ def read_resource(uri):
         return marked("\n\n".join(parts), uri, read) if parts \
             else "no gates have run yet"
     if uri == "flows://rollup":
-        r = child([sys.executable, "rollup.py"], timeout=60)
+        own = state.HERE.parent
+        r = child([sys.executable, str(own / "rollup.py")], ROLLUP_S,
+                  cwd=str(own))
+        if r.timed_out or r.returncode:
+            return "the rollup did not run (" + (
+                "it took over %ds" % ROLLUP_S if r.timed_out
+                else "exit " + str(r.returncode)) + ")"
         return r.stdout or "nothing yet"
     if uri.startswith("flows://run/"):
         name = uri[len("flows://run/"):]
