@@ -141,18 +141,21 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
               "passed": sorted(t for t, s in states.items() if s == "PASSED"),
               "red": dict((t, w) for t, w in sorted(said.items())
                           if t not in flaky)}
+    from agentweft.runner.manifest import written_whole
+
     Path(root).mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=1, sort_keys=True),
-                    encoding="utf-8")
+    written_whole(path, json.dumps(record, indent=1,
+                                   sort_keys=True).encode("utf-8"))
     record["from"] = "run"
     return record, ""
 
 
 def save(record, folder):
+    from agentweft.runner.manifest import written_whole
+
     Path(folder).mkdir(parents=True, exist_ok=True)
-    (Path(folder) / FILE).write_text(json.dumps(record, indent=1,
-                                                sort_keys=True),
-                                     encoding="utf-8")
+    written_whole(Path(folder) / FILE, json.dumps(
+        record, indent=1, sort_keys=True).encode("utf-8"))
 
 
 def outcomes(record):

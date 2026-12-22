@@ -14,10 +14,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import baseline, snapshot
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, state, stops
+
+from test_path_safety import Full
 
 NL = chr(10)
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
@@ -214,3 +218,40 @@ def test_the_suite_baseline_says_which_shell_wrote_it(tmp_path, monkeypatch):
     cached = json.loads(next((tmp_path / "root").glob("baseline-*.json"))
                         .read_text(encoding="utf-8"))
     assert cached["shell"]["PY_COLORS"] == "1"
+
+
+def test_the_baseline_a_run_keeps_is_kept_whole_when_the_disk_fills(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "run"
+    was = {"tests": {ADD_ID: "PASSED"}, "flaky": [], "red": {}}
+    baseline.save(was, folder)
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            baseline.save({"tests": {ADD_ID: "FAILED"}}, folder)
+    assert json.loads((folder / baseline.FILE).read_text(
+        encoding="utf-8")) == was
+    assert sorted(p.name for p in folder.iterdir()) == [baseline.FILE]
+
+
+class Start(object):
+    hashed = True
+    start = "0" * 40
+    loose = {}
+    product = {}
+    tests = ["tests/test_calc.py"]
+
+    def from_place(self, rel):
+        return rel
+
+
+def test_no_cut_baseline_is_cached_when_the_disk_fills(tmp_path,
+                                                       monkeypatch):
+    monkeypatch.setattr(baseline, "run", lambda start, files, base, timeout:
+                        ({ADD_ID: "PASSED"}, {}, [], ""))
+    root = tmp_path / "root"
+    with monkeypatch.context() as m:
+        Full(m)
+        with pytest.raises(OSError):
+            baseline.ensure(Start(), None, root)
+    assert list(root.iterdir()) == []
