@@ -204,6 +204,79 @@ def test_an_earlier_copy_that_is_a_link_is_not_replaced(place, tmp_path):
         encoding="utf-8") == OWN
 
 
+def test_two_inits_at_once_never_write_over_a_copy(tmp_path, monkeypatch):
+    import threading
+
+    many = 8
+    seen, together = os.path.lexists, threading.Barrier(many)
+
+    def looked(path):
+        """each init looks at the first name before any of them takes it."""
+        there = seen(path)
+        if str(path).endswith(".old") and not there:
+            try:
+                together.wait(2)
+            except threading.BrokenBarrierError:
+                pass
+        return there
+
+    monkeypatch.setattr(os.path, "lexists", looked)
+    took = []
+    hands = [threading.Thread(target=lambda: took.append(
+        init.free(tmp_path / "connectors.yml"))) for _ in range(many)]
+    for t in hands:
+        t.start()
+    for t in hands:
+        t.join()
+    assert len(took) == many and len(set(took)) == many, sorted(took)
+
+
+def test_a_move_another_init_made_first_leaves_no_empty_copy(place,
+                                                             monkeypatch):
+    an_earlier_file(OWN)
+    free = init.free
+
+    def late(path):
+        old = free(path)
+        path.replace(path.with_name("taken"))
+        return old
+
+    monkeypatch.setattr(init, "free", late)
+    assert init.aside(connectors_file()) == ""
+    assert kept_beside(connectors_file()) == []
+
+
+def test_a_move_that_fails_leaves_no_empty_copy_and_is_raised(place,
+                                                              monkeypatch):
+    an_earlier_file(OWN)
+
+    def held(self, to):
+        raise PermissionError("held open")
+
+    monkeypatch.setattr(Path, "replace", held)
+    with pytest.raises(PermissionError):
+        init.aside(connectors_file())
+    assert kept_beside(connectors_file()) == []
+    assert connectors_file().read_text(encoding="utf-8") == OWN
+
+
+def test_a_copy_of_the_settings_that_fails_is_not_left_and_is_raised(
+        place, monkeypatch):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    noted = "# the team asked for it\nAGENTWEFT_COMMITS=squash\n"
+    mine().write_text(noted, encoding="utf-8")
+
+    def full(src, dst):
+        Path(dst).write_text("# the te", encoding="utf-8")
+        raise OSError(28, "no space left")
+
+    monkeypatch.setattr(init.shutil, "copy2", full)
+    with pytest.raises(OSError):
+        init.settings_file(True)
+    assert kept_beside(mine()) == []
+    assert mine().read_text(encoding="utf-8") == noted
+
+
 def test_init_force_keeps_a_settings_file_whose_notes_it_drops(
         place, monkeypatch, capsys):
     assert agentweft(monkeypatch, "init", "--yes") == 0

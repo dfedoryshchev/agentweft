@@ -672,7 +672,14 @@ def aside(path):
     if not path.exists():
         return ""
     old = free(path)
-    path.replace(old)
+    try:
+        path.replace(old)
+    except OSError as e:
+        old.unlink()
+        # another init moved it first
+        if isinstance(e, FileNotFoundError):
+            return ""
+        raise
     return KEPT_AT.format(path.name, old)
 
 
@@ -681,13 +688,21 @@ KEPT_AT = "the earlier {} is kept at {}\n"
 
 def free(path):
     """-> the first of `<path>.old`, `<path>.old.2`, `<path>.old.3` ... that
-    nothing holds, a dangling link counted as something: no earlier copy is
-    ever written over."""
+    nothing holds, a dangling link counted as something, taken with an empty
+    file only its owner may read: no earlier copy is ever written over, nor
+    one another init makes at the same time."""
     old, n = path.with_name(path.name + ".old"), 2
-    while os.path.lexists(str(old)):
+    while True:
+        # windows makes the file a dangling link points to
+        if not os.path.lexists(str(old)):
+            try:
+                os.close(os.open(str(old), os.O_CREAT | os.O_EXCL
+                                 | os.O_WRONLY, 0o600))
+                return old
+            except FileExistsError:
+                pass
         old = path.with_name(path.name + ".old." + str(n))
         n += 1
-    return old
 
 
 def not_linked(path):
@@ -741,7 +756,11 @@ def settings_file(force):
         old = free(path)
         # a copy, not a move: the file written keeps the mode the operator
         # gave it
-        shutil.copy2(str(path), str(old))
+        try:
+            shutil.copy2(str(path), str(old))
+        except OSError:
+            old.unlink()
+            raise
         said = KEPT_AT.format(path.name, old)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")

@@ -143,6 +143,7 @@ def test_a_fact_s_check_that_fails_on_such_a_file_quotes_no_line(place, rel):
 # token of a known shape
 HELD = """
     .env .env.local .env.production .ENV.Prod .envrc .envrc.bak prod.env
+    settings.env settings.env.old settings.env.old.2
     deploy/staging.env .env.bak .env.old .npmrc .pypirc .netrc _netrc .pgpass
     .git-credentials credentials.json cfg/credentials.json .credentials.json
     client.p12 client.pfx client.PFX certs/server.pem certs/server.key
