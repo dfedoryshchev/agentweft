@@ -16,6 +16,35 @@ def test_only_the_value_after_a_secret_option_is_hidden(opts, said):
     assert testlog.masked(opts) == said
 
 
+@pytest.mark.parametrize("opts, said", [
+    ('--db-password "two words" -x', "--db-password <hidden> -x"),
+    ("--db-password 'two words' tests", "--db-password <hidden> tests"),
+    ('--db-password="two words" -x', "--db-password=<hidden> -x"),
+    ('-o "db_password=two words" -x', "-o db_password=<hidden> -x"),
+    ("--db-password two\\ words -x", "--db-password <hidden> -x"),
+    ("--db-password -abc -x", "--db-password <hidden> -x"),
+    ("--db-password -9f", "--db-password <hidden>"),
+    ("--dsn 'https://u:two words@h/db'", "--dsn 'https://u:<hidden>@h/db'"),
+    ('--db-password "two words', "--db-password <hidden>"),
+    ('-o "addopts=-x --token abc" -rs',
+     "-o 'addopts=-x --token <hidden>' -rs"),
+    ("-o addopts=--token=abc", "-o 'addopts=--token=<hidden>'"),
+], ids=["double quotes", "single quotes", "quoted after =", "a quoted -o",
+        "a blank escaped", "opens with a dash", "a dash and a digit",
+        "a url password with a blank", "a quote never closed",
+        "an option inside a quoted value", "an option as a value"])
+def test_a_secret_is_hidden_whole(opts, said):
+    assert testlog.masked(opts) == said
+
+
+@pytest.mark.parametrize("opts", [
+    "--auth -x", "--auth -rs", "--auth -vv -k a", "--auth -p no:junitxml",
+    "--auth --maxfail=1", '-k "a or b" -x', "-m 'not slow'",
+    "-W error::UserWarning"])
+def test_options_with_no_secret_stay_as_they_were_written(opts):
+    assert testlog.masked(opts) == opts
+
+
 def test_a_kept_console_opens_on_the_shell_sorted_and_holds_no_more(
         tmp_path):
     testlog.Kept(tmp_path).keep("red-first", "without", None)

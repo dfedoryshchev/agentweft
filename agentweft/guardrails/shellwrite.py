@@ -1824,7 +1824,7 @@ def journal(folder, data, places):
             return
         if folded(kept) == folded(rel):
             raise Spelt(kept)
-    full =os.path.join(root, *rel.split("/"))
+    full = os.path.join(root, *rel.split("/"))
     try:
         st = os.lstat(full)
     except (FileNotFoundError, NotADirectoryError):

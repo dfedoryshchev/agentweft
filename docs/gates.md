@@ -531,7 +531,7 @@ as `<nnn>-<gate>-<side>.xml` (`nnn` in the order they ran; the side is
 is `shell: ` and the colour variables, `PYTEST_ADDOPTS` and the code page it
 ran under, as the suite baseline's record carries them under `shell`; a value
 `PYTEST_ADDOPTS` gives an option named for a password, a token, a key or a
-secret, and the password in a url, read `<hidden>`. each
+secret, whole where it is quoted, and the password in a url, read `<hidden>`. each
 file is cut at about a megabyte and passes the same redaction as every line
 of the record, and the password in a url and a `Bearer` token a test printed
 read `<hidden>` too; other secrets a test prints are kept as printed. a place's
