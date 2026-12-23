@@ -916,9 +916,9 @@ nothing.
 
 --yes     take every default and ask nothing: the built-in claude-sub (a
           runner on Anthropic under its login; keep as is on a re-run)
---force   write settings.env again, keeping every line set in it; notes of
-          yours are not carried over, and the file that held them is kept
-          beside it as settings.env.old"""
+--force   write settings.env again, keeping every line set in it; notes the
+          operator added are not carried over, and the file that held them
+          is kept beside it as settings.env.old"""
 
 FLAGS = ("--yes", "--force")
 NO_ANSWERS = ("init asks its question on stdin and the input ended before"
