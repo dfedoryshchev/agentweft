@@ -135,6 +135,24 @@ def test_the_recommend_marks_its_answer_past_a_capital_or_a_quote(rec, first):
     assert ask["picker"]["question"] == TOTAL
 
 
+@pytest.mark.parametrize("rec, first", [
+    ("None, ask the operator", None),
+    ("None. Ask the operator.", None),
+    ("None - the operator decides", None),
+    ("None, it is the operator's call", None),
+    ("None. The request says only the operator can answer this", None),
+    ("`None`, ask the operator", None),
+    ("none, ask the operator", None),
+    ("None, as the docs say", "None"),
+    ("None", "None"),
+    ("0, but ask the operator", "0"),
+])
+def test_none_that_hands_the_question_on_marks_no_answer(rec, first):
+    got = question.named_of(["None", "0"], "", rec)
+    assert [n["text"] for n in got if n["recommended"]] == (
+        [first] if first else [])
+
+
 @pytest.mark.parametrize("text, rec", [
     ("NEEDS: which colour?\nOPTIONS:\n- blue\n- red", "I would go with red"),
 ])

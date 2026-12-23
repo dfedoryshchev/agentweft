@@ -354,13 +354,24 @@ def inline(text):
     return [text[m.end():e].strip() for m, e in zip(marks, ends)]
 
 
+# a RECOMMEND of none that says whose the question is
+NONE_GIVEN = re.compile(
+    r"^none\b.*?\b(?:ask\s+(?:the\s+)?(?:operator|user|person|owner|maintainer)"
+    r"|operator(?:'s\s+(?:call|choice|decision)|\s+(?:(?:can|may|must|should|"
+    r"has\s+to)\s+)?(?:answers?|decides?|picks?|chooses?))"
+    r"|up\s+to\s+(?:the\s+)?operator)\b", re.I | re.S)
+
+
 def recommended_in(items, recommend):
     """-> the label of the longest of `items`, (label, the run's words),
     the RECOMMEND words open with, by either; None for none. a quote or
     backtick before the answer, and a capital that only starts the
-    sentence, still name it; "none" never names `None`. a lettered answer
+    sentence, still name it; "none" never names `None`, nor does a "None"
+    that hands the question on ("None, ask the operator"). a lettered answer
     (`lettered`) is named by its mark alone too."""
     rec = (recommend or "").strip().lstrip("`\"'")
+    if NONE_GIVEN.match(rec):
+        return None
     recs = [rec] + ([rec[0].lower() + rec[1:]] if rec[:1].isupper() else [])
     opens = [(len(said), label) for label, words in items
              for said in (label, words) + tuple(MARKED.findall(label))
