@@ -318,17 +318,21 @@ def after_it(step, passes, start):
 
 
 def left(run, passes=None):
-    """-> [(head line, the step that changed the product code after it, or
-    None)] for each LEFT UNDONE line (`typed`): the later step is
-    `after_it`'s. a line with one holds the part, not the why, which may say
-    of the later step what it did not do; the why is the part when the quote
-    is only a placeholder."""
+    """-> [(head line, the step that changed the product code after it or
+    None, whether the line is of a leg before)] for each LEFT UNDONE line
+    (`typed`) of the run, a step's answer in this leg in place of its answer
+    in a leg before (`run.said_before`): the later step is `after_it`'s. a
+    line with one holds the part, not the why, which may say of the later
+    step what it did not do; the why is the part when the quote is only a
+    placeholder."""
     from . import front
 
     out = []
     start = getattr(run, "start", None)
-    for what, step, why, found in typed(getattr(run, "produced", None),
-                                        getattr(run, "task_text", "") or ""):
+    here = getattr(run, "produced", None) or {}
+    said = dict(getattr(run, "said_before", None) or {}, **here)
+    for what, step, why, found in typed(said, getattr(run, "task_text", "")
+                                        or ""):
         by = after_it(step, passes, start)
         if by and why and front.templated(what, front.taught()):
             what = why
@@ -338,24 +342,27 @@ def left(run, passes=None):
         else:
             line += (": " + why if why else "") + (
                 "" if found else " (its quote is not in the request)")
-        out.append((line, by))
+        out.append((line, by, step not in here))
     return out
 
 
 def items(run, fm, passes=None):
     """-> the head's lines for the work a step said it left undone, [] for
-    none; a part the product code changed after (`taken_on`) is not one."""
-    return [line for line, by in left(run, passes) if not by]
+    none; a part the product code changed after, or one a step of a leg
+    before left (`taken_on`), is not one."""
+    return [line for line, by, before in left(run, passes)
+            if not by and not before]
 
 
 def taken_on(run, passes=None):
     """-> the head's observed lines for each part a step left undone that a
     later step, held to the product code, changed the code after: the
-    run got through its gates, so the outcome is not changed for it."""
+    run got through its gates, so the outcome is not changed for it; nor is
+    it for any other part a step left before the run was carried on."""
     from . import front
 
-    return [front.Observed(line, front.TAKEN_ON)
-            for line, by in left(run, passes) if by]
+    return [front.Observed(line, front.TAKEN_ON if by else front.LEFT_EARLIER)
+            for line, by, before in left(run, passes) if by or before]
 
 
 def observed(run, fm, stopped=False):

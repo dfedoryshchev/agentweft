@@ -199,6 +199,13 @@ not tied to the part, so the line says nothing of whether it was done. the
 step's reason is left out, since it may say of the later step what that step
 did not do; it is in the step's own answer, in `runs/<run-id>/steps/`.
 
+on a run carried on after it stopped, the line of a step that did not run
+again is read from its answer in the leg before. a part the product code
+changed after is listed as above; any other is under not done too, under
+`left undone by a step before the run was carried on`, with the step's
+reason, and on a client's end view. the outcome and the exit do not change
+for it.
+
 a second signal is observed only, so far: with no step saying anything, a
 test a step that writes tests added that the tree no longer holds at the end
 is run once, with its file as that step left it, on a checkout of the start

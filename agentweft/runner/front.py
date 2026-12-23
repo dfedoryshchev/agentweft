@@ -796,10 +796,13 @@ BY_EFFECT = ("would go to the lead, read by its effect, observed only (the"
              " outcome is not changed for it):")
 TAKEN_ON = ("left undone by a step, the product code changed after it, observed"
             " only (the outcome is not changed for it):")
+LEFT_EARLIER = ("left undone by a step before the run was carried on, observed"
+                " only (the outcome is not changed for it):")
+AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
-         WOULD_HOLD, WOULD_LET, BY_EFFECT, TAKEN_ON)
+         WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
 
 
 class Observed(str):
@@ -882,7 +885,7 @@ def untemplated(found, why, not_done, product_gaps, spans):
 
     def clean(groups):
         return [(label, [i for i in items if not templated(i, spans)
-                         or getattr(i, "label", None) == TAKEN_ON])
+                         or getattr(i, "label", None) in AS_LEFT])
                 for label, items in groups]
     return (kept, clean(why), clean(not_done),
             [g for g in product_gaps if not templated(g, spans)])
@@ -911,7 +914,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     over; only a head line past HEAD_MOST characters is held to it
     (`_held`). no item that is a line of a prompt's answer template
     (`templated`, against `spans`, else `taught()`) is printed, but a part
-    under TAKEN_ON, each of which is printed whole."""
+    under AS_LEFT, each of which is printed whole."""
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
@@ -930,7 +933,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         out.extend(_section("why", why, most, width, entire=(ALSO_FIXED,)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=(TAKEN_ON,)))
+                            entire=AS_LEFT))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))

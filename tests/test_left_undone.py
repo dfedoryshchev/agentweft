@@ -537,6 +537,51 @@ def test_the_line_on_a_part_is_the_same_whatever_its_why_says(what, why):
         told(what)[2:]]
 
 
+@pytest.mark.parametrize("parks", [1, 2])
+def test_a_part_left_before_a_park_is_shown_once_the_run_is_carried_on(
+        tmp_path, monkeypatch, parks):
+    import test_redorder_resume as legs
+
+    monkeypatch.setattr(legs, "WORKER_SAID", legs.WORKER_SAID + left_line(
+        "total(None) raises", "the patcher makes the fix") + NL)
+    place, last = legs.first_leg(tmp_path, monkeypatch, legs.PINNED)
+    for n in range(parks):
+        said = legs.DONE if n == parks - 1 else legs.ASKS.replace(
+            "returns.", "returns for ().")
+        code, called = legs.running(
+            tmp_path, monkeypatch, place, {"patcher.md": ({}, said)},
+            "--resume", last.name, "--answer", "0, the same as sum([])")
+        last = legs.folders()[-1]
+        assert "worker.md" not in called
+    head = (last / "handoff.md").read_text(encoding="utf-8").split(NL)
+    assert code == stops.EXIT_OK, head[:12]
+    assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
+    assert under(head, front.TAKEN_ON) == [told("total(None) raises")]
+    assert told("total(None) raises") in ends_with(head)
+
+
+def test_a_part_left_before_a_park_with_no_change_after_it_is_observed():
+    run = left_run(Changed(["calc.py"]))
+    run.produced = {}
+    run.said_before = dict(SAID_LEFT)
+    assert undone.items(run, None, [a_pass("worker.md", "tests", True)]) == []
+    [line] = undone.taken_on(run, [a_pass("worker.md", "tests", True)])
+    assert line == '"neg(2) returns 2" - worker.md left it undone: not mine'
+    assert line.label == front.LEFT_EARLIER
+    head = front.view(["# f f-1: done"], [], [], [(None, [line])], [],
+                      spans=set())
+    assert under(head, front.LEFT_EARLIER) == ["- " + line]
+    assert ends_with(head) == ["to know:", "- " + line]
+
+
+def test_a_step_s_answer_after_a_park_takes_the_place_of_the_one_before():
+    run = left_run(Changed(["calc.py"]))
+    run.said_before = {"worker.md": left_line("add(1, 2) returns -1", "")}
+    assert undone.items(run, None, [a_pass("worker.md", "tests", True)]) == [
+        '"neg(2) returns 2" - worker.md left it undone: not mine']
+    assert undone.taken_on(run, [a_pass("worker.md", "tests", True)]) == []
+
+
 def a_pass(step, writes, changed):
     return {"step": step, "writes": writes, "facts": {"changed": changed}}
 

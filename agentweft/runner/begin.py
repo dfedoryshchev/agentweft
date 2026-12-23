@@ -1007,8 +1007,12 @@ def set_up(unrecorded):
                   " its end was written, so its end runs now: no step runs"
                   " again" if end_cut else "the build was done before " + pick_up
                   + " parked, so the override closes it: no step runs again")
+        run.said_before = dict(
+            (s, resume.step_output(((found.step(s) if found else None)
+                                    or {}).get("in") or pick_up, s))
+            for s in before + ([start] if closing else []))
         print("picking " + pick_up + " up at " + start)
-    seen = state.last_output(flow, run.workdir, asked)
+    seen =state.last_output(flow, run.workdir, asked)
     folder = state.RUNS / run_id
     folder.mkdir(parents=True, exist_ok=True)
     run.folder = folder
