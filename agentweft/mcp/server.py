@@ -360,7 +360,8 @@ def view(found, client=None):
         out["head"] = None
     if found.get("status") == taskstate.WORKING and found.get("run"):
         out["progress"] = moved(found)
-    for k in ("stopping", "proof", "place", "handoff_late", "spent"):
+    for k in ("stopping", "proof", "place", "unread", "handoff_late",
+              "spent"):
         if found.get(k):
             out[k] = found[k]
     if "unanswered" in found:

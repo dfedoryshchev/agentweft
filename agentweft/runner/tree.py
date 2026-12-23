@@ -97,8 +97,8 @@ def swept(leg):
     """take away the ledgers earlier processes of `leg` left, each whose
     process is gone and none of whose groups still runs: a leg killed with
     no reaper, or whose tree never read empty, leaves its own, and nothing
-    else takes it away. one whose process may still run, or whose groups
-    cannot be listed, is kept. -> the names taken away."""
+    else takes it away. one whose process may still run, whose groups cannot
+    be listed, or that cannot be read is kept. -> the names taken away."""
     if not SWEEPS:
         return []
     try:
@@ -123,9 +123,10 @@ def swept(leg):
             if listed is None:
                 return out
         path = folder() / n
-        held = {g for g, when in read_groups(path).items()
-                if ours(g, when) is not False}
-        if any(g in held for _, g in listed):
+        noted = read_groups(path)
+        if noted is None or any(
+                g in noted and ours(g, noted[g]) is not False
+                for _, g in listed):
             continue
         with LEDGER_LOCK:
             try:
@@ -563,7 +564,8 @@ def proved(leg, said=None):
 
 def groups(leg, said=None):
     """-> {pgid: when its leader was born, None when not known} for every
-    group the ledger of the leg process `said` names holds (`groups_path`)."""
+    group the ledger of the leg process `said` names holds (`groups_path`);
+    None for a ledger that cannot be read."""
     path = groups_path(leg, said)
     if path is None:
         return {}
@@ -572,11 +574,14 @@ def groups(leg, said=None):
 
 def read_groups(path):
     """-> {pgid: when its leader was born, None when not known} for every
-    group the ledger at `path` holds."""
+    group the ledger at `path` holds, {} for no such file (a leg that noted
+    none made none), None for one that cannot be read, never an empty one."""
     try:
         raw = path.read_text(encoding="utf-8")
-    except OSError:
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError):
+        return None
     out = {}
     for line in raw.split("\n"):
         # a birth read from `ps` is a date with spaces in it
@@ -601,16 +606,34 @@ def ours(lead, when):
 
 
 def held_groups(leg, said):
+    """-> the groups the leg's ledger shows to be the leg's: none of a
+    ledger that cannot be read, which `unsure` says, so a kill still ends
+    the leg itself."""
     if said["kind"] != LEDGER:
         return set()
-    return {g for g, when in groups(leg, said).items() if ours(g, when)}
+    return {g for g, when in (groups(leg, said) or {}).items()
+            if ours(g, when)}
 
 
 def unsure(leg, said):
-    """-> whether the leg's ledger holds a group that may be the leg's or
-    another process's: never ended, and never read as gone."""
-    return said["kind"] == LEDGER and any(
-        ours(g, when) is None for g, when in groups(leg, said).items())
+    """-> whether the leg's ledger cannot be read, or holds a group that may
+    be the leg's or another process's: never ended, and never read as
+    gone."""
+    if said["kind"] != LEDGER:
+        return False
+    held = groups(leg, said)
+    return held is None or any(ours(g, when) is None
+                               for g, when in held.items())
+
+
+def unread(leg, said):
+    """-> the ledger of a leg whose own process is gone, when it cannot be
+    read, else None. what it lists is not known, so nothing of it is ever
+    ended."""
+    if said["kind"] != LEDGER or groups(leg, said) is not None \
+            or alive(said["pid"], said.get("born")) is not False:
+        return None
+    return groups_path(leg, said)
 
 
 PROC = Path("/proc")
@@ -1211,7 +1234,7 @@ def forgot(pgid):
     with LEDGER_LOCK:
         try:
             raw = path.read_text(encoding="utf-8")
-        except OSError:
+        except (OSError, ValueError):
             return
         kept = [line for line in raw.split("\n")
                 if line.split() and line.split()[0] != str(pgid)]
@@ -1240,7 +1263,7 @@ def close(leg=None):
                 break
             rest = [p for p in found if p != me]
             if not rest:
-                left = []
+                left = None if unsure(leg, said) else []
                 break
             ended_now.update(rest)
             for pid in rest:

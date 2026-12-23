@@ -233,7 +233,10 @@ a place still on its branch back on the branch it started from, unless a
 tracked file there has changes or the run committed anything that branch
 lacks (its commits can hold your own files whole, as below): then it is
 left, and the head says so, naming what those commits hold; the result
-object says it in `place`, so a run that wrote no head says it too. a
+object says it in `place`, so a run that wrote no head says it too. a leg that
+is gone and whose list of processes cannot be read does not hold the cancel
+open past its deadline: nothing is ended on a guess, and the head and `unread`
+in the result object name the file. a
 commit holds what the run
 changed: a file already loose when the run started stays out while its bytes
 are what they were, and so does a change you had staged. a file you had

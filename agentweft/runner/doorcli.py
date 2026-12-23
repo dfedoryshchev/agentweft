@@ -55,6 +55,8 @@ def cmd_status():
               + "; not every process of it is shown stopped yet")
     if found.get("place"):
         print("the place: " + found["place"])
+    if found.get("unread"):
+        print(found["unread"])
     if found.get("spent"):
         print("spent: " + found["spent"])
     for q in found["questions"]:
@@ -174,6 +176,8 @@ def cmd_cancel():
           + ("  (" + found["proof"] + ")" if found.get("proof") else ""))
     if found.get("place"):
         print("the place: " + found["place"])
+    if found.get("unread"):
+        print(found["unread"])
     if found.get("spent"):
         print("spent: " + found["spent"])
     if found.get("handoff_late"):

@@ -837,16 +837,18 @@ def status(run):
 
 def proved(found):
     """-> `found`, a cancelled run with the proof it was closed on, and
-    `place`, what became of its place, when the close said (`closed_on`):
-    the head says it too, but a leg that wrote no handoff has no head."""
+    `place`, what became of its place, and `unread`, the ledgers it could
+    not read, when the close said (`closed_on`): the head says them too, but
+    a leg that wrote no handoff has no head."""
     if found is None or found["status"] != taskstate.CANCELLED:
         return found
     record = manifest.load(Path(state.RUNS) / str(found["leg"]))
     said = (record.data.get("cancelled") if record is not None else None) \
         or (stopping.held(found["run"]) or {}).get("cancelled") or {}
     found["proof"] = said.get("proof") if isinstance(said, dict) else None
-    if isinstance(said, dict) and said.get("place"):
-        found["place"] = said["place"]
+    for key in ("place", "unread"):
+        if isinstance(said, dict) and said.get(key):
+            found[key] = said[key]
     return found
 
 
@@ -1227,13 +1229,20 @@ def ended_from_outside(rest):
             tree.kill(leg, said=said)
 
 
+UNREAD_LEDGER = ("a leg of the run is gone and its list of processes could not"
+                 " be read, so one it started may still run and none was"
+                 " ended: %s")
+
+
 def settle(run):
     """-> the proof a run asked to stop was closed on, writing `cancelled`
     on it: the one writer of `cancelled`. it is written only when every leg
     of the run is shown stopped (`judged`) and no leg a verb started to carry
     it on is pending; else -> None and nothing is written. past the ask's
     deadline what is left is ended from outside first, never a leg writing
-    its end (`finishing`) while it lives. idempotent."""
+    its end (`finishing`) while it lives. a leg that is gone and whose ledger
+    still cannot be read then holds the run open no longer: the close names
+    the file (`UNREAD_LEDGER`). idempotent."""
     found = result.of_run(run)
     origin = found["run"] if found is not None else run
     asked = stopping.held(origin)
@@ -1252,9 +1261,17 @@ def settle(run):
             up(found["leg"]) is not False:
         return None
     stopped, rest = read_legs(origin)
+    unread = []
     if rest and time.time() >= asked["at"] + stopping.ASKED_WAIT:
         ended_from_outside(rest)
         stopped, rest = read_legs(origin)
+        for leg in sorted(rest):
+            said = tree.registered(leg)
+            ledger = tree.unread(leg, said) if said is not None else None
+            if ledger is not None:
+                unread.append(str(ledger))
+                del rest[leg]
+                stopped[leg] = tree.LEG_EXIT
     if rest or pending(run) is not None:
         return None
     proofs = [p for p in stopped.values() if p]
@@ -1262,6 +1279,8 @@ def settle(run):
         else proofs[-1]
     said = {"by": asked["by"], "at": datetime.datetime.now(
         datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "proof": proof}
+    if unread:
+        said["unread"] = UNREAD_LEDGER % ", ".join(unread)
     with settling(origin) as mine:
         if not mine:
             return None
@@ -1475,6 +1494,8 @@ def head_told(record, said, at):
     lines = [NO_NEXT_LEG]
     if said.get("place"):
         lines.append("the place: " + said["place"] + ".")
+    if said.get("unread"):
+        lines.append(said["unread"])
     ended = CANCELLED + (" at " + at if at else "") + " by " \
         + stops.flat(str(said.get("by")))
     path, was = head_lines(record.folder)

@@ -377,6 +377,99 @@ def test_no_ledger_goes_while_the_groups_cannot_be_listed(tmp_path, listed,
     assert earlier.exists()
 
 
+@pytest.fixture(params=["not allowed", "not text"])
+def unread(request, monkeypatch):
+    """a function that makes one ledger unreadable from now on."""
+    def damage(ledger):
+        if request.param == "not text":
+            ledger.write_bytes(b"2000 b2000\n\xff\xfe\n")
+            return
+        real = type(ledger).read_text
+
+        def read(path, *a, **k):
+            if path == ledger:
+                raise PermissionError(13, "not allowed", str(path))
+            return real(path, *a, **k)
+        monkeypatch.setattr(type(ledger), "read_text", read)
+    return damage
+
+
+def test_a_ledger_that_cannot_be_read_is_not_an_empty_one(tmp_path, listed,
+                                                          monkeypatch, unread):
+    from agentweft.runner import state
+
+    procs, sent = listed
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(tree, "SWEEPS", True)
+    leg = "f-2026-12-03-180000"
+    earlier = tree.groups_path(leg, {"pid": 1000, "born": "b1000"})
+    tree.folder().mkdir(parents=True)
+    assert tree.read_groups(earlier) == {}
+    earlier.write_text("2000 b2000\n", encoding="utf-8")
+    unread(earlier)
+    assert tree.read_groups(earlier) is None
+    assert tree.swept(leg) == []
+    assert earlier.exists()
+
+
+def test_a_kill_with_an_unread_ledger_ends_the_leg_and_proves_nothing(
+        tmp_path, listed, unread):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born="b1000", kind=tree.LEDGER)
+    note(leg, "2000 b2000")
+    unread(tree.groups_path(leg))
+    procs.update({1000: (1, 1, "b1000"), 2001: (2000, 2000, "x")})
+    assert tree.empty(leg) is False
+    assert tree.kill(leg) is None
+    assert set(procs) == {2001}
+    assert tree.empty(leg) is None
+
+
+def test_a_leg_that_cannot_read_its_ledger_ends_with_no_proof(
+        tmp_path, listed, monkeypatch, unread):
+    procs, sent = listed
+    leg = "f-2026-12-03-140000"
+    said = {"pid": os.getpid(), "born": "b1", "kind": tree.LEDGER}
+    register(leg, **said)
+    note(leg, "2000 b2000")
+    ledger = tree.groups_path(leg)
+    unread(ledger)
+    procs.update({os.getpid(): (1, 1, "b1"), 2001: (2000, 2000, "x")})
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "said": said})
+    assert tree.close(leg)["proof"] is None
+    assert ledger.exists()
+
+
+def test_a_gone_leg_with_an_unread_ledger_does_not_hold_a_cancel_open(
+        tmp_path, listed, monkeypatch, unread):
+    from agentweft.runner import door, manifest, state, stopping
+
+    procs, sent = listed
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr("agentweft.runner.ending.journal",
+                        lambda *a, **k: None)
+    leg = "f-2026-12-03-140000"
+    manifest.Manifest.new(tmp_path / "runs" / leg, leg, "f", "f", ["a.md"],
+                          ("d", {})).save()
+    register(leg, pid=1000, born="b1000", kind=tree.LEDGER)
+    note(leg, "2000 b2000")
+    ledger = tree.groups_path(leg)
+    unread(ledger)
+    procs.update({2001: (2000, 2000, "x")})
+    monkeypatch.setattr(stopping, "ASKED_WAIT", 3600)
+    stopping.stop_run(leg, "operator:cli")
+    assert door.settle(leg) is None
+    monkeypatch.setattr(stopping, "ASKED_WAIT", 0)
+    assert door.settle(leg) == tree.LEG_EXIT
+    found = door.status(leg)
+    assert found["status"] == "cancelled"
+    assert found["unread"] == door.UNREAD_LEDGER % ledger
+    assert set(procs) == {2001} and sent["groups"] == []
+    assert ledger.exists()
+
+
 def test_a_ledger_group_whose_number_another_process_now_leads_is_not_the_leg_s(
         tmp_path, listed):
     procs, sent = listed
