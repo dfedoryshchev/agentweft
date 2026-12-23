@@ -4,13 +4,13 @@ block that does not close. what cannot be read backs nothing and is said to
 be unread, never taken for a step's account.
 """
 import json
-import socket
 import sys
 
 import pytest
 
 sys.path.insert(0, ".")
 from agentweft.runner import handoff
+from conftest import socket_file
 
 NL = chr(10)
 
@@ -194,19 +194,13 @@ def test_both_readers_of_a_transcript_pass_over_one_that_will_not_read(
     assert handoff.pieces("s-1") == row["message"]["content"]
 
 
-@pytest.mark.skipif(not hasattr(socket, "AF_UNIX"),
-                    reason="needs a socket kept as a file")
 def test_a_transcript_that_will_not_open_reads_as_no_transcript(
         tmp_path, monkeypatch):
-    folder = tmp_path / "p" / "D--x"
+    folder = tmp_path / "p" / ("D--" + "x" * 110)
     folder.mkdir(parents=True)
-    held = socket.socket(socket.AF_UNIX)
-    try:
-        held.bind(str(folder / "s-1.jsonl"))
-        monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "p"))
+    monkeypatch.setattr(handoff, "PROJECTS", str(tmp_path / "p"))
+    with socket_file(folder / "s-1.jsonl"):
         assert handoff.transcript("s-1") is None
-    finally:
-        held.close()
 
 
 def test_a_session_carried_on_from_a_transcript_that_will_not_read_keeps_its_own_calls(

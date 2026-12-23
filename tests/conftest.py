@@ -1,3 +1,4 @@
+import contextlib
 import ipaddress
 import os
 import socket
@@ -314,6 +315,26 @@ def link_file(link, to):
             raise
         pytest.skip("windows makes a link to a file only with a privilege")
     return Path(link)
+
+
+@contextlib.contextmanager
+def socket_file(path):
+    """a socket kept as the file `path`, which no reader can open, while the
+    block runs. the test is skipped where python has no such socket."""
+    if not hasattr(socket, "AF_UNIX"):
+        pytest.skip("needs a socket kept as a file")
+    held, here = socket.socket(socket.AF_UNIX), os.getcwd()
+    try:
+        # a socket's path has 104 bytes at most on macos, 108 on linux, and a
+        # test's folder may be longer: bound by its name alone
+        os.chdir(str(Path(path).parent))
+        try:
+            held.bind(Path(path).name)
+        finally:
+            os.chdir(here)
+        yield
+    finally:
+        held.close()
 
 
 LOCALE = "cp1252"
