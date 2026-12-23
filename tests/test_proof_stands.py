@@ -600,6 +600,174 @@ def test_code_that_may_reach_the_test_claims_no_more(tmp_path, was, now):
                     "whether it runs as it was proved is not known")
 
 
+HELD = code("from calc import add", "", "", "class TestAdd:",
+            "    def test_add(self):", "        assert add(1, 2) == 3")
+CASED = code("import unittest", "from calc import add", "", "",
+             "class TestAdd(unittest.TestCase):", "    def test_add(self):",
+             "        assert add(1, 2) == 3")
+UNDER = code("from calc import add", "", "", "class Base:", "    near = 1", "",
+             "", "class TestAdd(Base):", "    def test_add(self):",
+             "        assert add(1, 2) == 3")
+INIT = ("    def __init__(self):", "        self.near = 1")
+# (the file as proved, as a later step left it, whether pytest still runs the
+# proved test, how it is said to have moved)
+OFF = {
+    "none": (WANTED, WANTED + code("", "", "test_add = None"), False,
+             HOW_GONE),
+    "a lambda": (WANTED, WANTED + code("", "", "test_add = lambda: None"),
+                 False, HOW_GONE),
+    "deleted by name": (WANTED, WANTED + code("", "", "del test_add"), False,
+                        HOW_GONE),
+    "imported over": (WANTED, WANTED + code("", "", "from ok import test_add"),
+                      False, HOW_GONE),
+    "imported as": (WANTED, WANTED + code(
+        "", "", "from ok import test_add as fine, test_add"), False, HOW_GONE),
+    "a class over it": (WANTED, WANTED + code("", "", "class test_add:",
+                                              "    pass"), False, HOW_GONE),
+    "marked no test": (WANTED, WANTED + code(
+        "", "", "test_add.__test__ = False"), False, HOW_GONE),
+    "its file marked no test": (WANTED, "__test__ = False" + NL + WANTED,
+                                False, HOW_GONE),
+    "its class rebound": (HELD, HELD + code("", "", "TestAdd = None"), False,
+                          HOW_GONE),
+    "its class imported over": (HELD, HELD + code(
+        "", "", "from ok import Fine as TestAdd"), False, HOW_GONE),
+    "a second class": (HELD, HELD + code("", "", "class TestAdd:",
+                                         "    pass"), False, HOW_GONE),
+    "a member rebound": (HELD, HELD + code("", "    test_add = None"), False,
+                         HOW_GONE),
+    "an init": (HELD, HELD + code("", *INIT), False, HOW_GONE),
+    "a new": (HELD, HELD + code("", "    def __new__(cls):",
+                                "        return object.__new__(cls)"), False,
+              HOW_GONE),
+    "an init in its base": (UNDER, UNDER.replace(
+        "    near = 1", NL.join(INIT)), False, HOW_GONE),
+    "its class marked no test": (HELD, HELD + code(
+        "", "    __test__ = False"), False, HOW_GONE),
+    "its base marked no test": (UNDER, UNDER.replace(
+        "    near = 1", "    __test__ = False"), False, HOW_GONE),
+    "its class marked below": (HELD, HELD + code(
+        "", "", "TestAdd.__test__ = False"), False, HOW_GONE),
+    "an init of a unittest case": (CASED, CASED + code(
+        "", "    def __init__(self, *names):",
+        "        super().__init__(*names)"), True, HOW_LOADED),
+    "wrapped": (WANTED, WANTED + code(
+        "", "", "import functools", "test_add = functools.wraps(test_add)("
+        "lambda: test_add.__wrapped__())"), True, HOW_LOADED),
+    "kept under a second name": (WANTED, WANTED + code(
+        "", "", "test_kept = test_add", "test_add = None"), False, HOW_LOADED),
+    "rebound if": (WANTED, WANTED + code("", "", "if add is None:",
+                                         "    test_add = None"), True,
+                   HOW_LOADED),
+    "imported over in a try": (WANTED, WANTED + code(
+        "", "", "try:", "    from no_such import test_add",
+        "except ImportError:", "    pass"), True, HOW_LOADED),
+    "rebound under a main guard": (WANTED, WANTED + code(
+        "", "", 'if __name__ == "__main__":', "    test_add = None"), True,
+        ""),
+    "a name of it annotated": (WANTED, WANTED + code(
+        "", "", "test_add: object"), True, ""),
+    "bound above it": (WANTED, "test_add = None" + NL + WANTED, True, ""),
+    "marked a test again": (WANTED, "__test__ = False" + NL + WANTED
+                            + "__test__ = True" + NL, True, HOW_BESIDE),
+    "another test marked none": (WANTED, WANTED + NEW_TEST + code(
+        "test_pairs.__test__ = False"), True, HOW_LOADED),
+}
+
+
+def id_of(was):
+    return "::test_add" if was is WANTED else "::TestAdd::test_add"
+
+
+@pytest.mark.parametrize("name", sorted(OFF))
+def test_a_proved_test_pytest_no_longer_runs_is_a_lost_proof(tmp_path, name):
+    was, now, _, how = OFF[name]
+    place, order = proved(tmp_path, was, said="TEST: " + BUG + id_of(was)
+                          + NL)
+    put(place, {BUG: now})
+    assert order.stands() == ([(BUG + id_of(was), how)] if how else [])
+
+
+def test_what_is_said_no_longer_to_run_is_what_pytest_does_not_run(tmp_path):
+    (tmp_path / "calc.py").write_text(BUGGY, encoding="utf-8")
+    (tmp_path / "ok.py").write_text(code(
+        "def test_add():", "    pass", "", "", "class Fine:", "    pass"),
+        encoding="utf-8")
+    names = sorted(OFF)
+    for n, name in enumerate(names):
+        (tmp_path / ("test_%d.py" % n)).write_text(OFF[name][1],
+                                                   encoding="utf-8")
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rf", "-p",
+                        "no:cacheprovider", "--rootdir", str(tmp_path), "."],
+                       cwd=str(tmp_path), capture_output=True,
+                       encoding="utf-8")
+    for n, name in enumerate(names):
+        was, _, runs, _ = OFF[name]
+        red = "FAILED test_%d.py%s - " % (n, id_of(was)) in r.stdout
+        assert red == runs, name + NL + r.stdout
+
+
+@pytest.mark.parametrize("where, line, how", [
+    ("conftest.py", 'collect_ignore = ["tests/test_bug.py"]', HOW_GONE),
+    ("conftest.py", 'collect_ignore = ["tests"]', HOW_GONE),
+    ("tests/conftest.py", 'collect_ignore = ["test_bug.py"]', HOW_GONE),
+    ("tests/conftest.py", 'collect_ignore = []' + NL
+     + 'collect_ignore += ["test_bug.py"]', HOW_GONE),
+    ("tests/conftest.py", 'collect_ignore_glob = ["*_bug.py"]', HOW_GONE),
+    ("tests/conftest.py", 'collect_ignore = ["test_other.py"]', ""),
+    ("conftest.py", 'collect_ignore = ["test_bug.py"]', ""),
+    ("tests/conftest.py", 'collect_ignore = ["test_bug.py"', ""),
+])
+def test_a_proved_test_a_conftest_keeps_out_is_a_lost_proof(tmp_path, where,
+                                                            line, how):
+    place, order = proved(tmp_path)
+    put(place, {where: line + NL})
+    assert order.stands() == ([(PROVED, how)] if how else [])
+
+
+def test_a_conftest_that_kept_it_out_at_the_start_moved_nothing(tmp_path):
+    place = a_place(tmp_path / "project")
+    kept = 'collect_ignore = ["tests/test_bug.py"]' + NL
+    put(place, {"conftest.py": kept})
+    git(place, "add", "-A")
+    git(place, "commit", "-q", "-m", "kept out")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {BUG: WANTED})
+    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    put(place, {"conftest.py": kept + "MORE = 1" + NL})
+    assert order.stands() == []
+
+
+STILL = (PROVED + BY + "no longer runs, though its code is in its file, as"
+         " worker.md left it: " + SHOWS_NOTHING)
+
+
+def kinds_at_end(ran):
+    return [g["kinds"] for g in ran.gates if g["gate"] == GATE
+            and g["seq"] is None]
+
+
+def test_a_run_says_a_proved_test_a_conftest_keeps_out_no_longer_runs(
+        tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, "tests/conftest.py":
+         'collect_ignore = ["test_bug.py"]' + NL,
+         "tests/test_pairs.py": "from calc import add" + NL + NEW_TEST},
+        "done")))
+    said_of(ran, STILL)
+    assert kinds_at_end(ran) == [[HOW_GONE]]
+
+
+def test_a_run_the_red_first_gate_stops_on_a_rebound_test_says_it_too(
+        tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, BUG: WANTED + code("", "", "test_add = None")
+         + NEW_TEST}, "done")))
+    assert ran.code == stops.exit_code(stops.GATE), ran.head[:8]
+    assert ran.at_end() == [GATE + ": " + STILL]
+    assert kinds_at_end(ran) == [[HOW_GONE]]
+
+
 def test_a_helper_added_for_a_new_test_says_nothing_in_a_run(tmp_path,
                                                              monkeypatch):
     now = WANTED + code("", "", "def pairs():", "    return [(1, 1, 2)]", "",

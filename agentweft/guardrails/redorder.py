@@ -49,6 +49,7 @@ it, observed only.
 """
 import ast
 import copy
+import fnmatch
 import json
 import os
 import posixpath
@@ -72,7 +73,8 @@ CONFTESTS = OBSERVE
 
 CODE, BYTES = "code:", "bytes:"
 
-# how a proved test is not as it was proved: gone with its file or from it,
+# how a proved test is not as it was proved: gone with its file or from it
+# (or there and no longer run by pytest),
 # its own code changed (SHOWN once a red-first gate showed that code red
 # without the fix and green with it), only code it reads in its file changed, only code
 # there that nothing shows it reads or not, one of those in a record that
@@ -324,9 +326,35 @@ class Order(object):
         held = base.get("again") or base
         out = []
         for f, sha in sorted((held.get("tests") or {}).items()):
-            if self._sha_now(f) != sha:
+            now = self._sha_now(f)
+            if now is not None and self._kept_out(f):
+                out.extend((t, GONE) for t in sorted(
+                    (held.get("nodes") or {}).get(f) or [f]))
+            elif now != sha:
                 out.extend(self._moved_in(base, held, f))
         return out
+
+    def _kept_out(self, f):
+        """whether a conftest.py keeps the test file `f` out of a run of its
+        folder (`keeps_out`) that did not as the run started."""
+        if not f.endswith(".py"):
+            return False
+        now = {}
+        for c in over([f]):
+            try:
+                now[c] = (self.start.place / c).read_bytes()
+            except OSError:
+                continue
+        if not keeps_out(now, f):
+            return False
+        then = {}
+        for c, data in now.items():
+            if not self._moved_since_start(c):
+                then[c] = data
+            elif self.start.root is not None:
+                then[c] = self.start.before((self.start.place / c).relative_to(
+                    self.start.root).as_posix())
+        return not keeps_out(then, f)
 
     def _moved_in(self, base, held, f):
         ids = (held.get("nodes") or {}).get(f)
@@ -352,6 +380,10 @@ class Order(object):
                 continue
             now = _sha(code.encode("utf-8"))
             if now == sha or now in (grown.get(t) or ()):
+                # a second class of its class's name is no code of the test
+                how = "" if was is None else stopped(was, source, f, t)
+                if how:
+                    out.append((t, how))
                 continue
             how = MOVED if was is None else how_moved(was, source, f, t)
             if how == CHANGED and (base.get("shown") or {}).get(t) == now:
@@ -745,12 +777,16 @@ def own_code(tree, name, test):
 
 def how_moved(was, now, name, test):
     """-> how the test `test` of the python source `was` is moved in `now`,
-    "" when it runs as it did: CHANGED for its own code (a parametrize case
+    "" when it runs as it did: GONE for one pytest no longer runs (`stopped`),
+    CHANGED for its own code (a parametrize case
     added, read as `testedits.extended_by` reads a start test's, and its
     docstring are no change), BESIDE for code of
     its file it reads (`reach`), LOADED for code there that nothing shows it
     reads or not. code beside it that it does not read, a helper or an import
     a new test brought, says nothing."""
+    off = stopped(was, now, name, test)
+    if off == GONE:
+        return GONE
     then, later = ast.parse(was), ast.parse(now)
     old, new = own_code(then, name, test), own_code(later, name, test)
     if len(old) != len(new) or not all(
@@ -761,7 +797,138 @@ def how_moved(was, now, name, test):
     # what a case added to it reads is the case's, not the proof's
     runs_now, loads_now = reach(later, new, old)
     return BESIDE if runs != runs_now else \
-        LOADED if loads != loads_now else ""
+        LOADED if loads != loads_now else off
+
+
+def stopped(was, now, name, test):
+    """-> GONE for a test of the python source `was` that pytest runs and no
+    longer runs in `now`, though its code is there, LOADED for one that may
+    not run there, "" for one that does (`_off`)."""
+    before = _off(ast.parse(was), name, test)
+    after = _off(ast.parse(now), name, test)
+    return "" if before in (after, GONE) else after
+
+
+def _off(tree, name, test):
+    """-> GONE when pytest does not run the test `test` that `tree` holds:
+    its name, or its class's, is bound to something else below it, one of
+    them or the file is marked `__test__ = False`, or its class has an
+    `__init__` or a `__new__`. LOADED when one of those holds only on a
+    condition, reads the test first, or is a class whose bases the file does
+    not hold: a unittest case runs with an `__init__`. "" for none."""
+    nodes = own_code(tree, name, test)
+    if not nodes:
+        return ""
+    node = nodes[-1]
+    home = next((c for c in tree.body if isinstance(c, ast.ClassDef)
+                 and node in c.body), None)
+    said = [_rebound(tree.body, home or node), _switched(tree.body)]
+    if home:
+        said.append(_rebound(home.body, node))
+        kin, whole = _kin(tree, home)
+        said.append(next((s for s in (_switched(c.body) for c in kin)
+                          if s is not None), None))
+        if any(b in ("__init__", "__new__") for c in kin
+               for bound, _, _ in _parts(c.body, False) for b in bound):
+            said.append(GONE if whole else LOADED)
+    return GONE if GONE in said else LOADED if LOADED in said else ""
+
+
+def _rebound(body, node):
+    """-> GONE when a statement of `body` below the definition `node` binds
+    its name to something else or marks it no test, LOADED when one may, or
+    does once another has read the name, "" for none."""
+    out, read = "", False
+    for st in body[body.index(node) + 1:]:
+        if _main_guard(st) or isinstance(st, ast.AnnAssign) \
+                and st.value is None:
+            continue
+        marked = isinstance(st, ast.Assign) and any(
+            isinstance(t, ast.Attribute) and t.attr == "__test__"
+            and getattr(t.value, "id", "") == node.name for t in st.targets)
+        if marked:
+            if not isinstance(st.value, ast.Constant):
+                out = out or LOADED
+            elif not st.value.value:
+                out = GONE
+            continue
+        if not isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            read = read or node.name in testedits._reads(st)
+        if any(node.name in bound for bound, _, _ in _parts([st])):
+            if not read and not isinstance(st, testedits.COMPOUND):
+                return GONE
+            out = out or LOADED
+    return out
+
+
+def _switched(body):
+    """-> how the last `__test__` bound in `body` leaves what is in it: GONE
+    for a false one, "" for a true one, LOADED for one that is not known,
+    None for none bound."""
+    out = None
+    for bound, st, _ in _parts(body, False):
+        if "__test__" not in bound:
+            continue
+        known = isinstance(st, ast.Assign) and isinstance(st.value,
+                                                          ast.Constant)
+        out = LOADED if not known else "" if st.value.value else GONE
+    return out
+
+
+def _kin(tree, home):
+    """-> ([the class `home` and each class it is built on that `tree`
+    holds, itself first], whether those are all of them)."""
+    held = dict((c.name, c) for c in tree.body if isinstance(c, ast.ClassDef))
+    out, whole = [home], True
+    for c in out:
+        for base in c.bases:
+            found = held.get(getattr(base, "id", ""))
+            if found is None:
+                whole = whole and getattr(base, "id", "") == "object"
+            elif found not in out:
+                out.append(found)
+    return out, whole
+
+
+def keeps_out(conftests, f):
+    """whether `conftests`, {conftest.py path: its bytes}, keep the test file
+    `f` out of a run that is not given its name: a `collect_ignore` or
+    `collect_ignore_glob` names it or a folder over it as plain strings. the
+    nearest conftest.py that binds one is the one pytest reads."""
+    path = PurePosixPath(f)
+    for at in [path] + list(path.parents)[:-1]:
+        for bound in ("collect_ignore", "collect_ignore_glob"):
+            for folder in at.parents:
+                named = _ignored(conftests.get(
+                    (folder / "conftest.py").as_posix()), bound)
+                if named is None:
+                    continue
+                if any(posixpath.normpath(posixpath.join(
+                        folder.as_posix(), n)) == at.as_posix()
+                        if bound == "collect_ignore" else fnmatch.fnmatch(
+                            at.relative_to(folder).as_posix(), n)
+                        for n in named):
+                    return True
+                break
+    return False
+
+
+def _ignored(data, bound):
+    """-> the plain strings the conftest.py bytes `data` bind `bound` to at
+    their top, None when they do not bind it or do not parse."""
+    try:
+        body = ast.parse((data or b"").decode("utf-8")).body
+    except (SyntaxError, ValueError):
+        return None
+    out = None
+    for st in body:
+        if not isinstance(st, (ast.Assign, ast.AugAssign)) or \
+                bound not in [n for n, _ in testedits._bound(st)]:
+            continue
+        named = [e.value for e in getattr(st.value, "elts", [])
+                 if isinstance(e, ast.Constant) and isinstance(e.value, str)]
+        out = named if isinstance(st, ast.Assign) else (out or []) + named
+    return out
 
 
 def undocumented(node):

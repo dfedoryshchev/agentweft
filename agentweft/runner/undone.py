@@ -50,6 +50,8 @@ from . import ruling, wrongtest
 
 GATE = "red-proof"
 SHOWS_NOTHING = "nothing now shows the change is tested as it was proved"
+# a test gone from what pytest runs, not from its file
+NOT_RUN = "no longer runs, though its code is in its file,"
 HOW = {
     redorder.FILE_GONE: ("is gone with its file", SHOWS_NOTHING),
     redorder.GONE: ("is gone", SHOWS_NOTHING),
@@ -367,15 +369,18 @@ def unproved(run, at=""):
     held = base.get("again") or base
     groups = {}
     for test, how in order.stands():
-        if how in (redorder.FILE_GONE, redorder.GONE) and renamed(run, test) \
-                or let_go(run, test):
+        idle = how == redorder.GONE and there_now(order.start,
+                                                  test.split("[", 1)[0])
+        if how in (redorder.FILE_GONE, redorder.GONE) and not idle \
+                and renamed(run, test) or let_go(run, test):
             continue
         by = order.by(test)
-        groups.setdefault((test.partition("::")[0], how,
+        groups.setdefault((test.partition("::")[0], how, idle,
                            at if by is None else by), []).append(test)
     out = []
-    for (path, how, by), tests in groups.items():
+    for (path, how, idle, by), tests in groups.items():
         what, so = HOW[how]
+        what = NOT_RUN if idle else what
         out.append(Moved(GATE + ": " + counted(path, tests)
                          + ", proved red by the " + held.get("gate", "")
                          + " gate on " + held.get("step", "") + ", " + what

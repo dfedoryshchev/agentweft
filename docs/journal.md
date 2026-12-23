@@ -566,7 +566,8 @@ and `continued`
       {"seq": null, "step": "worker.md", "gate": "red-proof", "ok": true,
        "seconds": null, "would": ["red-proof: ..."], "kinds": ["gone"]}
 
-  - `file-gone`, `gone`: the test is gone with its file, or from it;
+  - `file-gone`, `gone`: the test is gone with its file, or from it, or is
+    there and pytest no longer runs it;
   - `changed`: it has other code of its own, and nothing shows that red;
   - `shown`: it has, and a red-first gate showed that code red without the
     fix and green with it;

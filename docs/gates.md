@@ -1138,6 +1138,16 @@ test that it does not read says nothing. the line is one of
   with its file as worker.md left it: nothing now shows the change is tested
   as it was proved` (`is gone` when the file is still there, `has other code
   of its own` when the test was rewritten under its name);
+- `... no longer runs, though its code is in its file, as worker.md left it:
+  nothing now shows the change is tested as it was proved`, when pytest does
+  not run it: its name or its class's is bound to something else further
+  down, by an import too, its class is given an `__init__` or a `__new__`, it,
+  its class or its file is marked `__test__ = False`, or a `collect_ignore` or
+  `collect_ignore_glob` of a `conftest.py`, as plain strings, names its file
+  or a folder over it and did not at the start (a run given the file by name
+  still runs that one). one of these that holds only on a condition, a wrapper
+  bound to the test's name, or an `__init__` in a class whose bases are not in
+  the file reads `code that may reach it changed`, below;
 - `... has other code of its own as worker.md left it: the red-first gate
   showed that code red without the fix and green with it, and the proof is of
   the test as it ran before`, for a rewrite that is on the record of the
