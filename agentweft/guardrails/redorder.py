@@ -357,6 +357,14 @@ class Order(object):
                         if was[t] == own_code(source, f, t) else CHANGED))
         return out
 
+    def gone(self):
+        """-> the files of the proof, supplied and carried ones too, that are
+        not in the place, then each proved test gone from a file that is."""
+        files = sorted((self.proof or {}).get("tests") or {})
+        return [f for f in files if self.start is not None
+                and not os.path.lexists(self.start.place / f)] \
+            + [t for t, how in self.stands() if how == GONE]
+
     def saw(self, step):
         """note `step` ("" for no step of this leg) as the one that moved
         each proved test it left other than it found it. -> whether what is

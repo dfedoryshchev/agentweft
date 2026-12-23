@@ -1301,19 +1301,23 @@ def shown(command, test, nt=os.name == "nt"):
     return " ".join(quoted if w == "{test}" else w for w in out)
 
 
-def by_hand(passes, proof, start=""):
+def by_hand(passes, proof, start="", gone=()):
     """-> the lines that say how to see the fix by hand, read from the run's
     red proof and the gates that ran its tests: each test the red-first
     replay showed red without the fix, with the exact command, or else the
     red-test gate's own command. [] when the run holds no red proof shown by
-    a gate in it, or no gate kept a command that names its test."""
+    a gate in it, or no gate kept a command that names its test. a file or
+    test of `gone` (`Order.gone`) is said to be gone, never to fail as it is
+    now."""
     if not proof or proof.get("how") != "gate":
         return []
     out = []
     step, g = replay(passes)
     red = [t["test"] for t in (g or {}).get("tests") or []
            if t.get("before") == "red"] if g and g["ok"] else []
-    if red and "{test}" in g["command"]:
+    red = [t for t in red if t.split("::")[0].replace("\\", "/") not in gone]
+    replayed = red and "{test}" in g["command"]
+    if replayed:
         out.append("- red without the fix and green with it, as the red-first"
                    " gate on " + step + " ran them:")
         out.extend("    " + shown(g["command"], t) for t in red)
@@ -1332,11 +1336,30 @@ def by_hand(passes, proof, start=""):
                 break
     if out and start:
         files = sorted(proof.get("tests") or {})
-        out.append("- without the fix: the run started at " + start[:7]
-                   + "; the same command there, with " + ", ".join(files)
+        lost = [f for f in files if f in gone]
+        line = "- without the fix: the run started at " + start[:7] + "; "
+        named = [] if replayed else [
+            g for g in gone if g in out[1].replace("\\", "/")] \
+            or (lost if lost == files else [])
+        if named:
+            out.append(line + ", ".join(named) + ", which the command names, "
+                       + be(named) + " gone from the place, so the command"
+                       " has no test to run there")
+            return out
+        if lost:
+            files = sorted(set(f for f in files if f not in gone) | set(
+                t.split("::")[0].replace("\\", "/") for t in red))
+        out.append(line + "the same command there, with " + ", ".join(files)
                    + (" as it is" if len(files) == 1 else " as they are")
-                   + " now, fails")
+                   + " now, fails" + ("; " + ", ".join(lost) + ", which the"
+                                      " red proof was shown on, " + be(lost)
+                                      + " gone from the place" if lost
+                                      else ""))
     return out
+
+
+def be(names):
+    return "is" if len(names) == 1 else "are"
 
 
 def assumed(item):
@@ -2908,7 +2931,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
-          origin=None, unproved=()):
+          origin=None, unproved=(), proof_gone=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -2936,7 +2959,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     run's red-proof record holds no proof (`redorder.Order`).
     `proof` is the run's red proof (`redorder.Order.proof`), None for none.
     `unproved` is a line for each test of it that is not as it was proved as
-    the run ends (`undone.unproved`), first of what would stop the run.
+    the run ends (`undone.unproved`), first of what would stop the run, and
+    `proof_gone` its files and tests no longer in the place (`Order.gone`).
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3364,7 +3388,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                    + dug["REPRO"][0].split(":", 1)[1].strip())
     out.extend(verified_lines(blocks))
 
-    hand =[] if stopped else by_hand(every, proof, changes.get("start"))
+    hand = [] if stopped else by_hand(every, proof, changes.get("start"),
+                                      proof_gone)
     if hand:
         out.append("")
         out.append("## see the fix by hand")

@@ -98,6 +98,67 @@ def test_a_fix_shown_by_the_red_test_alone_names_the_command_that_ran_red(
     assert "    python -m pytest -q tests/test_calc.py" in said
 
 
+SWAPPED = "tests/test_ready.py"
+READY_TEST = ("def test_ready():" + NL + "    from calc import READY" + NL
+              + "    assert READY" + NL)
+
+
+def removing(tmp_path, monkeypatch, gates, writes, said=TESTER_SAID,
+             now=None):
+    """a run whose worker leaves tests/test_calc.py holding `now`, or takes
+    it out for None. -> (the section, the start commit)."""
+    place = a_repo(tmp_path / "repo")
+    start = start_of(place)
+    a_flow(tmp_path, "build", TESTER + WORKER + gates)
+
+    class Then(dict):
+        def items(self):
+            path = place / "tests" / "test_calc.py"
+            if now is None:
+                path.unlink()
+            else:
+                path.write_text(now, encoding="utf-8")
+            return super().items()
+
+    code, _ = running(tmp_path, monkeypatch, place, "build", {
+        "tester.md": ({"tests/test_calc.py": RED_TEST}, said),
+        "worker.md": (Then(writes), "done")})
+    assert code == stops.EXIT_OK
+    return section(read(folders()[-1] / "handoff.md")), start[:7]
+
+
+def test_a_proved_file_that_is_gone_is_never_said_to_be_as_it_is_now(
+        tmp_path, monkeypatch):
+    said, start = removing(tmp_path, monkeypatch, RED_FIRST, {
+        "calc.py": FIXED + "READY = True" + NL, SWAPPED: READY_TEST})
+    assert "    python -m pytest -q " + SWAPPED + "::test_ready" in said
+    assert ("- without the fix: the run started at " + start + "; the same"
+            " command there, with " + SWAPPED + " as it is now, fails;"
+            " tests/test_calc.py, which the red proof was shown on, is gone"
+            " from the place") in said
+    assert "with tests/test_calc.py as it is now" not in said
+
+
+def test_a_command_whose_only_test_file_is_gone_is_said_to_run_nothing(
+        tmp_path, monkeypatch):
+    said, start = removing(tmp_path, monkeypatch, "", {"calc.py": FIXED})
+    assert ("- without the fix: the run started at " + start + ";"
+            " tests/test_calc.py, which the command names, is gone from the"
+            " place, so the command has no test to run there") in said
+    assert "now, fails" not in said
+
+
+def test_a_command_whose_test_is_gone_from_its_file_is_said_to_run_nothing(
+        tmp_path, monkeypatch):
+    said, start = removing(
+        tmp_path, monkeypatch, "", {"calc.py": FIXED},
+        said="FAILS: x" + NL + "TEST: tests/test_calc.py::test_add" + NL,
+        now="def test_other():" + NL + "    assert True" + NL)
+    assert ("; tests/test_calc.py::test_add, which the command names, is gone"
+            " from the place, so the command has no test to run there") in said
+    assert "now, fails" not in said
+
+
 def test_a_run_with_no_red_proof_has_no_section(tmp_path, monkeypatch):
     place = a_repo(tmp_path / "repo")
     a_flow(tmp_path, "build", WORKER)

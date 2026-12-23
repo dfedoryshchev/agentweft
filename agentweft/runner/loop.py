@@ -305,6 +305,7 @@ def go(leg):
                               or bool(run.order.skip or run.order.proof),
                               proof=run.order.proof,
                               unproved=unproved,
+                              proof_gone=observed_or_why(run.order.gone)[0],
                               shadowed=hits,
                               told=told,
                               police=police.handoff_lines(
