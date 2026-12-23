@@ -1012,7 +1012,7 @@ def set_up(unrecorded):
                                     or {}).get("in") or pick_up, s))
             for s in before + ([start] if closing else []))
         print("picking " + pick_up + " up at " + start)
-    seen =state.last_output(flow, run.workdir, asked)
+    seen = state.last_output(flow, run.workdir, asked)
     folder = state.RUNS / run_id
     folder.mkdir(parents=True, exist_ok=True)
     run.folder = folder

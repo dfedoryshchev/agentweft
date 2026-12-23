@@ -172,8 +172,9 @@ def go(leg):
         """write the run's handoff.md from what the runner knows, and hand
         back (its path, its lines). a run that got through is read for the
         requested work it left undone (`undone.items`), kept on
-        `run.left_undone` for its exit code. any run but an interrupted one
-        is read for the tests it wrote and lost (`undone.observed`) and the
+        `run.left_undone` for its exit code; a part a leg before left is on
+        the head and not in the `left-undone` gate's ok. any run but an
+        interrupted one is read for the tests it wrote and lost (`undone.observed`) and the
         routed cases its writer removed (`wouldpass.removed`), observed
         only; a reader that raises is a line that it could not be read. a
         stopped run's read of the tests it leaves red, and of the ones held
@@ -187,7 +188,7 @@ def go(leg):
         trail.flush(every=True)
         ran = passes(trail, run, fm)
         warm.leftover(run, trail)
-        part, seen_lost, unread = [], [], []
+        part, seen_lost, unread, here = [], [], [], []
         if not stopped or stopped.get("cause") != stops.INTERRUPT:
             began = time.monotonic()
             for what, reader in (
@@ -208,11 +209,13 @@ def go(leg):
                 every = list(earlier) + ran
                 part = undone.items(run, fm, every)
                 run.left_undone = part
-                seen_lost = seen_lost + undone.taken_on(run, every)
+                here = undone.taken_on(run, every, here=True)
             if getattr(run, "lost_ran", False) and trail.closed:
                 trail.timed("left-undone", trail.closed[-1][0].step,
-                            since(began), not seen_lost and not unread,
+                            since(began), not (seen_lost or here or unread),
                             began=began)
+            if not stopped:
+                seen_lost = seen_lost + undone.taken_on(run, every)
         unproved, why = observed_or_why(lambda: proof_at_end(
             run, trail, stopped["at"] if stopped else came_from or todo[-1]))
         if why:

@@ -601,6 +601,46 @@ def test_a_step_s_answer_after_a_park_takes_the_place_of_the_one_before():
     assert undone.taken_on(run, [a_pass("worker.md", "tests", True)]) == []
 
 
+@pytest.mark.parametrize("part, waits, ok", [
+    (False, 0, True), (False, 1, True), (True, 1, True), (True, 0, False)],
+    ids=["no part", "no part, carried on", "a part left in the leg before",
+         "a part of the leg itself"])
+def test_a_part_of_a_leg_before_is_not_in_the_gate_s_ok(tmp_path, monkeypatch,
+                                                        part, waits, ok):
+    """the worker writes a second red test and takes it away, so the end runs
+    it, green on the code the patcher leaves."""
+    import json
+    import shutil
+
+    import test_redorder_resume as legs
+
+    both = legs.WORKER_TEST + (NL + NL + "def test_lost():" + NL
+                               + "    assert total([]) == 0" + NL)
+    said = legs.WORKER_SAID + (left_line("total(None) raises", "not mine")
+                               + NL if part else "")
+    place = legs.a_repo(tmp_path / "proj")
+    shutil.copytree(legs.flow_path("fix-with-test"),
+                    tmp_path / "flows" / "fix-with-test")
+    code, _ = legs.running(tmp_path, monkeypatch, place, {
+        "worker.md": [({"test_calc.py": both}, "no test named"),
+                      ({"test_calc.py": legs.WORKER_TEST}, said)],
+        "patcher.md": ({"calc.py": legs.FIXED},
+                       legs.ASKS if waits else legs.DONE),
+        ACCEPT: ({}, "")}, "--task", legs.TASK)
+    if waits:
+        code, _ = legs.running(tmp_path, monkeypatch, place, {
+            "patcher.md": ({}, legs.DONE), ACCEPT: ({}, "")}, "--resume",
+            legs.folders()[-1].name, "--answer", "0, the same as sum([])")
+    last = legs.folders()[-1]
+    gates = [json.loads(l) for l in (last / "gates.jsonl").read_text(
+        encoding="utf-8").splitlines()]
+    assert code == stops.EXIT_OK
+    assert [g["ok"] for g in gates if g["gate"] == "left-undone"] == [ok]
+    head = (last / "handoff.md").read_text(encoding="utf-8").split(NL)
+    assert under(head, front.TAKEN_ON) == (
+        [told("total(None) raises")] if part else [])
+
+
 def a_pass(step, writes, changed):
     return {"step": step, "writes": writes, "facts": {"changed": changed}}
 

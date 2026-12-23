@@ -420,15 +420,17 @@ def items(run, fm, passes=None):
             if not by and not before]
 
 
-def taken_on(run, passes=None):
+def taken_on(run, passes=None, here=False):
     """-> the head's observed lines for each part a step left undone that a
     later step, held to the product code, changed the place after: the run
     got through its gates, so the outcome is not changed for it; nor is it
-    for any other part a step left before the run was carried on."""
+    for any other part a step left before the run was carried on. `here`
+    keeps the parts this leg's own steps left only."""
     from . import front
 
     return [front.Observed(line, front.TAKEN_ON if by else front.LEFT_EARLIER)
-            for line, by, before in left(run, passes) if by or before]
+            for line, by, before in left(run, passes)
+            if (by or before) and not (here and before)]
 
 
 def observed(run, fm, stopped=False):
