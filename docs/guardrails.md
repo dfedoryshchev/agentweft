@@ -1227,12 +1227,17 @@ the cli itself reads none of the place's files as settings or instructions:
 every `claude` step loads the operator's settings only (`providers.md`, "what
 a place may hand the cli"). the place's root `CLAUDE.md`, `.claude/CLAUDE.md`
 and `.claude/rules/*.md` are read once at the start, beside this digest, and
-handed to every step as text from `<run>/brief/place.md`; `AGENTS.md`,
-`CLAUDE.local.md`, a subfolder's `CLAUDE.md`, `.claude/settings.json`, its
+handed to every step as text from `<run>/brief/place.md`, with the files of
+the place their import lines name (`providers.md`, "what a place may hand the
+cli"); any other `AGENTS.md`, `CLAUDE.local.md`, a subfolder's `CLAUDE.md`, `.claude/settings.json`, its
 hooks and `.mcp.json` are never loaded. the guard still watches all of them:
 a step writing one is writing what a later reader, or a later run, takes in.
-a handed file that is a symlink is read through the link, wherever it
-points, and handed as that text: a floor beside the ones above, since the
+the digest holds an imported file as well, and one that moved between the
+digest and the read is handed as `unreadable`. a step that edits one that is
+no instruction file by its name, a `README.md` say, is not refused for it:
+every step is handed the text as it read at the start either way.
+one of the three named here that is a symlink is read through the link,
+wherever it points, and handed as that text: a floor beside the ones above, since the
 model's own read tool can follow the link too.
 
 ## the scope fence

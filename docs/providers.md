@@ -1127,7 +1127,16 @@ person, so every `claude` step, granted or not, loads only the user source:
 - what a step wrote to one of those files after the start is not handed:
   the brief is the start's, and the briefing guard (`guardrails.md`) refuses
   a step whose model would start after one changed.
-- not handed, and not loaded either: `AGENTS.md` (the cli never read it),
+- an import line in one of them, `@<path>` alone on its line (a list bullet
+  before it allowed), hands the file it names too, after those files and
+  under its own path, once each. the path is read from the folder of the file
+  that imports it, and an imported file's own import lines count, four hops
+  at most. only a file of the place is imported: a path or a link that leads
+  outside it, one that names no file and a fifth hop stay as written, and a
+  line under that file says so, `(not imported, left as written: @<path> -
+  <why>)`. a `@` in backticks, in a code fence, an indented block or an html
+  comment, or inside a sentence is text, and stays as it is.
+- not handed, and not loaded either: an `AGENTS.md` no file above imports,
   `CLAUDE.local.md`, and a `CLAUDE.md` in a subfolder, which the cli loaded
   when a tool opened a file under it. a step may still Read any of them.
 

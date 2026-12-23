@@ -15,13 +15,20 @@ repo is not the person. so the cli no longer reads the place's instruction
 files either, and the run hands the ones it read itself, as text: the root
 CLAUDE.md, `.claude/CLAUDE.md` and every `.md` under `.claude/rules/`, as they
 read when the run started (`handed`, `text`), in one file under the run's own
-folder that every `claude` step is passed. the run's record keeps the digest
+folder that every `claude` step is passed. the cli also expanded an import
+line there (`@AGENTS.md`), so the run hands the file it names too, when that
+is a file of the place (`reached`). the run's record keeps the digest
 and that text (`kept`), and a leg that picks the run up takes them from there
 (`carried`), never from the place as it is then.
 """
 import hashlib
 import os
+import posixpath
+import re
+import stat
 from pathlib import Path
+
+from agentweft.guardrails import shellwrite
 
 NAMES = ("claude.md", "claude.local.md", "agents.md", ".mcp.json")
 
@@ -32,6 +39,17 @@ FILE = "place.md"
 HEAD = "the place's instruction files, as they read when the run started."
 UNREAD = "unreadable: "
 
+IMPORT = re.compile(r"^ {0,3}(?:[-*+] +)?@(\S+)\s*$")
+FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$")
+# windows gives a link's target with `\\?\` before its drive
+DEVICE = re.compile(r"^//[?.]/(?=[A-Za-z]:/)")
+HOPS = 4
+LINKS = 40
+LEFT = "(not imported, left as written: {})\n"
+OUTSIDE = "outside the place"
+MISSING = "no such file in the place"
+FAR = "past " + str(HOPS) + " hops"
+
 
 def watched(rel):
     parts = rel.split("/")
@@ -40,8 +58,106 @@ def watched(rel):
     return ".claude" in parts[:-1] or parts[-1].lower() in NAMES
 
 
+def import_lines(text):
+    """-> [the path an import line names, as written], in order: `@<path>` on
+    a line of its own, a list bullet before it allowed. a line in a code
+    fence, an indented block or an html comment is none, and neither is a
+    `@` in backticks or inside a sentence."""
+    out, fence, comment = [], "", False
+    for line in text.lstrip("\ufeff").split("\n"):
+        if comment:
+            comment = "-->" not in line
+            continue
+        m = FENCE.match(line)
+        if fence:
+            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = ""
+            continue
+        if m:
+            fence = m.group(1)
+            continue
+        if "<!--" in line:
+            comment = "-->" not in line.split("<!--")[-1]
+            continue
+        m = IMPORT.match(line)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
+def target_of(place, rel, said):
+    """-> (the path from the place of the file `said` names in the file
+    `rel`, "") or (None, why it is not imported). each link on the way is
+    read, never followed by the system, so one that leads out of the place,
+    onto a share above all, is refused before anything asks for it."""
+    home = shellwrite.share_of(place)
+    folder = posixpath.dirname(place.replace("\\", "/") + "/" + rel)
+    for _ in range(LINKS):
+        said = said.replace("\\", "/")
+        if said.startswith("~") or \
+                shellwrite.share_of(said) not in ("", home):
+            return None, OUTSIDE
+        said = shellwrite.as_written(DEVICE.sub("", said), folder)
+        root, below = shellwrite.within(said, [place])
+        if root is None:
+            return None, OUTSIDE
+        parts = below.split("/")
+        for n in range(1, len(parts) + 1):
+            at = posixpath.join(root.replace("\\", "/"), *parts[:n])
+            try:
+                st = shellwrite.what_is(at)
+                if st is None:
+                    return None, MISSING
+                if shellwrite.is_link(st):
+                    said = posixpath.join(os.readlink(at), *parts[n:])
+                    folder = posixpath.dirname(at)
+                    break
+            except (OSError, ValueError):
+                return None, MISSING
+        else:
+            return (below, "") if stat.S_ISREG(st.st_mode) else (None, MISSING)
+    return None, MISSING
+
+
+def reached(where, briefed):
+    """-> [(path from the place, its bytes or None, [the line's path as
+    written, why it is not imported])] for the instruction files of `briefed`
+    a `claude` step is handed, then the files their import lines name, the
+    nearest hop first and each file once."""
+    place = os.path.abspath(str(where))
+    first = [r for name in FIRST for r in sorted(briefed)
+             if r.lower() == name]
+    rules = sorted(r for r in briefed
+                   if r.startswith(RULES) and r.lower().endswith(".md"))
+    spelt = dict((os.path.normcase(r), r) for r in briefed)
+    queue = [(r, 0) for r in first + rules]
+    seen = set(os.path.normcase(r) for r, _ in queue)
+    out = []
+    for rel, hop in queue:
+        try:
+            raw = (Path(place) / rel).read_bytes()
+        except OSError:
+            raw = None
+        left = []
+        out.append((rel, raw, left))
+        for said in import_lines((raw or b"").decode("utf-8", "replace")):
+            to, why = target_of(place, rel, said)
+            if to is not None and os.path.normcase(to) in seen:
+                continue
+            if to is not None and hop == HOPS:
+                to, why = None, FAR
+            if to is None:
+                if [said, why] not in left:
+                    left.append([said, why])
+                continue
+            seen.add(os.path.normcase(to))
+            queue.append((spelt.get(os.path.normcase(to), to), hop + 1))
+    return out
+
+
 def digest(where):
-    """-> {path relative to the place: sha256 of what is in it}."""
+    """-> {path relative to the place: sha256 of what is in it}, the files
+    the handed ones import (`reached`) included."""
     root = Path(where)
     out = {}
     for top, dirs, files in os.walk(root):
@@ -55,35 +171,40 @@ def digest(where):
                 out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
             except OSError:
                 out[rel] = "unreadable"
+    for rel, raw, _ in reached(root, out):
+        if rel not in out:
+            out[rel] = "unreadable" if raw is None else \
+                hashlib.sha256(raw).hexdigest()
     return out
 
 
 def changed(before, after):
-    """-> the paths written, edited or removed between the two, sorted."""
+    """-> the instruction files (`watched`) written, edited or removed
+    between the two, sorted. a file that is in the digest only because one
+    of them imports it may be a step's to edit, a README for one, and what
+    every step is handed of it is the start's either way."""
     return sorted(p for p in set(before) | set(after)
-                  if before.get(p) != after.get(p))
+                  if watched(p) and before.get(p) != after.get(p))
 
 
 def handed(where, briefed):
     """-> [(path relative to the place, its text, None when it could not be
     read)] for the instruction files `digest` found that a `claude` step is
-    handed: CLAUDE.md, then `.claude/CLAUDE.md`, then the rules by path. a
-    file whose bytes are no longer the ones the digest hashed counts as not
-    read: what is handed is what the run started on."""
-    first = [r for name in FIRST for r in sorted(briefed)
-             if r.lower() == name]
-    rules = sorted(r for r in briefed
-                   if r.startswith(RULES) and r.lower().endswith(".md"))
+    handed: CLAUDE.md, then `.claude/CLAUDE.md`, then the rules by path, then
+    what their import lines name (`reached`), each import left as written
+    said on one line under its file. a file whose bytes are no longer the
+    ones the digest hashed counts as not read: what is handed is what the run
+    started on."""
     out = []
-    for rel in first + rules:
-        try:
-            raw = (Path(where) / rel).read_bytes()
-        except OSError:
-            raw = None
-        if raw is not None and hashlib.sha256(raw).hexdigest() != briefed[rel]:
-            raw = None
-        out.append((rel, None if raw is None
-                    else raw.decode("utf-8", "replace")))
+    for rel, raw, left in reached(where, briefed):
+        if raw is None or hashlib.sha256(raw).hexdigest() != briefed.get(rel):
+            out.append((rel, None))
+            continue
+        said = raw.decode("utf-8", "replace")
+        if left:
+            said = said.rstrip("\r\n") + "\n\n" + LEFT.format(
+                "; ".join("@" + path + " - " + why for path, why in left))
+        out.append((rel, said))
     return out
 
 
