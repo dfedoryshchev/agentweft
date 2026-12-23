@@ -1129,7 +1129,10 @@ the proof on tests the run wrote is also read as the run goes: when a
 `writes: product` step passes, and at the end of the run, however it ended.
 a step that swaps the proved test for one of its own passes every gate, so
 each proved test that is not as it was proved is said, observed only: the
-outcome is not changed for it. the line is one of
+outcome is not changed for it. more than one in a file moved the same way are
+one line, `each of 17 tests of <file> (<the first three> and 14 more)` in
+place of the test. a helper, a constant or an import added beside a proved
+test that it does not read says nothing. the line is one of
 
 - `red-proof: <test>, proved red by the red-test gate on tester.md, is gone
   with its file as worker.md left it: nothing now shows the change is tested
@@ -1137,13 +1140,18 @@ outcome is not changed for it. the line is one of
   of its own` when the test was rewritten under its name);
 - `... has its own code as it was, but code in its file that it runs with
   changed as worker.md left it: the proof is of the test as it ran before`,
-  for a helper, a constant, an import or a mark beside it;
+  for a helper, a constant or an import it reads, itself or through what it
+  reads, a fixture it takes, and what pytest runs with it by its name (a
+  mark, a setup or teardown hook, an autouse fixture);
+- `... has its own code as it was, but code that may reach it changed in its
+  file as worker.md left it: whether it runs as it was proved is not known`,
+  for code that runs as the file loads (a call, a patch, a `*` import), and
+  for any other code beside a test that looks a name up as it runs;
 - `... holds other content as worker.md left it: its tests are not read one
   by one, so whether the proved one changed is not known`, for a file read
   whole.
 
-a proof kept before a test's own code was told from the code beside it says
-only that one of the two moved, and a test moved between two legs reads
+a proof kept before its file's text was kept with it says only that one of the two moved, and a test moved between two legs reads
 `since the leg before stopped`. on the step it is a `red-proof` entry under
 `gates` in `steps.jsonl` (`skipped`, with the line in `would`) and a line in
 `gates.md`; at the end it is a line of `gates.jsonl` with no `seq`, and the

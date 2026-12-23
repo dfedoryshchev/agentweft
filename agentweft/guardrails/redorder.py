@@ -56,7 +56,7 @@ from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import testedits, testread, worktree
 from agentweft.guardrails import writes as bounds
-from agentweft.guardrails.snapshot import _git, _sha, is_test
+from agentweft.guardrails.snapshot import _git, _sha, collected, is_test
 
 from .gates.redfirst_gate import RedFirstGate
 from .gates.redtest_gate import named_test
@@ -72,11 +72,13 @@ CONFTESTS = OBSERVE
 CODE, BYTES = "code:", "bytes:"
 
 # how a proved test is not as it was proved: gone with its file or from it,
-# its own code changed, only code it runs with in its file changed, one of
-# those two in a record that does not say which, or a file whose tests are
-# not read one by one holding other content
+# its own code changed, only code it reads in its file changed, only code
+# there that nothing shows it reads or not, one of those in a record that
+# does not say which, or a file whose tests are not read one by one holding
+# other content
 FILE_GONE, GONE = "gone with its file", "gone"
 CHANGED, BESIDE = "its own code changed", "code beside it changed"
+LOADED = "code that may reach it changed"
 MOVED, UNREAD = "not as it was proved", "its file changed"
 
 
@@ -274,7 +276,7 @@ class Order(object):
                 return {"how": "gate", "step": step, "gate": r.gate,
                         "source": source, "tests": dict(found),
                         "ids": ids, "nodes": nodes,
-                        "own": self.owned(nodes),
+                        "text": self.texts(nodes),
                         "shapes": self.shapes(nodes),
                         "conftests": self.conftests(dict(found))}
         return None
@@ -301,13 +303,11 @@ class Order(object):
             if not new:
                 shown["tests"][f] = sha
             if left and (not new or f in shown["nodes"]):
-                own = (held.get("own") or {}).get(f) or {}
                 shown["nodes"][f] = dict(left, **shown["nodes"].get(f, {}))
-                shown["own"][f] = dict(
-                    dict((t, own[t]) for t in left if t in own),
-                    **shown["own"].get(f, {}))
+                if not new and f in (held.get("text") or {}):
+                    shown["text"][f] = held["text"][f]
         base["again"] = dict((k, shown[k]) for k in (
-            "step", "gate", "tests", "nodes", "own"))
+            "step", "gate", "tests", "nodes", "text"))
         base.pop("since", None)
         return True
 
@@ -343,7 +343,7 @@ class Order(object):
             return [(f, UNREAD)]
         grown = base.get("kept")
         grown = (grown.get(f) if isinstance(grown, dict) else None) or {}
-        was = (held.get("own") or {}).get(f) or {}
+        was = (held.get("text") or {}).get(f)
         out = []
         for t, sha in sorted(ids.items()):
             code = testedits.code_of(source, f, t)
@@ -353,8 +353,9 @@ class Order(object):
             now = _sha(code.encode("utf-8"))
             if now == sha or now in (grown.get(t) or ()):
                 continue
-            out.append((t, MOVED if t not in was else BESIDE
-                        if was[t] == own_code(source, f, t) else CHANGED))
+            how = MOVED if was is None else how_moved(was, source, f, t)
+            if how:
+                out.append((t, how))
         return out
 
     def gone(self):
@@ -393,15 +394,15 @@ class Order(object):
             self.dropped = _kept_in(folder).get("dropped") or None
         return self.saw("")
 
-    def owned(self, nodes):
-        """-> {proved file: {test id: `own_code` of it}} for the tests
-        `nodes` holds by their code, as the place holds them now."""
+    def texts(self, nodes):
+        """-> {proved file: its text} for the files whose tests `nodes`
+        holds by their code, as the place holds them now: what a later read
+        of one is compared with (`how_moved`)."""
         out = {}
-        for f, held in (nodes or {}).items():
+        for f in nodes or {}:
             try:
-                source = (self.start.place / f).read_bytes().decode("utf-8")
-                out[f] = dict((t, own_code(source, f, t)) for t in held)
-            except (OSError, SyntaxError, ValueError):
+                out[f] = (self.start.place / f).read_bytes().decode("utf-8")
+            except (OSError, ValueError):
                 continue
         return out
 
@@ -698,13 +699,172 @@ class Order(object):
             held, indent=1, sort_keys=True).encode("utf-8"))
 
 
-def own_code(source, name, test):
-    """-> a hash of the test `test` (an id under `name`) itself in `source`,
-    every definition under its id (pytest runs the last one), without the
-    code it reads."""
+# what pytest calls or reads in a test module, or in a class of one, by its
+# name alone, lower case and without the `_`
+HOOKS = frozenset(["asyncsetup", "asyncteardown"] + [
+    when + what for when in ("setup", "teardown")
+    for what in ("", "module", "class", "function", "method")])
+# a name read through one of these is not in the code as a name
+DYNAMIC = frozenset(("globals", "locals", "vars", "eval", "exec"))
+
+
+def own_code(tree, name, test):
+    """-> [every definition of the test `test` (an id under `name`) in
+    `tree`]: pytest runs the last one."""
     plain = test.split("[", 1)[0]
-    return _sha("\n".join(ast.dump(n) for t, n in testedits._named_tests(
-        ast.parse(source), name) if t == plain).encode("utf-8"))
+    return [n for t, n in testedits._named_tests(tree, name) if t == plain]
+
+
+def how_moved(was, now, name, test):
+    """-> how the test `test` of the python source `was` is moved in `now`,
+    "" when it runs as it did: CHANGED for its own code, BESIDE for code of
+    its file it reads (`reach`), LOADED for code there that nothing shows it
+    reads or not. code beside it that it does not read, a helper or an import
+    a new test brought, says nothing."""
+    then, later = ast.parse(was), ast.parse(now)
+    old, new = own_code(then, name, test), own_code(later, name, test)
+    if [ast.dump(n) for n in old] != [ast.dump(n) for n in new]:
+        return CHANGED
+    runs, loads = reach(then, old)
+    runs_now, loads_now = reach(later, new)
+    return BESIDE if runs != runs_now else \
+        LOADED if loads != loads_now else ""
+
+
+def by_pytest(bound):
+    """whether pytest reads a name bound in a test module, or in a class of
+    one, by the name alone: a mark, a plugin list, a hook, `__test__`."""
+    return bound.startswith("pytest_") or bound in (
+        "pytestmark", "__test__") or bound.replace("_", "").lower() in HOOKS
+
+
+def _wide(node):
+    """-> (the names the code of `node` reads, takes as a fixture or spells
+    as a string, the attributes it reads)."""
+    names, attrs = testedits._reads(node), set()
+    for n in ast.walk(node):
+        if isinstance(n, ast.Attribute):
+            attrs.add(n.attr)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            names.add(n.value)
+        elif isinstance(n, ast.Call) and getattr(
+                n.func, "attr", "") == "getfixturevalue" and not all(
+                    isinstance(a, ast.Constant) for a in n.args):
+            names.add("globals")
+    return names, attrs
+
+
+def _parts(body, top=True):
+    """-> [(the names it binds, the statement, one binding of an import as
+    text or "")] for the code in `body`, a module's or a test class's, an
+    import name by name, no docstring."""
+    out = []
+    for node in body:
+        if testedits._docstring(node):
+            continue
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            out.extend(([bound], node, bound + " = " + to)
+                       for bound, to in testedits._bound(node))
+            continue
+        bound = [n for n, _ in testedits._bound(node, top)]
+        if isinstance(node, testedits.COMPOUND):
+            bound = [n for found, _, _ in _parts(_under(node), False)
+                     for n in found]
+        out.append((bound, node, ""))
+    return out
+
+
+def _under(node):
+    """-> the statements right in the bodies of a compound one."""
+    out = []
+    for part in ("body", "orelse", "finalbody"):
+        out.extend(getattr(node, part, None) or [])
+    for handler in getattr(node, "handlers", None) or []:
+        out.extend(handler.body)
+    return out
+
+
+def _main_guard(node):
+    test = node.test if isinstance(node, ast.If) else None
+    return isinstance(test, ast.Compare) and not node.orelse and \
+        getattr(test.left, "id", "") == "__name__" and len(test.ops) == 1 \
+        and isinstance(test.ops[0], ast.Eq)
+
+
+def _quiet(node):
+    """whether a statement does nothing as the file loads but bind the names
+    it binds: a definition, an import of names, an assignment to plain names,
+    an `if` or a `try` of those, a main guard pytest never enters."""
+    if _main_guard(node):
+        return True
+    if isinstance(node, (ast.If, ast.Try)):
+        asks = getattr(node, "test", None) or ast.Pass()
+        return not any(isinstance(n, ast.Call) for n in ast.walk(asks)) \
+            and all(_quiet(n) for n in _under(node))
+    if isinstance(node, ast.ImportFrom):
+        return all(a.name != "*" for a in node.names)
+    return isinstance(node, (ast.Import, ast.Pass)) or \
+        testedits._docstring(node) or not testedits._acts(node)
+
+
+def reach(tree, tests):
+    """-> (the code of `tree` the test runs with, the code there that may
+    reach it and nothing shows whether), each as text, the test's own code
+    out. `tests` is its definitions (`own_code`). it runs with each statement
+    that binds a name it reads, takes as a fixture or spells as a string,
+    itself or through what those read, with what pytest reads by its name
+    (`by_pytest`), an autouse fixture, and its class's bases, decorators and
+    the members it reads. a statement that acts as the file loads (`_quiet`)
+    may reach it; so may all of the file once it looks a name up as it runs
+    (DYNAMIC)."""
+    names, attrs = set(), set()
+
+    def read(node):
+        found = _wide(node)
+        names.update(found[0])
+        attrs.update(found[1])
+
+    for node in tests:
+        read(node)
+    home = next((c for c in tree.body if isinstance(c, ast.ClassDef)
+                 and any(t in c.body for t in tests)), None)
+    head = home.decorator_list + home.bases + home.keywords if home else []
+    for node in head:
+        read(node)
+    parts = [(bound, node, said, False) for bound, node, said
+             in _parts(tree.body) if node is not home and node not in tests]
+    if home:
+        parts += [(bound, node, said, True) for bound, node, said
+                  in _parts(home.body, False) if node not in tests]
+    taken = set()
+    grew = True
+    while grew:
+        grew = False
+        for n, (bound, node, said, member) in enumerate(parts):
+            if n in taken or not (
+                    any(b in names or member and b in attrs for b in bound)
+                    or not testedits._is_test_func(node)
+                    and any(by_pytest(b) for b in bound)
+                    or any(testedits._autouse(d) for d in getattr(
+                        node, "decorator_list", []))):
+                continue
+            taken.add(n)
+            grew = True
+            if not said:
+                read(node)
+    runs, imports, loads = [ast.dump(n) for n in head], [], []
+    for n, (bound, node, said, _) in enumerate(parts):
+        if n in taken and said:
+            imports.append((bound[0], said))
+        elif n in taken:
+            runs.append(ast.dump(node))
+        elif not _quiet(node) or names & DYNAMIC and not (
+                testedits._is_test_func(node)
+                or isinstance(node, ast.ClassDef) and collected(node)):
+            loads.append(said or ast.dump(node))
+    # two imports of one name keep their order, the last one being read
+    runs += [said for _, said in sorted(imports, key=lambda i: i[0])]
+    return "\n".join(runs), "\n".join(loads)
 
 
 def _bound(alias, module):

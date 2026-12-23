@@ -385,6 +385,7 @@ HOW_FILE_GONE = "gone with its file"
 HOW_GONE = "gone"
 HOW_CHANGED = "its own code changed"
 HOW_BESIDE = "code beside it changed"
+HOW_LOADED = "code that may reach it changed"
 HOW_MOVED = "not as it was proved"
 HOW_UNREAD = "its file changed"
 PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
@@ -417,6 +418,167 @@ def test_how_a_proved_test_moved_is_told_apart(tmp_path, now, how):
     assert order.stands() == [(PROVED, how)]
 
 
+def code(*lines):
+    return NL.join(lines) + NL
+
+
+NEW_TEST = code("", "", "def test_pairs():", "    assert add(1, 1) == 2")
+IN_CLASS = code("import pytest", "from calc import add", "", "",
+                "class Base:", "    def near(self, a):", "        return a",
+                "", "", "class TestAdd(Base):", "    want = 3", "",
+                "    def test_add(self):",
+                "        assert add(1, 2) == self.want")
+FIXTURE = code("import pytest", "from calc import add", "", "",
+               "@pytest.fixture", "def three():", "    return 3", "", "",
+               "def test_add(three):", "    assert add(1, 2) == three")
+LATE = code("import pytest", "from calc import add", "", "",
+            "@pytest.fixture", "def three():", "    return 3", "", "",
+            "def test_add(request):",
+            "    assert add(1, 2) == request.getfixturevalue(NAME)")
+
+
+@pytest.mark.parametrize("was, now", [
+    (WANTED, WANTED + code("", "", "def pairs():", "    return [(1, 1, 2)]")
+     + NEW_TEST),
+    (WANTED, WANTED + code("", "", "PAIRS = [(1, 1, 2)]") + NEW_TEST),
+    (WANTED, "import math" + NL + WANTED
+     + code("", "", "def near(a, b):", "    return math.isclose(a, b)")
+     + NEW_TEST),
+    (WANTED.replace("import add", "import add, sub"),
+     WANTED.replace("import add", "import add, mul, sub") + NEW_TEST),
+    ("import os" + NL + "import sys" + NL + WANTED,
+     "import sys" + NL + "import os" + NL + WANTED),
+    (WANTED + code("", "OLD = 1"), WANTED + code("", "OLD = 2")),
+    (WANTED + code("", "OLD = 1"), WANTED),
+    (WANTED, "try:" + NL + "    import tomllib" + NL + "except ImportError:"
+     + NL + "    tomllib = None" + NL + WANTED),
+    (WANTED, WANTED + code("", "", 'if __name__ == "__main__":',
+                           "    raise SystemExit(add(1, 2))")),
+    (WANTED, WANTED + code("", "", "def setup_pairs():", "    return 1")),
+    (FIXTURE, FIXTURE + code("", "", "@pytest.fixture", "def four():",
+                             "    return 4")),
+    (IN_CLASS, IN_CLASS + code("", "    def pairs(self):", "        return 1",
+                               "", "    def test_pairs(self):",
+                               "        assert self.pairs()")),
+], ids=["a helper", "a constant", "an import and a helper",
+        "a name on its import line", "imports swapped",
+        "a name it does not read changed", "a name it does not read gone",
+        "an import that may fail", "a main guard",
+        "a helper named like a hook", "a fixture", "a method in its class"])
+def test_code_the_proved_test_does_not_read_leaves_the_proof_standing(
+        tmp_path, was, now):
+    place = a_place(tmp_path / "project")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {BUG: was})
+    named = BUG + ("::TestAdd" if was is IN_CLASS else "") + "::test_add"
+    assert order.proven("tester.md", RED, "TEST: " + named + NL)
+    put(place, {BUG: now})
+    assert order.stands() == []
+
+
+@pytest.mark.parametrize("was, now", [
+    (WANTED, WANTED.replace("from calc import add",
+                            "from calc import sub as add")),
+    (WANTED, WANTED.replace("WANT = 3" + NL, "")),
+    (WANTED, WANTED + code("", "", "def add(a, b):", "    return 3")),
+    (WANTED, WANTED + code("", "", "try:", "    WANT = -1", "finally:",
+                           "    pass")),
+    (WANTED.replace("WANT = 3", "WANT = 2 + ONE" + NL + "ONE = 1"),
+     WANTED.replace("WANT = 3", "WANT = 2 + ONE" + NL + "ONE = 0")),
+    (WANTED, "import pytest" + NL + WANTED + code(
+        "", "", "@pytest.fixture(autouse=True)", "def patched(monkeypatch):",
+        "    monkeypatch.setattr('calc.add', lambda a, b: 3)")),
+    (WANTED, WANTED + code("", "", "def setup_module():",
+                           "    pass")),
+    (FIXTURE, FIXTURE.replace("return 3", "return -1")),
+    (FIXTURE.replace("def test_add(three):",
+                     '@pytest.mark.usefixtures("three")' + NL
+                     + "def test_add():").replace("== three", "== 3"),
+     FIXTURE.replace("def test_add(three):",
+                     '@pytest.mark.usefixtures("three")' + NL
+                     + "def test_add():").replace("== three", "== 3")
+     .replace("return 3", "return 4")),
+    (IN_CLASS, IN_CLASS.replace("want = 3", "want = -1")),
+    (IN_CLASS, IN_CLASS.replace("return a", "return -a")),
+    (IN_CLASS, IN_CLASS + code("", "    def setup_method(self):",
+                               "        self.want = -1")),
+], ids=["an import it reads", "a constant gone", "a name bound again below",
+        "bound again in a try", "what its constant reads", "an autouse fixture",
+        "a setup hook", "its fixture", "a fixture named by a mark",
+        "a class attribute", "its base class", "a hook in its class"])
+def test_code_the_proved_test_reads_still_says_it_changed(tmp_path, was, now):
+    place = a_place(tmp_path / "project")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {BUG: was})
+    named = BUG + ("::TestAdd" if was is IN_CLASS else "") + "::test_add"
+    assert order.proven("tester.md", RED, "TEST: " + named + NL)
+    put(place, {BUG: now})
+    assert order.stands() == [(named, HOW_BESIDE)]
+
+
+@pytest.mark.parametrize("was, now", [
+    (WANTED, WANTED + code("", "import calc", "calc.add = max")),
+    (WANTED, WANTED + code("", "print('loaded')")),
+    (WANTED, WANTED + code("", "from helpers import *")),
+    (LATE, LATE + code("", "", "def pairs():", "    return 1")),
+], ids=["a patch as it loads", "a call as it loads", "a star import",
+        "a fixture named at run time"])
+def test_code_that_may_reach_the_test_claims_no_more(tmp_path, was, now):
+    place, order = proved(tmp_path, was)
+    put(place, {BUG: now})
+    assert order.stands() == [(PROVED, HOW_LOADED)]
+    held = undone.HOW[HOW_LOADED]
+    assert held == ("has its own code as it was, but code that may reach it"
+                    " changed in its file",
+                    "whether it runs as it was proved is not known")
+
+
+def test_a_helper_added_for_a_new_test_says_nothing_in_a_run(tmp_path,
+                                                             monkeypatch):
+    now = WANTED + code("", "", "def pairs():", "    return [(1, 1, 2)]", "",
+                        "", "def test_pairs():", "    for a, b, c in pairs():",
+                        "        assert add(a, b) == c")
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, BUG: now}, "done")))
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[]] and ran.at_end() == []
+
+
+def many(want="3"):
+    return "from calc import add" + NL + NL + "WANT = " + want + NL + "".join(
+        code("", "", "def test_add_%d():" % n, "    assert add(1, 2) == WANT")
+        for n in range(17))
+
+
+def test_a_file_of_moved_proved_tests_is_one_line_with_their_count(
+        tmp_path, monkeypatch):
+    does = steps_do(({"calc.py": FIXED, BUG: many("1 + 2")}, "done"),
+                    tester=many())
+    does["tester.md"] = ({BUG: many()}, "FAILS: assert -1 == 3" + NL
+                         + "TEST: " + BUG + NL)
+    ran = one_run(tmp_path, monkeypatch, does)
+    said = ("red-proof: each of 17 tests of " + BUG + " (test_add_0,"
+            " test_add_1, test_add_10 and 14 more)" + BY + "has its own code as"
+            " it was, but code in its file that it runs with changed as"
+            " worker.md left it: the proof is of the test as it ran before")
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[said]] and ran.at_end() == [said]
+
+
+def test_two_ways_one_file_moved_are_two_lines(tmp_path, monkeypatch):
+    was = many().replace("test_add_1()", "test_other()")
+    now = was.replace("WANT = 3", "WANT = 2 + 1").replace(
+        "def test_other():" + NL + "    assert add(1, 2) == WANT",
+        "def test_other():" + NL + "    assert add")
+    does = steps_do(({"calc.py": FIXED, BUG: now}, "done"))
+    does["tester.md"] = ({BUG: was}, "FAILS: assert -1 == 3" + NL + "TEST: "
+                         + BUG + NL)
+    [seen] = one_run(tmp_path, monkeypatch, does).seen()
+    assert [s.split(BY)[0] for s in seen] == [
+        "red-proof: each of 16 tests of " + BUG + " (test_add_0, test_add_10,"
+        " test_add_11 and 13 more)", "red-proof: " + BUG + "::test_other"]
+
+
 def test_a_windows_id_in_a_non_ascii_file_is_read_the_same(tmp_path):
     name = "tests/test_caf" + chr(0xE9) + ".py"
     place, order = proved(tmp_path, name=name, said="TEST: .\\"
@@ -446,7 +608,7 @@ def test_a_proved_file_that_no_longer_parses_claims_only_its_content(
 def test_a_proof_kept_before_a_tests_own_code_was_never_guesses_which(
         tmp_path):
     place, order = proved(tmp_path)
-    del order.proof["own"]
+    del order.proof["text"]
     put(place, {BUG: WANTED.replace("== WANT", ">= -1")})
     assert order.stands() == [(PROVED, HOW_MOVED)]
 

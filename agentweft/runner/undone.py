@@ -56,6 +56,9 @@ HOW = {
     redorder.BESIDE: (
         "has its own code as it was, but code in its file that it runs with"
         " changed", "the proof is of the test as it ran before"),
+    redorder.LOADED: (
+        "has its own code as it was, but code that may reach it changed in its"
+        " file", "whether it runs as it was proved is not known"),
     redorder.MOVED: (
         "is not as it was proved, in its own code or in code it runs with",
         "the proof is of the test as it ran before"),
@@ -334,29 +337,46 @@ def observed(run, fm, stopped=False):
 
 
 def unproved(run, at=""):
-    """-> a line for each test of the run's red proof that is not as it was
-    proved (`Order.stands`), naming the step that moved it, `at` when none is
-    noted. a test renamed or moved word for word, and one a ruling the
-    test-edits check would take lets change, have none."""
+    """-> a line for the tests of one file in the run's red proof that are
+    not as they were proved in one way (`Order.stands`), with their count and
+    the step that moved them, `at` when none is noted. a test renamed or
+    moved word for word, and one a ruling the test-edits check would take
+    lets change, are in none."""
     order = getattr(run, "order", None)
     if order is None:
         return []
     base = order.proof or order.dropped or {}
     held = base.get("again") or base
-    out = []
+    groups = {}
     for test, how in order.stands():
         if how in (redorder.FILE_GONE, redorder.GONE) and renamed(run, test) \
                 or let_go(run, test):
             continue
         by = order.by(test)
-        by = at if by is None else by
+        groups.setdefault((test.partition("::")[0], how,
+                           at if by is None else by), []).append(test)
+    out = []
+    for (path, how, by), tests in groups.items():
         what, so = HOW[how]
-        out.append(GATE + ": " + test + ", proved red by the "
+        out.append(GATE + ": " + counted(path, tests) + ", proved red by the "
                    + held.get("gate", "") + " gate on " + held.get("step", "")
                    + ", " + what + (" as " + by + " left it" if by
                                     else " since the leg before stopped")
                    + ": " + so)
     return out
+
+
+NAMED = 3
+
+
+def counted(path, tests):
+    """-> one test by its id, more by their count and the first NAMED."""
+    if len(tests) == 1:
+        return tests[0]
+    more = len(tests) - NAMED
+    return ("each of " + str(len(tests)) + " tests of " + path + " ("
+            + ", ".join(t.partition("::")[2] for t in tests[:NAMED])
+            + (" and " + str(more) + " more" if more > 0 else "") + ")")
 
 
 def renamed(run, test):
