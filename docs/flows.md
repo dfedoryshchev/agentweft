@@ -154,10 +154,15 @@ a quote in doubt:
   committed), one git ignores when the brief quotes it (a `.env` the run
   made), or anything in a folder git ignores or does not track, is named
   without its lines, since the brief goes into every later prompt and onto
-  disk. outside a git work tree every file is quoted but one named like a
-  credential (`.env`, `.env.*`, `.netrc`, `.pypirc`, `.npmrc`,
-  `.git-credentials`, `*.pem`, `*.key`, and an `id_` key with no extension,
-  `id_rsa`)
+  disk. a file that may hold a credential is never quoted, whether git tracks
+  it or not: one named like one (`.env`, `.env.*`, `.netrc`, `.pypirc`,
+  `.npmrc`, `.git-credentials`, `*.pem`, `*.key`, and an `id_` key with no
+  extension, `id_rsa`), one in an ssh or cloud credentials folder, and
+  anything under `.git/`, judged by where a link leads. the line that names
+  it stays, with `(not quoted: it may hold a secret)` under it, and so for
+  every line of a file agentweft puts in a prompt: a fact's anchored lines,
+  what a fact's check found, a cited line handed to a consult and a line of
+  the project's docs
 
 a step gets what the steps before it in the flow's order found, so a step
 asked again with nothing new above it still gets the same prompt and the

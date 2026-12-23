@@ -154,7 +154,11 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
     it, then each folder up, then the rest, a doc that is one of `changed`
     left out (the step is handed it already), a file named only inside a
     longer name (`plan.md` in `budget-plan.md`) not taken for it, and a line
-    that names a path on the machine is not quoted."""
+    that names a path on the machine is not quoted. a doc that is a link to
+    a file that may hold a credential is named and never quoted
+    (`brief.withheld`); one named so itself is no doc (`place_refusal`)."""
+    from agentweft.runner.brief import withheld
+
     root = Path(root)
     terms = []
     for rel in changed or []:
@@ -187,8 +191,10 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
                           for m in pattern.finditer(l)))
         block = ["- " + rel + (" (instruction file)" if is_instruction(rel)
                                else "") + " names " + ", ".join(said) + ":"]
+        kept_back = withheld(root, rel)
         block.extend("  " + rel + ":" + str(n) + ": " + (
-            ON_MACHINE if near and factsguard.machine_path(l)
+            kept_back if kept_back
+            else ON_MACHINE if near and factsguard.machine_path(l)
             else l.strip()[:LINE]) for n, l in hits)
         size = sum(len(b) + 1 for b in block)
         if kept >= docs or used + size > chars:

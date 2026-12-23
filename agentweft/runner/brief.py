@@ -21,6 +21,7 @@ the live ones first and the stale ones marked. after them come the
 project's docs that name those files and the files project.yml says the
 step's role reads first, under a cap of their own (`retroedits.named`).
 """
+import os
 import re
 import subprocess
 import threading
@@ -208,6 +209,23 @@ def names_secret(path):
                 or police.secret(said))
 
 
+def withheld(root, path):
+    """-> the words said in place of a line of the file `path`, from `root`,
+    names when that file may hold a credential (`names_secret`), "" when it
+    does not. it is judged by the name it is given and by the one the file
+    system has for it, so a link, another case or a data stream's name of
+    windows leads to the same answer."""
+    from agentweft.guardrails import briefing
+
+    said = path.replace("\\", "/")
+    real = briefing.on_disk(str(root), said)
+    if os.name == "nt":
+        real = real.partition(":")[0]
+    if names_secret(real) or not os.path.isabs(said) and names_secret(said):
+        return "(not quoted: " + briefing.SECRET + ")"
+    return ""
+
+
 def listed(target, loose):
     """whether `target` is one of the paths git did not track when `loose`
     was taken (`untracked`), is in a folder of them, or is outside the
@@ -336,7 +354,9 @@ class Brief(object):
 
     def quote(self, path, first, last):
         """-> the lines as the place has them now, numbered, or [] for a
-        file outside the place or not there."""
+        file outside the place or not there; for one that may hold a
+        credential, tracked by git or not, one line that says so
+        (`withheld`)."""
         from agentweft.guardrails.shellwrite import share_of
 
         if self.where is None:
@@ -349,7 +369,12 @@ class Brief(object):
             target.relative_to(root)
         except (ValueError, OSError):
             return []
-        if not target.is_file() or not self.quotable(target):
+        if not target.is_file():
+            return []
+        kept_back = withheld(root, path)
+        if kept_back:
+            return ["    " + kept_back]
+        if not self.quotable(target):
             return []
         try:
             lines = target.read_text(encoding="utf-8",

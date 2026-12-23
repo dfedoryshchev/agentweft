@@ -782,8 +782,12 @@ def run_check(root, text, own=None):
         return True, ""
     said = "grep exits " + str(code) + ", the fact says " + str(check.want)
     if first:
-        said = (said + ": " + rel_of(root, first[0]) + ":" + str(first[1])
-                + ":" + first[2])
+        # not at the top: the on-read hook loads this file by its path alone
+        from agentweft.runner.brief import withheld
+
+        rel = rel_of(root, first[0])
+        said = (said + ": " + rel + ":" + str(first[1]) + ":"
+                + (withheld(root, rel) or first[2]))
     return False, said
 
 

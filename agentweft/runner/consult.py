@@ -31,6 +31,7 @@ import re
 from agentweft.flow.spec import OFF_ROUTE
 
 from . import goal, lead, ruling, stops, trace
+from .brief import withheld
 
 ROLES = OFF_ROUTE
 GRANT = ["read", "grep"]
@@ -152,7 +153,9 @@ def brief(run, role, what, asked, rec, cites):
         lines, _ = ruling.lines_of(run.workdir, ruling.path_of(rel), first,
                                    first, start)
         if lines and len(lines) >= first:
-            shown.append("- " + cite + ' "' + lines[first - 1].strip() + '"')
+            shown.append("- " + cite + " " + (
+                withheld(run.workdir, ruling.path_of(rel))
+                or '"' + lines[first - 1].strip() + '"'))
     rulings_now = run.rulings() if callable(getattr(run, "rulings", None)) \
         else []
     return (resolver.role_prompt(role + ".md").rstrip("\n")
