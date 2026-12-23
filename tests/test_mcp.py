@@ -59,10 +59,8 @@ def test_an_id_a_client_gives_is_one_folder_s_name():
     for given in ("", ".", "..", ".legs", "a/b", "a\\b", "a/", "/a", "a\\",
                   "\\\\host\\share\\" + name, str(Path.cwd() / name),
                   "../runs/" + name, "..\\runs\\" + name, "a" * 201,
-                  "a\0b", "\ud800", None, 5, ["a"], {"a": 1}):
+                  "a\0b", "\ud800", "C:x", "c:", None, 5, ["a"], {"a": 1}):
         assert not server.plain_id(given), given
-    # a drive with no slash is a path only where drives are
-    assert server.plain_id("C:x") is (Path("C:x").name == "C:x")
 
 
 @pytest.mark.parametrize("folder", ["elsewhere", "an" + chr(0xE4) + " two"])

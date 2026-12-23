@@ -1377,10 +1377,8 @@ def plain_id(given):
     from agentweft.runner import begin
 
     try:
-        # beside no_name's own rule: `C:x` holds no slash, and joined to a
-        # folder on Windows it leaves it
         return isinstance(given, str) and not begin.no_name(given) and \
-            Path(given).name == given and not given.startswith(".")
+            not given.startswith(".")
     except UnicodeEncodeError:
         return False
 
