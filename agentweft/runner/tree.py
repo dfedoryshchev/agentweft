@@ -543,10 +543,10 @@ def read_groups(path):
         return {}
     out = {}
     for line in raw.split("\n"):
-        ids = line.split()
-        if ids and ids[0].isdigit():
-            when = ids[1] if len(ids) > 1 and ids[1] != "-" else None
-            out[int(ids[0])] = when
+        # a birth read from `ps` is a date with spaces in it
+        pgid, _, when = line.strip().partition(" ")
+        if pgid.isdigit():
+            out[int(pgid)] = when if when not in ("", "-") else None
     return out
 
 

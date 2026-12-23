@@ -297,8 +297,24 @@ def test_a_kill_from_inside_the_leg_ends_the_leg_itself(tmp_path):
     assert (r.returncode, r.stdout) == (1, ""), r.stderr
 
 
+DATED = "Thu Dec  3 09:05:07 2026"
+
+
+def test_a_birth_said_as_a_date_is_read_back_whole_from_a_ledger(tmp_path):
+    ledger = tmp_path / "a.groups"
+    ledger.write_text("12 " + DATED + "\n34 5678\n56 -\n78\n",
+                      encoding="utf-8")
+    assert tree.read_groups(ledger) == {12: DATED, 34: "5678", 56: None,
+                                        78: None}
+
+
 @ON_LEDGER
-def test_a_kill_out_of_tries_still_ends_the_leg_and_its_groups(legs):
+@pytest.mark.parametrize("dated", [False, True])
+def test_a_kill_out_of_tries_still_ends_the_leg_and_its_groups(
+        legs, monkeypatch, dated):
+    if dated:
+        # as `ps -o lstart=` words it where there is no /proc
+        monkeypatch.setattr(tree, "born", lambda pid: DATED)
     leg = sleeper()
     group = subprocess.Popen([sys.executable, "-c",
                               "import time; time.sleep(60)"],
