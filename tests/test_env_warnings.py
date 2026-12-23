@@ -1,6 +1,5 @@
 """the suite under `python -X dev -W error::ResourceWarning`: a call leaves
 no file, pipe or process for the garbage collector to close or wait for."""
-import subprocess
 import sys
 import threading
 import time
@@ -9,12 +8,15 @@ import pytest
 
 from agentweft.runner import stopping, tree
 
+from conftest import started_as
+
 
 def kept_procs():
     made = []
+    real = started_as(lambda argv: argv)
 
     def start(argv, **kw):
-        proc = subprocess.Popen(argv, **kw)
+        proc = real(argv, **kw)
         made.append(proc)
         return proc
     return made, start
@@ -33,7 +35,10 @@ def test_a_call_under_dev_mode_closes_every_pipe_it_opened(stdin):
     assert [p.closed for p in pipes(made[0])] == [True] * len(pipes(made[0]))
 
 
-def test_a_call_ended_by_a_stop_under_dev_mode_waits_for_its_process_and_closes_its_pipes():
+@pytest.mark.parametrize("keyword", sorted({tree.GROUP_KW, False}))
+def test_a_call_ended_by_a_stop_under_dev_mode_waits_for_its_process_and_closes_its_pipes(
+        monkeypatch, keyword):
+    monkeypatch.setattr(tree, "GROUP_KW", keyword)
     made, start = kept_procs()
     got = []
 
