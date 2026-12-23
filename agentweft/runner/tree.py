@@ -26,6 +26,7 @@ setsid or daemonises; on Windows one started through a service, WMI or the
 task scheduler. a step child that asks to break away from the job is
 refused its start.
 """
+import calendar
 import json
 import os
 import re
@@ -112,15 +113,18 @@ def swept(leg):
             continue
         pid = int(m.group(1))
         now = born(pid)
-        if (now is None and exists(pid)) or \
-                (now is not None and born_key(now) == m.group(2)):
+        # a name holds only a birth's key, so one made from an older wording
+        # cannot be told from another process's
+        if (now is None and exists(pid)) or (now is not None and (
+                born_key(now) == m.group(2) or now.endswith(UTC))):
             continue
         if listed is None:
             listed = table()
             if listed is None:
                 return out
         path = folder() / n
-        held = {g for g, when in read_groups(path).items() if ours(g, when)}
+        held = {g for g, when in read_groups(path).items()
+                if ours(g, when) is not False}
         if any(g in held for _, g in listed):
             continue
         with LEDGER_LOCK:
@@ -238,13 +242,39 @@ def born(pid):
     except (OSError, ValueError, IndexError):
         pass
     try:
+        # `ps` words the date in its caller's language and zone
         r = subprocess.run(["ps", "-o", "lstart=", "-p", str(pid)],
                            capture_output=True, encoding="utf-8",
-                           errors="replace", timeout=10)
+                           errors="replace", timeout=10,
+                           env=dict(os.environ, LC_ALL="C", TZ="UTC"))
     except (OSError, subprocess.SubprocessError):
         return None
     said = r.stdout.strip()
-    return said if r.returncode == 0 and said else None
+    return said + UTC if r.returncode == 0 and said else None
+
+
+# marks a birth `ps` said in one wording: an older record holds one with no
+# mark, in the language and zone of the shell that wrote it
+UTC = " UTC"
+WORDED = "%a %b %d %H:%M:%S %Y"
+CLOCK = re.compile("[0-9]:[0-9]{2}:[0-9]{2}")
+
+
+def same(when, now):
+    """-> whether `when`, a birth a record holds, is `now`, the one just read
+    for its pid. an unmarked date is the same when it names the same moment
+    in this shell's zone, else None: the zone it was written in is not
+    known."""
+    if when == now:
+        return True
+    when = str(when)
+    if when.endswith(UTC) or not CLOCK.search(when):
+        return False
+    try:
+        return time.mktime(time.strptime(when, WORDED)) == calendar.timegm(
+            time.strptime(str(now), WORDED + UTC)) or None
+    except (ValueError, OverflowError):
+        return None
 
 
 def alive(pid, when):
@@ -267,7 +297,7 @@ def alive(pid, when):
         return False
     if sys.platform != "win32" and zombie(pid):
         return False
-    return now == when if when else None
+    return same(when, now) if when else None
 
 
 def zombie(pid):
@@ -554,17 +584,27 @@ def ours(lead, when):
     """-> whether the group or session numbered `lead` is still the one
     recorded: its leader (pid == the number) is the process born at `when`,
     or is gone. a number is free for reuse once its group or session is
-    empty, and then another process may lead it."""
+    empty, and then another process may lead it. None for a birth that
+    cannot be compared (`same`)."""
     if not exists(lead):
         return True
     now = born(lead)
-    return now is not None and when is not None and now == when
+    if now is None or when is None:
+        return False
+    return same(when, now)
 
 
 def held_groups(leg, said):
     if said["kind"] != LEDGER:
         return set()
     return {g for g, when in groups(leg, said).items() if ours(g, when)}
+
+
+def unsure(leg, said):
+    """-> whether the leg's ledger holds a group that may be the leg's or
+    another process's: never ended, and never read as gone."""
+    return said["kind"] == LEDGER and any(
+        ours(g, when) is None for g, when in groups(leg, said).items())
 
 
 PROC = Path("/proc")
@@ -704,8 +744,9 @@ def members(leg, said=None):
         sid = said.get("sid")
         if not isinstance(sid, int):
             return None
-        if not ours(sid, said.get("born")):
-            return []
+        whose = ours(sid, said.get("born"))
+        if not whose:
+            return None if whose is None else []
         for pid, pgid in listed:
             if exists(pid) and session_of(pid) == sid:
                 out.append(pid)
@@ -733,7 +774,7 @@ def empty(leg, said=None):
         up = alive(said["pid"], said.get("born"))
         return None if up is None else not up
     found = members(leg, said)
-    if found is None:
+    if found is None or not found and unsure(leg, said):
         return None
     return not found
 

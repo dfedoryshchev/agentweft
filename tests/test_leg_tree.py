@@ -6,6 +6,7 @@ and a registration that is missing or cannot be read is never read as an
 empty tree. the legs here are python stand-ins (tests/leg_stub.py): no
 model, no network, every process killed and confirmed gone at the end."""
 import json
+import os
 import sys
 import time
 
@@ -410,6 +411,102 @@ def test_a_ledger_group_noted_with_no_start_time_is_never_trusted(
     note(leg, "2000")
     procs.update({1000: (1, 1, "b1000"), 2000: (2000, 2000, "foreign")})
     assert sorted(tree.members(leg)) == [1000]
+
+
+MOMENT = 1796288707
+WORDED = "%a %b %d %H:%M:%S %Y"
+BORN = time.strftime(WORDED, time.gmtime(MOMENT)) + " UTC"
+# as births were written before they were read in one wording: the same
+# moment in this shell's own zone, one a zone away, and one in french
+HERE = time.strftime(WORDED, time.localtime(MOMENT))
+AWAY = time.strftime(WORDED, time.localtime(MOMENT - 5 * 3600))
+FRENCH = "jeu.  3 d" + chr(0xE9) + "c. 14:05:07 2026"
+
+
+def test_a_birth_from_ps_reads_the_same_from_any_shell(monkeypatch):
+    import types
+
+    def ps(argv, env=None, **how):
+        env = os.environ if env is None else env
+        zone = 9 * 3600 if env.get("TZ") == "Asia/Tokyo" else 0
+        said = time.strftime(WORDED, time.gmtime(MOMENT + zone))
+        if (env.get("LC_ALL") or env.get("LC_TIME")) == "fr_FR.UTF-8":
+            said = FRENCH
+        return types.SimpleNamespace(returncode=0, stdout=said + "\n")
+
+    monkeypatch.setattr(tree, "sys", types.SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr(tree.subprocess, "run", ps)
+    monkeypatch.delenv("LC_ALL", raising=False)
+    # no process is ever numbered this high, so no /proc entry answers
+    seen = []
+    for words, zone in (("C", "UTC"), ("fr_FR.UTF-8", "UTC"),
+                        ("C", "Asia/Tokyo")):
+        monkeypatch.setenv("LC_TIME", words)
+        monkeypatch.setenv("TZ", zone)
+        seen.append(tree.born(4194305))
+    assert seen == [BORN] * 3
+
+
+@pytest.mark.parametrize("kept, said", [
+    (BORN, True), (HERE, True), (AWAY, None), (FRENCH, None),
+    ("Thu Dec  3 09:05:08 2026 UTC", False), ("1234", False)],
+    ids=["this wording", "the old one, here", "the old one, a zone away",
+         "the old one, in french", "another moment", "no date"])
+def test_a_birth_kept_in_the_old_wording_is_never_another_process_s(
+        listed, monkeypatch, kept, said):
+    procs, sent = listed
+    monkeypatch.setattr(tree, "zombie", lambda pid: False)
+    procs.update({1000: (1000, 1000, BORN)})
+    assert tree.alive(1000, kept) is said
+    assert tree.ours(1000, kept) is said
+
+
+@pytest.mark.parametrize("kept, left, shown", [
+    (HERE, set(), True), (AWAY, {2000}, None), (FRENCH, {2000}, None)],
+    ids=["here", "a zone away", "in french"])
+def test_a_ledger_group_kept_in_the_old_wording_is_ended_or_said_to_be_unknown(
+        tmp_path, listed, monkeypatch, kept, left, shown):
+    procs, sent = listed
+    monkeypatch.setattr(tree, "zombie", lambda pid: False)
+    leg = "f-2026-12-03-140000"
+    register(leg, pid=1000, born=BORN, kind=tree.LEDGER)
+    note(leg, "2000 " + kept)
+    procs.update({1000: (1, 1, BORN), 2000: (2000, 2000, BORN)})
+    assert tree.kill(leg) is shown
+    assert set(procs) == left
+
+
+@pytest.mark.parametrize("kind", [tree.SESSION, tree.LEDGER, tree.NONE])
+def test_a_leg_kept_in_the_old_wording_is_never_read_as_gone(
+        tmp_path, listed, monkeypatch, kind):
+    procs, sent = listed
+    monkeypatch.setattr(tree, "zombie", lambda pid: False)
+    leg = "f-2026-12-03-140000"
+    procs.update({1000: (1000, 1000, BORN)})
+    register(leg, pid=1000, born=AWAY, kind=kind, sid=1000)
+    assert tree.empty(leg) is not True
+    assert tree.kill(leg) is not True
+    register(leg, pid=1000, born=HERE, kind=kind, sid=1000)
+    assert tree.empty(leg) is False
+    assert tree.kill(leg) is True
+    assert procs == {}
+
+
+def test_a_ledger_named_in_the_old_wording_is_kept_while_its_leg_runs(
+        tmp_path, listed, monkeypatch):
+    from agentweft.runner import state
+
+    procs, sent = listed
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(tree, "SWEEPS", True)
+    leg = "f-2026-12-03-180000"
+    earlier = tree.groups_path(leg, {"pid": 1000, "born": AWAY})
+    tree.folder().mkdir(parents=True)
+    earlier.write_text("", encoding="utf-8")
+    procs.update({1000: (1, 1, BORN)})
+    assert tree.swept(leg) == []
+    procs.clear()
+    assert tree.swept(leg) == [earlier.name]
 
 
 def test_a_session_is_judged_by_its_leader_alone(tmp_path, listed):
