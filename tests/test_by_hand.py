@@ -7,6 +7,8 @@ gate ran. a run with no red proof, or one that stopped, has none.
 import subprocess
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import stops, summary
 
@@ -157,6 +159,22 @@ def test_a_command_whose_test_is_gone_from_its_file_is_said_to_run_nothing(
     assert ("; tests/test_calc.py::test_add, which the command names, is gone"
             " from the place, so the command has no test to run there") in said
     assert "now, fails" not in said
+
+
+@pytest.mark.parametrize("said", [
+    TESTER_SAID, "FAILS: x" + NL + "TEST: tests/test_calc.py::test_add" + NL],
+    ids=["the whole file", "one test"])
+@pytest.mark.parametrize("off", [
+    "test_add = None", "test_add = lambda: None", "test_add.__test__ = False"])
+def test_a_test_switched_off_in_its_file_is_never_said_to_fail(
+        tmp_path, monkeypatch, off, said):
+    lines, start = removing(tmp_path, monkeypatch, "", {"calc.py": FIXED},
+                            said=said, now=RED_TEST + NL + NL + off + NL)
+    assert ("- without the fix: the run started at " + start + ";"
+            " tests/test_calc.py::test_add no longer runs, though its code is"
+            " in its file, so the command there does not show it red") in lines
+    assert "now, fails" not in lines
+    assert "gone from the place" not in lines
 
 
 def test_a_run_with_no_red_proof_has_no_section(tmp_path, monkeypatch):

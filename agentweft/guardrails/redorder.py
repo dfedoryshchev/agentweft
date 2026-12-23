@@ -423,11 +423,30 @@ class Order(object):
 
     def gone(self):
         """-> the files of the proof, supplied and carried ones too, that are
-        not in the place, then each proved test gone from a file that is."""
+        not in the place, then each proved test gone from a file that is. one
+        whose code is still in its file is not gone, though pytest no longer
+        runs it."""
         files = sorted((self.proof or {}).get("tests") or {})
         return [f for f in files if self.start is not None
                 and not os.path.lexists(self.start.place / f)] \
-            + [t for t, how in self.stands() if how == GONE]
+            + [t for t, how in self.stands()
+               if how == GONE and not self._in_its_file(t)]
+
+    def idle(self):
+        """-> each proved test pytest no longer runs for what its own file
+        says, its code still there. one a conftest.py keeps out is not here:
+        a command that names its file still runs it."""
+        return [t for t, how in self.stands()
+                if how == GONE and self._in_its_file(t)
+                and not self._kept_out(t.partition("::")[0])]
+
+    def _in_its_file(self, test):
+        f, _, name = test.partition("::")
+        try:
+            source = (self.start.place / f).read_bytes().decode("utf-8")
+        except (OSError, ValueError):
+            return False
+        return not name or bool(testedits.code_of(source, f, test))
 
     def saw(self, step):
         """note `step` ("" for no step of this leg) as the one that moved

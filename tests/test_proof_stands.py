@@ -738,6 +738,27 @@ def test_a_proved_test_a_conftest_keeps_out_is_a_lost_proof(tmp_path, where,
     assert order.stands() == ([(PROVED, how)] if how else [])
 
 
+@pytest.mark.parametrize("files, idle", [
+    ({"conftest.py": 'collect_ignore = ["tests/test_bug.py"]' + NL}, []),
+    ({BUG: WANTED + code("", "", "test_add = None")}, [PROVED])],
+    ids=["kept out", "rebound"])
+def test_a_proved_test_still_in_its_file_is_not_gone_from_the_place(
+        tmp_path, files, idle):
+    place, order = proved(tmp_path)
+    put(place, files)
+    assert order.stands() == [(PROVED, HOW_GONE)]
+    assert order.gone() == []
+    assert order.idle() == idle
+
+
+def test_a_proved_test_out_of_its_file_is_gone_from_the_place(tmp_path):
+    place, order = proved(tmp_path)
+    put(place, {BUG: WANTED.replace("test_add", "test_sum"),
+                "conftest.py": 'collect_ignore = ["tests/test_bug.py"]' + NL})
+    assert order.gone() == [PROVED]
+    assert order.idle() == []
+
+
 def test_a_conftest_that_kept_it_out_at_the_start_moved_nothing(tmp_path):
     place = a_place(tmp_path / "project")
     kept = 'collect_ignore = ["tests/test_bug.py"]' + NL

@@ -1301,14 +1301,14 @@ def shown(command, test, nt=os.name == "nt"):
     return " ".join(quoted if w == "{test}" else w for w in out)
 
 
-def by_hand(passes, proof, start="", gone=()):
+def by_hand(passes, proof, start="", gone=(), idle=()):
     """-> the lines that say how to see the fix by hand, read from the run's
     red proof and the gates that ran its tests: each test the red-first
     replay showed red without the fix, with the exact command, or else the
     red-test gate's own command. [] when the run holds no red proof shown by
     a gate in it, or no gate kept a command that names its test. a file or
-    test of `gone` (`Order.gone`) is said to be gone, never to fail as it is
-    now."""
+    test of `gone` (`Order.gone`) is said to be gone, and a test of `idle`
+    (`Order.idle`) no longer to run, neither to fail as it is now."""
     if not proof or proof.get("how") != "gate":
         return []
     out = []
@@ -1345,6 +1345,14 @@ def by_hand(passes, proof, start="", gone=()):
             out.append(line + ", ".join(named) + ", which the command names, "
                        + be(named) + " gone from the place, so the command"
                        " has no test to run there")
+            return out
+        if idle and not replayed:
+            one = len(idle) == 1
+            out.append(line + ", ".join(idle) + " no longer "
+                       + ("runs, though its code is in its file"
+                          if one else "run, though their code is in their file")
+                       + ", so the command there does not show "
+                       + ("it" if one else "them") + " red")
             return out
         if lost:
             files = sorted(set(f for f in files if f not in gone) | set(
@@ -2937,7 +2945,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
-          origin=None, unproved=(), proof_gone=()):
+          origin=None, unproved=(), proof_gone=(), proof_idle=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -2966,7 +2974,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `proof` is the run's red proof (`redorder.Order.proof`), None for none.
     `unproved` is a line for each test of it that is not as it was proved as
     the run ends (`undone.unproved`), first of what would stop the run, and
-    `proof_gone` its files and tests no longer in the place (`Order.gone`).
+    `proof_gone` its files and tests no longer in the place (`Order.gone`),
+    `proof_idle` its tests switched off inside their file (`Order.idle`).
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3395,7 +3404,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.extend(verified_lines(blocks))
 
     hand = [] if stopped else by_hand(every, proof, changes.get("start"),
-                                      proof_gone)
+                                      proof_gone, proof_idle)
     if hand:
         out.append("")
         out.append("## see the fix by hand")

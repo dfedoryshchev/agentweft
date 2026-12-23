@@ -307,6 +307,7 @@ def go(leg):
                               proof=run.order.proof,
                               unproved=unproved,
                               proof_gone=observed_or_why(run.order.gone)[0],
+                              proof_idle=observed_or_why(run.order.idle)[0],
                               shadowed=hits,
                               told=told,
                               police=police.handoff_lines(

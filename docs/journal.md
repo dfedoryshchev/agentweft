@@ -1393,7 +1393,8 @@ five sections are written by the runner alone:
   started at,
   where the same command with the proved test files fails; one no longer in
   the place is said to be gone, and a command that names only a test that is
-  gone has no test to run. it is read from
+  gone has no test to run. with no replay, a proved test switched off inside
+  its own file is said to run no longer, never to fail there. it is read from
   the red proof and the gate record, never from a step; a run with no proof,
   or one that stopped, has no such section.
 - **retro**: per pass, its seconds and cost, its outcome when it was not ok,
