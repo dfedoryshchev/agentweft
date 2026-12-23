@@ -31,6 +31,12 @@ earlier go wrote that the gates refused (one that could not be collected) and
 a later go replaced under another name or file is lost too on a run that
 delivered all it was asked. it is read on a run that stopped too, and listed
 there as what would have ended it so had it got through.
+
+the run's red proof is read too, when a step that writes product passes and
+at the end (`unproved`): a proved test gone, rewritten, or run with other
+code beside it is said in words of its own, observed only. a worker that
+swaps the test it was given for one of its own passes every gate, and the
+steps between may put the test back, so the head says what the end holds.
 """
 import ast
 import base64
@@ -39,8 +45,24 @@ import re
 from agentweft.guardrails import redorder, snapshot, worktree
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
 
-from . import wrongtest
+from . import ruling, wrongtest
 
+GATE = "red-proof"
+SHOWS_NOTHING = "nothing now shows the change is tested as it was proved"
+HOW = {
+    redorder.FILE_GONE: ("is gone with its file", SHOWS_NOTHING),
+    redorder.GONE: ("is gone", SHOWS_NOTHING),
+    redorder.CHANGED: ("has other code of its own", SHOWS_NOTHING),
+    redorder.BESIDE: (
+        "has its own code as it was, but code in its file that it runs with"
+        " changed", "the proof is of the test as it ran before"),
+    redorder.MOVED: (
+        "is not as it was proved, in its own code or in code it runs with",
+        "the proof is of the test as it ran before"),
+    redorder.UNREAD: (
+        "holds other content", "its tests are not read one by one, so whether"
+        " the proved one changed is not known"),
+}
 KEY = "LEFT UNDONE:"
 LINE = re.compile(r"^\W*LEFT UNDONE:\s*(.*)$", re.M)
 QUOTE = re.compile(r'^"([^"]+)"\s*(?:[-,;:]\s*)?(.*)$')
@@ -309,6 +331,47 @@ def observed(run, fm, stopped=False):
     return [i + " - a test " + step + " wrote is gone from the tree and is "
             + did + " on the code as the run leaves it"
             for i, step, did in lost(run, fm, stopped=stopped)]
+
+
+def unproved(run, at=""):
+    """-> a line for each test of the run's red proof that is not as it was
+    proved (`Order.stands`), naming the step that moved it, `at` when none is
+    noted. a test renamed or moved word for word, and one a ruling the
+    test-edits check would take lets change, have none."""
+    order = getattr(run, "order", None)
+    if order is None:
+        return []
+    base = order.proof or order.dropped or {}
+    held = base.get("again") or base
+    out = []
+    for test, how in order.stands():
+        if how in (redorder.FILE_GONE, redorder.GONE) and renamed(run, test) \
+                or let_go(run, test):
+            continue
+        by = order.by(test)
+        by = at if by is None else by
+        what, so = HOW[how]
+        out.append(GATE + ": " + test + ", proved red by the "
+                   + held.get("gate", "") + " gate on " + held.get("step", "")
+                   + ", " + what + (" as " + by + " left it" if by
+                                    else " since the leg before stopped")
+                   + ": " + so)
+    return out
+
+
+def renamed(run, test):
+    kept = (getattr(run, "written_red", None) or {}).get(test.split("[")[0])
+    return bool(kept) and moved(run.start, test, kept)
+
+
+def let_go(run, test):
+    """whether a ruling on record lets `test` change, read as the test-edits
+    check reads one for a start test (`ruling.edit_ruled`)."""
+    if not hasattr(run, "spec_rulings"):
+        return False
+    return ruling.edit_ruled(
+        run.spec_rulings(), test, run.workdir, run.start,
+        run.runner_asked(ruling.asked_edits), run.handed_over()) is not None
 
 
 def _flat(text):

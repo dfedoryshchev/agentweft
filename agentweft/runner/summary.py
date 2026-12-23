@@ -38,7 +38,7 @@ from agentweft.guardrails.gates import base
 from agentweft.providers.route import FELL, OWN_MODEL
 
 from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
-               ruling, stops, trace, verbs, wouldpass)
+               ruling, stops, trace, undone, verbs, wouldpass)
 
 FILE = "handoff.md"
 NEEDS = "## needs the operator"
@@ -2872,7 +2872,8 @@ def would_stop(passes):
     """-> what the newest red-first gate of `passes` that ran observed would
     stop the run (`Result.would`), then what each gate that runs observing,
     and each red-test gate, said at its step's newest pass, [] for
-    nothing."""
+    nothing. what a step's pass said of the red proof is not one: the end
+    reads the proof again (`gating.proof_at_end`)."""
     red, newest = [], {}
     for p in passes:
         nth = {}
@@ -2880,6 +2881,8 @@ def would_stop(passes):
             if g.get("gate") == "red-first":
                 if not g.get("skipped"):
                     red = list(g.get("would") or [])
+                continue
+            if g.get("gate") == undone.GATE:
                 continue
             nth[g.get("gate")] = nth.get(g.get("gate"), 0) + 1
             observed = (g.get("detail") or "").startswith(base.OBSERVED) \
@@ -2905,7 +2908,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
-          origin=None):
+          origin=None, unproved=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -2932,6 +2935,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `held` is False when the flow orders tests before product code and the
     run's red-proof record holds no proof (`redorder.Order`).
     `proof` is the run's red proof (`redorder.Order.proof`), None for none.
+    `unproved` is a line for each test of it that is not as it was proved as
+    the run ends (`undone.unproved`), first of what would stop the run.
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3156,7 +3161,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     left_out = [l + pointed(pointers, l.split(": ", 1)[1]) for l in left_out]
     plain = left_undone(stopped, needs, changes)
     not_done = [(None, [plain] if plain else []),
-                (front.WOULD_STOP, would_stop(every)),
+                (front.WOULD_STOP, list(unproved) + would_stop(every)),
                 (NOT_TAKEN, untaken),
                 (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line

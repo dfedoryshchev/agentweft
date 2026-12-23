@@ -1,0 +1,509 @@
+"""a run whose red proof is on a test a later step removed or rewrote says so.
+
+a worker that deletes the tester's proved red test, leaves the bug in and adds
+a test of its own passes every gate. the outcome is not changed for it: the
+step's line in steps.jsonl holds a `red-proof` gate with a `would` line, the
+end of the run a line of its own in gates.jsonl, and the head lists it first
+under what would stop the run. a test gone, one whose own code changed and one
+that only runs with other code beside it are three sentences."""
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import redorder, snapshot
+from agentweft.guardrails.gates.base import Result
+from agentweft.orchestrate import decisions
+from agentweft.providers import cli_provider, fake_provider
+from agentweft.runner import (engine, front, once, prompts, resume, state,
+                              stops, undone)
+
+NL = chr(10)
+FLOWS = Path(__file__).resolve().parents[1] / "flows"
+BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
+FIXED = "def add(a, b):" + NL + "    return sum((a, b))" + NL
+READY = NL + NL + "READY = True" + NL
+BUG = "tests/test_bug.py"
+PROVED = BUG + "::test_add"
+WANTED = ("from calc import add" + NL + NL + "WANT = 3" + NL + NL + NL
+          + "def test_add():" + NL + "    assert add(1, 2) == WANT" + NL)
+SWAPPED = ("def test_ready():" + NL + "    from calc import READY" + NL
+           + "    assert READY" + NL)
+OTHER = "tests/test_ready.py"
+REWRITTEN = SWAPPED.replace("test_ready", "test_add")
+TESTER_SAID = ("FAILS: assert -1 == 3" + NL + "TEST: " + PROVED + NL)
+OK = "VERDICT: ok" + NL
+REDO = "VERDICT: redo" + NL + NL + "put the proved test back" + NL
+GATE = "red-proof"
+BY = ", proved red by the red-test gate on tester.md, "
+SHOWS_NOTHING = "nothing now shows the change is tested as it was proved"
+GONE = (PROVED + BY + "is gone with its file as worker.md left it: "
+        + SHOWS_NOTHING)
+CHANGED = (PROVED + BY + "has other code of its own as worker.md left it: "
+           + SHOWS_NOTHING)
+BESIDE = (PROVED + BY + "has its own code as it was, but code in its file that"
+          " it runs with changed as worker.md left it: the proof is of the"
+          " test as it ran before")
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where)] + list(args), check=True,
+                   capture_output=True)
+
+
+def a_place(where):
+    (where / "tests").mkdir(parents=True)
+    (where / "conftest.py").write_text("", encoding="utf-8")
+    (where / "calc.py").write_text(BUGGY, encoding="utf-8")
+    git(where, "init", "-q")
+    for key, value in (("user.email", "t@t"), ("user.name", "t"),
+                       ("commit.gpgsign", "false")):
+        git(where, "config", key, value)
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    return where
+
+
+def shipped(tmp_path, monkeypatch, mode="none"):
+    """the shipped build-feature flow, with `commits: wip` for that mode."""
+    flows = tmp_path / "flows"
+    if not flows.is_dir():
+        shutil.copytree(FLOWS / "build-feature", flows / "build-feature")
+        path = flows / "build-feature" / "flow.yaml"
+        text = path.read_text(encoding="utf-8")
+        if mode != "none":
+            path.write_text(text + "commits: " + mode + NL, encoding="utf-8")
+    monkeypatch.setattr(cli_provider.CliProvider, "version",
+                        lambda self: cli_provider.FLOOR)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(flows)])
+    monkeypatch.setattr(state, "STATE_DIR", tmp_path / "state")
+    monkeypatch.setattr(state, "STATE", tmp_path / "state.json")
+    monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs" / "journal.md")
+    return flows
+
+
+def put(place, files):
+    for rel, text in files.items():
+        path = place / rel
+        if text is None:
+            path.unlink()
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+
+
+def scripted(place, does):
+    asked = []
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        asked.append(step)
+        if step == "retro.md":
+            return fake_provider.NOTHING_TO_KEEP, False
+        planned = does.get(step, ({}, ""))
+        if isinstance(planned, list):
+            planned = planned[min(asked.count(step), len(planned)) - 1]
+        put(place, planned[0])
+        return planned[1], False
+    return fake_call, asked
+
+
+def steps_do(worker, tester=WANTED, **more):
+    does = {"planner.md": ({}, "plan: calc.py" + NL),
+            "tester.md": ({BUG: tester}, TESTER_SAID),
+            "worker.md": worker,
+            "reviewer.md": ({}, OK), "reviewer-runs.md": ({}, OK)}
+    does.update(more)
+    return does
+
+
+class Ran(object):
+    def __init__(self, folder, code, asked):
+        self.folder, self.code, self.asked = folder, code, asked
+        self.head = (folder / "handoff.md").read_text(
+            encoding="utf-8").split(NL)
+        self.steps = self.lines("steps.jsonl")
+        self.gates = self.lines("gates.jsonl")
+
+    def lines(self, name):
+        return [json.loads(l) for l in (self.folder / name).read_text(
+            encoding="utf-8").splitlines()]
+
+    def seen(self, step="worker.md"):
+        """the `would` of the red-proof gate on each pass of `step`."""
+        return [[w for g in line["gates"] if g["gate"] == GATE
+                 for w in g["would"]]
+                for line in self.steps if line["step"] == step]
+
+    def at_end(self):
+        return [w for g in self.gates if g["gate"] == GATE
+                and g["seq"] is None for w in g["would"]]
+
+    def under(self, label):
+        if label not in self.head:
+            return []
+        rest = self.head[self.head.index(label) + 1:]
+        return rest[:next(n for n, l in enumerate(rest)
+                          if not l.startswith("- "))]
+
+
+def legs():
+    return sorted((p for p in state.RUNS.iterdir()
+                   if (p / "handoff.md").is_file()),
+                  key=lambda p: p.stat().st_mtime_ns)
+
+
+def run_it(tmp_path, monkeypatch, does, *args, flow="build-feature"):
+    place = tmp_path / "project"
+    before = set(legs()) if state.RUNS.is_dir() else set()
+    call, asked = scripted(place, does)
+    monkeypatch.setattr(engine, "call", call)
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", flow, "--force", "--workdir", "project"] + list(
+            args or ["--task", "add(1, 2) returns -1"]))
+    code = engine.main()
+    new = [p for p in legs() if p not in before]
+    assert len(new) == 1, new
+    return Ran(new[0], code, asked)
+
+
+def one_run(tmp_path, monkeypatch, does, mode="none"):
+    a_place(tmp_path / "project")
+    shipped(tmp_path, monkeypatch, mode)
+    return run_it(tmp_path, monkeypatch, does)
+
+
+SWAP = {"calc.py": BUGGY + READY, BUG: None, OTHER: SWAPPED}
+EVERY = ["planner.md", "tester.md", "worker.md", "reviewer.md",
+         "reviewer-runs.md", "acceptance.md", "retro.md"]
+
+
+def said_of(ran, line):
+    """the step's record, the end's record and the head all say `line`, the
+    head first under what would stop the run, and the run ends done."""
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.head[0].partition(": ")[2].startswith("done"), ran.head[0]
+    assert ran.asked == EVERY
+    assert ran.seen() == [[GATE + ": " + line]]
+    assert ran.at_end() == [GATE + ": " + line]
+    assert ran.under(front.WOULD_STOP)[:1] == ["- " + GATE + ": " + line]
+
+
+@pytest.mark.parametrize("mode", ["none", "wip"])
+def test_a_proved_test_a_worker_swaps_for_its_own_is_said_and_the_run_goes_on(
+        tmp_path, monkeypatch, mode):
+    ran = one_run(tmp_path, monkeypatch, steps_do((SWAP, "done")), mode)
+    said_of(ran, GONE)
+    gate = [g for line in ran.steps for g in line["gates"]
+            if g["gate"] == GATE][0]
+    assert gate["ok"] and gate["skipped"]
+    assert "observed only" in gate["detail"]
+    assert GONE in (ran.folder / "gates.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("mode", ["none", "wip"])
+def test_a_proved_test_rewritten_under_its_own_name_is_said_to_have_other_code(
+        tmp_path, monkeypatch, mode):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": BUGGY + READY, BUG: REWRITTEN}, "done")), mode)
+    said_of(ran, CHANGED)
+
+
+def test_a_proved_test_whose_helper_changed_is_never_said_to_be_gone(
+        tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, BUG: WANTED.replace("WANT = 3", "WANT = 1 + 2")},
+        "done")))
+    said_of(ran, BESIDE)
+    assert SHOWS_NOTHING not in NL.join(ran.head)
+
+
+PIN = (NL + NL + "@pytest.mark.parametrize('a', [0, 1])" + NL
+       + "def test_add_zero(a):" + NL + "    assert add(a, 0) == a" + NL)
+
+
+@pytest.mark.parametrize("files", [
+    {"calc.py": FIXED},
+    {"calc.py": FIXED, BUG: WANTED.replace("def", "# why" + NL + "def")},
+    {"calc.py": FIXED, BUG: "import pytest" + NL + WANTED + PIN},
+    {"calc.py": FIXED, BUG: None,
+     "tests/test_sums.py": WANTED.replace("test_add", "test_sum")},
+], ids=["left alone", "a comment", "a pin with its import", "renamed"])
+def test_a_proof_that_stands_says_nothing(tmp_path, monkeypatch, files):
+    ran = one_run(tmp_path, monkeypatch, steps_do((files, "done")))
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[]]
+    assert ran.at_end() == []
+    assert GATE not in NL.join(ran.head)
+
+
+def test_a_proved_test_put_back_after_a_redo_is_off_the_head(tmp_path,
+                                                            monkeypatch):
+    back = {"calc.py": FIXED, BUG: WANTED, OTHER: None}
+    ran = one_run(tmp_path, monkeypatch, steps_do(
+        [(SWAP, "done"), (back, "done")],
+        **{"reviewer.md": [({}, REDO), ({}, OK)]}))
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[GATE + ": " + GONE], []]
+    assert ran.at_end() == []
+    assert GATE not in NL.join(ran.under(front.WOULD_STOP))
+
+
+def test_a_ruling_that_lets_the_test_go_silences_the_line(tmp_path,
+                                                         monkeypatch):
+    place = a_place(tmp_path / "project")
+    decisions.record(place, "test_add may be dropped", "the operator said so")
+    git(place, "add", "-A")
+    git(place, "commit", "-q", "-m", "a ruling")
+    shipped(tmp_path, monkeypatch)
+    ran = run_it(tmp_path, monkeypatch, steps_do((SWAP, "done")))
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[]]
+    assert ran.at_end() == []
+
+
+def test_a_run_that_stopped_says_it_too(tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": BUGGY + READY, BUG: None}, "done")))
+    assert ran.code == stops.exit_code(stops.GATE), ran.head[:8]
+    assert ran.at_end() == [GATE + ": " + GONE]
+    assert "- " + GATE + ": " + GONE in ran.under(front.WOULD_STOP)
+
+
+@pytest.mark.parametrize("mode", ["none", "wip"])
+def test_a_leg_that_carries_on_still_says_which_step_removed_it(
+        tmp_path, monkeypatch, mode):
+    first = one_run(tmp_path, monkeypatch, steps_do(
+        (SWAP, "done"), **{"reviewer.md": ({}, "")}), mode)
+    assert first.code != stops.EXIT_OK
+    assert first.at_end() == [GATE + ": " + GONE]
+    second = run_it(tmp_path, monkeypatch, steps_do(
+        (SWAP, "done"), **{"reviewer-runs.md": ({}, "")}), "--resume",
+        first.folder.name)
+    assert second.code != stops.EXIT_OK
+    assert second.at_end() == [GATE + ": " + GONE]
+    third = run_it(tmp_path, monkeypatch, steps_do((SWAP, "done")),
+                   "--resume", second.folder.name)
+    assert third.code == stops.EXIT_OK, third.head[:8]
+    assert "worker.md" not in third.asked
+    assert third.at_end() == [GATE + ": " + GONE]
+    assert third.under(front.WOULD_STOP)[:1] == ["- " + GATE + ": " + GONE]
+
+
+def test_a_test_removed_between_two_legs_is_laid_on_no_step(tmp_path,
+                                                           monkeypatch):
+    first = one_run(tmp_path, monkeypatch, steps_do(
+        ({"calc.py": FIXED}, "done"), **{"reviewer.md": ({}, "")}))
+    assert first.at_end() == []
+    (tmp_path / "project" / BUG).unlink()
+    second = run_it(tmp_path, monkeypatch, steps_do(({}, "")), "--resume",
+                    first.folder.name)
+    assert second.at_end() == [
+        GATE + ": " + PROVED + BY + "is gone with its file since the leg"
+        " before stopped: " + SHOWS_NOTHING]
+
+
+FANNED = ("name: fanned" + NL + "steps:" + NL + "  - role: tester" + NL
+          + "    prompt: tester.md" + NL + "    writes: tests" + NL
+          + "    gates:" + NL + "      - gate: red-test" + NL
+          + "        red: true" + NL + "        command: [\"python\", \"-m\","
+          " \"pytest\", \"-q\", \"{test}\"]" + NL
+          + "  - role: worker" + NL + "    prompt: worker.md" + NL
+          + "    writes: product" + NL + "    fanout: true" + NL
+          + "provider:" + NL + "  provider: fake" + NL)
+TASKS = (NL + "TASK: set READY" + NL + "FILES:" + NL + "- calc.py" + NL + "- "
+         + BUG + NL + NL + "TASK: tidy the tests" + NL + "FILES:" + NL + "- " + BUG + NL)
+
+
+def test_a_fanned_task_that_deletes_the_proved_test_is_said(tmp_path,
+                                                          monkeypatch):
+    place = a_place(tmp_path / "project")
+    flow = shipped(tmp_path, monkeypatch) / "fanned"
+    flow.mkdir()
+    (flow / "flow.yaml").write_text(FANNED, encoding="utf-8")
+    for name in ("tester.md", "worker.md"):
+        (flow / name).write_text("# step" + NL + NL + "do it." + NL,
+                                 encoding="utf-8")
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        if step == "tester.md":
+            put(place, {BUG: WANTED})
+            return TESTER_SAID + TASKS, False
+        if "TASK: tidy the tests" in prompt.rsplit("your task, only", 1)[-1]:
+            put(place, {BUG: None})
+        return "done", False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.setattr(sys, "argv", ["run.py", "fanned", "--force",
+                                      "--workdir", "project"])
+    code = engine.main()
+    ran = Ran(legs()[-1], code, [])
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[GATE + ": " + GONE]]
+    assert ran.at_end() == [GATE + ": " + GONE]
+    assert ran.under(front.WOULD_STOP)[:1] == ["- " + GATE + ": " + GONE]
+
+
+def test_a_scored_run_keeps_the_same_records(tmp_path, monkeypatch):
+    place = a_place(tmp_path / "project")
+    shipped(tmp_path, monkeypatch)
+    call, _ = scripted(place, steps_do((SWAP, "done")))
+    monkeypatch.setattr(engine, "call", call)
+    trail = tmp_path / "trail"
+    _, _, why = once.run_once("build-feature", task="add(1, 2) returns -1",
+                              trail=trail, workdir=str(place))
+    assert why == ""
+    lines = [json.loads(l) for l in (trail / "steps.jsonl").read_text(
+        encoding="utf-8").splitlines()]
+    seen = [w for l in lines if l["step"] == "worker.md" for g in l["gates"]
+            if g["gate"] == GATE for w in g["would"]]
+    assert seen == [GATE + ": " + GONE]
+    gates = [json.loads(l) for l in (trail / "gates.jsonl").read_text(
+        encoding="utf-8").splitlines()]
+    assert [g["would"] for g in gates if g["gate"] == GATE
+            and g["seq"] is None] == [[GATE + ": " + GONE]]
+
+
+def test_a_read_that_raises_never_costs_the_run_its_end(tmp_path,
+                                                       monkeypatch):
+    def broken(self):
+        raise RuntimeError("no such luck")
+
+    monkeypatch.setattr(redorder.Order, "stands", broken)
+    ran = one_run(tmp_path, monkeypatch, steps_do((SWAP, "done")))
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert any("whether the red proof stands: RuntimeError" in l
+               for l in ran.under(front.NOT_READ)), ran.head
+
+
+# what `Order.stands` reads, apart from a run
+HOW_FILE_GONE = "gone with its file"
+HOW_GONE = "gone"
+HOW_CHANGED = "its own code changed"
+HOW_BESIDE = "code beside it changed"
+HOW_MOVED = "not as it was proved"
+HOW_UNREAD = "its file changed"
+PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
+RED = [Result("red-test", True, "red, exit 1")]
+
+
+def proved(tmp_path, text=WANTED, name=BUG, said=None):
+    place = a_place(tmp_path / "project")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {name: text})
+    assert order.proven("tester.md", RED, said or "TEST: " + name
+                        + "::test_add" + NL)
+    assert order.stands() == []
+    return place, order
+
+
+@pytest.mark.parametrize("now, how", [
+    (None, HOW_FILE_GONE),
+    (WANTED.replace("test_add", "test_sum"), HOW_GONE),
+    (WANTED.replace("== WANT", ">= -1"), HOW_CHANGED),
+    (WANTED + NL + NL + "def test_add():" + NL + "    pass" + NL,
+     HOW_CHANGED),
+    (WANTED.replace("WANT = 3", "WANT = -1"), HOW_BESIDE),
+    (WANTED + NL + "pytestmark = []" + NL, HOW_BESIDE),
+], ids=["file deleted", "function gone", "own code", "defined again below",
+        "a constant it reads", "a mark on its file"])
+def test_how_a_proved_test_moved_is_told_apart(tmp_path, now, how):
+    place, order = proved(tmp_path)
+    put(place, {BUG: now})
+    assert order.stands() == [(PROVED, how)]
+
+
+def test_a_windows_id_in_a_non_ascii_file_is_read_the_same(tmp_path):
+    name = "tests/test_caf" + chr(0xE9) + ".py"
+    place, order = proved(tmp_path, name=name, said="TEST: .\\"
+                          + name.replace("/", "\\") + "::test_add" + NL)
+    put(place, {name: None})
+    assert order.stands() == [(name + "::test_add", HOW_FILE_GONE)]
+
+
+def test_a_file_whose_tests_are_not_read_one_by_one_claims_only_its_content(
+        tmp_path):
+    name = "tests/calc.test.js"
+    place, order = proved(tmp_path, "test('adds', () => {})" + NL, name,
+                          "TEST: " + name + NL)
+    put(place, {name: "test('adds', () => {})" + NL + "// more" + NL})
+    assert order.stands() == [(name, HOW_UNREAD)]
+    put(place, {name: None})
+    assert order.stands() == [(name, HOW_FILE_GONE)]
+
+
+def test_a_proved_file_that_no_longer_parses_claims_only_its_content(
+        tmp_path):
+    place, order = proved(tmp_path)
+    put(place, {BUG: WANTED + "def broken(:" + NL})
+    assert order.stands() == [(BUG, HOW_UNREAD)]
+
+
+def test_a_proof_kept_before_a_tests_own_code_was_never_guesses_which(
+        tmp_path):
+    place, order = proved(tmp_path)
+    del order.proof["own"]
+    put(place, {BUG: WANTED.replace("== WANT", ">= -1")})
+    assert order.stands() == [(PROVED, HOW_MOVED)]
+
+
+def test_no_proof_a_skip_or_a_given_test_reads_nothing(tmp_path):
+    place, order = proved(tmp_path)
+    put(place, {BUG: None})
+    order.skip = "a hotfix"
+    assert order.stands() == []
+    order.skip = ""
+    order.proof["source"] = "supplied"
+    assert order.stands() == []
+    order.proof = None
+    assert order.stands() == []
+    assert redorder.Order(None).stands() == []
+
+
+def test_a_test_writer_that_shows_its_new_test_red_moves_the_proof_to_it(
+        tmp_path):
+    place, order = proved(tmp_path)
+    renamed = WANTED.replace("test_add", "test_sum")
+    put(place, {BUG: renamed})
+    said = "TEST: " + BUG + "::test_sum" + NL
+    assert not order.shown_again("worker.md", "product", RED, said)
+    assert order.stands() == [(PROVED, HOW_GONE)]
+    assert not order.shown_again("tester.md", "tests", [
+        Result("red-test", True, "red, as claimed - nothing was run")], said)
+    assert order.shown_again("tester.md", "tests", RED, said)
+    assert order.stands() == []
+    assert list(order.proof["nodes"][BUG]) == [PROVED]
+    put(place, {BUG: None})
+    assert order.stands() == [(BUG + "::test_sum", HOW_FILE_GONE)]
+
+
+def test_the_step_that_moved_a_test_first_is_the_one_kept(tmp_path):
+    place, order = proved(tmp_path)
+    assert not order.saw("reviewer.md")
+    put(place, {BUG: None})
+    assert order.saw("worker.md")
+    assert not order.saw("reviewer.md")
+    assert order.by(PROVED) == "worker.md"
+    put(place, {BUG: WANTED})
+    assert order.saw("worker2.md")
+    assert order.by(PROVED) is None
+
+
+def test_a_dropped_proof_is_still_read_and_kept_for_the_next_leg(tmp_path):
+    place, order = proved(tmp_path)
+    put(place, {BUG: None})
+    order.saw("worker.md")
+    assert order.recheck()
+    assert order.proof is None
+    assert order.stands() == [(PROVED, HOW_FILE_GONE)]
+    order.save(tmp_path / "leg")
+    assert redorder.load(tmp_path / "leg") == ("", None)
+    later = redorder.Order(order.start, cmd=PYTEST)
+    later.carried_on(tmp_path / "leg")
+    assert later.stands() == [(PROVED, HOW_FILE_GONE)]
+    assert later.by(PROVED) == "worker.md"
+    assert undone.GATE == GATE

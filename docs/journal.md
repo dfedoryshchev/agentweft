@@ -558,7 +558,8 @@ and `continued`
   the gates. a decisions.md write found while the step itself ran is read
   then, not timed, and has no line here. the check of
   the tests the run left red when it stops is a line too, `left-red`, with no
-  `seq`.
+  `seq`, and so is `red-proof`, with a `would`, when a test of the run's red
+  proof is not as it was proved as the run ends (`gates.md`).
 - `outcome` is one of `ok`, `redo`, `parked`, `refused`, `gate failed`,
   `failed`, `crashed`, or for a question that went to the flow's lead,
   `asked` on the step that asked and `decided`, `overruled` (it answered

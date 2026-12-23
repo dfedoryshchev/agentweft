@@ -6,12 +6,12 @@ from pathlib import Path
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import boundary, police, rulings
 from agentweft.guardrails import writes as bounds
-from agentweft.guardrails.gates.base import Result, observing
+from agentweft.guardrails.gates.base import OBSERVED, Result, observing
 from agentweft.guardrails.gates.redfirst_gate import said_of
 from agentweft.guardrails.gates.redtest_gate import as_ids, named_test
 from agentweft.mcp import context, preflight
 
-from . import leftred, ruling, stops, wrongtest
+from . import leftred, ruling, stops, undone, wrongtest
 from .handoff import without
 
 NEWLINE = chr(10)
@@ -480,6 +480,43 @@ def check_step(run, route, step, out, run_dir=None):
             getattr(route, "must", {}).get(step) == RED_MARKER:
         return "", route.unread(step, out) or ""
     return "", route.gate(step, out) or ""
+
+
+def proof_seen(run, step, folder=None):
+    """-> the observed `red-proof` Result for a passed step that writes
+    product and leaves the run's red proof on a test that is not as it was
+    proved (`undone.unproved`), None for none. printed, and kept in
+    `folder`/gates.md. a read that raises is printed and stops nothing: the
+    end of the run reads it again."""
+    if run.writes_for(step) != "product":
+        return None
+    began = time.monotonic()
+    try:
+        would = undone.unproved(run, step)
+    except Exception as e:
+        print("the red proof was not read after " + step + ": "
+              + type(e).__name__ + ": " + " ".join(str(e).split()))
+        return None
+    if not would:
+        return None
+    r = timed(Result(undone.GATE, True, OBSERVED + "; ".join(
+        w[len(undone.GATE) + 2:] for w in would), skipped=True), began)
+    r.would = would
+    print("  " + repr(r))
+    if folder is not None:
+        with open(Path(folder) / "gates.md", "a", encoding="utf-8") as gf:
+            gf.write("## " + step + NEWLINE + repr(r) + NEWLINE)
+    return r
+
+
+def proof_at_end(run, trail, at):
+    """-> what `undone.unproved` says of the run's red proof as the run
+    ends, written as a `red-proof` line with no seq on `trail`'s gates.jsonl
+    when it says anything."""
+    would = undone.unproved(run, at)
+    if would and trail is not None:
+        trail.timed(undone.GATE, at, None, True, would=would)
+    return would
 
 
 def outage_why(e):

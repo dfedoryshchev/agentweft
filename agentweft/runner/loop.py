@@ -43,8 +43,8 @@ from .gating import (NEWLINE, and_forged, boundary_note, check_step,
                      cited_past_end, forged_by, forged_first, gate_told,
                      gate_why, held_after_stop, names_said, nothing_why,
                      off_task, outage_why,
-                     police_line, preflight_after, preflight_before, risk_map,
-                     reviewers_on, sent_back_times, since, SIZED, struck_of,
+                     police_line, preflight_after, preflight_before,
+                     proof_at_end, proof_seen, risk_map, reviewers_on, sent_back_times, since, SIZED, struck_of,
                      times, unwired_lines)
 
 
@@ -138,6 +138,14 @@ def go(leg):
         ending.journal(fm["name"], stops.RUNNING, started, run=run_id,
                        origin=origin, ticks=ticks)
     step = None if getattr(leg, "closing", False) else todo[0]
+
+    def keep_proof():
+        run.order.save(folder)
+        chain.wrote(folder, (redorder.FILE,))
+
+    if pick_up and observed_or_why(lambda: [run.order.carried_on(
+            state.RUNS / pick_up)])[0] == [True]:
+        keep_proof()
     used = run.provider
     wrote = set()
     # the place as it was before the step running now, by content, to tell a
@@ -205,6 +213,12 @@ def go(leg):
                 trail.timed("left-undone", trail.closed[-1][0].step,
                             since(began), not seen_lost and not unread,
                             began=began)
+        unproved, why = observed_or_why(lambda: proof_at_end(
+            run, trail, stopped["at"] if stopped else came_from or todo[-1]))
+        if why:
+            unread.append(front.Observed(
+                "could not compute whether the red proof stands: " + why,
+                front.NOT_READ))
         outcome = summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part)
         if not stopped and acceptance.on(fm):
@@ -290,6 +304,7 @@ def go(leg):
                               held=not redorder.ordered(fm)
                               or bool(run.order.skip or run.order.proof),
                               proof=run.order.proof,
+                              unproved=unproved,
                               shadowed=hits,
                               told=told,
                               police=police.handoff_lines(
@@ -631,6 +646,8 @@ def go(leg):
             wrote.add(step)
             run.wrote_tests(step)
             run.wrote_code(step)
+            if observed_or_why(lambda: [run.order.saw(step)])[0] == [True]:
+                keep_proof()
             timings.append((step, out.meta.get("seconds", 0),
                             out.meta.get("cached")))
             entry = trail.open(step, run.taken(), used, came_from,
@@ -986,11 +1003,15 @@ def go(leg):
             run.order.passed(step)
             if run.order.proven(step, entry.gates, out.output):
                 entry.proved = True
-                run.order.save(folder)
-                chain.wrote(folder, (redorder.FILE,))
+                keep_proof()
             elif run.order.kept(step, entry.gates):
-                run.order.save(folder)
-                chain.wrote(folder, (redorder.FILE,))
+                keep_proof()
+            if observed_or_why(lambda: [run.order.shown_again(
+                    step, writes, entry.gates, out.output)])[0] == [True]:
+                keep_proof()
+            stood = proof_seen(run, step, step_dir)
+            if stood is not None:
+                entry.gates = list(entry.gates) + [stood]
 
             hot = preflight_after(run, step, out.output, risk_text, unchecked,
                                   allowed)

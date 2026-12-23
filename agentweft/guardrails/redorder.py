@@ -39,6 +39,13 @@ stands, and the line on the order says it would be dropped.
 
 the proof is kept as runs/<id>/red-proof.json beside the start snapshot, so
 a run picked up later has both.
+
+while a run goes on, a proof on tests the run wrote is only read again
+(`Order.stands`): how each proved test that is not as it was moved, and the
+step that moved it (`saw`). a step that writes tests and shows its new test
+red moves the proof read to that test (`shown_again`), and a proof a resume
+dropped is still read. nothing here refuses a step: `runner/undone.py` says
+it, observed only.
 """
 import ast
 import json
@@ -63,6 +70,14 @@ CONFTESTS = OBSERVE
 
 
 CODE, BYTES = "code:", "bytes:"
+
+# how a proved test is not as it was proved: gone with its file or from it,
+# its own code changed, only code it runs with in its file changed, one of
+# those two in a record that does not say which, or a file whose tests are
+# not read one by one holding other content
+FILE_GONE, GONE = "gone with its file", "gone"
+CHANGED, BESIDE = "its own code changed", "code beside it changed"
+MOVED, UNREAD = "not as it was proved", "its file changed"
 
 
 def code_sha(data):
@@ -128,6 +143,7 @@ class Order(object):
         self.cmd = cmd
         self.additions = additions
         self.lost = ""
+        self.dropped = None
         self.would_drop = []
         self.watching = {}
 
@@ -210,9 +226,19 @@ class Order(object):
     def proven(self, step, results, output):
         """record the run's red proof from what `step`'s gates ran, the first
         time there is one. -> whether one was recorded now."""
-        if self.proof or self.skip or self.start is None \
-                or not self.start.hashed:
+        if self.proof:
             return False
+        proof = self.shown_red(step, results, output)
+        if proof is None:
+            return False
+        self.proof = proof
+        self.lost, self.dropped = "", None
+        return True
+
+    def shown_red(self, step, results, output):
+        """-> the red proof what `step`'s gates ran shows, None for none."""
+        if self.skip or self.start is None or not self.start.hashed:
+            return None
         moved = dict((norm(self.start.from_place(rel)),
                       (self.start.from_place(rel), _sha(now)))
                      for rel, now in self.start.test_changes())
@@ -245,14 +271,131 @@ class Order(object):
                 if source == "written":
                     proved = self.by_id(proved)
                 nodes = self.nodes(dict(found), proved)
-                self.proof = {"how": "gate", "step": step, "gate": r.gate,
-                              "source": source, "tests": dict(found),
-                              "ids": ids, "nodes": nodes,
-                              "shapes": self.shapes(nodes),
-                              "conftests": self.conftests(dict(found))}
-                self.lost = ""
-                return True
-        return False
+                return {"how": "gate", "step": step, "gate": r.gate,
+                        "source": source, "tests": dict(found),
+                        "ids": ids, "nodes": nodes,
+                        "own": self.owned(nodes),
+                        "shapes": self.shapes(nodes),
+                        "conftests": self.conftests(dict(found))}
+        return None
+
+    def shown_again(self, step, writes, results, output):
+        """once a proved test is not as it was, move what `stands` reads to
+        the test `step` shows red now, when the step writes tests: its own
+        rewrite, red again, is the run's test. the proof a resume reads
+        (`recheck`) is left as it was. -> whether it moved."""
+        base = self.proof
+        if not base or writes != "tests" and step not in self.own:
+            return False
+        gone = set(t for t, _ in self.stands())
+        shown = self.shown_red(step, results, output) if gone else None
+        if shown is None or shown["source"] != "written":
+            return False
+        held = base.get("again") or base
+        for f, sha in (held.get("tests") or {}).items():
+            ids = (held.get("nodes") or {}).get(f) or {}
+            left = dict((t, s) for t, s in ids.items() if t not in gone)
+            if f in gone or ids and not left:
+                continue
+            new = f in shown["tests"]
+            if not new:
+                shown["tests"][f] = sha
+            if left and (not new or f in shown["nodes"]):
+                own = (held.get("own") or {}).get(f) or {}
+                shown["nodes"][f] = dict(left, **shown["nodes"].get(f, {}))
+                shown["own"][f] = dict(
+                    dict((t, own[t]) for t in left if t in own),
+                    **shown["own"].get(f, {}))
+        base["again"] = dict((k, shown[k]) for k in (
+            "step", "gate", "tests", "nodes", "own"))
+        base.pop("since", None)
+        return True
+
+    def stands(self):
+        """-> [(proved test id, or its file, how it moved)] for each test of
+        the proof that is not as it was proved, [] while the proof stands. a
+        proof a resume dropped is read too. one on tests the run was given
+        (`given`) is not: the test-edits check holds those."""
+        base = self.proof or self.dropped
+        if self.skip or not base or base.get("how") != "gate" or \
+                base.get("source") != "written" or self.start is None or \
+                not self.start.hashed:
+            return []
+        held = base.get("again") or base
+        out = []
+        for f, sha in sorted((held.get("tests") or {}).items()):
+            if self._sha_now(f) != sha:
+                out.extend(self._moved_in(base, held, f))
+        return out
+
+    def _moved_in(self, base, held, f):
+        ids = (held.get("nodes") or {}).get(f)
+        ids = ids if isinstance(ids, dict) else {}
+        path = self.start.place / f
+        if not os.path.lexists(path):
+            return [(t, FILE_GONE) for t in sorted(ids or [f])]
+        try:
+            source = path.read_bytes().decode("utf-8")
+            ast.parse(source)
+        except (OSError, SyntaxError, ValueError):
+            return [(f, UNREAD)]
+        if not ids:
+            return [(f, UNREAD)]
+        grown = base.get("kept")
+        grown = (grown.get(f) if isinstance(grown, dict) else None) or {}
+        was = (held.get("own") or {}).get(f) or {}
+        out = []
+        for t, sha in sorted(ids.items()):
+            code = testedits.code_of(source, f, t)
+            if not code:
+                out.append((t, GONE))
+                continue
+            now = _sha(code.encode("utf-8"))
+            if now == sha or now in (grown.get(t) or ()):
+                continue
+            out.append((t, MOVED if t not in was else BESIDE
+                        if was[t] == own_code(source, f, t) else CHANGED))
+        return out
+
+    def saw(self, step):
+        """note `step` ("" for no step of this leg) as the one that moved
+        each proved test it left other than it found it. -> whether what is
+        noted changed."""
+        base = self.proof or self.dropped
+        if not base:
+            return False
+        was = base.get("since") or {}
+        now = dict((t, was.get(t, step)) for t, _ in self.stands())
+        if now == was:
+            return False
+        base["since"] = now
+        return True
+
+    def by(self, test):
+        """-> the step noted as having moved `test`, "" for a move between
+        two legs, None for none noted."""
+        return ((self.proof or self.dropped or {}).get("since") or {}).get(
+            test)
+
+    def carried_on(self, folder):
+        """take the proof the leg kept in `folder` had dropped, when this one
+        holds none, and note what moved since that leg. -> whether what is
+        noted changed."""
+        if not self.proof and not self.dropped:
+            self.dropped = _kept_in(folder).get("dropped") or None
+        return self.saw("")
+
+    def owned(self, nodes):
+        """-> {proved file: {test id: `own_code` of it}} for the tests
+        `nodes` holds by their code, as the place holds them now."""
+        out = {}
+        for f, held in (nodes or {}).items():
+            try:
+                source = (self.start.place / f).read_bytes().decode("utf-8")
+                out[f] = dict((t, own_code(source, f, t)) for t in held)
+            except (OSError, SyntaxError, ValueError):
+                continue
+        return out
 
     def supplied(self):
         """-> {key: (path from the place, sha256 at the start)} for the test
@@ -504,7 +647,7 @@ class Order(object):
         if moved:
             self.lost = ("the tests its red proof was shown on are not as"
                          " they were: " + ", ".join(moved))
-            self.proof = None
+            self.dropped, self.proof = self.proof, None
         return self.lost
 
     def first_ids(self):
@@ -540,9 +683,20 @@ class Order(object):
         from agentweft.runner.manifest import written_whole
 
         Path(folder).mkdir(parents=True, exist_ok=True)
+        held = {"skip": self.skip, "proof": self.proof}
+        if self.dropped and not self.proof:
+            held["dropped"] = self.dropped
         written_whole(Path(folder) / FILE, json.dumps(
-            {"skip": self.skip, "proof": self.proof}, indent=1,
-            sort_keys=True).encode("utf-8"))
+            held, indent=1, sort_keys=True).encode("utf-8"))
+
+
+def own_code(source, name, test):
+    """-> a hash of the test `test` (an id under `name`) itself in `source`,
+    every definition under its id (pytest runs the last one), without the
+    code it reads."""
+    plain = test.split("[", 1)[0]
+    return _sha("\n".join(ast.dump(n) for t, n in testedits._named_tests(
+        ast.parse(source), name) if t == plain).encode("utf-8"))
 
 
 def _bound(alias, module):
@@ -648,11 +802,16 @@ def explained(was, now, reads):
 
 def load(folder):
     """-> (skip, proof) a run saved in `folder`; ("", None) for none."""
+    data = _kept_in(folder)
+    return data.get("skip") or "", data.get("proof") or None
+
+
+def _kept_in(folder):
     try:
         data = json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
-        return data.get("skip") or "", data.get("proof") or None
-    except (OSError, ValueError, AttributeError):
-        return "", None
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 def carry_run(folder, run_id, start):

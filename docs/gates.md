@@ -1122,6 +1122,35 @@ ends `would drop it, observed only: <conftest> is not as the proof found
 it`. a product step after a dropped proof is refused saying which file
 moved.
 
+the proof on tests the run wrote is also read as the run goes: when a
+`writes: product` step passes, and at the end of the run, however it ended.
+a step that swaps the proved test for one of its own passes every gate, so
+each proved test that is not as it was proved is said, observed only: the
+outcome is not changed for it. the line is one of
+
+- `red-proof: <test>, proved red by the red-test gate on tester.md, is gone
+  with its file as worker.md left it: nothing now shows the change is tested
+  as it was proved` (`is gone` when the file is still there, `has other code
+  of its own` when the test was rewritten under its name);
+- `... has its own code as it was, but code in its file that it runs with
+  changed as worker.md left it: the proof is of the test as it ran before`,
+  for a helper, a constant, an import or a mark beside it;
+- `... holds other content as worker.md left it: its tests are not read one
+  by one, so whether the proved one changed is not known`, for a file read
+  whole.
+
+a proof kept before a test's own code was told from the code beside it says
+only that one of the two moved, and a test moved between two legs reads
+`since the leg before stopped`. on the step it is a `red-proof` entry under
+`gates` in `steps.jsonl` (`skipped`, with the line in `would`) and a line in
+`gates.md`; at the end it is a line of `gates.jsonl` with no `seq`, and the
+handoff lists it first below `would stop the run, observed only`. the head
+reads the end alone, so a test a later step put back is only on the step's
+line. nothing is said of a test renamed or moved word for word, of one a
+ruling that the test-edits check would take lets change, of an import a pin
+brought as above, or of a test the step that writes tests rewrote and showed
+red again. a supplied or carried test is the test-edits check's to hold.
+
 ## the tests the run started with, after product code
 
 a test step can rewrite the assertion of a test it was given, and the product

@@ -19,7 +19,8 @@ from .gating import (LEFT_OUT, SIZED, and_forged, boundary_note, check_step,
                      cited_past_end, forged_by, forged_first, gate_told,
                      gate_why, off_task, outage_why, police_line,
                      preflight_after,
-                     preflight_before, reviewers_on, risk_map)
+                     preflight_before, proof_at_end, proof_seen, reviewers_on,
+                     risk_map)
 from .manifest import written_whole
 from .run import Run
 
@@ -101,6 +102,11 @@ def scored(flow, fm, provider, task, trail, workdir):
         return entry
 
     said = steps_of(flow, fm, run, route, trail, kept, state, note)
+    try:
+        proof_at_end(run, kept, state["step"] or state["came_from"])
+    except Exception as e:
+        print("the red proof was not read at the end: " + type(e).__name__
+              + ": " + str(e))
     if not ended.get("cause") and acceptance.on(fm):
         acceptance.after(run, kept, fm)
     if kept is not None and retro.on(fm):
@@ -190,6 +196,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if found:
             out.meta["past_end"] = found
         run.wrote_tests(step)
+        run.order.saw(step)
         forged = forged_first(run, step, out)
         fenced = run.fenced(step)
         if fenced:
@@ -337,6 +344,12 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         run.order.passed(step)
         out.meta["proved"] = run.order.proven(step, out.meta["gates"],
                                               out.output)
+        if not out.meta["proved"]:
+            run.order.kept(step, out.meta["gates"])
+        run.order.shown_again(step, writes, out.meta["gates"], out.output)
+        stood = proof_seen(run, step)
+        if stood is not None:
+            out.meta["gates"] = list(out.meta["gates"]) + [stood]
         hot = preflight_after(run, step, out.output, risk_text, unchecked,
                               allowed)
         if hot:
