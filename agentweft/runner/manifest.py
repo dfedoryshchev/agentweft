@@ -184,9 +184,11 @@ def driving(kept, here=None):
     a pid alone is not that process: an ended one's pid is given to the next
     process started. so the start time kept with it must still be the one
     the OS has for that pid. a pid with no start time kept, or one whose
-    start time cannot be read now, is taken as alive.
+    start time cannot be read now or compared (`tree.same`), is taken as
+    alive.
     """
     from agentweft.guardrails.worktree import alive
+    from . import tree
 
     here = here or owner()
     pid = kept.get("pid")
@@ -196,7 +198,7 @@ def driving(kept, here=None):
     was, now = kept.get("born"), born(pid)
     if was is None or now is None:
         return True
-    return was == now
+    return tree.same(was, now) is not False
 
 
 def override(run):

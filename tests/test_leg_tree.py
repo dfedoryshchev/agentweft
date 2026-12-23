@@ -461,6 +461,22 @@ def test_a_birth_kept_in_the_old_wording_is_never_another_process_s(
     assert tree.ours(1000, kept) is said
 
 
+@pytest.mark.parametrize("kept, driven", [
+    (BORN, True), (HERE, True), (AWAY, True), (FRENCH, True), (None, True),
+    ("Thu Dec  3 09:05:08 2026 UTC", False), ("1234", False)],
+    ids=["as now", "here", "a zone away", "in french", "none kept",
+         "another moment", "another system's"])
+def test_a_run_is_driven_by_an_owner_kept_in_the_old_wording(
+        monkeypatch, kept, driven):
+    from agentweft.guardrails import worktree
+    from agentweft.runner import manifest
+
+    monkeypatch.setattr(worktree, "alive", lambda pid: True)
+    monkeypatch.setattr(manifest, "born", lambda pid: BORN)
+    assert manifest.driving({"pid": 4242, "born": kept},
+                            {"pid": 1}) is driven
+
+
 @pytest.mark.parametrize("kept, left, shown", [
     (HERE, set(), True), (AWAY, {2000}, None), (FRENCH, {2000}, None)],
     ids=["here", "a zone away", "in french"])
