@@ -29,7 +29,9 @@ none, so every question goes to the operator, and whether it takes a task;
 --workdir <place> --json` (the change in the place since a commit, the named
 paths counted in, one outside the place refused, judged small or not and high, low or unknown blast, one
 reason a line; `--brief` says it in one line: small or not, the blast, the
-logic lines and the files; a risk map from `--ranking <file>` or a flow's `context:`
+logic lines and the files, or, for files nothing has changed yet, that: `not
+called small: nothing has changed yet in 1 file, and unknown blast, as there is
+no risk map to read`; a risk map from `--ranking <file>` or a flow's `context:`
 server with `--flow <flow>`, found where `run_start` reads the flows, the
 operator's `mcp: flows_root:` else the ones beside this install, then a
 `flows` folder where it is started). it says in one line which flow and why, shows

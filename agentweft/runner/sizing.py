@@ -26,6 +26,13 @@ def changed(place, since="HEAD", paths=()):
     (`snapshot.is_litter`); None outside a git work tree that has `since`.
     raises ValueError for a named path outside `place`: its change is never
     read, so it would size as unchanged whatever it holds."""
+    found = read(place, since, paths)
+    return None if found is None else found[0]
+
+
+def read(place, since, paths):
+    """-> (the files as `changed` gives them, whether nothing has changed in
+    any of them yet); None as it does."""
     from agentweft.guardrails.snapshot import is_litter
     from agentweft.mcp.server import beyond
 
@@ -62,7 +69,11 @@ def changed(place, since="HEAD", paths=()):
     out.extend((n, [], 0) for n in named
                if n not in seen and not any(p.startswith(n.rstrip("/") + "/")
                                             for p in seen))
-    return out
+    # git names a file whose change has no line to count, a binary one say
+    touched = seen or any(p and wanted(p) for p in (_diff(
+        place, "--name-only", "-z", "--no-renames", str(since), "--", ".")
+        or "").split("\0"))
+    return out, not touched
 
 
 def ranking_of(argv, place):
@@ -122,13 +133,15 @@ def paths_of(argv):
 
 
 def sized(argv):
-    """-> the size `agentweft size` prints for `argv`, as data."""
+    """-> (the size `agentweft size` prints for `argv`, as data, whether
+    nothing it sizes has changed yet)."""
     from .doorcli import value
 
     place = Path(value("--workdir", argv) or ".").resolve()
     since = value("--since", argv) or "HEAD"
     paths = paths_of(argv)
-    files = changed(place, since, paths)
+    found = read(place, since, paths)
+    files = None if found is None else found[0]
     ranking, why = ranking_of(argv, place)
     out = preflight.size(files, ranking)
     if files is None:
@@ -139,15 +152,30 @@ def sized(argv):
         {"path": p, "kind": preflight.file_kind(p), "added": len(a),
          "removed": d} for p, a, d in (files or [])]
     out["ranking"] = "given" if ranking else why
-    return out
+    return out, found is not None and found[1]
 
 
-def brief(out):
+UNCHANGED = {
+    "unknown": "not called small: nothing has changed yet%s, and unknown"
+               " blast, as there is no risk map to read",
+    "low": "small so far: nothing has changed yet%s, and low blast on the"
+           " risk map",
+    "high": "not small: nothing has changed yet%s, and high blast on the risk"
+            " map"}
+
+
+def brief(out, untouched=False):
     """-> the size in one short line: small or not, the blast, the logic
-    lines and the files; why it could not be read when it could not."""
+    lines and the files; why it could not be read when it could not. for a
+    task whose files nothing has changed yet (`untouched`) it says that, as
+    its count of lines says nothing of the work to come."""
     if not out["read"]:
         return "not sized: " + "; ".join(out["why"])
     lines, files = out["logic_lines"], out["files"]
+    if untouched:
+        return UNCHANGED[out["blast"]] % (
+            " in " + str(files) + " file" + ("" if files == 1 else "s")
+            if files else "")
     return (out["size"] + ", " + out["blast"] + " blast, " + str(lines)
             + " logic line" + ("" if lines == 1 else "s") + ", " + str(files)
             + " file" + ("" if files == 1 else "s"))
@@ -162,14 +190,14 @@ def cmd_size(argv=None):
             print(flag + " needs a value. usage: " + USAGE)
             return 1
     try:
-        out = sized(argv)
+        out, untouched = sized(argv)
     except (ValueError, FileNotFoundError) as e:
         print(str(e))
         return 1
     if "--json" in argv:
         print(json.dumps(out, ensure_ascii=False))
     elif "--brief" in argv:
-        print(brief(out))
+        print(brief(out, untouched))
     else:
         print(out["line"])
         for p in out["paths"]:

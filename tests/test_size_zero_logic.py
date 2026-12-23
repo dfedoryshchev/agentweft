@@ -1,10 +1,16 @@
 """a named file with no logic lines is `not small` only because no risk map
 says its blast is low: with no map the blast is unknown, never low, and a
 change is small only with a low blast. given a map that ranks it cool, the
-same change is small."""
+same change is small. the one line a session shows of a file nothing has
+changed yet says that in words, since `not small` beside `0 logic lines`
+reads as a contradiction."""
+import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
 from agentweft.mcp import preflight
 
 NO_MAP = ("no risk map to rank the files against, so the blast radius is"
@@ -24,3 +30,71 @@ def test_the_same_file_with_a_map_that_ranks_it_cool_is_small():
     got = preflight.size([("calc.py", [], 0)], "calc.py 0.1\n")
     assert (got["size"], got["blast"], got["logic_lines"]) == \
         (preflight.SMALL, "low", 0)
+
+
+@pytest.fixture
+def place(tmp_path):
+    from test_plain_console import git
+
+    where = tmp_path / "place"
+    where.mkdir()
+    git(where, "init", "-q")
+    (where / "calc.py").write_text("def total(xs):\n    return sum(xs)\n",
+                                   encoding="utf-8")
+    (where / "logo.png").write_bytes(b"\x89PNG\x00\x01")
+    git(where, "add", ".")
+    git(where, "commit", "-q", "-m", "start")
+    return where
+
+
+def said(capsys, place, *words):
+    from agentweft.runner import sizing
+
+    assert sizing.cmd_size(["agentweft", "size", "--workdir", str(place)]
+                           + list(words)) == 0
+    return capsys.readouterr().out
+
+
+@pytest.mark.parametrize("score, line", [
+    (None, "not called small: nothing has changed yet in 1 file, and unknown"
+     " blast, as there is no risk map to read\n"),
+    ("0.1", "small so far: nothing has changed yet in 1 file, and low blast on"
+     " the risk map\n"),
+    ("0.9", "not small: nothing has changed yet in 1 file, and high blast on"
+     " the risk map\n")])
+def test_a_file_the_task_has_not_touched_is_said_to_be_unchanged(
+        capsys, place, tmp_path, score, line):
+    more = []
+    if score:
+        (tmp_path / "map.txt").write_text("calc.py " + score + "\n",
+                                          encoding="utf-8")
+        more = ["--ranking", str(tmp_path / "map.txt")]
+    assert said(capsys, place, "calc.py", "--brief", *more) == line
+
+
+def test_a_clean_place_with_no_file_named_says_nothing_has_changed(capsys,
+                                                                   place):
+    assert said(capsys, place, "--brief") == (
+        "not called small: nothing has changed yet, and unknown blast, as"
+        " there is no risk map to read\n")
+
+
+@pytest.mark.parametrize("rel, data", [
+    ("logo.png", b"\x89PNG\x00\x02"), ("empty.py", b"")])
+def test_a_change_with_no_lines_to_count_is_never_said_to_be_none(
+        capsys, place, rel, data):
+    (place / rel).write_bytes(data)
+    assert said(capsys, place, rel, "--brief") == \
+        "not small, unknown blast, 0 logic lines, 1 file\n"
+
+
+def test_what_a_program_reads_of_an_untouched_file_is_as_it_was(capsys,
+                                                                 place):
+    got = json.loads(said(capsys, place, "calc.py", "--json"))
+    assert set(got) == {"size", "blast", "logic", "logic_lines", "files",
+                        "why", "read", "line", "place", "since", "paths",
+                        "ranking"}
+    assert (got["size"], got["blast"], got["logic_lines"], got["files"]) == (
+        "not small", "unknown", 0, 1)
+    assert got["line"] == "not small, unknown blast, low-logic: " + NO_MAP
+    assert said(capsys, place, "calc.py").split("\n")[0] == got["line"]

@@ -118,11 +118,11 @@ def test_the_offer_reaches_the_session_as_words_never_as_json(home, task):
         " 1 file"
 
 
-def test_the_line_counts_the_change_the_file_holds_now_and_0_before_one(
+def test_the_line_counts_the_change_the_file_holds_now_and_says_none_before_one(
         tmp_path):
-    """a task is sized before its run has touched the file, so a committed
-    file is 0 lines and stays not small: nothing is read of the change the
-    task asks for."""
+    """a task is sized before its run has touched the file, so for a
+    committed file the line says that nothing has changed yet: nothing is
+    read of the change the task asks for."""
     place = tmp_path / ("pl" + chr(0xE4) + "ce")
     (place / "in").mkdir(parents=True)
     name = "n" + chr(0xE9) + ".py"
@@ -139,7 +139,8 @@ def test_the_line_counts_the_change_the_file_holds_now_and_0_before_one(
         return {server.size_line([p], str(place)) for p in (
             "in/" + name, os.path.join("in", name), str(place / "in" / name))}
 
-    assert sized() == {line % 0}
+    assert sized() == {"not called small: nothing has changed yet in 1 file,"
+                       " and unknown blast, as there is no risk map to read"}
     (place / "in" / name).write_text(after, encoding="utf-8")
     assert sized() == {line % 5}
     git(place, "add", ".")
