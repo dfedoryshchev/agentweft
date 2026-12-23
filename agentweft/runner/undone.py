@@ -58,8 +58,8 @@ HOW = {
     redorder.CHANGED: ("has other code of its own", SHOWS_NOTHING),
     redorder.SHOWN: (
         "has other code of its own", "the red-first gate showed that code red"
-        " without the fix and green with it, and the proof is of the test as"
-        " it ran before"),
+        " on an assertion without the change and green with it, and the proof"
+        " is of the test as it ran before"),
     redorder.BESIDE: (
         "has its own code as it was, but code in its file that it runs with"
         " changed", "the proof is of the test as it ran before"),

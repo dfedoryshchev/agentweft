@@ -569,8 +569,8 @@ and `continued`
   - `file-gone`, `gone`: the test is gone with its file, or from it, or is
     there and pytest no longer runs it;
   - `changed`: it has other code of its own, and nothing shows that red;
-  - `shown`: it has, and a red-first gate showed that code red without the
-    fix and green with it;
+  - `shown`: it has, and a red-first gate showed that code red on an
+    assertion without the change and green with it;
   - `beside`: code in its file that it reads, or that pytest runs with it,
     changed;
   - `loaded`: code there changed that may reach it, and nothing shows

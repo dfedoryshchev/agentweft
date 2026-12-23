@@ -60,7 +60,7 @@ from agentweft.guardrails import testedits, testread, worktree
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.snapshot import _git, _sha, collected, is_test
 
-from .gates.redfirst_gate import RedFirstGate
+from .gates.redfirst_gate import RedFirstGate, red_on
 from .gates.redtest_gate import named_test
 
 FILE = "red-proof.json"
@@ -76,7 +76,7 @@ CODE, BYTES = "code:", "bytes:"
 # how a proved test is not as it was proved: gone with its file or from it
 # (or there and no longer run by pytest),
 # its own code changed (SHOWN once a red-first gate showed that code red
-# without the fix and green with it), only code it reads in its file changed, only code
+# on an assertion without the fix and green with it), only code it reads in its file changed, only code
 # there that nothing shows it reads or not, one of those in a record that
 # does not say which, or a file whose tests are not read one by one holding
 # other content
@@ -395,8 +395,10 @@ class Order(object):
     def shown_after(self, step, results):
         """note the code each proved test whose own code changed has now, when
         the red-first gate of `step`'s pass has it on its record as red
-        without the fix and green with it. -> whether what is noted
-        changed."""
+        without the fix, on an assertion as that gate reads it (`red_on`),
+        and green with it. a red on a name the change adds shows that the
+        name was not there, and an error is no wrong answer the test asks
+        about, so neither is noted. -> whether what is noted changed."""
         record = [t for r in results if r.gate == "red-first"
                   for t in r.tests or ()]
         base = self.proof or self.dropped
@@ -408,7 +410,8 @@ class Order(object):
                 continue
             f = test.partition("::")[0]
             said = [t for t in record if _plain(t.get("test")) == _plain(test)]
-            if any(t.get("before") == "red" for t in said) and all(
+            red = [t.get("red_on") for t in said if t.get("before") == "red"]
+            if red and all(on == red_on("assertion") for on in red) and all(
                     t.get("after") == "green" for t in said):
                 source = (self.start.place / f).read_bytes().decode("utf-8")
                 held[test] = _sha(testedits.code_of(source, f, test).encode(

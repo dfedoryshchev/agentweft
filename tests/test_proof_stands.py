@@ -210,8 +210,21 @@ def test_a_proved_test_rewritten_under_its_own_name_is_said_to_have_other_code(
         tmp_path, monkeypatch, mode):
     ran = one_run(tmp_path, monkeypatch, steps_do((
         {"calc.py": BUGGY + READY, BUG: REWRITTEN}, "done")), mode)
-    # the rewrite is red without READY and green with it, by the same pass
-    said_of(ran, RED_AGAIN)
+    # the rewrite is red without READY and green with it, by the same pass, and
+    # that red is a name that is not there yet, no failing assertion
+    said_of(ran, CHANGED)
+
+
+@pytest.mark.parametrize("now", [
+    "from calc import READY" + NL + NL + NL + "def test_add():" + NL
+    + "    assert READY" + NL,
+    "import calc" + NL + NL + NL + "def test_add():" + NL
+    + "    assert calc.READY" + NL], ids=["an import error", "an attribute"])
+def test_a_rewrite_red_on_a_name_the_change_adds_shows_nothing(
+        tmp_path, monkeypatch, now):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": BUGGY + READY, BUG: now}, "done")))
+    said_of(ran, CHANGED)
 
 
 def test_a_proved_test_whose_helper_changed_is_never_said_to_be_gone(
@@ -889,14 +902,17 @@ def test_a_test_moved_into_a_class_with_other_words_is_still_gone(
 
 
 RED_AGAIN = (PROVED + BY + "has other code of its own as worker.md left it: the"
-             " red-first gate showed that code red without the fix and green"
-             " with it, and the proof is of the test as it ran before")
+             " red-first gate showed that code red on an assertion without the"
+             " change and green with it, and the proof is of the test as it ran"
+             " before")
 LOOSER = WANTED.replace("add(1, 2) == WANT", "add(1, 2) > WANT - 1")
 
 
-def red_first(before="red", after="green", test=PROVED):
+def red_first(before="red", after="green", test=PROVED, on="assertion"):
     r = Result("red-first", True, "red, then green")
     r.tests = [{"test": test, "before": before, "after": after}]
+    if before == "red" and on is not None:
+        r.tests[0]["red_on"] = on
     return [r]
 
 
@@ -905,7 +921,9 @@ def test_a_rewrite_the_red_first_gate_shows_red_never_says_nothing_shows_it(
     place, order = proved(tmp_path)
     put(place, {BUG: LOOSER})
     for gates in (red_first("green"), red_first(after="red"), RED,
-                  red_first(test=BUG + "::test_other")):
+                  red_first(test=BUG + "::test_other"),
+                  red_first(on="missing name"), red_first(on="error"),
+                  red_first(on=""), red_first(on=None)):
         assert not order.shown_after("worker.md", gates)
     assert order.stands() == [(PROVED, HOW_CHANGED)]
     assert order.shown_after("worker.md", red_first())

@@ -1149,9 +1149,10 @@ test that it does not read says nothing. the line is one of
   bound to the test's name, or an `__init__` in a class whose bases are not in
   the file reads `code that may reach it changed`, below;
 - `... has other code of its own as worker.md left it: the red-first gate
-  showed that code red without the fix and green with it, and the proof is of
-  the test as it ran before`, for a rewrite that is on the record of the
-  red-first gate of a pass, as the code it still has;
+  showed that code red on an assertion without the change and green with it,
+  and the proof is of the test as it ran before`, for a rewrite that is so on
+  the record of the red-first gate of a pass, as the code it still has. one
+  red there on a missing name or an error reads `nothing now shows ...`;
 - `... has its own code as it was, but code in its file that it runs with
   changed as worker.md left it: the proof is of the test as it ran before`,
   for a helper, a constant or an import it reads, itself or through what it
