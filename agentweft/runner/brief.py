@@ -27,6 +27,8 @@ import subprocess
 import threading
 from pathlib import Path
 
+from agentweft.guardrails.police import SAFE_ENV
+
 FILE = "brief.md"
 # about 2k tokens: past that a brief is an overview, and overviews were
 # measured to add cost without adding fixes
@@ -73,8 +75,27 @@ STEER_HEAD = ("test coverage the planner names as missing, to steer your"
               " case you would write; the planner writes no test.")
 NONE_YET = "(the brief is empty: no step before you handed one over in this run)"
 
-CREDENTIAL = re.compile(r"^(\.env(\..*)?|\.netrc|\.pypirc|\.npmrc|id_[^.]+"
-                        r"|.*\.(pem|key))$", re.IGNORECASE)
+# the names of a file that may hold a credential, one list in two parts: a
+# word of a fact or a doc is held to the first part alone (`factsguard`),
+# since code and prose spell `process.env`, a file's name to both
+# (`names_secret`)
+SAFE = "|".join(re.escape(s[1:]) for s in SAFE_ENV)
+SSH_KEY = r"id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?(?:[_-][^.]*)?"
+CREDENTIAL = re.compile(r"^(?:\.env(?!(?:\..*)?\.(?:" + SAFE + r")$)(?:\..*)?"
+                        r"|\.netrc|\.pypirc|\.npmrc|" + SSH_KEY
+                        + r"|.*\.(?:pem|key))$", re.IGNORECASE)
+FILE_NAMED = re.compile(r"^(?:\.envrc|(?!(?:.*\.)?(?:" + SAFE + r")\.env$).*\.env"
+                        r"|\.pgpass|_netrc|\.git-credentials"
+                        r"|\.?credentials\.json|.*\.(?:p12|pfx))$",
+                        re.IGNORECASE)
+# a copy kept of a file under its name
+BACKUP = re.compile(r"(?:~|\.(?:old|bak|backup|orig|save|copy|txt|\d+))+$",
+                    re.IGNORECASE)
+# names shaped like one of the list that are not on it: the text decides
+LIKE_ONE = re.compile(r"^(?:\.env\..*|.*\.env(?:\..*)?|id_.*|.*\.key)$",
+                      re.IGNORECASE)
+LANGUAGE_KEY = re.compile(r"^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*\.key$",
+                          re.IGNORECASE)
 
 WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?`?"
                    r"(?:\s+-+\s+|\s*:\s+|\s+|$)(?P<note>.*)$")
@@ -198,20 +219,30 @@ def ignored(top, rel):
 
 def names_secret(path):
     """whether `path`, from the place, names a file that may hold a
-    credential, in any case: CREDENTIAL by its last name, what the police
-    call a secret (`police.secret`), or a file of git's own, whose config may
-    hold a remote's login."""
+    credential, in any case: CREDENTIAL or FILE_NAMED by its last name or by
+    the one it is a backup of, what the police call a secret
+    (`police.secret`), or a file of git's own, whose config may hold a
+    remote's login. a `.key` named for a language in a folder of
+    translations is none."""
     from agentweft.guardrails import police
+    from agentweft.mcp.preflight import LOCALE_DIRS
 
     said = path.replace("\\", "/").lower()
     parts = said.split("/")
-    return bool(CREDENTIAL.match(parts[-1]) or ".git" in parts
-                or police.secret(said))
+    if ".git" in parts or police.secret(said) or (
+            parts[-1] == "config" and any(p.endswith(".git") for p in parts)):
+        return True
+    if LANGUAGE_KEY.match(parts[-1]) and any(p in LOCALE_DIRS
+                                             for p in parts[:-1]):
+        return False
+    return any(names.match(name) for names in (CREDENTIAL, FILE_NAMED)
+               for name in (parts[-1], BACKUP.sub("", parts[-1])))
 
 
 def withheld(root, path):
     """-> the words said in place of a line of the file `path`, from `root`,
-    names when that file may hold a credential (`names_secret`), "" when it
+    names when that file may hold a credential (`names_secret`), or is named
+    like one (LIKE_ONE) and holds a token of a known shape, "" when it
     does not. it is judged by the name it is given and by the one the file
     system has for it, so a link, another case or a data stream's name of
     windows leads to the same answer."""
@@ -221,7 +252,10 @@ def withheld(root, path):
     real = briefing.on_disk(str(root), said)
     if os.name == "nt":
         real = real.partition(":")[0]
-    if names_secret(real) or not os.path.isabs(said) and names_secret(said):
+    if names_secret(real) or not os.path.isabs(said) and names_secret(said) \
+            or LIKE_ONE.match(real.replace("\\", "/").rsplit("/", 1)[-1]) \
+            and briefing.holds_token(briefing.read_of(
+                os.path.join(str(root), real))[1]):
         return "(not quoted: " + briefing.SECRET + ")"
     return ""
 
@@ -278,7 +312,11 @@ class Brief(object):
         onto disk. outside git nothing says which is which: every file is
         quoted but one named like a credential."""
         if self.loose is None:
-            return not names_secret(target.name)
+            try:
+                said = target.relative_to(self.where.resolve()).as_posix()
+            except (AttributeError, ValueError):
+                said = target.name
+            return not names_secret(said)
         if listed(target, self.loose):
             return False
         top = self.loose[0]

@@ -155,10 +155,15 @@ a quote in doubt:
   made), or anything in a folder git ignores or does not track, is named
   without its lines, since the brief goes into every later prompt and onto
   disk. a file that may hold a credential is never quoted, whether git tracks
-  it or not: one named like one (`.env`, `.env.*`, `.netrc`, `.pypirc`,
-  `.npmrc`, `.git-credentials`, `*.pem`, `*.key`, and an `id_` key with no
-  extension, `id_rsa`), one in an ssh or cloud credentials folder, and
-  anything under `.git/`, judged by where a link leads. the line that names
+  it or not: one named like one (`.env`, `.env.*`, `*.env`, `.envrc`,
+  `.netrc`, `.pgpass`, `.pypirc`, `.npmrc`, `.git-credentials`,
+  `credentials.json`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, an ssh key,
+  `id_rsa`, and a backup of any of them, `id_rsa.old`), one in an ssh or
+  cloud credentials folder, and anything under `.git/`, judged by where a
+  link leads. a `.env.example` (`.sample`, `.template`, `.dist`,
+  `.defaults`), another `id_` name and a `.key` named for a language in a
+  folder of translations are quoted, unless the file holds a token of a known
+  shape. the line that names
   it stays, with `(not quoted: it may hold a secret)` under it, and so for
   every line of a file agentweft puts in a prompt: a fact's anchored lines,
   what a fact's check found, a cited line handed to a consult and a line of

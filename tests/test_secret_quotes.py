@@ -139,6 +139,70 @@ def test_a_fact_s_check_that_fails_on_such_a_file_quotes_no_line(place, rel):
     assert held is False and why.endswith("calc.py:1:the code")
 
 
+# a name each: held for its name alone, or handed unless its text holds a
+# token of a known shape
+HELD = """
+    .env .env.local .env.production .ENV.Prod .envrc .envrc.bak prod.env
+    deploy/staging.env .env.bak .env.old .npmrc .pypirc .netrc _netrc .pgpass
+    .git-credentials credentials.json cfg/credentials.json .credentials.json
+    client.p12 client.pfx client.PFX certs/server.pem certs/server.key
+    certs/server.key.bak client.p12.old id_rsa id_rsa.old id_rsa.bak id_rsa~
+    id_rsa_work id_ed25519.txt id_ed25519_sk .ssh/config .aws/credentials
+    .docker/config.json .git/config bare.git/config en.key certs/en.key
+    locales/server.key locales/en.pem
+    """.split()
+HANDED = """
+    .env.example .env.sample .env.template .env.prod.example .ENV.EXAMPLE
+    prod.env.example example.env sample.env template.env id_generator.py
+    id_generator id_map id_rsa.pub id_rsa_parser.py id_rsa.py locales/en.key
+    app/i18n/pt-BR.key lang/zh_Hans.key env.py environment.md dotenv
+    credentials.md credentials.py keys.py token.md secrets/app.py
+    .gitmodules .github/workflows/ci.yml
+    """.split()
+LIKE_A_TOKEN = "gh" + "p_" + "a1B2" * 8
+
+
+@pytest.mark.parametrize("rel", HELD)
+def test_a_name_that_may_hold_a_credential_is_held(rel):
+    assert brief.names_secret(rel)
+
+
+@pytest.mark.parametrize("rel", HANDED)
+def test_a_name_that_only_looks_like_one_is_handed(rel):
+    assert not brief.names_secret(rel)
+
+
+@pytest.mark.parametrize("git_there", [True, False], ids=["git", "no git"])
+@pytest.mark.parametrize("rel", [
+    ".env.example", "example.env", "id_generator.py", "id_map",
+    "locales/en.key"])
+def test_a_name_like_one_is_quoted_until_its_text_holds_a_token(
+        tmp_path, rel, git_there):
+    at = tmp_path / rel
+    at.parent.mkdir(parents=True, exist_ok=True)
+    if git_there:
+        git(tmp_path, "init", "-q")
+    for text, quoted in (("the first line", True),
+                         ("the first line\n" + LIKE_A_TOKEN, False)):
+        at.write_text(text + "\n", encoding="utf-8")
+        if git_there:
+            git(tmp_path, "add", "-A", "-f")
+        said = handed(tmp_path, rel + ":1 - what is there")
+        assert ("    1: the first line" in said) is quoted
+        assert (WITHHELD in said) is not quoted
+
+
+@pytest.mark.parametrize("word, held", [
+    (".env", True), ("cfg/.env.local", True), ("id_rsa", True),
+    (".env.example", False), ("id_map", False), ("process.env", False),
+    ("credentials.json", False)])
+def test_a_fact_s_words_are_held_to_the_names_no_code_is_spelt_like(word,
+                                                                    held):
+    from agentweft.guardrails import factsguard
+
+    assert bool(factsguard.secret_in("read from " + word + " here")) is held
+
+
 def test_what_a_ruling_says_of_a_wrong_quote_holds_no_line_of_the_file(place):
     said = '.git/config:2 "not what is there"'
     why = ruling.misquote(said, str(place))
