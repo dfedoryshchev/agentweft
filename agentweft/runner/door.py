@@ -1679,9 +1679,19 @@ def head_written(path, lines):
         "utf-8", "surrogateescape"))
 
 
+def opened(lines):
+    """-> `lines`, a handoff's, from its title on: a byte order mark an
+    editor put before it, and blank lines, are no part of it. one whose
+    first words are no title keeps its lines but the mark."""
+    lines = [lines[0].removeprefix(chr(0xFEFF))] + lines[1:]
+    at = next((n for n, line in enumerate(lines) if line.strip()), 0)
+    return lines[at:] if lines[at].startswith("# ") else lines
+
+
 def titled(lines, record, said):
     """-> `lines`, a handoff's, a title with the outcome `said` on one that
     was cut off before its own was whole."""
+    lines = opened(lines)
     if lines[0].startswith("# ") and ": " in lines[0]:
         return lines
     title = "# " + str(record.data.get("name") or record.data.get("flow")) \

@@ -1986,7 +1986,7 @@ def red_reached(run, test, ats):
                       + why), {}
     if r.returncode == 0:
         return None, test + " passes on the code as the run found it", {}
-    if not testread.failed_in_call(r.returncode, output, test):
+    if not testread.failed_in_call(r.returncode, r.stdout, test, r.stderr):
         return None, (test + " does not run to an outcome on the start"
                       " commit (exit " + str(r.returncode) + ")"), {}
     kind = rf.kind_of(output)

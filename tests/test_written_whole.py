@@ -232,9 +232,14 @@ TITLE = b"# f f-1: cancelled at a.md by operator:cli"
     (b"# f f-1: waiting for the operator\n\ncaf\xe9\n", b"caf\xe9\n"),
     (b"# f f-1: waiting for the operator\n\ncaf\xc3", b"caf\xc3"),
     (b"", b""), (b"# f f", b""), (b"# f f-1:", b""),
-    (b"# f f-1: wai", b""), (b"\nleft\n", b"left\n")],
+    (b"# f f-1: wai", b""), (b"\nleft\n", b"left\n"),
+    (b"\xef\xbb\xbf# f f-1: waiting for the operator\r\n\r\nx\r\n", b"\nx\n"),
+    (b"\n \n# f f-1: waiting for the operator\n\nx\n", b"\nx\n"),
+    (b"\xef\xbb\xbf\n# f f", b""), (b"\xef\xbb\xbfleft\n", b"left\n")],
     ids=["not utf-8", "cut in a letter", "empty", "cut in its title",
-         "cut before the outcome", "cut in the outcome", "no title"])
+         "cut before the outcome", "cut in the outcome", "no title",
+         "a byte order mark", "blank lines first",
+         "a mark and a blank before a cut title", "a mark and no title"])
 def test_a_cancel_is_told_once_on_a_handoff_of_any_bytes(
         tmp_path, monkeypatch, left, kept):
     folder = a_waiting_run(tmp_path, monkeypatch)
