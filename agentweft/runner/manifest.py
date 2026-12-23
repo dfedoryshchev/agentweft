@@ -603,7 +603,8 @@ class Manifest(object):
         """the run's one outcome, the words its handoff opens with."""
         self.data["outcome"] = outcome
 
-    def save(self, budget=None):
+    def save(self, budget=None, secs=5.0):
+        """`secs` is how long a swap another program holds up is tried."""
         if budget is not None:
             self.data["spend"] = budget.saved()
         self.folder.mkdir(parents=True, exist_ok=True)
@@ -619,7 +620,7 @@ class Manifest(object):
             tmp.write_bytes((json.dumps(self.data, indent=2,
                                         ensure_ascii=False)
                              + "\n").encode("utf-8"))
-            replaced(tmp, path)
+            replaced(tmp, path, secs)
         finally:
             if tmp.exists():
                 tmp.unlink()

@@ -2085,9 +2085,14 @@ class Run(object):
             return engine.Answer(self.answers[key], True)
         record = getattr(self, "record", None)
         if record is not None and record.data.get("at_work") != step:
-            # what a status line names while the call goes (`said.step_now`)
+            # what a status line names while the call goes (`said.step_now`),
+            # and no more: the next save writes one that fails here. another
+            # task of a fan-out can change the record as it is read
             record.data["at_work"] = step
-            record.save(self.budget)
+            try:
+                record.save(self.budget, secs=0)
+            except (OSError, RuntimeError):
+                pass
         answer = engine.call(prompt, timeout=self.timeout_for(step),
                              cap=self.retries, step=step, provider=used)
         if answer[0]:
