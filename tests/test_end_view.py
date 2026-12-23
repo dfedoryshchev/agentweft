@@ -98,6 +98,42 @@ def test_a_line_that_only_speaks_the_protocol_never_reaches_the_view(line):
     assert "- and 1 more in the handoff" in lines, lines
 
 
+def doubted(line):
+    head = "\n".join(["# f f-1: done", "", "## not done",
+                      "doubts, left as they are:", line])
+    return show_of(ended(head)).split("\n")
+
+
+@pytest.mark.parametrize("line", [
+    "- HTTP OPTIONS requests still answer 405 (worker)",
+    "- the SIZE column is never read (patcher)",
+    "- a file git marks CONFLICT is skipped (worker)",
+    "- git prints CONFLICT: content, which nothing reads (worker)",
+    "- a connection REFUSED twice is not tried again (tester)",
+    "- the header is SIZE: 4 bytes, not 8 (worker)",
+])
+def test_a_line_of_the_work_that_holds_a_capital_word_stays_in_the_view(line):
+    lines = doubted(line)
+    assert line in lines, lines
+    assert not any("more in the handoff" in l for l in lines), lines
+
+
+@pytest.mark.parametrize("line", [
+    "- OPTIONS: raise or return 0 (worker)",
+    "- SIZE: small (planner)",
+    "- `CONFLICT:` was not needed (worker)",
+    "- the OPTIONS line names two answers (planner)",
+    "- no SIZE line was given (planner)",
+    "- the CONFLICT and REFUSED lines do not apply (worker)",
+    "- RECOMMEND and OPTIONS were left out (planner)",
+])
+def test_a_shared_word_in_the_form_of_a_protocol_line_stays_in_the_handoff(
+        line):
+    lines = doubted(line)
+    assert line not in lines, lines
+    assert "- and 1 more in the handoff" in lines, lines
+
+
 AFTER = '" - worker.md left it undone; patcher.md changed the product code' \
     ' after it'
 

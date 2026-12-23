@@ -172,10 +172,14 @@ def clipped(line):
 
 COUNTED = re.compile(r"^- \(\+(\d+) " + re.escape(front.MORE) + r"\)$")
 # the line forms a step writes for the runner: a line naming one is about
-# the protocol, not the work, and stays in the handoff
-PROTOCOL = re.compile(r"\b(?:QUESTION|NEEDS|HANDOFF|RECOMMEND|OPTIONS|DOUBTS"
-                      r"|ASSUMED|CITES|SIZE|DECIDED|ESCALATE|CONFLICT|REFUSED"
-                      r"|SETTLED BY|VERDICT|FAILS)\b")
+# the protocol, not the work, and stays in the handoff. SHARED words are also
+# the work's own (HTTP OPTIONS, a merge CONFLICT), so one of them is the
+# protocol's only as a form: `SIZE:` opening the line, or "the SIZE line"
+SHARED = r"(?:OPTIONS|SIZE|CONFLICT|REFUSED)"
+PROTOCOL = re.compile(r"\b(?:QUESTION|NEEDS|HANDOFF|RECOMMEND|DOUBTS|ASSUMED"
+                      r"|CITES|DECIDED|ESCALATE|SETTLED BY|VERDICT|FAILS)\b"
+                      r"|^- \W*" + SHARED + r":|\b" + SHARED
+                      + r"\b(?: (?:and|or) " + SHARED + r"\b)* lines?\b")
 
 
 def decided(parts):
