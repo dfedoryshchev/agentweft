@@ -78,11 +78,8 @@ CODE, BYTES = "code:", "bytes:"
 # there that nothing shows it reads or not, one of those in a record that
 # does not say which, or a file whose tests are not read one by one holding
 # other content
-FILE_GONE, GONE = "gone with its file", "gone"
-CHANGED, BESIDE = "its own code changed", "code beside it changed"
-SHOWN = "its own code changed, shown red again"
-LOADED = "code that may reach it changed"
-MOVED, UNREAD = "not as it was proved", "its file changed"
+FILE_GONE, GONE, CHANGED, SHOWN = "file-gone", "gone", "changed", "shown"
+BESIDE, LOADED, MOVED, UNREAD = "beside", "loaded", "moved", "unread"
 
 
 def code_sha(data):

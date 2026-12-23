@@ -1155,11 +1155,14 @@ test that it does not read says nothing. the line is one of
   by one, so whether the proved one changed is not known`, for a file read
   whole.
 
-a proof kept before its file's text was kept with it says only that one of the two moved, and a test moved between two legs reads
+a proof kept before its file's text was kept with it says only that its own
+code or code it runs with moved, and a test moved between two legs reads
 `since the leg before stopped`. on the step it is a `red-proof` entry under
 `gates` in `steps.jsonl` (`skipped`, with the line in `would`) and a line in
-`gates.md`; at the end it is a line of `gates.jsonl` with no `seq`, and the
-handoff lists it first below `would stop the run, observed only`. the head
+`gates.md`; at the end it is a line of `gates.jsonl` with no `seq`, each line
+in `would` with its kind in `kinds` (`journal.md`), and the handoff lists it
+first below `would stop the run, observed only`, in place of the line that
+lists a test a step wrote and the tree lost. the head
 reads the end alone, so a test a later step put back is only on the step's
 line. nothing is said of a test renamed or moved word for word (into a class
 or out of one, with the `self` that takes), of a parametrize case added to

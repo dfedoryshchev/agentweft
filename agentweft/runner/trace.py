@@ -539,7 +539,8 @@ class Trail(object):
         when there was something. a gate the runner did not time and that
         says no issue has no line. `began` is when it started, None when
         nothing said: it is then taken to have ended now. `would` is what
-        the gate observed would stop the run (`Result.would`)."""
+        the gate observed would stop the run (`Result.would`), with `kinds`
+        beside it when its lines carry one (`undone.Moved`)."""
         if seconds is None and not issue and not would:
             return
         if seconds is not None:
@@ -552,6 +553,9 @@ class Trail(object):
             line["issue"] = issue
         if would:
             line["would"] = list(would)
+            kinds = [w.kind for w in would if hasattr(w, "kind")]
+            if kinds:
+                line["kinds"] = kinds
         self.folder.mkdir(parents=True, exist_ok=True)
         with open(self.folder / GATES, "a", encoding="utf-8") as f:
             f.write(json.dumps(line) + "\n")

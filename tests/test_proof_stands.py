@@ -381,15 +381,80 @@ def test_a_read_that_raises_never_costs_the_run_its_end(tmp_path,
                for l in ran.under(front.NOT_READ)), ran.head
 
 
-# what `Order.stands` reads, apart from a run
-HOW_FILE_GONE = "gone with its file"
+@pytest.mark.parametrize("name", ["saw", "kept", "shown_again",
+                                  "shown_after"])
+def test_an_observed_read_that_raises_never_ends_a_scored_run(
+        tmp_path, monkeypatch, capsys, name):
+    def broken(self, *args):
+        raise RuntimeError("no such luck")
+
+    place = a_place(tmp_path / "project")
+    shipped(tmp_path, monkeypatch)
+    call, _ = scripted(place, steps_do((SWAP, "done")))
+    monkeypatch.setattr(engine, "call", call)
+    monkeypatch.setattr(redorder.Order, name, broken)
+    _, _, why = once.run_once("build-feature", task="add(1, 2) returns -1",
+                              trail=tmp_path / "trail", workdir=str(place))
+    assert why == ""
+    assert "was not read: RuntimeError: no such luck" in capsys.readouterr(
+        ).out
+
+
+LOST = " - a test tester.md wrote is gone from the tree"
+
+
+def test_a_deleted_proved_test_is_on_the_head_once(tmp_path, monkeypatch):
+    both = WANTED + code("", "", "def test_zero():",
+                         "    assert add(1, 1) == 2")
+    ran = one_run(tmp_path, monkeypatch, steps_do((SWAP, "done"),
+                                                  tester=both))
+    said_of(ran, GONE)
+    head = NL.join(ran.head)
+    assert PROVED + LOST not in head
+    assert BUG + "::test_zero" + LOST in head
+
+
+def test_a_lost_test_keeps_its_line_when_the_proof_was_not_read(
+        tmp_path, monkeypatch):
+    def broken(self):
+        raise RuntimeError("no such luck")
+
+    monkeypatch.setattr(redorder.Order, "stands", broken)
+    ran = one_run(tmp_path, monkeypatch, steps_do((SWAP, "done")))
+    assert PROVED + LOST in NL.join(ran.head)
+
+
+def test_each_line_of_the_record_carries_its_kind(tmp_path, monkeypatch):
+    other = code("", "", "def test_other():", "    assert add(2, 2) == 4")
+    was = many() + other
+    now = many("2 + 1")
+    does = steps_do(({"calc.py": FIXED, BUG: now}, "done"))
+    does["tester.md"] = ({BUG: was}, "FAILS: assert -1 == 3" + NL + "TEST: "
+                         + BUG + NL)
+    ran = one_run(tmp_path, monkeypatch, does)
+    found = [g for g in ran.gates if g["gate"] == GATE]
+    assert [g["seq"] is None for g in found] == [False, True]
+    for g in found:
+        assert g["kinds"] == [HOW_BESIDE, HOW_GONE]
+        assert len(g["would"]) == 2 and SHOWS_NOTHING in g["would"][1]
+    assert all("kinds" not in g for g in ran.gates if g["gate"] != GATE)
+
+
+def test_every_way_a_test_moves_has_its_words():
+    ways = [HOW_FILE_GONE, HOW_GONE, HOW_CHANGED, HOW_SHOWN, HOW_BESIDE,
+            HOW_LOADED, HOW_MOVED, HOW_UNREAD]
+    assert sorted(undone.HOW) == sorted(ways)
+
+
+# what `Order.stands` reads, apart from a run: the kinds of the record
+HOW_FILE_GONE = "file-gone"
 HOW_GONE = "gone"
-HOW_CHANGED = "its own code changed"
-HOW_BESIDE = "code beside it changed"
-HOW_LOADED = "code that may reach it changed"
-HOW_SHOWN = "its own code changed, shown red again"
-HOW_MOVED = "not as it was proved"
-HOW_UNREAD = "its file changed"
+HOW_CHANGED = "changed"
+HOW_SHOWN = "shown"
+HOW_BESIDE = "beside"
+HOW_LOADED = "loaded"
+HOW_MOVED = "moved"
+HOW_UNREAD = "unread"
 PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
 RED = [Result("red-test", True, "red, exit 1")]
 

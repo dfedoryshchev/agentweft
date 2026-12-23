@@ -71,6 +71,7 @@ HOW = {
         "holds other content", "its tests are not read one by one, so whether"
         " the proved one changed is not known"),
 }
+LOST_BY = " - a test "
 KEY = "LEFT UNDONE:"
 LINE = re.compile(r"^\W*LEFT UNDONE:\s*(.*)$", re.M)
 QUOTE = re.compile(r'^"([^"]+)"\s*(?:[-,;:]\s*)?(.*)$')
@@ -348,7 +349,7 @@ def taken_on(run, passes=None):
 def observed(run, fm, stopped=False):
     """-> the head's lines for each lost test (`lost`), which would end the
     run `done in part` and do not."""
-    return [i + " - a test " + step + " wrote is gone from the tree and is "
+    return [i + LOST_BY + step + " wrote is gone from the tree and is "
             + did + " on the code as the run leaves it"
             for i, step, did in lost(run, fm, stopped=stopped)]
 
@@ -375,12 +376,33 @@ def unproved(run, at=""):
     out = []
     for (path, how, by), tests in groups.items():
         what, so = HOW[how]
-        out.append(GATE + ": " + counted(path, tests) + ", proved red by the "
-                   + held.get("gate", "") + " gate on " + held.get("step", "")
-                   + ", " + what + (" as " + by + " left it" if by
-                                    else " since the leg before stopped")
-                   + ": " + so)
+        out.append(Moved(GATE + ": " + counted(path, tests)
+                         + ", proved red by the " + held.get("gate", "")
+                         + " gate on " + held.get("step", "") + ", " + what
+                         + (" as " + by + " left it" if by
+                            else " since the leg before stopped")
+                         + ": " + so, how, tests))
     return out
+
+
+class Moved(str):
+    """a line on proved tests that are not as they were proved, with the
+    `kind` of the move (a key of HOW), kept beside it in gates.jsonl, and the
+    `tests` it is on."""
+
+    def __new__(cls, text, kind, tests):
+        out = str.__new__(cls, text)
+        out.kind, out.tests = kind, list(tests)
+        return out
+
+
+def once(lost_lines, unproved_lines):
+    """-> the lines of `observed` but the ones on a test that a line of
+    `unproved` says is gone: the head says it once."""
+    gone = [t.split("[", 1)[0] + LOST_BY for line in unproved_lines
+            if line.kind in (redorder.FILE_GONE, redorder.GONE)
+            for t in line.tests]
+    return [line for line in lost_lines if not line.startswith(tuple(gone))]
 
 
 NAMED = 3

@@ -219,6 +219,7 @@ def go(leg):
             unread.append(front.Observed(
                 "could not compute whether the red proof stands: " + why,
                 front.NOT_READ))
+        seen_lost = undone.once(seen_lost, unproved)
         outcome = summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part)
         if not stopped and acceptance.on(fm):

@@ -559,7 +559,23 @@ and `continued`
   then, not timed, and has no line here. the check of
   the tests the run left red when it stops is a line too, `left-red`, with no
   `seq`, and so is `red-proof`, with a `would`, when a test of the run's red
-  proof is not as it was proved as the run ends (`gates.md`).
+  proof is not as it was proved as the run ends (`gates.md`). a `red-proof`
+  line, a step's own too, carries `kinds` beside `would`, one per line in
+  the same order, so a reader counts them without the sentences:
+
+      {"seq": null, "step": "worker.md", "gate": "red-proof", "ok": true,
+       "seconds": null, "would": ["red-proof: ..."], "kinds": ["gone"]}
+
+  - `file-gone`, `gone`: the test is gone with its file, or from it;
+  - `changed`: it has other code of its own, and nothing shows that red;
+  - `shown`: it has, and a red-first gate showed that code red without the
+    fix and green with it;
+  - `beside`: code in its file that it reads, or that pytest runs with it,
+    changed;
+  - `loaded`: code there changed that may reach it, and nothing shows
+    whether it does;
+  - `moved`: one of those, in a proof kept before its file's text was;
+  - `unread`: a file read whole holds other content.
 - `outcome` is one of `ok`, `redo`, `parked`, `refused`, `gate failed`,
   `failed`, `crashed`, or for a question that went to the flow's lead,
   `asked` on the step that asked and `decided`, `overruled` (it answered

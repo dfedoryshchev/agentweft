@@ -211,7 +211,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if found:
             out.meta["past_end"] = found
         run.wrote_tests(step)
-        run.order.saw(step)
+        guarded("the red proof", lambda: run.order.saw(step))
         forged = forged_first(run, step, out)
         fenced = run.fenced(step)
         if fenced:
@@ -362,8 +362,10 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         out.meta["proved"] = run.order.proven(step, out.meta["gates"],
                                               out.output)
         if not out.meta["proved"]:
-            run.order.kept(step, out.meta["gates"])
-        run.order.shown_again(step, writes, out.meta["gates"], out.output)
+            guarded("the red proof", lambda: run.order.kept(
+                step, out.meta["gates"]))
+        guarded("the red proof", lambda: run.order.shown_again(
+            step, writes, out.meta["gates"], out.output))
         stood = proof_seen(run, step)
         if stood is not None:
             out.meta["gates"] = list(out.meta["gates"]) + [stood]
