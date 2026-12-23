@@ -421,6 +421,9 @@ BORN = time.strftime(WORDED, time.gmtime(MOMENT)) + " UTC"
 HERE = time.strftime(WORDED, time.localtime(MOMENT))
 AWAY = time.strftime(WORDED, time.localtime(MOMENT - 5 * 3600))
 FRENCH = "jeu.  3 d" + chr(0xE9) + "c. 14:05:07 2026"
+# in the old wording, but no zone's clock reads this at that moment
+DAYS_OFF = time.strftime(WORDED, time.gmtime(MOMENT - 2 * 86400))
+MINUTES_OFF = time.strftime(WORDED, time.gmtime(MOMENT - 5 * 3600 - 61))
 
 
 def test_a_birth_from_ps_reads_the_same_from_any_shell(monkeypatch):
@@ -449,9 +452,11 @@ def test_a_birth_from_ps_reads_the_same_from_any_shell(monkeypatch):
 
 @pytest.mark.parametrize("kept, said", [
     (BORN, True), (HERE, True), (AWAY, None), (FRENCH, None),
+    (DAYS_OFF, False), (MINUTES_OFF, False),
     ("Thu Dec  3 09:05:08 2026 UTC", False), ("1234", False)],
     ids=["this wording", "the old one, here", "the old one, a zone away",
-         "the old one, in french", "another moment", "no date"])
+         "the old one, in french", "the old one, days off",
+         "the old one, minutes off", "another moment", "no date"])
 def test_a_birth_kept_in_the_old_wording_is_never_another_process_s(
         listed, monkeypatch, kept, said):
     procs, sent = listed

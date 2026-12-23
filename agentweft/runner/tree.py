@@ -258,23 +258,29 @@ def born(pid):
 UTC = " UTC"
 WORDED = "%a %b %d %H:%M:%S %Y"
 CLOCK = re.compile("[0-9]:[0-9]{2}:[0-9]{2}")
+# every zone is less than a day from UTC, by whole quarter hours
+DAY, QUARTER = 24 * 3600, 15 * 60
 
 
 def same(when, now):
     """-> whether `when`, a birth a record holds, is `now`, the one just read
     for its pid. an unmarked date is the same when it names the same moment
-    in this shell's zone, else None: the zone it was written in is not
-    known."""
+    in this shell's zone, and another when it names that moment in no zone,
+    else None: the zone it was written in is not known."""
     if when == now:
         return True
     when = str(when)
     if when.endswith(UTC) or not CLOCK.search(when):
         return False
     try:
-        return time.mktime(time.strptime(when, WORDED)) == calendar.timegm(
-            time.strptime(str(now), WORDED + UTC)) or None
+        kept = time.strptime(when, WORDED)
+        read = calendar.timegm(time.strptime(str(now), WORDED + UTC))
+        if time.mktime(kept) == read:
+            return True
     except (ValueError, OverflowError):
         return None
+    off = calendar.timegm(kept) - read
+    return None if abs(off) < DAY and off % QUARTER == 0 else False
 
 
 def alive(pid, when):
