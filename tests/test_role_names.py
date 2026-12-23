@@ -1,5 +1,5 @@
 """what the operator reads names a role by its name, never its id: `list
---brief` said "lead ba" for summarise-and-check (his aw-try9 item 8). the
+--brief` said "lead ba" for summarise-and-check. the
 ids stay in data: `list --json`, the flow files and the record."""
 import sys
 

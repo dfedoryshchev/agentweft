@@ -15,9 +15,8 @@ from agentweft.clients.claude_code import ClaudeCode
 from agentweft.mcp import server
 from agentweft.runner import question, ruling, stops
 
-# his aw-try7 patcher question had two NEEDS lines (strings and lists
-# promised? total(None) / generators?); his report gives their gist, so the
-# words here are written to it, each with the run's own RECOMMEND
+# a patcher's question of two NEEDS lines, each with the run's own RECOMMEND,
+# written to the gist an operator reported
 FIRST = ("should total on non-empty lists of strings or of lists behave as"
          " sum does? Options are concatenate, raise TypeError")
 SECOND = ("what should total(None) and a generator do? Options are raise"
@@ -25,7 +24,7 @@ SECOND = ("what should total(None) and a generator do? Options are raise"
 TWO_NEEDS = ("NEEDS: " + FIRST + "\nRECOMMEND: raise TypeError, nothing"
              " promises strings\n\nNEEDS: " + SECOND + "\nRECOMMEND: raise"
              " TypeError\n")
-# his build-feature planner question packed four parts into one line
+# a planner's question that packs four parts into one line
 FOUR = ("NEEDS: four points the request leaves open: (1) should the cache"
         " expire? (2) where does it live: memory or disk? (3) is a miss"
         " logged? (4) who clears it?\nRECOMMEND: none. The request says the"

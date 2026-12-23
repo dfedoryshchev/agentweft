@@ -1,6 +1,6 @@
 """a line the head cut short reaches the end view cut at a word boundary:
 never inside a word, a code span or a link, with no backtick left open
-(his aw-try9 to-know line ended "on `total([]...")."""
+(an operator reported a line that ended "on `total([]...")."""
 import pytest
 
 from agentweft.clients.claude_code import render

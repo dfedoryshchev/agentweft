@@ -1,4 +1,4 @@
-"""the end view his aw-try7 round read wrong: a run cancelled while it waited
+"""an end view as an operator reads it: a run cancelled while it waited
 waits on nothing, so its view has no "waits on you:" and says the question
 went unanswered under "to know:"; the count of what is left out comes after
 the last item, once; each block stands apart by a blank line, so a markdown

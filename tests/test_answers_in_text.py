@@ -9,14 +9,15 @@ import pytest
 from agentweft.clients.claude_code import ClaudeCode
 from agentweft.runner import question, stops
 
-# his aw-try7 patcher question, word for word (fix-with-test-2026-12-12-234436)
+# a patcher's question whose sentence lists its answers, as an operator reported
+# it
 TOTAL = ("What should total([]) return? Options are 0, None, or raising a"
          " different error such as ValueError")
 
-# his aw-try8 worker and planner questions, word for word as reported
-TOTAL_8 = ("What should total([]) return instead of raising: 0, None, or a"
+# a list after a colon and a lettered one, as an operator reported them
+TOTAL_COLON = ("What should total([]) return instead of raising: 0, None, or a"
            " specific exception such as ValueError?")
-LETTERED_8 = ("The options are: (a) plain a * b ...; (b) accept only int and"
+LETTERED = ("The options are: (a) plain a * b ...; (b) accept only int and"
               " float ...; (c) something else.")
 
 SHAPES = [
@@ -37,8 +38,8 @@ SHAPES = [
      ["utf-8", "latin-1", "ascii"]),
     ("What should an empty input do? Options are keep as is, or do nothing",
      ["keep as is", "do nothing"]),
-    (TOTAL_8, ["0", "None", "raise ValueError"]),
-    (LETTERED_8, ["(a) plain a * b", "(b) accept only int and float",
+    (TOTAL_COLON, ["0", "None", "raise ValueError"]),
+    (LETTERED, ["(a) plain a * b", "(b) accept only int and float",
                   "(c) something else"]),
     ("Which mode: (a) strict, (b) lenient or (c) off?",
      ["(a) strict", "(b) lenient", "(c) off"]),
@@ -91,7 +92,7 @@ def asked(text, leads=False):
     return q, question.asking(q, "p-1")
 
 
-def test_his_total_question_is_a_picker_recommended_first_and_marked():
+def test_a_question_that_lists_its_answers_is_a_picker_recommended_first_and_marked():
     q, asking = asked("NEEDS: " + TOTAL + "\nRECOMMEND: 0, since an empty sum"
                       " is zero")
     ask = ClaudeCode().ask(asking, False)
@@ -109,12 +110,12 @@ def test_his_total_question_is_a_picker_recommended_first_and_marked():
 
 
 @pytest.mark.parametrize("text, rec, want", [
-    (TOTAL_8, "0", ["0 (recommended)", "None", "raise ValueError"]),
-    (LETTERED_8, "(b), the spec asks for numbers",
+    (TOTAL_COLON, "0", ["0 (recommended)", "None", "raise ValueError"]),
+    (LETTERED, "(b), the spec asks for numbers",
      ["(b) accept only int and float (recommended)", "(a) plain a * b",
       "(c) something else"]),
 ])
-def test_his_aw_try8_questions_open_the_picker(text, rec, want):
+def test_a_list_after_a_colon_and_a_lettered_one_open_the_picker(text, rec, want):
     _, asking = asked("NEEDS: " + text + "\nRECOMMEND: " + rec)
     ask = ClaudeCode().ask(asking, False)
     assert [o["label"] for o in ask["picker"]["options"]] == want, ask
@@ -148,13 +149,13 @@ def test_a_recommend_that_marks_no_answer_is_said_as_the_run_s(text, rec):
             ("i recommend", "recommended"))
 
 
-# his aw-try9 plain question's RECOMMEND, word for word as reported
-NONE_9 = "none. The request says only the operator can answer this ..."
+# a RECOMMEND that names no answer, as an operator reported it
+NO_ANSWER = "none. The request says only the operator can answer this ..."
 
 
 @pytest.mark.parametrize("text, rec", [
     ("NEEDS: what should total([]) return (or raise) instead of"
-     " IndexError?", NONE_9),
+     " IndexError?", NO_ANSWER),
     ("NEEDS: what should total([]) return?", "tbd"),
     ("NEEDS: what should total([]) return?", "ask the operator"),
     ("NEEDS: what should total([]) return?", "`none`, the spec is silent"),
@@ -171,7 +172,7 @@ def test_a_words_question_says_no_recommend_that_names_no_answer(text, rec):
 @pytest.mark.parametrize("text, rec", [
     ("NEEDS: " + TOTAL, "none. ask the operator"),
     ("NEEDS: which colour?\nOPTIONS:\n- None\n- red", "none of them"),
-    ("NEEDS: " + TOTAL, NONE_9),
+    ("NEEDS: " + TOTAL, NO_ANSWER),
 ])
 def test_a_picker_says_no_recommend_that_names_no_answer(text, rec):
     for leads in (True, False):
@@ -182,7 +183,7 @@ def test_a_picker_says_no_recommend_that_names_no_answer(text, rec):
 
 
 def test_a_part_s_recommend_that_names_no_answer_is_never_said():
-    text = ("NEEDS: 1. which colour?\nRECOMMEND: " + NONE_9 + "\nNEEDS: 2."
+    text = ("NEEDS: 1. which colour?\nRECOMMEND: " + NO_ANSWER + "\nNEEDS: 2."
             " which size?\nRECOMMEND: small, it fits")
     _, asking = asked(text)
     say = ClaudeCode().ask(asking, False)["words"]["say"].split("\n")
