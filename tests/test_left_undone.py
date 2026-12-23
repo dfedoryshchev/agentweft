@@ -582,6 +582,7 @@ def test_a_part_left_before_a_park_with_no_change_after_it_is_observed():
     run = left_run(Changed(["calc.py"]))
     run.produced = {}
     run.said_before = dict(SAID_LEFT)
+    run.left_at = {}
     assert undone.items(run, None, [a_pass("worker.md", "tests", True)]) == []
     [line] = undone.taken_on(run, [a_pass("worker.md", "tests", True)])
     assert line == '"neg(2) returns 2" - worker.md left it undone: not mine'
@@ -620,7 +621,153 @@ class Changed(object):
 def left_run(start=None):
     run = Run(start)
     run.produced = dict(SAID_LEFT)
+    run.left_at = {"worker.md": {"code": "", "by": "patcher.md"}}
     return run
+
+
+def a_repo_of(where):
+    """a repo whose place is a folder of it, with docs beside its code."""
+    place = where / "app"
+    for rel, text in (("app/calc.py", ADD_BROKEN), ("app/README.md", "calc"),
+                      ("app/docs/use.md", "use"), ("other/lib.py", "x = 1"),
+                      ("app/kit/__init__.py", ""), ("app/kit/words.txt", "a"),
+                      ("app/tests/test_calc.py", START_TEST)):
+        (where / rel).parent.mkdir(parents=True, exist_ok=True)
+        (where / rel).write_text(text, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    return snapshot.take(place)
+
+
+def after(tmp_path, *goes):
+    """the line on the part the worker left, once each (step, the files it
+    writes, from the repo's top) of `goes` ran; a step None is the
+    operator's hand."""
+    run = Run(a_repo_of(tmp_path))
+    passes = []
+    for step, files in goes:
+        run.looked = run.start.hashes()
+        for rel in files:
+            (tmp_path / rel).write_text("y = 2", encoding="utf-8")
+        if step is None:
+            continue
+        said = SAID_LEFT["worker.md"] if step == "worker.md" else "done"
+        run.produced[step] = said
+        getattr(undone, "followed", lambda *a: None)(run, step, said)
+        passes.append(a_pass(step, run.writes_for(step), True))
+    assert undone.items(run, None, passes) == []
+    [line] = undone.taken_on(run, passes)
+    head = '"neg(2) returns 2" - worker.md left it undone; '
+    assert line.startswith(head) and line.label == front.TAKEN_ON
+    return line[len(head):]
+
+
+CODE, A_TEST = ["app/calc.py"], ["app/tests/test_calc.py"]
+LEFT_IT = ("worker.md", A_TEST)
+NAMED = "patcher.md changed the product code after it"
+NO_NAME = "the product code changed after it"
+NONE_CHANGED = "no product code changed after it"
+
+
+@pytest.mark.parametrize("goes, said", [
+    ([LEFT_IT, ("patcher.md", CODE)], NAMED),
+    ([LEFT_IT, ("tidy.md", A_TEST), ("patcher.md", CODE)], NAMED),
+    ([LEFT_IT, ("tidy.md", ["app/README.md"]), ("patcher.md", CODE)], NAMED),
+    ([LEFT_IT, ("patcher.md", CODE), ("tidy.md", ["app/new.py"])], NAMED),
+    ([LEFT_IT, (None, CODE), ("patcher.md", A_TEST)], NO_NAME),
+    ([LEFT_IT, (None, CODE), ("patcher.md", ["app/new.py"])], NAMED),
+    ([("patcher.md", CODE), LEFT_IT, ("patcher.md", A_TEST)], NONE_CHANGED),
+    ([LEFT_IT, ("patcher.md", CODE), LEFT_IT, ("tidy.md", A_TEST)],
+     NONE_CHANGED),
+    ([(None, CODE), LEFT_IT, ("patcher.md", A_TEST)], NONE_CHANGED),
+    ([(None, CODE), LEFT_IT, ("patcher.md", ["app/README.md",
+                                             "app/docs/use.md"])],
+     NONE_CHANGED),
+    ([(None, CODE), LEFT_IT, ("patcher.md", ["other/lib.py"])], NONE_CHANGED),
+    ([(None, CODE), LEFT_IT, ("patcher.md", ["app/kit/words.txt"])], NAMED),
+], ids=["the step that changed the code", "a first product step that changed a"
+        " test", "a first one that changed a doc", "the first of two that"
+        " changed code", "the operator while it waited", "the operator,"
+        " then the step", "code changed before the part was left",
+        "left again after the code changed", "a test", "docs",
+        "a file outside the place", "a text that ships in a package"])
+def test_the_line_names_a_step_only_when_it_changed_the_code_after_the_part(
+        tmp_path, goes, said):
+    assert after(tmp_path, *goes) == said
+
+
+def test_a_run_with_no_part_left_keeps_nothing_of_the_code(tmp_path):
+    run = Run(a_repo_of(tmp_path))
+    run.looked = run.start.hashes()
+    (tmp_path / "app" / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
+    assert not undone.followed(run, "patcher.md", "LEFT UNDONE: none")
+    assert not getattr(run, "left_at", None)
+
+
+@pytest.mark.parametrize("held, start", [
+    ({}, Changed(["calc.py"])),
+    ({"worker.md": {"code": "a", "by": ""}}, None),
+    ({"worker.md": {"code": "a", "by": ""}},
+     snapshot.Snapshot(".", why="start state not kept"))],
+    ids=["nothing kept", "no start", "a start not kept"])
+def test_a_part_with_no_record_of_the_code_says_it_is_not_known(held, start):
+    run = left_run(start)
+    run.left_at = held
+    [line] = undone.taken_on(run, [a_pass("worker.md", "tests", True),
+                                   a_pass("patcher.md", "product", True)])
+    assert line == ('"neg(2) returns 2" - worker.md left it undone; whether'
+                    " the product code changed after it is not known")
+
+
+@pytest.mark.parametrize("held, kept", [
+    ({"worker.md": {"code": "a", "by": ""}},
+     {"worker.md": {"code": "a", "by": ""}}),
+    ({"worker.md": {"code": 1, "by": ""}}, None), (["worker.md"], None),
+    ({"worker.md": "a"}, None)])
+def test_what_is_kept_of_the_code_is_carried_over_a_resume_or_not_known(
+        held, kept):
+    class Kept(object):
+        state = {"left_at": held}
+
+        def save(self):
+            pass
+
+    leg = left_run()
+    del leg.left_at
+    leg.kept = Kept()
+    asking.carry_state(leg)
+    assert getattr(leg, "left_at", None) == kept
+    assert not getattr(leg, "state_unread", None)
+    asking.keep_state(leg)
+    assert leg.kept.state.get("left_at") == kept
+
+
+def test_code_changed_by_hand_while_the_run_waited_is_put_on_no_step(
+        tmp_path, monkeypatch):
+    import shutil
+
+    import test_redorder_resume as legs
+
+    place = legs.a_repo(tmp_path / "proj")
+    shutil.copytree(legs.flow_path("fix-with-test"),
+                    tmp_path / "flows" / "fix-with-test")
+    legs.running(tmp_path, monkeypatch, place, {
+        "worker.md": ({"test_calc.py": legs.WORKER_TEST}, legs.WORKER_SAID
+                      + left_line("total(None) raises", "not mine") + NL),
+        "patcher.md": ({}, legs.ASKS)}, "--task", legs.TASK)
+    (place / "calc.py").write_text(legs.FIXED, encoding="utf-8")
+    code, called = legs.running(tmp_path, monkeypatch, place, {
+        "patcher.md": ({"test_calc.py": legs.PINNED}, legs.DONE),
+        ACCEPT: ({}, "")}, "--resume", legs.folders()[-1].name, "--answer",
+        "0, the same as sum([])")
+    head = (legs.folders()[-1] / "handoff.md").read_text(
+        encoding="utf-8").split(NL)
+    line = ('- "total(None) raises" - worker.md left it undone; the product'
+            " code changed after it")
+    assert code == stops.EXIT_OK, head[:12]
+    assert under(head, front.TAKEN_ON) == [line]
+    assert line in ends_with(head)
 
 
 @pytest.mark.parametrize("passes, start, part", [

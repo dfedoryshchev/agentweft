@@ -794,8 +794,8 @@ WOULD_LET = ("would go on past the cap on the lead's word, observed only (the"
              " run parks as before):")
 BY_EFFECT = ("would go to the lead, read by its effect, observed only (the"
              " outcome is not changed for it):")
-TAKEN_ON = ("left undone by a step, the product code changed after it, observed"
-            " only (the outcome is not changed for it):")
+TAKEN_ON = ("left undone by a step, a later step ran after it, observed only"
+            " (the outcome is not changed for it):")
 LEFT_EARLIER = ("left undone by a step before the run was carried on, observed"
                 " only (the outcome is not changed for it):")
 AS_LEFT = (TAKEN_ON, LEFT_EARLIER)

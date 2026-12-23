@@ -21,10 +21,11 @@ through runs it.
 
 a step's own line makes the outcome `done in part` (`stops.PART`), the left
 items listed first on the head, and the exit `stops.EXIT_PART`, unless a
-later step held to the product code changed it after that step, on a run
-whose gates all passed: then the outcome stays, and the part is observed
-only (`taken_on`), saying who left it and which step changed the code after:
-nothing here reads whether it was done. a lost test
+later step held to the product code changed the place after that step, on a
+run whose gates all passed: then the outcome stays, and the part is observed
+only (`taken_on`), saying who left it and what the run holds of the product
+code after it (`since`), a step named only when its own pass changed that
+code: nothing here reads whether the part was done. a lost test
 is observed only: it is listed on the head as what would end the run `done in
 part`, and the outcome and the exit stay as they are, because a test an
 earlier go wrote that the gates refused (one that could not be collected) and
@@ -41,6 +42,8 @@ steps between may put the test back, so the head says what the end holds.
 import ast
 import base64
 import copy
+import hashlib
+import json
 import re
 
 from agentweft.guardrails import redorder, snapshot, worktree
@@ -317,14 +320,74 @@ def after_it(step, passes, start):
     return None
 
 
+CODE_AFTER = "the product code changed after it"
+NO_CODE_AFTER = "no product code changed after it"
+CODE_UNKNOWN = "whether the product code changed after it is not known"
+
+
+def code_of(start, product):
+    """-> one hash of the product code in `product`, {path: sha256}, that is
+    not as the run found it; a doc is none, but one that ships in a python
+    package."""
+    from agentweft.guardrails import retroedits
+
+    moved = {}
+    for rel in snapshot.changed(start.product, product):
+        name = start.from_place(rel)
+        if not retroedits.is_doc(name) or retroedits.packaged(start.place,
+                                                              name):
+            moved[name] = product.get(rel, "gone")
+    return hashlib.sha256(json.dumps(moved, sort_keys=True).encode(
+        "utf-8")).hexdigest()
+
+
+def followed(run, step, said):
+    """note, as a pass of `step` answers `said`, the product code as it is
+    when the answer leaves a part undone, and `step` on each part another
+    step left before when this pass is the first that changed that code
+    itself since (`run.look` saw it before the pass). kept on `run.left_at`,
+    {the step that left a part: {"code", "by"}}. -> whether it changed;
+    nothing is read on a run with no part left."""
+    held = getattr(run, "left_at", None) or {}
+    leaves = bool(LINE.search(said or "")) and bool(typed({step: said}, ""))
+    start = getattr(run, "start", None)
+    looked = getattr(run, "looked", None)
+    if not (held or leaves) or start is None or not start.hashed \
+            or looked is None:
+        return False
+    was, now = code_of(start, looked[2]), code_of(start, start.product_now())
+    kept = dict((s, dict(at, by=at["by"] or (step if was != now else "")))
+                for s, at in held.items() if s != step)
+    if leaves:
+        kept[step] = {"code": now, "by": ""}
+    run.left_at = kept
+    return kept != held
+
+
+def since(run, step):
+    """-> what the run holds of the product code after the newest answer of
+    `step`, in words: the first step whose own pass changed it, that it
+    changed (the operator's hand while the run waited is no step's),
+    that it did not, or that it is not known."""
+    at = (getattr(run, "left_at", None) or {}).get(step)
+    start = getattr(run, "start", None)
+    if at and at["by"]:
+        return at["by"] + " changed the product code after it"
+    if not at or start is None or not start.hashed:
+        return CODE_UNKNOWN
+    return NO_CODE_AFTER if at["code"] == code_of(
+        start, start.product_now()) else CODE_AFTER
+
+
 def left(run, passes=None):
-    """-> [(head line, the step that changed the product code after it or
-    None, whether the line is of a leg before)] for each LEFT UNDONE line
-    (`typed`) of the run, a step's answer in this leg in place of its answer
-    in a leg before (`run.said_before`): the later step is `after_it`'s. a
-    line with one holds the part, not the why, which may say of the later
-    step what it did not do; the why is the part when the quote is only a
-    placeholder."""
+    """-> [(head line, whether a later step held to the product code ran
+    after it and changed the place (`after_it`), whether the line is of a leg
+    before)] for each LEFT UNDONE line (`typed`) of the run, a step's answer
+    in this leg in place of its answer in a leg before (`run.said_before`).
+    a line with such a step, and one of a leg before that the product code
+    changed after, says only that (`since`) and holds the part, not the why,
+    which may say of the later step what it did not do; the why is the part
+    when the quote is only a placeholder."""
     from . import front
 
     out = []
@@ -333,12 +396,15 @@ def left(run, passes=None):
     said = dict(getattr(run, "said_before", None) or {}, **here)
     for what, step, why, found in typed(said, getattr(run, "task_text", "")
                                         or ""):
-        by = after_it(step, passes, start)
-        if by and why and front.templated(what, front.taught()):
+        by = bool(after_it(step, passes, start))
+        after = since(run, step) if by or step not in here else ""
+        if not by and after in (NO_CODE_AFTER, CODE_UNKNOWN):
+            after = ""
+        if after and why and front.templated(what, front.taught()):
             what = why
         line = '"' + what + '" - ' + step + " left it undone"
-        if by:
-            line += "; " + by + " changed the product code after it"
+        if after:
+            line += "; " + after
         else:
             line += (": " + why if why else "") + (
                 "" if found else " (its quote is not in the request)")
@@ -348,17 +414,17 @@ def left(run, passes=None):
 
 def items(run, fm, passes=None):
     """-> the head's lines for the work a step said it left undone, [] for
-    none; a part the product code changed after, or one a step of a leg
-    before left (`taken_on`), is not one."""
+    none; a part a later step ran after, or one a step of a leg before left
+    (`taken_on`), is not one."""
     return [line for line, by, before in left(run, passes)
             if not by and not before]
 
 
 def taken_on(run, passes=None):
     """-> the head's observed lines for each part a step left undone that a
-    later step, held to the product code, changed the code after: the
-    run got through its gates, so the outcome is not changed for it; nor is
-    it for any other part a step left before the run was carried on."""
+    later step, held to the product code, changed the place after: the run
+    got through its gates, so the outcome is not changed for it; nor is it
+    for any other part a step left before the run was carried on."""
     from . import front
 
     return [front.Observed(line, front.TAKEN_ON if by else front.LEFT_EARLIER)

@@ -1692,9 +1692,11 @@ def keep_state(run):
     answered a step (`run.assumed_led`), the findings put to the lead
     (`run.found`), the questions a consult was asked on (`run.consulted`),
     the spec lines the lead found out of date (`run.stale`), the tests a
-    step that writes tests added (`run.written_red`, `undone.written`) and
-    the cases a reviewer sent for with each go of their writer (`run.cases`,
-    `wouldpass.case`). nothing is written for a run that holds none."""
+    step that writes tests added (`run.written_red`, `undone.written`), the
+    cases a reviewer sent for with each go of their writer (`run.cases`,
+    `wouldpass.case`) and the product code as it was when a step left a part
+    undone (`run.left_at`, `undone.followed`). nothing is written for a run
+    that holds none."""
     kept = getattr(run, "kept", None)
     if kept is None or not hasattr(kept, "state"):
         return
@@ -1717,6 +1719,9 @@ def keep_state(run):
     if cases:
         state["cases"] = [dict(c, goes=[dict(g) for g in c["goes"]])
                           for c in cases]
+    left = getattr(run, "left_at", None)
+    if left:
+        state["left_at"] = dict((s, dict(at)) for s, at in left.items())
     kept.state = state
     kept.save()
 
@@ -1725,7 +1730,8 @@ def carry_state(run):
     """take what the leg this run picks up held (`keep_state`) back onto
     `run`. a record whose state is there but cannot be read leaves
     `run.state_unread` saying so, and the run parks at its end rather than
-    pass a mark it may have lost (`sibling_unfixed`)."""
+    pass a mark it may have lost (`sibling_unfixed`); a `left_at` that cannot
+    be read is only not known, since it words a line and decides nothing."""
     kept = getattr(run, "kept", None)
     state = getattr(kept, "state", None) if kept is not None else None
     if not state:
@@ -1783,6 +1789,11 @@ def carry_state(run):
     if cases:
         run.cases = [dict(c, goes=[dict(g) for g in c["goes"]])
                      for c in cases]
+    left = state.get("left_at")
+    if isinstance(left, dict) and all(
+            isinstance(at, dict) and isinstance(at.get("code"), str)
+            and isinstance(at.get("by"), str) for at in left.values()):
+        run.left_at = dict((s, dict(at)) for s, at in left.items())
 
 
 def sibling_named(output):

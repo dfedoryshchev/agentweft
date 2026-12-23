@@ -190,23 +190,33 @@ that echoes the template, its quote only a placeholder and its why empty or
 a placeholder too, says nothing was left; a placeholder quote with a why in
 words is listed.
 
-when a later step held to the product code changed it after the step that
-wrote the line, the run stays `done`, and the part is listed under not done,
-under `left undone by a step, the product code changed after it`, each on a
+when a later step held to the product code changed the place after the step
+that wrote the line, the run stays `done`, and the part is listed under not
+done, under `left undone by a step, a later step ran after it`, each on a
 line of its own: `"<the part>" - <step> left it undone; <later step> changed
-the product code after it`. the head holds the first of them whole, as many
-as fit beside the rest of it, and counts the others: they push no other line
-out, and `## parts a step left`, in the full record, holds every one. a
-client's end view shows it too. the change is
-not tied to the part, so the line says nothing of whether it was done. the
-step's reason is left out, since it may say of the later step what that step
+the product code after it`. the runner compares the product code before and
+after each pass that follows (every file but a test, a spec, a doc that does
+not ship in a package, and the test runner's own), so the step named is the
+first whose own pass changed it. code that no step's pass changed (the
+operator's hand while the run waited) is said with no name: `the product
+code changed after it`. where only a doc or a test changed the line says `no
+product code changed after it`, and on a run begun by a version that did not
+keep this, or whose start cannot be read, `whether the product code changed
+after it is not known`.
+
+the head holds the first of them whole, as many as fit beside the rest of
+it, and counts the others: they push no other line out, and `## parts a step
+left`, in the full record, holds every one. a client's end view shows them
+too. the change is not tied to the part, so the line says nothing of whether
+it was done. the step's reason is left out, since it may say of the later step what that step
 did not do; it is in the step's own answer, in `runs/<run-id>/steps/`.
 
 on a run carried on after it stopped, the line of a step that did not run
-again is read from its answer in the leg before. a part the product code
-changed after is listed as above; any other is under not done too, under
-`left undone by a step before the run was carried on`, with the step's
-reason, and on a client's end view. the outcome and the exit do not change
+again is read from its answer in the leg before. a part a later step worked
+after is listed as above; any other is under not done too, under `left
+undone by a step before the run was carried on`, with the step's reason, or
+in its place that the product code changed after it, and on a client's end
+view. the outcome and the exit do not change
 for it.
 
 a second signal is observed only, so far: with no step saying anything, a

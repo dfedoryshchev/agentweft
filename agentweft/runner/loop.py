@@ -653,6 +653,14 @@ def go(leg):
             wrote.add(step)
             run.wrote_tests(step)
             run.wrote_code(step)
+            noted, why = observed_or_why(lambda: [undone.followed(
+                run, step, out.output)])
+            if why:
+                run.left_at = {}
+            # a record that could not be read parks the next leg too, as it is
+            if (why or noted == [True]) and not getattr(run, "state_unread",
+                                                        None):
+                keep_state(run)
             if observed_or_why(lambda: [run.order.saw(step)])[0] == [True]:
                 keep_proof()
             timings.append((step, out.meta.get("seconds", 0),
