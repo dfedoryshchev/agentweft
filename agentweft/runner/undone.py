@@ -34,12 +34,13 @@ there as what would have ended it so had it got through.
 
 the run's red proof is read too, when a step that writes product passes and
 at the end (`unproved`): a proved test gone, rewritten, or run with other
-code beside it is said in words of its own, observed only. a worker that
+code it reads is said in words of its own, observed only. a worker that
 swaps the test it was given for one of its own passes every gate, and the
 steps between may put the test back, so the head says what the end holds.
 """
 import ast
 import base64
+import copy
 import re
 
 from agentweft.guardrails import redorder, snapshot, worktree
@@ -53,6 +54,10 @@ HOW = {
     redorder.FILE_GONE: ("is gone with its file", SHOWS_NOTHING),
     redorder.GONE: ("is gone", SHOWS_NOTHING),
     redorder.CHANGED: ("has other code of its own", SHOWS_NOTHING),
+    redorder.SHOWN: (
+        "has other code of its own", "the red-first gate showed that code red"
+        " without the fix and green with it, and the proof is of the test as"
+        " it ran before"),
     redorder.BESIDE: (
         "has its own code as it was, but code in its file that it runs with"
         " changed", "the proof is of the test as it ran before"),
@@ -182,13 +187,27 @@ def bodies(data, name=None):
     except (SyntaxError, ValueError):
         return []
     out = []
+    members = [m for c in ast.walk(tree) if isinstance(c, ast.ClassDef)
+               for m in c.body]
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and \
                 node.name.startswith("test") and name in (None, node.name):
-            out.append(ast.dump(ast.Module(body=[node.args] + node.body
-                                           + node.decorator_list,
-                                           type_ignores=[])))
+            out.append(asks(node, node in members))
     return out
+
+
+def asks(node, member):
+    """-> the ast dump of the test function `node` without its name, and for
+    a `member` of a class without the `self` it is handed: a test moved word
+    for word into a class, or out of one, asks for the same."""
+    args = node.args
+    if member and args.args and not args.posonlyargs and not any(
+            getattr(d, "id", "") == "staticmethod"
+            for d in node.decorator_list):
+        args = copy.copy(args)
+        args.args = args.args[1:]
+    return ast.dump(ast.Module(body=[args] + node.body + node.decorator_list,
+                               type_ignores=[]))
 
 
 def skips(node):
@@ -217,18 +236,16 @@ def collected(data, rel):
         return []
     out = []
 
-    def walk(body):
+    def walk(body, member):
         for node in body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
                     and node.name.startswith("test"):
-                out.append(ast.dump(ast.Module(
-                    body=[node.args] + node.body + node.decorator_list,
-                    type_ignores=[])))
+                out.append(asks(node, member))
             elif isinstance(node, ast.ClassDef) and snapshot.collected(node) \
                     and not skips(node):
-                walk(node.body)
+                walk(node.body, True)
 
-    walk(tree.body)
+    walk(tree.body, False)
     return out
 
 

@@ -48,6 +48,7 @@ dropped is still read. nothing here refuses a step: `runner/undone.py` says
 it, observed only.
 """
 import ast
+import copy
 import json
 import os
 import posixpath
@@ -72,12 +73,14 @@ CONFTESTS = OBSERVE
 CODE, BYTES = "code:", "bytes:"
 
 # how a proved test is not as it was proved: gone with its file or from it,
-# its own code changed, only code it reads in its file changed, only code
+# its own code changed (SHOWN once a red-first gate showed that code red
+# without the fix and green with it), only code it reads in its file changed, only code
 # there that nothing shows it reads or not, one of those in a record that
 # does not say which, or a file whose tests are not read one by one holding
 # other content
 FILE_GONE, GONE = "gone with its file", "gone"
 CHANGED, BESIDE = "its own code changed", "code beside it changed"
+SHOWN = "its own code changed, shown red again"
 LOADED = "code that may reach it changed"
 MOVED, UNREAD = "not as it was proved", "its file changed"
 
@@ -354,9 +357,37 @@ class Order(object):
             if now == sha or now in (grown.get(t) or ()):
                 continue
             how = MOVED if was is None else how_moved(was, source, f, t)
+            if how == CHANGED and (base.get("shown") or {}).get(t) == now:
+                how = SHOWN
             if how:
                 out.append((t, how))
         return out
+
+    def shown_after(self, step, results):
+        """note the code each proved test whose own code changed has now, when
+        the red-first gate of `step`'s pass has it on its record as red
+        without the fix and green with it. -> whether what is noted
+        changed."""
+        record = [t for r in results if r.gate == "red-first"
+                  for t in r.tests or ()]
+        base = self.proof or self.dropped
+        if not record or not base:
+            return False
+        held = dict(base.get("shown") or {})
+        for test, how in self.stands():
+            if how != CHANGED:
+                continue
+            f = test.partition("::")[0]
+            said = [t for t in record if _plain(t.get("test")) == _plain(test)]
+            if any(t.get("before") == "red" for t in said) and all(
+                    t.get("after") == "green" for t in said):
+                source = (self.start.place / f).read_bytes().decode("utf-8")
+                held[test] = _sha(testedits.code_of(source, f, test).encode(
+                    "utf-8"))
+        if held == (base.get("shown") or {}):
+            return False
+        base["shown"] = held
+        return True
 
     def gone(self):
         """-> the files of the proof, supplied and carried ones too, that are
@@ -717,18 +748,32 @@ def own_code(tree, name, test):
 
 def how_moved(was, now, name, test):
     """-> how the test `test` of the python source `was` is moved in `now`,
-    "" when it runs as it did: CHANGED for its own code, BESIDE for code of
+    "" when it runs as it did: CHANGED for its own code (a parametrize case
+    added, read as `testedits.extended_by` reads a start test's, and its
+    docstring are no change), BESIDE for code of
     its file it reads (`reach`), LOADED for code there that nothing shows it
     reads or not. code beside it that it does not read, a helper or an import
     a new test brought, says nothing."""
     then, later = ast.parse(was), ast.parse(now)
     old, new = own_code(then, name, test), own_code(later, name, test)
-    if [ast.dump(n) for n in old] != [ast.dump(n) for n in new]:
+    if len(old) != len(new) or not all(
+            ast.dump(a) == ast.dump(b) or testedits.extended_by(a, b)
+            for a, b in zip(map(undocumented, old), map(undocumented, new))):
         return CHANGED
-    runs, loads = reach(then, old)
-    runs_now, loads_now = reach(later, new)
+    runs, loads = reach(then, old, old)
+    # what a case added to it reads is the case's, not the proof's
+    runs_now, loads_now = reach(later, new, old)
     return BESIDE if runs != runs_now else \
         LOADED if loads != loads_now else ""
+
+
+def undocumented(node):
+    """-> the test function `node` with its docstring out."""
+    if not testedits._docstring(node.body[0]):
+        return node
+    out = copy.copy(node)
+    out.body = node.body[1:]
+    return out
 
 
 def by_pytest(bound):
@@ -807,10 +852,11 @@ def _quiet(node):
         testedits._docstring(node) or not testedits._acts(node)
 
 
-def reach(tree, tests):
+def reach(tree, tests, reads):
     """-> (the code of `tree` the test runs with, the code there that may
     reach it and nothing shows whether), each as text, the test's own code
-    out. `tests` is its definitions (`own_code`). it runs with each statement
+    out. `tests` is its definitions there (`own_code`) and `reads` the ones
+    whose names are looked up, as it was proved. it runs with each statement
     that binds a name it reads, takes as a fixture or spells as a string,
     itself or through what those read, with what pytest reads by its name
     (`by_pytest`), an autouse fixture, and its class's bases, decorators and
@@ -824,7 +870,7 @@ def reach(tree, tests):
         names.update(found[0])
         attrs.update(found[1])
 
-    for node in tests:
+    for node in reads:
         read(node)
     home = next((c for c in tree.body if isinstance(c, ast.ClassDef)
                  and any(t in c.body for t in tests)), None)
@@ -912,6 +958,12 @@ def _slashed(test):
     """a test id with `/` for `\\`, its case kept: two ids that differ in
     case are two tests to pytest."""
     return (test or "").replace("\\", "/")
+
+
+def _plain(test):
+    """a test id with its path as one key and a case's `[...]` left off."""
+    path, sep, rest = (test or "").partition("::")
+    return norm(path) + sep + rest.split("[", 1)[0]
 
 
 def late_reads(source, name, late):

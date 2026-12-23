@@ -895,8 +895,10 @@ def go(leg):
                     entry.gates = out.meta.get("gates", [])
                     entry.ungated = out.meta.get("ungated")
                 if worked == "" and run.order.kept(step, entry.gates):
-                    run.order.save(folder)
-                    chain.wrote(folder, (redorder.FILE,))
+                    keep_proof()
+                if observed_or_why(lambda: [run.order.shown_after(
+                        step, entry.gates)])[0] == [True]:
+                    keep_proof()
                 print(step + (" asks for a ruling" if worked is None
                               else " did the work, then asked for a ruling"))
                 return stop(stops.PARKED, "needs a ruling: "
@@ -914,6 +916,9 @@ def go(leg):
             lap.to("after")
             entry.gates = out.meta.get("gates", [])
             entry.ungated = out.meta.get("ungated")
+            if observed_or_why(lambda: [run.order.shown_after(
+                    step, entry.gates)])[0] == [True]:
+                keep_proof()
             tests_kept = undone.written(run, step)
             if case_for and step == case_for["writer"]:
                 wouldpass.wrote(case_for["record"], case_for["before"],

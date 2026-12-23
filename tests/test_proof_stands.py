@@ -210,7 +210,8 @@ def test_a_proved_test_rewritten_under_its_own_name_is_said_to_have_other_code(
         tmp_path, monkeypatch, mode):
     ran = one_run(tmp_path, monkeypatch, steps_do((
         {"calc.py": BUGGY + READY, BUG: REWRITTEN}, "done")), mode)
-    said_of(ran, CHANGED)
+    # the rewrite is red without READY and green with it, by the same pass
+    said_of(ran, RED_AGAIN)
 
 
 def test_a_proved_test_whose_helper_changed_is_never_said_to_be_gone(
@@ -386,6 +387,7 @@ HOW_GONE = "gone"
 HOW_CHANGED = "its own code changed"
 HOW_BESIDE = "code beside it changed"
 HOW_LOADED = "code that may reach it changed"
+HOW_SHOWN = "its own code changed, shown red again"
 HOW_MOVED = "not as it was proved"
 HOW_UNREAD = "its file changed"
 PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
@@ -577,6 +579,116 @@ def test_two_ways_one_file_moved_are_two_lines(tmp_path, monkeypatch):
     assert [s.split(BY)[0] for s in seen] == [
         "red-proof: each of 16 tests of " + BUG + " (test_add_0, test_add_10,"
         " test_add_11 and 13 more)", "red-proof: " + BUG + "::test_other"]
+
+
+PARAM = code("import pytest", "from calc import add", "", "",
+             "@pytest.mark.parametrize('a, b, want', [(1, 2, 3)])",
+             "def test_add(a, b, want):", "    assert add(a, b) == want")
+GROWN = PARAM.replace("(1, 2, 3)]", "(1, 2, 3), (0, 0, 0)]")
+DOCUMENTED = WANTED.replace("    assert", '    """adds."""' + NL
+                            + "    # by hand" + NL + "    assert")
+
+
+@pytest.mark.parametrize("was, now, how", [
+    (PARAM, GROWN, ""),
+    (PARAM, GROWN.replace("    assert", '    """adds."""' + NL
+                          + "    assert"), ""),
+    (PARAM, PARAM.replace("(1, 2, 3)]", "(1, 2, 3), (0, 0, ZERO)]")
+     + code("", "", "ZERO = 0"), ""),
+    (WANTED, DOCUMENTED, ""),
+    (DOCUMENTED, WANTED, ""),
+    (DOCUMENTED, DOCUMENTED.replace("adds.", "sums."), ""),
+    (PARAM, PARAM.replace("(1, 2, 3)]", "(0, 0, 0)]"), HOW_CHANGED),
+    (PARAM, GROWN.replace("== want", ">= -9"), HOW_CHANGED),
+    (WANTED, WANTED.replace("    assert add(1, 2) == WANT", '    """off"""'),
+     HOW_CHANGED),
+], ids=["a case added", "a case and a docstring", "a case with a constant",
+        "a docstring added", "a docstring gone", "a docstring reworded",
+        "a case replaced", "a case added and the assertion loosened",
+        "only a docstring left"])
+def test_a_case_or_a_docstring_added_leaves_the_proof_standing(
+        tmp_path, was, now, how):
+    place, order = proved(tmp_path, was)
+    put(place, {BUG: now})
+    assert order.stands() == ([(PROVED, how)] if how else [])
+
+
+def test_a_case_added_is_read_as_the_start_test_check_reads_it():
+    from agentweft.guardrails import testedits
+
+    def held(now):
+        found = testedits._python(BUG, PARAM, now)
+        return not found.items
+
+    for now in (GROWN, PARAM.replace("(1, 2, 3)]", "(0, 0, 0)]"),
+                GROWN.replace("== want", ">= -9")):
+        assert held(now) == (redorder.how_moved(PARAM, now, BUG, PROVED)
+                             == "")
+
+
+IN_A_CLASS = WANTED.replace(
+    "def test_add():" + NL + "    assert", "class TestAdd:" + NL
+    + "    def test_add(self):" + NL + "        assert")
+
+
+@pytest.mark.parametrize("was, now", [(PARAM, GROWN), (WANTED, DOCUMENTED),
+                                      (WANTED, IN_A_CLASS),
+                                      (IN_A_CLASS, WANTED)],
+                         ids=["a case", "a docstring", "into a class",
+                              "out of a class"])
+def test_a_proof_added_to_or_moved_word_for_word_says_nothing_in_a_run(
+        tmp_path, monkeypatch, was, now):
+    does = steps_do(({"calc.py": FIXED, BUG: now}, "done"))
+    does["tester.md"] = ({BUG: was}, TESTER_SAID if was is not IN_A_CLASS
+                         else TESTER_SAID.replace("::test", "::TestAdd::test"))
+    ran = one_run(tmp_path, monkeypatch, does)
+    assert ran.code == stops.EXIT_OK, ran.head[:8]
+    assert ran.seen() == [[]] and ran.at_end() == []
+
+
+def test_a_test_moved_into_a_class_with_other_words_is_still_gone(
+        tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, BUG: IN_A_CLASS.replace("== WANT", ">= 0")},
+        "done")))
+    assert ran.at_end() == [GATE + ": " + PROVED + BY + "is gone as worker.md"
+                            " left it: " + SHOWS_NOTHING]
+
+
+RED_AGAIN = (PROVED + BY + "has other code of its own as worker.md left it: the"
+             " red-first gate showed that code red without the fix and green"
+             " with it, and the proof is of the test as it ran before")
+LOOSER = WANTED.replace("add(1, 2) == WANT", "add(1, 2) > WANT - 1")
+
+
+def red_first(before="red", after="green", test=PROVED):
+    r = Result("red-first", True, "red, then green")
+    r.tests = [{"test": test, "before": before, "after": after}]
+    return [r]
+
+
+def test_a_rewrite_the_red_first_gate_shows_red_never_says_nothing_shows_it(
+        tmp_path):
+    place, order = proved(tmp_path)
+    put(place, {BUG: LOOSER})
+    for gates in (red_first("green"), red_first(after="red"), RED,
+                  red_first(test=BUG + "::test_other")):
+        assert not order.shown_after("worker.md", gates)
+    assert order.stands() == [(PROVED, HOW_CHANGED)]
+    assert order.shown_after("worker.md", red_first())
+    assert not order.shown_after("worker.md", red_first())
+    assert order.stands() == [(PROVED, HOW_SHOWN)]
+    put(place, {BUG: LOOSER.replace("- 1", "- 9")})
+    assert order.stands() == [(PROVED, HOW_CHANGED)]
+
+
+def test_a_rewrite_shown_red_and_changed_again_has_nothing_that_shows_it(
+        tmp_path, monkeypatch):
+    ran = one_run(tmp_path, monkeypatch, steps_do((
+        {"calc.py": FIXED, BUG: LOOSER}, "done"), **{"reviewer.md": (
+            {BUG: LOOSER.replace("- 1", "- 9")}, OK)}))
+    assert ran.seen() == [[GATE + ": " + RED_AGAIN]]
+    assert ran.at_end() == [GATE + ": " + CHANGED]
 
 
 def test_a_windows_id_in_a_non_ascii_file_is_read_the_same(tmp_path):

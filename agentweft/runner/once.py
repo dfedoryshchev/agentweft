@@ -311,6 +311,8 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             return (out.output, run.budget, "parked at " + step
                     + " for a ruling: " + question.split("\n")[0])
         failed, blocked = check_step(run, route, step, out)
+        guarded("what the red-first gate showed", lambda:
+                run.order.shown_after(step, out.meta["gates"]))
         by = stops.BY_SPEC_EDIT if out.meta.get("spec_ruling") \
             else stops.BY_TEST_EDIT
         spec_asks = out.meta.pop("spec_ruling", None) or \

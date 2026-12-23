@@ -1138,6 +1138,10 @@ test that it does not read says nothing. the line is one of
   with its file as worker.md left it: nothing now shows the change is tested
   as it was proved` (`is gone` when the file is still there, `has other code
   of its own` when the test was rewritten under its name);
+- `... has other code of its own as worker.md left it: the red-first gate
+  showed that code red without the fix and green with it, and the proof is of
+  the test as it ran before`, for a rewrite that is on the record of the
+  red-first gate of a pass, as the code it still has;
 - `... has its own code as it was, but code in its file that it runs with
   changed as worker.md left it: the proof is of the test as it ran before`,
   for a helper, a constant or an import it reads, itself or through what it
@@ -1157,7 +1161,10 @@ a proof kept before its file's text was kept with it says only that one of the t
 `gates.md`; at the end it is a line of `gates.jsonl` with no `seq`, and the
 handoff lists it first below `would stop the run, observed only`. the head
 reads the end alone, so a test a later step put back is only on the step's
-line. nothing is said of a test renamed or moved word for word, of one a
+line. nothing is said of a test renamed or moved word for word (into a class
+or out of one, with the `self` that takes), of a parametrize case added to
+one with every case it had kept (read as the test-edits check reads a start
+test's), of its docstring or a comment, of one a
 ruling that the test-edits check would take lets change, of an import a pin
 brought as above, or of a test the step that writes tests rewrote and showed
 red again. a supplied or carried test is the test-edits check's to hold.
