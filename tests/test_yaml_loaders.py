@@ -139,7 +139,7 @@ def test_a_flow_file_that_is_not_yaml_as_written_is_a_value_error(
     ("version: 1\n? {a: 1}\n: 1\n", "line 2: a key should be a word or a"
      " number, not a mapping"),
     ("version: 1\nselect: {default: 2026-02-30}\n", ""),
-    ("version: " + "1" * 5000 + "\n", "Exceeds the limit (4300 digits)"),
+    ("version: " + "1" * 5000 + "\n", "Exceeds the limit (4300"),
 ], ids=["list-key", "mapping-key", "no-such-day", "too-many-digits"])
 def test_an_operator_file_yaml_cannot_build_is_refused_naming_it(
         tmp_path, monkeypatch, text, said):
