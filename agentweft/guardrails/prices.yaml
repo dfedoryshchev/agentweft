@@ -1,8 +1,9 @@
 # what a model charges, in USD per million tokens.
 #
 # copied from https://platform.claude.com/docs/en/about-claude/pricing on
-# 2026-10-12, the claude api's own list prices: no batch discount, no fast
-# mode, no US-only inference, no negotiated rate. prices move. when they do,
+# 2026-12-22, the claude api's own list prices: no batch discount, no fast
+# mode, no US-only inference, no negotiated rate (the price of a web search
+# was last read on 2026-10-12). prices move. when they do,
 # edit this file, or keep another prices.yaml in the directory a run starts
 # from (or name one in PRICES) and that one is read instead of this one.
 #
@@ -15,10 +16,16 @@
 # reads and writes included) above which a request pays the `above` rates.
 
 source: https://platform.claude.com/docs/en/about-claude/pricing
-checked: 2026-10-12
+checked: 2026-12-22
 web_search_per_1000: 10
 
 models:
+  claude-fable-5-2:
+    input: 8
+    cache_write_5m: 10
+    cache_write_1h: 16
+    cache_read: 0.20
+    output: 40
   claude-fable-5-1:
     input: 10
     cache_write_5m: 12.50
@@ -31,6 +38,12 @@ models:
     cache_write_1h: 20
     cache_read: 1
     output: 50
+  claude-opus-5-6:
+    input: 4
+    cache_write_5m: 5
+    cache_write_1h: 8
+    cache_read: 0.20
+    output: 20
   claude-opus-5-5:
     input: 4
     cache_write_5m: 5
@@ -68,6 +81,12 @@ models:
     cache_write_1h: 10
     cache_read: 0.50
     output: 25
+  claude-sonnet-5-6:
+    input: 2
+    cache_write_5m: 2.50
+    cache_write_1h: 4
+    cache_read: 0.10
+    output: 10
   claude-sonnet-5-5:
     input: 2
     cache_write_5m: 2.50

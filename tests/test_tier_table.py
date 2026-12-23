@@ -50,6 +50,18 @@ def test_every_built_in_maps_all_four_tiers_by_full_id():
             assert model not in ALIASES and "[" not in model, (name, model)
 
 
+def test_both_built_ins_map_the_newest_models_and_no_default_claims_them():
+    data = tiers.load()
+    for name, entry in data["connectors"].items():
+        assert [entry["models"][t]["model"] for t in tiers.MARKS] == [
+            "claude-haiku-5-5", "claude-sonnet-5-6", "claude-opus-5-6",
+            "claude-fable-5-2"], name
+    said = [e["evidence"] for roles in data["defaults"].values()
+            for e in roles.values()]
+    assert not [s for s in said if "5-6" in s or "fable-5-2" in s]
+    assert sum("answered by claude-opus-5-5" in s for s in said) == 6
+
+
 def test_an_unpriced_id_is_refused_with_where_it_is(table):
     table["connectors"]["claude-api"]["models"]["frontier"]["model"] = \
         "m-unlisted-9"
@@ -204,9 +216,9 @@ def priced_with(**more):
 
 def test_a_tier_on_an_older_model_than_its_family_s_newest_priced_is_refused(
         table):
-    got = tiers.check(table, priced_with(claude_opus_5_9="claude-opus-5-5"),
+    got = tiers.check(table, priced_with(claude_opus_5_9="claude-opus-5-6"),
                       REPO / "flows")
-    assert ("claude-sub strong: claude-opus-5-5 is older than claude-opus-5-9,"
+    assert ("claude-sub strong: claude-opus-5-6 is older than claude-opus-5-9,"
             " the newest of its family the price table prices; a tier maps"
             " the newest priced model") in got
     assert sum("claude-opus-5-9" in c for c in got) == 2
@@ -227,7 +239,7 @@ def test_a_model_s_family_and_version_are_read_off_its_full_id(model, want):
 
 def test_the_newest_priced_of_a_family_is_its_own_name_not_a_dated_id():
     shipped = prices.load(prices.SHIPPED)
-    assert tiers.newest_priced("claude-opus-4-5", shipped) == "claude-opus-5-5"
+    assert tiers.newest_priced("claude-opus-4-5", shipped) == "claude-opus-5-6"
     assert tiers.newest_priced("claude-haiku-4-5-20251001", shipped) == \
         "claude-haiku-5-5"
     assert tiers.newest_priced("m-strong", shipped) is None

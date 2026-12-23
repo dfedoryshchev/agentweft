@@ -12,7 +12,7 @@ from agentweft.runner import doctor
 
 from test_grant import claude
 
-UNLISTED = "claude-fable-5-2"
+UNLISTED = "claude-fable-5-9"
 LISTED = "claude-opus-5-5"
 
 

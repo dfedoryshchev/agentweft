@@ -9,7 +9,7 @@
   ],
   "journal": [
     "<time>  fix-with-test  running  <secs>s  fix-with-test-<run>",
-    "<time>  fix-with-test  stopped at worker.md  <secs>s  fix-with-test-<run>  no change  4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x4)  worker.md wrote no failing test and changed nothing, under the lead's decision of <time> architect.md decided for worker.md: close: the request already holds  fix-with-test-<run>/handoff.md"
+    "<time>  fix-with-test  stopped at worker.md  <secs>s  fix-with-test-<run>  no change  4 calls, 480 tokens counted (input 400, output 80), $0.0016 priced + unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x4)  worker.md wrote no failing test and changed nothing, under the lead's decision of <time> architect.md decided for worker.md: close: the request already holds  fix-with-test-<run>/handoff.md"
   ],
   "index": [],
   "handoff": [
@@ -85,7 +85,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: worker.md <secs>s -> architect.md <secs>s -> worker.md <secs>s",
-    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x4), the retro's call included",
+    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0016 priced + unpriced: model-in-replay x3, reported $0.0300 (claude-sub:login x4), the retro's call included",
     "- cause: no change at worker.md",
     "- record: runs/fix-with-test-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (agentweft verify fix-with-test-<run>)",
@@ -515,8 +515,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": "claude-fable-5-1",
-      "model_reported": "claude-fable-5-1",
+      "model": "claude-fable-5-2",
+      "model_reported": "claude-fable-5-2",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -550,7 +550,7 @@
           "--max-turns",
           "50",
           "--model",
-          "claude-fable-5-1"
+          "claude-fable-5-2"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -563,7 +563,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": 0.002,
+      "priced": 0.0016,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -616,7 +616,7 @@
     "selection (runs/fix-with-test-<run>/selection.json):",
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  patcher.md  patcher  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
     "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  architect.md  architect  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "started worker.md",

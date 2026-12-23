@@ -17,7 +17,7 @@
     "<time>  release-notes  running  <secs>s  release-notes-<run>",
     "<time>  release-notes  parked at reviewer.md  <secs>s  release-notes-<run>  budget  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  reached, completion 1/2 steps, call cap: 1 of 1 calls spent, and the next step takes 1  release-notes-<run>/handoff.md",
     "<time>  release-notes  running  <secs>s  release-notes-<run>  resumes release-notes-<run>",
-    "<time>  release-notes  ok (resumed), 3 promise(s) not checked  <secs>s  release-notes-<run>  release-notes-<day>-1.md  3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  release-notes-<run>/handoff.md  resumes release-notes-<run>"
+    "<time>  release-notes  ok (resumed), 3 promise(s) not checked  <secs>s  release-notes-<run>  release-notes-<day>-1.md  3 calls, 360 tokens counted (input 300, output 60), $0.0016 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3)  release-notes-<run>/handoff.md  resumes release-notes-<run>"
   ],
   "index": [
     "PARKED  release-notes  at reviewer.md",
@@ -143,7 +143,7 @@
     "## run",
     "- picked up: worker.md -> reviewer.md",
     "- steps: reviewer.md <secs>s",
-    "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0020 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
+    "- spend: 3 calls, 360 tokens counted (input 300, output 60), $0.0016 priced + unpriced: model-in-replay x2, reported $0.0300 (claude-sub:login x3), the retro's call included",
     "- done",
     "- record: runs/release-notes-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 1 lines, head <hash> (agentweft verify release-notes-<run>)"
@@ -512,8 +512,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": "claude-fable-5-1",
-      "model_reported": "claude-fable-5-1",
+      "model": "claude-fable-5-2",
+      "model_reported": "claude-fable-5-2",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -547,7 +547,7 @@
           "--max-turns",
           "50",
           "--model",
-          "claude-fable-5-1"
+          "claude-fable-5-2"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -560,7 +560,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": 0.002,
+      "priced": 0.0016,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -614,7 +614,7 @@
       "selection (runs/release-notes-<run>/selection.json):",
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "RISKY: the steps take ~2 calls, the call cap leaves 1 (budget-plan.md)",
       "started worker.md",
@@ -654,7 +654,7 @@
       "selection (runs/release-notes-<run>/selection.json):",
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "  ba.md  ba  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started reviewer.md",
       "promise not checked: no commit hashes",

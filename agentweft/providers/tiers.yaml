@@ -29,6 +29,11 @@
 # prices (the check holds it); a newer one enters with its price. a newer
 # model a provider answers with before then is said by `provider` and
 # `spend`, and its calls run unpriced.
+#
+# claude-sonnet-5-6, claude-opus-5-6 and claude-fable-5-2 entered with their
+# prices on 2026-12-22 and every default is unmeasured on them: an evidence
+# line below that names claude-opus-5-5 says what that model did, and stands
+# for no newer one.
 
 version: 1
 
@@ -37,16 +42,16 @@ connectors:
     endpoint: anthropic
     models:
       light: {model: claude-haiku-5-5}
-      standard: {model: claude-sonnet-5-5}
-      strong: {model: claude-opus-5-5}
-      frontier: {model: claude-fable-5-1}
+      standard: {model: claude-sonnet-5-6}
+      strong: {model: claude-opus-5-6}
+      frontier: {model: claude-fable-5-2}
   claude-api:
     endpoint: anthropic
     models:
       light: {model: claude-haiku-5-5}
-      standard: {model: claude-sonnet-5-5}
-      strong: {model: claude-opus-5-5}
-      frontier: {model: claude-fable-5-1}
+      standard: {model: claude-sonnet-5-6}
+      strong: {model: claude-opus-5-6}
+      frontier: {model: claude-fable-5-2}
 
 defaults:
   fix-with-test:

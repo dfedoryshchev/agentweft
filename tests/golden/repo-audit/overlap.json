@@ -8,7 +8,7 @@
   ],
   "journal": [
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>",
-    "<time>  repo-audit  failed at worker.md  <secs>s  repo-audit-<run>  overlap  4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4)  task 1 wrote stray.md, which it did not name  repo-audit-<run>/handoff.md"
+    "<time>  repo-audit  failed at worker.md  <secs>s  repo-audit-<run>  overlap  4 calls, 480 tokens counted (input 400, output 80), $0.0016 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4)  task 1 wrote stray.md, which it did not name  repo-audit-<run>/handoff.md"
   ],
   "index": [
     "FAILED  repo-audit  at worker.md"
@@ -77,7 +77,7 @@
     "- runner by phase: setup <secs>s, sizing <secs>s, before <secs>s, snapshot <secs>s, step <secs>s, trail <secs>s, police <secs>s, asks <secs>s, checks <secs>s, after <secs>s, finish <secs>s, stop <secs>s, handoff <secs>s",
     "## run",
     "- steps: planner.md <secs>s -> worker.md <secs>s",
-    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0020 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
+    "- spend: 4 calls, 480 tokens counted (input 400, output 80), $0.0016 priced + unpriced: model-in-replay x3, reported $0.0400 (claude-sub:login x4), the retro's call included",
     "- cause: overlap at worker.md",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 2 lines, head <hash> (agentweft verify repo-audit-<run>)",
@@ -349,8 +349,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": "claude-fable-5-1",
-      "model_reported": "claude-fable-5-1",
+      "model": "claude-fable-5-2",
+      "model_reported": "claude-fable-5-2",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -384,7 +384,7 @@
           "--max-turns",
           "50",
           "--model",
-          "claude-fable-5-1"
+          "claude-fable-5-2"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -397,7 +397,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": 0.002,
+      "priced": 0.0016,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -452,7 +452,7 @@
     "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
     "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+    "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
     "started planner.md",
     "no risk map: no server in a replay",
     "preflight: no ranking to check against, worker.md not checked",

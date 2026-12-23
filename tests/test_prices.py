@@ -74,7 +74,7 @@ def reply(model, cost=None, text="done", models=None, **raw):
 def test_the_shipped_table_says_where_its_numbers_came_from_and_when():
     t = prices.load(prices.SHIPPED)
     assert t.source == "https://platform.claude.com/docs/en/about-claude/pricing"
-    assert t.checked == "2026-10-12"
+    assert t.checked == "2026-12-22"
     head = "\n".join(prices.SHIPPED.read_text(encoding="utf-8")
                      .split("\n")[:5])
     assert t.source in head and t.checked in head
@@ -97,6 +97,32 @@ def test_the_shipped_table_matches_what_the_cli_charged_on_a_real_call():
                  cache_creation={"ephemeral_1h_input_tokens": 9794,
                                  "ephemeral_5m_input_tokens": 0})
     assert t.price("claude-opus-5-5", opus).usd == Decimal("0.1016832")
+    newer = usage(input_tokens=10, output_tokens=3469,
+                  cache_read_input_tokens=78435,
+                  cache_creation_input_tokens=11786,
+                  cache_creation={"ephemeral_1h_input_tokens": 11786,
+                                  "ephemeral_5m_input_tokens": 0})
+    assert t.price("claude-opus-5-6", newer).usd == Decimal("0.179395")
+
+
+@pytest.mark.parametrize("model, rates", [
+    ("claude-fable-5-2", "8 10 16 0.20 40"),
+    ("claude-opus-5-6", "4 5 8 0.20 20"),
+    ("claude-sonnet-5-6", "2 2.50 4 0.10 10")])
+def test_the_newest_models_are_priced_at_each_rate_of_the_page(model, rates):
+    t = prices.load(prices.SHIPPED)
+    million = 1000000
+    for said, used in zip(rates.split(), (
+            {"input_tokens": million},
+            {"cache_creation_input_tokens": million, "cache_creation": {
+                "ephemeral_5m_input_tokens": million,
+                "ephemeral_1h_input_tokens": 0}},
+            {"cache_creation_input_tokens": million, "cache_creation": {
+                "ephemeral_5m_input_tokens": 0,
+                "ephemeral_1h_input_tokens": million}},
+            {"cache_read_input_tokens": million},
+            {"output_tokens": million})):
+        assert t.price(model, usage(**used)).usd == Decimal(said), used
 
 
 def test_a_model_under_another_of_its_names_is_the_same_price(table):

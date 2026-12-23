@@ -464,7 +464,7 @@ def test_the_provider_check_carries_the_tier_lines_and_the_notices(
                   {"env": {"ANTHROPIC_BASE_URL": "http://127.0.0.1:9/x"}})
     ok, said = providers.build("claude-sub", where=at(tmp_path)).check()
     assert ok, said
-    assert "strong claude-opus-5-5 on endpoint kind anthropic, priced" in said
+    assert "strong claude-opus-5-6 on endpoint kind anthropic, priced" in said
     assert "notice: the operator's settings file sets ANTHROPIC_BASE_URL" \
         in said
     assert "127.0.0.1" not in said

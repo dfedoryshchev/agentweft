@@ -21,7 +21,7 @@
     "<time>  build-feature  running  <secs>s  build-feature-<run>",
     "<time>  build-feature  parked at planner.md  <secs>s  build-feature-<run>  provider outage  0 calls, 1 refused, 0 tokens  limit reached, resets <time>; the provider said: You've hit your usage limit (exit 1)  build-feature-<run>/handoff.md",
     "<time>  build-feature  running  <secs>s  build-feature-<run>  resumes build-feature-<run>",
-    "<time>  build-feature  ok (resumed)  <secs>s  build-feature-<run>  build-feature-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  build-feature-<run>/handoff.md  resumes build-feature-<run>"
+    "<time>  build-feature  ok (resumed)  <secs>s  build-feature-<run>  build-feature-<day>-1.md  6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0016 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  build-feature-<run>/handoff.md  resumes build-feature-<run>"
   ],
   "index": [
     "PARKED  build-feature  at planner.md",
@@ -164,7 +164,7 @@
     "## run",
     "- picked up: planner.md",
     "- steps: planner.md <secs>s -> tester.md <secs>s -> worker.md <secs>s -> reviewer.md <secs>s -> reviewer-runs.md <secs>s",
-    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
+    "- spend: 6 calls, 1 refused, 720 tokens counted (input 600, output 120), $0.0016 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/build-feature-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 6 lines, head <hash> (agentweft verify build-feature-<run>)"
@@ -1093,8 +1093,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": "claude-fable-5-1",
-      "model_reported": "claude-fable-5-1",
+      "model": "claude-fable-5-2",
+      "model_reported": "claude-fable-5-2",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -1128,7 +1128,7 @@
           "--max-turns",
           "50",
           "--model",
-          "claude-fable-5-1"
+          "claude-fable-5-2"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -1141,7 +1141,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": 0.002,
+      "priced": 0.0016,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -1198,7 +1198,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started planner.md",
       "step planner.md failed (outage): You've hit your usage limit (exit 1)",
@@ -1245,7 +1245,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer-runs.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "  acceptance.md  acceptance  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "started planner.md",
       "started tester.md",

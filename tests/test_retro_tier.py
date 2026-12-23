@@ -43,7 +43,7 @@ def test_the_retro_of_a_shipped_flow_resolves_to_the_frontier_model(
     table = table_of(shipped("build-feature"))
     retro = table["retro.md"]
     assert (retro["connector"], retro["tier"], retro["model"]) == \
-        ("claude-sub", "frontier", "claude-fable-5-1")
+        ("claude-sub", "frontier", "claude-fable-5-2")
     assert retro["tier_from"] == "shipped default"
     assert retro["price"] != "unpriced"
     assert all(r["tier"] is None for sid, r in table.items()
@@ -85,7 +85,7 @@ def test_the_frontier_tier_names_no_model_the_price_table_lacks():
     for name, c in tiers.load()["connectors"].items():
         model = c["models"]["frontier"]["model"]
         assert table.rates(model) is not None, (name, model)
-    assert table.rates("claude-fable-5-2") is None
+    assert table.rates("claude-fable-5-9") is None
 
 
 def test_a_run_s_tier_for_the_retro_moves_it_and_nothing_else(
@@ -97,7 +97,7 @@ def test_a_run_s_tier_for_the_retro_moves_it_and_nothing_else(
     after = table_of(fm, {"retro": "strong"})
     assert (after["retro.md"]["tier"], after["retro.md"]["model"],
             after["retro.md"]["tier_from"]) == \
-        ("strong", "claude-opus-5-5", "run")
+        ("strong", "claude-opus-5-6", "run")
     assert dict((k, v) for k, v in after.items() if k != "retro.md") == \
         dict((k, v) for k, v in before.items() if k != "retro.md")
 

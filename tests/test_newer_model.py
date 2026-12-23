@@ -14,9 +14,9 @@ from agentweft.providers import base
 from agentweft.runner import spend
 
 NEWER = "claude-opus-5-9"
-SAID = ("claude-opus-5-9 is newer than claude-opus-5-5, the model the strong"
+SAID = ("claude-opus-5-9 is newer than claude-opus-5-6, the model the strong"
         " tier maps, and the price table does not price it: its calls run"
-        " unpriced, and strong stays on claude-opus-5-5 until its price is in"
+        " unpriced, and strong stays on claude-opus-5-6 until its price is in"
         " the table")
 
 

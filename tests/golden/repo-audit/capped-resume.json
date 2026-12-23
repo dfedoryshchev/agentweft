@@ -19,7 +19,7 @@
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>",
     "<time>  repo-audit  parked at worker.md  <secs>s  repo-audit-<run>  budget  1 call, 120 tokens counted (input 100, output 20), unpriced: model-in-replay x1, reported $0.0100 (claude-sub:login x1)  reached, completion 1/4 steps, call cap: 1 of 1 calls spent, and the next step takes 2  repo-audit-<run>/handoff.md",
     "<time>  repo-audit  running  <secs>s  repo-audit-<run>  resumes repo-audit-<run>",
-    "<time>  repo-audit  ok (resumed), 2 promise(s) not checked  <secs>s  repo-audit-<run>  repo-audit-<day>-1.md  6 calls, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  repo-audit-<run>/handoff.md  resumes repo-audit-<run>"
+    "<time>  repo-audit  ok (resumed), 2 promise(s) not checked  <secs>s  repo-audit-<run>  repo-audit-<day>-1.md  6 calls, 720 tokens counted (input 600, output 120), $0.0016 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6)  repo-audit-<run>/handoff.md  resumes repo-audit-<run>"
   ],
   "index": [
     "PARKED  repo-audit  at worker.md",
@@ -153,7 +153,7 @@
     "## run",
     "- picked up: planner.md -> worker.md",
     "- steps: worker.md <secs>s -> merge.md <secs>s -> reviewer.md <secs>s",
-    "- spend: 6 calls, 720 tokens counted (input 600, output 120), $0.0020 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
+    "- spend: 6 calls, 720 tokens counted (input 600, output 120), $0.0016 priced + unpriced: model-in-replay x5, reported $0.0600 (claude-sub:login x6), the retro's call included",
     "- done",
     "- record: runs/repo-audit-<run>/steps.jsonl, gates.jsonl, gates.md, steps/",
     "- chain: 3 lines, head <hash> (agentweft verify repo-audit-<run>)"
@@ -727,8 +727,8 @@
       "connector": "claude-sub",
       "auth": "login",
       "command": "claude",
-      "model": "claude-fable-5-1",
-      "model_reported": "claude-fable-5-1",
+      "model": "claude-fable-5-2",
+      "model_reported": "claude-fable-5-2",
       "model_choice": null,
       "effort": {
         "asked": "provider default",
@@ -762,7 +762,7 @@
           "--max-turns",
           "50",
           "--model",
-          "claude-fable-5-1"
+          "claude-fable-5-2"
         ],
         "cli_version": "2.1.296",
         "shell_writes": null
@@ -775,7 +775,7 @@
         "cache_creation": 0
       },
       "cost": 0.01,
-      "priced": 0.002,
+      "priced": 0.0016,
       "cost_from": null,
       "cost_parts": null,
       "budget": null,
@@ -831,7 +831,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "RISKY: the steps take ~4 calls, the call cap leaves 1 (budget-plan.md)",
       "started planner.md",
       "no risk map: no server in a replay",
@@ -875,7 +875,7 @@
       "  worker.md  worker  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  merge.md  merge  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
       "  reviewer.md  reviewer  claude-sub: model the provider's default, effort the provider's default, unpriced  [connector from built-in default]",
-      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-1, effort the provider's default, priced 10/50 per MTok  [connector from built-in default]",
+      "  retro.md  retro  claude-sub: tier frontier, model claude-fable-5-2, effort the provider's default, priced 8/40 per MTok  [connector from built-in default]",
       "preflight: no ranking to check against, worker.md not checked",
       "started worker.md",
       "started merge.md",

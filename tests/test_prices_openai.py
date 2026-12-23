@@ -125,7 +125,7 @@ def test_the_openai_prices_say_their_own_page_and_day():
     assert t.source_of("gpt-6.2-sol") == SOURCE + ", checked 2026-12-12"
     assert t.source_of("claude-opus-5-5") == (
         "https://platform.claude.com/docs/en/about-claude/pricing,"
-        " checked 2026-10-12")
+        " checked 2026-12-22")
     assert SOURCE + ", checked 2026-12-12" in t.named
 
 
