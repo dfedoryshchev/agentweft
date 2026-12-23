@@ -45,7 +45,10 @@ def test_a_program_named_by_a_path_is_left_as_it_is(argv):
 
 
 @SHELL
-def test_a_bare_program_is_started_by_its_full_path(tmp_path):
+@pytest.mark.parametrize("keyword", sorted({tree.GROUP_KW, False}))
+def test_a_bare_program_is_started_by_its_full_path(tmp_path, monkeypatch,
+                                                    keyword):
+    monkeypatch.setattr(tree, "GROUP_KW", keyword)
     path = program(tmp_path / "bin")
     env = dict(os.environ, PATH=str(tmp_path / "bin"))
     p = tree.started(["tool"], subprocess.Popen, env,

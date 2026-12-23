@@ -11,6 +11,7 @@ import pytest
 from agentweft.guardrails import gates, starttests
 from agentweft.guardrails.gates import base
 from agentweft.guardrails.gates.command_gate import no_test_ran
+from agentweft.runner import tree
 
 RANKING = "src/core.py 0.92\nsrc/pay.py 0.8\nsrc/util.py 0.15\n"
 LONG = ["long"]
@@ -185,8 +186,10 @@ def test_a_program_this_user_may_not_start_is_said_so(tmp_path):
 
 
 @POSIX
+@pytest.mark.parametrize("keyword", sorted({tree.GROUP_KW, False}))
 def test_a_program_the_host_cannot_start_twice_is_held_as_the_host_s(
-        tmp_path):
+        tmp_path, monkeypatch, keyword):
+    monkeypatch.setattr(tree, "GROUP_KW", keyword)
     path = write(tmp_path / "tool", "not a program\n")
     r = run([path, "a"])
     fault = ("OSError: [Errno 8] Exec format error: '" + path + "' (in"

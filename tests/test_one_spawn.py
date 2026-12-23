@@ -6,6 +6,8 @@ workers too. a scan of the package holds that nothing else starts a
 process. the processes here are python sleepers, every one confirmed gone
 at the end."""
 import ast
+import errno
+import io
 import os
 import subprocess
 import sys
@@ -65,12 +67,14 @@ def through_the_trampoline(tmp_path, *program):
         # Windows has no process groups, and its exec starts a new process
         # that does not keep the caller's pipes; the rest runs as is
         argv = [a.replace("os.setpgid(0, 0)", "pass").replace(
-            "os.execvp(sys.argv[1], sys.argv[1:])",
-            "sys.exit(__import__('subprocess').call(sys.argv[1:]))")
-            for a in argv]
+            "os.execvp(sys.argv[2], sys.argv[2:])",
+            "sys.exit(__import__('subprocess').call(sys.argv[2:]))").replace(
+            "os.set_inheritable(said, False)", "pass") for a in argv]
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
-    return subprocess.run(argv + list(program), cwd=str(tmp_path), env=env,
+    # stderr stands in for the pipe the parent reads what went wrong from
+    return subprocess.run(argv + ["2"] + list(program), cwd=str(tmp_path),
+                          env=env,
                           capture_output=True, encoding="utf-8",
                           errors="replace", timeout=60,
                           creationflags=NO_WINDOW)
@@ -85,7 +89,88 @@ def test_the_group_trampoline_runs_where_the_package_cannot_be_imported(
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "42"
     missing = through_the_trampoline(tmp_path, "no-such-program-here")
-    assert missing.returncode == 127, missing.stderr
+    assert (missing.returncode, missing.stderr) == (127, str(errno.ENOENT))
+
+
+class Launched(object):
+    """stands in for the trampoline's process: it holds its end of the pipe
+    a while, says `code` there when given one, and lets go."""
+
+    def __init__(self, code=None, holds=0.0):
+        self.code, self.holds, self.let_go = code, holds, False
+        self.stdin, self.stdout, self.stderr = None, io.BytesIO(), io.BytesIO()
+        self.killed = self.waited = False
+
+    def __call__(self, argv, **kw):
+        self.args = argv
+        fd, = kw["pass_fds"]
+        assert argv == tree.TRAMPOLINE + [str(fd)] + argv[-2:]
+        self.end = os.dup(fd)
+        self.thread = threading.Thread(target=self.live)
+        self.thread.start()
+        return self
+
+    def live(self):
+        time.sleep(self.holds)
+        if self.code is not None:
+            os.write(self.end, str(self.code).encode("ascii"))
+        self.let_go = True
+        os.close(self.end)
+
+    def kill(self):
+        self.killed = True
+
+    def wait(self, timeout=None):
+        self.waited = True
+
+
+def launched(monkeypatch, **how):
+    proc = Launched(**how)
+    monkeypatch.setattr(subprocess, "Popen", proc)
+    return proc
+
+
+def test_below_3_11_a_call_has_its_program_and_its_group_once_it_is_started(
+        monkeypatch):
+    proc = launched(monkeypatch, holds=0.3)
+    assert tree._execute_child(["/bin/tool", "x"], None) is proc
+    assert proc.let_go
+    assert proc.args == ["/bin/tool", "x"]
+    assert not proc.killed
+
+
+@pytest.mark.parametrize("code, kind", [
+    (errno.ENOEXEC, OSError), (errno.ENOENT, FileNotFoundError),
+    (errno.EACCES, PermissionError)])
+def test_below_3_11_a_program_that_cannot_start_raises_as_popen_does(
+        monkeypatch, code, kind):
+    from agentweft.guardrails import hostfault
+
+    proc = launched(monkeypatch, code=code)
+    with pytest.raises(OSError) as e:
+        tree._execute_child(["/bin/tool", "x"], None)
+    assert type(e.value) is kind
+    assert (e.value.errno, e.value.strerror, e.value.filename) == (
+        code, os.strerror(code), "/bin/tool")
+    assert proc.waited and proc.stdout.closed and proc.stderr.closed
+    if kind is OSError:
+        assert hostfault.named(e.value).endswith(
+            "(in subprocess._execute_child)")
+
+
+def test_below_3_11_a_ctrl_c_while_a_call_starts_leaves_no_process(
+        monkeypatch):
+    proc = launched(monkeypatch)
+
+    def cut(*a, **k):
+        os.close(a[0])
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(tree, "open", cut, raising=False)
+    with pytest.raises(KeyboardInterrupt):
+        tree._execute_child(["/bin/tool", "x"], None)
+    assert proc.killed and proc.waited
+    assert proc.stdout.closed and proc.stderr.closed
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the trampoline is used only "
@@ -97,19 +182,26 @@ def test_a_relative_program_is_found_from_the_call_s_folder(tmp_path,
     tool = tmp_path / "bin" / "tool"
     tool.write_text("#!/bin/sh\necho from-the-place\n", encoding="utf-8")
     tool.chmod(0o755)
-    seen = []
-
-    def start(argv, **kw):
-        seen.append((argv, kw.get("cwd")))
-        return "started"
-
-    monkeypatch.setattr(subprocess, "Popen", start)
-    assert tree.started(["./bin/tool"], subprocess.Popen, None,
-                        cwd=str(tmp_path)) == "started"
-    assert seen[0][0][-1] == "./bin/tool"
+    p = tree.started(["./bin/tool"], subprocess.Popen, None,
+                     cwd=str(tmp_path), stdout=subprocess.PIPE)
+    assert p.communicate(timeout=30)[0] == b"from-the-place\n"
     with pytest.raises(FileNotFoundError):
         tree.started(["./bin/none"], subprocess.Popen, None,
                      cwd=str(tmp_path))
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the trampoline is used only "
+                    "where a call takes a process group of its own")
+def test_below_3_11_a_call_leads_its_own_group_the_moment_it_is_started(
+        monkeypatch):
+    monkeypatch.setattr(tree, "GROUP_KW", False)
+    p = tree.started([sys.executable, "-c", "import time; time.sleep(60)"],
+                     subprocess.Popen, None)
+    try:
+        assert os.getpgid(p.pid) == p.pid
+    finally:
+        p.kill()
+        p.wait(10)
 
 
 def test_once_asked_nothing_is_started(notes):

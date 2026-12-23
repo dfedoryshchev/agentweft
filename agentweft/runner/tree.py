@@ -840,15 +840,19 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 # `preexec_fn` is unsafe beside a fanned step's threads. so the child sets
 # its own group and becomes the program. it imports nothing of this package
 # and runs isolated: the call's folder is not the clone the leg came from,
-# and its files must not shadow what the child imports.
+# and its files must not shadow what the child imports. its first word is the
+# pipe the parent waits on (`_execute_child`): closed as the program takes
+# over, or handed the errno of one that cannot start.
 GROUP_KW = sys.version_info >= (3, 11)
 TRAMPOLINE = [sys.executable, "-I", "-c", "\n".join([
     "import os, sys",
+    "said = int(sys.argv[1])",
     "os.setpgid(0, 0)",
+    "os.set_inheritable(said, False)",
     "try:",
-    "    os.execvp(sys.argv[1], sys.argv[1:])",
+    "    os.execvp(sys.argv[2], sys.argv[2:])",
     "except OSError as e:",
-    "    sys.stderr.write(sys.argv[1] + ': ' + str(e) + '\\n')",
+    "    os.write(said, str(e.errno).encode('ascii'))",
     "    sys.exit(127)"])]
 
 
@@ -899,14 +903,39 @@ def started(argv, start, env, hidden=False, **kw):
         return start(argv, process_group=0, env=env, **kw)
     if start is not subprocess.Popen:
         return start(argv, env=env, **kw)
-    program = str(argv[0])
-    found = os.path.join(str(kw.get("cwd") or "."), program)
-    found = found if os.path.isfile(found) else None
-    if found is None:
-        raise FileNotFoundError(2, "No such file or directory", program)
-    if not os.access(found, os.X_OK):
-        raise PermissionError(13, "Permission denied", program)
-    return start(TRAMPOLINE + list(argv), env=env, **kw)
+    return _execute_child(argv, env, **kw)
+
+
+# hostfault.py knows an error raised starting a process by this frame's name,
+# the one Popen raises its own from
+def _execute_child(argv, env, **kw):
+    """-> the process of `argv`, started through TRAMPOLINE, once it leads
+    its own group and is the program: until then a kill of that group finds
+    none. raises the OSError Popen raises for a program that cannot start."""
+    heard, said = os.pipe()
+    try:
+        proc = subprocess.Popen(TRAMPOLINE + [str(said)] + list(argv),
+                                env=env, pass_fds=(said,), **kw)
+    except BaseException:
+        os.close(heard)
+        raise
+    finally:
+        os.close(said)
+    code = None
+    try:
+        with open(heard, "rb") as f:
+            code = f.read()
+    finally:
+        if code != b"":
+            proc.kill()
+            proc.wait()
+            for pipe in (proc.stdin, proc.stdout, proc.stderr):
+                if pipe is not None:
+                    pipe.close()
+    if code:
+        raise OSError(int(code), os.strerror(int(code)), str(argv[0]))
+    proc.args = argv
+    return proc
 
 
 def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
