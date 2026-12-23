@@ -97,7 +97,10 @@ def test_a_run_flag_with_any_value_ends_in_an_exit_code(here, monkeypatch,
     assert isinstance(code, int) and out.strip(), (code, out)
 
 
-@given(flag=st.sampled_from(["--max-calls", "--max-tokens"]), word=words)
+# hypothesis also draws strings it finds in the source, flags among them, and
+# a run flag given as a cap's value is refused in that flag's own words
+@given(flag=st.sampled_from(["--max-calls", "--max-tokens"]),
+       word=words.filter(lambda w: w not in RUN_FLAGS))
 def test_a_cap_is_taken_only_as_a_whole_number(here, monkeypatch, flag,
                                                word):
     code, out, tb = drive(["agentweft", "f", "--force", "--task", "t", flag,
