@@ -201,15 +201,18 @@ PART = re.compile(r'(- ".*)(" - .* left it undone.*)')
 def left_parts(parts):
     """-> a line for each part a step left that the product code changed
     after, or left before the run was carried on, as the head says it, a long
-    part cut: PARTS_MOST of them, then one line counting the rest."""
+    part cut: PARTS_MOST of them, then one line counting the rest, the
+    head's own count of what it left out added in."""
     out = []
-    lines = grouped(parts.get(front.OPEN[1]) or [], front.AS_LEFT)
+    found = grouped(parts.get(front.OPEN[1]) or [], front.AS_LEFT)
+    lines = [l for l in found if not COUNTED.match(l)]
     for line in lines[:PARTS_MOST]:
         m = PART.fullmatch(line)
         if m and len(m.group(1)) > PART_WIDTH:
             line = clipped(m.group(1)[:PART_WIDTH] + CUT) + m.group(2)
         out.append(line)
-    more = len(lines) - len(out)
+    more = len(lines) - len(out) + sum(
+        int(COUNTED.match(l).group(1)) for l in found if COUNTED.match(l))
     return out + ([MORE_PARTS % more] if more else [])
 
 
@@ -218,11 +221,12 @@ def known(parts, first=()):
     the work left undone, a doubt, a defect found beside the change, a test
     left red, a spec line or a check the run did not wait on; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
-    own counts of what it left out added in."""
+    own counts of what it left out added in. the work left undone is never
+    taken for a line about the protocol: its words are the request's."""
     from agentweft.runner import leftred, summary
 
-    out = list(first)
-    out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
+    left = [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
+    out = list(first) + left
     out += grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
                                                      front.BESIDE_LEFT))
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
@@ -232,7 +236,7 @@ def known(parts, first=()):
             out.append(e[0])
     more = sum(int(COUNTED.match(l).group(1)) for l in out
                if COUNTED.match(l))
-    said = [l for l in out[len(first):] if PROTOCOL.search(l)]
+    said = [l for l in out[len(first) + len(left):] if PROTOCOL.search(l)]
     more += len(said)
     out = [l.replace(front.MORE, IN_HANDOFF) for l in out
            if not COUNTED.match(l) and l not in said]

@@ -194,7 +194,10 @@ when a later step held to the product code changed it after the step that
 wrote the line, the run stays `done`, and the part is listed under not done,
 under `left undone by a step, the product code changed after it`, each on a
 line of its own: `"<the part>" - <step> left it undone; <later step> changed
-the product code after it`. a client's end view shows it too. the change is
+the product code after it`. the head holds the first of them whole, as many
+as fit beside the rest of it, and counts the others: they push no other line
+out, and `## parts a step left`, in the full record, holds every one. a
+client's end view shows it too. the change is
 not tied to the part, so the line says nothing of whether it was done. the
 step's reason is left out, since it may say of the later step what that step
 did not do; it is in the step's own answer, in `runs/<run-id>/steps/`.

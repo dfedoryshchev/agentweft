@@ -799,10 +799,36 @@ TAKEN_ON = ("left undone by a step, the product code changed after it, observed"
 LEFT_EARLIER = ("left undone by a step before the run was carried on, observed"
                 " only (the outcome is not changed for it):")
 AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
+# the section of the full record that holds every one of them
+PARTS_LEFT = "## parts a step left"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
          WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
+
+
+# the tokens the parts a step left may take on the head whatever else is on it
+PARTS_LEAST = 200
+
+
+def few(groups, room):
+    """-> the [(label, [items])] of `groups` with the first items that go
+    into `room` tokens whole, one always, and a line counting each group's
+    rest."""
+    out, held, full = [], 0, False
+    for label, items in groups:
+        kept = []
+        for i in items:
+            cost = tokens(["- " + i])
+            if full or held and held + cost > room:
+                full = True
+                break
+            kept.append(i)
+            held += cost
+        more = len(items) - len(kept)
+        out.append((label, kept + (["(+" + str(more) + " " + MORE + ")"]
+                                   if more else [])))
+    return out
 
 
 class Observed(str):
@@ -914,13 +940,15 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     over; only a head line past HEAD_MOST characters is held to it
     (`_held`). no item that is a line of a prompt's answer template
     (`templated`, against `spans`, else `taught()`) is printed, but a part
-    under AS_LEFT, each of which is printed whole."""
+    under AS_LEFT. those are no reason to cut another list: the rest is
+    fitted as if none were there, then the first of them go in whole, in
+    what is left of BUDGET and never under PARTS_LEAST (`few`)."""
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
     not_done = observed(not_done)
-    out = []
-    for most, width in STEPS:
+
+    def laid(most, width, not_done):
         out = [l if l.startswith(SUITE) else _held(l) for l in head]
         out.append("")
         if part:
@@ -937,8 +965,21 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))
+        return out
+
+    rest = [(label, items) for label, items in not_done
+            if label not in AS_LEFT]
+    left = [(label, items) for label, items in not_done
+            if label in AS_LEFT and items]
+    out = []
+    for most, width in STEPS:
+        out = laid(most, width, rest)
         if tokens(out) <= BUDGET:
             break
+    if left:
+        beside = [label for label, _ in left] + ["- (+00 " + MORE + ")"]
+        room = max(BUDGET - tokens(out + beside), PARTS_LEAST)
+        out = laid(most, width, rest + few(left, room))
     return out
 
 

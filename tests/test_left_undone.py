@@ -528,6 +528,24 @@ def test_every_part_left_before_a_product_change_is_shown_and_no_more_said(
                 if c in l]
 
 
+def test_more_parts_than_the_head_holds_are_all_in_the_handoff_s_own_list(
+        tmp_path, monkeypatch):
+    parts = ["part %02d of the request, %s" % (i, "in words " * 9)
+             for i in range(40)]
+    asked, code, head, journal = run_shipped(
+        tmp_path, monkeypatch, ONE + NL.join(left_line(p, "") for p in parts),
+        ONE, PATCHED)
+    assert code == stops.EXIT_OK, head[:12]
+    lines = [told(p) for p in parts]
+    seen = under(head, front.TAKEN_ON)
+    assert 3 <= len(seen) - 1 < 40 and seen[:-1] == lines[:len(seen) - 1]
+    assert seen[-1] == "- (+%d %s)" % (41 - len(seen), front.MORE)
+    assert under(head, "## parts a step left") == lines
+    assert head.index("## parts a step left") > head.index("## full record")
+    assert ends_with(head) == ["to know:"] + lines[:3] + [
+        "- and 37 more of the parts a step left, in the handoff"]
+
+
 @pytest.mark.parametrize("what, why", LEFT_PARTS)
 def test_the_line_on_a_part_is_the_same_whatever_its_why_says(what, why):
     run = left_run(Changed(["calc.py"]))

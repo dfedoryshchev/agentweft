@@ -157,8 +157,53 @@ def test_the_parts_a_step_left_are_three_at_most_then_counted(count, more):
     parts = ["part %d %s" % (i, "x" * 60) for i in range(count)]
     lines = ['- "' + p + AFTER for p in parts]
     head, know = with_parts(parts)
-    assert [l for l in head if l in lines] == lines
+    kept = [l for l in head if l in lines]
+    assert kept == lines[:len(kept)] and len(kept) >= min(count, 3)
+    counted = "- (+%d %s)" % (count - len(kept), front.MORE)
+    assert (counted in head) == (len(kept) < count)
     assert know == lines[:3] + more
+
+
+def full_head(parts, early=(), long=200):
+    """the head of a run with five doubts of `long` characters and `parts`
+    left before the product code changed, `early` ones before a park."""
+    doubts = [("doubt %d: " % i).ljust(long, "x") for i in range(5)]
+    return doubts, front.view(
+        ["# f f-1: done", "", "task: " + "the request in a line " * 8], [],
+        [("worker did:", ["did %d %s" % (i, "y" * 150) for i in range(6)])],
+        [(front.LOST_SEEN,
+          [front.Observed('"' + p + AFTER, front.TAKEN_ON) for p in parts]
+          + [front.Observed('"' + p + '" - x left it undone',
+                            front.LEFT_EARLIER) for p in early]),
+         (front.DOUBTS_LEFT, doubts)], ["gap %d" % i for i in range(6)],
+        spans=set())
+
+
+@pytest.mark.parametrize("long", [100, 215, 280])
+@pytest.mark.parametrize("count, size, early", [
+    (1, 60, 0), (12, 60, 0), (40, 60, 0), (3, 700, 0), (20, 60, 20)])
+def test_the_parts_a_step_left_push_no_other_line_out(count, size, early,
+                                                      long):
+    without = full_head([], long=long)[1]
+    named = [("part %02d " % i).ljust(size, "z") for i in range(count + early)]
+    doubts, head = full_head(named[:count], named[count:], long)
+    others = [l for l in head if "left it undone" not in l
+              and l not in front.AS_LEFT and front.MORE not in l]
+    assert others == [l for l in without if front.MORE not in l]
+    shown = [l for l in head if "left it undone" in l]
+    assert shown and shown[0] == '- "' + named[0] + AFTER
+    cost = front.tokens([l for l in shown[1:]])
+    assert cost <= max(front.PARTS_LEAST, front.BUDGET - front.tokens(without))
+    left_out = sum(int(l.split()[1][2:]) for l in head if front.MORE in l
+                   and l not in without)
+    assert left_out == count + early - len(shown)
+    seen = show_of(ended("\n".join(head))).split("\n")
+    assert [l for l in seen if l.startswith("- doubt")] == [
+        l for l in show_of(ended("\n".join(without))).split("\n")
+        if l.startswith("- doubt")]
+    more = count + early - 3
+    assert any(l == "- and %d more of the parts a step left, in the handoff"
+               % more for l in seen) == (more > 0)
 
 
 def test_the_parts_a_step_left_take_no_place_from_what_else_is_known():
@@ -172,6 +217,17 @@ def test_the_parts_a_step_left_take_no_place_from_what_else_is_known():
     "<the line, word for word> is lost"])
 def test_a_part_a_step_left_is_shown_whatever_words_it_holds(part):
     assert with_parts([part])[1] == ['- "' + part + AFTER]
+
+
+@pytest.mark.parametrize("part", [
+    '"the QUESTION form NEEDS a title" - patcher.md left it undone',
+    '"SIZE: is dropped" - patcher.md left it undone: no HANDOFF of it'])
+def test_work_left_undone_is_shown_whatever_words_it_holds(part):
+    head = front.view(["# f f-1: done in part"], [], [], [
+        (front.DOUBTS_LEFT, ["the NEEDS line above carries it (worker)"])], [],
+        part=[part], spans=set())
+    assert known_of(show_of(ended("\n".join(head)))) == [
+        "- " + part, "- and 1 more in the handoff"]
 
 
 def test_a_long_part_a_step_left_is_cut_and_what_is_said_of_it_is_not():

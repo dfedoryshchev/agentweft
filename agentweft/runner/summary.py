@@ -2988,7 +2988,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     line the lead found out of date (`asking.finding_pass`), a question on
     the head the run did not wait on. `part` is the requested work a run
     that got through left undone (`undone.items`), listed first. `lost` is
-    each test the run wrote and lost (`undone.observed`), under not done.
+    each test the run wrote and lost (`undone.observed`), under not done,
+    and each part a step left that is observed only (`undone.taken_on`),
+    every one of which is in a section of its own of the full record too.
     `off` is the steps the flow declares and `verify: off` took out
     (`FlowSpec.off`), a line on the head when there is one.
     `changed_at_end` is each found cite whose line still reads changed on the tree the run
@@ -3323,6 +3325,13 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append("## found beside the change")
         out.extend("- " + ", ".join(roles) + ": " + f["defect"] + " - "
                    + beside_said(f, files) for f, roles in beside_it)
+
+    parts_left = [s for s in lost
+                  if getattr(s, "label", None) in front.AS_LEFT]
+    if parts_left:
+        out.append("")
+        out.append(front.PARTS_LEFT)
+        out.extend("- " + s for s in parts_left)
 
     if gave:
         out.append("")
