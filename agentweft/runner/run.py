@@ -2083,6 +2083,11 @@ class Run(object):
         if key in self.answers:
             print("step " + step + " came from the cache")
             return engine.Answer(self.answers[key], True)
+        record = getattr(self, "record", None)
+        if record is not None and record.data.get("at_work") != step:
+            # what a status line names while the call goes (`said.step_now`)
+            record.data["at_work"] = step
+            record.save(self.budget)
         answer = engine.call(prompt, timeout=self.timeout_for(step),
                              cap=self.retries, step=step, provider=used)
         if answer[0]:

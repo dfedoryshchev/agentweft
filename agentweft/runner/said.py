@@ -3,7 +3,7 @@ one-line status, so a session hands the operator the run's words and never
 a paraphrase of them."""
 import datetime
 
-from . import door, events, question, stops, taskstate
+from . import door, events, manifest, question, stops, taskstate
 
 
 def task_by(run):
@@ -80,8 +80,15 @@ def usd(value):
 
 
 def step_now(run):
-    """-> the step of the run's newest event that names one, None when no
-    event does."""
+    """-> the step at work: the one the newest leg made its last call for,
+    on its record while it runs (`Run.at_work`), else the step of the run's
+    newest event that names one, which is the last that finished. None when
+    neither does."""
+    folder = door.newest(run)
+    record = manifest.load(folder) if folder is not None else None
+    if record is not None and record.state == manifest.RUNNING and \
+            record.data.get("at_work"):
+        return record.data["at_work"]
     for e in reversed(door.of_events(run)):
         if e.get("step"):
             return e["step"]
@@ -142,8 +149,8 @@ def spoken(secs):
 
 
 def progress(found, now=None):
-    """-> one line of where a working run is: its state, the step its
-    newest event names and how long it has worked, the time it waited on
+    """-> one line of where a working run is: its state, the step at work
+    (`step_now`) and how long it has worked, the time it waited on
     the operator not counted, for a wait that returns before the run asks
     or ends."""
     run = str(found.get("run"))
@@ -184,8 +191,8 @@ def of_result(found, answers=None):
 
 
 def status_line(run, found=None):
-    """-> one cheap line of where `run` is: its state, the step its newest
-    event names, the outcome's first line and its spend so far."""
+    """-> one cheap line of where `run` is: its state, the step at work
+    (`step_now`), the outcome's first line and its spend so far."""
     found = door.status(run) if found is None else found
     if found is None:
         return "agentweft | no run " + str(run)
