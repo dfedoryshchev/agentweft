@@ -162,10 +162,15 @@ def last_typed(path, most=LAST):
     return out[-most:]
 
 
-def stamp(task, data):
+def stamp(task, data, shown=True):
     """leave core's stamp for `task`, naming the session and transcript the
-    hook payload `data` gives."""
-    notices.stamp(task, data.get("session_id"), data.get("transcript_path"))
+    hook payload `data` gives, and whether the notice was handed over. one
+    that cannot be written is passed over: the notice owes it nothing."""
+    try:
+        notices.stamp(task, data.get("session_id"),
+                      data.get("transcript_path"), shown)
+    except OSError:
+        pass
 
 
 def shown_task(data):
@@ -184,18 +189,20 @@ def starting(argv=(), stdin=None, stdout=None):
     """the hook before a run_start call: show the task and the operator's
     last lines, and leave the stamp; a call with no task is stamped under
     the empty text, which says the plugin's hooks ran. the stamp is left
-    first, so a hook the client ends at its timeout has left it, and taken
-    back when the notice cannot be written. never blocks the call."""
+    first, saying only that, so a hook the client ends at its timeout has
+    left it; written again as shown once the notice is out, and taken back
+    when the notice cannot be written. never blocks the call."""
     task = None
     try:
         data = hook_input(stdin)
         tool_input = data.get("tool_input") or {}
         task = (task_in(tool_input) if isinstance(tool_input, dict)
                 else None) or ""
-        stamp(task, data)
+        stamp(task, data, shown=False)
         said, _ = shown_task(data)
         if said is not None:
             emit(stdout, {"systemMessage": said})
+            stamp(task, data)
     except Exception:
         take(task)
     return 0

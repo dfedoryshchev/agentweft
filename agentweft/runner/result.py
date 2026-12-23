@@ -260,6 +260,9 @@ def head_of(folder):
 
 NOT_SHOWN = ("the task was not shown to the operator before the start: no"
              " start notice of the client's plugin ran for it")
+CUT_SHORT = ("the task was not shown to the operator before the start, as far"
+             " as the record says: the start notice of the client's plugin"
+             " began and did not say it was handed over")
 NO_GUARD = ("the guard that refuses edits beside a run was not seen in the"
             " session that started it")
 
@@ -271,7 +274,7 @@ def start_lines(said):
                  if e.get("type") == events.RUN_STARTED), {})
     out = []
     if data.get("task_shown") is False:
-        out.append(NOT_SHOWN)
+        out.append(CUT_SHORT if data.get("guard") == "loaded" else NOT_SHOWN)
     if data.get("guard") == "not seen":
         out.append(NO_GUARD)
     return out

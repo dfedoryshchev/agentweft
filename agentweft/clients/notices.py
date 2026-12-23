@@ -7,7 +7,7 @@ none. a client adapter writes them in its own envelope.
 
 display only: neither decides on anything, and on any failure each shows
 less, or nothing. the stamp, keyed by the task's digest, says the start
-notice was shown and to which session.
+notice's hook ran, in which session, and whether the notice was handed over.
 """
 import datetime
 import hashlib
@@ -56,21 +56,22 @@ def stamp_path(task):
     return Path(state.RUNS) / SHOWN / (digest(task) + ".json")
 
 
-def stamp(task, session=None, transcript=None):
-    """leave the stamp for `task`: the session that was shown it and the
-    path of that session's transcript, as the client names them."""
+def stamp(task, session=None, transcript=None, shown=True):
+    """leave the stamp for `task`: the session its start is asked in, the
+    path of that session's transcript, as the client names them, and whether
+    the notice was handed over (`shown`) or only its hook started."""
     path = stamp_path(task)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({
-        "t": time.time(), "session": session,
+        "t": time.time(), "shown": shown, "session": session,
         "transcript": transcript,
         "at": datetime.datetime.now(datetime.timezone.utc).strftime(
             "%Y-%m-%dT%H:%M:%SZ")}), encoding="utf-8")
 
 
 def stamped(task, now=None):
-    """-> the stamp the start notice left for `task` within FRESH_S, None
-    when there is none: then the task was not shown before the start."""
+    """-> the stamp the start notice's hook left for `task` within FRESH_S,
+    None when there is none: then no hook ran for it before the start."""
     if not isinstance(task, str):
         return None
     try:
@@ -105,13 +106,14 @@ def at_start(task, now=None):
 
 
 def kept(got, task):
-    """-> `task_shown`, whether the notice showed the operator this task, and
-    `guard`, whether the client's hooks (the guard among them) ran in the
-    session that started it, which the stamp `got` proves. a start with no
-    task has nothing to show, so it keeps the guard alone."""
+    """-> `task_shown`, whether the notice of this task was handed over,
+    which the stamp `got` says in so many words, and `guard`, whether the
+    client's hooks (the guard among them) ran in the session that started
+    it, which any stamp proves. a start with no task has nothing to show, so
+    it keeps the guard alone."""
     out = {"guard": GUARD_LOADED if got else GUARD_UNSEEN}
     if task is not None:
-        out["task_shown"] = got is not None
+        out["task_shown"] = bool(got) and got.get("shown") is True
     return out
 
 

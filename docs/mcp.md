@@ -357,14 +357,20 @@ changes `git status` lists in the folder, which the run starts on top of
 `facts/` and the runs folder, are not listed), saying that they exist and
 nothing of where they came from, and leaves a stamp under `runs/.shown/`
 keyed by the task's sha256 (a call with no task is stamped too). the stamp
-is left before the folder is listed, and a listing that takes more than 4
+is left before the folder is listed, saying only that the hook started, and
+written again as shown once the notice is handed over; where `runs/` cannot
+be written there is no stamp, and the notice is shown all the same. a listing
+that takes more than 4
 seconds is given up: the notice then says the changes could not be listed in
 time, and shows the rest. at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one
-under 120 seconds old records `task_shown: true` and `guard: loaded` on the
+under 120 seconds old records `guard: loaded` on the
 run's manifest and its `run.started` event, since the stamp proves the
-plugin's hooks, the guard among them, ran in that session; with none the
+plugin's hooks, the guard among them, ran in that session, and
+`task_shown: true` only when it says the notice was handed over: a hook ended
+before that records `false`, and the head says that the notice began and did
+not say it was handed over; with no stamp the
 run records `false` and `not seen`, and its head says that the task was not
 shown to the operator before the start and that the guard was not seen. a
 stamp that cannot be read never holds a start back. beside them the run

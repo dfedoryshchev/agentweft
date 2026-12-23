@@ -370,6 +370,51 @@ def test_a_notice_that_could_not_be_written_leaves_no_stamp(place,
     assert notice.stamped("do it") is None
 
 
+def test_a_hook_ended_before_its_notice_says_it_started_and_no_more(
+        place, monkeypatch):
+    from agentweft.runner import result
+
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+
+    def ended(data):
+        raise SystemExit(1)
+
+    monkeypatch.setattr(notice, "shown_task", ended)
+    with pytest.raises(SystemExit):
+        starting(place, "do it")
+    kept = notice.at_start("do it")
+    assert kept == {"task_shown": False, "guard": "loaded"}
+    [line] = result.start_lines([{"type": "run.started", "data": kept}])
+    assert line.startswith("the task was not shown to the operator before"
+                           " the start")
+    assert "no start notice" not in line
+
+
+def test_the_stamp_says_the_task_was_shown_once_the_notice_is_out(
+        place, monkeypatch):
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    starting(place, "do it")
+    assert notice.at_start("do it") == {"task_shown": True, "guard": "loaded"}
+
+
+@pytest.mark.parametrize("said", [{}, {"shown": None}, {"shown": "yes"},
+                                  {"shown": 1}])
+def test_a_stamp_that_does_not_say_shown_vouches_for_no_notice(said):
+    from agentweft.clients import notices
+
+    assert notices.kept(dict(said, t=1), "do it") == {
+        "task_shown": False, "guard": "loaded"}
+
+
+def test_a_runs_folder_that_takes_no_stamp_still_shows_the_task(
+        place, monkeypatch):
+    (place / "runs").write_text("a file", encoding="utf-8")
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    assert "    do it\n" in starting(place, "do it")
+    assert notice.at_start("do it") == {"task_shown": False,
+                                        "guard": "not seen"}
+
+
 def test_a_listing_that_takes_too_long_costs_only_itself(place, monkeypatch):
     import threading
 
