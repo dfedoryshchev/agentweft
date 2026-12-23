@@ -896,8 +896,12 @@ end all carry it. the next verb that touches the run (`status`, `cancel`, an
 answer or a resume) and finds the file free writes the text in and takes
 `handoff.late.md` away, once; one that finds it held leaves it for a minute
 after two tries. a `handoff.md` someone changed in between is never written
-over: the line then says the update stays in `handoff.late.md`. a cancel's
-own lines on the head take the same way.
+over: the line then says the update stays in `handoff.late.md`. when a later
+update, built on that change, is held up too, the earlier one is moved to
+`handoff.late-1.md` (the next free number), never replaced: `handoff.late.md`
+is written in once the file is free, the numbered one is not, and the line
+names it for as long as it is there. a cancel's own lines on the head take the
+same way.
 
 the top is the default view, held to about 900 tokens (four characters to a
 token); a list that does not fit is cut to a line ending `more in the full

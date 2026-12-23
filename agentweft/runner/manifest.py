@@ -26,6 +26,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import threading
@@ -637,6 +638,8 @@ PERSON_WAIT = 0.5
 # the whole text a handoff that could not be written was to hold, beside it
 # until it is written; its time is when the handoff first fell behind it
 LATE = "handoff.late.md"
+EARLIER = "handoff.late-%d.md"
+EARLIER_NAME = re.compile(r"^handoff\.late-(\d+)\.md$")
 
 
 def written_whole(path, data):
@@ -676,24 +679,42 @@ def caught_up(path, behind):
     written whole: a text kept for it is in it now, unless it was one changed
     by someone, which the kept text never went into. -> True."""
     if behind == HELD:
-        drop_late(path.parent)
+        dropped(path.parent, [LATE])
     return True
 
 
 def drop_late(folder):
-    try:
-        (Path(folder) / LATE).unlink()
-    except OSError:
-        pass
+    """take away every handoff text kept in `folder`, as a leg writes its
+    first one: none of them is the leg's own."""
+    dropped(folder, [LATE] + earlier(folder))
+
+
+def dropped(folder, names):
+    for name in names:
+        try:
+            (Path(folder) / name).unlink()
+        except OSError:
+            pass
 
 
 def kept_late(path, data, behind):
-    """keep `data`, what the handoff at `path` was to hold, beside it. ->
-    whether an earlier text of it was kept there already (`behind`), which
-    was said then."""
+    """keep `data`, what the handoff at `path` was to hold, beside it. one
+    kept before someone changed the handoff is not in `data`, which was built
+    on that change, so it is moved to a name of its own first (`earlier`);
+    where it cannot be moved, `data` takes that name. -> whether an earlier
+    text of it was kept there already (`behind`), which was said then."""
     late = path.with_name(LATE)
     try:
         was = late.stat().st_mtime_ns if behind == HELD else None
+        if behind == EDITED:
+            n = 1
+            while os.path.lexists(path.with_name(EARLIER % n)):
+                n += 1
+            aside = path.with_name(EARLIER % n)
+            try:
+                replaced(late, aside, PERSON_WAIT)
+            except OSError:
+                late = aside
         tmp = writer_tmp(late)
         try:
             tmp.write_bytes(data)
@@ -707,6 +728,15 @@ def kept_late(path, data, behind):
     except OSError as e:
         unwritten(late, e)
         return False
+
+
+def earlier(folder):
+    """-> the names of the handoff texts kept in `folder` that are never
+    written in: each was held up before someone changed the handoff, and
+    another was held up after it. the first kept is first."""
+    found = [(int(m.group(1)), p.name) for p in Path(folder).glob(
+        EARLIER.replace("%d", "*")) for m in [EARLIER_NAME.match(p.name)] if m]
+    return [name for _, name in sorted(found)]
 
 
 def newest_handoff(folder):

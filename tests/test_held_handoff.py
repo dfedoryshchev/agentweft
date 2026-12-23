@@ -201,6 +201,86 @@ def test_a_handoff_changed_since_is_never_written_over(tmp_path, monkeypatch,
     assert (folder / LATE).read_bytes() == NOW.encode("utf-8")
 
 
+FIRST = "handoff.late-1.md"
+EDIT = b"# f f-1: done, my notes"
+MORE = EDIT + b"\n\nretro: one line"
+
+
+def written_behind_an_edit(folder, holding):
+    """an update held and kept, an edit of the file, then the next write of
+    it, built on that edit, held too. -> free()."""
+    behind(folder, holding)()
+    time.sleep(0.05)
+    (folder / summary.FILE).write_bytes(EDIT)
+    time.sleep(0.05)
+    free = holding(folder / summary.FILE)
+    assert manifest.newest_handoff(folder).read_bytes() == EDIT
+    assert manifest.written_whole(folder / summary.FILE, MORE) is False
+    return free
+
+
+def test_a_second_held_write_after_an_edit_keeps_the_first_update(
+        tmp_path, monkeypatch, holding):
+    folder = a_finished_run(tmp_path, monkeypatch)
+    free = written_behind_an_edit(folder, holding)
+    assert (folder / FIRST).read_bytes() == NOW.encode("utf-8")
+    assert (folder / LATE).read_bytes() == MORE
+    line = door.status("f-1")["handoff_late"]
+    assert "its last update is kept in " + LATE in line
+    assert line.endswith("; an earlier one, which handoff.md was changed after,"
+                         " is not written in: it is in " + FIRST)
+    free()
+    monkeypatch.setattr(door, "RETOLD_S", 0)
+    line = door.status("f-1")["handoff_late"]
+    assert text_of(folder).encode("utf-8") == MORE
+    assert not (folder / LATE).exists()
+    assert (folder / FIRST).read_bytes() == NOW.encode("utf-8")
+    assert line == ("handoff.md was changed after an update of it could not be"
+                    " written, so that update is not written over it: it is in "
+                    + FIRST + ". the run cost $1.16")
+
+
+def test_a_third_held_write_takes_the_next_number(tmp_path, monkeypatch,
+                                                  holding):
+    folder = a_finished_run(tmp_path, monkeypatch)
+    written_behind_an_edit(folder, holding)()
+    time.sleep(0.05)
+    (folder / summary.FILE).write_bytes(b"more notes")
+    free = holding(folder / summary.FILE)
+    assert manifest.written_whole(folder / summary.FILE, b"third") is False
+    assert [(folder / n).read_bytes() for n in (
+        FIRST, "handoff.late-2.md", LATE)] == [NOW.encode("utf-8"), MORE,
+                                               b"third"]
+    line = door.status("f-1")["handoff_late"]
+    assert line.endswith("are not written in: they are in " + FIRST
+                         + " and handoff.late-2.md")
+    free()
+
+
+def test_a_kept_update_that_cannot_be_moved_is_not_replaced(
+        tmp_path, monkeypatch, holding):
+    folder = a_finished_run(tmp_path, monkeypatch)
+    behind(folder, holding)()
+    time.sleep(0.05)
+    (folder / summary.FILE).write_bytes(EDIT)
+    frees = [holding(folder / summary.FILE)]
+    real = manifest.replaced
+
+    def refused(tmp, path, *a, **k):
+        if LATE in (Path(tmp).name, Path(path).name):
+            raise PermissionError(13, "held", str(path))
+        return real(tmp, path, *a, **k)
+
+    monkeypatch.setattr(manifest, "replaced", refused)
+    assert manifest.written_whole(folder / summary.FILE, MORE) is False
+    assert (folder / LATE).read_bytes() == NOW.encode("utf-8")
+    assert (folder / FIRST).read_bytes() == MORE
+    line = door.status("f-1")["handoff_late"]
+    assert LATE in line and FIRST in line
+    assert text_of(folder).encode("utf-8") == EDIT
+    frees[0]()
+
+
 def test_a_cancel_of_a_run_whose_handoff_is_held(tmp_path, monkeypatch,
                                                  holding):
     folder = a_waiting_run(tmp_path, monkeypatch)
@@ -232,6 +312,7 @@ def test_the_cost_is_what_every_call_reported_or_the_part_with_a_price(
 
 
 def test_a_file_a_step_put_under_the_kept_name_is_never_the_run_s(tmp_path):
-    (tmp_path / LATE).write_text("planted", encoding="utf-8")
+    for name in (LATE, FIRST):
+        (tmp_path / name).write_text("put there", encoding="utf-8")
     summary.write(tmp_path, ["# f f-1: done"])
     assert [p.name for p in tmp_path.iterdir()] == [summary.FILE]

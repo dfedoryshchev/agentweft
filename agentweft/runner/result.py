@@ -19,7 +19,8 @@ dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
 calls had no price) or `nothing spent`. `gates_python`, only for a run
 whose gates start a bare python, is the file each such name starts in its
 newest leg and how it was found (`gates/interpreter.py`). `handoff_late`,
-only for a run whose newest text of its handoff.md could not be written, is
+only for a run whose newest text of its handoff.md could not be written, or
+that keeps an update of it beside the file, is
 the line that says so, with what the run cost. a cancelled run has `spent`,
 what it cost in words, a call the cancel cut off said beside it, and
 `unanswered`, whether it waited on a question when it was cancelled. nothing here is
@@ -204,21 +205,38 @@ def cost_said(record):
 def handoff_late(record, waits=False):
     """-> the line that says a leg's handoff.md is not its newest text, with
     what the run cost, which that file may hold as it was before; "" for one
-    that is. `waits` for a run that stopped to ask."""
+    that is and holds every update. `waits` for a run that stopped to
+    ask."""
     behind = manifest.handoff_behind(record.folder)
-    if not behind:
-        return ""
+    apart = manifest.earlier(record.folder)
+    if behind != manifest.HELD:
+        if behind:
+            apart = apart + [manifest.LATE]
+        if not apart:
+            return ""
+        many = len(apart) > 1
+        said = "updates of it" if many else "its last update" if behind \
+            else "an update of it"
+        return ("handoff.md was changed after " + said + " could not be"
+                " written, so " + ("those updates are" if many
+                                   else "that update is")
+                + " not written over it: " + ("they are" if many else "it is")
+                + " in " + " and ".join(apart) + ". the run cost "
+                + cost_said(record))
     end = "stop" if waits else "end"
-    if behind == manifest.EDITED:
-        return ("handoff.md was changed after its last update could not be"
-                " written, so that update is not written over it: it is in "
-                + manifest.LATE + ". the run cost " + cost_said(record))
-    return ("handoff.md could not be updated and is older than the run's "
+    line = ("handoff.md could not be updated and is older than the run's "
             + end + " (another program may hold it open): the run cost "
             + cost_said(record) + ". its last update is kept in "
             + manifest.LATE + ", and `agentweft status "
             + str(record.origin) + "` writes it in once"
             " the file is free")
+    if len(apart) == 1:
+        line += ("; an earlier one, which handoff.md was changed after, is not"
+                 " written in: it is in " + apart[0])
+    elif apart:
+        line += ("; earlier ones, which handoff.md was changed after, are not"
+                 " written in: they are in " + " and ".join(apart))
+    return line
 
 
 def head_of(folder):

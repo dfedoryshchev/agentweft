@@ -87,7 +87,8 @@ have answered (`operator:dialog-hooked`, docs/mcp.md). `relayed` lists every
 answer a client passed on (`relayed:<client>`): the operator's answer,
 relayed by that client. `gates_python`, there only for a run whose gates start a bare
 `python`, is the newest leg's `gate_python`. `handoff_late`, there only while
-the newest text of `handoff.md` could not be written to it, is the line that
+the newest text of `handoff.md` could not be written to it, or an update held up
+before someone changed the file is kept beside it, is the line that
 says so, with what the run cost (docs/journal.md, "the handoff"); `head` is
 read from that newest text. a cancelled run has `spent`, what it cost in
 words, a call the cancel cut off named beside it since its cost is not known,
