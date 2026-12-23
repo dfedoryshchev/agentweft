@@ -361,7 +361,8 @@ is left before the folder is listed, saying only that the hook started, and
 written again as shown once the notice is handed over; where `runs/` cannot
 be written there is no stamp, and the notice is shown all the same. a listing
 that takes more than 4
-seconds is given up: the notice then says the changes could not be listed in
+seconds is given up, its git ended with every process it started, so none is
+left holding the index's lock as the run starts: the notice then says the changes could not be listed in
 time, and shows the rest. at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one

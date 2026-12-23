@@ -435,6 +435,100 @@ def test_a_listing_that_takes_too_long_costs_only_itself(place, monkeypatch):
     assert notice.stamped("do it") is not None
 
 
+@pytest.fixture
+def slow_git(place, monkeypatch):
+    """a git that starts another process, as its Windows launcher does, both
+    at work for a minute; -> a function to their pids."""
+    from agentweft.guardrails import owngit
+    from agentweft.runner import tree
+
+    said = place.parent / "pids"
+    child = ("import os,time; open(%r, 'a').write('%%d\\n' %% os.getpid());"
+             " time.sleep(60)" % str(said))
+    parent = ("import subprocess,sys; p = subprocess.Popen([sys.executable,"
+              " '-c', %r]); %s" % (child, child))
+    monkeypatch.setattr(owngit, "argv", lambda *a: [sys.executable, "-c",
+                                                    parent])
+
+    def pids():
+        return [int(p) for p in said.read_text().split()] \
+            if said.exists() else []
+
+    yield pids
+    for pid in pids():
+        if tree.running(pid):
+            tree.end_pid(pid)
+
+
+def test_the_git_of_a_listing_cut_short_is_ended_with_what_it_started(
+        place, monkeypatch, slow_git):
+    import time
+
+    from agentweft.clients import notices
+    from agentweft.runner import tree
+
+    monkeypatch.setattr(notices, "LISTING_S", 3)
+    began = time.monotonic()
+    assert notices.changed_line(str(place)) == notices.UNLISTED
+    assert time.monotonic() - began < 8
+    assert len(slow_git()) == 2
+    left = [p for p in slow_git() if tree.running(p)]
+    assert left == []
+
+
+def test_no_listing_starts_once_its_time_is_up(place, monkeypatch):
+    import time
+
+    from agentweft.clients import notices
+    from agentweft.guardrails import owngit
+
+    made = place.parent / "started"
+
+    def late(*args):
+        time.sleep(0.6)
+        return [sys.executable, "-c", "open(%r, 'w')" % str(made)]
+
+    monkeypatch.setattr(owngit, "argv", late)
+    monkeypatch.setattr(notices, "LISTING_S", 0.3)
+    assert notices.changed_line(str(place)) == notices.UNLISTED
+    time.sleep(2)
+    assert not made.exists()
+
+
+def test_the_listing_never_writes_the_index_so_a_cut_leaves_no_lock(place):
+    import os
+
+    from agentweft.clients import notices
+
+    git(place, "init", "-q")
+    (place / "a.py").write_text("x", encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    os.utime(place / "a.py", (1000000000, 1000000000))
+    index = (place / ".git" / "index").read_bytes()
+    assert notices.changed_in(str(place)) == []
+    assert (place / ".git" / "index").read_bytes() == index
+
+
+def test_the_listing_names_what_the_run_s_own_read_of_the_tree_names(place):
+    from agentweft.clients import notices
+    from agentweft.runner import summary
+
+    git(place, "init", "-q")
+    for name in ("a b.py", "caf" + chr(0xE9) + ".py", "gone.py", "was.py"):
+        (place / name).write_text(name * 20, encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "start")
+    git(place, "mv", "was.py", "now.py")
+    (place / "gone.py").unlink()
+    (place / "a b.py").write_text("x", encoding="utf-8")
+    (place / "sub").mkdir()
+    (place / "sub" / "new.py").write_text("x", encoding="utf-8")
+    listed = notices.changed_in(str(place))
+    assert listed == ["a b.py", "gone.py", "now.py", "sub/new.py"]
+    assert listed == sorted(p for _, p in summary._porcelain(place))
+
+
 def test_the_listing_ends_well_inside_the_hook_s_timeout():
     from pathlib import Path
 

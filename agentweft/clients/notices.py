@@ -127,19 +127,48 @@ def changed_in(place):
     """-> the operator's paths `git status` lists as uncommitted in `place`,
     [] when there are none or the folder cannot be read as a git work tree:
     never python's compiled files, nor what agentweft keeps there itself
-    (`own`)."""
-    from agentweft.runner import summary
-
+    (`own`). raises TimeoutError past LISTING_S (`listed`)."""
     if not isinstance(place, str) or not place:
         return []
     try:
-        listed = set(p for _, p in summary._porcelain(place))
+        found = listed(place, time.monotonic() + LISTING_S)
         top = state.root_of(place)
         mine = own_folders(place)
-        return sorted(p for p in listed if not compiled(p)
+        return sorted(p for p in found if not compiled(p)
                       and not own(top / p, mine))
+    except TimeoutError:
+        raise
     except Exception:
         return []
+
+
+def listed(place, until):
+    """-> the paths `git status` lists in `place`, a renamed file by its new
+    name. raises TimeoutError at `until` on the monotonic clock, git ended
+    first with every process it started: one left behind could hold the
+    index's lock as the run starts."""
+    from agentweft.guardrails import owngit
+    from agentweft.runner import tree
+
+    # a git ended while it writes the index leaves the lock file behind
+    argv = owngit.argv("--no-optional-locks", "-C", str(place), "status",
+                       "--porcelain", "-z", "--untracked-files=all", "--",
+                       ".")
+    left = until - time.monotonic()
+    ran = tree.run(argv, env=owngit.env(), timeout=left, raw=True) \
+        if left > 0 else None
+    if ran is None or ran.timed_out:
+        raise TimeoutError("git status in " + str(place))
+    if ran.returncode != 0:
+        return set()
+    out = set()
+    entries = iter(ran.stdout.decode("utf-8", "replace").split("\0"))
+    for entry in entries:
+        if len(entry) > 3:
+            out.add(entry[3:])
+            if entry[0] in "RC":
+                next(entries, None)
+    return out
 
 
 def compiled(path):
@@ -169,6 +198,8 @@ def own(path, folders):
 
 # the listing's share of the 10 seconds a client gives the start notice
 LISTING_S = 4
+# what ending a git still at work then may take
+ENDING_S = 1
 UNLISTED = ("the folder's uncommitted changes could not be listed in time; the"
             " run starts on top of any there are")
 
@@ -178,11 +209,17 @@ def changed_line(place):
     run started there takes as its starting point; None when there are
     none, UNLISTED when the listing takes more than LISTING_S."""
     got = []
-    # a daemon: a listing still at work when the notice is out ends with it
-    at_work = threading.Thread(target=lambda: got.append(changed_in(place)),
-                               daemon=True)
+
+    def listing():
+        try:
+            got.append(changed_in(place))
+        except TimeoutError:
+            pass
+
+    # a daemon: a folder that answers nothing must not hold the hook
+    at_work = threading.Thread(target=listing, daemon=True)
     at_work.start()
-    at_work.join(LISTING_S)
+    at_work.join(LISTING_S + ENDING_S)
     if not got:
         return UNLISTED
     left = got[0]
