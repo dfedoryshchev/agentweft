@@ -19,6 +19,7 @@ def test_a_long_answer_goes_in_a_file_byte_for_byte(tmp_path, monkeypatch):
 
     class Record:
         data = {"workdir": "", "stopped": {"why": ""}}
+        folder = tmp_path / "runs" / "f-1"
 
     monkeypatch.setattr(door, "newest", lambda run: tmp_path / "runs" / run)
     monkeypatch.setattr(door.manifest, "load", lambda folder: Record())
