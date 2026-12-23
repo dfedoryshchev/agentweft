@@ -524,3 +524,18 @@ def test_one_file_named_in_two_cases_is_handed_once(tmp_path):
     assert named == ["CLAUDE.md", "AGENTS.md"]
     if not (tmp_path / "agents.md").exists():
         assert "@agents.md - no such file in the place" in said
+
+
+def test_a_file_is_named_as_its_folder_lists_it(tmp_path, monkeypatch):
+    put(tmp_path, {"CLAUDE.md": "@docs/agents.md\n@Docs/AGENTS.md\n",
+                   "docs/AGENTS.md": MARK + "\n"})
+    if not (tmp_path / "Docs" / "agents.md").exists():
+        pytest.skip("this file system tells the two cases apart")
+    # macos: any case opens the file, realpath leaves it as it was typed and
+    # normcase folds nothing
+    monkeypatch.setattr(os.path, "realpath",
+                        lambda path, **how: os.path.abspath(path))
+    monkeypatch.setattr(os.path, "normcase", str)
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md", "docs/AGENTS.md"]
+    assert said.count(MARK) == 1

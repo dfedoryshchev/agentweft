@@ -27,6 +27,7 @@ import os
 import posixpath
 import re
 import stat
+import unicodedata
 from pathlib import Path
 
 from agentweft.guardrails import shellwrite
@@ -144,9 +145,36 @@ def target_of(place, rel, said):
 def on_disk(place, rel):
     """-> the path `rel` as the file system names it. windows opens a file by
     another case, a dot or a space after its name and a short 8.3 name, and
-    none of those is the name to judge it by."""
+    none of those is the name to judge it by. macos opens one by another
+    case or accent form too, and `realpath` leaves it as it was typed there,
+    so each part is read off its folder (`listed_as`)."""
     whole = os.path.realpath(os.path.join(place, rel))
-    return shellwrite.within(whole.replace("\\", "/"), [place])[1] or rel
+    rel = shellwrite.within(whole.replace("\\", "/"), [place])[1] or rel
+    at, out = place, []
+    for part in rel.split("/"):
+        out.append(listed_as(at, part))
+        at = os.path.join(at, out[-1])
+    return "/".join(out)
+
+
+def listed_as(folder, name):
+    """-> the name `folder` lists for the file that `name` opens there,
+    `name` itself when it is listed or nothing listed is that file."""
+    def plain(said):
+        return unicodedata.normalize("NFC", said).casefold()
+
+    try:
+        names = os.listdir(folder)
+        if name in names:
+            return name
+        for other in names:
+            if plain(other) == plain(name) and os.path.samestat(
+                    os.lstat(os.path.join(folder, other)),
+                    os.lstat(os.path.join(folder, name))):
+                return other
+    except (OSError, ValueError):
+        pass
+    return name
 
 
 def held_back(place, rel, loose):
