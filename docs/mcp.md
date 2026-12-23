@@ -554,7 +554,9 @@ asked none, and a run cancelled after it stopped on something else names
 that stop); the files it left in the place, as the handoff's `changed:` line
 counts them, `- left in the place, changed or new: 1 file (test_calc.py)`;
 and what it cost, `- spent: $0.08`, with `a call the cancel cut off, its cost
-not known` for a call that ended before its provider said its cost. each block
+not known` for a call that ended before its provider said its cost, and
+`$0.00, with no call of it on the record` for a run killed before it made one.
+each block
 stands apart by a blank line, so a markdown view never folds a label into
 the list item above it, and the session prints `show` once and never the
 data the result carries under its first line. Claude Code shows the result

@@ -77,7 +77,17 @@ def test_what_was_spent_before_the_cut_call_is_said_beside_it(folder):
 def test_a_leg_killed_before_it_wrote_its_step_leaves_the_cost_unknown(
         folder, lines):
     (folder / "steps.jsonl").write_text(lines, encoding="utf-8")
+    changed(folder, at_work="worker.md")
     assert "- spent: " + CUT in known(show_of())
+
+
+@pytest.mark.parametrize("spend, said", [
+    ({}, "$0.00, with no call of it on the record"), ("SPENT", "$0.08")])
+def test_a_leg_killed_before_its_first_call_had_none_cut_off(folder, spend,
+                                                             said):
+    (folder / "steps.jsonl").write_text("", encoding="utf-8")
+    changed(folder, spend=SPENT if spend else {})
+    assert "- spent: " + said in known(show_of())
 
 
 def test_a_cancel_between_two_calls_cut_none_off(folder):

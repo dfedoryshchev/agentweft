@@ -171,18 +171,21 @@ def dollars(spend):
 
 
 CUT_CALL = "a call the cancel cut off, its cost not known"
+NO_CALL = ", with no call of it on the record"
 
 
 def cut_call(record):
     """whether a cancel cut a call of the leg off before its provider said
     what it cost: the leg's last word on the step it was interrupted at is a
     pass that ran and counted nothing, or there is none (the leg was killed
-    before it wrote one)."""
+    before it wrote one) and the leg had made a call: its record names a
+    step at work, or a pass of it is written."""
     from . import chain
 
     if (record.data.get("stopped") or {}).get("cause") != stops.INTERRUPT:
         return False
-    for text in reversed(chain.raw(record.folder)):
+    lines = chain.raw(record.folder)
+    for text in reversed(lines):
         try:
             line = json.loads(text)
         except ValueError:
@@ -190,14 +193,18 @@ def cut_call(record):
         if isinstance(line, dict) and line.get("cause") == stops.INTERRUPT:
             return bool(line.get("seconds")) and line.get("cost") is None \
                 and not (line.get("tokens") or {}).get("counted")
-    return True
+    return bool(record.data.get("at_work") or lines)
 
 
 def cost_said(record):
     """-> what the leg's run cost, in words (`dollars`), with the call a
-    cancel cut off beside it."""
+    cancel cut off beside it. an interrupted leg with no call on its record
+    says that: the note of the step at work can have failed to be written."""
     if not cut_call(record):
-        return dollars(record.spend)
+        stopped = (record.data.get("stopped") or {}).get("cause")
+        return dollars(record.spend) + (
+            NO_CALL if stopped == stops.INTERRUPT
+            and not record.spend.get("calls") else "")
     return (dollars(record.spend) + " and " if record.spend.get("calls")
             else "") + CUT_CALL
 
