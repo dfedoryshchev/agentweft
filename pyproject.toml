@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agentweft"
 version = "0.1.0"
-description = "a runner for multi step prompt flows: specs, roles, journals, guardrails"
+description = "a software factory for coding agents: a bug or a spec in, a tested change out"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

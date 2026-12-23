@@ -1,9 +1,20 @@
 # agentweft
 
-a runner for multi step prompt flows. a flow is a folder: a spec that says what
-it promises, and one markdown file per role. the runner reads the spec, runs
-the roles in order, writes down what happened, checks the output against the
-promises, and stops if it costs too much.
+a software factory for coding agents. it takes a bug or a feature spec and a
+repo, and hands back a tested change. one agent writes the failing test,
+another writes the code, and for a feature two more review it. between them it
+runs the checks itself: the new test has to fail without the change, the whole
+suite has to pass with it, and changing a test that was already there needs
+the operator's ruling. when a check fails or a question is not its to settle,
+the run stops and says why.
+
+underneath is a harness: a runner and its checks. a flow is a folder: a spec
+that says what it promises, and one markdown file per role. the runner runs
+the roles in order, keeps a journal a stopped run is picked up from, checks
+the output against the promises, and stops at the calls and tokens the flow
+allows. the coding flows are two of the ones that ship; the others write
+digests, release notes and audits. several runs can go side by side, each in a
+git worktree of its own (`--worktree`).
 
 the specs are the warp, the agents are the weft.
 
