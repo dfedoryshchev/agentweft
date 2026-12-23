@@ -12,6 +12,7 @@ notice was shown and to which session.
 import datetime
 import hashlib
 import json
+import threading
 import time
 from pathlib import Path
 
@@ -132,8 +133,9 @@ def changed_in(place):
     try:
         listed = set(p for _, p in summary._porcelain(place))
         top = state.root_of(place)
+        mine = own_folders(place)
         return sorted(p for p in listed if not compiled(p)
-                      and not own(top / p, place))
+                      and not own(top / p, mine))
     except Exception:
         return []
 
@@ -143,24 +145,45 @@ def compiled(path):
     return "__pycache__" in parts or parts[-1].endswith((".pyc", ".pyo"))
 
 
-def own(path, place):
-    """whether `path` is agentweft's own: its facts under the place
-    (`facts.folder`) or a run's record (`state.RUNS`)."""
+def own_folders(place):
+    """-> the folders under which a path is agentweft's own: its facts under
+    the place (`facts.folder`) and the runs' records (`state.RUNS`), each as
+    it lies in its resolved parent (git lists a link by its own name) and
+    resolved."""
     from agentweft.orchestrate import facts
 
-    full = Path(path).resolve()
+    out = set()
     for mine in (facts.folder(place), Path(state.RUNS)):
-        mine = Path(mine).resolve()
-        if full == mine or mine in full.parents:
-            return True
-    return False
+        out |= {mine.parent.resolve() / mine.name, mine.resolve()}
+    return out
+
+
+def own(path, folders):
+    """whether `path`, under a resolved folder, is one of `folders`
+    (`own_folders`) or in one. nothing is resolved here: it is asked of
+    every file listed."""
+    return path in folders or any(p in folders for p in path.parents)
+
+
+# the listing's share of the 10 seconds a client gives the start notice
+LISTING_S = 4
+UNLISTED = ("the folder's uncommitted changes could not be listed in time; the"
+            " run starts on top of any there are")
 
 
 def changed_line(place):
     """-> the notice's line naming the changes already in `place`, which a
     run started there takes as its starting point; None when there are
-    none."""
-    left = changed_in(place)
+    none, UNLISTED when the listing takes more than LISTING_S."""
+    got = []
+    # a daemon: a listing still at work when the notice is out ends with it
+    at_work = threading.Thread(target=lambda: got.append(changed_in(place)),
+                               daemon=True)
+    at_work.start()
+    at_work.join(LISTING_S)
+    if not got:
+        return UNLISTED
+    left = got[0]
     if not left:
         return None
     more = len(left) - CHANGED_MOST

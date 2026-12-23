@@ -183,16 +183,21 @@ def shown_task(data):
 def starting(argv=(), stdin=None, stdout=None):
     """the hook before a run_start call: show the task and the operator's
     last lines, and leave the stamp; a call with no task is stamped under
-    the empty text, which says the plugin's hooks ran. never blocks the
-    call."""
+    the empty text, which says the plugin's hooks ran. the stamp is left
+    first, so a hook the client ends at its timeout has left it, and taken
+    back when the notice cannot be written. never blocks the call."""
+    task = None
     try:
         data = hook_input(stdin)
-        said, task = shown_task(data)
+        tool_input = data.get("tool_input") or {}
+        task = (task_in(tool_input) if isinstance(tool_input, dict)
+                else None) or ""
+        stamp(task, data)
+        said, _ = shown_task(data)
         if said is not None:
             emit(stdout, {"systemMessage": said})
-        stamp(task if task is not None else "", data)
     except Exception:
-        return 0
+        take(task)
     return 0
 
 

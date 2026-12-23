@@ -314,6 +314,96 @@ def test_the_start_notice_cuts_a_long_list_of_changes(place):
     assert ", and 2 more\n" in said
 
 
+def test_the_listing_resolves_no_path_per_file(place, monkeypatch):
+    from pathlib import Path
+
+    from agentweft.clients import notices
+    from agentweft.orchestrate import facts
+
+    git(place, "init", "-q")
+    calls = []
+    resolve, folder = Path.resolve, facts.folder
+    monkeypatch.setattr(Path, "resolve", lambda self, *a, **kw: (
+        calls.append("resolve"), resolve(self, *a, **kw))[1])
+    monkeypatch.setattr(facts, "folder", lambda root: (
+        calls.append("folder"), folder(root))[1])
+    counts = []
+    for many in (5, 50):
+        for i in range(many):
+            (place / ("f%d.py" % i)).write_text("x\n", encoding="utf-8")
+        calls.clear()
+        assert len(notices.changed_in(str(place))) == many
+        counts.append(len(calls))
+    assert counts[0] == counts[1], counts
+
+
+def starting(place, task):
+    out = io.BytesIO()
+    assert notice.starting([], io.BytesIO(json.dumps({
+        "session_id": "s-1", "tool_input": {
+            "flow": "f", "task": task, "place": str(place)}}).encode("utf-8")),
+        out) == 0
+    return json.loads(out.getvalue())["systemMessage"]
+
+
+def test_the_stamp_is_left_before_the_folder_is_listed(place, monkeypatch):
+    from agentweft.clients import notices
+
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    seen = []
+    monkeypatch.setattr(notices, "changed_in", lambda at: seen.append(
+        notice.stamped("do it")) or [])
+    starting(place, "do it")
+    [stamp] = seen
+    assert stamp and stamp["session"] == "s-1"
+
+
+def test_a_notice_that_could_not_be_written_leaves_no_stamp(place,
+                                                            monkeypatch):
+    class Shut(object):
+        def write(self, data):
+            raise OSError("closed")
+
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    assert notice.starting([], io.BytesIO(json.dumps({"tool_input": {
+        "flow": "f", "task": "do it"}}).encode("utf-8")), Shut()) == 0
+    assert notice.stamped("do it") is None
+
+
+def test_a_listing_that_takes_too_long_costs_only_itself(place, monkeypatch):
+    import threading
+
+    from agentweft.clients import notices
+
+    monkeypatch.setattr(door.state, "RUNS", place / "runs")
+    monkeypatch.setattr(notices, "LISTING_S", 0.2, raising=False)
+    held = threading.Event()
+    monkeypatch.setattr(notices, "changed_in",
+                        lambda at: held.wait(5) and [] or ["late.py"])
+    try:
+        said = starting(place, "do it")
+    finally:
+        held.set()
+    assert "    do it\n" in said and "late.py" not in said
+    assert "the folder's uncommitted changes could not be listed in time" \
+        in said
+    assert notice.stamped("do it") is not None
+
+
+def test_the_listing_ends_well_inside_the_hook_s_timeout():
+    from pathlib import Path
+
+    import agentweft
+    from agentweft.clients import notices
+
+    hooks = json.loads((Path(agentweft.__file__).parent / "integrations"
+                        / "claude-code" / "hooks" / "hooks.json").read_text(
+                            encoding="utf-8"))["hooks"]["PreToolUse"]
+    [most] = [h["timeout"] for m in hooks for h in m["hooks"]
+              if "starting" in h["command"]]
+    assert notices.LISTING_S <= most / 2
+
+
 def test_the_start_notice_says_nothing_of_a_folder_outside_git(place):
     (place / "a.py").write_text("x\n", encoding="utf-8")
     said, _ = notice.shown_task({"tool_input": {

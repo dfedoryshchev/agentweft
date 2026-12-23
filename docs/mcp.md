@@ -355,7 +355,10 @@ changes `git status` lists in the folder, which the run starts on top of
 `__pycache__/`, and what agentweft keeps there itself, the place's
 `facts/` and the runs folder, are not listed), saying that they exist and
 nothing of where they came from, and leaves a stamp under `runs/.shown/`
-keyed by the task's sha256 (a call with no task is stamped too). at
+keyed by the task's sha256 (a call with no task is stamped too). the stamp
+is left before the folder is listed, and a listing that takes more than 4
+seconds is given up: the notice then says the changes could not be listed in
+time, and shows the rest. at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one
 under 120 seconds old records `task_shown: true` and `guard: loaded` on the
