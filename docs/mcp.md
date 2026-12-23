@@ -90,6 +90,9 @@ run another one started, and a run goes on with its server gone.
   or a later `run_cancel` reads it closed); one that had already ended
   comes back as it ended. only a run whose processes still run after its
   tree was ended from outside is an error, naming the pids it still sees.
+  for a client that shows the result whole in the tool's box the tool's own
+  description says that the result is the whole answer and the turn ends
+  there; no program can hold a session to it.
 - `run_offer {flow, task, place, files}` - starts nothing: it runs `agentweft
   size <files> --workdir <place> --brief` as its own process and hands back
   the start question, `Start <flow> in <place> on this task?`, the line the

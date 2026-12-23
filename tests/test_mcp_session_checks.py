@@ -178,6 +178,20 @@ def test_a_cancelled_end_with_nothing_to_know_is_its_line_alone(no_runs):
     assert data(got) == {"run": "f-1", "status": "cancelled", "show": line}
 
 
+def test_the_cancel_tool_itself_says_its_result_is_the_whole_answer(no_runs):
+    def cancel(params):
+        [tool] = [t for t in server.tools(params)
+                  if t["name"] == "run_cancel"]
+        return tool["description"]
+
+    assert cancel(SESSION).endswith(
+        "once it is cancelled the result is the whole answer to the operator,"
+        " who reads it in this tool's box: end the turn there, with no word"
+        " after it")
+    # a client that hands its model the data still has the end to tell
+    assert cancel({}) == "cancel the run: its leg is stopped and the run closed"
+
+
 @pytest.mark.parametrize("how", ["closed in the call", "closed later",
                                  "the task cancelled", "from a terminal"])
 def test_a_cancelled_run_s_end_reaches_the_session_once(no_runs, monkeypatch,

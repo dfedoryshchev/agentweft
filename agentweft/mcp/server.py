@@ -232,6 +232,11 @@ def elicits(params, legacy):
     return not said or "form" in said
 
 
+WHOLE_ANSWER = (". once it is cancelled the result is the whole answer to the"
+                " operator, who reads it in this tool's box: end the turn"
+                " there, with no word after it")
+
+
 def tools(params=None):
     flows = allowed()
     wait = str(wait_of(params or {}))
@@ -316,7 +321,8 @@ def tools(params=None):
                                          "words": {"type": "string"}}}}}}},
         {"name": "run_cancel",
          "description": "cancel the run: its leg is stopped and the run"
-         " closed",
+         " closed" + (WHOLE_ANSWER if client_adapter(params or {}).folds
+                      else ""),
          "inputSchema": {"type": "object", "additionalProperties": False,
                          "required": ["run"], "properties": {"run": run}}},
         {"name": "run_offer",
