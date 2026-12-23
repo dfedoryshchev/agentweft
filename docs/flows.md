@@ -155,8 +155,9 @@ a quote in doubt:
   made), or anything in a folder git ignores or does not track, is named
   without its lines, since the brief goes into every later prompt and onto
   disk. outside a git work tree every file is quoted but one named like a
-  credential (`.env`, `.env.*`, `.netrc`, `.pypirc`, `*.pem`, `*.key`, and
-  an `id_` key with no extension, `id_rsa`)
+  credential (`.env`, `.env.*`, `.netrc`, `.pypirc`, `.npmrc`,
+  `.git-credentials`, `*.pem`, `*.key`, and an `id_` key with no extension,
+  `id_rsa`)
 
 a step gets what the steps before it in the flow's order found, so a step
 asked again with nothing new above it still gets the same prompt and the

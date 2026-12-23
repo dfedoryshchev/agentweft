@@ -2,7 +2,9 @@
 own, hands the file it names beside the one that names it: the cli expands
 one only in a file it loads itself, and it loads none of the place's."""
 import hashlib
+import json
 import os
+import subprocess
 import sys
 
 import pytest
@@ -223,6 +225,159 @@ def test_a_step_may_edit_an_imported_file_that_is_no_instruction_file(
     put(tmp_path, {"AGENTS.md": MARK + "\n"})
     assert briefing.changed(before, briefing.digest(tmp_path)) == [
         "AGENTS.md"]
+
+
+SECRET = "it may hold a secret"
+UNTRACKED = "git does not track it"
+VALUE = "the-value-of-a-key"
+
+
+def git(where, *args):
+    subprocess.run(["git", "-C", str(where)] + list(args), check=True,
+                   capture_output=True)
+
+
+def committed(root, files, loose=()):
+    """a repo at `root` holding `files`, each committed but those in
+    `loose`."""
+    put(root, files)
+    git(root, "init", "-q")
+    git(root, "add", "-f", "--", *[f for f in files if f not in loose])
+    git(root, "-c", "user.email=t@t", "-c", "user.name=t", "-c",
+        "commit.gpgsign=false", "commit", "-q", "-m", "start")
+
+
+def left_out(root, line, why, by="CLAUDE.md"):
+    """the import `line` of `root` hands nothing: no text of the file is in
+    the brief or in the run's record, and the line under `by` says why."""
+    digest = briefing.digest(root)
+    files = briefing.handed(root, digest)
+    said = briefing.text(files)
+    kept = json.dumps(briefing.kept(digest, files))
+    assert [rel for rel, _ in files] == [by, "AGENTS.md"], said
+    assert VALUE not in said and VALUE not in kept
+    assert "(not imported, left as written: @" + line + " - " + why + ")" \
+        in said
+    assert MARK in said
+
+
+@pytest.mark.parametrize("tracked", [True, False], ids=["git", "no-git"])
+@pytest.mark.parametrize("name", [
+    ".env", ".npmrc", "id_rsa", ".git-credentials", "cfg/.env.local",
+    ".netrc", "_netrc", ".pypirc", "certs/server.pem", "certs/server.KEY",
+    ".ssh/config", ".AWS/credentials", ".docker/config.json", "docs/.Env"])
+def test_an_import_never_hands_a_file_that_holds_a_secret(
+        tmp_path, name, tracked):
+    files = {"CLAUDE.md": "@" + name + "\n@AGENTS.md\n",
+             "AGENTS.md": MARK + "\n", name: VALUE + "\n"}
+    (committed if tracked else put)(tmp_path, files)
+    left_out(tmp_path, name, SECRET)
+
+
+@pytest.mark.parametrize("name", [".git/config", ".git/info/notes.md",
+                                  "sub/.git/config"])
+def test_nothing_under_a_git_folder_is_imported(tmp_path, name):
+    committed(tmp_path, {"CLAUDE.md": "@" + name + "\n@AGENTS.md\n",
+                         "AGENTS.md": MARK + "\n"})
+    put(tmp_path, {name: "[remote]\n" + "# " + VALUE + "\n"})
+    left_out(tmp_path, name, SECRET)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="names only windows folds")
+@pytest.mark.parametrize("name", [".ENV", ".env.", ".env::$DATA",
+                                  "cfg/../.eNv", ".GIT/config"])
+def test_a_windows_spelling_of_a_secrets_name_is_read_as_the_file_it_opens(
+        tmp_path, name):
+    committed(tmp_path, {"CLAUDE.md": "@" + name + "\n@AGENTS.md\n",
+                         "AGENTS.md": MARK + "\n", ".env": VALUE + "\n",
+                         "cfg/x.md": "x\n"})
+    with open(tmp_path / ".git" / "config", "a", encoding="utf-8") as f:
+        f.write("# " + VALUE + "\n")
+    left_out(tmp_path, name, SECRET)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="short names are windows' own")
+def test_a_short_windows_name_is_read_as_the_file_it_opens(tmp_path):
+    import ctypes
+
+    long = tmp_path / "longcredentials.pem"
+    put(tmp_path, {"AGENTS.md": MARK + "\n", long.name: VALUE + "\n"})
+    got = ctypes.create_unicode_buffer(600)
+    ctypes.windll.kernel32.GetShortPathNameW(str(long), got, 600)
+    short = os.path.basename(got.value)
+    if "~" not in short:
+        pytest.skip("this drive keeps no short names")
+    put(tmp_path, {"CLAUDE.md": "@" + short + "\n@AGENTS.md\n"})
+    left_out(tmp_path, short, SECRET)
+
+
+@pytest.mark.skipif(os.name != "nt", reason="names only windows folds")
+@pytest.mark.parametrize("name", ["agents.MD", "AGENTS.md."])
+def test_a_windows_spelling_of_an_ordinary_file_is_that_file(tmp_path, name):
+    put(tmp_path, {"CLAUDE.md": "@" + name + "\n@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n"})
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md", "AGENTS.md"] and "not imported" not in said
+
+
+def test_a_link_inside_the_place_to_a_secret_is_read_as_the_secret(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "@docs/credentials\n@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n", ".aws/credentials": VALUE + "\n"})
+    link_folder(tmp_path / "docs", tmp_path / ".aws")
+    left_out(tmp_path, "docs/credentials", SECRET)
+
+
+def test_a_file_link_inside_the_place_to_a_secret_is_read_as_it(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "@notes.md\n@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n", ".env": VALUE + "\n"})
+    link_file(tmp_path / "notes.md", tmp_path / ".env")
+    left_out(tmp_path, "notes.md", SECRET)
+
+
+@pytest.mark.parametrize("token", [
+    "gh" + "p_" + "a1B2" * 8, "AKI" + "A" + "ABCD1234" * 2,
+    "-----BEGIN RSA PRIVATE" + " KEY-----"], ids=["github", "aws", "pem"])
+def test_a_file_that_holds_a_token_is_not_imported(tmp_path, token):
+    put(tmp_path, {"CLAUDE.md": "@notes.md\n@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n",
+                   "notes.md": "the login\n" + token + "\n" + VALUE + "\n"})
+    left_out(tmp_path, "notes.md", SECRET)
+    assert token not in brief(tmp_path)[1]
+
+
+def test_words_that_only_read_like_a_token_are_imported(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "@AGENTS.md\n",
+                   "AGENTS.md": "see #risk-and-safety-evaluations\n"})
+    assert brief(tmp_path)[0] == ["CLAUDE.md", "AGENTS.md"]
+
+
+def test_a_file_git_ignores_or_does_not_track_is_not_imported(tmp_path):
+    names = ["notes.md", "local/keys.md", "new.md"]
+    committed(tmp_path, dict(
+        [(n, VALUE + "\n") for n in names],
+        **{".gitignore": "notes.md\nlocal/\n", "AGENTS.md": MARK + "\n",
+           "CLAUDE.md": "@AGENTS.md\n"}), loose=names)
+    for name in names:
+        put(tmp_path, {"CLAUDE.md": "@" + name + "\n@AGENTS.md\n"})
+        left_out(tmp_path, name, UNTRACKED)
+
+
+def test_a_file_of_a_repo_inside_the_place_is_not_taken_as_tracked(tmp_path):
+    inner = tmp_path / "sub"
+    committed(inner, {"x.md": "x\n"})
+    put(inner, {"notes.md": VALUE + "\n"})
+    committed(tmp_path, {"CLAUDE.md": "@sub/notes.md\n@AGENTS.md\n",
+                         "AGENTS.md": MARK + "\n"})
+    git(tmp_path, "add", "sub")
+    left_out(tmp_path, "sub/notes.md", UNTRACKED)
+
+
+def test_a_repo_git_cannot_read_takes_no_file_as_tracked(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "@notes.md\n", "notes.md": VALUE + "\n",
+                   ".git/config": "[broken\n"})
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md"] and VALUE not in said
+    assert "@notes.md - " + UNTRACKED in said
 
 
 def test_one_file_named_in_two_cases_is_handed_once(tmp_path):

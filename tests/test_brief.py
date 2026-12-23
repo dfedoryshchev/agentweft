@@ -149,7 +149,8 @@ def test_outside_git_a_file_named_like_a_credential_is_never_quoted(
     place = tmp_path / "plain"
     (place / "keys").mkdir(parents=True)
     secrets = {".env": "env-marker", ".env.local": "env-local-marker",
-               "keys/server.pem": "pem-marker", "keys/id_ed25519": "id-marker"}
+               "keys/server.pem": "pem-marker", "keys/id_ed25519": "id-marker",
+               ".npmrc": "npm-marker", ".git-credentials": "git-marker"}
     for rel, text in secrets.items():
         (place / rel).write_text(text + "\n", encoding="utf-8")
     (place / "calc.py").write_text("plain-file-marker\n", encoding="utf-8")

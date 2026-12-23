@@ -1134,7 +1134,12 @@ person, so every `claude` step, granted or not, loads only the user source:
   at most. only a file of the place is imported: a path or a link that leads
   outside it, one that names no file and a fifth hop stay as written, and a
   line under that file says so, `(not imported, left as written: @<path> -
-  <why>)`. a `@` in backticks, in a code fence, an indented block or an html
+  <why>)`. nor is one that may hold a secret, judged by the name of the file
+  the path opens, never by how it is spelt: a credential's name (`.env`,
+  `.npmrc`, `.git-credentials`, a key, a cloud login's folder), anything
+  under `.git/`, or a file with a token in it. in a git work tree a file git
+  ignores or does not track is not handed either. the line then says `it may
+  hold a secret` or `git does not track it` and nothing of the file. a `@` in backticks, in a code fence, an indented block or an html
   comment, or inside a sentence is text, and stays as it is.
 - not handed, and not loaded either: an `AGENTS.md` no file above imports,
   `CLAUDE.local.md`, and a `CLAUDE.md` in a subfolder, which the cli loaded

@@ -72,7 +72,7 @@ STEER_HEAD = ("test coverage the planner names as missing, to steer your"
               " case you would write; the planner writes no test.")
 NONE_YET = "(the brief is empty: no step before you handed one over in this run)"
 
-CREDENTIAL = re.compile(r"^(\.env(\..*)?|\.netrc|\.pypirc|id_[^.]+"
+CREDENTIAL = re.compile(r"^(\.env(\..*)?|\.netrc|\.pypirc|\.npmrc|id_[^.]+"
                         r"|.*\.(pem|key))$", re.IGNORECASE)
 
 WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?`?"
@@ -195,6 +195,47 @@ def ignored(top, rel):
     return done.returncode != 1
 
 
+def names_secret(path):
+    """whether `path`, from the place, names a file that may hold a
+    credential, in any case: CREDENTIAL by its last name, what the police
+    call a secret (`police.secret`), or a file of git's own, whose config may
+    hold a remote's login."""
+    from agentweft.guardrails import police
+
+    said = path.replace("\\", "/").lower()
+    parts = said.split("/")
+    return bool(CREDENTIAL.match(parts[-1]) or ".git" in parts
+                or police.secret(said))
+
+
+def listed(target, loose):
+    """whether `target` is one of the paths git did not track when `loose`
+    was taken (`untracked`), is in a folder of them, or is outside the
+    repo."""
+    top, found = loose
+    try:
+        rel = target.relative_to(top).as_posix()
+    except ValueError:
+        return True
+    return any(rel == p or (p.endswith("/") and rel.startswith(p))
+               for p in found)
+
+
+def tracked(target, loose):
+    """whether git tracks `target`, resolved, by the list just taken of what
+    it does not (`untracked`), None for a place with no repo over it: then
+    nothing says, and it is taken as if it did. a list git could not give
+    where there is a repo, and a file of a repo inside this one, which the
+    list does not look into, are no."""
+    if loose is None:
+        return not any((p / ".git").exists() for p in target.parents)
+    if listed(target, loose):
+        return False
+    inner = list(target.parents)
+    return not any((p / ".git").exists()
+                   for p in inner[:inner.index(loose[0])])
+
+
 class Brief(object):
 
     def __init__(self, where, order=()):
@@ -219,16 +260,11 @@ class Brief(object):
         onto disk. outside git nothing says which is which: every file is
         quoted but one named like a credential."""
         if self.loose is None:
-            return not CREDENTIAL.match(target.name)
-        top, found = self.loose
-        try:
-            rel = target.relative_to(top).as_posix()
-        except ValueError:
+            return not names_secret(target.name)
+        if listed(target, self.loose):
             return False
-        if any(rel == p or (p.endswith("/") and rel.startswith(p))
-               for p in found):
-            return False
-        return not ignored(top, rel)
+        top = self.loose[0]
+        return not ignored(top, target.relative_to(top).as_posix())
 
     def add(self, step, task, role, block):
         """what one go of `step` handed over. a later go of the same step and

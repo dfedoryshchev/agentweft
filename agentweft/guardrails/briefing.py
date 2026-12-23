@@ -17,7 +17,8 @@ CLAUDE.md, `.claude/CLAUDE.md` and every `.md` under `.claude/rules/`, as they
 read when the run started (`handed`, `text`), in one file under the run's own
 folder that every `claude` step is passed. the cli also expanded an import
 line there (`@AGENTS.md`), so the run hands the file it names too, when that
-is a file of the place (`reached`). the run's record keeps the digest
+is a file of the place that git tracks and that is not one that may hold a
+secret (`reached`, `held_back`). the run's record keeps the digest
 and that text (`kept`), and a leg that picks the run up takes them from there
 (`carried`), never from the place as it is then.
 """
@@ -49,6 +50,8 @@ LEFT = "(not imported, left as written: {})\n"
 OUTSIDE = "outside the place"
 MISSING = "no such file in the place"
 FAR = "past " + str(HOPS) + " hops"
+SECRET = "it may hold a secret"
+UNTRACKED = "git does not track it"
 
 
 def watched(rel):
@@ -119,6 +122,41 @@ def target_of(place, rel, said):
     return None, MISSING
 
 
+def on_disk(place, rel):
+    """-> the path `rel` as the file system names it. windows opens a file by
+    another case, a dot or a space after its name and a short 8.3 name, and
+    none of those is the name to judge it by."""
+    whole = os.path.realpath(os.path.join(place, rel))
+    return shellwrite.within(whole.replace("\\", "/"), [place])[1] or rel
+
+
+def held_back(place, rel, loose):
+    """-> why the file `rel`, a path from the place that no link is left on,
+    is not handed, "" when it is: it may hold a secret by its name or by a
+    token in it, or git does not track it. `loose` holds what git does not
+    track there (`brief.untracked`), read the first time it is asked."""
+    from agentweft.guardrails import factsguard
+    from agentweft.runner import brief
+
+    file, _, stream = rel.partition(":") if os.name == "nt" else (rel, "", "")
+    if brief.names_secret(file):
+        return SECRET
+    if stream:
+        return MISSING
+    if not loose:
+        loose.append(brief.untracked(place))
+    target = Path(place, rel).resolve()
+    if not brief.tracked(target, loose[0]):
+        return UNTRACKED
+    try:
+        said = target.read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return ""
+    return SECRET if any(
+        not said[max(0, m.start() - 1):m.start()].isalnum()
+        for m in factsguard.TOKEN.finditer(said)) else ""
+
+
 def reached(where, briefed):
     """-> [(path from the place, its bytes or None, [the line's path as
     written, why it is not imported])] for the instruction files of `briefed`
@@ -132,6 +170,7 @@ def reached(where, briefed):
     spelt = dict((os.path.normcase(r), r) for r in briefed)
     queue = [(r, 0) for r in first + rules]
     seen = set(os.path.normcase(r) for r, _ in queue)
+    loose = []
     out = []
     for rel, hop in queue:
         try:
@@ -142,10 +181,13 @@ def reached(where, briefed):
         out.append((rel, raw, left))
         for said in import_lines((raw or b"").decode("utf-8", "replace")):
             to, why = target_of(place, rel, said)
-            if to is not None and os.path.normcase(to) in seen:
-                continue
-            if to is not None and hop == HOPS:
-                to, why = None, FAR
+            if to is not None:
+                to = on_disk(place, to)
+                if os.path.normcase(to) in seen:
+                    continue
+                why = held_back(place, to, loose) or (
+                    FAR if hop == HOPS else "")
+                to = None if why else to
             if to is None:
                 if [said, why] not in left:
                     left.append([said, why])
