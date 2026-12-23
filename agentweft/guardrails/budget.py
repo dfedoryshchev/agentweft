@@ -138,7 +138,8 @@ class Budget(object):
             self.estimated_calls += 1
             self.price(self.prices.estimate(
                 getattr(answer, "model", None) or model,
-                len(prompt) // CHARS_PER_TOKEN, 0), estimated=True)
+                len(prompt) // CHARS_PER_TOKEN, 0,
+                getattr(answer, "endpoint", None)), estimated=True)
         else:
             text = getattr(answer, "text", answer) or ""
             self.estimated += (len(prompt) + len(text)) // CHARS_PER_TOKEN
@@ -146,7 +147,8 @@ class Budget(object):
             self.price(self.prices.estimate(
                 getattr(answer, "model", None) or model,
                 len(prompt) // CHARS_PER_TOKEN,
-                len(text) // CHARS_PER_TOKEN), estimated=True)
+                len(text) // CHARS_PER_TOKEN,
+                getattr(answer, "endpoint", None)), estimated=True)
         cost = getattr(answer, "cost", None)
         if isinstance(cost, (int, float)) and not isinstance(cost, bool):
             self.reported += Decimal(str(cost))

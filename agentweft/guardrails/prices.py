@@ -25,6 +25,8 @@ NOT_LISTED = None
 NO_WRITE_PRICE = "cache writes, which the table does not price for it"
 NOT_ITS_TABLE = ("over endpoint kind {kind}, which its listed price is not"
                  " for")
+KIND_UNKNOWN = ("priced apart by endpoint kind, and this call's kind is not"
+                " known")
 
 
 def label(model, why=NOT_LISTED):
@@ -66,6 +68,12 @@ class Rates(object):
         if block.get("over") is not None:
             self.over = int(amount(block["over"], where + ".over"))
             self.above = Rates(block.get("above"), where + ".above", writes)
+
+    def said(self):
+        """-> every figure, for telling two models' rates apart."""
+        return tuple(getattr(self, k) for k in dict.fromkeys(
+            RATES + WRITES)) + (self.over, self.above.said()
+                                if self.above else None)
 
     def cost(self, plain, read, writes, out):
         """`writes` is {lifetime: tokens}; a lifetime with tokens has a
@@ -129,8 +137,8 @@ class Table(object):
             self.web_search = amount(data["web_search_per_1000"],
                                      where + ".web_search_per_1000") / 1000
         self.models = {}
-        self.sources = {}
-        self.kinds = {}
+        # {name: {endpoint kind, None for the top level: (rates, source)}}
+        self.by_kind = {}
         self.snapshotted = set()
         self.add(data["models"], where, self.source + ", checked "
                  + self.checked, writes=True)
@@ -156,68 +164,82 @@ class Table(object):
         ids are priced for their dated snapshots too, the way OpenAI lists
         a price by its undated id. an endpoint section's prices are that
         kind's own: a reply over another kind of endpoint is not priced by
-        them (`listed`)."""
+        them (`listed`), so two kinds may each list one id. the top-level
+        models are priced for any kind, so an id of theirs in a section is
+        priced twice."""
         for name, block in models.items():
             rates = Rates(block, where + ": " + str(name), writes)
             for alias in [name] + list((block or {}).get("ids") or []):
-                if str(alias) in self.models:
-                    raise ValueError(where + ": " + str(alias)
+                alias = str(alias)
+                by_kind = self.by_kind.setdefault(alias, {})
+                if kind in by_kind or None in by_kind:
+                    raise ValueError(where + ": " + alias
                                      + " is priced twice")
-                self.models[str(alias)] = rates
-                self.sources[str(alias)] = named
-                if kind is not None:
-                    self.kinds[str(alias)] = kind
+                by_kind[kind] = (rates, named)
+                self.models.setdefault(alias, rates)
                 if not writes:
-                    self.snapshotted.add(str(alias))
+                    self.snapshotted.add(alias)
 
     def listed(self, model, kind=None):
-        """-> the name `model` is listed under: itself, or for a dated
+        """-> (its rates, the page and day they were copied from) of `model`
+        for an endpoint of `kind`: under its own name, or for a dated
         snapshot of an id an endpoint section lists, the one `served` judges
-        the same model as that id, that id; None for a model the table does
-        not list, or lists only in another endpoint kind's section than
-        `kind` (None: the endpoint is not known). an id in another scheme (a
-        vendor or region in front) is not the one the list prices."""
-        name = self.named_as(model)
-        if name is None or not self.for_kind(name, kind):
-            return None
-        return name
+        the same model as that id, under that id; None for a model the table
+        does not list, or lists only in another endpoint kind's section.
+        with `kind` None, the endpoint not known, the first section that
+        lists it. an id in another scheme (a vendor or region in front) is
+        not the one the list prices."""
+        for name in self.names(model):
+            by_kind = self.by_kind[name]
+            found = next(iter(by_kind.values())) if kind is None \
+                else by_kind.get(None) or by_kind.get(kind)
+            if found:
+                return found
+        return None
 
-    def for_kind(self, name, kind):
-        return kind is None or self.kinds.get(name, kind) == kind
-
-    def named_as(self, model):
+    def names(self, model):
+        """-> the names the table may list `model` under, its own first."""
         from agentweft.providers import served
 
         if not model:
-            return None
-        if model in self.models:
-            return model
-        if served.plain(model) != model:
-            return None
+            return []
+        out = [model] if model in self.by_kind else []
         undated = served.DATED.sub("", model)
-        if undated in self.snapshotted and served.same(undated, model):
-            return undated
-        return None
+        if undated != model and served.plain(model) == model \
+                and undated in self.snapshotted \
+                and served.same(undated, model):
+            out.append(undated)
+        return out
 
     def rates(self, model, kind=None):
-        name = self.listed(model, kind)
-        return self.models[name] if name else None
+        found = self.listed(model, kind)
+        return found[0] if found else None
 
     def source_of(self, model, kind=None):
         """-> the page and day `model`'s price was copied from, None for a
         model the table does not list for `kind`."""
-        name = self.listed(model, kind)
-        return self.sources[name] if name else None
+        found = self.listed(model, kind)
+        return found[1] if found else None
+
+    def unlisted(self, model, kind):
+        """-> why no one price of the table is `model`'s for `kind`, as a
+        missing part names it, "" when one is."""
+        names = self.names(model)
+        if self.rates(model, kind) is None:
+            return label(model, NOT_ITS_TABLE.format(kind=kind)) if names \
+                else label(model)
+        if kind is None and len(set(
+                r.said() for r, _ in self.by_kind[names[0]].values())) > 1:
+            return label(model, KIND_UNKNOWN)
+        return ""
 
     def price(self, model, usage, one_request=False, kind=None):
         """-> Priced for one usage block the provider counted, over an
         endpoint of `kind` (None: not known)."""
+        why = self.unlisted(model, kind)
+        if why:
+            return Priced(None, [why])
         rates = self.rates(model, kind)
-        if rates is None:
-            if self.named_as(model) is not None:
-                return Priced(None, [label(model, NOT_ITS_TABLE.format(
-                    kind=kind))])
-            return Priced(None, [label(model)])
         raw = usage.raw or {}
         if raw.get("speed") == "fast":
             return Priced(None, [label(model, "fast mode")])
@@ -248,11 +270,13 @@ class Table(object):
             usd = usd + searches * self.web_search
         return Priced(usd)
 
-    def estimate(self, model, input_tokens, output_tokens):
-        """-> Priced for a call nobody counted, from the chars/4 guess."""
-        rates = self.rates(model)
-        if rates is None:
-            return Priced(None, [label(model)])
+    def estimate(self, model, input_tokens, output_tokens, kind=None):
+        """-> Priced for a call nobody counted, from the chars/4 guess, over
+        an endpoint of `kind` (None: not known)."""
+        why = self.unlisted(model, kind)
+        if why:
+            return Priced(None, [why])
+        rates = self.rates(model, kind)
         if rates.over is not None and input_tokens > rates.over:
             rates = rates.above
         return Priced(rates.cost(input_tokens, 0, {}, output_tokens))
@@ -260,9 +284,9 @@ class Table(object):
     @property
     def named(self):
         out = [self.source + ", checked " + self.checked]
-        for said in self.sources.values():
-            if said not in out:
-                out.append(said)
+        for by_kind in self.by_kind.values():
+            out.extend(said for _, said in by_kind.values()
+                       if said not in out)
         return "; ".join(out)
 
 

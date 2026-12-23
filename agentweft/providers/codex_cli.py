@@ -442,7 +442,9 @@ class CodexCli(Provider):
         except NoKey as e:
             return unsent(str(e))
         try:
-            return self.asked(env, prompt, timeout)
+            reply = self.asked(env, prompt, timeout)
+            reply.endpoint = (self.endpoint or {}).get("kind")
+            return reply
         finally:
             self.dropped(env)
 

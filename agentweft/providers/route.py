@@ -100,8 +100,9 @@ class World(object):
                 self._shipped[name] = e
         return self._shipped[name]
 
-    def price(self, model):
-        """-> {"input", "output", "cache_read"} as strings, or "unpriced"."""
+    def price(self, model, kind=None):
+        """-> {"input", "output", "cache_read"} as strings, or "unpriced", over
+        an endpoint of `kind` (None: not known)."""
         if not model or not self.priced:
             return "unpriced"
         if self._prices is None:
@@ -111,7 +112,7 @@ class World(object):
                 self._prices = prices.load()
             except (OSError, ValueError):
                 self._prices = False
-        rates = self._prices.rates(model) if self._prices else None
+        rates = self._prices.rates(model, kind) if self._prices else None
         if rates is None:
             return "unpriced"
         return {"input": str(rates.input), "output": str(rates.output),
@@ -259,7 +260,8 @@ def route(ask, world, forced=None):
     if r.effort is None and ask.effort:
         r.effort, r.effort_from = ask.effort, ask.effort_from
     r.effort_sent_back = raised(r.effort, 1) if r.effort else None
-    r.price = world.price(r.model)
+    r.price = world.price(r.model, ((world.known.get(r.connector) or {}).get(
+        "endpoint") or {}).get("kind"))
     for name in names[1:]:
         other = route(ask, world, forced=name)
         r.standing_by.append({"connector": name,

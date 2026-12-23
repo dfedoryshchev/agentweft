@@ -124,7 +124,8 @@ def one_go(table, r, model):
 
     if r.usage is not None:
         return prices.of_reply(table, r, asked=model)
-    return table.estimate(r.model or model, r.guess or 0, 0)
+    return table.estimate(r.model or model, r.guess or 0, 0,
+                          getattr(r, "endpoint", None))
 
 
 def or_answered(replies, model):

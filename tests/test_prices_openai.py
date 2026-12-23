@@ -172,6 +172,87 @@ def test_a_gateway_is_priced_by_a_section_of_its_own_kind(tmp_path):
                                  completion_tokens=1)).usd is None
 
 
+SECTION = ("  {kind}:\n    source: {kind}'s page\n    checked: 2026-12-13\n"
+           "    models:\n      gpt-6.2-sol:\n        input: {rate}\n"
+           "        cache_read: 0\n        output: 1\n")
+
+
+def both(tmp_path, gateway="3"):
+    path = tmp_path / "prices.yaml"
+    path.write_text("models: {}\nendpoints:\n"
+                    + SECTION.format(kind="openai", rate="2")
+                    + SECTION.format(kind="gateway", rate=gateway),
+                    encoding="utf-8")
+    return path
+
+
+def test_one_table_prices_a_model_on_two_endpoint_kinds(tmp_path):
+    t = prices.load(both(tmp_path))
+    for kind, rate in (("openai", "2"), ("gateway", "3")):
+        for model in ("gpt-6.2-sol", "gpt-6.2-sol-2026-11-04"):
+            r = on(kind, model, prompt_tokens=1000000, completion_tokens=0)
+            assert prices.of_reply(t, r).usd == Decimal(rate), (kind, model)
+            assert t.source_of(model, kind) == (
+                kind + "'s page, checked 2026-12-13")
+            assert t.estimate(model, 1000000, 0, kind).usd == Decimal(rate)
+        assert kind + "'s page" in t.named
+    assert t.rates("gpt-6.2-sol", "local") is None
+
+
+def test_a_call_over_an_unknown_kind_is_not_priced_by_either_of_two(
+        tmp_path):
+    t = prices.load(both(tmp_path))
+    want = [prices.label("gpt-6.2-sol", prices.KIND_UNKNOWN)]
+    r = on(None, "gpt-6.2-sol", prompt_tokens=10, completion_tokens=1)
+    assert prices.of_reply(t, r).missing == want
+    assert t.estimate("gpt-6.2-sol", 10, 1).missing == want
+    (tmp_path / "same").mkdir()
+    t = prices.load(both(tmp_path / "same", gateway="2.0"))
+    assert prices.of_reply(t, r).usd is not None
+
+
+def test_a_snapshot_one_kind_lists_apart_is_the_other_s_plain_id(tmp_path):
+    path = both(tmp_path)
+    path.write_text(path.read_text(encoding="utf-8")
+                    + "      sol-old:\n        input: 9\n        cache_read: 0\n"
+                    "        output: 1\n        ids: [gpt-6.2-sol-2026-11-04]\n",
+                    encoding="utf-8")
+    t = prices.load(path)
+    dated = "gpt-6.2-sol-2026-11-04"
+    assert t.rates(dated, "gateway").input == Decimal(9)
+    assert t.rates(dated, "openai").input == Decimal(2)
+
+
+def test_a_go_that_never_answered_is_estimated_at_its_own_kind(tmp_path,
+                                                               monkeypatch):
+    from agentweft.guardrails.budget import Budget
+    from agentweft.providers.base import Reply
+    from agentweft.runner import trace
+
+    monkeypatch.setenv("PRICES", str(both(tmp_path)))
+    r = Reply("", detail="timed out", model="gpt-6.2-sol", metered="estimate")
+    r.endpoint, r.guess = "gateway", 1000000
+    assert trace.one_go(prices.load(), r, None).usd == Decimal(3)
+    b = Budget()
+    b.charge("x" * 4000000, r, provider="openai-chat", error="timeout")
+    assert b.usd_estimated == Decimal(3)
+
+
+def test_a_route_and_a_codex_reply_say_their_own_kind(tmp_path, monkeypatch):
+    from agentweft.providers import codex_cli, route
+
+    monkeypatch.setenv("PRICES", str(both(tmp_path)))
+    w = route.world({}, {})
+    assert w.price("gpt-6.2-sol", "gateway")["input"] == "3"
+    assert w.price("gpt-6.2-sol", "openai")["input"] == "2"
+    p = codex_cli.CodexCli()
+    p.endpoint = {"kind": "openai"}
+    monkeypatch.setattr(p, "refuses", lambda: "")
+    monkeypatch.setattr(p, "child_env", lambda: {})
+    monkeypatch.setattr(p, "asked", lambda *a: Reply("ok"))
+    assert p.ask("x").endpoint == "openai"
+
+
 def test_a_model_named_in_two_sections_is_refused(tmp_path):
     path = tmp_path / "prices.yaml"
     path.write_text(
