@@ -13,7 +13,7 @@ tag the markdown view would escape."""
 import re
 
 from agentweft.guardrails import police
-from agentweft.runner import front, taskstate
+from agentweft.runner import front, stops, taskstate
 
 from .ask import fenced
 
@@ -217,17 +217,38 @@ def known(parts, first=()):
     return out + (["- and %d %s" % (more, IN_HANDOFF)] if more else [])
 
 
-def view(head, status=None):
+LEFT_THERE = "- left in the place, changed or new: "
+SPENT = "- spent: "
+CHANGED = re.compile(r"^changed: (\d+ files? \(.+?\))(?: \(and \d+ changed"
+                     r" before the run\))?, \d+ commits? \(from git, below\)")
+CUT_OFF = "- " + stops.outcome(stops.INTERRUPT)
+
+
+def cancelled(parts, waits, unanswered, spent):
+    """-> what the end of a cancelled run says before the head's own items:
+    what it waited on, said unanswered where the run had asked it (a stop
+    that was no question is said as the stop it was, and the cancel's own
+    not at all), the files it left in the place as the head counts them, and
+    what it cost."""
+    out = [UNANSWERED + e[0][2:] if unanswered else e[0] for e in waits
+           if unanswered or not e[0].startswith(CUT_OFF)]
+    for line in parts[""]:
+        if CHANGED.match(line):
+            out.append(LEFT_THERE + CHANGED.match(line).group(1))
+    return out + ([SPENT + spent] if spent else [])
+
+
+def view(head, status=None, unanswered=True, spent=""):
     """-> the blocks under an end's outcome line: what waits on the
     operator, then what he must know, the lead's decisions first, each its
     label and its lines, none when the head holds neither. a cancelled run
-    waits on nothing: what it waited on is said unanswered, after the lead's
-    decisions."""
+    waits on nothing: what it waited on and what it left are said after the
+    lead's decisions (`cancelled`)."""
     parts = sections(head)
     out = []
     waits = waiting_on(parts)
     if status == taskstate.CANCELLED:
-        notes = known(parts, [UNANSWERED + e[0][2:] for e in waits])
+        notes = known(parts, cancelled(parts, waits, unanswered, spent))
     else:
         if waits:
             out.append([WAITS] + [l for e in waits for l in e])
@@ -249,13 +270,15 @@ def ended(result):
     path."""
     line = (result.get("said") or "").split("\n")[0] or result.get(
         "line") or ""
-    blocks = [[line]] + view(result.get("head"), result.get("status"))
+    seen = result["view"]
+    blocks = [[line]] + view(result.get("head"), result.get("status"),
+                             seen.get("unanswered", True), seen.get("spent"))
     body = "\n\n".join("\n".join(b) for b in blocks)
     if result.get("data_marked"):
         out = [data_line(result.get("run")) + "\n" + fenced(body)]
     else:
         out = [body]
-    late = result["view"].get("handoff_late")
+    late = seen.get("handoff_late")
     if late:
         out.append(late)
     path = handoff_of(result)

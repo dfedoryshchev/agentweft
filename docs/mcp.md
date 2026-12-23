@@ -543,9 +543,14 @@ updated, the line that says so and what the run cost (docs/journal.md, "the
 handoff"); then `handoff: <path>`. a line the head cut short
 (`...`) is cut back to the last space outside a code span and a link, so no
 word, code span or link is cut through and no backtick is left open. a cancelled run waits on
-nothing: it has no `waits on you:`, and what it waited on stands under `to
-know:`, before all but the lead's decisions, `- unanswered when cancelled:
-<the question>`. each block
+nothing: it has no `waits on you:`, and under `to know:`, before all but the
+lead's decisions, stand the question it waited on, if it had asked one, `-
+unanswered when cancelled: <the question>` (a step interrupted at its work
+asked none, and a run cancelled after it stopped on something else names
+that stop); the files it left in the place, as the handoff's `changed:` line
+counts them, `- left in the place, changed or new: 1 file (test_calc.py)`;
+and what it cost, `- spent: $0.08`, with `a call the cancel cut off, its cost
+not known` for a call that ended before its provider said its cost. each block
 stands apart by a blank line, so a markdown view never folds a label into
 the list item above it, and the session prints `show` once and never the
 data the result carries under its first line. Claude Code shows the result

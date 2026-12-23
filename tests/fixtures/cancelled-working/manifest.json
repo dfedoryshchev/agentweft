@@ -1,0 +1,29 @@
+{
+  "run": "fix-with-test-2026-12-22-225703",
+  "flow": "fix-with-test",
+  "name": "fix-with-test",
+  "state": "stopped",
+  "origin": "fix-with-test-2026-12-22-225703",
+  "resumes": null,
+  "task": "total([]) raises IndexError. What total([]) should return is not decided; ask the operator.",
+  "models": {},
+  "workdir": "place",
+  "tree": {"head": null, "dirty": {
+    "test_calc.py": "7787333c8872925f7d814850d2abdb44cdc4f8382b153dffd7e9da4d11e3059f"}},
+  "steps": [
+    {"step": "worker.md", "state": "failed", "in": null, "digest": null},
+    {"step": "patcher.md", "state": "not run", "in": null, "digest": null}],
+  "stopped": {"step": "worker.md", "cause": "interrupt",
+              "why": "interrupted while worker.md was running"},
+  "outcome": "stopped: interrupted",
+  "spend": {
+    "calls": 0, "by_provider": {},
+    "counted": {"input": 0, "output": 0, "cache_read": 0, "cache_creation": 0, "reasoning": 0},
+    "counted_calls": 0, "estimated": 0, "estimated_calls": 0,
+    "unreported": {}, "unsent": {}, "unworked": {}, "priced_calls": 0,
+    "unpriced": {}, "reported_calls": 0, "refused_calls": 0,
+    "apart_calls": 0, "apart_by": {}, "usd": "0", "usd_estimated": "0",
+    "reported": "0", "max_calls": 10, "max_tokens": 0},
+  "cancelled": {"by": "operator:cli", "at": "2026-12-22T22:57:21Z",
+                "proof": "job"}
+}

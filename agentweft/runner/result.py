@@ -20,9 +20,12 @@ calls had no price) or `nothing spent`. `gates_python`, only for a run
 whose gates start a bare python, is the file each such name starts in its
 newest leg and how it was found (`gates/interpreter.py`). `handoff_late`,
 only for a run whose newest text of its handoff.md could not be written, is
-the line that says so, with what the run cost. nothing here is
+the line that says so, with what the run cost. a cancelled run has `spent`,
+what it cost in words, a call the cancel cut off said beside it, and
+`unanswered`, whether it waited on a question when it was cancelled. nothing here is
 written: every field is read from a record the run already keeps.
 """
+import json
 from pathlib import Path
 
 from . import events, manifest, question, state, stops, taskstate
@@ -64,6 +67,7 @@ SCHEMA = {
         "wall_s": {"type": ["integer", "null"]},
         "selection": TEXT_OR_NULL,
         "handoff_late": {"type": "string"},
+        "spent": {"type": "string"}, "unanswered": {"type": "boolean"},
         "alive": {"type": ["boolean", "null"]},
         "apart": {"enum": ["breakaway", "group", "session", None]},
         "stopping": {"type": "object", "required": ["by", "at"]},
@@ -165,22 +169,55 @@ def dollars(spend):
         + str(budget.calls) + " calls have no price"
 
 
-def handoff_late(folder, run, spend, waits=False):
+CUT_CALL = "a call the cancel cut off, its cost not known"
+
+
+def cut_call(record):
+    """whether a cancel cut a call of the leg off before its provider said
+    what it cost: the leg's last word on the step it was interrupted at is a
+    pass that ran and counted nothing, or there is none (the leg was killed
+    before it wrote one)."""
+    from . import chain
+
+    if (record.data.get("stopped") or {}).get("cause") != stops.INTERRUPT:
+        return False
+    for text in reversed(chain.raw(record.folder)):
+        try:
+            line = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(line, dict) and line.get("cause") == stops.INTERRUPT:
+            return bool(line.get("seconds")) and line.get("cost") is None \
+                and not (line.get("tokens") or {}).get("counted")
+    return True
+
+
+def cost_said(record):
+    """-> what the leg's run cost, in words (`dollars`), with the call a
+    cancel cut off beside it."""
+    if not cut_call(record):
+        return dollars(record.spend)
+    return (dollars(record.spend) + " and " if record.spend.get("calls")
+            else "") + CUT_CALL
+
+
+def handoff_late(record, waits=False):
     """-> the line that says a leg's handoff.md is not its newest text, with
     what the run cost, which that file may hold as it was before; "" for one
     that is. `waits` for a run that stopped to ask."""
-    behind = manifest.handoff_behind(folder)
+    behind = manifest.handoff_behind(record.folder)
     if not behind:
         return ""
     end = "stop" if waits else "end"
     if behind == manifest.EDITED:
         return ("handoff.md was changed after its last update could not be"
                 " written, so that update is not written over it: it is in "
-                + manifest.LATE + ". the run cost " + dollars(spend))
+                + manifest.LATE + ". the run cost " + cost_said(record))
     return ("handoff.md could not be updated and is older than the run's "
             + end + " (another program may hold it open): the run cost "
-            + dollars(spend) + ". its last update is kept in " + manifest.LATE
-            + ", and `agentweft status " + str(run) + "` writes it in once"
+            + cost_said(record) + ". its last update is kept in "
+            + manifest.LATE + ", and `agentweft status "
+            + str(record.origin) + "` writes it in once"
             " the file is free")
 
 
@@ -261,8 +298,11 @@ def of_run(run, runs=None):
             "selection": str(selection) if selection.is_file() else None}
     if record.data.get("gate_python"):
         out["gates_python"] = record.data["gate_python"]
+    if status == taskstate.CANCELLED and record.data.get("cancelled"):
+        out["spent"] = cost_said(record)
+        out["unanswered"] = question.of_record(record) is not None
     late = "" if status == taskstate.WORKING else handoff_late(
-        newest, record.origin, spend, status == taskstate.INPUT)
+        record, status == taskstate.INPUT)
     if late:
         out["handoff_late"] = late
     return out

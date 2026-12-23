@@ -186,9 +186,8 @@ def show(note):
     for line in summary.top(lines):
         print(line)
     record = manifest.load(path.parent)
-    late = result.handoff_late(
-        path.parent, record.origin, record.spend,
-        question.of_record(record) is not None) if record else ""
+    late = result.handoff_late(record, question.of_record(
+        record) is not None) if record else ""
     if late:
         print(late)
     print("handoff: " + str(path))
