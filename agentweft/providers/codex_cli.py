@@ -338,13 +338,15 @@ class CodexCli(Provider):
             raise connectors.NoKey(egress.refusal(
                 self.cleared_as, host, self.connector or self.name))
         out.update(names)
+        # before the home is made: a refused key hands the caller no
+        # environment to drop it by
+        if self.auth == connectors.KEY and keyed:
+            out[KEY_VAR] = connectors.key_of(self)
         if self.auth == connectors.LOGIN:
             if os.environ.get(HOME_VAR):
                 out[HOME_VAR] = os.environ[HOME_VAR]
         else:
             out[HOME_VAR] = self.login_free()
-        if self.auth == connectors.KEY and keyed:
-            out[KEY_VAR] = connectors.key_of(self)
         return out
 
     def world(self, grant):

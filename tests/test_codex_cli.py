@@ -158,6 +158,21 @@ def test_codex_leaves_no_home_of_its_own_behind(tmp_path, monkeypatch):
         assert not Path(p.transport.env()["CODEX_HOME"]).exists()
 
 
+def test_a_key_that_cannot_be_read_leaves_no_home_behind(tmp_path,
+                                                         monkeypatch):
+    p = build(tmp_path, monkeypatch, OPENAI_KEY)
+    p.transport = Codex()
+    (tmp_path / "keys" / "codex.txt").unlink()
+    temp = tmp_path / "temp"
+    temp.mkdir()
+    monkeypatch.setattr("tempfile.tempdir", str(temp))
+    with pytest.raises(connectors.NoKey):
+        p.child_env()
+    assert not p.ask("go and look", timeout=60)
+    assert p.transport.calls == []
+    assert list(temp.iterdir()) == []
+
+
 def test_the_version_check_hands_codex_no_key(tmp_path, monkeypatch):
     p = build(tmp_path, monkeypatch, OPENAI_KEY)
     p.transport = Codex(stdout="codex-cli 0.9.1\n")
