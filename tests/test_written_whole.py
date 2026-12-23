@@ -20,9 +20,9 @@ HANDOFF = ["# f f-1: stopped", "", "text", ""]
 CASES = {
     "the handoff": (summary.FILE, lambda folder: summary.write(
         folder, ["# f f-1: completed"])),
-    "its title": (summary.FILE, lambda folder: door.retitled(
-        folder, "cancelled")),
-    "its head": (summary.FILE, lambda folder: door.on_head(folder, "said")),
+    "its cancel": (summary.FILE, lambda folder: door.head_told(
+        manifest.Manifest.new(folder, "f-1", "f", "f", ["a.md"], ("d", {})),
+        {"by": "operator:cli"}, "a.md")),
     "a ruling after the stop": (summary.FILE, lambda folder: (
         retro.first_on_head(folder, ["later"]))),
     "why it stopped": ("why.md", lambda folder: once.stopped_why(

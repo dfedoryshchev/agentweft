@@ -631,8 +631,12 @@ class Manifest(object):
 # what a run leaves for a person to read: no program decides on one, so one
 # that cannot be written is said and the run goes on. every other file
 # written whole is read back for a decision, and its writer raises
-FOR_A_PERSON = ("handoff.md", "why.md", "question.md", "index.md")
+HANDOFF = "handoff.md"
+FOR_A_PERSON = (HANDOFF, "why.md", "question.md", "index.md")
 PERSON_WAIT = 0.5
+# the whole text a handoff that could not be written was to hold, beside it
+# until it is written; its time is when the handoff first fell behind it
+LATE = "handoff.late.md"
 
 
 def written_whole(path, data):
@@ -640,15 +644,16 @@ def written_whole(path, data):
     in, so a reader finds the old file or the new one and never a part, and
     a link at `path` is replaced, not written through. a file for a person
     (`FOR_A_PERSON`) whose swap another program holds up past `PERSON_WAIT`
-    is written in place, and said on stderr when that fails too. -> whether
-    it was written."""
+    is written in place, and said on stderr when that fails too; a handoff's
+    text is then kept beside it (`LATE`). -> whether it was written."""
     path = Path(path)
     person = path.name in FOR_A_PERSON
+    behind = handoff_behind(path.parent) if path.name == HANDOFF else ""
     tmp = writer_tmp(path)
     try:
         tmp.write_bytes(data)
         replaced(tmp, path, PERSON_WAIT if person else 5.0)
-        return True
+        return caught_up(path, behind)
     except OSError as e:
         if not person or disk_full(e):
             raise
@@ -657,12 +662,80 @@ def written_whole(path, data):
             tmp.unlink()
     try:
         in_place(path, data)
-        return True
+        return caught_up(path, behind)
     except OSError as e:
         if disk_full(e):
             raise
-        unwritten(path, e)
+        if path.name != HANDOFF or not kept_late(path, data, behind):
+            unwritten(path, e)
         return False
+
+
+def caught_up(path, behind):
+    """the handoff at `path`, `behind` (`handoff_behind`) before, was just
+    written whole: a text kept for it is in it now, unless it was one changed
+    by someone, which the kept text never went into. -> True."""
+    if behind == HELD:
+        drop_late(path.parent)
+    return True
+
+
+def drop_late(folder):
+    try:
+        (Path(folder) / LATE).unlink()
+    except OSError:
+        pass
+
+
+def kept_late(path, data, behind):
+    """keep `data`, what the handoff at `path` was to hold, beside it. ->
+    whether an earlier text of it was kept there already (`behind`), which
+    was said then."""
+    late = path.with_name(LATE)
+    try:
+        was = late.stat().st_mtime_ns if behind == HELD else None
+        tmp = writer_tmp(late)
+        try:
+            tmp.write_bytes(data)
+            replaced(tmp, late, PERSON_WAIT)
+        finally:
+            if tmp.exists():
+                tmp.unlink()
+        if was is not None:
+            os.utime(str(late), ns=(was, was))
+        return was is not None
+    except OSError as e:
+        unwritten(late, e)
+        return False
+
+
+def newest_handoff(folder):
+    """-> the file that holds the newest text of a leg's handoff: the one
+    kept for a handoff that could not be written, else the handoff, which
+    is the one to go on with once someone changed it."""
+    return Path(folder) / (LATE if handoff_behind(folder) == HELD
+                           else HANDOFF)
+
+
+def handoff_behind(folder):
+    """-> "" for a leg whose handoff holds its newest text, HELD for one
+    that could not be written, EDITED for one changed by someone since, which
+    the text kept for it is never written over."""
+    late, path = Path(folder) / LATE, Path(folder) / HANDOFF
+    try:
+        at, text = late.stat().st_mtime_ns, late.read_bytes()
+    except OSError:
+        return ""
+    try:
+        # the kept text can outlive its own writing, held open itself
+        if path.read_bytes() == text:
+            return ""
+        return EDITED if path.stat().st_mtime_ns > at else HELD
+    except OSError:
+        return HELD
+
+
+HELD, EDITED = "held", "edited"
 
 
 def in_place(path, data):

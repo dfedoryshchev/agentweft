@@ -180,9 +180,17 @@ def show(note):
     """the run's last words: the top of its handoff, then where the whole
     of it is. the path is the last line so a person or a script scrolling up
     from the end finds it first."""
+    from . import manifest, question, result
+
     path, lines = note
     for line in summary.top(lines):
         print(line)
+    record = manifest.load(path.parent)
+    late = result.handoff_late(
+        path.parent, record.origin, record.spend,
+        question.of_record(record) is not None) if record else ""
+    if late:
+        print(late)
     print("handoff: " + str(path))
 
 

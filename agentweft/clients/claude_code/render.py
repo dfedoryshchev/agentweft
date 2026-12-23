@@ -241,7 +241,8 @@ def view(head, status=None):
 
 
 def ended(result):
-    """-> `show` for an end: the outcome line, `view` of the head, the
+    """-> `show` for an end: the outcome line, `view` of the head, the line
+    that the handoff's file is behind when it is (`result.handoff_late`), the
     handoff's path, each block apart by a blank line, so a markdown view
     never reads a label as part of the item above it; for a policed run the
     data line, then the outcome line and the view in one fence, then the
@@ -254,6 +255,9 @@ def ended(result):
         out = [data_line(result.get("run")) + "\n" + fenced(body)]
     else:
         out = [body]
+    late = result["view"].get("handoff_late")
+    if late:
+        out.append(late)
     path = handoff_of(result)
     if path:
         out.append("handoff: " + path)

@@ -323,9 +323,9 @@ def test_a_head_that_is_not_there_is_neither_retitled_nor_written(tmp_path):
 
     folder = tmp_path / "f-1"
     folder.mkdir()
-    door.uncarried(folder)
-    door.retitled(folder, "cancelled")
-    door.on_head(folder, door.NO_NEXT_LEG)
+    record = manifest.Manifest.new(folder, "f-1", "f", "f", ["a.md"],
+                                   ("d", {}))
+    assert door.head_told(record, {"by": "operator:cli"}, "a.md") is True
     assert not (folder / summary.FILE).exists()
     assert door.section_of(["# f f-1: x", "", "## left"],
                            "## the one decision") == []
@@ -347,15 +347,10 @@ def test_a_working_run_whose_record_keeps_no_path_for_its_place_holds_none(
         assert door.in_progress(tmp_path) is None, workdir
 
 
-def test_a_head_whose_first_line_is_no_title_is_not_retitled(tmp_path):
-    from agentweft.runner import summary
-
-    folder = tmp_path / "f-1"
-    folder.mkdir()
+def test_a_head_whose_first_line_is_no_title_is_not_retitled():
     for text in ("", "no title here" + NL + "# f f-1: done", "# no colon"):
-        (folder / summary.FILE).write_text(text, encoding="utf-8")
-        door.retitled(folder, "cancelled")
-        assert (folder / summary.FILE).read_text(encoding="utf-8") == text
+        lines = text.split(NL)
+        assert door.retitled(lines, "cancelled") == lines
 
 
 def test_a_run_ended_or_working_on_a_leg_known_dead_holds_no_place(tmp_path):

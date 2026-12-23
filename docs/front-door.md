@@ -86,7 +86,10 @@ under "you decide", and one given through a dialog an Elicitation hook could
 have answered (`operator:dialog-hooked`, docs/mcp.md). `relayed` lists every
 answer a client passed on (`relayed:<client>`): the operator's answer,
 relayed by that client. `gates_python`, there only for a run whose gates start a bare
-`python`, is the newest leg's `gate_python`. the process exits
+`python`, is the newest leg's `gate_python`. `handoff_late`, there only while
+the newest text of `handoff.md` could not be written to it, is the line that
+says so, with what the run cost (docs/journal.md, "the handoff"); `head` is
+read from that newest text. the process exits
 with `exit`: 0 completed, 1 could not start, 2 stopped, 3 done in part, 4 the
 route failed, 5 waiting for the operator, 130 cancelled. on the text face a
 failed route and a wait both exit 2, as they always did.

@@ -883,6 +883,21 @@ last thing it prints is the top of that file, its "needs the operator" section, 
 then `handoff: <path>`. sections are separated by blank lines and `## `
 headings, never by `|`.
 
+a `handoff.md` another program holds against writing (Word, while it has the
+file open) ends no run: the text it could not take is kept whole beside it as
+`handoff.late.md`, and the end says so in one line with what the run cost,
+since the file still holds the spend from before its last update: "handoff.md
+could not be updated and is older than the run's end (another program may
+hold it open): the run cost $1.16. its last update is kept in
+handoff.late.md, and `agentweft status <run>` writes it in once the file is
+free". the run's console, `status`, `cancel` and the session's view of the
+end all carry it. the next verb that touches the run (`status`, `cancel`, an
+answer or a resume) and finds the file free writes the text in and takes
+`handoff.late.md` away, once; one that finds it held leaves it for a minute
+after two tries. a `handoff.md` someone changed in between is never written
+over: the line then says the update stays in `handoff.late.md`. a cancel's
+own lines on the head take the same way.
+
 the top is the default view, held to about 900 tokens (four characters to a
 token); a list that does not fit is cut to a line ending `more in the full
 record below`, and its preview lines are cut to width; when that is not

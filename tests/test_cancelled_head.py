@@ -126,7 +126,7 @@ def no_red_head():
     return golden["handoff"]
 
 
-def test_a_cancelled_no_red_park_shows_the_question_once_as_shown(tmp_path):
+def test_a_cancelled_no_red_park_shows_the_question_once_as_shown():
     from agentweft.runner import question, ruling
 
     lines = no_red_head()
@@ -137,9 +137,7 @@ def test_a_cancelled_no_red_park_shows_the_question_once_as_shown(tmp_path):
     asked = question.shaped("r", question.NEEDS, "worker", "worker.md", text,
                             [question.ANSWER, question.CLOSE,
                              question.OVERRIDE], None)
-    (tmp_path / summary.FILE).write_text("\n".join(lines), encoding="utf-8")
-    door.uncarried(tmp_path, asked)
-    head = (tmp_path / summary.FILE).read_text(encoding="utf-8")
+    head = "\n".join(door.uncarried(lines, asked))
     asks = head.partition("\n")[2].count("was the report about another"
                                          " input?")
     assert asks == 1, head

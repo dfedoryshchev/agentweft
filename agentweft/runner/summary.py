@@ -2776,7 +2776,8 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     is carried by the ticket. a handoff that cannot be read is said and
     left."""
     try:
-        lines = Path(path).read_text(encoding="utf-8").split("\n")
+        lines = manifest.newest_handoff(Path(path).parent).read_text(
+            encoding="utf-8").split("\n")
     except OSError as e:
         manifest.unwritten(path, e)
         return
@@ -4404,6 +4405,9 @@ def write(folder, lines):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / FILE
+    # a step can have put a file there: only what a write of this leg's could
+    # not put in the handoff is kept under that name
+    manifest.drop_late(folder)
     manifest.written_whole(path, redact("\n".join(lines) + "\n").encode(
         "utf-8"))
     return path

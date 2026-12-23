@@ -354,7 +354,7 @@ def view(found, client=None):
         out["head"] = None
     if found.get("status") == taskstate.WORKING and found.get("run"):
         out["progress"] = moved(found)
-    for k in ("stopping", "proof", "place"):
+    for k in ("stopping", "proof", "place", "handoff_late"):
         if found.get(k):
             out[k] = found[k]
     out["said"] = words(found, client) or found.get("carrying")

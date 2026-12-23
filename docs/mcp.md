@@ -538,7 +538,9 @@ settled it stays in the handoff), then the work left
 undone, the doubts, a defect found beside the change, a test left red, a
 spec line or a check the run did not wait on, five of these at most, then one line
 after the last, `- and <n> more in the handoff`, counting the rest and what
-the head itself left out; then `handoff: <path>`. a line the head cut short
+the head itself left out; then, for a run whose `handoff.md` could not be
+updated, the line that says so and what the run cost (docs/journal.md, "the
+handoff"); then `handoff: <path>`. a line the head cut short
 (`...`) is cut back to the last space outside a code span and a link, so no
 word, code span or link is cut through and no backtick is left open. a cancelled run waits on
 nothing: it has no `waits on you:`, and what it waited on stands under `to

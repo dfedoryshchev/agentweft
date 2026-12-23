@@ -59,6 +59,8 @@ def cmd_status():
         print("waiting on " + q["id"] + " (" + q["kind"] + ", from "
               + str(q["from"]) + "): " + q["text"].strip().split("\n")[0])
         print("  answers: " + ", ".join(o["id"] for o in q["options"]))
+    if found.get("handoff_late"):
+        print(found["handoff_late"])
     if found["handoff"]["md"]:
         print("handoff: " + found["handoff"]["md"])
     return 0
@@ -170,6 +172,8 @@ def cmd_cancel():
           + ("  (" + found["proof"] + ")" if found.get("proof") else ""))
     if found.get("place"):
         print("the place: " + found["place"])
+    if found.get("handoff_late"):
+        print(found["handoff_late"])
     return 0
 
 

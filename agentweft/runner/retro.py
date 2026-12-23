@@ -644,9 +644,10 @@ def prompt(run_id, flow, outcome, folder, lines, issued=(), worked=(),
     for heading, said in more:
         if said:
             text = text + "\n" + heading + "\n" + "\n".join(said) + "\n"
-    for name in ("why.md", summary.FILE):
-        if (folder / name).is_file():
-            said = (folder / name).read_text(encoding="utf-8")
+    for name, path in (("why.md", folder / "why.md"),
+                       (summary.FILE, manifest.newest_handoff(folder))):
+        if path.is_file():
+            said = path.read_text(encoding="utf-8")
             if name == summary.FILE:
                 said = summary.without_reasons(said)
                 if record is None or Path(record).parent == folder / VIEW:
@@ -879,15 +880,15 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             print("retro changed: " + line[2:])
     for line in led:
         print("critical: " + line.strip().lstrip("- "))
-    if (told or changes or led) and (folder / summary.FILE).is_file():
-        with open(folder / summary.FILE, "a", encoding="utf-8") as f:
-            if changes:
-                f.write("\n" + "\n".join(changes) + "\n")
-            if told:
-                f.write("\n" + upkeep.SECTION + "\n\n" + "\n".join(told)
-                        + "\n")
-            if led:
-                f.write("\n" + CRITICAL_HEAD + "\n\n" + "\n".join(led) + "\n")
+    now = manifest.newest_handoff(folder)
+    if (told or changes or led) and now.is_file():
+        manifest.written_whole(folder / summary.FILE, (
+            now.read_text(encoding="utf-8")
+            + ("\n" + "\n".join(changes) + "\n" if changes else "")
+            + ("\n" + upkeep.SECTION + "\n\n" + "\n".join(told) + "\n"
+               if told else "")
+            + ("\n" + CRITICAL_HEAD + "\n\n" + "\n".join(led) + "\n"
+               if led else "")).encode("utf-8"))
     if stopped:
         first_on_head(folder, settled)
     if not why:
@@ -1468,12 +1469,12 @@ def first_on_head(folder, ruled):
     run after the head is written, and a ruling the operator reads only at
     the foot would leave the head telling them what the lead already
     settled."""
-    path = folder / summary.FILE
-    if not ruled or not path.is_file():
+    now = manifest.newest_handoff(folder)
+    if not ruled or not now.is_file():
         return
-    lines = path.read_text(encoding="utf-8").split("\n")
+    lines = now.read_text(encoding="utf-8").split("\n")
     at = 2 if len(lines) > 2 and lines[1] == "" else 1
-    manifest.written_whole(path, "\n".join(lines[:at] + [
+    manifest.written_whole(folder / summary.FILE, "\n".join(lines[:at] + [
         AFTER_STOP + r.rstrip(".") + "." for r in ruled]
         + lines[at:]).encode("utf-8"))
 

@@ -18,7 +18,9 @@ would say nothing was decided in the legs it cannot see. `cost.kind` says what t
 dollars are: `priced`, `partly priced`, `unpriced` (never $0 for a run whose
 calls had no price) or `nothing spent`. `gates_python`, only for a run
 whose gates start a bare python, is the file each such name starts in its
-newest leg and how it was found (`gates/interpreter.py`). nothing here is
+newest leg and how it was found (`gates/interpreter.py`). `handoff_late`,
+only for a run whose newest text of its handoff.md could not be written, is
+the line that says so, with what the run cost. nothing here is
 written: every field is read from a record the run already keeps.
 """
 from pathlib import Path
@@ -61,6 +63,7 @@ SCHEMA = {
         "tokens": {"type": "object"},
         "wall_s": {"type": ["integer", "null"]},
         "selection": TEXT_OR_NULL,
+        "handoff_late": {"type": "string"},
         "alive": {"type": ["boolean", "null"]},
         "apart": {"enum": ["breakaway", "group", "session", None]},
         "stopping": {"type": "object", "required": ["by", "at"]},
@@ -142,10 +145,49 @@ def relayed(answers):
 DIALOG_HOOKED = "operator:dialog-hooked"
 
 
+def dollars(spend):
+    """-> what the run's calls cost, in words: what their provider reported
+    where it reported every one of them, else what the price table gives,
+    said as a part when a call has no price."""
+    from agentweft.guardrails.budget import Budget
+
+    budget = Budget().restore(spend)
+    money = budget.money()
+    if not budget.calls:
+        return "$0.00"
+    if money["reported_usd"] is not None:
+        return "$%.2f" % budget.reported
+    if not budget.priced_calls:
+        return "an amount not known: no call of it has a price"
+    said = ("~" if money["estimated"] else "") + "$%.2f" % budget.usd
+    return said if money["usd"] is not None else \
+        said + " and more: " + str(sum(budget.unpriced.values())) + " of " \
+        + str(budget.calls) + " calls have no price"
+
+
+def handoff_late(folder, run, spend, waits=False):
+    """-> the line that says a leg's handoff.md is not its newest text, with
+    what the run cost, which that file may hold as it was before; "" for one
+    that is. `waits` for a run that stopped to ask."""
+    behind = manifest.handoff_behind(folder)
+    if not behind:
+        return ""
+    end = "stop" if waits else "end"
+    if behind == manifest.EDITED:
+        return ("handoff.md was changed after its last update could not be"
+                " written, so that update is not written over it: it is in "
+                + manifest.LATE + ". the run cost " + dollars(spend))
+    return ("handoff.md could not be updated and is older than the run's "
+            + end + " (another program may hold it open): the run cost "
+            + dollars(spend) + ". its last update is kept in " + manifest.LATE
+            + ", and `agentweft status " + str(run) + "` writes it in once"
+            " the file is free")
+
+
 def head_of(folder):
     from . import summary
 
-    path = Path(folder) / summary.FILE
+    path = manifest.newest_handoff(folder)
     if not path.is_file():
         return None
     from .resume import text_of
@@ -219,6 +261,10 @@ def of_run(run, runs=None):
             "selection": str(selection) if selection.is_file() else None}
     if record.data.get("gate_python"):
         out["gates_python"] = record.data["gate_python"]
+    late = "" if status == taskstate.WORKING else handoff_late(
+        newest, record.origin, spend, status == taskstate.INPUT)
+    if late:
+        out["handoff_late"] = late
     return out
 
 
