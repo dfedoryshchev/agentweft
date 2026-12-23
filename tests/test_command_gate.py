@@ -185,6 +185,17 @@ def observed(r, said):
         ["command: " + said])
 
 
+def test_the_docs_name_every_option_and_config_the_gates_read():
+    said = (REPO / "docs" / "gates.md").read_text(encoding="utf-8").split(
+        "## an exit 0 that ran no test\n", 1)[1].split("\n## ", 1)[0]
+    taken, read = said.split("the configs read are", 1)
+    for opt in base.RUNS_NOTHING:
+        assert "`" + opt + "`" in taken.split("so\nthe tests do run:", 1)[1]
+    for name, _ in base.PYTEST_CONFIGS:
+        assert "`" + name + "`" in read.split(". any\nother", 1)[0]
+    assert "it stops nothing" in " ".join(read.split())
+
+
 @pytest.mark.parametrize("opt", ["--co", "--setup-plan", "--setup-only"])
 def test_a_pytest_config_above_the_place_that_only_collects_is_observed(
         tmp_path, opt):

@@ -550,12 +550,17 @@ reads that off what pytest printed, and passes observing: the detail is
 or planned. a command that asks for it itself (`pytest --co`, `--fixtures`,
 `--markers`) did what it was written for, and gets no line.
 
-an option of that kind in `PYTEST_ADDOPTS`, or in the `addopts` of the pytest
-config at the top of the folder the tests run in, is taken out before the run,
-so the tests do run. one limit: on python 3.10 with no `tomli` installed
-nothing reads a `pyproject.toml`, so an option in its `addopts` stays in, and
-only the observed line above says so. `pytest.ini`, `tox.ini` and `setup.cfg`
-are read on every python.
+these options are taken out of `PYTEST_ADDOPTS`, and of the `addopts` of the
+pytest config at the top of the folder the tests run in, before the run, so
+the tests do run: `--co`, `--collect-only`, `--collectonly`, `--setup-plan`,
+`--setup-only`, `--fixtures`, `--fixtures-per-test`, `--markers`,
+`--version`, `-V`, `--help`, `-h` and `--cache-show`. the configs read are
+`pytest.ini`, `.pytest.ini`, `pyproject.toml`, `tox.ini` and `setup.cfg`. any
+other option that runs no test (`--setupplan`, `--setuponly`, `--funcargs`),
+and any option in a `pytest.toml` or a `.pytest.toml`, stays in: only the
+observed line above says that no test ran, and it stops nothing. so does one
+in a `pyproject.toml` on python 3.10 with no `tomli` installed, which nothing
+reads there.
 
 ## a test that never ran: its fixture is not found
 
