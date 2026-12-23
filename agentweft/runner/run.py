@@ -1968,8 +1968,9 @@ class Run(object):
             try:
                 inside = not factsguard.machine_path(entry) \
                     and not Path(rel).is_absolute() and not rel.startswith("/")
-                target = (root / rel).resolve()
-                target.relative_to(root)
+                if inside:
+                    target = (root / rel).resolve()
+                    target.relative_to(root)
             except (ValueError, OSError):
                 inside = False
             if not inside:

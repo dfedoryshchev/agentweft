@@ -69,14 +69,19 @@ ALONE_MCP = re.compile("(?<![a-z0-9])mcp(?![a-z0-9])")
 def busy(path, holding=None):
     """-> (run, leg or None, state) of the run holding `path` or a folder
     above it, None when none does: a leg holding the place is working, else
-    the run's state as `door.holds` reads it."""
+    the run's state as `door.holds` reads it. a path on a share no held
+    place is on is under none, and is never resolved."""
+    from agentweft.guardrails.shellwrite import share_of
     from agentweft.runner import door, taskstate
 
+    holding = door.holds() if holding is None else holding
+    share = share_of(str(path))
+    if share and share not in [share_of(str(p)) for p in held(holding)]:
+        return None
     try:
         here = Path(path).resolve()
     except (OSError, ValueError):
         return None
-    holding = door.holds() if holding is None else holding
     for p in [here] + list(here.parents):
         by = door.holder_run(p)
         if by is not None:

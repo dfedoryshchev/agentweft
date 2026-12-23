@@ -55,6 +55,7 @@ import re
 from pathlib import Path
 
 from agentweft.guardrails import specfiles
+from agentweft.guardrails.shellwrite import share_of
 from agentweft.orchestrate.decisions import FILE as RULINGS_FILE
 
 from . import lead, verbs
@@ -97,20 +98,31 @@ def question_of(v, number=None):
     return "\n".join(out)
 
 
+def under(workdir, rel):
+    """-> the whole path of `rel`, read from `workdir`, or None when it is
+    outside it. one on a share `workdir` is not on is outside as written,
+    and is never resolved: `rel` is a step's word, and resolving it asks the
+    host it names."""
+    root = Path(workdir).resolve()
+    if share_of(rel) not in ("", share_of(str(root))):
+        return None
+    path = (root / rel).resolve()
+    try:
+        path.relative_to(root)
+    except ValueError:
+        return None
+    return path
+
+
 def cited(said, cites, workdir):
     """-> the first of `said` and `cites` that names a line in a file under
     `workdir` that is there, or None."""
-    root = Path(workdir).resolve()
     for text in [said] + list(cites or []):
         m = CITE.match(text or "")
         if not m:
             continue
-        path = (root / m.group(1)).resolve()
-        try:
-            path.relative_to(root)
-        except ValueError:
-            continue
-        if not path.is_file():
+        path = under(workdir, m.group(1))
+        if path is None or not path.is_file():
             continue
         try:
             count = len(path.read_text(encoding="utf-8",
@@ -600,11 +612,8 @@ def as_found(workdir, rel, start=None):
     snapshot at all means the run never changes the place, and the file now
     is the file it found.
     """
-    root = Path(workdir).resolve()
-    path = (root / rel).resolve()
-    try:
-        path.relative_to(root)
-    except ValueError:
+    path = under(workdir, rel)
+    if path is None:
         return None
     if start is None or not getattr(start, "hashed", False):
         try:
@@ -1166,11 +1175,8 @@ def unfound_why(workdir, rel, start=None):
     a folder or will not open where the file now is all the run has, it
     changed in a place outside git, which keeps only its hash, or it was not
     there when the run started."""
-    root = Path(workdir).resolve()
-    path = (root / rel).resolve()
-    try:
-        path.relative_to(root)
-    except ValueError:
+    path = under(workdir, rel)
+    if path is None:
         return "is outside the place"
     if start is None or not getattr(start, "hashed", False):
         if path.is_dir():
@@ -1246,10 +1252,10 @@ def misquote(said, workdir, start=None, who="the answer"):
 
 def now_of(workdir, rel):
     """-> the text of `rel`, a path from `workdir`, as it is now, or None."""
-    root = Path(workdir).resolve()
-    path = (root / rel).resolve()
+    path = under(workdir, rel)
+    if path is None:
+        return None
     try:
-        path.relative_to(root)
         return path.read_text(encoding="utf-8", errors="replace")
     except (ValueError, OSError):
         return None

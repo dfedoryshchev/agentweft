@@ -301,9 +301,13 @@ class Brief(object):
     def quote(self, path, first, last):
         """-> the lines as the place has them now, numbered, or [] for a
         file outside the place or not there."""
+        from agentweft.guardrails.shellwrite import share_of
+
         if self.where is None:
             return []
         root = self.where.resolve()
+        if share_of(path) not in ("", share_of(str(root))):
+            return []
         try:
             target = (root / path.replace("\\", "/")).resolve()
             target.relative_to(root)
