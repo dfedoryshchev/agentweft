@@ -27,7 +27,7 @@ one line each: what it takes and gives, the lead it names or that there is
 none, so every question goes to the operator, and whether it takes a task;
 `--json` of either carries the whole record for a program), and `agentweft size <path> ...
 --workdir <place> --json` (the change in the place since a commit, the named
-paths counted in, judged small or not and high, low or unknown blast, one
+paths counted in, one outside the place refused, judged small or not and high, low or unknown blast, one
 reason a line; `--brief` says it in one line: small or not, the blast, the
 logic lines and the files; a risk map from `--ranking <file>` or a flow's `context:`
 server with `--flow <flow>`, found where `run_start` reads the flows, the

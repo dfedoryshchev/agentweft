@@ -23,8 +23,11 @@ def changed(place, since="HEAD", paths=()):
     for the change in `place` since `since` over `paths` (all of it when
     none are named), each named path with no change as one with no lines,
     never an untracked file a test run writes on its own
-    (`snapshot.is_litter`); None outside a git work tree that has `since`."""
+    (`snapshot.is_litter`); None outside a git work tree that has `since`.
+    raises ValueError for a named path outside `place`: its change is never
+    read, so it would size as unchanged whatever it holds."""
     from agentweft.guardrails.snapshot import is_litter
+    from agentweft.mcp.server import beyond
 
     from .gating import diffed
     from .summary import _diff, _git, _porcelain
@@ -36,11 +39,11 @@ def changed(place, since="HEAD", paths=()):
     top = Path(top.strip()).resolve()
     named = []
     for p in paths:
-        full = (Path(place) / p).resolve()
-        try:
-            named.append(full.relative_to(top).as_posix())
-        except ValueError:
-            raise ValueError(p + " is outside the work tree " + str(top))
+        if beyond(p, str(place)):
+            raise ValueError(p + " is outside " + str(place) + ": size reads"
+                             " the change of the place alone, so name a"
+                             " folder that holds it with --workdir")
+        named.append((Path(place) / p).resolve().relative_to(top).as_posix())
     files = diffed(_diff(place, "--unified=0", "--no-renames", str(since),
                          "--", "."))
     for code, rel in _porcelain(place):

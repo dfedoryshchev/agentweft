@@ -171,6 +171,32 @@ def test_a_new_untracked_file_is_sized_whatever_its_name(tmp_path, name):
     assert got["logic_lines"] == 30
 
 
+def test_a_file_outside_the_place_is_refused_not_read_as_unchanged(
+        tmp_path, capsys):
+    from agentweft.runner import sizing
+
+    repo = a_repo(tmp_path, {"x.py": "a = 1" + NL, "sub/y.py": "a = 1" + NL})
+    for rel in ("x.py", "sub/y.py"):
+        (repo / rel).write_text("a = 1" + NL + "b = 2" + NL + "c = 3" + NL,
+                                encoding="utf-8")
+    place = repo / "sub"
+    for path in ("../x.py", "..\\x.py", str(repo / "x.py"), "../../gone.py",
+                 "~/x.py", "//host.example/s/x.py"):
+        for how in ([], ["--brief"], ["--json"]):
+            assert sizing.cmd_size(["agentweft", "size", "y.py", path,
+                                    "--workdir", str(place)] + how) == 1
+            assert capsys.readouterr().out == (
+                path + " is outside " + str(place.resolve()) + ": size reads"
+                " the change of the place alone, so name a folder that holds"
+                " it with --workdir" + NL)
+    for path, where in (("y.py", place), (str(place / "y.py"), place),
+                        ("../sub/y.py", place), ("x.py", repo),
+                        ("sub/y.py", repo)):
+        assert sizing.cmd_size(["agentweft", "size", path, "--workdir",
+                                str(where), "--brief"]) == 0
+        assert "2 logic lines, 1 file" in capsys.readouterr().out, path
+
+
 def test_size_leaves_out_what_a_test_run_writes_on_its_own(tmp_path):
     from agentweft.runner import sizing
 
