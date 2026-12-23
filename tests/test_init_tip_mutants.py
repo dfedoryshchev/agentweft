@@ -125,7 +125,11 @@ def test_forced_settings_keep_only_the_lines_the_operator_set(home):
     path = home / settings.SETTINGS_FILE
     home.mkdir(parents=True)
     path.write_text("# a note\n\n  \nAGENTWEFT_X=1\n", encoding="utf-8")
-    assert init.settings_file(True) == (path, "wrote " + str(path))
+    old = path.with_name(path.name + ".old")
+    assert init.settings_file(True) == (
+        path, "the earlier " + path.name + " is kept at " + str(old)
+        + "\nwrote " + str(path))
+    assert old.read_text(encoding="utf-8") == "# a note\n\n  \nAGENTWEFT_X=1\n"
     assert path.read_text(encoding="utf-8") == settings.template(
         ["AGENTWEFT_X=1"], init.gate_python())
 

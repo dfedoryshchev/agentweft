@@ -162,6 +162,67 @@ def test_init_set_up_again_replaces_the_file_and_keeps_the_earlier(
     assert str(old) in out
 
 
+def kept_beside(path):
+    return sorted(p.name for p in path.parent.iterdir()
+                  if p.name.startswith(path.name + ".old"))
+
+
+@pytest.mark.parametrize("custom", [False, True],
+                         ids=["the questions", "a file of the operator's"])
+def test_a_second_set_up_again_keeps_every_earlier_connectors_file(
+        place, monkeypatch, capsys, tmp_path, custom):
+    an_earlier_file(OWN)
+    own = tmp_path / "mine.yml"
+    own.write_text("version: 1\n", encoding="utf-8")
+    said = ["custom", str(own)] if custom else ["", "", "", "2"]
+    answers(monkeypatch, "2", *said)
+    assert agentweft(monkeypatch, "init") == 0
+    second = connectors_file().read_text(encoding="utf-8")
+    capsys.readouterr()
+    answers(monkeypatch, "2", *said)
+    assert agentweft(monkeypatch, "init") == 0
+    assert kept_beside(connectors_file()) == ["connectors.yml.old",
+                                              "connectors.yml.old.2"]
+    first = connectors_file().with_name("connectors.yml.old")
+    then = connectors_file().with_name("connectors.yml.old.2")
+    assert first.read_text(encoding="utf-8") == OWN
+    assert then.read_text(encoding="utf-8") == second
+    assert ("the earlier connectors.yml is kept at " + str(then)
+            in capsys.readouterr().out.splitlines())
+
+
+def test_an_earlier_copy_that_is_a_link_is_not_replaced(place, tmp_path):
+    an_earlier_file(OWN)
+    link = connectors_file().with_name("connectors.yml.old")
+    try:
+        os.symlink(str(tmp_path / "gone"), str(link))
+    except (OSError, NotImplementedError) as e:
+        pytest.skip("needs a symbolic link: " + str(e))
+    init.operator_file(init.default_setup())
+    assert link.is_symlink()
+    assert link.with_name("connectors.yml.old.2").read_text(
+        encoding="utf-8") == OWN
+
+
+def test_init_force_keeps_a_settings_file_whose_notes_it_drops(
+        place, monkeypatch, capsys):
+    assert agentweft(monkeypatch, "init", "--yes") == 0
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
+    assert kept_beside(mine()) == []
+    noted = (mine().read_text(encoding="utf-8")
+             + "# squash: the team asked for it\nAGENTWEFT_COMMITS=squash\n")
+    mine().write_text(noted, encoding="utf-8")
+    capsys.readouterr()
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
+    assert kept_beside(mine()) == [mine().name + ".old"]
+    old = mine().with_name(mine().name + ".old")
+    assert old.read_text(encoding="utf-8") == noted
+    assert str(old) in capsys.readouterr().out
+    assert settings.operator_env()[0] == [("AGENTWEFT_COMMITS", "squash")]
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
+    assert kept_beside(mine()) == [mine().name + ".old"]
+
+
 @pytest.mark.parametrize("pick", ["3", "custom", None])
 def test_init_again_with_custom_copies_the_new_file_over(
         place, monkeypatch, capsys, tmp_path, pick):

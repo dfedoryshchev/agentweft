@@ -21,6 +21,7 @@ is on PATH, and one next step. nothing is written into the folder init is
 started in.
 """
 import ipaddress
+import os
 import re
 import shutil
 import sys
@@ -666,13 +667,27 @@ def file_text(made):
 
 
 def aside(path):
-    """-> what init says on moving an earlier file at `path` to
-    `<path>.old` before writing a new one, "" when there is none."""
+    """-> what init says on moving an earlier file at `path` beside it
+    (`free`) before writing a new one, "" when there is none."""
     if not path.exists():
         return ""
-    old = path.with_name(path.name + ".old")
+    old = free(path)
     path.replace(old)
-    return "the earlier " + path.name + " is kept at " + str(old) + "\n"
+    return KEPT_AT.format(path.name, old)
+
+
+KEPT_AT = "the earlier {} is kept at {}\n"
+
+
+def free(path):
+    """-> the first of `<path>.old`, `<path>.old.2`, `<path>.old.3` ... that
+    nothing holds, a dangling link counted as something: no earlier copy is
+    ever written over."""
+    old, n = path.with_name(path.name + ".old"), 2
+    while os.path.lexists(str(old)):
+        old = path.with_name(path.name + ".old." + str(n))
+        n += 1
+    return old
 
 
 def not_linked(path):
@@ -708,18 +723,29 @@ def copied(path):
 def settings_file(force):
     """-> what init says about the operator's settings file: written with
     every default commented out when it is not there; rewritten with
-    `force`, keeping each line the operator set; else left."""
+    `force`, keeping each line the operator set, and a copy of the file
+    beside it (`free`) when a note in it is not in what is written; else
+    left."""
     path = settings.operator_home() / settings.SETTINGS_FILE
     if path.exists() and not force:
         return path, str(path) + ": already there, left as it is"
     not_linked(path)
-    kept = []
+    lines = []
     if path.exists():
-        kept = [l for l in path.read_text(encoding="utf-8").splitlines()
-                if l.strip() and not l.strip().startswith("#")]
+        lines = [l for l in path.read_text(encoding="utf-8").splitlines()
+                 if l.strip()]
+    text = settings.template([l for l in lines if not l.strip().startswith(
+        "#")], gate_python())
+    said = ""
+    if not set(lines) <= set(text.splitlines()):
+        old = free(path)
+        # a copy, not a move: the file written keeps the mode the operator
+        # gave it
+        shutil.copy2(str(path), str(old))
+        said = KEPT_AT.format(path.name, old)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(settings.template(kept, gate_python()), encoding="utf-8")
-    return path, "wrote " + str(path)
+    path.write_text(text, encoding="utf-8")
+    return path, said + "wrote " + str(path)
 
 
 def gate_python():
@@ -857,9 +883,10 @@ there when the schema takes it; with none, init points to docs/connectors.md
 and docs/adapters.md and writes nothing. what init writes passes the
 connectors schema. when connectors.yml is there already, the first question
 is keep as is (the default) or set up again; a file replaced is kept beside
-it as connectors.yml.old. every other setting keeps its default; init writes
-each, commented out, into settings.env in the same folder and says in one
-line that they stand at their defaults, naming any that does not (`agentweft
+it as connectors.yml.old (.old.2 and on where that name is taken), and init
+says which. every other setting keeps its default; init writes each,
+commented out, into settings.env in the same folder and says in one line
+that they stand at their defaults, naming any that does not (`agentweft
 settings` says each and where to change it). nothing is written into this
 folder. then it checks the setup as `agentweft doctor --brief` counts it,
 printing in full only the checks that are not ok, says how to drive runs
@@ -870,7 +897,9 @@ nothing.
 
 --yes     take every default and ask nothing: the built-in claude-sub (a
           runner on Anthropic under its login; keep as is on a re-run)
---force   write settings.env again, keeping every line set in it"""
+--force   write settings.env again, keeping every line set in it; notes of
+          yours are not carried over, and the file that held them is kept
+          beside it as settings.env.old"""
 
 FLAGS = ("--yes", "--force")
 NO_ANSWERS = ("init asks its question on stdin and the input ended before"

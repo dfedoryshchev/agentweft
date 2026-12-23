@@ -81,7 +81,8 @@ run again over a `connectors.yml` already there, init asks first what to do
 with it: `1. keep as is (default)` or `2. set up again`. keep leaves it byte
 for byte; set up again asks the questions above (custom among them), and
 writes the new file, keeping the earlier beside it as
-`connectors.yml.old`. a file `AGENTWEFT_CONNECTORS` names is left as it is,
+`connectors.yml.old`, or as `.old.2`, `.old.3` and on where that name is
+taken: no earlier copy is written over, and init says which name it took. a file `AGENTWEFT_CONNECTORS` names is left as it is,
 and init asks nothing about it.
 
 every other setting keeps its default. init writes each into `settings.env`
@@ -103,7 +104,9 @@ to use where nothing can answer (a script, a pipe that ends early): there init
 stops at the question left unanswered, writes nothing and says so; Ctrl+C at
 a question does the same. `agentweft
 init --help` prints what it asks and takes. a `settings.env` already there is
-left alone; `--force` writes it again and keeps every line set in it.
+left alone; `--force` writes it again and keeps every line set in it. a
+comment of the operator's own is not carried over: the file that held one is
+kept beside it as `settings.env.old`, under the same rule.
 
 `.env` is read in the folder agentweft starts in, and judged by that folder
 (a `.env` that is a link counts where it sits, not where it points). when
