@@ -160,6 +160,8 @@ UNCHANGED = {
                " blast, as there is no risk map to read",
     "low": "small so far: nothing has changed yet%s, and low blast on the"
            " risk map",
+    "many": "not small: nothing has changed yet%s, and low blast on the risk"
+            " map",
     "high": "not small: nothing has changed yet%s, and high blast on the risk"
             " map"}
 
@@ -168,14 +170,18 @@ def brief(out, untouched=False):
     """-> the size in one short line: small or not, the blast, the logic
     lines and the files; why it could not be read when it could not. for a
     task whose files nothing has changed yet (`untouched`) it says that, as
-    its count of lines says nothing of the work to come."""
+    its count of lines says nothing of the work to come. it calls small only
+    what `size` does."""
     if not out["read"]:
         return "not sized: " + "; ".join(out["why"])
     lines, files = out["logic_lines"], out["files"]
     if untouched:
-        return UNCHANGED[out["blast"]] % (
+        held = "many" if out["blast"] == "low" \
+            and out["size"] != preflight.SMALL else out["blast"]
+        return UNCHANGED[held] % (
             " in " + str(files) + " file" + ("" if files == 1 else "s")
-            if files else "")
+            if files else "") + (
+                ", but " + "; ".join(out["why"]) if held == "many" else "")
     return (out["size"] + ", " + out["blast"] + " blast, " + str(lines)
             + " logic line" + ("" if lines == 1 else "s") + ", " + str(files)
             + " file" + ("" if files == 1 else "s"))

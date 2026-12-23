@@ -31,7 +31,9 @@ paths counted in, one outside the place refused, judged small or not and high, l
 reason a line; `--brief` says it in one line: small or not, the blast, the
 logic lines and the files, or, for files nothing has changed yet, that: `not
 called small: nothing has changed yet in 1 file, and unknown blast, as there is
-no risk map to read`; a risk map from `--ranking <file>` or a flow's `context:`
+no risk map to read`, and `small so far` only where the whole record says
+small, never for more code files than a small change has; a risk map from
+`--ranking <file>` or a flow's `context:`
 server with `--flow <flow>`, found where `run_start` reads the flows, the
 operator's `mcp: flows_root:` else the ones beside this install, then a
 `flows` folder where it is started). it says in one line which flow and why, shows

@@ -72,6 +72,32 @@ def test_a_file_the_task_has_not_touched_is_said_to_be_unchanged(
     assert said(capsys, place, "calc.py", "--brief", *more) == line
 
 
+@pytest.mark.parametrize("more", [0, 1])
+def test_the_brief_calls_small_only_what_the_long_form_does(capsys, place,
+                                                           tmp_path, more):
+    from test_plain_console import git
+
+    names = ["f%d.py" % n for n in range(preflight.SMALL_FILES + more)]
+    for name in names:
+        (place / name).write_text("x = 1\n", encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-q", "-m", "more")
+    (tmp_path / "map.txt").write_text("calc.py 0.1\n", encoding="utf-8")
+    words = names + ["--ranking", str(tmp_path / "map.txt")]
+    long = said(capsys, place, *words).split("\n")[0]
+    line = said(capsys, place, "--brief", *words)
+    count = str(len(names))
+    if more:
+        assert long.startswith("not small, low blast")
+        assert line == ("not small: nothing has changed yet in " + count
+                        + " files, and low blast on the risk map, but " + count
+                        + " code files, more than 2\n")
+    else:
+        assert long.startswith("small, low blast")
+        assert line == ("small so far: nothing has changed yet in " + count
+                        + " files, and low blast on the risk map\n")
+
+
 def test_a_clean_place_with_no_file_named_says_nothing_has_changed(capsys,
                                                                    place):
     assert said(capsys, place, "--brief") == (
