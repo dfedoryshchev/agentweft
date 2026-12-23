@@ -28,15 +28,16 @@ SHELL = "shell: "
 NAMED = ("PY_COLORS", "FORCE_COLOR", "NO_COLOR", "PYTEST_ADDOPTS")
 ASKED = "AGENTWEFT_KEEP_RESULTS"
 SECRET = re.compile(r"pass|pwd|secret|token|key|auth|cred", re.I)
-USERINFO = re.compile(r"(\w+://[^/\s:@]*:)[^/\s@]*@")
-QUOTED_USERINFO = re.compile(r"(\w+://[^/\s:@]*:)[^/@]*@")
+USERINFO = re.compile(r"\b(\w+://[^/\s:@]*:)[^/\s@]*@")
+QUOTED_USERINFO = re.compile(r"\b(\w+://[^/\s:@]*:)[^/@]*@")
 HIDDEN = "<hidden>"
-# one shell word with its quotes, a quote never closed running to the end
-WORD = re.compile(r"""(?:[^\s"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*'|["'\\].*)+""",
-                  re.S)
+# one piece of a shell word: a character, an escaped one, a quoted part
+PIECE = r"""[^ \t\r\n"'\\]|\\.|"(?:\\.|[^"\\])*"|'[^']*'"""
+WORD = re.compile("(?:" + PIECE + ")+", re.S)
+SPLITS = re.compile(r"(?:[ \t\r\n]|" + PIECE + ")*", re.S)
 # a word after an option that is an option of its own, never its value
-OPTION = re.compile(r"-[xvqsl]+|-r[fEsxXpPwaAN]+|-[kmpcoWn]|-n\d+"
-                    r"|--[a-z][a-z-]*(?:=.*)?", re.S)
+OPTION = re.compile(r"-[xvqslhV]+|-r[fEsxXpPwaAN]+|-[kmpcoWn].*"
+                    r"|--[a-z][a-z_-]*(?:=.*)?", re.S)
 BEARER = re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
 
 
@@ -53,12 +54,15 @@ def masked(opts):
     shell word, its blanks in quotes among it, and one that opens with a
     dash is hidden too, unless it is an option pytest takes (OPTION). the
     options that change what pytest reads (`-x`, `-p no:junitxml`, `-rs`)
-    stay, as they were written."""
+    stay, as they were written. options a shell cannot split, and options
+    inside a value, are read by their blanks alone (`by_blanks`)."""
     if opts is None:
         return None
+    if not SPLITS.fullmatch(opts):
+        return by_blanks(opts)
     out, hide = [], False
     for raw in WORD.findall(opts):
-        word = unquoted(raw)
+        word = "".join(shlex.split(raw))
         if hide and not OPTION.fullmatch(word):
             out.append(HIDDEN)
             hide = False
@@ -69,21 +73,31 @@ def masked(opts):
             out.append(name + "=" + HIDDEN)
             continue
         inner = value if eq else word
-        nested = re.search(r"\s", inner) or eq and inner.startswith("-")
-        shown = masked(inner) if nested else inner
-        if shown != " ".join(WORD.findall(inner)) and shown != inner:
-            raw = shlex.quote(name + eq + shown if eq else shown)
+        if re.search(r"\s", inner) or eq and inner.startswith("-"):
+            shown = by_blanks(inner)
+            if shown != " ".join(inner.split()):
+                raw = shlex.quote(name + eq + shown if eq else shown)
         out.append(QUOTED_USERINFO.sub(r"\1" + HIDDEN + "@", raw))
     return " ".join(out)
 
 
-def unquoted(raw):
-    """-> the shell word `raw` as pytest reads it; as written, less its
-    quotes, when it has one that is never closed."""
-    try:
-        return "".join(shlex.split(raw))
-    except ValueError:
-        return raw.replace('"', "").replace("'", "")
+def by_blanks(opts):
+    """-> `opts` masked one blank-separated word at a time, for text whose
+    quotes say nothing of where a secret ends: what follows the start of one
+    is hidden to the end."""
+    out, hide = [], False
+    for word in opts.split():
+        if hide and not OPTION.fullmatch(word):
+            out.append(HIDDEN)
+            break
+        name, eq, _ = word.partition("=")
+        if eq and SECRET.search(name):
+            out.append(name + "=" + HIDDEN)
+            break
+        hide = name.lstrip("\"'").startswith("-") and not eq \
+            and bool(SECRET.search(name))
+        out.append(USERINFO.sub(r"\1" + HIDDEN + "@", word))
+    return " ".join(out)
 
 
 def shell():

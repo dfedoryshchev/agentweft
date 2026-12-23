@@ -40,9 +40,49 @@ def test_a_secret_is_hidden_whole(opts, said):
 @pytest.mark.parametrize("opts", [
     "--auth -x", "--auth -rs", "--auth -vv -k a", "--auth -p no:junitxml",
     "--auth --maxfail=1", '-k "a or b" -x', "-m 'not slow'",
-    "-W error::UserWarning"])
+    "-W error::UserWarning", "--auth -pno:junitxml", "--auth -nauto",
+    "--auth -kfoo", "--auth -Werror", "--auth -h", "--auth --cov_x"])
 def test_options_with_no_secret_stay_as_they_were_written(opts):
     assert testlog.masked(opts) == opts
+
+
+@pytest.mark.parametrize("opts", [
+    "--ignore='old\\ tests\\'", "-k a\\ b\\", "\\ b\\", "-k 'a\\ b", "'",
+    '"', "\\", "-x '\"", '-k "a\\ b\' -x', "--ignore='a \"b'",
+    "--rootdir='..\\my dir\\' -x"])
+def test_a_value_the_shell_split_refuses_is_masked_and_ends(opts):
+    assert testlog.masked(opts) == opts
+
+
+@pytest.mark.parametrize("opts, said", [
+    ("--token abc def\\", "--token <hidden>"),
+    ("--token=a\\ b\\", "--token=<hidden>"),
+    ("'--token abc", "'--token <hidden>"),
+    ("-o 'addopts=--token \"a b\" -x'", "-o 'addopts=--token <hidden>'"),
+    ("--dsn https://u:abc@h '", "--dsn https://u:<hidden>@h '")])
+def test_a_secret_in_options_that_do_not_split_is_hidden_to_the_end(opts,
+                                                                    said):
+    assert testlog.masked(opts) == said
+
+
+@pytest.mark.parametrize("many", [
+    "a", "'", '"', "\\", "'\"", "\\ ", "a ", "ab://", "ab:", "-o a=' ' ",
+    "--token a ", "\"'\\ "])
+def test_masking_ends_in_time_linear_in_the_options(many):
+    import time
+
+    for tail in ("", "'", "\\"):
+        opts = many * (100000 // len(many)) + tail
+        began = time.monotonic()
+        testlog.masked(opts)
+        assert time.monotonic() - began < 10, (many, tail)
+
+
+def test_the_shell_line_of_a_run_holds_options_with_a_quoted_backslash(
+        monkeypatch):
+    opts = "--ignore='old\\ tests\\'"
+    monkeypatch.setenv("PYTEST_ADDOPTS", opts)
+    assert testlog.shell()["PYTEST_ADDOPTS"] == opts
 
 
 def test_a_kept_console_opens_on_the_shell_sorted_and_holds_no_more(
