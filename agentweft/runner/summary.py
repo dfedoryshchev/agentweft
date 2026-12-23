@@ -3148,7 +3148,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                 if settle(ANSWER, by, end)[1] == front.PROVED:
                     settled_later[(n, i)] = by
                 elif not by and said_again(every, n, "not_verified", i,
-                                           run_id) is False:
+                                           run_id, closed) is False:
                     overtaken.append(role + ": " + i)
                 else:
                     opened.append((n, i))
@@ -3160,7 +3160,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             if (id(b), k) in taken:
                 continue
             if not typed.get((n, "d", k)) and said_again(
-                    every, n, "doubts", d[0], run_id) is False:
+                    every, n, "doubts", d[0], run_id, closed) is False:
                 taken.add((id(b), k))
                 overtaken.append(role + ": " + d[0])
                 continue
@@ -4007,16 +4007,25 @@ def ruled_points(asks_decided, passes):
     return by_lead, earlier
 
 
-def said_again(passes, at, key, text, run_id):
+def said_again(passes, at, key, text, run_id, answered=()):
     """-> None when the `at`th of `passes` is its step's last pass in its
     run, or that last pass handed over no block; else whether its block says
     `text` again under `key` (`not_verified` or `doubts`). a line a later
     pass of the same step does not say again is said earlier, never
-    answered (`SUPERSEDED`)."""
+    answered (`SUPERSEDED`). a pass a leg parked on whose question the
+    operator `answered` (`answered_parks`) is not its step's last: the step
+    runs again on the answer in the leg after it. a leg that ended any other
+    way leaves what it said standing."""
     p = passes[at]
-    run = p.get("run") or run_id
-    last = max(n for n, q in enumerate(passes)
-               if q["step"] == p["step"] and (q.get("run") or run_id) == run)
+    mine = [n for n, q in enumerate(passes) if q["step"] == p["step"]]
+
+    def last_of(n):
+        run = passes[n].get("run") or run_id
+        return max(m for m in mine
+                   if (passes[m].get("run") or run_id) == run)
+    last = last_of(at)
+    while last in answered and last != mine[-1]:
+        last = last_of(next(m for m in mine if m > last))
     b = passes[last]["block"]
     if last == at or not _present(b):
         return None

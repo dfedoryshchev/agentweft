@@ -1122,7 +1122,10 @@ it answers, in order:
   line or a doubt of a pass that its step's last pass of the run does not
   say again is listed under `## said by an earlier pass of its step and not
   repeated by its last pass`, neither open nor answered (a last pass that
-  handed over no block keeps it open). every positive word on the head
+  handed over no block keeps it open). a step that asked, was answered by the
+  operator and ran again on the answer in the next leg is read the same way:
+  what its asking pass noted and the pass after the answer does not say again
+  is said earlier. after any other end of a leg what a step said stands. every positive word on the head
   (answered, decided by, fixed, shown by, held and fixed) is printed from
   one wording table after one reading of the tree the run leaves proved
   it, and a claim it does not prove prints the table's under-claim. that
