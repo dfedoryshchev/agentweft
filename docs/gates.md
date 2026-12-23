@@ -682,7 +682,8 @@ each gate keeps its own demand over the one reading:
   `TEST:` line of its own is held to the one the newest
   earlier step in the run named (red never borrows one: the step that says a
   test fails names it). a step that names the whole file an earlier step's
-  ids are in is held to those ids. a `red` that is neither true nor false fails. without a command the pass
+  ids are in is held to those ids. a `red` that is neither true nor false is
+  refused as the flow loads, before any step is paid for. without a command the pass
   says nothing was run. an empty answer fails as `the step answered nothing`,
   not as a test that never failed. a step held to `red: true` that cannot
   make a test fail (no `TEST:` and no `FAILS:` line, or each saying none) and

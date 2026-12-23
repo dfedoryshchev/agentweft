@@ -95,6 +95,21 @@ def test_a_regex_present_spelt_as_true_or_false_loads(said):
                                    "present": said}])) == []
 
 
+@pytest.mark.parametrize("said", ["maybe", "", 2, None, [False]])
+def test_a_red_test_red_that_is_neither_true_nor_false_is_refused_at_load(
+        said):
+    text = refused(step(gates=[{"gate": "red-test", "command": ["x"],
+                                "red": said}]))
+    assert "step 0: gate red-test: red should be true or false, not " \
+        + repr(said) in text
+
+
+@pytest.mark.parametrize("said", ["false", "no", "0", 0, "true", True])
+def test_a_red_test_red_spelt_as_true_or_false_loads(said):
+    assert spec.check(step(gates=[{"gate": "red-test", "command": ["x"],
+                                   "red": said}])) == []
+
+
 def test_every_gate_option_the_gates_read_is_taken():
     raw = step(gates=[
         {"gate": "regex", "pattern": "x", "present": False},
