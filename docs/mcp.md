@@ -34,8 +34,9 @@ run another one started, and a run goes on with its server gone.
   working, once the client adapter's bound passes (90 seconds; 10 minutes
   for `claude-code`), with `progress`: one line of the step it is at
   and how long it has worked, the time it waited on the operator (a
-  question asked to the leg its answer started) not counted, and the
-  session calls it again. Claude Code moves an MCP call still running at 2
+  question asked to the leg its answer started) not counted, nor the time
+  between a leg that ended or died (counted to its last event) and the leg
+  that carried it on, and the session calls it again. Claude Code moves an MCP call still running at 2
   minutes to a background task (`CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, 0
   turns it off), so with a bound past that the session is free while the
   run works and the call's result reaches it when the run asks or ends; 10

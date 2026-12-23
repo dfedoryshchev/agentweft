@@ -109,32 +109,52 @@ def stamped(e):
 
 def times(run, now=None):
     """-> (seconds worked, seconds waited on the operator) since the run's
-    `run.started` event: a wait runs from a question asked to the next leg
-    started, or to `now` while the question is open. None when no such
-    event, or no time on it, can be read."""
+    `run.started` event. a leg works from its start to its question or its
+    end, to `now` when it is the newest and has neither, and to its last
+    event when a later leg started with neither on the record (it died): the
+    time between two legs is not worked. a wait runs from a question asked
+    to the next leg started, or to `now` while the question is open. None
+    when no `run.started`, or no time on it, can be read."""
     now = now or datetime.datetime.now(datetime.timezone.utc)
-    began, asked, waited = None, None, 0
+    # since: when the leg at work started, None between two legs. last: the
+    # newest time read of it
+    since = last = asked = None
+    begun = led = False
+    worked, waited = 0, 0
     for e in door.of_events(run):
-        kind = e.get("type")
-        if kind == events.RUN_STARTED and began is None:
-            began = stamped(e)
-            if began is None:
+        kind, at = e.get("type"), stamped(e)
+        if not begun:
+            if kind != events.RUN_STARTED:
+                continue
+            if at is None:
                 return None
-        elif began is None:
-            continue
-        elif kind == events.QUESTION_ASKED and asked is None:
-            asked = stamped(e)
-        elif kind == events.LEG_STARTED and asked is not None:
-            at = stamped(e)
-            if at is not None:
-                waited += max(0, int((at - asked).total_seconds()))
-            asked = None
-    if began is None:
+            begun, since, last = True, at, at
+        elif kind == events.LEG_STARTED:
+            if since is not None and led:
+                worked += apart(since, last)
+                since = None
+            if asked is not None and at is not None:
+                waited += apart(asked, at)
+            asked, led = None, True
+            if since is None:
+                since = last = at or last
+        elif since is not None:
+            last = at or last
+            if kind in (events.QUESTION_ASKED, events.LEG_ENDED):
+                worked += apart(since, last)
+                since = None
+                asked = last if kind == events.QUESTION_ASKED else None
+    if not begun:
         return None
+    if since is not None:
+        worked += apart(since, now)
     if asked is not None:
-        waited += max(0, int((now - asked).total_seconds()))
-    total = max(0, int((now - began).total_seconds()))
-    return max(0, total - waited), waited
+        waited += apart(asked, now)
+    return worked, waited
+
+
+def apart(begin, end):
+    return max(0, int((end - begin).total_seconds()))
 
 
 def worked(run, now=None):
