@@ -4,8 +4,8 @@ import time
 import traceback
 
 from agentweft.flow.spec import REVIEWER, parks_on_fallback
-from agentweft.guardrails import (baseline, police, redorder, signoff, skips,
-                                  snapshot)
+from agentweft.guardrails import (baseline, briefing, police, redorder,
+                                  signoff, skips, snapshot)
 from agentweft.guardrails.budget import CAP, REACHING
 from agentweft.guardrails import blocks, sacrifice
 from agentweft.guardrails.gates.base import machines
@@ -567,6 +567,10 @@ def go(leg):
                 return stop(stops.REFUSED, refused, "refused",
                             entry=trail.open(step, [], used, came_from),
                             index="REFUSED  " + flow + "  " + step)
+            _, why = observed_or_why(lambda: briefing.since(
+                folder, run.workdir, run.briefed, run.handed))
+            if why:
+                print("the place's brief was not read again: " + why)
             writes = run.writes_for(step)
             refused = run.order.before(step, writes)
             if refused:

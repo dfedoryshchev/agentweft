@@ -1235,7 +1235,10 @@ a step writing one is writing what a later reader, or a later run, takes in.
 the digest holds an imported file as well, and one that moved between the
 digest and the read is handed as `unreadable`. a step that edits one that is
 no instruction file by its name, a `README.md` say, is not refused for it:
-every step is handed the text as it read at the start either way.
+every step is handed the text as it read at the start either way, and before
+each step the brief's first line names the imported files that are not in the
+place as they were then (`changed in the place since, and below as they read
+then: README.md`).
 one of the three named here that is a symlink is read through the link,
 wherever it points, and handed as that text: a floor beside the ones above, since the
 model's own read tool can follow the link too.

@@ -4,6 +4,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.flow.spec import REVIEWER
+from agentweft.guardrails import briefing
 from agentweft.guardrails.gates.base import machines
 from agentweft.roles import resolver
 
@@ -26,6 +27,17 @@ from .run import Run
 
 # the run id a scored case's retro is told, in place of a live run's
 RUN_ID = "eval"
+
+
+def guarded(what, reader):
+    """what `reader` gives, None when it raises: an observed read is printed
+    as not read and never ends a scored run."""
+    try:
+        return reader()
+    except Exception as e:
+        print(what + " was not read: " + type(e).__name__ + ": "
+              + " ".join(str(e).split()))
+        return None
 
 
 def run_once(flow, provider=None, task=None, trail=None, workdir=None):
@@ -159,6 +171,9 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if refused:
             note("refused", refused, stops.REFUSED)
             return out.output, run.budget, "refused at " + step + ": " + refused
+        if trail is not None:
+            guarded("the place's brief", lambda: briefing.since(
+                Path(trail), run.workdir, run.briefed, run.handed))
         handed = out
         given[step] = handed
         writes = run.writes_for(step)

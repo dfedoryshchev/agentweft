@@ -1139,8 +1139,13 @@ person, so every `claude` step, granted or not, loads only the user source:
   `.npmrc`, `.git-credentials`, a key, a cloud login's folder), anything
   under `.git/`, or a file with a token in it. in a git work tree a file git
   ignores or does not track is not handed either. the line then says `it may
-  hold a secret` or `git does not track it` and nothing of the file. a `@` in backticks, in a code fence, an indented block or an html
-  comment, or inside a sentence is text, and stays as it is.
+  hold a secret` or `git does not track it` and nothing of the file. imports
+  add 40000 characters in all, about 10k tokens (the three kinds above are
+  never cut): the file that goes past it is cut at a line's end, one after it
+  is not handed, and the same line says so. `- @alice` in a list, no path and
+  nothing there by that name, gets no line. a `@` in backticks, in a code
+  fence, an indented block or an html comment, or inside a sentence is text,
+  and stays as it is.
 - not handed, and not loaded either: an `AGENTS.md` no file above imports,
   `CLAUDE.local.md`, and a `CLAUDE.md` in a subfolder, which the cli loaded
   when a tool opened a file under it. a step may still Read any of them.

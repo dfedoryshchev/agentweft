@@ -40,8 +40,10 @@ FILE = "place.md"
 HEAD = "the place's instruction files, as they read when the run started."
 UNREAD = "unreadable: "
 
-IMPORT = re.compile(r"^ {0,3}(?:[-*+] +)?@(\S+)\s*$")
-FENCE = re.compile(r"^ {0,3}(`{3,}(?!.*`)|~{3,})(.*)$")
+IMPORT = re.compile(r"^ {0,3}([-*+] +)?@(\S+)\s*$")
+# a fence may sit in a list item, on its bullet or indented under it
+FENCE = re.compile(r"^\s*(?:(?:[-*+]|\d{1,9}[.)])\s+)*(`{3,}(?!.*`)|~{3,})")
+CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 # windows gives a link's target with `\\?\` before its drive
 DEVICE = re.compile(r"^//[?.]/(?=[A-Za-z]:/)")
 HOPS = 4
@@ -52,6 +54,13 @@ MISSING = "no such file in the place"
 FAR = "past " + str(HOPS) + " hops"
 SECRET = "it may hold a secret"
 UNTRACKED = "git does not track it"
+# the characters every import together may add, about 10k tokens: the longest
+# AGENTS.md of a public repo read for this is just under it, and past it the
+# text rides on every step
+CAP = 40000
+FULL = "imports may add " + str(CAP) + " characters in all"
+CUT = "past its first {} characters, since " + FULL
+SINCE = " changed in the place since, and below as they read then: {}."
 
 
 def watched(rel):
@@ -62,30 +71,40 @@ def watched(rel):
 
 
 def import_lines(text):
-    """-> [the path an import line names, as written], in order: `@<path>` on
-    a line of its own, a list bullet before it allowed. a line in a code
-    fence, an indented block or an html comment is none, and neither is a
-    `@` in backticks or inside a sentence."""
+    """-> [(the path an import line names, as written, whether it is an item
+    of a list)], in order: `@<path>` on a line of its own, a list bullet
+    before it allowed. a line in a code fence, an indented block or an html
+    comment is none, and neither is a `@` in backticks or inside a sentence.
+    a `<!--` in a fence or in backticks opens no comment."""
     out, fence, comment = [], "", False
     for line in text.lstrip("\ufeff").split("\n"):
         if comment:
             comment = "-->" not in line
             continue
-        m = FENCE.match(line)
         if fence:
-            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+            said = line.strip()
+            if said.startswith(fence) and not said.strip(fence[0]):
                 fence = ""
             continue
+        m = FENCE.match(line)
         if m:
             fence = m.group(1)
             continue
-        if "<!--" in line:
-            comment = "-->" not in line.split("<!--")[-1]
+        plain = CODE.sub("", line)
+        if "<!--" in plain:
+            comment = "-->" not in plain.split("<!--")[-1]
             continue
         m = IMPORT.match(line)
         if m:
-            out.append(m.group(1))
+            out.append((m.group(2), bool(m.group(1))))
     return out
+
+
+def names_a_person(place, rel, said):
+    """whether a list item's `@alice` that leads to nothing is a name, not a
+    path: no slash and no dot in it, and nothing there by that name."""
+    return not any(c in said for c in "/\\.") and not os.path.lexists(
+        os.path.join(place, os.path.dirname(rel), said))
 
 
 def target_of(place, rel, said):
@@ -132,10 +151,9 @@ def on_disk(place, rel):
 
 def held_back(place, rel, loose):
     """-> why the file `rel`, a path from the place that no link is left on,
-    is not handed, "" when it is: it may hold a secret by its name or by a
-    token in it, or git does not track it. `loose` holds what git does not
-    track there (`brief.untracked`), read the first time it is asked."""
-    from agentweft.guardrails import factsguard
+    is not handed, "" when it is: it may hold a secret by its name, or git
+    does not track it. `loose` holds what git does not track there
+    (`brief.untracked`), read the first time it is asked."""
     from agentweft.runner import brief
 
     file, _, stream = rel.partition(":") if os.name == "nt" else (rel, "", "")
@@ -145,41 +163,71 @@ def held_back(place, rel, loose):
         return MISSING
     if not loose:
         loose.append(brief.untracked(place))
-    target = Path(place, rel).resolve()
-    if not brief.tracked(target, loose[0]):
-        return UNTRACKED
+    return "" if brief.tracked(Path(place, rel).resolve(), loose[0]) \
+        else UNTRACKED
+
+
+def holds_token(said):
+    """whether text holds a token of a known shape (`factsguard.TOKEN`), not
+    a word that only ends like the start of one."""
+    from agentweft.guardrails import factsguard
+
+    return any(not said[max(0, m.start() - 1):m.start()].isalnum()
+               for m in factsguard.TOKEN.finditer(said))
+
+
+def read_of(path, most=None):
+    """-> (sha256 of the file, its text or its first `most` characters,
+    whether that is all of it), (None, "", True) for one not read."""
+    h = hashlib.sha256()
     try:
-        said = target.read_bytes().decode("utf-8", "replace")
+        with open(path, "rb") as f:
+            # no character takes more than 4 bytes
+            head = f.read(-1 if most is None else 4 * most + 4)
+            h.update(head)
+            for more in iter(lambda: f.read(1 << 20), b""):
+                h.update(more)
     except OSError:
-        return ""
-    return SECRET if any(
-        not said[max(0, m.start() - 1):m.start()].isalnum()
-        for m in factsguard.TOKEN.finditer(said)) else ""
+        return None, "", True
+    said = head.decode("utf-8", "replace")
+    if most is None or len(said) <= most:
+        return h.hexdigest(), said, True
+    return h.hexdigest(), said[:most], False
 
 
 def reached(where, briefed):
-    """-> [(path from the place, its bytes or None, [the line's path as
-    written, why it is not imported])] for the instruction files of `briefed`
-    a `claude` step is handed, then the files their import lines name, the
-    nearest hop first and each file once."""
+    """-> [(path from the place, its sha256 or None, its text, [the line's
+    path as written, why it is not imported])] for the instruction files of
+    `briefed` a `claude` step is handed, then the files their import lines
+    name, the nearest hop first and each file once, until they add CAP
+    characters: the one that goes past it is cut at a line's end."""
     place = os.path.abspath(str(where))
     first = [r for name in FIRST for r in sorted(briefed)
              if r.lower() == name]
     rules = sorted(r for r in briefed
                    if r.startswith(RULES) and r.lower().endswith(".md"))
     spelt = dict((os.path.normcase(r), r) for r in briefed)
-    queue = [(r, 0) for r in first + rules]
-    seen = set(os.path.normcase(r) for r, _ in queue)
+    queue = [(r, 0, "", None) for r in first + rules]
+    seen = set(os.path.normcase(r) for r, _, _, _ in queue)
     loose = []
+    room = CAP
     out = []
-    for rel, hop in queue:
-        try:
-            raw = (Path(place) / rel).read_bytes()
-        except OSError:
-            raw = None
+    for rel, hop, by, whose in queue:
+        if hop and not room:
+            whose.append([by, FULL])
+            continue
+        sha, text, whole = read_of(Path(place) / rel, room if hop else None)
+        if hop:
+            if holds_token(text):
+                whose.append([by, SECRET])
+                continue
+            if not whole:
+                text = text[:text.rfind("\n") + 1] or text
+                whose.append([by, CUT.format(len(text))])
+            room = room - len(text) if whole else 0
         left = []
-        out.append((rel, raw, left))
-        for said in import_lines((raw or b"").decode("utf-8", "replace")):
+        out.append((rel, sha, text, left))
+        for said, item in import_lines(text):
             to, why = target_of(place, rel, said)
             if to is not None:
                 to = on_disk(place, to)
@@ -189,11 +237,14 @@ def reached(where, briefed):
                     FAR if hop == HOPS else "")
                 to = None if why else to
             if to is None:
-                if [said, why] not in left:
+                if [said, why] not in left and not (
+                        item and why == MISSING
+                        and names_a_person(place, rel, said)):
                     left.append([said, why])
                 continue
             seen.add(os.path.normcase(to))
-            queue.append((spelt.get(os.path.normcase(to), to), hop + 1))
+            queue.append((spelt.get(os.path.normcase(to), to), hop + 1, said,
+                          left))
     return out
 
 
@@ -213,10 +264,9 @@ def digest(where):
                 out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
             except OSError:
                 out[rel] = "unreadable"
-    for rel, raw, _ in reached(root, out):
+    for rel, sha, _, _ in reached(root, out):
         if rel not in out:
-            out[rel] = "unreadable" if raw is None else \
-                hashlib.sha256(raw).hexdigest()
+            out[rel] = sha or "unreadable"
     return out
 
 
@@ -238,11 +288,10 @@ def handed(where, briefed):
     ones the digest hashed counts as not read: what is handed is what the run
     started on."""
     out = []
-    for rel, raw, left in reached(where, briefed):
-        if raw is None or hashlib.sha256(raw).hexdigest() != briefed.get(rel):
+    for rel, sha, said, left in reached(where, briefed):
+        if sha is None or sha != briefed.get(rel):
             out.append((rel, None))
             continue
-        said = raw.decode("utf-8", "replace")
         if left:
             said = said.rstrip("\r\n") + "\n\n" + LEFT.format(
                 "; ".join("@" + path + " - " + why for path, why in left))
@@ -281,9 +330,10 @@ def carried(said):
     return dict(digest), [(rel, text) for rel, text in files], ""
 
 
-def text(files):
-    """-> the brief a `claude` step is passed, each file under its path."""
-    out = [HEAD]
+def text(files, moved=()):
+    """-> the brief a `claude` step is passed, each file under its path, the
+    ones in `moved` named in its first line."""
+    out = [HEAD + (SINCE.format(", ".join(moved)) if moved else "")]
     for rel, said in files:
         out.append("## " + rel)
         out.append(UNREAD + rel if said is None else said.rstrip("\n"))
@@ -299,3 +349,20 @@ def write(folder, files):
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(text(files).encode("utf-8"))
     return path
+
+
+def since(folder, where, briefed, files):
+    """-> the files handed that are not in the place as the run started on
+    them, once the brief under `folder` names them: a step may edit an
+    imported README, and the next one is handed the start's text of it. a
+    step is refused on a `watched` one, so those are not read here."""
+    from agentweft.runner.manifest import written_whole
+
+    path = Path(folder) / FOLDER / FILE
+    moved = [rel for rel, said in files or () if said is not None
+             and not watched(rel)
+             and read_of(Path(where) / rel, 0)[0] != briefed.get(rel)]
+    now = text(files or (), moved).encode("utf-8")
+    if path.is_file() and path.read_bytes() != now:
+        written_whole(path, now)
+    return moved

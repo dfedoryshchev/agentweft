@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.guardrails import briefing
+from agentweft.runner import engine
 
 from conftest import link_file, link_folder
 
@@ -378,6 +379,142 @@ def test_a_repo_git_cannot_read_takes_no_file_as_tracked(tmp_path):
     named, said = brief(tmp_path)
     assert named == ["CLAUDE.md"] and VALUE not in said
     assert "@notes.md - " + UNTRACKED in said
+
+
+CAP = 40000
+ALL = "imports may add " + str(CAP) + " characters in all"
+
+
+def test_an_import_past_the_cap_is_cut_and_the_rest_said(tmp_path):
+    lines = "".join("rule %05d, kept as written\n" % n for n in range(4000))
+    put(tmp_path, {"CLAUDE.md": "@big.md\n@after.md\nthe rest\n",
+                   "big.md": lines + "@late.md\n", "after.md": MARK + "\n",
+                   "late.md": MARK + "\n"})
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md", "big.md"] and MARK not in said
+    text = said.split("## big.md\n\n", 1)[1]
+    assert lines.startswith(text) and text.endswith("as written\n")
+    assert CAP - 100 < len(text) <= CAP
+    line = [l for l in said.split("\n") if l.startswith("(not imported")]
+    assert line == ["(not imported, left as written: @big.md - past its first "
+                    + str(len(text)) + " characters, since " + ALL
+                    + "; @after.md - " + ALL + ")"]
+
+
+def test_the_cap_is_on_every_import_together(tmp_path):
+    names = ["a.md", "b.md", "c.md"]
+    put(tmp_path, dict([(n, (n[0] * 99 + "\n") * 150) for n in names],
+                       **{"CLAUDE.md": "".join("@" + n + "\n"
+                                               for n in names)}))
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md"] + names
+    assert said.count("a" * 99) == said.count("b" * 99) == 150
+    assert said.count("c" * 99) == 100
+    assert "@c.md - past its first 10000 characters, since " + ALL in said
+
+
+def test_the_places_own_instruction_file_is_never_cut(tmp_path):
+    whole = "one rule of many\n" * 5000
+    put(tmp_path, {"CLAUDE.md": whole + "@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n"})
+    named, said = brief(tmp_path)
+    assert whole in said and named == ["CLAUDE.md", "AGENTS.md"]
+
+
+def test_a_file_with_no_line_end_before_the_cap_is_cut_all_the_same(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "@data.bin\n"})
+    (tmp_path / "data.bin").write_bytes(b"\xff\x00ab" * CAP)
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md", "data.bin"] and len(said) < CAP + 1000
+    assert "past its first 40000 characters" in said
+
+
+@pytest.mark.parametrize("text", [
+    "use `<!--` to open a comment\n", "use ``a ` <!--`` here\n",
+    "- a list\n  ```\n  <!--\n  ```\n", "- ```\n  <!--\n  ```\n",
+    "1. x\n\n       ```html\n       <!--\n       ```\n"],
+    ids=["backticks", "two-backticks", "fence-in-a-list", "fence-on-a-bullet",
+         "deep-fence"])
+def test_a_comment_mark_in_code_opens_no_comment(tmp_path, text):
+    put(tmp_path, {"CLAUDE.md": text + "@AGENTS.md\n",
+                   "AGENTS.md": MARK + "\n"})
+    assert brief(tmp_path)[0] == ["CLAUDE.md", "AGENTS.md"]
+
+
+def test_a_comment_after_code_on_its_line_still_opens(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "`x` <!-- off:\n@AGENTS.md\n-->\n",
+                   "AGENTS.md": MARK + "\n"})
+    assert brief(tmp_path)[0] == ["CLAUDE.md"]
+
+
+def test_an_import_in_a_fence_inside_a_list_stays_literal(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "- so:\n\n      ```\n  @AGENTS.md\n"
+                                "      ```\n",
+                   "AGENTS.md": MARK + "\n"})
+    assert brief(tmp_path)[0] == ["CLAUDE.md"]
+
+
+def test_a_person_named_in_a_list_is_no_import(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "owners:\n\n- @alice\n* @team-core\n",
+                   "AGENTS.md": MARK + "\n"})
+    named, said = brief(tmp_path)
+    assert named == ["CLAUDE.md"] and "not imported" not in said
+
+
+def test_a_path_in_a_list_that_names_no_file_is_still_said(tmp_path):
+    put(tmp_path, {"CLAUDE.md": "- @gone.md\n- @docs/gone\n- @docs\n@Rules\n",
+                   "docs/x.md": "x\n"})
+    said = brief(tmp_path)[1]
+    for path in ("gone.md", "docs/gone", "docs", "Rules"):
+        assert "@" + path + " - no such file in the place" in said
+
+
+def test_an_imported_file_that_changed_since_is_named_in_the_head(tmp_path):
+    place, folder = tmp_path / "place", tmp_path / "run"
+    put(place, {"CLAUDE.md": "@README.md\n@docs/a.md\n", "README.md": "one\n",
+                "docs/a.md": "a\n"})
+    briefed = briefing.digest(place)
+    files = briefing.handed(place, briefed)
+    path = briefing.write(folder, files)
+    first = path.read_bytes()
+    assert briefing.since(folder, place, briefed, files) == []
+    assert path.read_bytes() == first
+    put(place, {"README.md": "two\n"})
+    (place / "docs/a.md").unlink()
+    assert briefing.since(folder, place, briefed, files) == [
+        "README.md", "docs/a.md"]
+    said = path.read_text(encoding="utf-8")
+    assert said == briefing.HEAD + " changed in the place since, and below as" \
+        " they read then: README.md, docs/a.md." + first.decode(
+            "utf-8")[len(briefing.HEAD):]
+    put(place, {"README.md": "one\n", "docs/a.md": "a\n"})
+    assert briefing.since(folder, place, briefed, files) == []
+    assert path.read_bytes() == first
+
+
+@pytest.mark.parametrize("scored", [False, True], ids=["run", "scored"])
+def test_a_step_after_the_one_that_changed_an_import_is_told(
+        tmp_path, monkeypatch, scored):
+    from test_trace import a_flow, folders
+
+    a_flow(tmp_path, monkeypatch, "kept", ["worker", "reviewer"])
+    put(tmp_path, {"CLAUDE.md": "@README.md\n", "README.md": "one\n"})
+    seen = []
+
+    def call(prompt, timeout=None, cap=3, step="?", provider=None):
+        seen.append(provider.brief_file.read_text(encoding="utf-8"))
+        put(tmp_path, {"README.md": "two\n"})
+        return "VERDICT: ok\n", False
+
+    monkeypatch.setattr(engine, "call", call)
+    if scored:
+        engine.run_once("kept", trail=tmp_path / "trail")
+    else:
+        engine.main()
+    line = "changed in the place since, and below as they read then: README.md."
+    assert len(seen) == 2
+    assert line not in seen[0] and line in seen[1]
+    assert "## README.md\n\none\n" in seen[1]
 
 
 def test_one_file_named_in_two_cases_is_handed_once(tmp_path):
