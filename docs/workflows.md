@@ -41,8 +41,9 @@ the task it will send, starts one run per folder (a second start there is
 refused), and never answers a question, picks "you decide" or sends an
 `override:` for the operator. at the end it prints the head exactly as
 returned with nothing of its own, and for work left undone offers a flow,
-never an edit of its own. a test holds the skill to commands agentweft
-takes and tools and arguments the server lists.
+never an edit of its own; a part a step left that a later step worked after
+is only for the operator to look at (docs/journal.md, "how a run ended"). a
+test holds the skill to commands agentweft takes and tools and arguments the server lists.
 
 in Claude Code the plugin (`docs/mcp.md`) adds, beside the server and the
 skill:

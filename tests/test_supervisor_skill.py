@@ -185,6 +185,15 @@ ITEMS = (
     " operator a run's question before the run asks it.")
 
 
+def test_a_part_a_later_step_worked_after_is_no_reason_to_offer_a_run():
+    said = " ".join(item(11).split())
+    assert "whether the product code changed `after it`, is something for the" \
+        " operator to look at, not a reason to offer a run" in said
+    assert "Offer one for work left undone only when the outcome line says" \
+        " `done in part`, or a part's line says nothing of a change" \
+        " `after it`." in said
+
+
 def test_item_6_says_a_followed_run_comes_back_as_one_line():
     six = " ".join(item(6).split())
     assert ("A run still working that this session already follows comes"
