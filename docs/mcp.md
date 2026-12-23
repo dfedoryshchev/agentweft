@@ -538,7 +538,9 @@ what carries it on (`to carry on: <the command>`, once, or `nothing carries
 it on.`), never pointing at a section the view does not show; under `to know:`
 first each decision the lead took in the run, in the head's own words (the
 question, then `its decision: <the answer>`, the operator's to overrule; what
-settled it stays in the handoff), then the work left
+settled it stays in the handoff), then each part a step left that a later
+step changed the product code after, saying only that (docs/journal.md, "how
+a run ended"), three at most and one line counting the rest, then the work left
 undone, the doubts, a defect found beside the change, a test left red, a
 spec line or a check the run did not wait on, five of these at most, then one line
 after the last, `- and <n> more in the handoff`, counting the rest and what

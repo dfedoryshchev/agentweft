@@ -22,9 +22,9 @@ through runs it.
 a step's own line makes the outcome `done in part` (`stops.PART`), the left
 items listed first on the head, and the exit `stops.EXIT_PART`, unless a
 later step held to the product code changed it after that step, on a run
-whose gates all passed: then the part is the later step's, read by that
-effect and never by the line's words, and its line is observed only
-(`taken_on`). a lost test
+whose gates all passed: then the outcome stays, and the part is observed
+only (`taken_on`), saying who left it and which step changed the code after:
+nothing here reads whether it was done. a lost test
 is observed only: it is listed on the head as what would end the run `done in
 part`, and the outcome and the exit stay as they are, because a test an
 earlier go wrote that the gates refused (one that could not be collected) and
@@ -318,22 +318,33 @@ def after_it(step, passes, start):
 
 
 def left(run, passes=None):
-    """-> [(head line, the step that did it after, or None)] for each
-    LEFT UNDONE line (`typed`): the later step is `after_it`'s."""
+    """-> [(head line, the step that changed the product code after it, or
+    None)] for each LEFT UNDONE line (`typed`): the later step is
+    `after_it`'s. a line with one holds the part, not the why, which may say
+    of the later step what it did not do; the why is the part when the quote
+    is only a placeholder."""
+    from . import front
+
     out = []
     start = getattr(run, "start", None)
     for what, step, why, found in typed(getattr(run, "produced", None),
                                         getattr(run, "task_text", "") or ""):
-        out.append(('"' + what + '" - ' + step + " left it undone"
-                    + (": " + why if why else "")
-                    + ("" if found else " (its quote is not in the request)"),
-                    after_it(step, passes, start)))
+        by = after_it(step, passes, start)
+        if by and why and front.templated(what, front.taught()):
+            what = why
+        line = '"' + what + '" - ' + step + " left it undone"
+        if by:
+            line += "; " + by + " changed the product code after it"
+        else:
+            line += (": " + why if why else "") + (
+                "" if found else " (its quote is not in the request)")
+        out.append((line, by))
     return out
 
 
 def items(run, fm, passes=None):
     """-> the head's lines for the work a step said it left undone, [] for
-    none; a part a later step did (`taken_on`) is not one."""
+    none; a part the product code changed after (`taken_on`) is not one."""
     return [line for line, by in left(run, passes) if not by]
 
 
@@ -343,8 +354,7 @@ def taken_on(run, passes=None):
     run got through its gates, so the outcome is not changed for it."""
     from . import front
 
-    return [front.Observed(line + "; " + by + " changed the product code"
-                           " after it", front.TAKEN_ON)
+    return [front.Observed(line, front.TAKEN_ON)
             for line, by in left(run, passes) if by]
 
 

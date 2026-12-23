@@ -190,6 +190,15 @@ that echoes the template, its quote only a placeholder and its why empty or
 a placeholder too, says nothing was left; a placeholder quote with a why in
 words is listed.
 
+when a later step held to the product code changed it after the step that
+wrote the line, the run stays `done`, and the part is listed under not done,
+under `left undone by a step, the product code changed after it`, each on a
+line of its own: `"<the part>" - <step> left it undone; <later step> changed
+the product code after it`. a client's end view shows it too. the change is
+not tied to the part, so the line says nothing of whether it was done. the
+step's reason is left out, since it may say of the later step what that step
+did not do; it is in the step's own answer, in `runs/<run-id>/steps/`.
+
 a second signal is observed only, so far: with no step saying anything, a
 test a step that writes tests added that the tree no longer holds at the end
 is run once, with its file as that step left it, on a checkout of the start

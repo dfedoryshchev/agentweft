@@ -738,14 +738,14 @@ def is_check(role):
 
 def _section(title, groups, most, width, whole=(), entire=()):
     """`whole` holds the labels of the groups whose items are never cut to
-    the width, `entire` those whose items are never cut at all, in width or
-    in number."""
+    the width, `entire` those cut in nothing: not the label, nor the items'
+    width or number."""
     out = ["## " + title]
     for label, items in groups:
         if not items:
             continue
         if label:
-            out.append(_cut(label, width))
+            out.append(_cut(label, None if label in entire else width))
         if label in entire:
             out.extend("- " + i for i in items)
             continue
@@ -794,9 +794,8 @@ WOULD_LET = ("would go on past the cap on the lead's word, observed only (the"
              " run parks as before):")
 BY_EFFECT = ("would go to the lead, read by its effect, observed only (the"
              " outcome is not changed for it):")
-TAKEN_ON = ("left by a step for a later step of the flow, which changed the"
-            " product code with every gate green, observed only (the outcome"
-            " is not changed for it):")
+TAKEN_ON = ("left undone by a step, the product code changed after it, observed"
+            " only (the outcome is not changed for it):")
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
@@ -882,7 +881,8 @@ def untemplated(found, why, not_done, product_gaps, spans):
             kept.append(dict(c, text=TEMPLATED, refs=[]))
 
     def clean(groups):
-        return [(label, [i for i in items if not templated(i, spans)])
+        return [(label, [i for i in items if not templated(i, spans)
+                         or getattr(i, "label", None) == TAKEN_ON])
                 for label, items in groups]
     return (kept, clean(why), clean(not_done),
             [g for g in product_gaps if not templated(g, spans)])
@@ -910,7 +910,8 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
     opposite of what its end would), so a view that cannot fit them runs
     over; only a head line past HEAD_MOST characters is held to it
     (`_held`). no item that is a line of a prompt's answer template
-    (`templated`, against `spans`, else `taught()`) is printed."""
+    (`templated`, against `spans`, else `taught()`) is printed, but a part
+    under TAKEN_ON, each of which is printed whole."""
     found, why, not_done, product_gaps = untemplated(
         found, why, not_done, product_gaps,
         taught() if spans is None else spans)
@@ -928,7 +929,8 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         out.append("")
         out.extend(_section("why", why, most, width, entire=(ALSO_FIXED,)))
         out.append("")
-        out.extend(_section("not done", not_done, most, width, WHOLE))
+        out.extend(_section("not done", not_done, most, width, WHOLE,
+                            entire=(TAKEN_ON,)))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))

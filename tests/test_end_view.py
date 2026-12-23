@@ -98,6 +98,51 @@ def test_a_line_that_only_speaks_the_protocol_never_reaches_the_view(line):
     assert "- and 1 more in the handoff" in lines, lines
 
 
+AFTER = '" - worker.md left it undone; patcher.md changed the product code' \
+    ' after it'
+
+
+def with_parts(parts, left=0, doubts=0):
+    """the view's lines of a head with `parts` under the parts a step left."""
+    head = front.view(
+        ["# f f-1: done"], [], [], [
+            (front.DOUBTS_LEFT, ["doubt %d" % i for i in range(doubts)]),
+            (front.LOST_SEEN, [front.Observed('"' + p + AFTER, front.TAKEN_ON)
+                               for p in parts])], [],
+        part=["item %d" % i for i in range(left)], spans=set())
+    return head, known_of(show_of(ended("\n".join(head))))
+
+
+@pytest.mark.parametrize("count, more", [
+    (1, []), (3, []),
+    (4, ["- and 1 more of the parts a step left, in the handoff"]),
+    (40, ["- and 37 more of the parts a step left, in the handoff"])])
+def test_the_parts_a_step_left_are_three_at_most_then_counted(count, more):
+    parts = ["part %d %s" % (i, "x" * 60) for i in range(count)]
+    lines = ['- "' + p + AFTER for p in parts]
+    head, know = with_parts(parts)
+    assert [l for l in head if l in lines] == lines
+    assert know == lines[:3] + more
+
+
+def test_the_parts_a_step_left_take_no_place_from_what_else_is_known():
+    head, know = with_parts(["neg(2) returns 2"], left=5, doubts=1)
+    assert know == ['- "neg(2) returns 2' + AFTER] + [
+        "- item %d" % i for i in range(5)] + ["- and 1 more in the handoff"]
+
+
+@pytest.mark.parametrize("part", [
+    "the QUESTION form NEEDS a title", 'he said " - x left it undone',
+    "<the line, word for word> is lost"])
+def test_a_part_a_step_left_is_shown_whatever_words_it_holds(part):
+    assert with_parts([part])[1] == ['- "' + part + AFTER]
+
+
+def test_a_long_part_a_step_left_is_cut_and_what_is_said_of_it_is_not():
+    [line] = with_parts(["the list " * 30 + "`neg` is wrong"])[1]
+    assert line.endswith(" the list..." + AFTER) and len(line) < 210
+
+
 def test_a_lowercase_word_that_names_no_protocol_stays():
     head = "\n".join(["# f f-1: done", "", "## not done",
                       "doubts, left as they are:",

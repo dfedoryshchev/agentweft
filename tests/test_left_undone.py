@@ -465,6 +465,78 @@ def test_a_part_a_later_step_did_with_the_gates_green_leaves_the_run_done(
     assert "patcher.md changed the product code after it" in head[seen + 1]
 
 
+def left_line(what, why):
+    return 'LEFT UNDONE: "' + what + '"' + (" - " + why if why else "")
+
+
+def told(what):
+    return ('- "' + what + '" - worker.md left it undone; patcher.md changed'
+            " the product code after it")
+
+
+def under(head, label):
+    """the items of `head` printed under the group `label`."""
+    out = []
+    for line in head[head.index(label) + 1:] if label in head else ():
+        if not line.startswith("- "):
+            break
+        out.append(line)
+    return out
+
+
+def ends_with(head):
+    """the lines the end view shows of a completed run's `head`."""
+    from agentweft.clients.claude_code import render
+
+    return [l for block in render.view(NL.join(head), "completed")
+            for l in block]
+
+
+# what a line on a part may never say, or have a reader take from it
+CLAIMS = ["was done", "not done", "nothing shows", "no test", "names it",
+          "red, then green", "says it did", "green:", "the record", "gate",
+          "for a later step"]
+# a part the patcher did, one it says it left alone, ones nobody did that
+# name what the test names, one with no code in it
+LEFT_PARTS = [
+    ("add(1, 2) returns -1", "a later step makes the fix"),
+    ("neg(2) returns 2", "the patcher makes both"),
+    ("calc.py has no subtract function", "no later step will do it"),
+    ("add should also reject strings", "not a job for the patcher"),
+    ("rename add to plus", "left for the patcher, my test is on add"),
+    ("the second item", "neither i nor the patcher can do this"),
+    ("document add", ""),
+    ("the command line prints add twice", "patcher.md already did it")]
+
+
+def test_every_part_left_before_a_product_change_is_shown_and_no_more_said(
+        tmp_path, monkeypatch):
+    said = ONE + NL.join(left_line(*p) for p in LEFT_PARTS) + NL + left_line(
+        "<the request's words>", "the --until flag")
+    patched = PATCHED + NL + "DID: neg(2) still returns 2, left alone"
+    asked, code, head, journal = run_shipped(tmp_path, monkeypatch, said, ONE,
+                                             patched)
+    assert asked == ["worker.md", "patcher.md", ACCEPT, RETRO]
+    assert code == stops.EXIT_OK, head[:12]
+    assert head[0].partition(": ")[2].partition(" - ")[0] == "done", head[0]
+    lines = [told(what) for what, _ in LEFT_PARTS] + [told("the --until flag")]
+    assert head.index(front.TAKEN_ON) > head.index("## not done")
+    assert under(head, front.TAKEN_ON) == lines
+    assert ends_with(head) == ["to know:"] + lines[:3] + [
+        "- and 6 more of the parts a step left, in the handoff"]
+    assert not [c for c in CLAIMS for l in lines + [front.TAKEN_ON]
+                if c in l]
+
+
+@pytest.mark.parametrize("what, why", LEFT_PARTS)
+def test_the_line_on_a_part_is_the_same_whatever_its_why_says(what, why):
+    run = left_run(Changed(["calc.py"]))
+    run.produced = {"worker.md": left_line(what, why)}
+    assert undone.taken_on(run, [a_pass("worker.md", "tests", True),
+                                 a_pass("patcher.md", "product", True)]) == [
+        told(what)[2:]]
+
+
 def a_pass(step, writes, changed):
     return {"step": step, "writes": writes, "facts": {"changed": changed}}
 

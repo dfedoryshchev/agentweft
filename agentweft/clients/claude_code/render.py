@@ -188,6 +188,27 @@ def decided(parts):
     return out
 
 
+PARTS_MOST = 3
+PART_WIDTH = 120
+MORE_PARTS = "- and %d more of the parts a step left, in the handoff"
+PART = re.compile(r'(- ".*)(" - .* left it undone.*)')
+
+
+def left_parts(parts):
+    """-> a line for each part a step left that the product code changed
+    after, as the head says it, a long part cut: PARTS_MOST of them, then one
+    line counting the rest."""
+    out = []
+    lines = grouped(parts.get(front.OPEN[1]) or [], (front.TAKEN_ON,))
+    for line in lines[:PARTS_MOST]:
+        m = PART.fullmatch(line)
+        if m and len(m.group(1)) > PART_WIDTH:
+            line = clipped(m.group(1)[:PART_WIDTH] + CUT) + m.group(2)
+        out.append(line)
+    more = len(lines) - len(out)
+    return out + ([MORE_PARTS % more] if more else [])
+
+
 def known(parts, first=()):
     """-> the head's lines the operator must know of, `first` before them:
     the work left undone, a doubt, a defect found beside the change, a test
@@ -240,7 +261,8 @@ def cancelled(parts, waits, unanswered, spent):
 
 def view(head, status=None, unanswered=True, spent=""):
     """-> the blocks under an end's outcome line: what waits on the
-    operator, then what he must know, the lead's decisions first, each its
+    operator, then what he must know, the lead's decisions first and the
+    parts a step left (`left_parts`) next, each its
     label and its lines, none when the head holds neither. a cancelled run
     waits on nothing: what it waited on and what it left are said after the
     lead's decisions (`cancelled`)."""
@@ -253,7 +275,7 @@ def view(head, status=None, unanswered=True, spent=""):
         if waits:
             out.append([WAITS] + [l for e in waits for l in e])
         notes = known(parts)
-    notes = decided(parts) + notes
+    notes = decided(parts) + left_parts(parts) + notes
     if notes:
         out.append([KNOW] + notes)
     from agentweft.roles.names import named
