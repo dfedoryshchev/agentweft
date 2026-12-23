@@ -119,6 +119,7 @@ def test_the_next_leg_of_a_run_holds_its_place_too(frozen, monkeypatch):
 
     class Record:
         data = {"workdir": str(place)}
+        folder = tmp_path / "runs" / "f-1"
 
     monkeypatch.setattr(door, "newest", lambda run: tmp_path / "runs" / run)
     monkeypatch.setattr(door.manifest, "load", lambda folder: Record())
