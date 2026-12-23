@@ -28,9 +28,15 @@ a flow that works on whatever it is pointed at says where that goes by writing
 
     # worker
 
-    here is a bug. do not fix it.
+    this step writes the failing test; a later step makes the fix.
+
+    the bug, as it was reported:
 
     {TASK}
+
+the flow's own instruction comes first, and the line right above `{TASK}` only
+labels what follows: an order there reads as part of the request, and a step
+then quotes it as the operator's words.
 
 then one flow serves every bug:
 
@@ -61,8 +67,8 @@ as it was written.
 the run is refused, before anything is called or written, when:
 
 - the flow has no `{TASK}` and a task was given: it would go nowhere
-- the flow has one and no task was given: a worker told "here is a bug" with
-  no bug answers anyway
+- the flow has one and no task was given: a worker told "the bug, as it
+  was reported:" with no bug under it answers anyway
 - both switches are given, or the task is empty, or the file is missing or
   not UTF-8
 

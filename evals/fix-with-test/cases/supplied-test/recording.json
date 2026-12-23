@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-14T20:23:00",
+  "recorded": "2026-12-22T16:36:35",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -56,7 +56,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "36d5c036089906f2368932794e9377c92c26592fb5af2d6a1421c682c1336738",
+      "prompt": "01527706a006854ff82dc2ff6476b1eb9cb18bd8f02d5444b88122f8e1b81652",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_report.py\n",
       "detail": "",
       "retryable": null,

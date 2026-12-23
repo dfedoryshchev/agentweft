@@ -301,7 +301,51 @@ def test_the_shipped_fix_with_test_worker_is_where_its_bug_goes(monkeypatch):
                        config("fix-with-test")) == ["worker.md"]
     words = prompts.load_prompt("fix-with-test", "worker.md", "", "worker",
                                 task="add(1, 2) returns -1")
-    assert "add(1, 2) returns -1" in words.split("do not fix it")[1]
+    assert ("a later step makes the fix.\n\nthe bug, as it was reported:\n\n"
+            "add(1, 2) returns -1\n\nwrite a test") in words
+
+
+def is_labelled(words, given):
+    """whether the paragraph right above `given`, in its one place in
+    `words`, is a label and nothing else: one line ending on a colon."""
+    before, after = words.split(given)
+    label = before[:-2].split("\n\n")[-1]
+    return (before.endswith("\n\n") and after[:1] in ("", "\n")
+            and label.endswith(":") and "\n" not in label
+            and "." not in label)
+
+
+@pytest.mark.parametrize("flow", sorted(
+    p.parent.name for p in FLOWS.glob("*/flow.yaml")))
+def test_the_line_above_the_task_labels_it_and_gives_no_order(
+        flow, tmp_path, monkeypatch):
+    from agentweft.runner.config import config, steps
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(FLOWS)])
+    monkeypatch.setattr("os.isatty", lambda fd: True)
+    named = task.places(prompts.flow_path(flow), config(flow))
+    assert named or flow not in ("build-feature", "code-review",
+                                 "fix-with-test")
+    given = "add(1, 2) returns -1, the operator's own words"
+    asked = asking(monkeypatch)
+    for step in steps(flow):
+        if "instructions.md" not in named and step not in named:
+            continue
+        monkeypatch.setattr(sys, "argv", ["run.py", "step", flow, step[:-3],
+                                          "--task", given])
+        cli.cmd_step()
+        sent, words = asked.pop()
+        assert sent == step and is_labelled(words, given), step
+
+
+def test_the_library_role_that_takes_the_task_labels_it_too():
+    library = Path(prompts.__file__).resolve().parents[1] / "roles" / "library"
+    named = dict((p.name, p.read_text(encoding="utf-8"))
+                 for p in library.glob("*.md"))
+    named = dict((k, v) for k, v in named.items() if task.MARK in v)
+    assert list(named) == ["investigator.md"]
+    assert is_labelled(named["investigator.md"], task.MARK)
 
 
 def test_show_says_where_a_flow_takes_its_task(monkeypatch, capsys):

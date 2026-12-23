@@ -10,8 +10,8 @@ planner.md hands it to the planner, and the workers get the planner's plan the
 way they always did.
 
 a flow with nowhere to put a task refuses one, and a flow with a place refuses
-to start without one: a worker told "here is a bug" with no bug in it answers
-anyway.
+to start without one: a worker told "the bug, as it was reported:" with no bug
+under it answers anyway.
 """
 from pathlib import Path
 

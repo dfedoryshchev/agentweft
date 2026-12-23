@@ -1,6 +1,8 @@
 # worker
 
-here is a bug. do not fix it.
+this step writes the failing test; a later step makes the fix.
+
+the bug, as it was reported:
 
 {TASK}
 
