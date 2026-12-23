@@ -842,12 +842,17 @@ NEW_GROUP = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 # and runs isolated: the call's folder is not the clone the leg came from,
 # and its files must not shadow what the child imports. its first word is the
 # pipe the parent waits on (`_execute_child`): closed as the program takes
-# over, or handed the errno of one that cannot start.
+# over, or handed the errno of one that cannot start. python ignores these
+# signals as it starts and a program keeps what was ignored, so they are put
+# back first, as Popen's `restore_signals` does.
 GROUP_KW = sys.version_info >= (3, 11)
 TRAMPOLINE = [sys.executable, "-I", "-c", "\n".join([
-    "import os, sys",
+    "import os, signal, sys",
     "said = int(sys.argv[1])",
     "os.setpgid(0, 0)",
+    "for name in ('SIGPIPE', 'SIGXFZ', 'SIGXFSZ'):",
+    "    if hasattr(signal, name):",
+    "        signal.signal(getattr(signal, name), signal.SIG_DFL)",
     "os.set_inheritable(said, False)",
     "try:",
     "    os.execvp(sys.argv[2], sys.argv[2:])",

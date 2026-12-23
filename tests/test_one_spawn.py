@@ -9,6 +9,7 @@ import ast
 import errno
 import io
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -202,6 +203,18 @@ def test_below_3_11_a_call_leads_its_own_group_the_moment_it_is_started(
     finally:
         p.kill()
         p.wait(10)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="windows has neither signal")
+@pytest.mark.parametrize("keyword", sorted({tree.GROUP_KW, False}))
+@pytest.mark.parametrize("name", ["SIGPIPE", "SIGXFSZ"])
+def test_a_call_s_program_ends_on_a_signal_python_itself_ignores(
+        monkeypatch, name, keyword):
+    monkeypatch.setattr(tree, "GROUP_KW", keyword)
+    number = int(getattr(signal, name))
+    r = tree.run(["/bin/sh", "-c", "ulimit -c 0; kill -%d $$; echo ignored"
+                  % number], timeout=30)
+    assert (r.returncode, r.stdout) == (-number, "")
 
 
 def test_once_asked_nothing_is_started(notes):
