@@ -639,7 +639,9 @@ each gate keeps its own demand over the one reading:
   `red: false` has to be gone from it. with `command: [...]` that is only the
   claim: the step names its test on a `TEST:` line, as a file or as
   `file::name` (whatever the command takes to run one test; only the part
-  before `::` is looked for), the file has to exist in the run's `workdir`,
+  before `::` is looked for), the file has to exist in the run's `workdir`
+  (a path on a windows share the `workdir` is not on is refused on its words,
+  and its host is never asked),
   and the command runs there with `{test}` replaced by the whole line. a line
   written as prose, `file - name` (any dash), `file, name`, `file :: name` or
   `name in file`, runs as `file::name`, and fails if the file defines no such

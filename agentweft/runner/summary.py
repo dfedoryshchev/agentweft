@@ -2406,12 +2406,17 @@ def past_end(block, place, changed=None):
     the place holds it now: the cite from the top of the place, the file's
     line count, and what `changed(path, bytes)` says of whether the step
     changed the file (True, False, None for not known; None with no
-    `changed`). a file not in the place, or not there, is not read."""
+    `changed`). a file not in the place, or not there, is not read, and a
+    share the place is not on is never asked for one."""
+    from agentweft.guardrails.gates.redtest_gate import other_share
+
     if place is None:
         return []
     root = Path(place).resolve()
     out = []
     for path, first, last in handoff.cites(block):
+        if other_share(path, place):
+            continue
         try:
             target = (root / path).resolve()
             rel = target.relative_to(root).as_posix()

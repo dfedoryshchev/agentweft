@@ -89,6 +89,8 @@ class RedTestGate(Gate):
                                       " is no test to run", "could not run a"
                                       " test: no " + TEST + " line names one")
             for one in named.split():
+                if other_share(one, place):
+                    return self.fail(one + " is outside " + str(place))
                 path = (place / one.split("::")[0]).resolve()
                 try:
                     path.relative_to(place.resolve())
@@ -155,7 +157,7 @@ class RedTestGate(Gate):
         as it was when it is not such a file, or the start cannot be read."""
         s = self.start
         if "::" in named or " " in named or s is None or not s.hashed \
-                or not s.root:
+                or not s.root or other_share(named, place):
             return named
         try:
             rel = (place / named).resolve().relative_to(
@@ -350,6 +352,18 @@ def start_said(s):
             + ", ".join(loose[:NAMED_MOST])
             + (" and " + str(more) + " more" if more > 0 else "")
             + "; without the product code written since")
+
+
+def other_share(path, place):
+    """whether `path` names a share `place`, as it is written or as it
+    resolves (a mapped drive), is not on. judged before the path is resolved,
+    since windows asks the host it names as soon as it is
+    (`shellwrite.share_of`)."""
+    from agentweft.guardrails.shellwrite import share_of
+
+    share = share_of(path)
+    return bool(share) and share not in (
+        share_of(str(place)), share_of(str(Path(place).resolve())))
 
 
 def truth(value):
