@@ -14,6 +14,8 @@ sys.path.insert(0, ".")
 from agentweft.mcp import notice
 from agentweft.runner import door, manifest, stops
 
+import leg_stub
+
 TYPED_1 = "fix the empty list case in calc.py"
 TYPED_2 = "yes, start it"
 SKILL = ("Base directory for this skill: /x/skills/agentweft\r\n\r\n"
@@ -440,7 +442,6 @@ def slow_git(place, monkeypatch):
     """a git that starts another process, as its Windows launcher does, both
     at work for a minute; -> a function to their pids."""
     from agentweft.guardrails import owngit
-    from agentweft.runner import tree
 
     said = place.parent / "pids"
     child = ("import os,time; open(%r, 'a').write('%%d\\n' %% os.getpid());"
@@ -456,8 +457,8 @@ def slow_git(place, monkeypatch):
 
     yield pids
     for pid in pids():
-        if tree.running(pid):
-            tree.end_pid(pid)
+        if leg_stub.up(pid):
+            leg_stub.put_down(pid)
 
 
 def test_the_git_of_a_listing_cut_short_is_ended_with_what_it_started(
@@ -465,15 +466,17 @@ def test_the_git_of_a_listing_cut_short_is_ended_with_what_it_started(
     import time
 
     from agentweft.clients import notices
-    from agentweft.runner import tree
 
     monkeypatch.setattr(notices, "LISTING_S", 3)
     began = time.monotonic()
     assert notices.changed_line(str(place)) == notices.UNLISTED
     assert time.monotonic() - began < 8
-    assert len(slow_git()) == 2
-    left = [p for p in slow_git() if tree.running(p)]
-    assert left == []
+    pids = slow_git()
+    assert len(pids) == 2
+    until = time.monotonic() + 5
+    while any(leg_stub.up(p) for p in pids) and time.monotonic() < until:
+        time.sleep(0.05)
+    assert [p for p in pids if leg_stub.up(p)] == []
 
 
 def test_no_listing_starts_once_its_time_is_up(place, monkeypatch):
