@@ -152,9 +152,11 @@ a command, never from your own reading of the code.
     agrees. A part `show` says a step left, on a line that goes on to say
     whether the product code changed `after it`, is something for the
     operator to look at, not a reason to offer a run: a later step worked
-    after it and may have done it. Offer one for a part a step left only when
-    the outcome line says `done in part`, or the part's line says nothing of
-    a change `after it`; for tests left red, always.
+    after it and may have done it. Offer one only for a part whose line does
+    not hold the words `after it`, or for a test left red (its line reads
+    `<test>: red` or `<test>: error`) when `show` gives no `to carry on:`
+    line: with that line the run itself is what goes on, and a new one pays
+    for its finished steps again.
 12. The `by` on an answer is the run's record of how the answer came, not a
     finding: never tell the operator a hook answered, and never ask the
     operator a run's question before the run asks it.

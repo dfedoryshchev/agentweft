@@ -189,9 +189,11 @@ def test_a_part_a_later_step_worked_after_is_no_reason_to_offer_a_run():
     said = " ".join(item(11).split())
     assert "whether the product code changed `after it`, is something for the" \
         " operator to look at, not a reason to offer a run" in said
-    assert "Offer one for a part a step left only when the outcome line says" \
-        " `done in part`, or the part's line says nothing of a change" \
-        " `after it`; for tests left red, always." in said
+    assert "Offer one only for a part whose line does not hold the words" \
+        " `after it`, or for a test left red (its line reads `<test>: red`" \
+        " or `<test>: error`) when `show` gives no `to carry on:` line: with that line the run" \
+        " itself is what goes on, and a new one pays for its finished steps" \
+        " again." in said
 
 
 def test_item_6_says_a_followed_run_comes_back_as_one_line():
