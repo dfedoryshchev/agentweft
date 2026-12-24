@@ -4,17 +4,20 @@ a software factory for coding agents. it takes a bug or a feature spec and a
 repo, and hands back a tested change. one agent writes the failing test,
 another writes the code, and for a feature two more review it. between them it
 runs the checks itself: the new test has to fail without the change, the whole
-suite has to pass with it, and changing a test that was already there needs
-the operator's ruling. when a check fails or a question is not its to settle,
-the run stops and says why.
+suite has to pass with it (a test that was red before the run is named, not
+held against it), and changing what an older test checks needs the operator's
+ruling, or their word that the lead may decide. a step whose check fails goes
+again once; when it fails again, or a question is not the run's to settle, the
+run stops and says why.
 
 underneath is a harness: a runner and its checks. a flow is a folder: a spec
-that says what it promises, and one markdown file per role. the runner runs
-the roles in order, keeps a journal a stopped run is picked up from, checks
-the output against the promises, and stops at the calls and tokens the flow
-allows. the coding flows are two of the ones that ship; the others write
-digests, release notes and audits. several runs can go side by side, each in a
-git worktree of its own (`--worktree`).
+that says what it promises, and a markdown file for each role it has something
+to tell. the runner runs the roles in order, keeps a record a stopped run is
+picked up from, checks the output against the promises, and stops at the cap
+on calls, and on tokens where the flow or the run sets one. the coding flows
+are two of the ones that ship; the others review a diff, read logs, and write
+digests, summaries, release notes and audits. several runs can go side by
+side, each in a git worktree of its own (`--worktree`).
 
 the specs are the warp, the agents are the weft.
 
@@ -138,8 +141,9 @@ file for it.
   gets the prompt and the check only.
 - **every run is written down.** one line per run, every step's output on disk,
   and a run that dies can be picked up where it fell over.
-- **nothing costs money without a cap.** a flow declares its own ceiling, in
-  calls and tokens, and the run stops at it, mid flow, keeping what it has.
+- **nothing costs money without a cap.** every run has a ceiling on calls, the
+  flow's own or the default of 25, and one on tokens where the flow or the run
+  sets it, and it stops there, mid flow, keeping what it has.
   it is charged what the provider counted, every retry included, and a total
   with an estimate in it says so. a dated price table you can edit turns the
   tokens into money, printed beside what the provider said it cost; a model
