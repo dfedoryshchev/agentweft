@@ -392,10 +392,21 @@ def moved(start):
 def as_started(suite, start, files):
     """whether each of `files` ({file: `seen_red` of it}, tests the run
     started with, red in the place) was red as the run started too: a test in
-    it failed, and since the start nothing moved but other test files."""
+    it failed, and since the start nothing moved but other test files. a
+    failing run stores a first snapshot beside one of them, which is no move
+    of the project's."""
+    own = {snap_of(f) for f in files}
     return all(seen[0] == suites.RED for seen in files.values()) \
         and not moved(start) and all(
-            runs(suite, start.from_place(r)) for r, _ in start.test_changes())
+            runs(suite, start.from_place(r))
+            or r not in start.tests and start.from_place(r) in own
+            for r, _ in start.test_changes())
+
+
+def snap_of(file):
+    """-> where vitest stores the snapshots of the test file `file`."""
+    folder, sep, name = file.rpartition("/")
+    return folder + sep + "__snapshots__/" + name + ".snap"
 
 
 def held(order):

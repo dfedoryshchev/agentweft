@@ -437,6 +437,21 @@ def test_a_given_test_red_after_something_else_moved_proves_nothing(web, rel,
     assert not (r.ok and web.order.proven("tester.md", [r], said(A)))
 
 
+@pytest.mark.parametrize("snap, there, proves", [
+    # vitest stores a first snapshot in a run that fails too
+    ("a.test.ts.snap", False, True), ("a.test.ts.snap", True, False),
+    ("b.test.ts.snap", False, False)])
+def test_a_snapshot_stored_by_the_red_run_leaves_a_given_test_its_proof(
+        web, snap, there, proves):
+    put(web.place, A, "count")
+    if there:
+        put(web.place, "src/__snapshots__/" + snap, "as it was")
+    web.begin()
+    put(web.place, "src/__snapshots__/" + snap, "stored")
+    r = web.red(said(A))
+    assert r.ok and web.order.proven("tester.md", [r], said(A)) is proves
+
+
 def test_a_red_in_a_file_the_run_found_says_to_read_which_test_it_was(web):
     put(web.place, "src/old.test.ts", "count")
     r = web.proves(said("src/old.test.ts"))
