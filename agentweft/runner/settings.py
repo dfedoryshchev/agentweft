@@ -90,7 +90,7 @@ TIERED_FIX = ("names a model or effort, which agentweft does not read from a"
               " connectors file, or ask one for a run with --tier-for /"
               " --model-for / --effort-for")
 NOT_READ = ("is not a preference agentweft reads; declare it under `env:` in"
-            " project.yml if the project's tests read it")
+            " {} if the project's tests read it")
 NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -308,7 +308,7 @@ def tiered(name):
                                   for w in TIERED for t in tiers)
 
 
-def refusal(name, whose, in_place=True):
+def refusal(name, whose, in_place=True, file="project.yml"):
     why = class_of(name)
     said = name + " is set by " + whose + (
         ", inside the place: it " if in_place
@@ -316,7 +316,7 @@ def refusal(name, whose, in_place=True):
     if why is None and tiered(name):
         return said + TIERED_FIX
     if why is None:
-        return said + NOT_READ
+        return said + NOT_READ.format(file)
     return (said + why + ", which is the operator's to set, in their own"
             " environment, their " + SETTINGS_FILE + " or a .env outside the "
             + ("place" if in_place else "repo"))
@@ -388,7 +388,8 @@ def sorted_out(pairs, whose, place, held=None):
             if name.upper() in listed:
                 aside[name] = value
                 continue
-        refused.append(refusal(name, whose, in_place))
+        refused.append(refusal(name, whose, in_place, *(
+            [held.called()] if held else [])))
     if refused:
         raise ValueError("; ".join(dict.fromkeys(refused)))
     return keep, aside

@@ -353,11 +353,11 @@ class Inside(object):
     """a repo under the place, asked of git again only once its HEAD, the
     branch it is on or its index reads otherwise than as the leg started."""
 
-    def __init__(self, place, where):
+    def __init__(self, place, where, file):
         self.name = where.relative_to(place).as_posix()
         self.where = where
         self.glanced = glance(where)
-        self.held = Unmoved(where, inside=False)
+        self.held = Unmoved(where, inside=False, file=file)
 
     def said(self, step):
         if glance(self.where) == self.glanced:
@@ -370,11 +370,13 @@ class Unmoved(object):
     """HEAD, the branches, the tags and the index of the place as a leg of the
     run found them, for a project whose project.yml says `commits: never`, and those of
     the repos under it that were there then. what the operator does to them
-    before the leg starts is never held against a step."""
+    before the leg starts is never held against a step. `file` is what a
+    message calls the project file that says so (`project.Held.called`)."""
 
-    def __init__(self, place, inside=True):
+    def __init__(self, place, inside=True, file="project.yml"):
         self.place = place
-        self.inside = [Inside(Path(place), where)
+        self.file = file
+        self.inside = [Inside(Path(place), where, file)
                        for where in repos_in(place)] if inside else []
         self.index = staged.Index(_git, place)
         self.was = self.now()
@@ -500,7 +502,7 @@ class Unmoved(object):
             return ""
         was = self.was
         rule = (". this project takes no commit from a run, nor a branch or a"
-                " tag (commits: never in project.yml)")
+                " tag (commits: never in " + self.file + ")")
         if now is None or (was.head and not now.head and not now.on):
             return ("HEAD was at " + (was.head[:12] or "no commit")
                     + " and cannot be read by the time " + step + " finished"

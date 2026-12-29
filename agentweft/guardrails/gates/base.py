@@ -373,6 +373,10 @@ class Gate(object):
     def fail(self, detail="", unproven=()):
         return Result(self.name, False, detail, unproven)
 
+    def project_called(self):
+        """-> what a message calls the project file this gate reads."""
+        return self.project.called() if self.project else "project.yml"
+
     def broke(self, detail):
         """a fail the gate caused, not the step: see Result."""
         return Result(self.name, False, detail, broke=True)

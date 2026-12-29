@@ -166,7 +166,7 @@ def at(place, own=None, held=None):
     try:
         skip = held.read().fence()
     except yaml.YAMLError as e:
-        raise ValueError("project.yml: " + str(e))
+        raise ValueError(held.called() + ": " + str(e))
     if skip is None:
         return None
     return Fence(place, skip, own=own)

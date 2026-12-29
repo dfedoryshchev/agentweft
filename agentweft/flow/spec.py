@@ -646,10 +646,10 @@ def check_reject_gate(place=None, held=None):
     except ValueError as e:
         return [str(e)]
     except yaml.YAMLError as e:
-        return ["project.yml: " + str(e)]
+        return [held.called() + ": " + str(e)]
     if not rules:
         return ["gate reject needs an immediate_reject rule with a pattern"
-                " in project.yml; a rule that is only a sentence is handed"
+                " in " + held.called() + "; a rule that is only a sentence is handed"
                 " to the role, and nothing is left for the gate to check"]
     return []
 
@@ -673,14 +673,14 @@ def check_project_gate(said, place=None, held=None):
     except ValueError as e:
         return [str(e)]
     except yaml.YAMLError as e:
-        return ["project.yml: " + str(e)]
+        return [held.called() + ": " + str(e)]
     names = [str(n) for n in have]
     if not said:
         return ["gate project needs a name, one of: "
                 + (", ".join(names) or "none")]
     if said not in have:
-        return ["project.yml has no gate " + str(said) + meant(said, names)
-                + ". there is: " + (", ".join(names) or "none")]
+        return [held.called() + " has no gate " + str(said)
+                + meant(said, names) +". there is: " + (", ".join(names) or "none")]
     return []
 
 

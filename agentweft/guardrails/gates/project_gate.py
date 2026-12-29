@@ -23,7 +23,8 @@ class ProjectGate(Gate):
     def run(self, text):
         said = self.opts.get("name")
         if not said:
-            return self.broke("no name. the command comes from project.yml")
+            return self.broke("no name. the command comes from "
+                              + self.project_called())
         held = self.project or project.hold(self.where)
         if held.text is None:
             return self.broke("no project.yml at " + str(held.path)
@@ -33,9 +34,9 @@ class ProjectGate(Gate):
         except ValueError as e:
             return self.broke(str(e))
         except yaml.YAMLError as e:
-            return self.broke("project.yml: " + str(e))
+            return self.broke(held.called() + ": " + str(e))
         if not argv:
-            return self.broke("project.yml has no gate " + str(said))
+            return self.broke(held.called() + " has no gate " + str(said))
         inner = CommandGate(command=argv, **dict(
             (k, v) for k, v in self.opts.items() if k in PASSED_ON))
         inner.where = self.where

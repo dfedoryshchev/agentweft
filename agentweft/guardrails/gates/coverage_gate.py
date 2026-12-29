@@ -35,7 +35,8 @@ class CoverageGate(Gate):
         odd = [k for k in self.opts if k not in KNOWN]
         if odd:
             return self.broke("unknown option " + ", ".join(odd)
-                             + ". the number comes from project.yml")
+                             + ". the number comes from "
+                             + self.project_called())
         floor = self.opts.get("floor", "overall")
         if floor not in project.COVERAGE_KNOWN:
             return self.broke("no such coverage number " + str(floor)
@@ -55,9 +56,9 @@ class CoverageGate(Gate):
         except ValueError as e:
             return self.broke(str(e))
         except yaml.YAMLError as e:
-            return self.broke("project.yml: " + str(e))
+            return self.broke(held.called() + ": " + str(e))
         if want is None:
-            return self.broke("project.yml has no coverage: " + floor)
+            return self.broke(held.called() + " has no coverage: " + floor)
 
         name = self.opts.get("report", "coverage.xml")
         where = Path(self.where) if self.where else Path(".")

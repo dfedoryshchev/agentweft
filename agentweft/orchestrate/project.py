@@ -103,8 +103,13 @@ class Held(object):
         self.text = text
         self.named = named
 
+    def called(self):
+        """-> the one name a message gives the file: `project.yml` for the
+        place's own, the path of one the operator named."""
+        return str(self.path) if self.named else KEPT
+
     def read(self):
-        whose = str(self.path) + ": " if self.named else COMPLAINS
+        whose = self.called() + ": "
         try:
             data = reader.read(self.text)
         except yaml.YAMLError as e:

@@ -26,7 +26,8 @@ class RejectGate(Gate):
     def run(self, text):
         if self.opts:
             return self.broke("unknown option " + ", ".join(self.opts)
-                             + ". the rules come from project.yml")
+                             + ". the rules come from "
+                             + self.project_called())
         held = self.project or project.hold(self.where)
         if held.text is None:
             return self.broke("no project.yml at " + str(held.path)
@@ -36,11 +37,11 @@ class RejectGate(Gate):
         except ValueError as e:
             return self.broke(str(e))
         except yaml.YAMLError as e:
-            return self.broke("project.yml: " + str(e))
+            return self.broke(held.called() + ": " + str(e))
         rules = proj.rejects()
         if not rules:
-            return self.broke("no immediate_reject rule in project.yml has a "
-                             "pattern, so nothing can be checked")
+            return self.broke("no immediate_reject rule in " + held.called()
+                              + " has a pattern, so nothing can be checked")
 
         if not (text or "").strip():
             return self.fail("the step answered nothing, so no rule was"

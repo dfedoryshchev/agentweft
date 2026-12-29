@@ -192,11 +192,13 @@ class Run(object):
         if self.project.commits() == project.NEVER:
             if self.commits != commits.NONE:
                 raise ValueError(
-                    "project.yml says commits: never, and the flow (or "
+                    self.project.called()
+                    + " says commits: never, and the flow (or "
                     + settings.env_name("commits") + ") says commits: "
                     + self.commits + ". this project takes no commit from a"
                     " run: run it with commits: none")
-            self.unmoved = commits.Unmoved(self.workdir)
+            self.unmoved = commits.Unmoved(self.workdir,
+                                           file=self.project.called())
         if replays(fm) or bounds.declared(fm) or fm.get("spec_files") \
                 or self.suite == baseline.ON or self.reads_spec() \
                 or self.commits != commits.NONE:
