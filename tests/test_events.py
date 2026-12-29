@@ -156,3 +156,11 @@ def test_a_cut_last_line_is_read_past(tmp_path):
         encoding="utf-8")
     assert [e["seq"] for e in events.read(tmp_path)] == [1]
     assert events.read(tmp_path / "none") == []
+
+
+def test_a_line_nested_too_deep_for_json_is_read_past(tmp_path):
+    (tmp_path / events.FILE).write_bytes(
+        b"[" * 200000 + b"\n"
+        + json.dumps({"seq": 1, "type": "run.started"}).encode("utf-8")
+        + b"\n")
+    assert [e["seq"] for e in events.read(tmp_path)] == [1]

@@ -127,7 +127,7 @@ def read(folder):
             continue
         try:
             said = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(said, dict):
             out.append(said)
