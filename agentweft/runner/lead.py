@@ -567,17 +567,27 @@ HUNK_LINES = 40
 
 
 def reason_under(lines, i):
-    """-> the line right under line `i` of an answer's visible `lines`
-    ([(its number, its text)]), "" when it is blank, answers an edit or opens
-    the handoff block, or when a fence or a quote stands between."""
+    """-> the lines right under line `i` of an answer's visible `lines`
+    ([(its number, its text)]) as one, up to a blank one, one that answers an
+    edit or opens the handoff block, or a fence or a quote; "" for none."""
     from .handoff import OPEN
 
-    if i + 1 == len(lines) or lines[i + 1][0] != lines[i][0] + 1:
-        return ""
-    under = lines[i + 1][1].strip()
-    if ANSWERS_EDIT.match(under) or OPEN.match(under):
-        return ""
-    return re.sub(r"^[-*+]\s+", "", under)
+    out = []
+    for n, (at, line) in enumerate(lines[i + 1:], 1):
+        under = line.strip()
+        if at != lines[i][0] + n or not under or ANSWERS_EDIT.match(under) \
+                or OPEN.match(under):
+            break
+        out.append(re.sub(r"^[-*+]\s+", "", under))
+    return " ".join(out)
+
+
+def kept_saying(e):
+    """-> the words that put a lead's reason beside the edit `e` it kept, ""
+    for a confirm with none. a program does not tell a reason from words that
+    take the confirm back, so a person is shown them."""
+    return "the lead kept it, saying: " + e["lead_said"] \
+        if e.get("lead") == CONFIRMED and e.get("lead_said") else ""
 
 
 def edits_page(entries, hunks):
@@ -614,7 +624,7 @@ def edits_read(output, count):
     """-> {number: (verdict, the lead's words)} of each `EDIT <n>:` line of
     a lead's answer outside fences and quotes, numbers 1 to `count` only. a
     confirm is the word alone, a full stop at most after it, its words the
-    line under it (`reason_under`): no reading of a remark on its own line
+    lines under it (`reason_under`): no reading of a remark on its own line
     tells one that takes it back. such a confirm, a reject or push back with
     no words, and every answer to a number answered twice, decide nothing."""
     out, twice = {}, set()

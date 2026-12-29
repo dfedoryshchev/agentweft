@@ -71,6 +71,29 @@ def test_an_added_test_the_lead_confirms_is_kept_and_said_on_the_head(
     assert "+++ b/" + NEW in patch and "# proposed" not in patch
 
 
+def test_what_the_lead_says_under_its_confirm_is_on_the_head_beside_the_test(
+        tmp_path, monkeypatch):
+    """words that take the confirm back are not told from a reason by a
+    program, so the person who reads the head sees all of them."""
+    ran(tmp_path, monkeypatch, {NEW: ADDED}, "EDIT 1: confirm" + NL
+        + "It pins the order the names come in." + NL
+        + "- This test is wrong: the spec asks for the input order." + NL + NL
+        + "That was the page." + NL)
+    said = ("the lead kept it, saying: It pins the order the names come in."
+            " This test is wrong: the spec asks for the input order.")
+    top, _, rest = handoff().partition(NL + "## ")
+    assert "retro: changed " + NEW + "; " + said in top.split(NL)
+    [line] = [l for l in rest.split(NL) if l.startswith("- " + NEW + " (+6")]
+    assert line.endswith("; lead: " + lead.CONFIRMED + "; " + said)
+
+
+def test_a_confirm_with_no_reason_puts_no_line_of_the_lead_s_on_the_head(
+        tmp_path, monkeypatch):
+    place = ran(tmp_path, monkeypatch, {NEW: ADDED}, "EDIT 1: confirm" + NL)
+    assert (place / NEW).is_file()
+    assert "saying:" not in handoff()
+
+
 def test_a_kept_added_test_is_in_the_retros_own_commit(tmp_path, monkeypatch):
     place = ran(tmp_path, monkeypatch, {NEW: ADDED}, mode="wip")
     assert git(place, "show", head(place) + ":" + NEW) == ADDED

@@ -249,6 +249,13 @@ def test_the_line_under_a_confirm_is_its_reason():
             1: (lead.CONFIRMED, "")}, under
 
 
+def test_a_reason_of_several_lines_is_read_whole():
+    more = "It holds." + NL + "But not as it is spelled."
+    for end in ("", NL + "- none", "EDIT 2: confirm", "```"):
+        assert lead.edits_read("EDIT 1: confirm" + NL + more + NL + end, 1) \
+            == {1: (lead.CONFIRMED, more.replace(NL, " "))}, end
+
+
 def test_a_confirms_reason_is_recorded_beside_the_verdict(tmp_path,
                                                           monkeypatch):
     _, place = led(tmp_path, monkeypatch, "EDIT 1: confirm" + NL

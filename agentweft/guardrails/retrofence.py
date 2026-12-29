@@ -550,7 +550,8 @@ class Fenced(object):
                                             "removed", "gate"))
             if e["why"]:
                 line["why"] = e["why"]
-            for key in ("would", "because", "gap", "saved", "lead"):
+            for key in ("would", "because", "gap", "saved", "lead",
+                        "lead_said"):
                 if e.get(key):
                     line[key] = e[key]
             out.append(line)

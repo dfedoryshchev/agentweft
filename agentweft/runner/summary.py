@@ -2907,6 +2907,17 @@ def under(lines, heading, more):
         lines[found[1]:found[1]] = more
 
 
+def _lead_kept(passes):
+    """-> the head's line for each edit of the retro that stays on a confirm
+    of the lead's with words under it, those words whole."""
+    from agentweft.guardrails.retrofence import KEPT
+
+    return ["retro: changed " + e["path"] + "; " + lead.kept_saying(e)
+            for p in passes for e in ((p.get("facts") or {}).get(
+                "kept_facts") or {}).get("edits") or []
+            if e.get("gate") == KEPT and lead.kept_saying(e)]
+
+
 def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     """the handoff the retro read, once the retro has run: the retro's pass
     in the retro section with the sums taken again over every pass, the
@@ -2980,6 +2991,13 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
         lines.insert(put, "retro: " + at(every[-1]) + " ran on "
                      + ("tier " + fell[0] if fell[0] else OWN_MODEL) + ", "
                      + fell[1] + ".")
+    said = _lead_kept(every[len(every) - added:] if added > 0 else [])
+    heads = [n for n, l in enumerate(lines) if l.startswith("## ")]
+    if said and heads:
+        put = heads[0]
+        while put > 1 and not lines[put - 1].strip():
+            put -= 1
+        lines[put:put] = said
     found = section(lines, "run")
     if found:
         top = found[0]

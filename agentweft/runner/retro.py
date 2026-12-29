@@ -1253,6 +1253,8 @@ def reviewed(run, folder, fenced, before, run_id):
         e["lead"] = verdict
         if verdict == lead.UNDECIDED:
             continue
+        if verdict == lead.CONFIRMED:
+            e["lead_said"] = words
         said.append((e, "EDIT " + str(n) + " " + e["path"] + ": " + verdict
                      + (", " + OBSERVED_NOTE if observing
                         and verdict == lead.CONFIRMED
@@ -1305,7 +1307,9 @@ def handed_edits(fenced, went, sha, patch, run_id):
                    + (e.get("because") or "no why given") + "; gap: "
                    + (e.get("gap") or retrofence.NO_GAP)
                    + ("; lead: " + e["lead"] if e.get("lead")
-                      and e["lead"] != lead.NO_LEAD else ""))
+                      and e["lead"] != lead.NO_LEAD else "")
+                   + ("; " + lead.kept_saying(e) if lead.kept_saying(e)
+                      else ""))
     if kept and sha:
         out.append("- undo: git revert " + sha[:12])
     elif kept and patch is not None:

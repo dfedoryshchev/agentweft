@@ -952,7 +952,10 @@ other way, a confirm with anything but a full stop after the word on its line
 (`confirm - only if ...` and `confirm. It asserts nothing.` alike), a reject
 or push back with no words, and a number answered twice decide nothing: the
 edit is `lead: not decided by the lead`, and stays but under `retro_edits:
-observe`. a confirm's reason is the line right under it. what the lead
+observe`. a confirm's reason is the lines right under it, up to a blank one.
+nothing reads whether they take the confirm back, so for an edit that stays
+they are at the top of the handoff and on the edit's own line, whole: `the
+lead kept it, saying: <the reason>`. what the lead
 decided, that reason beside it, is one entry in decisions.md as the lead's,
 written once every edit is where it ends, so a test confirmed and put back
 after reads `confirmed, put back since: <why>`; under `retro_edits:
