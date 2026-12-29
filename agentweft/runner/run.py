@@ -575,7 +575,9 @@ class Run(object):
         looks a file up in, written in `folder`; None when the lane is off,
         the place has none, or the store cannot be read. a fact is written as
         the brief hands it, without its anchored lines: the step that opened
-        the file has them in front of it."""
+        the file has them in front of it. beside that go what each fact is
+        (`considered.told_of`) and what the run's start healed, for a person:
+        the hook reads neither."""
         self.indexed = 0
         store = getattr(self, "facts", None)
         if store is None or store.off:
@@ -595,9 +597,17 @@ class Run(object):
                     "important": f.label == "important",
                     "project_wide": facts.project_wide(f),
                     "text": plain.fact_chunk(f)} for f in found]
+        index = {"facts": entries}
+        try:
+            more = [considered.told_of(store.root, f) for f in found]
+            index = {"facts": [dict(e, **m) for e, m in zip(entries, more)],
+                     "healed": [[c.id, c.how] for c in
+                                getattr(self, "healed", None) or ()]}
+        except Exception as e:
+            print("facts: the index does not say what each fact is: "
+                  + type(e).__name__ + ": " + str(e))
         path = Path(folder) / factsread.INDEX
-        path.write_text(json.dumps({"facts": entries}, indent=1) + "\n",
-                        encoding="utf-8")
+        path.write_text(json.dumps(index, indent=1) + "\n", encoding="utf-8")
         self.indexed = len(entries)
         return path
 

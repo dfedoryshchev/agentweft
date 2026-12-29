@@ -200,6 +200,88 @@ def test_a_step_that_opens_a_file_nobody_named_gets_its_facts_and_its_line_says(
     assert not any(str(tmp_path) in e["text"] for e in index["facts"])
 
 
+def the_index():
+    return json.loads((the_folder() / factsread.INDEX).read_text(
+        encoding="utf-8"))
+
+
+def test_the_index_says_each_facts_kind_anchor_counts_and_why_it_is_stale(
+        tmp_path, monkeypatch, fake_cli):
+    at = a_place(tmp_path)
+    counted = (entry("F-0003", "pkg/cli.py", "main hands argv[0] to parse",
+                     "the cli reads one argument")
+               + "seen: proposed 1, attached 4, honoured 2, contradicted 0 - "
+               "a person's own words" + NL
+               + "written: 2026-11-02 10:31 by runner from retro" + NL)
+    put(tmp_path, "facts/pkg/cli.py.md", counted)
+    put(tmp_path, "facts/pkg/old.md", entry(
+        "F-0004", "pkg/", "pkg had two parsers", "said once", status="stale")
+        + "stale: 2026-11-03 lines changed since it was anchored" + NL)
+    a_run(tmp_path, monkeypatch, fake_cli, ["planner"], answer("done" + NL))
+    assert engine.main() == 0
+    by_id = dict((e["id"], e) for e in the_index()["facts"])
+    kept = ("kind", "label", "anchor", "file", "seen", "written", "stale")
+    assert [by_id["F-0001"].get(k) for k in kept] == [
+        "convention", "important", str(at), "facts/pkg/parse.py.md",
+        {"proposed": 1}, "", ""]
+    assert [by_id["F-0003"].get(k) for k in kept] == [
+        "convention", "", "", "facts/pkg/cli.py.md",
+        {"proposed": 1, "attached": 4, "honoured": 2, "contradicted": 0},
+        "2026-11-02 10:31", ""]
+    assert by_id["F-0004"]["stale"] == (
+        "2026-11-03 lines changed since it was anchored")
+    assert "own words" not in json.dumps(the_index())
+
+
+def test_the_index_keeps_what_the_start_healed(tmp_path, monkeypatch,
+                                               fake_cli):
+    a_place(tmp_path)
+    put(tmp_path, "pkg/parse.py", "# a line put above" + NL + CODE)
+    a_run(tmp_path, monkeypatch, fake_cli, ["planner"], answer("done" + NL))
+    assert engine.main() == 0
+    index = the_index()
+    assert index["healed"] == [["F-0001", "moved"]]
+    [moved] = [e for e in index["facts"] if e["id"] == "F-0001"]
+    assert moved["anchor"].startswith("pkg/parse.py:4-6 sha256:")
+
+
+def test_a_fact_the_index_cannot_tell_of_costs_no_fact_on_a_read(
+        tmp_path, monkeypatch, fake_cli, capsys):
+    from agentweft.runner import considered
+
+    a_place(tmp_path)
+    a_run(tmp_path, monkeypatch, fake_cli, ["planner"], answer("done" + NL))
+
+    def broken(root, fact):
+        raise ValueError("a count too long to read")
+
+    monkeypatch.setattr(considered, "told_of", broken)
+    assert engine.main() == 0
+    assert sorted(e["id"] for e in the_index()["facts"]) == ["F-0001",
+                                                             "F-0002"]
+    assert "healed" not in the_index()
+    assert capsys.readouterr().out.count(
+        "the index does not say what each fact is") == 1
+
+
+def test_the_hook_hands_the_same_bytes_from_an_index_with_the_new_keys(
+        tmp_path, monkeypatch, fake_cli):
+    an_index(tmp_path)
+    a_run(tmp_path, monkeypatch, fake_cli, ["planner"], answer("done" + NL))
+    assert engine.main() == 0
+    whole = the_index()
+    assert "healed" in whole
+    old = {"facts": [dict((k, e[k]) for k in (
+        "id", "scopes", "live", "important", "project_wide", "text"))
+        for e in whole["facts"]]}
+    out = []
+    for name, index in (("new", whole), ("old", old)):
+        path = put(tmp_path, name + "/" + factsread.INDEX, json.dumps(index))
+        argv = [str(tmp_path), str(path), str(path.parent / factsread.FILE)]
+        out.append(factsread.decide(argv, call(tmp_path, "pkg/cli.py")))
+    assert out[0] == out[1] and "F-0003" in out[0]
+
+
 def test_a_place_with_no_facts_sends_no_hook(tmp_path, monkeypatch):
     put(tmp_path, "pkg/parse.py", CODE)
     fake = a_run(tmp_path, monkeypatch, hooked(tmp_path, monkeypatch,

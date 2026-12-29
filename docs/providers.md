@@ -1408,7 +1408,10 @@ and PowerShell, beside the other hooks in the same `--settings`:
                           "--handed", "F-0001,F-0002"]}]}]}}
 
 the runner writes the place's live and stale facts to `facts-index.json` when
-the run's folder is made. after a call on one file of the place, the hook
+the run's folder is made. for a person, and read by no hook, each also says its
+`kind`, `label`, `anchor`, `file`, `seen` counts, day `written` and why it is
+`stale`, and `healed` lists what the run's start changed (id and `moved`,
+`stale`, `retired` or `back`). after a call on one file of the place, the hook
 prints the facts that hold for it as the call's `additionalContext`, which
 the cli hands the model with the result: nearest first, at most 1500
 characters, once a file a session, never one the step's brief handed

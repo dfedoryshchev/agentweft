@@ -8,6 +8,7 @@ it, no gate and no later run reads it, and it holds ids, paths, numbers and
 the words below, never what a fact says.
 """
 import json
+import re
 
 from agentweft.guardrails import redact
 from agentweft.orchestrate import facts
@@ -26,6 +27,7 @@ TASK, SPEC, STEPS, OWN = "task", "spec", "steps", "own"
 HANDED, CUT, PROJECT = "handed", "cut", "project"
 # beside it, where it holds
 CHANGED, STALE, BY_NAME = "changed", "stale", "by-name"
+WRITTEN = re.compile(r"[0-9]{4}(?:-[0-9]{2}){2}(?: [0-9]{2}:[0-9]{2})?")
 
 
 class Seen(object):
@@ -99,6 +101,22 @@ def of(run, seen, handed, fitted, briefed, continued, sent):
         return out
     except Exception as e:
         return type(e).__name__ + ": " + str(e)
+
+
+def told_of(root, fact):
+    """-> what the run's index of the facts keeps of `fact` beside what the
+    on-read hook hands. its `seen` and `written` lines are a person's to edit
+    too, so the counts and the day are read out of them."""
+    from agentweft.guardrails import factsguard
+
+    at = facts.anchor_of(fact)
+    wrote = WRITTEN.match(fact.get("written"))
+    return {"kind": fact.kind, "label": fact.label,
+            "anchor": str(at) if at is not None else "",
+            "file": facts.relative(root, fact.file) if fact.file else "",
+            "seen": factsguard.seen_of(fact),
+            "written": wrote.group() if wrote else "",
+            "stale": fact.get("stale")}
 
 
 def text(seq, step, task, sessions, found):
