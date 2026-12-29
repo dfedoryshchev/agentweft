@@ -786,6 +786,7 @@ LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
              " not changed for it):")
 WOULD_STOP = ("would stop the run, observed only (the outcome is not changed"
               " for it):")
+TO_READ = "of the tests, to read by hand (it stops nothing):"
 STOPPED_SEEN = ("would end the run done in part had it got through, observed"
                 " only (it stopped first):")
 NOT_READ = ("could not be read, observed only (the outcome is not changed for"
@@ -808,7 +809,7 @@ PARTS_LEFT = "## parts a step left"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
 WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
-         WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
+         TO_READ, WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
 
 
 # the tokens the parts a step left may take on the head whatever else is on it

@@ -138,6 +138,9 @@ def test_a_runner_killed_at_its_timeout_shows_nothing(web):
     assert not machines(r, str(web.place))
     assert r.issue == "could not finish: timed out after 1s, so its results" \
         " are not read"
+    assert r.detail.endswith("a test or code that hangs does that; for a file"
+                             " that only needs longer, raise timeout: of the"
+                             " suite in the project file")
 
 
 def test_a_results_file_left_from_an_earlier_run_is_not_read(web):
@@ -285,7 +288,9 @@ def test_an_added_file_that_passes_is_listed_as_a_pin(web):
     r = web.proves(said(A))
     assert "not shown red, listed as a pin: src/b.test.ts" in r.detail
     assert list(web.order.proof["tests"]) == [A]
-    assert r.would[0] == (B + " is a pin: every test in it passes as the code"
+    # it would stop nothing, and the head does not say that it would
+    assert r.would[0] == ("to read: " + B + " is a pin: every test in it"
+                          " passes as the code"
                           " stands, so nothing showed it red")
     assert "src/c.test.ts was added, the TEST: line does not name it, and it" \
         " shows nothing: " in r.would[1]
@@ -303,14 +308,38 @@ def test_an_added_file_vitest_refuses_goes_back_to_the_step_that_added_it(
 
 
 def test_a_file_the_filter_also_catches_does_not_make_the_asked_one_red(web):
-    other = "lib/src/a.test.ts"
+    other = "src/a.test.tsx"
     put(web.place, A, "!pass")
     put(web.place, other, "count")
     web.begin()
     put(web.place, A, "!pass and more")
     r = web.red(said(A))
     assert not r.ok
-    assert "the run took in lib/src/a.test.ts too, which failed" in r.detail
+    assert "the run took in src/a.test.tsx too, which failed" in r.detail
+
+
+def test_a_file_of_that_path_in_another_folder_is_not_taken_in(web):
+    put(web.place, "lib/src/b.test.ts", "!fail")
+    web.begin()
+    put(web.place, A, "count")
+    web.proves(said(A))
+    put(web.place, "src/util.ts", "export const count = 1")
+    put(web.place, B, "!pass")
+    assert web.red(said(B), red=False).ok
+    assert repr((web.place / B).resolve().as_posix()) in web.ran()
+
+
+def test_the_shells_word_to_rewrite_snapshots_does_not_reach_the_runner(
+        web, monkeypatch):
+    from agentweft.guardrails import suitegates
+
+    seen = []
+    monkeypatch.setenv("UPDATE_SNAPSHOT", "1")
+    monkeypatch.setattr(suitegates, "captured", lambda argv, run, **how: (
+        seen.append(how["env"]), subprocess.CompletedProcess(argv, 1, "", ""))[
+            1])
+    web.red(said("src/old.test.ts"))
+    assert seen and "UPDATE_SNAPSHOT" not in seen[0]
 
 
 # --- a test sent back for once the code is written
@@ -330,7 +359,8 @@ def test_a_guard_the_reviewer_asked_for_is_a_pin_and_ends_nothing(web):
     r = web.red(said(B))
     assert r.ok and r.detail == ("not shown red, listed as a pin: src/b.test"
                                  ".ts")
-    assert r.would == [B + " is a pin: every test in it passes as the code"
+    assert r.would == ["to read: " + B + " is a pin: every test in it passes"
+                       " as the code"
                        " stands, so nothing showed it red"]
     assert not web.order.shown_again("tester.md", "tests", [r], said(B))
     assert list(web.order.proof["tests"]) == [A]
@@ -410,8 +440,16 @@ def test_a_red_in_a_file_the_run_found_says_to_read_which_test_it_was(web):
     r = web.proves(said("src/old.test.ts"))
     assert r.detail.endswith("(the run found this file: read that the failing"
                              " test is one the step wrote)")
-    assert r.would == ["src/old.test.ts was there before the run: read that"
-                       " the test that failed in it is one the step wrote"]
+    assert r.would == ["to read: src/old.test.ts was there before the run:"
+                       " read that the test that failed in it is one the step"
+                       " wrote"]
+
+
+def test_once_the_whole_suite_was_green_at_the_start_a_red_is_the_runs(web):
+    web.start.left_out = []
+    put(web.place, "src/old.test.ts", "count")
+    r = web.proves(said("src/old.test.ts"))
+    assert not r.would and "the run found this file" not in r.detail
 
 
 # --- the green side
@@ -464,7 +502,8 @@ def test_the_command_printed_for_a_step_names_its_file():
             if g["gate"] == "red-test":
                 g["command"] = suite.command(True)
     said_so = gate_commands(fm, "worker.md", "TEST: src/a b.test.ts" + NL)
-    assert said_so == ["node v.mjs run src/a b.test.ts --allowOnly=false"]
+    assert said_so == ["node v.mjs run src/a b.test.ts --allowOnly=false"
+                       " --coverage.enabled=false"]
     assert suitegates.on_line("no line") == ""
 
 

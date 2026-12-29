@@ -2,7 +2,7 @@
 needs node: `python stub_vitest.py <log> run [file] <options>`.
 
 it picks its files as vitest does, every `*.test.*` file of the folder whose
-path holds the word asked for, and writes for each what vitest 4.0.18 was
+whole path holds the word asked for, and writes for each what vitest 4.0.18 was
 recorded writing (fixtures/vitest-4.0.18). a test file here is one word that
 src/util.ts has to hold for it to pass, or a line that says what it does:
 `!load <word>` does not load until the word is there, `!skipif <word>` fails
@@ -58,7 +58,8 @@ def main(argv):
         file = path.as_posix()
         if any(p in SKIP for p in path.parts) or path.suffix == ".snap" \
                 or "exclude " + file in config \
-                or asked and not any(a in file for a in asked):
+                or asked and not any(a in path.resolve().as_posix()
+                                     for a in asked):
             continue
         how = "setup" if thrown else state_of(
             path.read_text(encoding="utf-8"), code)

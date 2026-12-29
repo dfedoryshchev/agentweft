@@ -154,7 +154,10 @@ def test_a_guard_the_reviewer_asks_for_does_not_end_the_run(web):
     assert code == stops.EXIT_OK, page
     assert asked[:6] == ["planner.md", "tester.md", "worker.md",
                          "reviewer.md", "tester.md", "reviewer-runs.md"]
-    assert B + " is a pin: every test in it passes as the code stands" in page
+    pin = B + " is a pin: every test in it passes as the code stands"
+    assert "of the tests, to read by hand (it stops nothing):" + NL + "- " \
+        + pin in page
+    assert "to read: " not in page.split("## full")[0]
 
 
 def test_a_case_the_reviewer_asks_for_that_fails_goes_to_the_code(web):
@@ -271,6 +274,7 @@ def test_a_run_is_refused_when_its_control_test_is_not_green(web, capsys, how,
     line, = [l for l in out.splitlines() if l.startswith("refused before")]
     assert line.startswith("refused before any step, nothing is spent: ")
     assert words in line
+    assert ("raise timeout: of the suite" in line) is ("timed out" in words)
     assert "then start it again" in line or "as control:" in line
     assert not state.RUNS.is_dir() or not [
         p for p in state.RUNS.iterdir() if (p / "manifest.json").exists()]
@@ -376,6 +380,29 @@ def test_a_suite_red_before_the_run_refuses_it(web, capsys):
             " failed. src/broken.test.ts: sums > is red: ") in line
     assert "each step would be sent back for what was there before it. make" \
         in line and "or take out what fails, then start it again" in line
+
+
+def test_what_is_run_first_is_said_before_it_starts(web, capsys, monkeypatch):
+    before = []
+    real = suitegates.started
+    monkeypatch.setattr(suitegates, "started", lambda *a, **k: (
+        before.append(capsys.readouterr().out), real(*a, **k))[1])
+    web.run("fix-with-test", {}, {})
+    line, = [l for l in before[0].splitlines()
+             if l.startswith("before any step, in ")]
+    assert "run src/old.test.ts --allowOnly=false" in line
+    assert "` and then `" in line and line.endswith(
+        "this runs the project's own vitest config, setup files and tests,"
+        " and whatever they reach (a database, a service, what a .env names)")
+
+
+def test_a_whole_suite_past_its_time_refuses_and_names_the_key(web, capsys):
+    put(web.place, "src/slow.test.ts", "!hang")
+    web.declare(suite_timeout=1)
+    code, asked = web.run("build-feature", {}, {})
+    assert code == 1 and asked == []
+    assert "or raise suite_timeout: of the suite in the project file, then" \
+        " start it again" in capsys.readouterr().out
 
 
 def test_a_run_that_carries_red_tests_starts_on_them(web, capsys):

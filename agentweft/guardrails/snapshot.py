@@ -429,8 +429,9 @@ class Snapshot(object):
         # changed for a retro in a leg before this one (`kept_out`)
         self.runner = {}
         # the test files a run of a declared suite left out as the run
-        # started, by path from the place (`suitegates.ready`)
-        self.left_out = []
+        # started, by path from the place, None when that run was not seen
+        # green (`suitegates.ready`)
+        self.left_out = None
         self.root = None
         self.start = None
         self.tests = {}
@@ -553,7 +554,8 @@ class Snapshot(object):
                 "start": self.start, "own": self.own, "why": self.why,
                 "hashed": self.hashed, "ingit": self.ingit, "tests": self.tests,
                 "specs": self.specs, "product": self.product,
-                **({"left_out": self.left_out} if self.left_out else {}),
+                **({} if self.left_out is None
+                   else {"left_out": self.left_out}),
                 "loose": dict((rel, self._on_disk(rel, data))
                               for rel, data in self.loose.items())}
 
@@ -897,7 +899,7 @@ def load(folder):
         shot.ingit = bool(data.get("ingit"))
         shot.tests = dict(data.get("tests") or {})
         shot.specs = dict(data.get("specs") or {})
-        shot.left_out = list(data.get("left_out") or [])
+        shot.left_out = data.get("left_out")
         shot.product = dict((rel, sha) for rel, sha
                             in (data.get("product") or {}).items()
                             if not shot.runners(rel))

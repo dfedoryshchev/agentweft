@@ -22,10 +22,15 @@ from .snapshot import WHOLE_FILE, _sha, changed, take
 
 LINE = "TEST:"
 ONE_FILE, EVERY_FILE = 120, 300
+FILE_KEY = "timeout: of the suite in the project file"
+SUITE_KEY = "suite_timeout: of the suite in the project file"
 NO_REPLAY = "this suite has no replay"
 REFUSED = "refused before any step, nothing is spent: "
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
+# starts each line of a result's `would` that stops no run and is for a
+# person to read (`summary.would_stop`)
+READ = "to read: "
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
 Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
@@ -41,6 +46,10 @@ def started(suite, place, seconds, read, file=None, keep=None):
     file: `read(exit, results, console)` gives its outcome. `keep(console,
     results)` keeps the run."""
     argv = suite.command(file is not None, results=True)
+    if file is not None:
+        # the word is looked for anywhere in a path, and only a whole path
+        # is in no other folder's
+        file = (Path(place).resolve() / file).as_posix()
     # a runner that was ended may still hold its file on windows
     with tempfile.TemporaryDirectory(prefix="agentweft-results-",
                                      ignore_cleanup_errors=True) as tmp:
@@ -49,6 +58,9 @@ def started(suite, place, seconds, read, file=None, keep=None):
                 else w.replace(suites.RESULTS, str(path)) for w in argv]
         try:
             with fresh_python(where=place) as env:
+                # with it in the shell vitest rewrites every stored snapshot
+                # to what the code gives, so each of those tests passes
+                env.pop("UPDATE_SNAPSHOT", None)
                 r = captured(argv, subprocess.run, cwd=str(place), env=env,
                              timeout=seconds)
         except subprocess.TimeoutExpired:
@@ -89,7 +101,9 @@ def failed(gate, ran, said):
     run out of time is sent back, since a test or code the step wrote can
     hang."""
     if ran.late:
-        return gate.could_not(False, said, "could not finish: "
+        return gate.could_not(False, said + ". a test or code that hangs does"
+                              " that; for a file that only needs longer, raise "
+                              + FILE_KEY, "could not finish: "
                               + ran.outcome.said)
     if ran.outcome.state != suites.BROKE:
         return gate.fail(said)
@@ -100,7 +114,7 @@ def failed(gate, ran, said):
 
 def ready(fm, runs, place, resuming=False, carrying=False):
     """-> the test files the project leaves out of a run of its whole suite,
-    [] when none is or none was run. raises ValueError, before a step is paid
+    None when that was not seen green. raises ValueError, before a step is paid
     for, when the suite `fm` is on cannot show red in `place`: its control
     test, a file known to be green, is not. a broken install fails every test
     the way a missing module does, and only this tells the two apart. the
@@ -110,15 +124,28 @@ def ready(fm, runs, place, resuming=False, carrying=False):
     nothing is run. a resumed leg finds the place as a step left it, so there
     only a runner that cannot run refuses, a control that is not green is
     printed and the whole suite is not run. a run that is `carrying` tests
-    of an earlier one starts on red ones, so there a red is printed."""
-    suite, place = control_green(fm, runs, place, resuming), Path(place)
-    timed = [g.get("timeout") for s in fm.steps for g in s.get("gates") or []
-             if of(g.get("command")) and g.get("gate") == "command"
-             and runs(s, g)]
-    if suite is None or resuming or not timed:
-        return []
+    of an earlier one starts on red ones, so there a red is printed. what is
+    run is said before it is: it is the project's own code."""
+    gates = [g for s in fm.steps for g in s.get("gates") or []
+             if of(g.get("command")) and runs(s, g)]
+    if not gates:
+        return None
+    suite, place = of(gates[0]["command"]), Path(place)
+    timed = [] if resuming else [g.get("timeout") for g in gates
+                                 if g["gate"] == "command"]
+    commands = ([typed(suite, suite.control)] if suite.control else []) \
+        + ([typed(suite)] if timed else [])
+    if commands:
+        print("before any step, in " + str(place) + ": `"
+              + "` and then `".join(commands) + "`. this runs the project's"
+              " own vitest config, setup files and tests, and whatever they"
+              " reach (a database, a service, what a .env names)", flush=True)
+    control_green(fm, suite, runs, place, resuming)
+    if not timed:
+        return None
     files = files_of(suite, take(place))
-    o = suite_run(suite, place, timed[0], files).outcome
+    ran = suite_run(suite, place, timed[0], files)
+    o = ran.outcome
     if o.state == suites.GREEN:
         print("the whole suite is green as the run starts: " + o.said)
         if o.at:
@@ -131,24 +158,26 @@ def ready(fm, runs, place, resuming=False, carrying=False):
         return []
     if carrying and o.state in (suites.RED, suites.LOAD):
         print("red as the run starts, and carried: " + o.said)
-        return []
+        return None
     raise ValueError(
         REFUSED + "the whole suite is not green as it is: " + o.said
         + ". each step would be sent back for what was there before it. make"
-        " `" + subprocess.list2cmdline(suite.command(False)) + "` pass in "
-        + str(place) + ", or take out what fails, then start it again")
+        " `" + typed(suite) + "` pass in " + str(place) + (
+            ", or raise " + SUITE_KEY if ran.late else
+            ", or take out what fails") + ", then start it again")
 
 
-def control_green(fm, runs, place, resuming):
-    """-> the suite `fm` is on, None for none, once its control test is seen
-    green (`ready`)."""
+def typed(suite, file=None):
+    """-> the command a person types for one file, or for every one."""
+    return subprocess.list2cmdline([
+        file if w == suites.TEST else w for w in suite.command(bool(file))])
+
+
+def control_green(fm, suite, runs, place, resuming):
+    """raises ValueError when the control test of `suite` is not green in
+    `place` (`ready`)."""
     from agentweft.flow.spec import own_steps
 
-    suite = next((of(g.get("command")) for s in fm.steps
-                  for g in s.get("gates") or []
-                  if of(g.get("command")) and runs(s, g)), None)
-    if suite is None:
-        return None
     if own_steps(fm.raw) and any(
             g.get("gate") == "red-first" and runs(s, g)
             for s in fm.steps for g in s.get("gates") or []):
@@ -156,25 +185,27 @@ def control_green(fm, runs, place, resuming):
                          " replay, and " + NO_REPLAY)
     if suite.control is None:
         print("tests: " + suite.name + " names no control:, so nothing shows"
-              " before the first step that its runner works here")
-        return suite
+              " before the first step that its runner works here, and a test"
+              " file that does not load is never a red test")
+        return
     file = _file(suite.control, place)
     if file:
-        o = one(suite, file, place).outcome
+        ran = one(suite, file, place)
+        o = ran.outcome
         if o.state == suites.GREEN:
             print("the control test " + file + " is green")
-            return suite
+            return
         said = "the control test " + named_in(file, o)
-        todo = ". make `" + subprocess.list2cmdline([
-            file if w == suites.TEST else w for w in suite.command(True)]) \
-            + "` pass in " + str(place) + ", then start it again"
+        todo = ". make `" + typed(suite, file) + "` pass in " + str(place) \
+            + (", or raise " + FILE_KEY if ran.late else "") \
+            + ", then start it again"
     else:
         said = "the control test " + suite.control + " is no file in " \
             + str(place)
         todo = ". name a small test file that passes there as control:"
     if resuming and (not file or o.state != suites.BROKE):
         print(said + ", as the run left the place")
-        return suite
+        return
     raise ValueError(REFUSED + said + todo)
 
 
@@ -398,7 +429,7 @@ def red(gate, suite, files, place):
            " code is written and " + NO_REPLAY + "): " + s for s in after]
         + (["not shown red, listed as a pin: " + ", ".join(pins)]
            if pins else []))
-    out.would = would
+    out.would = [READ + w for w in would]
     out.files = shown or None
     return naming(out, files)
 
@@ -417,8 +448,9 @@ def red_said(file, outcome, start):
 
 
 def found_there(file, start):
-    """whether `file` was there as the run started and the run changed it."""
-    return start is not None and any(
+    """whether `file` was there as the run started, the run changed it, and
+    nothing showed its tests green before that."""
+    return start is not None and start.left_out is None and any(
         rel in start.tests and start.from_place(rel) == file
         for rel, _ in start.test_changes())
 
@@ -544,7 +576,12 @@ def every(gate, suite, why):
     if start is None or not start.hashed:
         start = take(place)
     ran = suite_run(suite, place, seconds_of(gate), files_of(suite, start),
-                    start.left_out, keeper(gate, "place"))
+                    start.left_out or (), keeper(gate, "place"))
+    if ran.late:
+        return gate.broke("the whole suite " + ran.outcome.said + why + ". the"
+                          " step is not sent back for it: run `" + typed(suite)
+                          + "` in " + str(place) + " to see whether something"
+                          " in it hangs, or raise " + SUITE_KEY)
     said = ran.outcome.said + why
     return gate.ok(said) if ran.outcome.state == suites.GREEN \
         else failed(gate, ran, said)
@@ -618,12 +655,12 @@ def red_first(gate, suite):
         + ("; not shown red, so not counted as coverage (" + NO_REPLAY + "): "
            + ", ".join(late) if late else ""))
     out.tests, out.files = record, files
-    out.would = would + elsewhere(suite, start) + [
+    out.would = [READ + w for w in would + elsewhere(suite, start) + [
         f + " is not as it was when it was shown red: the test that failed is"
         " still in it by its name, so read that it still asks the same"
         for f in red if f in proved and sha_now(place, f) != proved[f]] + [
         f + ", shown red before the code, is gone from the place"
-        for f in gone]
+        for f in gone]]
     return out
 
 

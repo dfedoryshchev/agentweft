@@ -69,6 +69,7 @@ def test_a_load_mended_in_the_test_itself_is_no_red_then_green(web):
     r = first(web)
     assert r.ok and r.tests[0]["before"] == "not shown red"
     assert r.would == [
+        "to read: "
         "src/a.test.ts is not counted as red then green: it did not load"
         " before the code and the file has changed since, so what kept it from"
         " loading may have been its own mistake"]
@@ -113,8 +114,8 @@ def test_a_proved_file_whose_bytes_moved_is_named(web):
     put(web.place, A, "other")
     r = first(web)
     assert r.ok and r.would == [
-        A + " is not as it was when it was shown red: the test that failed is"
-        " still in it by its name, so read that it still asks the same"]
+        "to read: " + A + " is not as it was when it was shown red: the test"
+        " that failed is still in it by its name, so read that it still asks the same"]
 
 
 def test_a_test_that_failed_and_is_skipped_now_is_no_red_then_green(web):
@@ -154,6 +155,7 @@ def test_a_renamed_test_in_a_moved_file_is_said_and_not_counted(web):
         "no test file is shown red before the code and green now; not counted"
         " as red then green: src/a.test.ts (`sums > is red`, which failed")
     assert r.would == [
+        "to read: "
         "src/a.test.ts is not counted as red then green: `sums > is red`,"
         " which failed before the code, is not in the results now: renamed or"
         " taken out"]
@@ -181,8 +183,8 @@ def test_a_proved_file_that_is_gone_is_named_and_never_the_only_proof(web):
     put(web.place, "src/util.ts", "export const count = 1")
     (web.place / B).unlink()
     r = first(web)
-    assert r.ok and r.would == [B + ", shown red before the code, is gone"
-                                " from the place"]
+    assert r.ok and r.would == ["to read: " + B + ", shown red before the"
+                                " code, is gone from the place"]
     (web.place / A).unlink()
     put(web.place, "src/c.test.ts", "count")
     r = first(web)
@@ -207,8 +209,9 @@ def test_a_new_file_of_another_runner_is_said_and_stops_nothing(web):
     put(web.place, "src/__tests__/setup.ts", "globalThis.x = 1")
     r = first(web)
     assert r.ok and [t["test"] for t in r.tests] == [A]
-    assert r.would == ["e2e/login.spec.ts was added and this suite does not"
-                       " run it, so nothing shows it passes"]
+    assert r.would == ["to read: e2e/login.spec.ts was added and this suite"
+                       " does not run it, so nothing shows it passes"]
+    assert "login" not in web.ran()
 
 
 def test_a_supplied_test_is_red_then_green_with_no_new_test(web):

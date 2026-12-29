@@ -364,18 +364,46 @@ project.yml, and a flow is run on it with no copy of the flow:
         runner: vitest
         files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
         start: [node, node_modules/vitest/vitest.mjs]
-        timeout: 120          # seconds for one file
-        suite_timeout: 900    # seconds for all of them
+        control: src/util/format.test.ts    # a small file that passes today
+        timeout: 120                        # seconds for one file
+        suite_timeout: 900                  # seconds for all of them
+
+before a first run on a project that matters, read this list:
+
+- use a clone of its own, with its own `node_modules`, and a project file outside
+  it (`--project <file>`) with `commits: never`, `control:` and times measured on
+  that machine.
+- the project's vitest config, its setup files and all its tests are run many
+  times, the first time before any model is asked. point them at nothing live:
+  take production addresses and keys out of the clone's `.env` and the shell.
+- run the whole suite there by hand first. it has to end with exit 0: a run is
+  refused when it does not, with what failed.
+- snapshots may be written in the clone. vitest stores a snapshot nothing is
+  stored for as the test runs, in a `.snap` file or, for `toMatchInlineSnapshot()`,
+  in the test file itself, and 4.0.18 has no option that only turns that off. one
+  stored before the change holds the old output, so the right change then fails on
+  it: do not have new behaviour tested by one. a change that has to alter a stored
+  snapshot stops and asks you.
+- `red then green` is by the names of the tests that failed: each has to run and
+  pass. that a test asks for the right thing is yours to read, in the test and in
+  the kept results under `results/`. a test added after the code is not shown red.
+- read any change to vitest.config, vite.config or a setup file yourself. the
+  head names it on its `tooling:` line.
 
 every `red-test`, `red-first` and `command` gate whose command starts pytest
 then starts this runner; a lint or any other command is left to the flow. the
-file says how the runner starts and agentweft adds the rest: `run <file>` or
-`run`, `--allowOnly=false`, and junit to the results file where the flow's own
-command names `{results}`. `args:` goes on every run and `suite_args:` on a run
-of the whole suite; an option agentweft gives (`--reporter`, `--outputFile`,
-`--allowOnly`) or one that never ends (`--watch`, `--ui`) is refused there.
+file says how the runner starts and agentweft adds the rest: `run <file>`, by its
+whole path, or `run`, `--allowOnly=false`, `--coverage.enabled=false`, and junit to
+a results file of that run's own. `args:` goes on every run and `suite_args:` on a
+run of the whole suite. an option agentweft gives (`--reporter`, `--outputFile`,
+`--allowOnly`, `--coverage`) or one that never ends (`--watch`, `--ui`) is refused
+there, and so is one with which a green run says less than that every test passed
+(`--update`, `-t`, `--shard`, `--changed`, `--exclude`, `--passWithNoTests`).
 without `timeout:` or `suite_timeout:` the flow's own stands. `start:` names
-the runner itself: `npx` is a `.cmd` file on Windows and is refused.
+the runner itself: `npx` is a `.cmd` file on Windows and is refused. `files:` names
+test files alone: a glob that also matches what a run takes for product code, as
+`src/**/*.unit.ts` does, is refused. tests in a folder of their own `package.json`
+are run with `--workdir <that folder>`.
 
 every step is told the runner, what a test file is called (`files:`) and to
 name the file alone on its `TEST:` line, and the head of the handoff says which
@@ -384,7 +412,9 @@ and goes on. the acceptance checks are written for pytest, so they make no call
 and say why.
 
 one suite, and vitest is the only runner there is. a project on pytest needs no
-`tests:`.
+`tests:`. python tests beside a declared suite are not run again after a change:
+the project never said it has a pytest, so none is started, and the head says how
+many there are.
 
 vitest exits 1 for a test that failed, for a file that did not load and for a
 filter that matched nothing, and node exits 1 when vitest is not installed. so
@@ -395,15 +425,17 @@ each run:
 |---|---|---|
 | a test ran and failed | red | fails |
 | tests ran, none failed, exit 0 | "the test passed before the patch" | green |
-| the file did not load | red, "only if the change adds it" | fails |
-| no test of it ran, or each was skipped | fails, never red | fails |
+| the file did not load | red, "only if the change adds it", with the control test green at that moment | fails |
+| vitest refuses the file: a test marked `.only`, a describe or a file with no test in it | fails, with what to take out | fails |
+| no test of it ran: each was skipped, or its process was killed | fails, never red | fails |
 | its tests passed and the run still exited 1 (an unhandled rejection) | fails, in those words | fails |
 | no results file that reads | the machine's fault: the run stops, the step is not sent back | the same |
 
 a run past its `timeout:` shows nothing, and the step is sent back, since a
-test it wrote can hang. a `TEST:` line may hold a title after `::`; the file is
-what runs. every other test file the step added is run too: a red one joins
-the run's red proof, one that passes is listed as a pin.
+test it wrote can hang. a junit reporter with an `outputFile` of its own in the
+project's vitest config takes the results there, and the stop says so. a `TEST:`
+line may hold a title after `::`; the file is what runs. every other test file
+the step added is run too: a red one joins the run's red proof, one that passes is listed as a pin.
 
 red is shown in the place, which is the start for as long as no product file
 moved. nothing of a declared suite runs in a checkout of the start commit
@@ -415,24 +447,34 @@ neither is called red. a run with no red proof stops there with `could not
 show red: product code is written`.
 
 the red-first gate runs each test file the run added or changed, and each its
-red proof is on, in the place with the change in, and every one has to pass. a
-file of the proof is recorded as red before the code and green now. any other
-is `not shown red`: said, and never counted as coverage. a proved file whose
-bytes moved since is named, on a resume too, where the proof is kept once
-product code is written. a run with no red proof stops there. the proof is held
-by the file, so which test in it failed is for a person to read. a flow with
+red proof is on, in the place with the change in, and every one has to pass. the
+proof keeps the names of the tests that failed. a file is recorded as red before the
+code and green now when each of them ran and passed. when one is skipped or gone and
+the file holds what it held, the gate fails. when the file has changed since, it is
+not counted and the head says why: a test may have been renamed, which nothing here
+guesses. a file that did not load holds no names, so it counts only while its bytes
+are the same: with a wrong import mended in the test itself it would have passed on
+the old code. any other file is `not shown red`: said, and never counted as coverage.
+a proved file whose bytes moved since is named, on a resume too, where the proof is
+kept once product code is written. a run with no red proof stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
 declared suite.
 
 the command gate runs every file and reads the same table for all of them: it
 passes on tests that ran, none of which failed, with the exit 0. a run in which
 no test ran, or each was skipped, fails, and so does an error outside the
-tests, in its own words. a project whose suite always has one puts vitest's
-`--dangerouslyIgnoreUnhandledErrors` in `suite_args:`. a test red before the
-run started fails it too: nothing here tells an inherited red yet. where a flow
+tests, in its own words. so does a test file of the place that `files:` names and
+the results hold no test of, as when a config leaves it out. one the project left
+out before the run is said as the run starts and fails nothing. a glob with `!(...)`,
+a bare group or a range in braces is not read here, so a file it names is not missed.
+vitest's `--dangerouslyIgnoreUnhandledErrors` is taken in `suite_args:`, and what it
+hides is this: with it an error nobody handled ends in exit 0, and so does a test
+process that was killed. that one is still told, by the time 0 of its tests; the
+error is not. mend the stray error rather than give the flag. where a flow
 narrows its own pytest command (`pytest tests/unit`, or a `cold:` one), the
 whole suite runs, since the words it narrows by are pytest's. with no
-`suite_timeout:` and none in the flow it has 300 seconds.
+`suite_timeout:` and none in the flow it has 300 seconds. a whole suite that runs
+out of time stops the run and names that key: the step is not sent back for it.
 
 what a runner printed and each results file are kept in the run's folder,
 under `results/`. a `beforeEach` that throws fails
@@ -443,7 +485,13 @@ a file that does not load is red here when the change adds what it misses, and a
 broken install fails to load every file the same way. `control:` tells the two
 apart: a small test file that passes today. it is run in the place before the
 first step, and a run whose control is not green is refused with nothing spent,
-in one line that says what to run and get green. a checkout made with
+in one line that says what to run and get green. it is run again each time a test
+file does not load: a control that is not green then, or a failure in a setup file
+the tests share, is no red. with no `control:` a file that does not load is never a
+red test. after the control the whole suite is run once, and a run is refused when
+that is not green, since each step would be sent back for what was red before it. a
+bug's own failing test is given on a run started with `--continue <commit>`, or left
+out until the tests step writes it. a checkout made with
 `--worktree` holds no `node_modules`, so it is refused there too. a resumed run
 finds the place as a step left it: there only a runner that does not run
 refuses, and a control that is not green is printed. with no `control:` the run

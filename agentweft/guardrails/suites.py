@@ -41,24 +41,31 @@ SHIMS = ("npx", "npm", "pnpm", "pnpx", "yarn", "bunx")
 class Adapter(object):
     """the words one runner takes. `one` runs the file at TEST, `suite` every
     file, `results` writes junit to RESULTS, `always` goes on every run.
-    `own` names the options only the adapter may give, plain (`plain`)."""
+    `own` names the options only the adapter may give and `less` those with
+    which a green run says less than that every test passed, both plain
+    (`plain`)."""
 
-    def __init__(self, one, suite, results, always, own):
+    def __init__(self, one, suite, results, always, own, less=()):
         self.one = one
         self.suite = suite
         self.results = results
         self.always = always
         self.own = own
+        self.less = less
 
 
 ADAPTERS = {
-    # vitest lets a stray `it.only` hide every other test outside CI
+    # vitest lets a stray `it.only` hide every other test outside CI. coverage
+    # writes a folder that reads as the step's own files where git does not
+    # ignore it, and its thresholds fail a run of one file
     "vitest": Adapter(
         one=["run", TEST], suite=["run"],
         results=["--reporter=junit", "--outputFile=" + RESULTS],
-        always=["--allowOnly=false"],
+        always=["--allowOnly=false", "--coverage.enabled=false"],
         own=("reporter", "outputfile", "allowonly", "noallowonly", "watch",
-             "w", "ui")),
+             "w", "ui", "coverage", "nocoverage"),
+        less=("update", "u", "testnamepattern", "t", "shard", "changed",
+              "passwithnotests", "exclude", "mergereports", "standalone")),
 }
 
 
@@ -215,7 +222,9 @@ def told(found):
                 " as it is: later cases go in a file of their own.\n"
                 if s.control else "no proof of anything: import the module"
                 " inside the test (`await import(...)`), so that the file"
-                " loads and the test fails.\n"))
+                " loads and the test fails.\n")
+            + "do not test new behaviour by a snapshot: the first run stores"
+            " what the code gives as it is.\n")
 
 
 def unmatched(found, paths):
@@ -662,6 +671,28 @@ def _glob(pattern):
         return None
 
 
+def _no_tests(pattern):
+    """-> a path for each way to fill the glob `pattern` in that a run takes
+    for product code and not for a test (`snapshot.is_test`)."""
+    from .snapshot import is_test
+
+    found = [pattern]
+    while any("{" in p and re.search(r"\{[^{}]*\}", p) for p in found):
+        found = [p[:m.start()] + w + p[m.end():] if m else p
+                 for p in found for m in [re.search(r"\{([^{}]*)\}", p)]
+                 for w in (m.group(1).split(",") if m else [""])]
+    out = []
+    for p in found:
+        p = re.sub(r"\?\([^()]*\)", "", p)
+        p = re.sub(r"[@+*]\(([^()|]*)[^()]*\)", r"\1", p)
+        p = re.sub(r"\[[!^]?([^\]])[^\]]*\]", r"\1", p)
+        # any extension: a runner of js tests takes no other
+        p = re.sub(r"\.\*+$", ".ts", p)
+        p = re.sub(r"\*+|\?", "a", p.replace("**/", "a/"))
+        out += [] if is_test(p) else [p]
+    return out
+
+
 def check(block):
     """-> the complaints on a `tests:` block, in its own order."""
     if not isinstance(block, list) or not block:
@@ -681,6 +712,13 @@ def check(block):
     elif _words(bad, "files", said["files"], "names no file"):
         bad.extend("files: " + g + " should be a glob from the top of the"
                    " place" for g in said["files"] if _out_of_place(g))
+        bad.extend("files: " + g + " also names files that are product code"
+                   " here, as " + p + " would be, so a tests step would fail"
+                   " for writing one. a test file's name ends in .test.ts or"
+                   " .spec.ts (or .js, .tsx and so on), or a folder over it"
+                   " is test, tests or __tests__"
+                   for g in said["files"] if not _out_of_place(g)
+                   for p in _no_tests(g)[:1])
     if said.get("start") is None:
         bad.append("needs start, the words that start the runner, as in "
                    + EXAMPLE)
@@ -774,10 +812,18 @@ def plain(word):
 
 
 def _options(bad, key, words, runner):
-    own = ADAPTERS[runner].own if isinstance(runner, str) \
-        and runner in ADAPTERS else ()
-    bad.extend(key + ": " + w + " is agentweft's to say, so leave it out"
-               for w in words if plain(w) in own)
+    a = ADAPTERS.get(runner) if isinstance(runner, str) else None
+    if a is None:
+        return
+    for w in words:
+        # `-ut x` is `-u -t x`
+        said = set(w[1:]) if re.match(r"-[a-z]{2,}$", w) else {plain(w)}
+        if said & set(a.own):
+            bad.append(key + ": " + w + " is agentweft's to say, so leave it"
+                       " out")
+        elif said & set(a.less):
+            bad.append(key + ": " + w + " makes a green run mean less than"
+                       " that every test passed, so leave it out")
 
 
 def _out_of_place(path):

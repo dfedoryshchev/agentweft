@@ -50,7 +50,7 @@ def test_a_flow_on_a_declared_suite_starts_that_runner():
     fm = suites.apply(config("fix-with-test"), held())
     cmd = redorder.test_command(fm)
     assert cmd == ["node", "node_modules/vitest/vitest.mjs", "run", "{test}",
-                   "--allowOnly=false"]
+                   "--allowOnly=false", "--coverage.enabled=false"]
     assert cmd.suite.name == "unit"
     assert isinstance(cmd, list)
 
@@ -62,7 +62,8 @@ def test_every_pytest_gate_of_a_flow_moves_and_carries_its_suite():
     assert all(c.suite.runner == "vitest" for _, c in now)
     assert not any("pytest" in w for _, c in now for w in c)
     assert dict(now)["command"] == ["node", "node_modules/vitest/vitest.mjs",
-                                    "run", "--allowOnly=false"]
+                                    "run", "--allowOnly=false",
+                                    "--coverage.enabled=false"]
 
 
 def test_the_results_words_go_where_the_flow_named_a_results_file():
@@ -71,7 +72,8 @@ def test_the_results_words_go_where_the_flow_named_a_results_file():
     now = dict(commands(suites.apply(config("build-feature"), held())))
     assert now["red-first"] == [
         "node", "node_modules/vitest/vitest.mjs", "run", "{test}",
-        "--reporter=junit", "--outputFile={results}", "--allowOnly=false"]
+        "--reporter=junit", "--outputFile={results}", "--allowOnly=false",
+        "--coverage.enabled=false"]
     assert not any("{results}" in w for w in now["red-test"] + now["command"])
 
 
@@ -175,6 +177,20 @@ def test_a_block_of_the_wrong_shape_is_refused(said, wants):
     ({"args": ["--outputFile=x.xml"]}, "args: --outputFile=x.xml "),
     ({"suite_args": ["--reporter", "dot"]}, "suite_args: --reporter "),
     ({"args": [3]}, "args: 3 should be str"),
+    ({"args": ["--coverage"]}, "args: --coverage is agentweft's to say"),
+    ({"suite_args": ["-u"]}, "suite_args: -u makes a green run mean less than"
+                             " that every test passed, so leave it out"),
+    ({"suite_args": ["--update"]}, "--update makes a green run mean less"),
+    ({"args": ["-t"]}, "-t makes a green run mean less"),
+    ({"args": ["-ut"]}, "-ut makes a green run mean less"),
+    ({"suite_args": ["--shard=1/2"]}, "--shard=1/2 makes a green run mean"),
+    ({"suite_args": ["--changed"]}, "--changed makes a green run mean less"),
+    ({"suite_args": ["--exclude"]}, "--exclude makes a green run mean less"),
+    ({"suite_args": ["--passWithNoTests"]}, "--passWithNoTests makes a"),
+    # a tests step that writes such a file fails for writing product code
+    ({"files": ["src/**/*.unit.ts"]}, "files: src/**/*.unit.ts also names"
+     " files that are product code here, as src/a/a.unit.ts would be"),
+    ({"files": ["src/**/*.{test,check}.ts"]}, "as src/a/a.check.ts would be"),
     ({"control": "E" + ":/a.test.ts"}, ":/a.test.ts should be a file by its"
                                        " path from the top of the place"),
     ({"control": 3}, "control: 3 should be"),
@@ -191,6 +207,13 @@ def test_a_bad_suite_is_refused_in_plain_words(more, wants):
     bad = project.check({"project": {"name": "x"}, "tests": [said]})
     assert len(bad) == 1, bad
     assert bad[0].startswith("tests: ") and wants in bad[0], bad
+
+
+@pytest.mark.parametrize("glob", [
+    "src/**/*.{test,spec}.{ts,tsx}", "**/*.{test,spec}.?(c|m)[jt]s?(x)",
+    "tests/**", "src/**/*.test.*", "**/__tests__/**/*.ts"])
+def test_the_usual_globs_are_taken(glob):
+    assert suites.check([dict(ONE, files=[glob])]) == []
 
 
 @pytest.mark.parametrize("off", ["off", '"off"'])
@@ -276,7 +299,8 @@ def test_a_shipped_flow_runs_on_the_declared_runner(web, tmp_path,
         "count the words", "--project", tmp_path / "web.yml")
     assert code == stops.EXIT_OK, read(folder / "handoff.md")
     ran = read(tmp_path / "log.txt")
-    assert "['run', 'src/count.test.ts', '--reporter=junit'," in ran
+    assert "['run', " + ascii((web / "src/count.test.ts").resolve()
+                              .as_posix()) + ", '--reporter=junit'," in ran
     assert "['run', '--reporter=junit'," in ran
     steps = [(s, p) for s, p in sent if s in ("worker.md", "patcher.md")]
     assert len(steps) == 2
@@ -312,7 +336,7 @@ def test_a_resume_starts_the_same_runner(web, tmp_path, monkeypatch):
                                 "--resume", first.name)
     assert code == stops.EXIT_OK, read(folder / "handoff.md")
     assert "THIS PROJECT'S TESTS: vitest" in sent[0][1]
-    assert "'src/count.test.ts'" in read(tmp_path / "log.txt")
+    assert "/src/count.test.ts'" in read(tmp_path / "log.txt")
 
 
 def test_a_scored_run_reads_the_places_own_suites(web, tmp_path, monkeypatch):
@@ -332,7 +356,7 @@ def test_a_scored_run_reads_the_places_own_suites(web, tmp_path, monkeypatch):
                               task="count the words")
     assert why == ""
     assert "acceptance.md" not in sent
-    assert "'src/count.test.ts'" in read(tmp_path / "log.txt")
+    assert "/src/count.test.ts'" in read(tmp_path / "log.txt")
 
 
 def test_the_note_says_what_the_adapter_runs():
@@ -341,6 +365,11 @@ def test_the_note_says_what_the_adapter_runs():
     assert "`node node_modules/vitest/vitest.mjs run <file> --pool=forks`" \
         in said
     assert "never commit" not in said
+    assert "is no proof of anything: import the module inside the test" in said
+    assert "do not test new behaviour by a snapshot" in said
+    held_by = suites.told(suites.declared(held(control="src/a.test.ts")))
+    assert "red when the change adds the module and leaves the test file as" \
+        in held_by
     assert suites.told([]) == ""
 
 
@@ -374,7 +403,7 @@ def test_a_pytest_suite_declared_by_hand_is_told_it_needs_none():
     ("src/!(old)/*.test.ts", "lib/a.check.ts", True),
 ])
 def test_globs_that_match_no_file_are_named(glob, path, there):
-    found = suites.declared(held(files=[glob]))
+    found = [suites.Suite(dict(ONE, files=[glob]))]
     assert suites.unmatched(found, [path]) == ([] if there else [glob])
 
 
@@ -408,7 +437,7 @@ def test_an_odd_path_reaches_the_runner_whole(web, tmp_path, monkeypatch,
         "--workdir", place, "--task", "count the words", "--project",
         tmp_path / "web.yml")
     assert code == stops.EXIT_OK, read(folder / "handoff.md")
-    assert ascii(rel) in read(tmp_path / "log.txt")
+    assert ascii("/" + rel)[1:] in read(tmp_path / "log.txt")
 
 
 def test_the_suites_gate_shows_the_promise_and_a_lint_beside_it_does_not():

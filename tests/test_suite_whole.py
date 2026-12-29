@@ -218,11 +218,17 @@ def test_an_empty_run_is_a_failure(web):
     assert not r.ok and "no test ran: 1, all skipped" in r.detail
 
 
-def test_a_suite_past_its_time_is_sent_back_and_shows_nothing(web):
+def test_a_suite_past_its_time_stops_and_names_the_key_to_raise(web):
+    """a slow machine is not the step's to mend, and a go costs the same."""
     put(web.place, A, "!hang")
     r = web.gate("command", one=False, timeout=1).run("done")
-    assert not r.ok and "timed out after 1s" in r.detail
-    assert r.issue.startswith("could not finish: ")
+    assert not r.ok and machines(r, str(web.place))
+    assert r.detail.startswith("the whole suite timed out after 1s, so its"
+                               " results are not read. the step is not sent"
+                               " back for it: run `")
+    assert r.detail.endswith("to see whether something in it hangs, or raise"
+                             " suite_timeout: of the suite in the project"
+                             " file")
 
 
 def test_the_short_command_of_a_flow_runs_the_whole_suite_too(web):

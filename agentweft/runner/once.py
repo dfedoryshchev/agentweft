@@ -79,7 +79,7 @@ def scored(flow, fm, provider, task, trail, workdir):
     run = Run(flow, fm, by_role, provider=provider, task=task, workdir=workdir)
     fm = run.fm
     left_out = suitegates.ready(fm, lambda step, gate: True, run.workdir)
-    if left_out and run.start is not None:
+    if left_out is not None and run.start is not None:
         run.start.left_out = left_out
     route = router.Router(fm)
     run.ups = route.ups

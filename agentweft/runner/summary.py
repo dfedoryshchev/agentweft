@@ -31,7 +31,7 @@ from pathlib import Path
 from agentweft.flow.spec import lead_of, step_id
 from agentweft.guardrails.redact import redact
 from agentweft.guardrails.snapshot import TEST_PATH, is_test  # noqa: F401
-from agentweft.guardrails.suitegates import NOT_SHOWN
+from agentweft.guardrails.suitegates import NOT_SHOWN, READ
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
@@ -3287,8 +3287,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
             left_out.append(line)
     left_out = [l + pointed(pointers, l.split(": ", 1)[1]) for l in left_out]
     plain = left_undone(stopped, needs, changes)
+    seen = would_stop(every)
     not_done = [(None, [plain] if plain else []),
-                (front.WOULD_STOP, list(unproved) + would_stop(every)),
+                (front.WOULD_STOP, list(unproved) + [
+                    w for w in seen if not w.startswith(READ)]),
+                (front.TO_READ, [w[len(READ):] for w in seen
+                                 if w.startswith(READ)]),
                 (NOT_TAKEN, untaken),
                 (front.LOST_SEEN, list(lost)),
                 ("not verified:", left_out + [step + " unproven: " + line

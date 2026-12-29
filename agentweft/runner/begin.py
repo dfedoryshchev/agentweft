@@ -1000,7 +1000,7 @@ def set_up(unrecorded):
                   chosen=chosen, efforts=efforts, routes=routes,
                   connector=run_default, held=held_project)
         fm = run.fm
-        if left_out and run.start is not None:
+        if left_out is not None and run.start is not None:
             run.start.left_out = left_out
         run.goal = aim
         if decisions.linked(run.workdir):
