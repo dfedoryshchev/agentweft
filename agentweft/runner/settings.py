@@ -356,17 +356,18 @@ def the_projects(folder, place):
     return top is not None and inside(folder, top)
 
 
-def declared(place):
-    """-> the names the place's project.yml lists under `env:`, upper case."""
+def declared(place, held=None):
+    """-> the names the place's project.yml lists under `env:`, upper case;
+    `held`'s when the run reads another file in its place."""
     from agentweft.orchestrate import project
 
-    held = project.hold(place)
+    held = held or project.hold(place)
     if held.text is None:
         return set()
     return set(n.upper() for n in held.read().env())
 
 
-def sorted_out(pairs, whose, place):
+def sorted_out(pairs, whose, place, held=None):
     """-> (the (name, value) pairs for agentweft's own environment, {name:
     value} for the gates' child only), for the lines of the `.env` `whose`
     read from the folder agentweft started in. raises ValueError naming
@@ -383,7 +384,7 @@ def sorted_out(pairs, whose, place):
             continue
         if class_of(name) is None and NAME.match(name):
             if listed is None:
-                listed = declared(place)
+                listed = declared(place, held)
             if name.upper() in listed:
                 aside[name] = value
                 continue

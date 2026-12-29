@@ -293,6 +293,7 @@ def cmd_help():
   agentweft <flow> [--force] [--resume [run-id] [--force-owner "<why>"]]
                    [--flows <dir>]
                    [--workdir <dir>] [--worktree [commit]]
+                   [--project <file>]
                    [--task "<text>" | --task-file <path>]
                    [--goal "<text>" | --goal-file <path>]
                    [--answer "<text>" | --answer-file <path>]
@@ -327,7 +328,7 @@ def cmd_help():
                                   count
   agentweft settings              every setting in plain words, its default
                                   and where to change it (docs/settings.md)
-  agentweft step <flow> <role-or-step> [--workdir <dir>]
+  agentweft step <flow> <role-or-step> [--workdir <dir>] [--project <file>]
                    [--connector <name>] [--connector-for <role>=<name>,...]
                    [--tier-for <role>=<tier>,...]
                    [--model-for <role>=<model>,...]
@@ -404,6 +405,11 @@ init      asks, top-down by kind and from the adapters installed, how steps
           the worktree is left for the operator; the handoff says where it is,
           how to bring the change back and how to remove it. a resumed run carries
           on in the same one
+--project  the project file of the run (docs/orchestrate.md), read whole in
+          place of the place's own orchestrate/project.yml. it may lie
+          outside the place, so a repo the run must leave as it is needs none
+          of its own; the head names it. a resumed run keeps what it said
+          when the run started
 --task    what this run is for: a bug, a feature, a question. it goes where
           the flow wrote {TASK}, and a flow without one refuses it. a flow
           with one does not start without it. a resumed run keeps the task
@@ -484,7 +490,7 @@ def cmd_step():
 
     from . import models, prompts, selection
     from .config import config
-    from .engine import Run, load_env
+    from .engine import Run, given_project, load_env
     from .handoff import Handoff
 
     workdir = None
@@ -495,7 +501,8 @@ def cmd_step():
             return 1
         workdir = sys.argv[i + 1]
     try:
-        load_env(workdir or ".")
+        held = given_project(sys.argv)
+        load_env(workdir or ".", held)
     except ValueError as e:
         print(str(e))
         return 1
@@ -546,7 +553,7 @@ def cmd_step():
     try:
         run = Run(flow, spec, by_role, task=asked, workdir=workdir,
                   chosen=chosen, efforts=efforts, routes=routes,
-                  connector=run_default)
+                  connector=run_default, held=held)
     except ValueError as e:
         print(str(e))
         return 1
@@ -751,7 +758,7 @@ VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
           "--on-stop", "--target", "--output-format", "--force-owner",
           "--answer", "--answer-file", "--since", "--option", "--text",
           "--file", "--question", "--relayed", "--base", "--k", "--skip",
-          "--ranking", "--flow", "--goal", "--goal-file")
+          "--ranking", "--flow", "--goal", "--goal-file", "--project")
 
 
 def asks_help(argv):

@@ -219,6 +219,39 @@ def unwritable(flow, argv, place):
     return "the flow's name " + flow + NOT_TEXT if not_text(flow) else ""
 
 
+def project_kept(folder, place=None):
+    """-> the project file the run in `folder` held, under the path it was
+    named by when that was --project."""
+    found = manifest.load(folder)
+    file = found.data.get("project") if found is not None else None
+    return project.kept(folder, place, file if isinstance(file, str) else None)
+
+
+def given_project(argv):
+    """-> the project file --project names, or the one the run --resume
+    carries on was given with it; None when the place's own is read. raises
+    ValueError for a file that cannot be read."""
+    if project.FLAG in argv:
+        i = argv.index(project.FLAG)
+        said = argv[i + 1].strip() if len(argv) > i + 1 else ""
+        if not said or said.startswith("-"):
+            raise ValueError(project.FLAG + " needs a file")
+        if not_text(os.path.abspath(said)):
+            raise ValueError(project.FLAG + NOT_TEXT)
+        return project.hold(file=said)
+    if "--resume" not in argv:
+        return None
+    i = argv.index("--resume")
+    run_id = argv[i + 1] if len(argv) > i + 1 else ""
+    if not run_id or run_id.startswith("-"):
+        ids = [] if no_name(argv[1]) else resume.runs_for(argv[1])
+        run_id = ids[-1] if ids else ""
+    if no_name(run_id) or not (state.RUNS / run_id).is_dir():
+        return None
+    held = project_kept(state.RUNS / run_id)
+    return held if held.named else None
+
+
 def relayed_wrong(client, answer, found, run):
     """-> why `--relayed <client>` cannot carry this answer on, "" when it
     can: it names the program that relays the operator's answer, goes
@@ -778,6 +811,20 @@ def set_up(unrecorded):
         tree_base = None
         started_in = (found.data.get("workdir") if found else "") \
             or resume.workdir(pick_up)
+    try:
+        held_project = given_project(sys.argv)
+        if pick_up:
+            named_now, held_project = held_project, project_kept(
+                state.RUNS / pick_up, started_in)
+            if project.FLAG in sys.argv and \
+                    named_now.text != held_project.text:
+                raise ValueError(
+                    pick_up + " did not start with what " + str(named_now.path)
+                    + " says now. a run carries on with the project file it"
+                    " started with: leave " + project.FLAG + " out")
+    except ValueError as e:
+        print(str(e))
+        return 1
     order = steps(flow)
     wrong = unwritable(flow, sys.argv, started_in or named
                        or fm.get("workdir") or ".")
@@ -915,9 +962,7 @@ def set_up(unrecorded):
             raise ValueError(counts_wrong(flow, fm))
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
                   chosen=chosen, efforts=efforts, routes=routes,
-                  connector=run_default,
-                  held=project.kept(state.RUNS / pick_up, started_in)
-                  if pick_up else None)
+                  connector=run_default, held=held_project)
         run.goal = aim
         if decisions.linked(run.workdir):
             raise ValueError(decisions.linked(run.workdir))
@@ -1275,6 +1320,9 @@ def set_up(unrecorded):
     record.data["began"] = round(started.timestamp(), 3)
     record.data["brief"] = briefing.kept(run.briefed, run.handed)
     record.data["flows"] = str(Path(prompts.FLOW_ROOT[0]).resolve())
+    if run.project.named:
+        record.data["project"] = str(run.project.path)
+        print(run.project.said())
     if held:
         record.data["caps"] = held
     if made:

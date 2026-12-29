@@ -40,9 +40,8 @@ from .fanout import run_fanout
 from .laps import Laps
 from .gating import (NEWLINE, and_forged, boundary_note, check_step,
                      cited_past_end, commit_first, forged_by, forged_first,
-                     gate_told, gate_why, held_after_stop, names_said, nothing_why,
-                     off_task, outage_why,
-                     police_line, preflight_after, preflight_before,
+                     gate_told, gate_why, held_after_stop, names_said,
+                     nothing_why, off_task, outage_why, police_line, preflight_after, preflight_before,
                      proof_at_end, proof_seen, risk_map, reviewers_on, sent_back_times, since, SIZED, struck_of,
                      times, unwired_lines)
 
@@ -313,6 +312,7 @@ def go(leg):
                               worktree=worktrees.lines(
                                   made, run.committer.branch),
                               headline=worktrees.headline(made),
+                              project_file=run.project.said(),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),

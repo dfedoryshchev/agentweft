@@ -406,8 +406,9 @@ ODD = "caf\udce9"
                                   "--model-for"),
     (["--skip-tests", ODD], "--skip-tests"),
     (["--skip", "length", ODD], "--skip"), (["--flows", None], "--flows"),
-    (["--workdir", None], "--workdir")],
-    ids=["goal", "model", "skip tests", "skip", "flows", "workdir"])
+    (["--workdir", None], "--workdir"), (["--project", ODD], "--project")],
+    ids=["goal", "model", "skip tests", "skip", "flows", "workdir",
+         "project"])
 def test_words_no_record_can_hold_are_refused_by_their_flag(
         tmp_path, monkeypatch, capsys, flags, named):
     import os

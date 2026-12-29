@@ -63,6 +63,9 @@ COVERAGE_KNOWN = ("critical", "overall")
 ROLE_KNOWN = ("tier", "tools")
 # the copy of project.yml a run keeps in runs/<id>/, for a resume
 KEPT = "project.yml"
+# a project file that may live outside the place
+FLAG = "--project"
+COMPLAINS = "project.yml: "
 
 # a path as it appears in a prompt: something in backticks with a separator in
 # it. crude, and it only has to find the thing the file exists to take away.
@@ -87,22 +90,35 @@ class Unreadable(ValueError):
 class Held(object):
     """project.yml as a run read it when it started. the gates, the fence and
     the name check read this, so a step that rewrites the file does not
-    rewrite the program that checks it."""
+    rewrite the program that checks it. `named` is True for a file the
+    operator named with --project, read in place of the place's own."""
 
-    __slots__ = ("path", "text")
+    __slots__ = ("path", "text", "named")
 
-    def __init__(self, where, text):
+    def __init__(self, where, text, named=False):
         self.path = where
         self.text = text
+        self.named = named
 
     def read(self):
+        whose = str(self.path) + ": " if self.named else COMPLAINS
         try:
             data = reader.read(self.text)
         except yaml.YAMLError as e:
-            raise Unreadable("project.yml: " + reader.said(e))
+            raise Unreadable(whose + reader.said(e))
         except ValueError as e:
-            raise Unreadable("project.yml: not yaml as written: " + str(e))
-        return load(data or {})
+            raise Unreadable(whose + "not yaml as written: " + str(e))
+        bad = check(data or {})
+        if bad:
+            raise ValueError(whose + "; ".join(bad))
+        return Project(data)
+
+    def said(self):
+        """-> the head's line on a file named with --project, "" for the
+        place's own."""
+        return "" if not self.named else (
+            "project file: " + str(self.path) + " (" + FLAG + ", in place of"
+            " the place's own).")
 
     def spec(self):
         """-> the spec globs the file names, None when there is no file or
@@ -115,11 +131,31 @@ class Held(object):
         return None if self.text is None else self.read().commits()
 
 
-def hold(place=None):
-    """-> what project.yml in `place` says now, text None when there is none."""
+def _text(where):
+    """-> the text of the project file at `where`, one another process holds
+    for a moment waited for (`manifest.read_again`)."""
+    from agentweft.runner import manifest
+
+    text = manifest.read_again(where).decode("utf-8")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def hold(place=None, file=None):
+    """-> what project.yml in `place` says now, text None when there is none;
+    or what `file` says, a path the operator named, which has to be there."""
+    if file is not None:
+        try:
+            where = Path(file).resolve()
+            if not where.is_file():
+                raise ValueError(str(where) + " is not a file")
+            return Held(where, _text(where), named=True)
+        except (OSError, ValueError) as e:
+            raise ValueError(FLAG + ": " + (
+                str(file) + " is not UTF-8" if isinstance(e, UnicodeError)
+                else str(e)))
     where = path(place)
     try:
-        return Held(where, where.read_text(encoding="utf-8"))
+        return Held(where, _text(where))
     except OSError:
         return Held(where, None)
     except UnicodeDecodeError:
@@ -131,16 +167,24 @@ def keep(folder, held):
         (Path(folder) / KEPT).write_text(held.text, encoding="utf-8")
 
 
-def kept(folder, place=None):
+def kept(folder, place=None, file=None):
     """-> the copy an earlier leg of the run held, its text None when it held
     none: every leg keeps the file it held, so a leg with none in its folder
     started with none, and a project.yml a step made since is not read as the
-    one the run started with."""
+    one the run started with. `file` is the path the run was given with
+    --project, None for the place's own: that run held a text, so a copy
+    that is gone is refused, never read as none."""
     try:
-        text = (Path(folder) / KEPT).read_text(encoding="utf-8")
+        text = _text(Path(folder) / KEPT)
     except OSError:
         text = None
-    return Held(path(place), text)
+    if file is None:
+        return Held(path(place), text)
+    if text is None:
+        raise ValueError("the copy of " + str(file) + " the run held, "
+                         + str(Path(folder) / KEPT) + ", is gone, so what it"
+                         " started with is not known")
+    return Held(Path(file), text, named=True)
 
 
 def example():
@@ -442,7 +486,7 @@ def check(raw):
 def load(raw):
     bad = check(raw)
     if bad:
-        raise ValueError("project.yml: " + "; ".join(bad))
+        raise ValueError(COMPLAINS + "; ".join(bad))
     return Project(raw)
 
 

@@ -2999,7 +2999,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           spec_files=None, clock=None, held=True, proof=None, shadowed=(),
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
-          origin=None, unproved=(), proof_gone=(), proof_idle=()):
+          origin=None, unproved=(), proof_gone=(), proof_idle=(),
+          project_file=""):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3019,6 +3020,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `kept` is the line on the run's own commits, "" when it makes none.
     `worktree` is the section on the run's own worktree and `headline` its
     line at the top, both empty for a run in the tree it was started from.
+    `project_file` is the line on a project file named with --project
+    (`project.Held.said`), "" for the place's own.
     `signed` is what the sign-off said of the change (`signoff.Signed`).
     `spec_files` is the flow's rule for the spec files.
     `clock` is {"wall", "gates"}, the seconds of this run and of its gates,
@@ -3114,6 +3117,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
         out.append(off_line(off))
     if headline:
         out.append(headline)
+    if project_file:
+        out.append(project_file)
     creep = APART_SAID.search(spend or "")
     if creep:
         out.append("scope creep: " + budget.plural(int(creep.group(1)), "call")

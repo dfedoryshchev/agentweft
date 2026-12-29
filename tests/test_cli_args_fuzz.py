@@ -78,7 +78,8 @@ RUN_FLAGS = ["--flows", "--workdir", "--task", "--task-file", "--connector",
              "--skip-tests", "--continue", "--max-calls", "--max-tokens",
              "--on-stop", "--target", "--output-format", "--force-owner",
              "--answer", "--answer-file", "--relayed", "--skip", "--goal",
-             "--goal-file", "--resume", "--worktree", "--keep-warm"]
+             "--goal-file", "--resume", "--worktree", "--keep-warm",
+             "--project"]
 
 
 @given(flag=st.sampled_from(RUN_FLAGS),

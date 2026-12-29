@@ -299,6 +299,17 @@ answer it for your own repo: a run reads `orchestrate/project.yml` in its
 `--resume` reads that copy, so a project.yml a step wrote is never what the
 checks hold the run to, and a run that started with none carries on with none.
 
+a repo the run must leave as it is keeps its answers elsewhere:
+
+    agentweft build-feature --project ../web.yml --workdir ../web
+
+the named file is read whole in place of the one in the `workdir`, never
+beside it, and the head of the handoff says which file it was. the path is
+read from the folder the run is started in, and a file that is not there
+refuses the run. the run keeps its text the same way, so `--resume` needs no
+flag; one that names a file saying anything else is refused. `agentweft step`
+takes it too.
+
 the split is the point. agentweft ships the shapes - role, phase, gate, grant,
 tier - and a shape that names a folder is not a shape. everything specific is
 specific to one codebase, so it belongs in that codebase's file, which is also
@@ -332,8 +343,8 @@ they reach the gates that run the tests and nothing else, never agentweft's
 own environment or the model's process; a name that steers a program
 (`GIT_*`, `PYTHON*`, `PATH`, the classes in `docs/quickstart.md`) is refused
 even when listed. `commits: never` says the project takes no commit from a
-run (see `docs/writing-a-flow.md`). `roles: <name>: tools:` is checked and applied nowhere yet;
-when it is, it may only narrow the flow's grant (take `shell` away from a
+run (see `docs/writing-a-flow.md`). `roles: <name>: tools:` is checked and
+applied nowhere yet; when it is, it may only narrow the flow's grant (take `shell` away from a
 reviewer, never add it), since the file is the repo's. no role takes its
 pre-work from it, and a reject rule with no pattern is still only a sentence.
 the rest is the format and a loader that refuses a word it has no name for, the way `flow.yaml`

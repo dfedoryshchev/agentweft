@@ -20,7 +20,7 @@ from . import warm
 from . import worktrees
 from .asking import lead_pass, rides, to_lead, worked_then_asked  # noqa: F401
 from .begin import (Leg, caps_given, carried, first_reader,  # noqa: F401
-                    new_run_id, valued)
+                    given_project, new_run_id, valued)
 from .ending import (CAPS, FLAG_OF, SEV, by_severity, cap_of,  # noqa: F401
                      finish, is_graded, items, journal, next_run_path, passes,
                      remember, resume_command, show, write_index)
@@ -39,12 +39,13 @@ HERE = Path(__file__).resolve().parent
 LONGEST_WAIT = 60
 
 
-def load_env(place="."):
+def load_env(place=".", held=None):
     """the operator's settings file (`settings.operator_env`), each name the
     shell does not set, then `.env` in the folder agentweft starts in,
     applied to its own environment: whole when that folder is outside
     `place`, the run's place, and outside the repo the place is in, and only
-    what `settings.sorted_out` allows when it is either. raises ValueError,
+    what `settings.sorted_out` allows when it is either. `held` is the
+    project file read in place of the place's own, if any. raises ValueError,
     before anything of that file is applied, for a line that is not
     NAME=value or a name refused."""
     # not worth a dependency for this
@@ -82,7 +83,7 @@ def load_env(place="."):
             raise ValueError(whose + " line " + str(n)
                              + " is not NAME=value")
         pairs.append((k, v))
-    keep, aside = settings.sorted_out(pairs, whose, place)
+    keep, aside = settings.sorted_out(pairs, whose, place, held)
     applied(keep, whose)
     settings.PLACE_ENV.update(aside)
 
@@ -303,7 +304,7 @@ def run_flow(unrecorded):
             print(no_folder(flag, sys.argv))
             return 1
     try:
-        load_env(given_place(sys.argv))
+        load_env(given_place(sys.argv), given_project(sys.argv))
     except ValueError as e:
         print(str(e))
         return 1
