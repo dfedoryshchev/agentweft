@@ -30,3 +30,18 @@ def test_raw_keys_still_reachable():
     s = runner.config("ops-check")
     assert s.get("timeout")
     assert s["steps"]
+
+
+def test_promised_inputs_and_outputs_that_are_no_text_read_as_text():
+    s = spec.load({"name": "x", "steps": [{"role": "worker"}],
+                   "promises": {"inputs": ["a folder", "a list"],
+                                "outputs": 5}})
+    assert s.promises.inputs == "a folder, a list"
+    assert s.promises.outputs == "5"
+
+
+def test_a_promise_left_empty_or_a_bare_no_reads_as_none():
+    for empty in (None, "", [], {}, False):
+        s = spec.load({"name": "x", "steps": [{"role": "worker"}],
+                       "promises": {"inputs": empty, "outputs": "a list"}})
+        assert s.promises.inputs == ""

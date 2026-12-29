@@ -9,12 +9,23 @@ import difflib
 from agentweft.guardrails import police
 
 
+def as_text(value):
+    """-> what a flow promises it takes or gives, as one line of text: a list
+    its items in turn, any other value as python writes it, "" for
+    nothing or a bare `no`."""
+    if not value:
+        return ""
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value)
+    return value if isinstance(value, str) else str(value)
+
+
 class Promises(object):
     __slots__ = ("inputs", "outputs", "invariants")
 
     def __init__(self, inputs="", outputs="", invariants=None):
-        self.inputs = inputs
-        self.outputs = outputs
+        self.inputs = as_text(inputs)
+        self.outputs = as_text(outputs)
         self.invariants = list(invariants or [])
 
     def as_prompt(self):
