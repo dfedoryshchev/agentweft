@@ -473,7 +473,8 @@ a claim that stays so ends the run, never as `done`.
 
 the red-first gate runs each test file the run added or changed, and each its
 red proof is on, in the place with the change in, and every one has to pass. the
-proof keeps the names of the tests that failed. a file is recorded as red before the
+proof keeps the names of the tests that failed, a password or token in one hidden, and
+two that differ only there are still two. a file is recorded as red before the
 code and green now when each of them ran and passed. when one is skipped or gone and
 the file holds what it held, the gate fails. when the file has changed since, it is
 not counted and the head says why: a test may have been renamed, which nothing here

@@ -182,9 +182,103 @@ def test_a_title_that_holds_one_is_hidden_there_and_still_asked_after():
     assert "is not in the results now" in said and MARK not in said
 
 
+ALIKE = [("rejects Bearer aaaaaaaa1", "rejects Bearer bbbbbbbb2"),
+         ("sends a bearer authorization", "sends a bearer credential")]
+RAN, FAILED, OFF = [1, 0, 0], [0, 1, 0], [0, 0, 1]
+
+
+def kept_red(cases):
+    """-> what the red proof keeps of a file with `cases`, as a later leg
+    reads it back."""
+    o = suites.Outcome(suites.RED, "", "", cases)
+    return json.loads(json.dumps(list(suitegates.seen_red(o)) + [
+        {}, suitegates.apart(o)]))
+
+
+def mended(kept, cases, edited=True):
+    return suitegates.not_mended(kept, suites.Outcome(
+        suites.GREEN, "", "", cases), edited)
+
+
+@pytest.mark.parametrize("later", [False, True])
+@pytest.mark.parametrize("one, two", ALIKE)
+def test_two_titles_that_read_the_same_once_hidden_stay_two(
+        monkeypatch, one, two, later):
+    """`one` failed. `later` is another leg, which knows no title of the
+    first but by what is on record."""
+    assert testlog.hidden(one) == testlog.hidden(two)
+    kept, skipped = kept_red({one: FAILED, two: RAN}), kept_red(
+        {one: FAILED, two: OFF})
+    if later:
+        monkeypatch.setattr(suitegates, "KEY", b"another leg")
+        monkeypatch.setattr(suitegates, "LEG", "other")
+    assert mended(kept, {one: RAN, two: RAN}) == ""
+    # the one that failed is taken out, and the other passes as it did
+    assert mended(kept, {two: RAN})
+    # a skip that was there before is none of the step's
+    assert mended(skipped, {one: RAN, two: OFF}, False) == ""
+    assert "is skipped now" in mended(kept, {one: RAN, two: OFF}) or not later
+    assert mended(kept, {one: OFF, two: RAN})
+
+
+@pytest.mark.parametrize("one, two", ALIKE)
+def test_in_the_same_leg_the_one_that_failed_is_asked_after_alone(one, two):
+    kept = kept_red({one: FAILED, two: RAN})
+    assert mended(kept, {one: RAN}) == ""
+    assert mended(kept, {one: RAN, two: OFF}) == ""
+    # a third of the same reading does not stand in for it
+    assert "is not in the results now" in mended(
+        kept, {two: RAN, two + "9": RAN})
+    assert "is skipped now" in mended(kept_red({one: FAILED, two: OFF}),
+                                      {one: OFF, two: RAN})
+
+
+def test_what_tells_two_titles_apart_gives_no_way_back_to_the_word():
+    """four letters are found by trying each: the hash is keyed, and the key
+    is in no record."""
+    import hashlib
+
+    word = "kvzq"
+    title = "opens postgres://app:" + word + "@db"
+    kept = json.dumps(kept_red({title: FAILED}))
+    assert word not in kept and suitegates.KEY.hex() not in kept
+    assert len(suitegates.KEY) == 32
+    for said in (title, word):
+        for how in ("sha256", "sha1", "md5"):
+            plain = hashlib.new(how, said.encode("utf-8")).hexdigest()
+            assert plain[:12] not in kept
+    # nothing is kept for a title that hides nothing
+    assert suitegates.apart(suites.Outcome(
+        suites.RED, "", "", {"adds two": FAILED})) == {}
+
+
 @pytest.fixture
 def web(tmp_path):
     return Bench(tmp_path / "web", tmp_path / "log.txt")
+
+
+def test_the_proof_of_a_run_keeps_what_tells_its_titles_apart(
+        web, monkeypatch):
+    real = suites.outcome
+    one, two = ALIKE[0]
+
+    def outcome(suite, file, *a, **k):
+        o = real(suite, file, *a, **k)
+        return o._replace(cases={one: FAILED, two: RAN}) \
+            if o.state == suites.RED else o._replace(cases={two: RAN})
+
+    put(web.place, "src/a.test.ts", "count")
+    monkeypatch.setattr(suites, "outcome", outcome)
+    web.proves("FAILS: no" + NL + "TEST: src/a.test.ts" + NL)
+    put(web.place, "src/util.ts", "export const count = 1")
+    put(web.place, "src/a.test.ts", "count" + NL)
+    r = web.gate("red-first", results="junit").run("- src/util.ts: count")
+    assert [t["before"] for t in r.tests] == ["not shown red"], r.detail
+    assert one not in json.dumps(web.order.proof)
+    cmd = web.suite.command(True)
+    git(web.place, "checkout", "--", "src/util.ts")
+    proof, why = redorder.carry_commit(snapshot.take(web.place), "HEAD", cmd)
+    assert proof["seen"]["src/a.test.ts"][4], why
 
 
 PRINTS = "!fail cannot reach " + DSN

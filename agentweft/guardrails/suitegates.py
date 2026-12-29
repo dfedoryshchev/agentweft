@@ -11,8 +11,11 @@ commit, which holds no node_modules. while no product file has moved the
 place is the start, and red is shown there. once one has, red against the
 start cannot be shown any more, and that is said in those words.
 """
+import hashlib
+import hmac
 import os
 import re
+import secrets
 import subprocess
 import tempfile
 from collections import namedtuple
@@ -511,7 +514,7 @@ def red(gate, suite, files, place):
                   if f not in files]
         extra = [f for f in written(suite, start) if f not in asked
                  and f not in proof]
-    shown, pins, after, beside, would = {}, [], [], [], []
+    shown, titles, pins, after, beside, would = {}, {}, [], [], [], []
     for f in asked + extra:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "place"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
@@ -534,6 +537,7 @@ def red(gate, suite, files, place):
         elif state in (suites.RED, suites.LOAD) and not code \
                 and not no_proof:
             shown[f] = seen_red(ran.outcome)
+            titles[f] = apart(ran.outcome)
             beside.append(red_said(f, ran.outcome, start))
             if found_there(f, start):
                 would.append(f + " was there before the run: read that the"
@@ -565,7 +569,8 @@ def red(gate, suite, files, place):
     out.would = [READ + w for w in would]
     if shown and start is not None and start.hashed:
         now = others(suite, start)
-        shown = {f: s + (may_read(place, f, now),) for f, s in shown.items()}
+        shown = {f: s + (may_read(place, f, now),) + (
+            (titles[f],) if titles[f] else ()) for f, s in shown.items()}
     out.files = shown or None
     return naming(out, files)
 
@@ -642,7 +647,7 @@ def proof_of(r):
     """-> what the red proof keeps of a red a suite showed, {} for any
     other: {file: [how it was red, what it said, {name of each test that
     failed: how many of that name there were}, {what else it may have read:
-    sha256}]}."""
+    sha256}, what tells its hidden titles apart (`apart`), if any]}."""
     files = getattr(r, "files", None)
     return {"seen": dict((f, list(s)) for f, s in files.items())} \
         if files else {}
@@ -652,10 +657,58 @@ def seen_red(outcome):
     """-> what is kept of a red: (how, what it said, the tests that failed).
     a file is red by the tests in it, so each of these has to run and pass
     before the file is green. what else it may have read goes after these
-    (`may_read`)."""
+    (`may_read`), and after that what tells its hidden titles apart
+    (`apart`), when it has any."""
     return outcome.state, testlog.hidden(outcome.why), dict(
         (name, sum(n)) for name, n in by_title(
             {t: n for t, n in (outcome.cases or {}).items() if n[1]}).items())
+
+
+# what a title that hides a word is told by, beside the title as a record
+# keeps it: the hash is keyed with this, which is in memory alone, so nobody
+# who reads a record can try short words against it. another leg has another
+KEY, LEG = secrets.token_bytes(32), secrets.token_hex(8)
+
+
+def told_by(title):
+    return hmac.new(KEY, title.encode("utf-8", "surrogatepass"),
+                    hashlib.sha256).hexdigest()
+
+
+def apart(outcome):
+    """-> {a hidden title of a test that failed: {"leg": the leg that saw it,
+    "failed": {`told_by` each title that reads so: how many of it there
+    were}, "alike": [passed, failed, neither] of every test that reads so}},
+    {} when no title of them hides a word."""
+    alike, out = by_title(outcome.cases), {}
+    for title, n in (outcome.cases or {}).items():
+        name = testlog.hidden(title)
+        if n[1] and name != title:
+            held = out.setdefault(name, {"leg": LEG, "failed": {},
+                                         "alike": alike[name]})
+            held["failed"][told_by(title)] = sum(n)
+    return out
+
+
+def asked_after(name, was, held, cases):
+    """-> (how many tests that read as `name` have to pass now, how many do,
+    how many are off that were not) for one that failed `was` times, `held`
+    what `apart` kept of it, None for nothing. in the leg that kept it each
+    title is asked after alone; another leg cannot tell them apart, so there
+    as many have to pass as ran, and no more be off than were."""
+    passed, _, off = by_title(cases).get(name) or (0, 0, 0)
+    if not held:
+        return was, passed, off
+    if held.get("leg") != LEG:
+        then = held["alike"]
+        return then[0] + then[1], passed, max(0, off - then[2])
+    now = dict((told_by(title), n) for title, n in (cases or {}).items())
+    out = was, was, 0
+    for title, n in sorted(held["failed"].items()):
+        passed, _, off = now.get(title) or (0, 0, 0)
+        if passed < n or off:
+            out = n, passed, off
+    return out
 
 
 def by_title(cases):
@@ -756,10 +809,11 @@ def not_mended(seen, outcome, edited):
     file holds other bytes than when it was red."""
     how, _, names = (list(seen) + ["", "", {}])[:3]
     if how == suites.RED and names:
-        now = by_title(outcome.cases)
+        held = seen[4] if len(seen) > 4 else {}
         for name, was in sorted(names.items()):
             name = testlog.hidden(name)
-            passed, _, off = now.get(name) or (0, 0, 0)
+            was, passed, off = asked_after(name, was, held.get(name),
+                                           outcome.cases)
             if passed >= was and not off:
                 continue
             return "`" + suites._cut(name) + "`, which failed before the" \
@@ -962,7 +1016,8 @@ def carried(suite, file, start, seen):
         return testlog.hidden(named_in(file, o) + ". " + why), ""
     if o.state in (suites.RED, suites.LOAD):
         seen[file] = list(seen_red(o)) + [
-            may_read(place, file, others(suite, start))]
+            may_read(place, file, others(suite, start))] + (
+                [apart(o)] if apart(o) else [])
     return as_kind(o)
 
 
