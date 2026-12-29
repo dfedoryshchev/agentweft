@@ -888,3 +888,44 @@ def test_a_reset_is_read_up_to_where_its_words_end(said):
                                   "timed out after 30s", "the context limit"])
 def test_a_throttle_is_not_an_outage(said):
     assert errors.classify(said) is not errors.Outage
+
+
+def test_a_flow_file_half_written_as_a_run_parks_costs_it_no_question(
+        tmp_path, monkeypatch, fake_cli):
+    program = tmp_path / "edits.py"
+    program.write_text("import pathlib\npathlib.Path('flows/edited/flow.yaml')"
+                       ".write_text('name: [', encoding='utf-8')\n",
+                       encoding="utf-8")
+    a_flow(tmp_path, monkeypatch, "edited",
+           ["planner", "worker\ngates:\n  - gate: command\n    command: "
+            + json.dumps([sys.executable, str(program)]), "asker",
+            "reviewer"], tail=CLAUDE)
+    fake_cli(answer("the plan\n"), answer("done\n"),
+             answer("NEEDS: which of the two?\n"))
+    assert engine.main() == stops.EXIT_STOP
+    head = (the_folder() / "handoff.md").read_text(encoding="utf-8")
+    assert "which of the two?" in head
+    assert "reviewer.md" in head
+
+
+@pytest.mark.parametrize("text", ["name: [", None])
+def test_a_flow_file_half_written_as_a_run_stops_costs_it_no_handoff(
+        text, tmp_path, monkeypatch, fake_cli):
+    program = tmp_path / "edits.py"
+    program.write_text(
+        "import pathlib, sys\n"
+        "flow = pathlib.Path('flows/edited/flow.yaml')\n"
+        + ("flow.unlink()\n" if text is None else
+           "flow.write_text(" + repr(text) + ", encoding='utf-8')\n")
+        + "sys.exit(1)\n", encoding="utf-8")
+    a_flow(tmp_path, monkeypatch, "edited",
+           ["planner", "worker\ngates:\n  - gate: command\n    command: "
+            + json.dumps([sys.executable, str(program)]), "reviewer"],
+           tail="send_backs: 0\n" + CLAUDE)
+    fake_cli(answer("the plan\n"), answer("done\n"))
+    assert engine.main() == stops.EXIT_STOP
+    [end] = ends()
+    assert end.cause == "gate failed"
+    head = (the_folder() / "handoff.md").read_text(encoding="utf-8")
+    assert "stopped: gate failed at worker.md" in head
+    assert "reviewer.md" in head

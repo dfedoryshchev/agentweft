@@ -11,7 +11,6 @@ from agentweft.guardrails import blocks, sacrifice
 from agentweft.guardrails.gates.base import machines
 from agentweft.orchestrate import decisions, park
 
-from .config import steps
 from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
@@ -448,7 +447,7 @@ def go(leg):
         done = [(name, secs) for name, secs, _ in timings]
         if cause == stops.NONE_AGAIN:
             needs = park.none_again(at, done,
-                                    resume.remaining(steps(flow), at),
+                                    resume.remaining(order, at),
                                     resume_command(flow, run_id, run.caps),
                                     why)
         elif question:
@@ -457,7 +456,7 @@ def go(leg):
                 if run.start is not None and worked is None \
                 and not conflict and not stopped_for else []
             needs = park.lines(at, waiting, done,
-                               resume.remaining(steps(flow), at),
+                               resume.remaining(order, at),
                                resume_command(flow, run_id, run.caps),
                                question=question, conflict=conflict,
                                replayed=replayed, worked=worked,
@@ -473,7 +472,7 @@ def go(leg):
         elif waiting:
             again = cause == stops.OUTAGE or rerun
             left = (resume.remaining if again or handed else resume.after)(
-                steps(flow), at)
+                order, at)
             needs = park.lines(at, waiting, done, left,
                                resume_command(flow, run_id, run.caps),
                                why=why + "," if told is None else told,
@@ -493,7 +492,7 @@ def go(leg):
                            + " in " + flow + "/flow.yaml and leave the flag"
                            " off") + ". a resume starts at what this run"
                         " spent.")
-            needs = park.lines(at, None, done, resume.remaining(steps(flow), at),
+            needs = park.lines(at, None, done, resume.remaining(order, at),
                                carry, why=told, cause=cause, handed=handed)
         stopped = {"cause": cause, "why": why, "at": at,
                    "question": question, "checked": list(checked),
