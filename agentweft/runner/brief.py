@@ -66,7 +66,7 @@ DOCS_HEAD = ("the project's docs for the files you are handed, quoted from the"
 FOLDED = "(folded into this run's plan)"
 CHANGED = "changed"
 FOLD = re.compile(r"^\s*fold\s*:\s*(.*?)\s*$", re.I)
-TICKET_ID = re.compile(r"\bF-(\d+)\b", re.I)
+TICKET_ID = re.compile(r"\bF-(\d{1,9})\b", re.I)
 COVERAGE = re.compile(r"^\s*coverage\s*:\s*(\S+?)\s*(?:\s-\s|:\s)\s*(.+?)\s*$",
                       re.I)
 STEER_HEAD = ("test coverage the planner names as missing, to steer your"
@@ -98,7 +98,8 @@ LANGUAGE_KEY = re.compile(r"^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*\.key$",
                           re.IGNORECASE)
 NOT_QUOTED = "(not quoted: it may hold a secret)"
 
-WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?`?"
+WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d{1,9})"
+                   r"(?:\s*-\s*(?P<b>\d{1,9}))?`?"
                    r"(?:\s+-+\s+|\s*:\s+|\s+|$)(?P<note>.*)$")
 
 
@@ -434,9 +435,9 @@ class Brief(object):
         try:
             target = (root / path.replace("\\", "/")).resolve()
             target.relative_to(root)
+            if not target.is_file():
+                return []
         except (ValueError, OSError):
-            return []
-        if not target.is_file():
             return []
         kept_back = withheld(root, path)
         if kept_back:

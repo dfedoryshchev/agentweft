@@ -377,3 +377,17 @@ def test_a_brief_counts_the_lines_past_its_quote_that_the_file_has(tmp_path):
     said = noted(place, "big.py:5-90").split("\n")
     assert said[1].startswith("    5: value_0004")
     assert said[-1] == "    (4 more lines not quoted)"
+
+
+@pytest.mark.parametrize("cite", [
+    "calc.py:" + "1" * 5000, "a" * 300 + ".py:1", "b/" * 3000 + "c.py:2-3"],
+    ids=["a line past any number", "a name too long", "a path too long"])
+def test_a_cite_no_file_can_have_is_kept_as_it_was_written(tmp_path, cite):
+    place = a_repo(tmp_path / "repo")
+    assert noted(place, cite) == "- " + cite + " (from planner)"
+
+
+def test_a_ticket_number_no_ticket_can_have_is_no_ticket():
+    from agentweft.runner import brief
+
+    assert brief.fold_of("fold: F-12, F-" + "1" * 5000) == (["F-0012"], "")
