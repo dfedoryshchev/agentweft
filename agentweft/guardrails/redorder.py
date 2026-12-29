@@ -940,7 +940,8 @@ def keeps_out(conftests, f):
                 if any(posixpath.normpath(posixpath.join(
                         folder.as_posix(), n)) == at.as_posix()
                         if bound == "collect_ignore" else fnmatch.fnmatch(
-                            at.relative_to(folder).as_posix(), n)
+                            at.relative_to(folder).as_posix(),
+                            posixpath.normpath(n))
                         for n in named):
                     return True
                 break
@@ -956,13 +957,51 @@ def _ignored(data, bound):
         return None
     out = None
     for st in body:
-        if not isinstance(st, (ast.Assign, ast.AugAssign)) or \
-                bound not in [n for n, _ in testedits._bound(st)]:
-            continue
-        named = [e.value for e in getattr(st.value, "elts", [])
-                 if isinstance(e, ast.Constant) and isinstance(e.value, str)]
-        out = named if isinstance(st, ast.Assign) else (out or []) + named
+        told = _called_on(st, bound)
+        if told is not None:
+            out = None if out is None else told(out)
+        elif getattr(st, "value", None) is not None and \
+                bound in [n for n, _ in testedits._bound(st)]:
+            named = _strings(_part_of(st, bound))
+            out = (out or []) + named if isinstance(st, ast.AugAssign) \
+                else named
     return out
+
+
+def _called_on(st, bound):
+    """-> what the statement `st` does to the list `bound`, as a function of
+    what it held, None when it calls nothing on it that adds to it or empties
+    it."""
+    call = st.value if isinstance(st, ast.Expr) else None
+    if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+            and getattr(call.func.value, "id", "") == bound):
+        return None
+    arg = call.args[0] if call.args else None
+    return {"append": lambda had: had + _strings(ast.List([arg])),
+            "extend": lambda had: had + _strings(arg),
+            "clear": lambda had: []}.get(call.func.attr)
+
+
+def _part_of(st, bound):
+    """-> the value the assignment `st` binds `bound` to, one of several
+    names its own part of the value."""
+    for t in getattr(st, "targets", []):
+        names = getattr(t, "elts", [])
+        parts = getattr(st.value, "elts", [])
+        if len(names) == len(parts):
+            for name, part in zip(names, parts):
+                if getattr(name, "id", "") == bound:
+                    return part
+    return st.value
+
+
+def _strings(value):
+    """-> the plain strings of a list, a tuple or a set written out, and of
+    two of them added."""
+    if isinstance(value, ast.BinOp) and isinstance(value.op, ast.Add):
+        return _strings(value.left) + _strings(value.right)
+    return [e.value for e in getattr(value, "elts", [])
+            if isinstance(e, ast.Constant) and isinstance(e.value, str)]
 
 
 def undocumented(node):

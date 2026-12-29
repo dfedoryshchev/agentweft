@@ -1184,3 +1184,32 @@ def test_a_conftest_kept_by_its_bytes_and_as_it_was_moved_nothing(tmp_path):
     order.proof["conftests"]["conftest.py"] = redorder.BYTES + snapshot._sha(
         BOM + b"NEAR = 1\n")
     assert (order.recheck(), order.would_drop) == ("", [])
+
+
+@pytest.mark.parametrize("text", [
+    'collect_ignore: list = ["tests/test_bug.py"]',
+    'collect_ignore = []' + NL + 'collect_ignore.append("tests/test_bug.py")',
+    'collect_ignore = ["setup.py"]' + NL
+    + 'collect_ignore.extend(["tests/test_bug.py"])',
+    'collect_ignore = ["setup.py"] + ["tests/test_bug.py"]',
+    'NEAR, collect_ignore = ["setup.py"], ["tests/test_bug.py"]',
+    'collect_ignore_glob = ["./tests/*"]',
+], ids=["annotated", "appended", "extended", "two lists", "two names",
+        "a glob from its own folder"])
+def test_a_conftest_keeps_a_test_out_however_it_writes_the_list(
+        tmp_path, text):
+    place, order = proved(tmp_path)
+    put(place, {"conftest.py": text + NL})
+    assert order.stands() == [(PROVED, HOW_GONE)]
+
+
+@pytest.mark.parametrize("text", [
+    'collect_ignore = ["tests/test_bug.py"]' + NL + 'collect_ignore.clear()',
+    'collect_ignore = []' + NL + 'NEAR = []' + NL
+    + 'NEAR.append("tests/test_bug.py")',
+    'collect_ignore = []' + NL + 'collect_ignore.append(NEAR)',
+], ids=["cleared", "another list", "a name it cannot read"])
+def test_a_list_a_conftest_leaves_empty_keeps_no_test_out(tmp_path, text):
+    place, order = proved(tmp_path)
+    put(place, {"conftest.py": text + NL})
+    assert order.stands() == []
