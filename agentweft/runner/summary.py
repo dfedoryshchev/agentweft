@@ -1140,6 +1140,8 @@ def title(changes, passes=()):
     the step is the last of those the flow lets write product code that
     changed the tree, and the pass its first one that got through, not a
     later one that only answers a review; its newest where none got through.
+    a pass its gates passed got through though the run went on from it to
+    another step (`routed`), for what was found beside the change, say.
     a pass its line says changed nothing (a re-check) is passed over; a line
     written before the field says nothing either way and is taken. what git
     shows changed is on the line under it (`files_said`)."""
@@ -1149,7 +1151,8 @@ def title(changes, passes=()):
     if not wrote:
         return ""
     wrote = [p for p in wrote if p["step"] == wrote[-1]["step"]]
-    built = next((p for p in wrote if p.get("outcome") == "ok"), wrote[-1])
+    built = next((p for p in wrote if p.get("outcome") in (
+        "ok", trace.ROUTED)), wrote[-1])
     for item in built["block"].get("did") or []:
         if item.strip() and not front.templated(item, front.taught()):
             return built["step"] + ": " + stops.flat(item)

@@ -88,6 +88,12 @@ ONE_TEST = "the case the review named has a test. no product code changed"
     # one its gates refused, or that asked, is not the state the run went on
     ([("a first try", True, "gate failed"), (BUILT, True)], BUILT),
     ([("a guess", True, "asked"), (BUILT, True), (ONE_TEST, True)], BUILT),
+    ([("a first try", True, "redo"), (BUILT, True)], BUILT),
+    # one its gates passed, though something found beside it sent the run on
+    ([(BUILT, True, "routed"), ("the search is in order too", True)], BUILT),
+    ([("a first try", True, "gate failed"), (BUILT, True, "routed"),
+      (ONE_TEST, True)], BUILT),
+    ([("read the code", False, "routed"), (BUILT, True)], BUILT),
     # none got through: the newest that changed the tree
     ([("a first try", True, "gate failed"), (BUILT, True, "asked")], BUILT)])
 def test_the_title_is_the_pass_that_built_not_the_last_one(passes, said):
