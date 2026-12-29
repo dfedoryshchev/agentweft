@@ -66,8 +66,9 @@ def usage_of(raw):
                 "ephemeral_12h_input_tokens": split.get("ttl_12h_tokens")}
         else:
             block["cache_creation"] = {"ephemeral_30m_input_tokens": written}
-    reasoning = (raw.get("completion_tokens_details") or {}).get(
-        "reasoning_tokens")
+    said = raw.get("completion_tokens_details")
+    reasoning = said.get("reasoning_tokens") if isinstance(said, dict) \
+        else None
     if isinstance(reasoning, int) and not isinstance(reasoning, bool):
         block["output_tokens_details"] = {"thinking_tokens": reasoning}
     return Usage(block, requests=1)

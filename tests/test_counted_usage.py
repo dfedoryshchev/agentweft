@@ -446,3 +446,11 @@ def test_a_count_below_zero_takes_nothing_off_what_the_run_spent():
                            "output_tokens_details": {"thinking_tokens": -3}}))
     assert b.tokens == 110 and b.counted["reasoning"] == 0
     assert b.over() is not None
+
+
+@pytest.mark.parametrize("details", [[1], "3", 5])
+def test_a_details_block_that_is_no_mapping_keeps_the_counts(details):
+    b = Budget()
+    b.charge("p", counted({"input_tokens": 7, "output_tokens": 3,
+                           "output_tokens_details": details}))
+    assert b.tokens == 10 and b.counted["reasoning"] == 0

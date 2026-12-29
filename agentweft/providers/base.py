@@ -41,7 +41,9 @@ class Usage(object):
                              + self.cache_read_input_tokens
                              + self.cache_creation_input_tokens)
         self.output_tokens = count(raw.get("output_tokens"))
-        thinking = (raw.get("output_tokens_details") or {}).get("thinking_tokens")
+        details = raw.get("output_tokens_details")
+        thinking = details.get("thinking_tokens") \
+            if isinstance(details, dict) else None
         self.reasoning_output_tokens = count(thinking) \
             if isinstance(thinking, int) else None
 

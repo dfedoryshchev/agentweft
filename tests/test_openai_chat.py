@@ -366,3 +366,13 @@ def test_a_key_the_server_s_error_quotes_is_in_no_detail(tmp_path,
     _, reply = ask(tmp_path, monkeypatch, OPENAI, wire)
     assert not reply and reply.detail.startswith("401")
     assert KEY[:12] not in redact.redact(reply.detail)
+
+
+@pytest.mark.parametrize("details", [[1], "3", 5])
+def test_a_details_block_that_is_no_mapping_keeps_the_answer(
+        tmp_path, monkeypatch, details):
+    body = answer()
+    body["usage"]["completion_tokens_details"] = details
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(body=body))
+    assert reply.text == "ok"
+    assert (reply.usage.input_tokens, reply.usage.output_tokens) == (20, 5)
