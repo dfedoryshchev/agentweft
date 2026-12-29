@@ -131,6 +131,7 @@ def changed_in(place):
     if not isinstance(place, str) or not place:
         return []
     try:
+        place = str(Path(place).expanduser())
         found = listed(place, time.monotonic() + LISTING_S)
         top = state.root_of(place)
         mine = own_folders(place)

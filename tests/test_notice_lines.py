@@ -551,3 +551,14 @@ def test_the_start_notice_says_nothing_of_a_folder_outside_git(place):
     said, _ = notice.shown_task({"tool_input": {
         "flow": "f", "task": "t", "place": str(place / "nosuch")}})
     assert "uncommitted" not in said
+
+
+def test_the_start_notice_names_changes_in_a_place_given_from_home(
+        place, monkeypatch):
+    monkeypatch.setenv("HOME", str(place.parent))
+    monkeypatch.setenv("USERPROFILE", str(place.parent))
+    git(place, "init", "-q")
+    (place / "left.py").write_text("y = 1\n", encoding="utf-8")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": "f", "task": "t", "place": "~/" + place.name}})
+    assert "starts on top of: left.py\n" in said, said
