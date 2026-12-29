@@ -80,6 +80,22 @@ def load(folder):
         return None
 
 
+def unopened(start):
+    """-> why git will not open the repo the start's place is in, "" when
+    no repo holds the place or git gives no reason."""
+    place = getattr(start, "place", None)
+    if place is None:
+        return ""
+    here = Path(place).resolve()
+    if not any((p / ".git").exists() for p in [here] + list(here.parents)):
+        return ""
+    code, _, err = _git(here, "rev-parse", "--show-toplevel")
+    lines = err.strip().splitlines()
+    if code == 0 or not lines:
+        return ""
+    return "git will not open the repo the place is in: " + lines[0].strip()
+
+
 def back(folder, place):
     """the end of a cancelled run whose newest leg is `folder`, once nothing
     of it runs: a place still on the run's own branch, with no tracked file
@@ -155,8 +171,8 @@ class Committer(object):
             return
         said = "commits: " + how
         if start is None or not start.ingit:
-            raise ValueError(said + " needs a git work tree to commit in, and"
-                             " the place is not in one")
+            raise ValueError(said + " needs a git work tree to commit in, and "
+                             + (unopened(start) or "the place is not in one"))
         if not start.start:
             raise ValueError(said + " needs a commit to branch from, and the"
                              " repo has none")

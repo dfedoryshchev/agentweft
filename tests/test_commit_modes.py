@@ -500,3 +500,19 @@ def test_what_a_run_keeps_of_its_commits_is_kept_whole_when_the_disk_fills(
             kept.save()
     assert commits.load(folder) == was
     assert sorted(p.name for p in folder.iterdir()) == [commits.FILE]
+
+
+def test_a_repo_git_will_not_open_is_named_as_that_not_as_no_repo(tmp_path):
+    from agentweft.guardrails import snapshot
+    from agentweft.runner import commits
+    place = a_place(tmp_path / "repo")
+    git(place, "config", "core.repositoryformatversion", "99")
+    said = subprocess.run(["git", "-C", str(place), "status"],
+                          capture_output=True, text=True).stderr
+    with pytest.raises(ValueError) as refused:
+        commits.Committer(commits.WIP, snapshot.take(place))
+    assert said.strip().splitlines()[0] in str(refused.value)
+    (tmp_path / "bare").mkdir()
+    with pytest.raises(ValueError) as refused:
+        commits.Committer(commits.WIP, snapshot.take(tmp_path / "bare"))
+    assert str(refused.value).endswith("the place is not in one")
