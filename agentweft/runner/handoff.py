@@ -996,6 +996,29 @@ EXPANDS = re.compile(r"[$`]|%\w+%")
 PRINTERS = ("cat", "tac", "nl", "less", "more", "bat")
 
 
+COUNT = re.compile(r"-(?:n|-lines=)?([+-]?\d+)")
+
+
+def _counted(tool, args):
+    """-> the lines a head or a tail with `args` printed, by its last count
+    of lines, in any way it is written, 10 for none; `some bytes` for one
+    that counts bytes."""
+    n, takes = "10", False
+    for a in args:
+        if takes:
+            n, takes = a, False
+        elif a in ("-n", "--lines"):
+            takes = True
+        elif re.match(r"-c|--bytes", a):
+            return "some bytes"
+        elif COUNT.fullmatch(a):
+            n = COUNT.fullmatch(a).group(1)
+    if tool == "tail":
+        return n[1:] + "-" if n[:1] == "+" else "last " + n.lstrip("-")
+    return "all but the last " + n[1:] if n[:1] == "-" else \
+        "1-" + n.lstrip("+")
+
+
 def _shell_reads(command, cwd="."):
     """-> [(path, range)] a shell command prints with cat, nl, head, tail or
     `sed -n`; a sed without -n edits, so it is not a read. which files each
@@ -1015,18 +1038,7 @@ def _shell_reads(command, cwd="."):
         if tool in PRINTERS:
             span = ""
         elif tool in ("head", "tail"):
-            n, skip = "10", False
-            for i, a in enumerate(args):
-                if skip:
-                    skip = False
-                elif a in ("-n", "--lines"):
-                    n, skip = (args[i + 1] if i + 1 < len(args) else n), True
-                elif a.startswith("--lines="):
-                    n = a.split("=", 1)[1]
-                elif a.startswith("-") and a[1:].isdigit():
-                    n = a[1:]
-            n = n.lstrip("+-")
-            span = ("1-" + n if tool == "head" else "last " + n)
+            span = _counted(tool, args)
         elif tool == "sed" and "-n" in args:
             rest = [a for a in args if not a.startswith("-")]
             m = SED_RANGE.match(rest[0]) if rest else None

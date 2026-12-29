@@ -2279,3 +2279,22 @@ def test_a_number_past_any_line_in_an_answer_cites_no_line():
 def test_an_excerpt_never_starts_or_ends_inside_a_number_of_the_output(
         saw, out, backed):
     assert held_to(saw, out)["backed"] == backed
+
+
+@pytest.mark.parametrize("command, span", [
+    ("head -n5 a.py", "1-5"), ("head --lines 5 a.py", "1-5"),
+    ("head -n 5 a.py", "1-5"), ("head a.py", "1-10"),
+    ("head -n -5 a.py", "all but the last 5"), ("tail -n +5 a.py", "5-"),
+    ("tail -n+5 a.py", "5-"), ("tail --lines=+5 a.py", "5-"),
+    ("tail -n3 a.py", "last 3"), ("tail -3 a.py", "last 3"),
+    ("head -c 100 a.py", "some bytes"),
+    ("tail --bytes=100 a.py", "some bytes")])
+def test_what_head_and_tail_printed_is_said_as_they_counted_it(
+        tmp_path, monkeypatch, command, span):
+    folder = tmp_path / "projects" / "p"
+    folder.mkdir(parents=True)
+    (folder / "s-1.jsonl").write_text(json.dumps({"message": {"content": [
+        {"type": "tool_use", "id": "t1", "name": "Bash",
+         "input": {"command": command}}]}}) + "\n", encoding="utf-8")
+    monkeypatch.setattr(handoff, "PROJECTS", tmp_path / "projects")
+    assert handoff.reads("s-1", tmp_path) == [("a.py", span)]
