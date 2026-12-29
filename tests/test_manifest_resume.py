@@ -8,6 +8,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails.budget import Budget
 from agentweft.orchestrate import decisions
@@ -441,3 +443,94 @@ def test_a_selection_nested_too_deep_refuses_the_resume_by_its_name(
     assert run(monkeypatch, "deep", "--force", "--resume", first.name) == 1
     assert "selection.json can't be read" in capsys.readouterr().out
     assert asked == []
+
+
+def goes(tmp_path, monkeypatch, name, steps, said):
+    """a flow sent back once at most; `said` is what each call answers, in
+    order, "limit" for a provider at its limit. -> (the steps asked, start)
+    where start(*flags) runs it."""
+    from agentweft.runner import errors
+
+    a_flow(tmp_path, monkeypatch, name, steps, tail="send_backs: 1" + NL)
+    left = list(said)
+
+    def answer(step, prompt):
+        now = left.pop(0)
+        if now == "limit":
+            raise errors.Outage("hit your limit", "7pm")
+        return now
+
+    return asking(monkeypatch, answer), \
+        lambda *flags: run(monkeypatch, name, "--force", *flags)
+
+
+GATED_ONCE = [("a", ["gates:", "  - gate: command",
+                     "    command: " + json.dumps(CHECK)]), ("b", [])]
+JUDGED = [("worker", []), ("reviewer", [])]
+AGAIN = "VERDICT: redo" + NL + "still wrong" + NL
+
+
+@pytest.mark.parametrize("how", ["an outage", "a kill"])
+def test_a_gate_s_send_backs_are_counted_across_a_provider_outage(
+        tmp_path, monkeypatch, capsys, how):
+    asked, start = goes(tmp_path, monkeypatch, "gated", GATED_ONCE,
+                        ["one", "limit", "two", "three", "four"])
+    start()
+    [first] = folders(tmp_path)
+    if how == "a kill":
+        # what is on disk of a run whose process went away at that call
+        path = first / "manifest.json"
+        said = json.loads(path.read_text(encoding="utf-8"))
+        said["state"] = "running"
+        del said["stopped"]
+        path.write_text(json.dumps(said), encoding="utf-8")
+    capsys.readouterr()
+    assert start("--resume", first.name) == stops.EXIT_STOP
+    # the go the outage took, and no third one the flow does not allow
+    assert steps_of(asked) == ["a.md"] * 3
+    assert "a.md was sent back 1 time already (send_backs: 1)" \
+        in capsys.readouterr().out
+
+
+def test_a_verdict_s_redos_are_counted_across_a_provider_outage(
+        tmp_path, monkeypatch, capsys):
+    asked, start = goes(tmp_path, monkeypatch, "judged", JUDGED,
+                        ["one", AGAIN, "limit", "two", AGAIN, "three", AGAIN])
+    start()
+    [first] = folders(tmp_path)
+    start("--resume", first.name)
+    assert steps_of(asked) == ["worker.md", "reviewer.md", "worker.md",
+                               "worker.md", "reviewer.md"]
+    assert "the work has gone back 1 time already" in capsys.readouterr().out
+
+
+def test_a_person_carrying_a_stopped_run_on_gives_it_its_send_backs_again(
+        tmp_path, monkeypatch):
+    asked, start = goes(tmp_path, monkeypatch, "gated", GATED_ONCE,
+                        ["one", "two", "three", "four"])
+    assert start() == stops.EXIT_STOP
+    [first] = folders(tmp_path)
+    assert start("--resume", first.name) == stops.EXIT_STOP
+    assert steps_of(asked) == ["a.md"] * 4
+
+
+def test_a_record_with_no_counts_or_counts_that_are_none_starts_at_none(
+        tmp_path, monkeypatch):
+    for n, kept in enumerate((None, [], {"gate_tries": 3, "sent_back": "x"},
+                              {"gate_tries": {"a.md": True},
+                               "sent_back": -1})):
+        place = tmp_path / str(n)
+        place.mkdir()
+        monkeypatch.setattr("agentweft.runner.state.RUNS", place / "runs")
+        asked, start = goes(place, monkeypatch, "gated", GATED_ONCE,
+                            ["one", "limit", "two", "three"])
+        start()
+        [first] = folders(place)
+        path = first / "manifest.json"
+        said = json.loads(path.read_text(encoding="utf-8"))
+        said.pop("went_back", None)
+        if kept is not None:
+            said["went_back"] = kept
+        path.write_text(json.dumps(said), encoding="utf-8")
+        assert start("--resume", first.name) == stops.EXIT_STOP
+        assert steps_of(asked) == ["a.md"] * 4, kept

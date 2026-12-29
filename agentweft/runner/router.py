@@ -52,7 +52,6 @@ class Router(object):
                 if target else None
             if found:
                 self.on_missed[step_id(s)] = found
-        self.missed = 0
         self.must = {}
         for s in spec.steps:
             if s.get("must_produce"):
@@ -61,12 +60,44 @@ class Router(object):
         self.cap = cap if cap is not None else \
             (REDO_CAP if said is None else said)
         self.gate_limit = GATE_CAP if said is None else said
-        self.sent_back = 0
-        self.gate_tries = {}
-        self.wrong_tries = {}
+        # what the caps are counted against, in one table a run's record can
+        # hold (`carry`)
+        self.counts = {"sent_back": 0, "missed": 0, "gate_tries": {},
+                       "wrong_tries": {}}
+        self.gate_tries = self.counts["gate_tries"]
+        self.wrong_tries = self.counts["wrong_tries"]
         # how often each step has been sent back, by any route: its next go
         # thinks that many levels harder
         self.ups = {}
+
+    @property
+    def sent_back(self):
+        return self.counts["sent_back"]
+
+    @sent_back.setter
+    def sent_back(self, n):
+        self.counts["sent_back"] = n
+
+    @property
+    def missed(self):
+        return self.counts["missed"]
+
+    @missed.setter
+    def missed(self, n):
+        self.counts["missed"] = n
+
+    def carry(self, kept):
+        """go on from the counts of the leg before, `kept` as its record
+        holds them; one that is missing or no count stays at none."""
+        def count(n):
+            return isinstance(n, int) and not isinstance(n, bool) and n > 0
+
+        for key, now in self.counts.items():
+            said = kept.get(key) if isinstance(kept, dict) else None
+            if isinstance(now, dict) and isinstance(said, dict):
+                now.update((k, n) for k, n in said.items() if count(n))
+            elif not isinstance(now, dict) and count(said):
+                self.counts[key] = said
 
     def sent_to(self, step):
         """note that the work went back to `step`, and hand it back."""

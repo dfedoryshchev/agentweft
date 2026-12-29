@@ -140,6 +140,18 @@ def gate_python_moved(found, now):
                      + " in the leg before it" for n, old, new in moved)
 
 
+def undecided(found):
+    """whether the run stopped with nothing for a person to judge: it was
+    killed, or the provider, the budget or a fault stopped it. carrying it on
+    then says nothing about the work, so it has no more send-backs than it
+    had. after a gate, a park or a question a person has looked at the work,
+    and carrying on gives it its send-backs again (docs/journal.md)."""
+    stopped = found.data.get("stopped")
+    cause = stopped.get("cause") if isinstance(stopped, dict) else None
+    return cause in (None, stops.OUTAGE, stops.BUDGET, stops.EXCEPTION,
+                     stops.INTERRUPT, stops.NO_ANSWER, stops.BLOCKED)
+
+
 def closing_over(found, start, answer):
     """whether `answer` is an `override:` to the one park after the last gate
     (`Run.closing_claim`, marked `closing` in the record of the stop) at
@@ -1229,7 +1241,10 @@ def set_up(unrecorded):
             record.mark(name, manifest.PASSED, pick_up)
     if found:
         route.ups.update(found.data.get("raised") or {})
+        if undecided(found):
+            route.carry(found.data.get("went_back"))
     record.data["raised"] = route.ups
+    record.data["went_back"] = route.counts
     # the id's stamp is local time, which a move to another zone puts back
     record.data["began"] = round(started.timestamp(), 3)
     record.data["brief"] = briefing.kept(run.briefed, run.handed)
