@@ -112,14 +112,29 @@ def unopened(start):
     return "git will not open the repo the place is in: " + lines[0].strip()
 
 
+def also_in(folder, place):
+    """-> another run than the one of `folder` that is in `place` now, None
+    when none is: a switch would change the files and the HEAD under it."""
+    from . import door, manifest
+
+    record = manifest.load(folder)
+    mine = record.origin if record is not None else Path(folder).name
+    held = door.holder_run(place)
+    if held is not None and held[0] != mine:
+        return held[0] or "a run that starts"
+    by = door.in_progress(place)
+    return by if by != mine else None
+
+
 def back(folder, place):
     """the end of a cancelled run whose newest leg is `folder`, once nothing
     of it runs: a place still on the run's own branch, with no tracked file
     changed and no commit on the branch that the branch the run started from
-    lacks, is switched back to that branch. a run's commits can hold a
-    person's files whole (one edited or added beside the run, one loose at
-    its start), and a switch would take them out of the place, so a branch
-    holding any is left, naming what its commits hold. -> what became of
+    lacks, is switched back to that branch, unless another run is in the
+    place by then. a run's commits can hold a person's files whole (one
+    edited or added beside the run, one loose at its start), and a switch
+    would take them out of the place, so a branch holding any is left,
+    naming what its commits hold. -> what became of
     the place, "" for a run that made no branch of its own or a place no
     longer on it."""
     kept = load(folder)
@@ -130,6 +145,9 @@ def back(folder, place):
     if code != 0 or out.strip() != kept["branch"]:
         return ""
     left = "left on " + kept["branch"] + ", not switched back to " + kept["was"]
+    by = also_in(folder, place)
+    if by:
+        return left + ": " + by + " works there now"
     code, out, err = _git(place, "status", "--porcelain",
                           "--untracked-files=no")
     if code != 0:

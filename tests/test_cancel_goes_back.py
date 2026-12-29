@@ -4,8 +4,11 @@ the branch the run started from, so the next run does not start from the
 cancelled one's branch; with changes, it is left where it is and the head
 says so. nothing is refused for it."""
 import json
+import os
 import subprocess
 import sys
+
+import pytest
 
 sys.path.insert(0, ".")
 import front1205
@@ -159,3 +162,20 @@ def test_a_commits_record_nested_too_deep_leaves_the_close_whole(
     door.closed_on(at.run(front1205.BUILD), dict(CLOSED))
     assert on(at.place) == kept["branch"]
     assert "cancelled" in manifest.load(at.run(front1205.BUILD)).data
+
+
+@pytest.mark.parametrize("started_by", ["a verb", "a terminal"])
+def test_a_place_another_run_works_in_by_then_is_not_switched_under_it(
+        tmp_path, monkeypatch, started_by):
+    at, kept = a_cancelled_place(tmp_path, monkeypatch)
+    # the run waited on an answer, so another one could start in its place
+    if started_by == "a verb":
+        door.hold(at.place, "other-1", os.getpid())
+    else:
+        manifest.Manifest.new(at.runs / "other-1", "other-1", "other",
+                              "other", ["a.md"], ("d", {}),
+                              workdir=str(at.place)).save()
+    door.closed_on(at.run(front1205.BUILD), dict(CLOSED))
+    assert on(at.place) == kept["branch"]
+    said = manifest.load(at.run(front1205.BUILD)).data["cancelled"]["place"]
+    assert said.endswith(": other-1 works there now")
