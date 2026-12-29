@@ -172,7 +172,7 @@ so a step with tools on it is not held to its grant (its line says
 `claude-sub` (the cli's own subscription login, to the first-party host
 only), `claude-api` (an api key from the file `AGENTWEFT_KEY_FILE` names)
 and `stub` need no declaring. the operator's file may set only `models`,
-`binary` and `takeover` on their names; `claude-sub` and `claude-api` answer
+`binary`, `takeover` and `cache` on their names; `claude-sub` and `claude-api` answer
 a tier from the shipped tier table (`providers/tiers.yaml`) until the file
 maps it:
 

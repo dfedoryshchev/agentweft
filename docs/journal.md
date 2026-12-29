@@ -463,6 +463,19 @@ and `continued`
   when that session had waited past its cache's lifetime: the seconds it
   waited. such a call writes the whole session to the cache again, so its
   cost is a cold re-entry, not a warm one.
+- `written_again` is only on the line of a step that paid to write context its
+  session had read before: a request that read back less than the request
+  before it had read and written, though its own input was no smaller. it
+  holds the `tokens` written again and their `usd` at the write price of the
+  lifetime they were written for (null when the table does not price the
+  model), and as `first` the part of the tokens that the first request of a
+  go wrote, left off when there is none. the usual cause is a wait past the
+  cache's lifetime; a changed effort does it too. it is read off the usage of each request (`claude`'s
+  transcript, the api's own answers), and the key is left off when nothing
+  was written again and when that could not be told. it is part of `cost` and
+  `tokens`, never beside them, and the token cap leaves out `first` and
+  counts the rest (`guardrails.md`). the retro's copy of the line does not
+  hold it, nor does the handoff as the retro is handed it.
 - `session_advice` is only on the line of a step whose go kept a session:
   what its next go should do with it, `next` `resume` or `fresh` (fresh at or
   past the size line's edge), `why`, `context` (the tokens it holds, an
@@ -1447,7 +1460,10 @@ five sections are written by the runner alone:
   that bought clarity, checked n and held h: $z` (held and gate-checked
   passes: a price, not waste), each ending `, cost not stated on k` when k of its passes
   did not state one; `upkeep, not waste:` the retro's spend, never counted
-  in the waste (police makes no model call, so it costs nothing here); and
+  in the waste (police makes no model call, so it costs nothing here);
+  `written again: $x, context the same session had read before` when a pass
+  paid for any (`written_again` on the step line, said beside that pass's cost
+  too, and by `agentweft spend` per flow, provider and connector); and
   the total, which is the sum
   of the steps. a pass that won `none` reads `won none, checked n`, and the
   retro reads its own product, `won facts n, tickets t (r refused)`: the

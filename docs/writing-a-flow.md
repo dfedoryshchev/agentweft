@@ -347,8 +347,21 @@ tasks side by side and never carries a session on: its own `continue:
 resume` is refused when the flow loads, and the default leaves it fresh. a provider that cannot carry a session on, such as `fake`, asks the
 step fresh. an eval case records which sessions its steps went on from, and
 its replay sends the same carried-on prompts. the api provider keeps a step's
-messages for as long as the run runs and marks each prompt for the cache with the hour lifetime; a run
+messages for as long as the run runs and marks each prompt for the cache; a run
 carried on in a new process starts its api steps fresh.
+
+how long the prompt cache of a call lives is chosen per call: five minutes, or
+an hour under `--keep-warm` and for a step that waits longer than five minutes
+on its own gate's command (`providers.md`, "the prompt cache", says when and
+what each costs). a flow says it for every call, or a step for its own:
+
+    - role: worker
+      prompt: worker.md
+      cache: 1h  # it waits ten minutes on a device test, several times a go
+
+`5m` and `1h` are the only two words; anything else refuses the flow. an hour
+costs 1.6 times what five minutes does for every token written, so say it
+where the session does wait.
 
 a step that waits a long while for its next call can lose its cache before
 it gets there. `--keep-warm` sends a session that has waited its cache's
@@ -361,8 +374,11 @@ in the place. at most three per session, only within the run's caps, and
 charged like any other call, to the step it keeps warm: its tokens and cost
 are on that step's next line, or on a line of its own with `outcome` `warm`
 when the step is not asked again (`journal.md`), so the run's spend is the
-sum of its lines. the lifetime is read from where the session's
-cache writes went; a session whose lifetime is not known is never warmed,
+sum of its lines. under it every session it may warm is written for the hour,
+unless `cache:` or the operator's environment says otherwise. the lifetime is
+read from where the session's cache writes went: the shorter one where its
+last go read back what an earlier one wrote for another, its last go's own
+where that go read nothing back and wrote it all anew; a session whose lifetime is not known is never warmed,
 and one already past its lifetime is left to the step's own next call. when
 the run ends, a warm call still in flight is ended and charged before the
 run is written down. it is off by default: whether a warm call costs less

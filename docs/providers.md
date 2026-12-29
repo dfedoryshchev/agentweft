@@ -98,8 +98,8 @@ an adapter answers a prompt; that is the whole interface the runner calls:
   never written down in the source, because a version string in a file is a
   thing that rots quietly and then surprises you. a step with `continue:
   resume` is sent its earlier messages and answers with the new prompt, the
-  new prompt marked `cache_control` with the hour lifetime (`"ttl": "1h"`);
-  the messages live as long as the process. a 200 whose body is not json is
+  new prompt marked `cache_control` with the lifetime the run chose for the
+  call (`"ttl": "5m"` or `"1h"`; the hour outside a run); the messages live as long as the process. a 200 whose body is not json is
   no answer: its status and the body's first characters are the reason. a
   redirect is never followed, so no credential reaches the host it names.
 - **openai-chat** (provider `openai`) - plain http, no sdk, the Chat
@@ -308,7 +308,14 @@ doctor` and in one line of the run's head. a call there left with no model
 (no `standard` mapped, or no rung at all for the retro) is refused before any
 call, naming the step and the rung to map. on a
 built-in's name the operator's file may set only
-`models`, `binary` and `takeover`.
+`models`, `binary`, `takeover` and `cache`.
+
+`cache: 5m | 1h` on a `claude-cli` or `anthropic-messages` connector is how
+long the prompt cache of its calls is asked to live, where neither the step
+nor the flow says; unsaid, each run chooses per call ("the prompt cache",
+below). any other word, and the key on an adapter that asks for no lifetime,
+refuses the file. a provider block written inline refuses any other word too,
+whichever provider it names.
 
 `models` is a LADDER, cheapest first, of as many rungs as you like; the
 mapping keyed by tier above is its short form, one rung per tier. each rung
@@ -497,10 +504,12 @@ goes.
   (`CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_OAUTH_REFRESH_TOKEN`) are taken
   out, and `ANTHROPIC_API_KEY` is the key read from the key file when the call
   starts, never before, never on the command line, never written into the
-  run's files. the call also gets `CLAUDE_CODE_PROMPT_CACHE_TTL=1h`: on an
-  api key the cli's prompt cache lives 5 minutes unless asked for the hour,
-  and a step waiting on a gate or a sibling often waits longer (the
-  subscription gets the hour on its own). the name is checked against the
+  run's files. a call made outside a run gets
+  `CLAUDE_CODE_PROMPT_CACHE_TTL` from its connector's `cache:`, else from the
+  operator's environment when that sets the name to `5m` or `1h`, else `1h`,
+  written over any other value there; a run's call gets
+  the one the run chose, as on every other auth ("the prompt cache", below).
+  the name is checked against the
   cli's env-vars reference (it needs 2.1.242 or later; a
   `FORCE_PROMPT_CACHING_5M` listed in `AGENTWEFT_PROVIDER_ENV` overrides it).
 - `key` with `scheme: bearer`: as `key`, with the key handed as
@@ -820,14 +829,53 @@ on an api key:
   it out of every later line of the process, while leaving it unredacted
   would write a secret into the record.
 
-the prompt cache: on a subscription the cli asks for the hour-long cache on
-its own; on an api key it asks for 5 minutes unless told otherwise, and a
-step that waits longer than that between its goes (a gate, a sibling, a
-person) reads its whole prompt again at the uncached rate. so a `key`
-connector's call is started with `CLAUDE_CODE_PROMPT_CACHE_TTL=1h`. the
-api bills an hour's cache write above a 5-minute one; the hour keeps runs on
-the key comparable with runs on the subscription. the **api** provider marks
-a carried-on step's prompt with the hour lifetime itself (above).
+the prompt cache: writing a context to it for five minutes costs 1.25 times
+the input price, for an hour twice, and a context read again after its cache
+lapsed is written again whole. a cache lives from the start of the request
+that last wrote or read it. left alone the cli asks for the hour on a
+subscription and for five minutes on an api key, whatever the step; a run
+chooses the lifetime per call instead (`runner/cachelife.py`), from what is
+known when the call is made, the first of these that holds:
+
+| what holds | lifetime |
+|---|---|
+| the step, else the flow, else the connector says `cache:` | what it says |
+| the operator's environment sets `CLAUDE_CODE_PROMPT_CACHE_TTL` to `5m` or `1h`, for a call of the cli | what it says; the run says so once as it starts |
+| the step waits on a slow command inside its own go (below) | `1h` |
+| the run is started with `--keep-warm`, and the call's session is carried on | `1h` |
+| anything else | `5m` |
+
+a step waits on a slow command when a `command`, `project` or `red-test` gate
+of its own took over five minutes and under an hour in this run. until the
+run has timed that gate, the `timeout` the flow gives it speaks: any over 300,
+an hour or more included, since a timeout is a ceiling and the command may
+still come back within the hour. a command timed at an hour or more outlives
+the hour's cache too, so the step gets `5m` and the reason says that. a step
+runs no command itself, so never waits on one, on a provider with no program
+of its own (the **api**), without a shell in its `tools`, or with a timeout of
+300 or less. a run carried on in a new process times its gates afresh.
+
+an hour pays only for a session read again five to sixty minutes later in more
+than about six goes of ten. over 83 kept runs of `build-feature` and
+`fix-with-test` (262 goes) 23 goes were. the nearest was the first go of
+`build-feature`'s test writer, sent the case a reviewer found missing: 14 of
+23 came back that late, which would save under two cents a run, so it gets no
+rule of its own. a step its own gate sent back was back within about two
+minutes. at five minutes those runs would have written $34 to the cache in place of $54,
+and about $4 of it again after a lapse. they were short runs, with a test
+suite of seconds and no wait for the operator inside one; the sessions were not
+yet carried on then, so the waits are the ones a carried-on go would have had. a
+stopped run the operator carries on hours later writes its context again under
+either lifetime.
+
+the cli is handed the choice as `CLAUDE_CODE_PROMPT_CACHE_TTL`, on a login and
+on a key alike, and its subagents get five minutes
+(`CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL=5m`) unless the operator's environment
+sets that name. an `env` block in the operator's own cli
+settings file still goes over both. the **api** provider marks a carried-on
+step's prompt with the lifetime itself (above). a provider with no such cache
+is asked for none, and nothing is said of it. the run's `manifest.json` keeps
+each call's choice and why, by step (`cache`).
 
 ### what is not supported yet
 

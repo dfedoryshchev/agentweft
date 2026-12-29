@@ -156,10 +156,19 @@ the tokens (see the next section):
 output, plus any estimate. a cache read is a prompt the provider already had,
 billed at a tenth of an input token or less in the shipped table, and on a
 `claude` run it is often most of the count and little of the money, so a cap
-that counted it stopped runs that cost cents. when it trips, the reason names the parts, and the cache reads it
-left out:
+that counted it stopped runs that cost cents. it leaves out one thing more:
+what a go's first request wrote again (`first` in `written_again`,
+`journal.md`), context its session had read or written before and came back
+to too late for its cache. so a session whose cache lapsed between two goes
+stops the run at the same place as one whose cache held. what the go's later
+requests write again counts, so a cache that is never read back still trips
+the cap, at one context a go left out at most. a go of the **api** provider
+is one request, so there `max_calls` is what bounds it. the tokens and the
+money still count all of it. when the cap trips, the reason names the parts,
+and what it left out:
 
     token cap: 851 of 850 spent, 100% (851 counted: input 10, cache_creation 800, output 41; cache_read 12000 not counted)
+    token cap: 114030 of 120000 spent, 95% (114030 counted: input 5, cache_creation 114000, output 25; written again as a go began 50000 not counted)
     token cap: 105 of 100 spent, 105% (90 counted: input 90, output 0, + ~15 estimated)
 
 `max_calls` counts every go, failed ones included, except a go the provider
@@ -194,8 +203,9 @@ estimates came from, a realism note, then one line per step and the buffer.
         buffer      10001
 
 an estimate is what the step took in the newest five earlier runs of the same
-flow on the same project: the token cap's count (input, cache writes and
-output) when those runs were counted, else the calls. a step none of them ran
+flow on the same project: the token cap's count (input, cache writes but
+what a go's first request wrote again, and output) when those runs were
+counted, else the calls. a step none of them ran
 is scaled from the ones that did by the shares below. with no earlier run at
 all, a token cap is split by the share of a run's spend each role took,
 measured over earlier runs of the shipped flows (worker 41%, patcher 22%,
@@ -386,7 +396,9 @@ the journal line carries the money after the tokens:
 other. when they disagree past the fourth decimal the line says by how much,
 which is how a stale table shows up. a priced total with an unpriced call in
 it shows the part it could price and names the rest. an estimated run is
-priced from its estimate and carries `~`. money is shown to four places,
+priced from its estimate and carries `~`; the prompt of a call that asked for
+a prompt cache lifetime (`providers.md`, "the prompt cache") is priced as a
+cache write of that lifetime, since that is what sending it costs. money is shown to four places,
 rounded half up, and anything above zero that rounds to nothing is
 `<$0.0001`.
 
