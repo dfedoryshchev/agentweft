@@ -539,7 +539,8 @@ what it did not say it writes fails its `writes` check with the files named:
 it goes back once to put them back, and the run stops `gate failed` if they
 are still changed. a test runner's own files (`conftest.py`, `pytest.ini`,
 `.coverage*`, `.hypothesis/`, `.pytest_cache/`) are none of the three and
-never count. a step with no `writes:` is not checked.
+never count. a report a test run writes counts like any other file unless git
+ignores it. a step with no `writes:` is not checked.
 
 a step with no `tools:` of its own is granted by what it writes. `tests` and
 `product` get `read, grep, write, edit, shell`: writing code and running its

@@ -779,8 +779,9 @@ each gate keeps its own demand over the one reading:
 the `project.yml` these gates read is `orchestrate/project.yml` in the run's
 `workdir`, not in the directory agentweft was started from: a run with
 `--workdir` on another repo reads that repo's file, and so does the fence
-(`guardrails.md`). a project gate's name is checked against it once the
-workdir is known, still before any step is called.
+(`guardrails.md`). a run given `--project <file>` reads that one whole in its
+place (`docs/orchestrate.md`). a project gate's name is checked against it
+once the workdir is known, still before any step is called.
 
 the run reads the file once, as it starts, and the gates and the fence hold
 to that copy: a step that rewrites or deletes `project.yml` changes neither
@@ -806,7 +807,8 @@ read the order from. `red-first` runs it.
 a run whose flow has a `red-first` gate writes down, as it starts, the commit
 it started from, a sha256 of every test file in its `workdir` (tracked or
 not, ignored ones left out) and the bytes of every file that already differed
-from that commit (`agentweft/guardrails/snapshot.py`). after the step, a test
+from that commit, one that may hold a secret by its sha256 alone (below;
+`agentweft/guardrails/snapshot.py`). after the step, a test
 file whose content is not what it was is one the run wrote or changed; it
 does not matter whether a step committed it. a test file is one under a test
 path (`tests/`, `test/`, `spec/`, `__tests__/`) or named like one
@@ -817,10 +819,12 @@ store's, not a test). a python test in it is
 new when its name was not in the file at the start or its code is not what it
 was, and its id is the one pytest takes: `file::name`, `file::Class::name`,
 nested classes included, a class counted when it is named `Test*` or derives
-from a `...TestCase`. a python test module whose tests cannot be read from the
-source (made at import time, or not parsing) is one id, the file. a file in
-another language counts as one test when it is named like a test file
-(`x.test.ts`, `XTests.cs`, `x_test.go`).
+from a `...TestCase`. a class that only inherits its tests gives the ids it
+runs them under, or its file when they come from another file, and a shared
+class in a support file is no test of its own. a python test module whose
+tests cannot be read from the source (made at import time, or not parsing) is
+one id, the file. a file in another language counts as one test when it is
+named like a test file (`x.test.ts`, `XTests.cs`, `x_test.go`).
 
 then `git worktree add --detach --lock` puts a checkout of the start commit
 in a temp folder, with the repo's hooks switched off for it
@@ -985,8 +989,8 @@ commit, a sha256 of every spec file, of every test file and of every other
 file (the product), plus the bytes of the files that already differed from
 the start commit. content, never mtimes. of those files, one that may hold a
 secret is written there as its sha256 alone, never its bytes: `{"sha256":
-"..."}`, with the ids of its tests and a sha256 of each one's code for a python
-test file. two things say so:
+"..."}`, with the ids of its tests and a sha256 of each one's code, and of each
+case of a list `parametrize` reads, for a python test file. two things say so:
 - its name, one `docs/flows.md` lists for the brief, judged by where a link
   leads
 - its text, whatever its name: a token of a known shape, or a connection
@@ -1073,11 +1077,9 @@ step start, and it only counts tests the run wrote.) the proof is kept as
   writes to `decisions.md` in between (the lead's decision on the step's
   question) is not the step's edit: the step is held to the file as the
   runner left it, and a change it makes there itself still fails, here and
-  at the rulings check. a file that is not python and that a run of the
-  project's tests writes again (a report, a results file) is not the step's
-  change: it is let through when it stands as such a run leaves it, or when
-  two such runs leave it different. the suite is run for this only when a
-  step would fail.
+  at the rulings check. a report or a results file a run of the project's
+  tests writes is the step's change like any other file: one named like such
+  a file is said to look like one, with how to have git ignore it.
 - anything unknown refuses: no start snapshot (a resume whose folder lost it
   stops with `no start snapshot`), no proof record, or a red-test gate that
   ran nothing.
@@ -1331,7 +1333,10 @@ in `gates.md`:
   `if __name__ == "__main__"` block, or a `try` or a check of the python
   version, the platform or `TYPE_CHECKING` that only imports or gives names
   plain values, or a new name a test it started with reads or takes as a
-  fixture. formatting,
+  fixture, a `setUp`, `setUpClass`, `setup_method` or `setup_module` that
+  patches the product, skips, or sets on `self` what a start test reads there,
+  or a class member that takes the place of one; an ordinary set up does not.
+  formatting,
   comments, a test's docstring and its return annotation do not, and neither
   do other additions: a new name, on an import line of its own or added to one
   the file had, a constant or helper for the new tests, and a new test method
