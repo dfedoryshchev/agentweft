@@ -253,3 +253,17 @@ def test_the_shipped_quiet_week_case_replays_to_full_marks(monkeypatch):
                            expect=case["expect"])
     assert failed(scored) == []
     assert scored["passed"] == scored["checked"] == 6
+
+
+def test_a_superset_that_names_no_pass_is_not_a_promise_held():
+    record = [{"step": "worker.md", "outcome": "ok", "to": None, "gates": []}]
+    # the key misspelt: nothing under it is ever held to the run
+    for claim in ({"match": "superset"}, {"match": "superset", "path": []},
+                  {"match": "superset", "paths": ["verify.md"]}):
+        [row] = steps.rows({"steps": claim}, record, 1)
+        assert row["ok"] is None, row
+    [row] = steps.rows({"steps": {"match": "subset", "path": []}}, record, 1)
+    assert row["ok"] is False
+    [row] = steps.rows({"steps": {"match": "superset", "path": ["worker.md"]}},
+                       record, 1)
+    assert row["ok"] is True

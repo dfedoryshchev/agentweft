@@ -115,10 +115,13 @@ def rows(expect, record, calls):
     claim = expect.get("steps")
     if claim:
         mode = claim.get("match", "strict")
-        why = match(mode, [str(i) for i in claim.get("path") or []],
-                    [said(l) for l in record])
+        path = [str(i) for i in claim.get("path") or []]
+        why = match(mode, path, [said(l) for l in record])
+        # every run took a superset of no steps, so it says nothing of one
+        empty = mode == "superset" and not path
         out.append({"invariant": "the steps it took (" + str(mode) + ")",
-                    "ok": not why, "detail": why or "matched"})
+                    "ok": None if empty else not why,
+                    "detail": "names no path" if empty else why or "matched"})
     if expect.get("calls") is not None:
         want = int(expect["calls"])
         out.append({"invariant": "it made " + str(want) + " calls",
