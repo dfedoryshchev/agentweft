@@ -667,3 +667,35 @@ def test_a_bold_facts_heading_after_the_block_is_no_second_block():
     assert upkeep.parse(said)[0]
     assert upkeep.parse(said + "\n**FACTS**\n\none was proposed.\n") \
         == upkeep.parse(said)
+
+
+def test_an_example_facts_block_in_a_fence_is_not_done():
+    real = NL.join(["FACTS", "fact:", "  scope: pkg/a.py", "  kind: why",
+                    "END FACTS"])
+    shown = NL.join(["a later run retires it like this:", "", "```",
+                     "FACTS", "retire: F-0001", "  why: gone", "END FACTS",
+                     "```", ""])
+    alone, why = upkeep.parse(real)
+    assert why == "" and alone[0][0] == "fact"
+    assert upkeep.parse(real + NL + NL + shown) == (alone, "")
+    assert upkeep.parse(shown + NL + real + NL) == (alone, "")
+
+
+def test_a_facts_block_that_stands_in_a_fence_is_still_read():
+    block = ["FACTS", "retire: F-0001", "  why: gone", "END FACTS"]
+    want = ([("retire", "F-0001", {"scope": [], "why": "gone"})], "")
+    for lines in (["```"] + block + ["```"], ["```text"] + block,
+                  ["an odd fence", "```"] + block,
+                  block[:1] + ["```"] + block[1:3] + ["```"] + block[3:],
+                  ["# FACTS", "", "what i found:", "```"] + block + ["```"]):
+        assert upkeep.parse(NL.join(lines)) == want, lines
+
+
+def test_an_example_edits_block_in_a_fence_is_not_the_edits():
+    real = NL.join(["EDITS", "edit: README.md", "  why: it was wrong",
+                    "END EDITS"])
+    shown = NL.join(["```", "EDITS", "edit: other.md", "END EDITS", "```"])
+    said, why = upkeep.edits_of(real + NL + shown)
+    assert why == "" and [e["path"] for e in said] == ["README.md"]
+    said, why = upkeep.edits_of(shown)
+    assert why == "" and [e["path"] for e in said] == ["other.md"]

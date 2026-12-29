@@ -71,7 +71,7 @@ from agentweft.guardrails.factsguard import (DECAY, EVIDENCE, STAMPED,
                                              seen_of)
 from agentweft.orchestrate import facts
 
-from . import duplicates
+from . import duplicates, verbs
 
 PASSES = re.compile(r"\b(?:pass(?:es|ed|ing)?|green|pin(?:s|ned|ning)?"
                     r"|without (?:the|this|a|any) (?:change|fix))\b", re.I)
@@ -176,15 +176,28 @@ class Maintained(object):
         return out
 
 
+def bounds(lines, opened, closed):
+    """-> ([the lines `opened` matches], [those `closed` does]), by index:
+    the ones outside a code fence when a whole block stands there, since one
+    in a fence is an example then, else all of them."""
+    shown = verbs.visible("\n".join(lines))
+    opens = [n for n, l in shown if opened.match(l)]
+    closes = [n for n, l in shown if closed.match(l)]
+    if opens and closes and closes[-1] > opens[-1]:
+        return opens, closes
+    return ([n for n, l in enumerate(lines) if opened.match(l)],
+            [n for n, l in enumerate(lines) if closed.match(l)])
+
+
 def parse(text):
     """-> (None, "") for an answer with no block, (None, why) for one that
     does not parse, else ([(verb, its value, {field: value})], "").
-    `scope` is a list; the last block in the answer is the one read."""
+    `scope` is a list; the last block in the answer is the one read, one in
+    a code fence only when none stands outside it."""
     lines = (text or "").replace("\r\n", "\n").split("\n")
-    opens = [n for n, l in enumerate(lines) if OPEN.match(l)]
+    opens, closes = bounds(lines, OPEN, CLOSE)
     if not opens:
         return None, ""
-    closes = [n for n, l in enumerate(lines) if CLOSE.match(l)]
     # a marked FACTS with no END FACTS under it, after another, is a heading
     while len(opens) > 1 and MARKED.search(lines[opens[-1]]) \
             and not any(n > opens[-1] for n in closes):
@@ -232,12 +245,11 @@ def edits_of(text):
     per `edit: <path>` line, the path as a scope compares it. the last
     block in the answer is the one read."""
     lines = (text or "").replace("\r\n", "\n").split("\n")
-    opens = [n for n, l in enumerate(lines) if EDITS_OPEN.match(l)]
+    opens, closes = bounds(lines, EDITS_OPEN, EDITS_CLOSE)
     if not opens:
         return None, ""
     start = opens[-1]
-    end = next((n for n in range(start + 1, len(lines))
-                if EDITS_CLOSE.match(lines[n])), None)
+    end = next((n for n in closes if n > start), None)
     if end is None:
         return None, "no END EDITS line"
     out = []
