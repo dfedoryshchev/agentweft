@@ -1585,7 +1585,8 @@ ROLLUP_S = 60
 def read_resource(uri):
     if uri == "flows://journal":
         p = state.RUNS / "journal.md"
-        text = p.read_text(encoding="utf-8") if p.exists() else ""
+        text = p.read_text(encoding="utf-8", errors="replace") \
+            if p.exists() else ""
         return marked(text, uri, journaled(text))
     if uri == "flows://gates":
         runs = state.RUNS
@@ -1598,7 +1599,8 @@ def read_resource(uri):
             g = d / "gates.md"
             if g.exists():
                 parts.append("# " + d.name + "\n\n"
-                             + g.read_text(encoding="utf-8"))
+                             + g.read_text(encoding="utf-8",
+                                           errors="replace"))
                 read.append(d)
         return marked("\n\n".join(parts), uri, read) if parts \
             else "no gates have run yet"
@@ -1619,7 +1621,7 @@ def read_resource(uri):
         parts = []
         for f in sorted(p for p in d.rglob("*") if p.is_file()):
             parts.append("## " + f.relative_to(d).as_posix() + "\n\n"
-                         + f.read_text(encoding="utf-8"))
+                         + f.read_text(encoding="utf-8", errors="replace"))
         return marked("\n\n".join(parts), uri, [d])
     raise ValueError("no such resource: " + uri)
 

@@ -117,6 +117,24 @@ def test_a_line_nested_past_what_json_can_read_gets_a_parse_error():
     assert out[1]["id"] == 7 and out[1]["result"]["resultType"] == "complete"
 
 
+def test_a_byte_that_is_not_utf_8_in_a_run_s_files_leaves_the_rest_readable():
+    from agentweft.runner import state
+
+    folder = state.RUNS / "f-1"
+    folder.mkdir(parents=True)
+    (folder / "worker.md").write_bytes(b"said \xff here\n")
+    (folder / "gates.md").write_bytes(b"gate \xfe\n")
+    (state.RUNS / "journal.md").write_bytes(b"line \xfd\n")
+    out = rpc([{"jsonrpc": "2.0", "id": n, "method": "resources/read",
+                "params": {"uri": uri, "_meta": META}}
+               for n, uri in enumerate(("flows://run/f-1", "flows://gates",
+                                        "flows://journal"))])
+    assert [o.get("error") for o in out] == [None, None, None]
+    texts = [o["result"]["contents"][0]["text"] for o in out]
+    assert "said" in texts[0] and "here" in texts[0]
+    assert "gate" in texts[1] and "line" in texts[2]
+
+
 def test_the_flows_a_run_loads_are_never_the_server_folder_s(tmp_path,
                                                              monkeypatch):
     from pathlib import Path
