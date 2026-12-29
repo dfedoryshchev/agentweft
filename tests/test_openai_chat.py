@@ -397,3 +397,19 @@ def test_a_body_nested_too_deep_to_read_is_a_failed_go(tmp_path, monkeypatch,
     _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(code, "[" * 200000))
     assert not reply and reply.detail.startswith(str(code))
     assert reply.retryable is (code == 429)
+
+
+@pytest.mark.parametrize("status,body", [
+    (302, "x" * 110 + KEY), (200, "x" * 110 + KEY),
+    (200, answer(choices=[{"index": 0, "finish_reason": "stop", "message": {
+        "role": "assistant", "content": None,
+        "refusal": "x" * 110 + KEY}}]))],
+    ids=["a redirect", "a body that is not json", "a refusal"])
+def test_a_key_a_reply_quotes_at_the_cut_is_in_no_detail(
+        tmp_path, monkeypatch, status, body):
+    from agentweft.guardrails import redact
+
+    monkeypatch.setattr(redact, "HANDED", set())
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(status, body))
+    assert not reply and "x" * 100 in reply.detail
+    assert KEY[:8] not in redact.redact(reply.detail)

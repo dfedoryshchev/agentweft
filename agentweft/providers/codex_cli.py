@@ -79,6 +79,14 @@ def parsed(stdout):
     return out
 
 
+def short(text, most):
+    """-> the first `most` characters of codex's words, a key taken out
+    first: one cut in two by the limit is no longer found by its value."""
+    from agentweft.guardrails import redact
+
+    return redact.redact(text)[:most]
+
+
 def ended(stdout):
     """whether the events so far hold the turn's end."""
     return any(e["type"] in ("turn.completed", "turn.failed")
@@ -511,7 +519,7 @@ class CodexCli(Provider):
         if failed is not None:
             outage = limit_of(failed)
             final = outage or FILTERED in failed
-            return Reply("", detail=failed[:200], outage=outage,
+            return Reply("", detail=short(failed, 200), outage=outage,
                          retryable=False if final else None, **got)
         if not done:
             lines = [l.strip() for l in (r.stderr or "").splitlines()
@@ -522,7 +530,8 @@ class CodexCli(Provider):
                  if l.strip()), "")
             reply = Reply("", detail=("codex exited " + str(r.returncode)
                                       + " with no completed turn"
-                                      + (": " + said[:160] if said else "")),
+                                      + (": " + short(said, 160)
+                                         if said else "")),
                           retryable=False, **got)
             return no_work(reply) if not found else reply
         if not text:

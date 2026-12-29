@@ -513,3 +513,20 @@ def test_an_answer_holding_a_unicode_line_break_is_read_whole(
     _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(stdout=out))
     assert reply.text == "one" + mark + "two", reply.detail
     assert codex_cli.ended(out)
+
+
+def test_a_key_codex_quotes_at_the_cut_is_in_no_detail(tmp_path,
+                                                       monkeypatch):
+    from agentweft.guardrails import redact
+
+    monkeypatch.setattr(redact, "HANDED", set())
+    p = build(tmp_path, monkeypatch, OPENAI_KEY)
+    key = connectors.key_of(p)
+    assert len(key) >= redact.SHORTEST
+    failed = line(type="turn.failed", error={
+        "message": "y" * 190 + key}) + "\n"
+    for codex in (Codex(exit=1, stdout=failed),
+                  Codex(exit=1, stdout="", stderr="z" * 150 + key + "\n")):
+        _, _, reply = ask(tmp_path, monkeypatch, codex=codex)
+        assert not reply and reply.detail
+        assert key[:8] not in redact.redact(reply.detail)

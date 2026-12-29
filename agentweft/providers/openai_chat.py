@@ -36,6 +36,14 @@ NO_CONNECTOR = ("openai-chat runs only on a connector, which names its"
                 " connectors file ({}) and name it with `provider: <name>`")
 
 
+def short(text, most):
+    """-> the first `most` characters of a server's words, a key taken out
+    first: one cut in two by the limit is no longer found by its value."""
+    from agentweft.guardrails import redact
+
+    return redact.redact(text or "").strip()[:most]
+
+
 def said(role, text):
     return {"role": role, "content": text}
 
@@ -280,7 +288,7 @@ class OpenAIChat(Provider):
         except httpx.HTTPError as e:
             lost = isinstance(e, (httpx.TimeoutException, httpx.NetworkError,
                                   httpx.RemoteProtocolError))
-            reply = Reply("", detail=str(e)[:200], retryable=lost)
+            reply = Reply("", detail=short(str(e), 200), retryable=lost)
             if isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout,
                               httpx.PoolTimeout)):
                 return no_work(reply)
@@ -288,7 +296,7 @@ class OpenAIChat(Provider):
         if r.status_code >= 400:
             return self.failed(r)
         if not 200 <= r.status_code < 300:
-            first = (r.text or "").strip()[:120]
+            first = short(r.text, 120)
             return Reply("", detail=str(r.status_code) + " is no answer, and"
                          " a redirect is not followed"
                          + (": " + first if first else ""), retryable=False)
@@ -297,18 +305,16 @@ class OpenAIChat(Provider):
         except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):
-            first = (r.text or "").strip()[:120]
+            first = short(r.text, 120)
             return Reply("", detail=str(r.status_code) + " and a body that is"
                          " not json" + (": " + first if first else ""),
                          retryable=False)
         return self.read(data, r.status_code)
 
     def failed(self, r):
-        from agentweft.guardrails import redact
         from agentweft.runner import errors
 
-        # a key cut in two by the limit is no longer found by its value
-        detail = str(r.status_code) + " " + redact.redact(r.text)[:160]
+        detail = str(r.status_code) + " " + short(r.text, 160)
         kind, code = error_of(r.text)
         if kind == QUOTA or code in BILLING:
             reply = Reply("", detail=detail, retryable=False,
@@ -336,7 +342,7 @@ class OpenAIChat(Provider):
         refusal = message.get("refusal")
         if isinstance(refusal, str) and refusal.strip():
             return Reply("", detail=DECLINED + " (message refusal): "
-                         + refusal.strip()[:120], retryable=False, **got)
+                         + short(refusal, 120), retryable=False, **got)
         finish = choice.get("finish_reason")
         if finish == "length":
             return Reply("", detail=CAPPED + " (finish_reason length)",
