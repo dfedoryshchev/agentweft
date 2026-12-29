@@ -110,9 +110,19 @@ def shell():
     return out
 
 
+def hidden(text):
+    """-> `text`, something a tool printed, as a record keeps it: each
+    provider key, the password of a url and a bearer token hidden. anything
+    that is not text, or holds none of them, is handed back as it came."""
+    if not isinstance(text, str):
+        return text
+    out = USERINFO.sub(r"\1" + HIDDEN + "@", redact.redact(text))
+    out = BEARER.sub(r"\1" + HIDDEN, out)
+    return text if out == text else out
+
+
 def capped(text):
-    text = USERINFO.sub(r"\1" + HIDDEN + "@", redact.redact(text or ""))
-    data = BEARER.sub(r"\1" + HIDDEN, text).encode("utf-8")
+    data = hidden(text or "").encode("utf-8")
     if len(data) <= CAP:
         return data
     return data[:CAP].decode("utf-8", errors="ignore").encode("utf-8") \

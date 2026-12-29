@@ -17,7 +17,7 @@ tests are run first, so what was red is still said.
 import re
 
 from agentweft.flow.spec import ON_STOP as CHOICES
-from agentweft.guardrails import redorder, snapshot
+from agentweft.guardrails import redorder, snapshot, testlog
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
 
 KEEP, REVERT = CHOICES
@@ -88,7 +88,8 @@ def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
         runner = RedFirstGate(command=cmd, timeout=timeout)
         for i in ids:
             runner.would = []
-            did, kind = runner.one(cmd, i, start.place, skips=(i,))
+            did, kind = map(testlog.hidden, runner.one(
+                cmd, i, start.place, skips=(i,)))
             if did != "green":
                 red.append((i, did + (" (" + kind + ")" if kind else "")))
             elif runner.would:
@@ -96,7 +97,7 @@ def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
         for i in named:
             if i in ids:
                 continue
-            did, kind = runner.one(cmd, i, start.place)
+            did, kind = map(testlog.hidden, runner.one(cmd, i, start.place))
             if did != "green":
                 named_red.append((i, did + (" (" + kind + ")" if kind
                                             else "")))

@@ -172,8 +172,8 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
               "command": list(base), "python": "%d.%d" % sys.version_info[:2],
               "shell": testlog.shell(), "tests": states, "flaky": flaky,
               "passed": sorted(t for t, s in states.items() if s == "PASSED"),
-              "red": dict((t, w) for t, w in sorted(said.items())
-                          if t not in flaky)}
+              "red": dict((t, testlog.hidden(w))
+                          for t, w in sorted(said.items()) if t not in flaky)}
     if start.stood_in():
         record["as_now"] = start.stood_in()
     from agentweft.runner.manifest import written_whole

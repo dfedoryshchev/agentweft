@@ -26,7 +26,7 @@ import json
 import time
 from decimal import Decimal
 
-from agentweft.guardrails import redact
+from agentweft.guardrails import redact, testlog
 from agentweft.providers import served as served_kinds
 
 from . import chain, events, stops
@@ -635,7 +635,7 @@ class Trail(object):
         if issue:
             line["issue"] = issue
         if would:
-            line["would"] = list(would)
+            line["would"] = [testlog.hidden(w) for w in would]
             kinds = [w.kind for w in would if hasattr(w, "kind")]
             if kinds:
                 line["kinds"] = kinds
@@ -680,7 +680,9 @@ def gate_line(g):
     if g.unproven:
         out["unproven"] = list(g.unproven)
     if getattr(g, "tests", None) is not None:
-        out["tests"] = g.tests
+        # a later leg finds a test by its id, so the id is kept as it is
+        out["tests"] = [dict((k, v if k == "test" else testlog.hidden(v))
+                             for k, v in t.items()) for t in g.tests]
     if getattr(g, "ids", None):
         out["ids"] = list(g.ids)
     if getattr(g, "reads", None):
@@ -692,7 +694,7 @@ def gate_line(g):
     if getattr(g, "ran", True) is False:
         out["ran"] = False
     if getattr(g, "would", ()):
-        out["would"] = list(g.would)
+        out["would"] = [testlog.hidden(w) for w in g.would]
     said = issue_of(g)
     if said:
         out["issue"] = said

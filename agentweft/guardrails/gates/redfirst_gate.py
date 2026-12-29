@@ -5,7 +5,8 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import hostfault, suitegates, testread, worktree
+from agentweft.guardrails import (hostfault, suitegates, testlog, testread,
+                                  worktree)
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
 
 from .base import Gate, captured, fresh_python, register
@@ -95,7 +96,7 @@ def said_of(test):
                        " counted as coverage")
         if test.get("pin_ok"):
             line = line + " (allowed by " + test["pin_ok"] + ")"
-    return line
+    return testlog.hidden(line)
 
 
 def pin_ok(said_by):

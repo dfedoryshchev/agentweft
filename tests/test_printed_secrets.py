@@ -1,0 +1,167 @@
+"""what a tool printed is kept in every record of a run the way `results/`
+keeps it: a provider key, the password in a url and a bearer token hidden. a
+gate decides on the text as it was printed."""
+import json
+import subprocess
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+sys.path.insert(0, "tests")
+from agentweft.guardrails import (baseline, starttests, suitegates, suites,
+                                  testlog)
+from agentweft.guardrails.gates import command_gate
+from agentweft.guardrails.gates.base import Result, issue_of
+from agentweft.guardrails.gates.redfirst_gate import said_of
+from agentweft.runner import state, trace
+from test_commit_modes import COUNT_SAID, TESTER, a_place, git, read
+from test_commits_never import code_written, leg, new_test
+from test_record_secrets import MARK, holders
+from test_red_order import a_flow
+
+NL = chr(10)
+DSN = "postgres://app:" + MARK + "@db/x"
+SAID = "postgres://app:<hidden>@db/x"
+# the files of the place never spell the password, so a copy of one is no hit
+BUILT = ("DSN = 'postgres://app:' + '" + MARK[::-1] + "'[::-1] + '@db/x'"
+         + NL)
+AT_START = (BUILT + NL + NL + "def test_reach():" + NL
+            + "    raise RuntimeError('cannot reach ' + DSN)" + NL)
+ADDED = ("import report" + NL + BUILT + NL + NL + "def test_count():" + NL
+         + "    assert hasattr(report, 'count'), DSN" + NL)
+SAYS = ("import sys" + NL + "import report" + NL + BUILT
+        + "if not hasattr(report, 'count'):" + NL
+        + "    sys.exit('E  connect ' + DSN)" + NL)
+PYTEST = "[\"python\", \"-m\", \"pytest\", \"-q\""
+
+
+def gated(*gates):
+    return ("  - role: worker" + NL + "    prompt: worker.md" + NL
+            + "    writes: product" + NL + "    gates:" + NL + "".join(gates))
+
+
+def gate(name, command):
+    return ("      - gate: " + name + NL + "        command: " + command + NL)
+
+
+def put(place, rel, text):
+    (place / rel).write_text(text, encoding="utf-8")
+
+
+def a_repo(tmp_path, **files):
+    place = a_place(tmp_path / "repo")
+    for rel, text in files.items():
+        put(place, rel.replace("__", "/") + ".py", text)
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "more")
+    return place
+
+
+def count_added(place):
+    put(place, "tests/test_count.py", ADDED)
+    return COUNT_SAID
+
+
+@pytest.mark.parametrize("mended", [True, False])
+def test_no_record_of_a_run_holds_a_password_its_tests_and_gates_printed(
+        tmp_path, monkeypatch, mended):
+    place = a_repo(tmp_path, say=SAYS, tests__test_reach=AT_START)
+    a_flow(tmp_path, "build", TESTER + gated(
+        gate("command", "[\"python\", \"say.py\"]"),
+        gate("red-first", PYTEST + ", \"{test}\"]")) + "baseline: on" + NL)
+    goes = []
+
+    def worker(where):
+        goes.append(1)
+        return code_written(where) if mended and len(goes) > 1 else "- none"
+
+    code, sent, folder = leg(tmp_path, monkeypatch, place, {
+        "tester.md": count_added, "worker.md": worker})
+    assert len(goes) > 1 and (code == 0) is mended
+    assert holders(state.RUNS) == []
+    assert [step for step, prompt in sent if MARK in prompt] == []
+    for name in ("gates.md", "steps.jsonl", baseline.FILE):
+        assert SAID in read(folder / name), name
+
+
+def test_a_red_found_at_the_start_is_told_by_the_id_as_it_was_printed(
+        tmp_path, monkeypatch):
+    """the id holds the password: the record hides it, and the gate still
+    finds the test among those red when the run started."""
+    place = a_repo(tmp_path, tests__test_reach=(
+        "import pytest" + NL + BUILT + NL + NL
+        + "@pytest.mark.parametrize('dsn', [DSN])" + NL
+        + "def test_reach(dsn):" + NL + "    assert not dsn" + NL))
+    a_flow(tmp_path, "build", TESTER + gated(gate("command", PYTEST + "]"))
+           + "baseline: on" + NL)
+    code, sent, folder = leg(tmp_path, monkeypatch, place, {
+        "tester.md": new_test, "worker.md": code_written})
+    said = read(folder / "gates.md")
+    assert code == 0 and len(sent) == 2, said
+    assert "PASS command - exit 1, red as found: tests/test_reach.py::" \
+        "test_reach[" + SAID + "]" in said
+
+
+def printing(monkeypatch, text, code=1):
+    monkeypatch.setattr(command_gate, "captured", lambda argv, *a, **kw:
+                        subprocess.CompletedProcess(argv, code, text, ""))
+    return command_gate.CommandGate(command=["say"], expect=0).run("")
+
+
+def test_a_cut_through_a_url_leaves_no_end_of_its_password(monkeypatch):
+    for more in range(150, 170):
+        r = printing(monkeypatch, DSN.replace("x", "") + "x" * more)
+        assert not r.ok
+        assert MARK[-4:] not in r.detail, more
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_what_is_hidden_moves_no_verdict(monkeypatch, code):
+    plain = printing(monkeypatch, "cannot reach db", code)
+    r = printing(monkeypatch, "cannot reach " + DSN, code)
+    assert (r.ok, r.broke, r.host, r.failing) == (
+        plain.ok, plain.broke, plain.host, plain.failing)
+    assert MARK not in r.detail
+
+
+def test_a_long_line_is_hidden_before_it_is_cut():
+    pad = "x" * (200 - len(DSN) + 5)
+    ran = subprocess.CompletedProcess([], 3, pad + DSN, "")
+    assert MARK[:6] not in starttests.exited(ran)
+    pad = "x" * (suites.LONGEST - len(DSN) + 5)
+    assert MARK[:6] not in suites._cut(pad + DSN)
+
+
+def test_what_a_gate_could_not_do_and_would_have_stopped_is_hidden(tmp_path):
+    r = Result("red-first", False, "no", issue="could not run: " + DSN,
+               tests=[{"test": "t.py::t", "before": "red", "kind": DSN}])
+    r.would = ["red-first: " + DSN]
+    trail = trace.Trail(tmp_path)
+    trail.timed(r.gate, "a.md", 0.1, r.ok, 1, issue_of(r), None, r.would)
+    line = json.loads(read(tmp_path / trace.GATES))
+    assert SAID in line["issue"] and line["would"] == ["red-first: " + SAID]
+    kept = trace.gate_line(r)
+    assert MARK not in json.dumps(kept)
+    assert kept["tests"] == [{"test": "t.py::t", "before": "red",
+                              "kind": SAID}]
+    # what the run goes on reading is as the gate gave it
+    assert r.tests[0]["kind"] == DSN
+
+
+def test_what_a_declared_suite_said_of_a_red_is_hidden_in_the_red_proof():
+    seen = suitegates.seen_red(suites.Outcome(
+        suites.RED, "1 of 1 test failed", "Error: " + DSN,
+        {"reaches": (0, 1, 0)}))
+    assert seen == (suites.RED, "Error: " + SAID, {"reaches": 1})
+    assert SAID in said_of({"test": "a.test.ts", "before": "red",
+                            "kind": "Error: " + DSN, "after": "green"})
+
+
+def test_one_function_hides_it_in_a_result_file_and_a_record():
+    for text in ("a plain line", "", DSN, "Authorization: Bearer abcdefgh1234",
+                 "sk-ant-" + "a" * 20):
+        assert testlog.capped(text) == testlog.hidden(text).encode("utf-8")
+    assert testlog.hidden(None) is None
+    plain = "nothing to hide"
+    assert testlog.hidden(plain) is plain

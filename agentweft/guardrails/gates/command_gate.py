@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from agentweft.guardrails import hostfault, suitegates
+from agentweft.guardrails import hostfault, suitegates, testlog
 from agentweft.guardrails.testread import (COLOUR, COUNTED, closing,
                                            closing_tally)
 from agentweft.mcp import preflight
@@ -34,8 +34,11 @@ def tail(output, limit=QUOTE):
     """-> the end of `output` in at most `limit` characters, from the start of
     the oldest line that fits whole, or from a word in the first half of the
     cut when the last line alone is longer, else the cut as it falls. a
-    section rule is redrawn `WIDTH` wide first."""
-    text = BARE_RULE.sub(drawn, TITLED_RULE.sub(drawn, output)).strip()
+    section rule is redrawn `WIDTH` wide first, and what a record hides is
+    hidden first: a cut through a url leaves the end of its password with
+    nothing to know it by."""
+    text = BARE_RULE.sub(drawn, TITLED_RULE.sub(
+        drawn, testlog.hidden(output))).strip()
     if len(text) <= limit:
         return text
     cut = text[-limit:]

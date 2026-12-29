@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from agentweft.guardrails import redact
+from agentweft.guardrails import testlog
 # the provider credentials the run may hold: a gate runs the project's
 # commands and tests a model wrote, and neither is handed them
 from agentweft.guardrails.owngit import (CREDENTIAL_PREFIXES,  # noqa: F401
@@ -324,7 +324,7 @@ class Result(object):
 
     @detail.setter
     def detail(self, said):
-        self._detail = redact.redact(said)
+        self._detail = testlog.hidden(said)
 
     def __init__(self, gate, ok, detail="", unproven=(), tests=None,
                  skipped=False, broke=False, issue=""):
@@ -399,7 +399,7 @@ class Gate(object):
         the run: a gate that always decides, and lands one reading of its
         own observing first."""
         r = Result(self.name, True, OBSERVED + said, skipped=True)
-        r.would = [self.name + ": " + redact.redact(said)]
+        r.would = [self.name + ": " + testlog.hidden(said)]
         return r
 
 
@@ -434,7 +434,7 @@ def issue_of(r):
         detail = r.detail or "it gave no reason"
         said = detail if detail.startswith("could not ") \
             else "could not run: " + detail
-    return r.gate + " " + said if said else ""
+    return testlog.hidden(r.gate + " " + said) if said else ""
 
 
 MODE = "observe"

@@ -60,7 +60,7 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
-from agentweft.guardrails import hostfault, testread, worktree
+from agentweft.guardrails import hostfault, testlog, testread, worktree
 from agentweft.guardrails.gates.base import OBSERVED, Result, captured, \
     fresh_python
 from agentweft.guardrails.gates.interpreter import taken
@@ -244,7 +244,8 @@ def exited(r, why=""):
     # option parser ends on the folder it ran in
     tail = [line for line in lines if r.returncode == 4
             and ERROR_SAID.match(line)][-1:] or lines[-1:] or [""]
-    return "pytest exited " + str(r.returncode) + why + ": " + tail[0][:200]
+    return "pytest exited " + str(r.returncode) + why + ": " \
+        + testlog.hidden(tail[0])[:200]
 
 
 def junit_off(there):
@@ -511,7 +512,8 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
         out = Result(NAME, True, OBSERVED + said, skipped=True)
         out.would = [NAME + ": " + said]
         return Replay(out)
-    return Replay(Result(NAME, False, said_of(red, after)), red)
+    return Replay(Result(NAME, False, said_of(red, after)),
+                  [(t, testlog.hidden(said)) for t, said in red])
 
 
 def ok_line(after):

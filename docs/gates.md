@@ -534,7 +534,11 @@ ran under, as the suite baseline's record carries them under `shell`; a value
 secret, whole where it is quoted, and the password in a url, read `<hidden>`. each
 file is cut at about a megabyte and passes the same redaction as every line
 of the record, and the password in a url and a `Bearer` token a test printed
-read `<hidden>` too; other secrets a test prints are kept as printed. a place's
+read `<hidden>` too, there and in what a gate quotes of it in `gates.md`,
+`gates.jsonl`, `steps.jsonl`, `red-proof.json` and `baseline.json`; the gate
+decides on the text as it was printed. a test's own id is kept as it is, since
+a later leg finds the test by it, and other secrets a test prints are kept as
+printed. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 

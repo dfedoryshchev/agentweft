@@ -59,8 +59,10 @@ exact value a connector's key file handed in this process (whatever its
 shape; a key file holds 20 characters or more, `providers.md`), before the
 run reads it, as is every gate's
 detail, and `steps.jsonl`, the step files and `handoff.md` are passed
-through the same before they are written. an eval case's recording keeps its
-answers the same way. a key the run did not hand (one in your shell under
+through the same before they are written. what a tool printed also has the
+password of a url and a bearer token hidden wherever a gate quotes it
+(`docs/gates.md`). an eval case's recording keeps its
+answers the same way as the run does. a key the run did not hand (one in your shell under
 `inherit`) is caught by the `sk-ant-` shape only, so a key of another
 provider family there is not caught.
 

@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 from collections import namedtuple
 from pathlib import Path, PureWindowsPath
 
-from . import starttests, testread
+from . import starttests, testlog, testread
 
 TEST, RESULTS = "{test}", "{results}"
 MARKS = (TEST, RESULTS, "{file}")
@@ -631,7 +631,8 @@ def _tests(n):
 
 def _cut(text):
     text = " ".join(text.splitlines())
-    return text if len(text) <= LONGEST else text[:LONGEST] + "..."
+    return text if len(text) <= LONGEST else \
+        testlog.hidden(text)[:LONGEST] + "..."
 
 
 def _glob(pattern):

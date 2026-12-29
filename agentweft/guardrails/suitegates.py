@@ -16,7 +16,7 @@ import tempfile
 from collections import namedtuple
 from pathlib import Path
 
-from . import suites
+from . import suites, testlog
 from .gates.base import captured, fresh_python, not_found
 from .snapshot import WHOLE_FILE, _sha, changed, take
 
@@ -504,7 +504,7 @@ def seen_red(outcome):
     """-> what is kept of a red: (how, what it said, the tests that failed).
     a file is red by the tests in it, so each of these has to run and pass
     before the file is green."""
-    return outcome.state, outcome.why, dict(
+    return outcome.state, testlog.hidden(outcome.why), dict(
         (name, sum(n)) for name, n in (outcome.cases or {}).items() if n[1])
 
 
