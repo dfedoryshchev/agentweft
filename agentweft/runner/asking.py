@@ -31,9 +31,11 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     the question and the lead's decision are read by the reader the lead's
     own question goes through (`risk_of`): a question that names a test the
     run started with, or carries a SPLIT line beside it (`output`, the
-    asking step's answer), goes to the operator with no lead call, and a
-    decision that names a start test goes up as the test question before
-    any step acts on it. what the run's record keeps of such a question is
+    asking step's answer) whose quote is in the request or on its spec line,
+    goes to the operator with no lead call, and a decision that names a
+    start test goes up as the test question before any step acts on it. a
+    SPLIT whose quote cannot be checked goes to the lead on the question
+    (`split_beside`). what the run's record keeps of such a question is
     left on `run.lead_held` for the park.
 
     the lead's go is read by the off task check as soon as it answers, like
@@ -60,6 +62,7 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
             print(step + "'s question holds a risk only the operator can"
                   " settle, so " + head + " is not asked")
             return None, "", held
+        question = split_beside(run, question, output)
         if operator_decides(getattr(run, "task_text", None)):
             held_for(run, stops.BY_UNASKED, OPERATOR_TASK)
             print(step + "'s question goes to the operator: " + OPERATOR_TASK
@@ -3169,17 +3172,29 @@ def needs_risk(run, step, question, output):
     """-> (the question as the operator gets it, the record or None) when a
     non-lead step's NEEDS holds a typed risk the lead could not settle, so
     no lead is called (`risk_of`, and a SPLIT line beside it in no taught
-    form, which parks unread); ("", None) when it goes to the lead."""
+    form, which parks unread); ("", None) when it goes to the lead. a SPLIT
+    whose quote cannot be checked (`split_checked`) is no such risk: nothing
+    shows the request or the spec reads two ways, so the lead judges it."""
     asked, cites = parts_of(question)
     typed, unread = splits_beside(output)
     if unread:
         held_for(run, stops.BY_UNREAD, unread[0])
         return "\n".join([question.rstrip("\n")] + [
             "UNREAD: " + u + UNREAD_SAID for u in unread]), None
-    return risk_of(run, step, asked, cites, "", "", [question],
-                   typed[0] if typed else "", step + "'s question to "
+    split = next((s for s in typed if split_checked(run, s)), "")
+    return risk_of(run, step, asked, cites, "", "", [question], split,
+                   step + "'s question to "
                    + (getattr(run, "lead", None) or "the lead"),
                    claimed=True)
+
+
+def split_beside(run, question, output):
+    """-> `question` with each typed SPLIT line beside it (`splits_beside`)
+    under its first line, said as not checked, for the lead and, when it
+    escalates, the operator."""
+    lines = question.split("\n")
+    lines[1:1] = [split_line(run, s) for s in splits_beside(output)[0]]
+    return "\n".join(lines)
 
 
 def decided_risk(run, step, question, decided, why):

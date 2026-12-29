@@ -19,9 +19,9 @@ always has. so does a decision with no `why:`, and a question the lead has
 already decided once in the run: one round each. the question and the
 decision are read first by the reader the lead's own question goes through
 (`asking.risk_of`): a question that names a test the run started with, or
-carries a SPLIT line, goes to the operator with no lead call, and a decision
-that names a start test goes up as the test question before any step acts
-on it. a lead decides inside the spec and the tests it was given, never
+carries a SPLIT line whose quote is found, goes to the operator with no lead
+call, and a decision that names a start test goes up as the test question
+before any step acts on it. a lead decides inside the spec and the tests it was given, never
 over them, so its entry is never the ruling that lets a spec line or a
 start test change, and the step acting on it is held by the spec files
 check, the test-edits check and the start-tests replay like any other. a

@@ -757,8 +757,10 @@ carried by a resume, so a question is never consulted twice.
 
 a question another step asks the lead, and the lead's decision of it, are
 read by the reader the lead's own question goes through: a NEEDS that names a
-test the run started with, or carries a typed `SPLIT:` line beside it (one in
-no taught form parks unread), goes to you with no lead call, and a decision
+test the run started with, or carries a typed `SPLIT:` line beside it whose
+quote is in the request or on its spec line (one in no taught form parks
+unread), goes to you with no lead call; a `SPLIT:` whose quote cannot be
+checked goes to the lead, on the question and said as not checked. a decision
 that names a start test comes to you as the test question, the decision its
 recommendation, before any step acts on it. a question names a test only by
 the test itself: its id (`tests/test_cli.py::test_one`, a test or a test

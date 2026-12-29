@@ -288,6 +288,7 @@ def test_an_id_the_start_file_never_had_is_said_as_no_start_test(started):
 
 
 def test_a_split_beside_a_needs_naming_a_support_file_still_parks(started):
+    started.task_text = "add --sep. it keeps commas the default."
     asked = "NEEDS: the fixtures clash (tests/conftest.py:44-51)"
     output = asked + NL + ('SPLIT: the request "keeps commas the default"'
                            " reads as the default, or as the only form")

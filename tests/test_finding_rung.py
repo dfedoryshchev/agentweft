@@ -174,6 +174,51 @@ def test_a_typed_split_beside_a_needs_goes_up_with_no_lead_call(tmp_path,
     assert "(the quote is in the request)" in ab.question(folder)
 
 
+# the recorded shape: two readings of the step's own, cut by a bar, with no
+# words of the request or of a spec line quoted
+OWN_SPLIT = ("SPLIT: print the bad value raw, as the request's template reads"
+             " literally and as add does today (calc.py:2), and break"
+             " TASK.md:3 | print it escaped (`\\n`, `\\r`) so TASK.md:3 holds,"
+             " as planner ASSUMED")
+MISQUOTED = ('SPLIT: the request "calc gets div(a, b)" reads as a new'
+             " function, or as a new operator")
+
+
+@pytest.mark.parametrize("split", [OWN_SPLIT, MISQUOTED])
+def test_a_split_whose_quote_was_not_checked_goes_to_the_lead(
+        tmp_path, monkeypatch, split):
+    asked, prompts, code, _, project = worker_asks(
+        tmp_path, monkeypatch, tl.NEEDS + split + NL)
+    assert asked[:5] == ["planner.md", "tester.md", "worker.md",
+                         "planner.md", "worker.md"]
+    assert code == stops.EXIT_OK
+    assert split + " (not checked: no quote" in prompts[3].rpartition(
+        "QUESTION FOR THE LEAD.")[2]
+    assert split in (project / "decisions.md").read_text(encoding="utf-8")
+
+
+def test_a_lead_that_escalates_an_unchecked_split_leaves_it_on_the_question(
+        tmp_path, monkeypatch):
+    asked, _, code, folder, _ = worker_asks(
+        tmp_path, monkeypatch, tl.NEEDS + OWN_SPLIT + NL,
+        lead_says=("ESCALATE: only the operator knows who reads it" + NL,))
+    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
+    assert code == stops.EXIT_STOP
+    said = ab.question(folder)
+    assert OWN_SPLIT + " (not checked: no quote" in said
+    assert "only the operator knows who reads it" in said
+
+
+def test_a_checked_split_beside_an_unchecked_one_still_goes_up(tmp_path,
+                                                               monkeypatch):
+    asked, _, code, folder, _ = worker_asks(
+        tmp_path, monkeypatch, tl.NEEDS + OWN_SPLIT + NL
+        + SPLITS[len(tl.NEEDS):])
+    assert asked == ["planner.md", "tester.md", "worker.md"]
+    assert code == stops.EXIT_STOP
+    assert "(the quote is in the request)" in ab.question(folder)
+
+
 def test_a_needs_with_no_typed_risk_still_goes_to_the_lead(tmp_path,
                                                            monkeypatch):
     asked, _, code, _, _ = worker_asks(tmp_path, monkeypatch, tl.NEEDS)
