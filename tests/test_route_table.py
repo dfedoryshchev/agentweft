@@ -641,7 +641,7 @@ def test_a_name_that_only_starts_like_a_model_is_not_told_so():
     from agentweft.runner import settings
 
     assert settings.refusal("MODEL_PATH", "/p/.env").endswith(
-        settings.NOT_READ)
+        settings.NOT_READ.format("project.yml"))
 
 
 TABLE_READERS = ("agentweft/providers/preflight.py",
