@@ -273,3 +273,25 @@ def test_a_question_that_cites_a_spec_line_is_not_demoted():
             " down?" + NL + "CITES: TASK.md:3" + NL + "RECOMMEND: down" + NL
             + "SIZE: one test" + NL)
     assert ruling.demoted(said) is None
+
+
+V1 = "should the public API drop v1?"
+
+
+def test_a_question_is_not_answered_with_the_next_ones_recommendation(
+        tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch)
+    answering(monkeypatch, tmp_path, "fixed it" + NL + "NEEDS: " + V1 + NL
+              + NO_CODE, {"calc.py": "x = 2" + NL})
+    assert run(monkeypatch) == stops.EXIT_STOP
+    asked = (folder(tmp_path) / "question.md").read_text(encoding="utf-8")
+    assert V1 in asked and ORDER in asked
+    assert "assumed: the date error" not in asked
+
+
+def test_the_next_question_keeps_its_own_options():
+    after = ("NEEDS: " + V1 + NL + "OPTIONS:" + NL + "- drop it" + NL
+             + "- keep it" + NL)
+    said, doubt = ruling.demoted("fixed it" + NL + NO_CODE + after + BLOCK)
+    assert after in said
+    assert ORDER in doubt and V1 not in doubt

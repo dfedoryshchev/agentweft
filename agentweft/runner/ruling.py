@@ -537,10 +537,12 @@ def demoted(output):
     which says what it would pick and cites no spec line, else None. such a
     question is the step's call: it goes on with the RECOMMEND as its
     answer. one that cites a spec line is a gap in the spec, which a person
-    rules on."""
+    rules on. of several questions the first is read on its own lines: a
+    later one's RECOMMEND answers only that one."""
     where = {}
-    v = verbs.parse(output, where)
-    if not v.needs or v.refused or v.conflict or v.cites \
+    whole = verbs.parse(output)
+    v = verbs.parse(first_asked(output), where)
+    if not v.needs or whole.refused or whole.conflict or whole.cites \
             or not v.recommend or not costs_nothing(v.size, v.recommend):
         return None
     doubt = (flat(v.needs) + " assumed: " + flat(v.recommend) + " (size: "
@@ -550,6 +552,13 @@ def demoted(output):
     first = min(asked)
     kept = [(i, line) for i, line in enumerate(lines) if i not in asked]
     return "\n".join(into_doubts(kept, first, doubt)), doubt
+
+
+def first_asked(output):
+    """-> `output` up to its second `NEEDS:` line, whole when it has none."""
+    at = [i for i, line in verbs.visible(output)
+          if (verbs.key_of(line) or ("",))[0] == "NEEDS"]
+    return "\n".join(output.split("\n")[:at[1]]) if len(at) > 1 else output
 
 
 def into_doubts(kept, first, doubt):
