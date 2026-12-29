@@ -537,7 +537,11 @@ file is cut at about a megabyte and passes the same redaction as every line
 of the record, and the password in a url and a `Bearer` token a test printed
 read `<hidden>` too, there and in what a gate quotes of it in `gates.md`,
 `gates.jsonl`, `steps.jsonl`, `red-proof.json` and `baseline.json`; the gate
-decides on the text as it was printed. a test's own id is kept as it is, since
+decides on the text as it was printed. in one text the second value that differs
+reads `<hidden 2>`, the third `<hidden 3>`, and the same value the same number,
+so a test that wanted one token and got another still shows that they differ (a
+second provider key reads `sk-ant-REDACTED<2>`). a number says nothing of a
+value, and nothing across two texts. a test's own id is kept as it is, since
 a later leg finds the test by it, and other secrets a test prints are kept as
 printed. a place's
 own `.env` cannot turn the keeping off. a file that cannot be written is

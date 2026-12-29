@@ -38,7 +38,9 @@ SPLITS = re.compile(r"(?:[ \t\r\n]|" + PIECE + ")*", re.S)
 # a word after an option that is an option of its own, never its value
 OPTION = re.compile(r"-[xvqslhV]+|-r[fEsxXpPwaAN]+|-[kmpcoWn].*"
                     r"|--[a-z][a-z_-]*(?:=.*)?", re.S)
-BEARER = re.compile(r"(\bbearer\s+)[A-Za-z0-9._~+/=-]{8,}", re.I)
+URL_PASSWORD = re.compile(r"\b(\w+://[^/\s:@]*:)([^/\s@]*)(?=@)")
+# a provider key hidden in it already may carry its number
+BEARER = re.compile(r"(\bbearer\s+)([A-Za-z0-9._~+/=-]{8,}(?:<\d+>)?)", re.I)
 
 
 def asked():
@@ -110,14 +112,54 @@ def shell():
     return out
 
 
+class Marks(object):
+    """what stands for the hidden values of one text: `first` for the first
+    of them, and `numbered` with its number for each other, so two that
+    differ never read as one. a number is a place in the order of the text and
+    says nothing else of a value. one that `text` holds already stays, and no
+    value hidden now takes it."""
+
+    def __init__(self, text, first, numbered):
+        self.first, self.numbered = first, numbered
+        self.pattern = re.compile(re.escape(numbered).replace(
+            "%d", r"(\d{1,6})") + "|" + re.escape(first))
+        self.top = max((self.number(m) for m in self.pattern.finditer(text)),
+                       default=0)
+        self.seen = {}
+
+    @staticmethod
+    def number(m):
+        return int(m.group(1) or 1)
+
+    def of(self, value, seen=None):
+        """-> the mark for `value`, itself when it is one."""
+        if isinstance(value, str) and self.pattern.fullmatch(value):
+            return value
+        seen = self.seen if seen is None else seen
+        n = seen.setdefault(value, self.top + len(seen) + 1)
+        return self.first if n == 1 else self.numbered % n
+
+    def in_order(self, text):
+        """-> `text` with the marks put in it numbered as they are read."""
+        seen = {}
+        return self.pattern.sub(
+            lambda m: m.group() if self.number(m) <= self.top
+            else self.of(self.number(m), seen), text)
+
+
 def hidden(text):
     """-> `text`, something a tool printed, as a record keeps it: each
-    provider key, the password of a url and a bearer token hidden. anything
-    that is not text, or holds none of them, is handed back as it came."""
+    provider key, the password of a url and a bearer token hidden, and two
+    that differ told apart by a number (`Marks`). anything that is not text,
+    or holds none of them, is handed back as it came."""
     if not isinstance(text, str):
         return text
-    out = USERINFO.sub(r"\1" + HIDDEN + "@", redact.redact(text))
-    out = BEARER.sub(r"\1" + HIDDEN, out)
+    keys = Marks(text, redact.SAID, redact.SAID + "<%d>")
+    values = Marks(text, HIDDEN, "<hidden %d>")
+    out = redact.redact(text, keys.of)
+    for pattern in (URL_PASSWORD, BEARER):
+        out = pattern.sub(lambda m: m.group(1) + values.of(m.group(2)), out)
+    out = values.in_order(keys.in_order(out))
     return text if out == text else out
 
 

@@ -9,8 +9,8 @@ import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
-from agentweft.guardrails import (baseline, starttests, suitegates, suites,
-                                  testlog)
+from agentweft.guardrails import (baseline, redact, starttests, suitegates,
+                                  suites, testlog)
 from agentweft.guardrails.gates import command_gate
 from agentweft.guardrails.gates.base import Result, issue_of
 from agentweft.guardrails.gates.redfirst_gate import said_of
@@ -165,3 +165,66 @@ def test_one_function_hides_it_in_a_result_file_and_a_record():
     assert testlog.hidden(None) is None
     plain = "nothing to hide"
     assert testlog.hidden(plain) is plain
+
+
+KEYS = ["sk-ant-" + c * 20 for c in "zab"]
+
+
+def equality(a, b):
+    return "expected '" + a + "' to be '" + b + "'"
+
+
+@pytest.mark.parametrize("a, b, said", [
+    ("Bearer undefined", "Bearer abcdefgh-right",
+     equality("Bearer <hidden>", "Bearer <hidden 2>")),
+    ("postgres://app:one@db", "postgres://app:two@db",
+     equality("postgres://app:<hidden>@db", "postgres://app:<hidden 2>@db")),
+    ("Bearer abcdefgh1", "Bearer abcdefgh1",
+     equality("Bearer <hidden>", "Bearer <hidden>")),
+    # one value in two places, and the order it is read in, not hidden in
+    ("Bearer abcdefgh1", "https://u:abcdefgh1@h",
+     equality("Bearer <hidden>", "https://u:<hidden>@h")),
+    ("Bearer abcdefgh1", "https://u:two@h",
+     equality("Bearer <hidden>", "https://u:<hidden 2>@h")),
+    (KEYS[0], KEYS[1], equality("sk-ant-REDACTED", "sk-ant-REDACTED<2>")),
+    ("Bearer " + KEYS[0], "Bearer " + KEYS[1],
+     equality("Bearer <hidden>", "Bearer <hidden 2>")),
+    ("Bearer " + KEYS[0], KEYS[1],
+     equality("Bearer <hidden>", "sk-ant-REDACTED"))])
+def test_two_hidden_values_that_differ_read_as_two(a, b, said):
+    assert testlog.hidden(equality(a, b)) == said
+    assert testlog.hidden(said) == said
+
+
+def test_a_number_says_nothing_of_a_handed_key_but_its_place(monkeypatch):
+    short, long = "k" * 24, "q" * 40
+    monkeypatch.setattr(redact, "HANDED", {short, long})
+    told = "sk-ant-REDACTED, sk-ant-REDACTED<2>, sk-ant-REDACTED"
+    assert testlog.hidden(", ".join([short, long, short])) == told
+    assert testlog.hidden(", ".join([long, short, long])) == told
+    # cut by a line break it is the same key
+    assert testlog.hidden(short + NL + long[:9] + NL + long[9:] + " " + long) \
+        == "sk-ant-REDACTED" + NL + "sk-ant-REDACTED<2> sk-ant-REDACTED<2>"
+    # what another record hides again keeps its number
+    assert redact.redact(told) == told
+
+
+def test_a_value_beside_one_hidden_before_never_reads_as_it():
+    before = testlog.hidden("sent Bearer abcdefgh1 for Bearer abcdefgh2")
+    assert testlog.hidden(before + ", then Bearer abcdefgh3") == (
+        "sent Bearer <hidden> for Bearer <hidden 2>, then Bearer <hidden 3>")
+
+
+def test_a_url_after_the_word_bearer_is_hidden_as_one():
+    assert testlog.hidden("bearer postgresql://app:one@db") \
+        == "bearer <hidden>://app:<hidden 2>@db"
+
+
+def test_the_number_of_a_hidden_value_moves_no_reading_of_a_red():
+    """the words a red proof keeps are read by people: the same red seen
+    after other output may number its values otherwise."""
+    now = suites.Outcome(suites.GREEN, "1 test passed", "",
+                         {"reaches": (1, 0, 0)})
+    for why in ("Error: Bearer <hidden>", "Error: Bearer <hidden 2>"):
+        assert suitegates.not_mended(
+            [suites.RED, why, {"reaches": 1}], now, False) == ""

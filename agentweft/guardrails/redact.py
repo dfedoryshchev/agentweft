@@ -33,10 +33,10 @@ def handed(value):
             HANDED.add(value)
 
 
-def redact(text):
-    """-> text with every provider key in it replaced, a handed one also
-    where line breaks cut it; anything that is not text, or text with no key
-    in it, is handed back as it came."""
+def redact(text, said=lambda key: SAID):
+    """-> text with every provider key in it replaced by what `said` gives
+    for it, a handed one also where line breaks cut it; anything that is not
+    text, or text with no key in it, is handed back as it came."""
     if not isinstance(text, str):
         return text
     with lock:
@@ -47,11 +47,12 @@ def redact(text):
     if "\n" in out or "\\n" in out:
         for value in values:
             out = re.sub(BREAK.join(re.escape(c) for c in value),
-                         lambda m: value if m.group() == value else SAID, out)
-    out = KEY.sub(SAID, out) if "sk-ant-" in out else out
+                         lambda m: value if m.group() == value
+                         else said(value), out)
+    out = KEY.sub(lambda m: said(m.group()), out) if "sk-ant-" in out else out
     for value in values:
         if value in out:
-            out = out.replace(value, SAID)
+            out = out.replace(value, said(value))
     return text if out == text else out
 
 

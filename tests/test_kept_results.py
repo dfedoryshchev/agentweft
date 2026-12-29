@@ -152,7 +152,7 @@ def test_a_kept_console_hides_a_url_password_and_a_bearer_token(tmp_path):
         .read_text(encoding="utf-8")
     assert "hunter2pw" not in text and "abcdefgh12345678" not in text
     assert "postgres://app:<hidden>@db/x" in text
-    assert "Bearer <hidden>" in text
+    assert "Bearer <hidden 2>" in text
 
 
 def test_a_keep_that_cannot_write_changes_nothing(tmp_path):
