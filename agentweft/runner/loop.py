@@ -831,6 +831,10 @@ def go(leg):
                 record.mark(step, manifest.REDO, run_id, out.output)
                 record.save(run.budget)
                 run.wrong_back(step, writer, tests, told)
+                # with none left the kept one stays: it holds while its test
+                # is as it was, for a leg cut off before the writer went
+                if run.order.proof:
+                    keep_proof()
                 out = handed_to(writer)
                 came_from = step
                 step = writer

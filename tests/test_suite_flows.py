@@ -234,6 +234,54 @@ def test_a_case_added_to_a_test_file_on_a_second_go_is_shown_red(web):
         " written), then red-test on worker.md (src/b.test.ts, written)" in page
 
 
+C = "src/c.test.ts"
+CLAIM = ("WRONG TEST: {}" + NL + "why: it pins another order" + NL + "spec: "
+         + SPEC + ':3 "every list is in order."' + NL)
+CODED = ("src/util.ts", "export const other = 1, count = 2 // more")
+
+
+def called_wrong(web, f, *last):
+    """A is red on the worker's first go and C on its second. the patcher
+    writes the code and calls `f` wrong, and the worker writes it again so
+    that it passes at once. -> (exit code, the steps asked)."""
+    finds_a_second_place(web)
+    return web.run("fix-with-test", {
+        "worker.md": [FINDS, said(A, C), said(f)], "architect.md": [MARKS],
+        "patcher.md": [CLAIM.format(f), *last]}, {
+        "worker.md": [[(A, "count")], [(C, "more")], [(f, "other")]],
+        "patcher.md": [[CODED, ("src/keep.ts", "// other")]]})
+
+
+def head_of(web):
+    return read(web.folder() / "handoff.md").split("## the one decision")[0]
+
+
+def test_a_joined_test_called_wrong_is_off_the_proof_on_a_resume_too(web):
+    code, asked = called_wrong(web, C, errors.Outage("hit your limit", "7pm"))
+    assert asked[-2:] == ["worker.md", "patcher.md"]
+    code, _ = web.run("fix-with-test", {"patcher.md": [WORKER]}, {},
+                      "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert ": 1 written first and red; 1 more, not shown red" in head_of(web)
+
+
+def test_a_run_cut_off_as_its_only_test_is_written_again_carries_on(web):
+    """no code is written yet and the test is as it was shown red: the next
+    leg starts at the step that called it wrong."""
+    put(web.place, SPEC, "# lists" + NL + NL + "every list is in order.")
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [TESTER, errors.Outage("hit your limit", "7pm")],
+        "patcher.md": [CLAIM.format(A)]}, {"worker.md": [[(A, "count")], []]})
+    assert code == stops.EXIT_STOP and asked == ["worker.md", "patcher.md",
+                                                 "worker.md"]
+    code, asked = web.run("fix-with-test", {
+        "patcher.md": [WORKER], "worker.md": [TESTER],
+        "verify.md": ["VERDICT: ok" + NL]}, {"patcher.md": [[CODE]]},
+        "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert ": 1 written first and red" in head_of(web)
+
+
 def test_a_step_whose_test_never_ran_is_sent_back_and_never_reaches_the_code(
         web):
     code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},
