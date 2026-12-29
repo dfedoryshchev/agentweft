@@ -394,6 +394,43 @@ def test_a_file_the_project_leaves_out_already_is_said_and_stops_nothing(
         in read(web.folder() / "gates.md")
 
 
+def test_a_start_file_the_change_turns_off_does_not_end_the_run_done(web):
+    """the one test the change breaks is in it, and it no longer runs."""
+    put(web.place, "src/legacy.test.ts", "!offif count")
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [said(A)], "patcher.md": [WORKER]},
+        {"worker.md": [[(A, "count")]], "patcher.md": [[CODE]]})
+    assert code == stops.EXIT_STOP and "verify.md" not in asked
+    assert "every test of src/legacy.test.ts is skipped, and it was not so as" \
+        " the run started" in web.sent[-1]
+
+
+def test_a_file_skipped_whole_as_the_run_started_stops_nothing_on_a_resume(
+        web):
+    put(web.place, "src/later.test.ts", "!skip")
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    code, _ = web.run("fix-with-test", answers, {
+        "worker.md": [[(A, "count")]], "patcher.md": [[CODE, (A, "more")]]})
+    assert code == stops.EXIT_STOP
+    code, _ = web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], CODE[1] + "; const more = 3")]]},
+        "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+
+
+def test_tests_the_change_turns_off_are_on_the_head(web):
+    put(web.place, "src/legacy.test.ts", "!partoff count")
+    code, _ = web.run("fix-with-test", {
+        "worker.md": [said(A)], "patcher.md": [WORKER],
+        "verify.md": ["VERDICT: ok" + NL]},
+        {"worker.md": [[(A, "count")]], "patcher.md": [[CODE]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert "- tests skipped by the whole suite: 1 now, 0 as the run started" \
+        in page.split("## full")[0]
+
+
 def test_a_suite_red_before_the_run_refuses_it(web, capsys):
     """no step is paid to mend what was red before it."""
     put(web.place, "src/broken.test.ts", "!fail")

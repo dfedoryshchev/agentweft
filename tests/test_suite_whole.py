@@ -236,6 +236,51 @@ def test_a_file_whose_every_test_is_skipped_is_named(tmp_path):
     got = suites.whole(SUITE, 0, path, "", (FILE, other), ())
     assert got.said == ("exit 0: 1 test ran in 1 file, none failed, 1 skipped"
                         " (every test of src/b.test.js)")
+    assert got.idle == (other,) and got.skipped == 1
+
+
+def test_a_hook_that_threw_is_not_taken_for_a_file_that_runs_no_test():
+    """a run may start red, and what it broke there is to run again."""
+    got = whole(RECORDED / "hookall.xml")
+    assert got.state == suites.NONE and got.idle == ()
+
+
+def test_a_start_file_that_is_skipped_whole_now_fails_the_suite(web):
+    from agentweft.guardrails import suitegates
+
+    put(web.place, A, "!pass")
+    put(web.place, OLD, "!skip")
+    suitegates.keep_start(web.start, suitegates.Began([], idle=[]))
+    r = every(web)
+    assert not r.ok and not r.broke and r.detail == (
+        "exit 0, but not every file ran: every test of src/old.test.ts is"
+        " skipped, and it was not so as the run started. the rest: 2 tests ran"
+        " in 1 file, none failed, 1 skipped")
+    # skipped whole or left out then, so nothing that ran is lost now
+    for began in (suitegates.Began([], idle=[OLD]),
+                  suitegates.Began([OLD], idle=[])):
+        for config in ("", "exclude " + OLD):
+            put(web.place, CONFIG, config)
+            suitegates.keep_start(web.start, began)
+            assert every(web).ok, (began, config)
+    # a start that kept nothing of it says only that it is so
+    put(web.place, CONFIG, "")
+    web.start.idle = None
+    r = every(web)
+    assert r.ok and "(every test of src/old.test.ts)" in r.detail
+
+
+def test_more_tests_skipped_than_as_the_run_started_is_said(web):
+    from agentweft.guardrails import suitegates
+
+    put(web.place, A, "!skipif a")
+    suitegates.keep_start(web.start, suitegates.Began([], idle=[]))
+    r = every(web)
+    line = ("tests skipped by the whole suite: 1 now, 0 as the run started, so"
+            " read which are off")
+    assert r.ok and r.would == ["to read: " + line]
+    web.start.skipped = 1
+    assert not every(web).would
 
 
 def test_the_vitest_config_is_the_runners_own_for_a_declared_suite(

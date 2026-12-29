@@ -37,8 +37,10 @@ READ = "to read: "
 # `late` whether its time ran out
 Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
 # what the whole suite showed as the run started: the test files it left out,
-# and whether it was red and the run carries that
-Began = namedtuple("Began", "left_out red", defaults=(False,))
+# whether it was red and the run carries that, the files whose every test was
+# skipped, and how many tests were
+Began = namedtuple("Began", "left_out red idle skipped",
+                   defaults=(False, (), 0))
 
 
 def of(cmd):
@@ -91,14 +93,15 @@ def one(suite, file, place, seconds=None, keep=None):
                                                    console), file, keep)
 
 
-def suite_run(suite, place, seconds, files, left=None, keep=None, loose=()):
+def suite_run(suite, place, seconds, files, left=None, keep=None, loose=(),
+              idle=None):
     """-> the Ran of every test file, `files` the ones there are, `left` the
-    ones known to be left out and `loose` the ones that may hold no test
-    (`suites.whole`)."""
+    ones known to be left out, `loose` the ones that may hold no test and
+    `idle` the ones known to be skipped whole (`suites.whole`)."""
     return started(
         suite, place, seconds or suite.suite_timeout or EVERY_FILE,
         lambda exit, path, console: suites.whole(suite, exit, path, console,
-                                                 files, left, loose),
+                                                 files, left, loose, idle),
         keep=keep)
 
 
@@ -162,7 +165,7 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
             print("left out by the project, so no gate runs "
                   + ("it" if len(o.at) == 1 else "them") + ": "
                   + ", ".join(o.at))
-        return Began(list(o.at), red)
+        return Began(list(o.at), red, o.idle, o.skipped)
     if o.state == suites.NONE and not files and not o.at:
         print("the whole suite holds no test yet: " + o.said)
         return Began([])
@@ -180,6 +183,7 @@ def keep_start(start, began):
     leg reads it from."""
     if began is not None and start is not None:
         start.left_out, start.suite_red = began.left_out, began.red
+        start.idle, start.skipped = list(began.idle), began.skipped
 
 
 def typed(suite, file=None):
@@ -617,8 +621,8 @@ def no_load_proof(suite, file, outcome, place, seconds=None):
 def every(gate, suite, why):
     """-> what the command gate says of a run of every file of the suite.
     `why` is the gate's words on which command it picked. each test file of
-    the place has to be in its results, but the ones left out as the run
-    started."""
+    the place has to be in its results with a test that ran, but the ones no
+    test of ran as the run started."""
     place, start = place_of(gate), gate.start
     if start is None or not start.hashed:
         start = take(place)
@@ -626,15 +630,21 @@ def every(gate, suite, why):
     ran = suite_run(suite, place, seconds_of(gate), files,
                     start.left_out or (), keeper(gate, "place"),
                     [f for f in files if f not in there
-                     and not named_as_test(suite, f)])
+                     and not named_as_test(suite, f)], start.idle)
     if ran.late:
         return gate.broke("the whole suite " + ran.outcome.said + why + ". the"
                           " step is not sent back for it: run `" + typed(suite)
                           + "` in " + str(place) + " to see whether something"
                           " in it hangs, or raise " + SUITE_KEY)
     said = ran.outcome.said + why
-    return gate.ok(said) if ran.outcome.state == suites.GREEN \
-        else failed(gate, ran, said)
+    if ran.outcome.state != suites.GREEN:
+        return failed(gate, ran, said)
+    out, off = gate.ok(said), ran.outcome.skipped
+    if start.skipped is not None and off > start.skipped:
+        out.would = [READ + "tests skipped by the whole suite: " + str(off)
+                     + " now, " + str(start.skipped) + " as the run started, so"
+                     " read which are off"]
+    return out
 
 
 # --- the red-first gate

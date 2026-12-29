@@ -6,8 +6,9 @@ whole path holds the word asked for, and writes for each what vitest 4.0.18 was
 recorded writing (fixtures/vitest-4.0.18). a test file here is one word that
 src/util.ts has to hold for it to pass, or a line that says what it does:
 `!load <word>` does not load until the word is there, `!skipif <word>` fails
-until it is there and is skipped from then on, beside a test that passes, and
-`!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
+until it is there and is skipped from then on, beside a test that passes,
+`!partoff <word>` is the same but passes until then, `!offif <word>` passes
+until the word is there and is skipped whole from then on, and `!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
 `!empty`, `!hang` and `!die` do that whatever the code holds. while
 src/__tests__/setup.ts holds `throw` no file loads, and a line `exclude <file>`
 in vitest.config.ts leaves that file out.
@@ -36,6 +37,9 @@ def state_of(text, code):
     how, _, word = said[1:].partition(" ")
     if how == "skipif" and word not in code:
         return "fail"
+    if how in ("offif", "partoff"):
+        return "pass" if word not in code else \
+            "skip" if how == "offif" else "skipif"
     return "pass" if how == "load" and word in code else how
 
 

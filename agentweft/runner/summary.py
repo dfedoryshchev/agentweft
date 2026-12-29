@@ -3043,7 +3043,7 @@ def changed_lines(changes):
 def would_stop(passes):
     """-> what the newest red-first gate of `passes` that ran observed would
     stop the run (`Result.would`), then what each gate that runs observing,
-    and each red-test gate, said at its step's newest pass, [] for
+    and each red-test and command gate, said at its step's newest pass, [] for
     nothing. what a step's pass said of the red proof is not one: the end
     reads the proof again (`gating.proof_at_end`)."""
     red, newest = [], {}
@@ -3058,7 +3058,7 @@ def would_stop(passes):
                 continue
             nth[g.get("gate")] = nth.get(g.get("gate"), 0) + 1
             observed = (g.get("detail") or "").startswith(base.OBSERVED) \
-                or g.get("gate") == "red-test"
+                or g.get("gate") in ("red-test", "command")
             newest[(p.get("step"), g.get("gate"), nth[g.get("gate")])] = \
                 list(g.get("would") or []) if observed else []
     seen = list(red)

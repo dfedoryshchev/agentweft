@@ -27,7 +27,7 @@ from pathlib import Path, PurePosixPath
 
 FILE = "start-snapshot.json"
 # what is kept of a declared suite, and only of one
-SUITE_KEYS = ("left_out", "suite_red")
+SUITE_KEYS = ("left_out", "suite_red", "idle", "skipped")
 SKIP_DIRS = ("__pycache__", "node_modules", "venv", ".venv", "build", "dist",
              "target")
 TOOLING_NAMES = ("conftest.py", "pytest.ini")
@@ -423,7 +423,7 @@ class Snapshot(object):
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
                  "loose", "own", "why", "hashed", "ingit", "runner",
-                 "left_out", "suite_red", "passed", "passed_on")
+                 "passed", "passed_on") + SUITE_KEYS
 
     def __init__(self, place, own=None, why=""):
         self.place = Path(place).resolve()
@@ -431,10 +431,10 @@ class Snapshot(object):
         # changed for a retro in a leg before this one (`kept_out`)
         self.runner = {}
         # the test files a run of a declared suite left out as the run
-        # started, by path from the place, None when it was not run, and
-        # whether it was red then (`suitegates.ready`)
-        self.left_out = None
-        self.suite_red = None
+        # started, by path from the place, None when it was not run, whether it
+        # was red then, the files whose every test was skipped, and how many
+        # tests were (`suitegates.ready`)
+        self.left_out = self.suite_red = self.idle = self.skipped = None
         # {path from the top of the repo: the sha256 the test-edits check
         # passed it at} of the test files a later leg cannot compare
         self.passed = {}

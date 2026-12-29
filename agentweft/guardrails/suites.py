@@ -75,9 +75,11 @@ RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
 # that name did each, {} when the results hold none of it. `at` is the files the failure of one that did not load
-# names, as it names them, or the test files a run of the whole suite left out
-Outcome = namedtuple("Outcome", "state said why cases at",
-                     defaults=("", None, ()))
+# names, as it names them, or the test files a run of the whole suite left out.
+# `idle` is the files each test of was skipped in such a run, and `skipped` how
+# many tests were in all
+Outcome = namedtuple("Outcome", "state said why cases at idle skipped",
+                     defaults=("", None, (), (), 0))
 # the suite vitest's newer junit reporter writes for an unhandled error
 STRAYS = "vitest unhandled errors"
 WITHIN = " > "
@@ -308,13 +310,16 @@ def outcome(suite, file, exit, results, console=""):
                    " ran passed: " + (threw or _outside(root, file)))
 
 
-def whole(suite, exit, results, console="", files=(), left=None, loose=()):
+def whole(suite, exit, results, console="", files=(), left=None, loose=(),
+          idle=None):
     """-> the Outcome of a run of every file of `suite`, read as `outcome`
     reads one, `at` the ones of `files`, the suite's test files in the place,
     that no case in the results is of. with `left`, the files that were left
     out as the run started, any other one left out is no GREEN, but for the
-    ones of `loose`, which may hold no test. RED for a test that failed in
-    any file, LOAD for a file that did not load, REFUSED for one vitest does
+    ones of `loose`, which may hold no test. with `idle`, the files each test
+    of was skipped then, any other one that is so now is no GREEN either; a
+    file of one list may be on the other now. RED for a test that failed in any
+    file, LOAD for a file that did not load, REFUSED for one vitest does
     not take, NONE for a run in which no test ran, or none of a file it names,
     STRAY for an exit no test accounts for. GREEN needs a test that ran and
     the exit 0."""
@@ -323,7 +328,7 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
     if broke is not None:
         return broke
     red, unread, threw, ran, skipped, n = [], [], [], 0, 0, 0
-    barred, lacking, idle = [], [], []
+    barred, lacking, off_whole = [], [], []
     found = _by_file(root)
     there = {_key(f) for f, parts in found.items() if parts}
     absent = tuple(f for f in files if _key(f) not in there)
@@ -337,21 +342,22 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
             "no test of " + file + " is in the results"] \
             if not held and unloaded is None and not refused else []
         ran, skipped, n = ran + len(tests), skipped + off, n + bool(tests)
-        idle += [file] if off and not tests else []
+        off_whole += [file] if off and not tests and not setups else []
         red += [(file, c) for c in tests if _failed(c)]
         unread += [(file, unloaded)] if unloaded is not None else []
         threw += [file + ": " + _threw(file, c) for c in setups]
     lost = [f + " did not load: " + _why(c) for f, c in unread]
+    kept = {"at": absent, "idle": tuple(off_whole), "skipped": skipped}
     if red:
         said = [f + ": " + _cut(c.get("name") or "") + ": " + _why(c)
                 for f, c in red]
         return Outcome(RED, ended + ": " + str(len(red)) + " of "
                        + _tests(ran) + " failed. " + _first(said + lost
                                                             + barred),
-                       _why(red[0][1]), at=absent)
+                       _why(red[0][1]), **kept)
     if unread:
         return Outcome(LOAD, ended + ": " + _first(lost + barred),
-                       _why(unread[0][1]), at=absent)
+                       _why(unread[0][1]), **kept)
     if barred:
         return Outcome(REFUSED, ended + ": " + _first(barred))
     if lacking:
@@ -362,7 +368,9 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
             _first(threw) if threw else str(skipped) + ", all skipped"
             if skipped else "the results file holds none"))
     if exit == 0:
-        known = {_key(f) for f in left or ()}
+        known = {_key(f) for f in tuple(left or ()) + tuple(idle or ())}
+        gone = [f for f in off_whole if idle is not None
+                and _key(f) not in known]
         beside = [f for f in absent if f in loose and _key(f) not in known]
         new = [f for f in absent if left is not None and _key(f) not in known
                and f not in beside]
@@ -370,7 +378,12 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
         said = _tests(ran) + " ran in " + str(n) + " file" + (
             "" if n == 1 else "s") + ", none failed" + (
             ", " + str(skipped) + " skipped" if skipped else "") + (
-            " (every test of " + _first(idle) + ")" if idle else "")
+            " (every test of " + _first(off_whole) + ")"
+            if off_whole and not gone else "")
+        if gone and not new:
+            return Outcome(NONE, ended + ", but not every file ran: every test"
+                           " of " + _first(gone) + " is skipped, and it was not"
+                           " so as the run started. the rest: " + said, **kept)
         if new:
             return Outcome(NONE, ended + ", but not every file ran: "
                            + _first(new) + (" is a test file"
@@ -380,12 +393,12 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
                            + ("it" if len(new) == 1 else "them") + " is in the"
                            " results. a vitest or vite config that leaves "
                            + ("it" if len(new) == 1 else "them") + " out does"
-                           " that. the rest: " + said, at=absent)
+                           " that. the rest: " + said, **kept)
         return Outcome(GREEN, ended + ": " + said + (
             ". not run, as when the run started: " + _first(old)
             if old and left is not None else "") + (
             ". added, named by files: and not as a test is, with no test in the"
-            " results: " + _first(beside) if beside else ""), at=absent)
+            " results: " + _first(beside) if beside else ""), **kept)
     return Outcome(STRAY, ended + ", but the " + _tests(ran) + " that ran"
                    " passed: " + (_first(threw) or _outside(root, "")))
 
