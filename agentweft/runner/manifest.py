@@ -984,14 +984,28 @@ def legs(folder):
     return out[::-1], None
 
 
+def after_cut(path):
+    """-> what a line appended to `path` starts with: the end of a line the
+    disk or a kill cut short before it, which would take the new line into
+    itself, "" where the last line is whole."""
+    try:
+        with open(str(path), "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            return "" if f.read(1) == b"\n" else "\n"
+    except OSError:
+        return ""
+
+
 def task_done(folder, step, task, line, handoff):
     """one task of a fanned-out step, written down the moment it finished."""
     row = {"step": step, "task": task, "line": line, "output": handoff.output,
            "verdict": handoff.verdict, "asked": handoff.meta.get("asked")}
     with _writing:
         Path(folder).mkdir(parents=True, exist_ok=True)
-        with open(Path(folder) / TASKS, "a", encoding="utf-8") as f:
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        path = Path(folder) / TASKS
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(after_cut(path) + json.dumps(row, ensure_ascii=False)
+                    + "\n")
 
 
 def tasks_done(folder, step):

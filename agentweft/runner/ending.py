@@ -56,6 +56,8 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
     `ticks` is `time.monotonic()` at the run's start; the seconds are read
     from it, as a wall clock set back while the run went would print them
     below zero. `started` stays the line's stamp."""
+    from .manifest import after_cut
+
     if ticks is None:
         secs = int((datetime.datetime.now() - started).total_seconds())
     else:
@@ -67,7 +69,7 @@ def journal(flow_name, status, started, run=None, cause=None, spend=None,
     path = runs / "journal.md"
     unlinked(path)
     with open(path, "a", encoding="utf-8") as f:
-        f.write(text + NEWLINE)
+        f.write(after_cut(path) + text + NEWLINE)
 
 
 def unlinked(path):

@@ -1,6 +1,7 @@
 """names, links and cut-short files that steer where a run writes: a run
 writes into its own folder under runs/ and into the place, and nowhere a
 name, a link or a half-written file leads it."""
+import datetime
 import errno
 import io
 import json
@@ -9,6 +10,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -532,3 +534,32 @@ def test_a_stop_whose_disk_fills_leaves_no_cut_why_md(tmp_path, monkeypatch):
              if (p / manifest.FILE).is_file()]
     assert not (run / "why.md").exists()
     assert not [p for p in run.iterdir() if p.name.startswith("why.md")]
+
+
+def test_a_line_written_after_one_the_disk_cut_short_is_read(tmp_path,
+                                                             monkeypatch):
+    from agentweft.runner import ending, events, stops
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    folder = tmp_path / "runs" / "f-1"
+    manifest.Manifest.new(folder, "f-1", "f", "f", ["a.md"], ("d", {})).save()
+    at = datetime.datetime(2026, 12, 3, 13, 58, 26)
+    task = types.SimpleNamespace(output="done", verdict="ok", meta={})
+
+    def written(n):
+        events.emit(folder, events.LEG_ENDED, data={"n": n})
+        ending.journal("f", "ok", at, run="f-" + str(n))
+        manifest.task_done(folder, "a.md", n, "- f.py", task)
+
+    written(1)
+    for path in (folder / events.FILE, tmp_path / "runs" / "journal.md",
+                 folder / manifest.TASKS):
+        with open(path, "ab") as f:
+            f.write(b'{"v": 1, "se')
+    written(2)
+    assert [e["data"]["n"] for e in events.read(folder)] == [1, 2]
+    lines = (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
+    assert [(l.when[:10], l.run) for l in map(stops.read, lines.splitlines())
+            if l] == [("2026-12-03", "f-1"), ("2026-12-03", "f-2")]
+    assert sorted(manifest.tasks_done(folder, "a.md")) == [(1, "- f.py"),
+                                                           (2, "- f.py")]

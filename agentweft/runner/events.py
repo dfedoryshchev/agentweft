@@ -155,6 +155,8 @@ def known(folder, record=None):
 
 def emit(folder, kind, step=None, data=None, record=None):
     """append one event to the leg in `folder`; -> the event."""
+    from .manifest import after_cut
+
     with _writing:
         at = known(folder, record)
         at["seq"] = at["seq"] + 1
@@ -162,9 +164,10 @@ def emit(folder, kind, step=None, data=None, record=None):
                  "leg": at["leg"], "type": kind, "step": step,
                  "data": data or {}}
         Path(folder).mkdir(parents=True, exist_ok=True)
-        with open(Path(folder) / FILE, "a", encoding="utf-8",
-                  newline="\n") as f:
-            f.write(json.dumps(event, ensure_ascii=False) + "\n")
+        path = Path(folder) / FILE
+        with open(path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(after_cut(path) + json.dumps(event, ensure_ascii=False)
+                    + "\n")
         at["types"].add(kind)
         return event
 
