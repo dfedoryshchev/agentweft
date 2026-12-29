@@ -447,8 +447,10 @@ class Brief(object):
             text = target.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
-        lines, held = text.split("\n"), token_lines(text)
-        stop = min(last, first + QUOTE_LINES - 1, len(lines))
+        lines, held = text.removesuffix("\n").split("\n"), token_lines(text)
+        first = max(first, 1)
+        last = min(max(first, last), len(lines))
+        stop = min(last, first + QUOTE_LINES - 1)
         out = ["    " + str(n) + ": " + (
             NOT_QUOTED if n in held else lines[n - 1][:LINE_WIDTH])
                for n in range(first, stop + 1)]

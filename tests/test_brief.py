@@ -3,6 +3,8 @@ read quoted, handed to every later step so it does not open them again."""
 import subprocess
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import engine
 from test_stops import CLAUDE, a_flow, answer, the_folder
@@ -344,3 +346,34 @@ def test_the_brief_key_takes_true_or_false_and_nothing_else():
     assert spec.check({"name": "x", "steps": [
         {"role": "worker", "brief": "off"}]}) == \
         ["step 0: brief should be true or false"]
+
+
+def noted(place, *items):
+    from agentweft.runner import brief, handoff
+
+    notes = brief.Brief(place, ["planner.md", "worker.md"])
+    notes.add("planner.md", None, "planner", handoff.parse(
+        "HANDOFF\nREAD:\n" + "".join("- " + i + "\n" for i in items)
+        + "END HANDOFF\n"))
+    return notes.text("worker.md").split("lines already read:\n")[1]
+
+
+@pytest.mark.parametrize("cite, quoted", [
+    ("calc.py:0", ["    1: def add(a, b):"]),
+    ("calc.py:0-1", ["    1: def add(a, b):"]),
+    ("calc.py:1-9", ["    1: def add(a, b):",
+                     "    2:     return a - b  # kept-quote-marker"]),
+    ("calc.py:3-9", [])],
+    ids=["line 0", "from line 0", "past the end", "none there"])
+def test_a_brief_quotes_and_counts_only_the_lines_a_file_has(tmp_path, cite,
+                                                             quoted):
+    place = a_repo(tmp_path / "repo")
+    assert noted(place, cite).split("\n") == [
+        "- " + cite + " (from planner)"] + quoted
+
+
+def test_a_brief_counts_the_lines_past_its_quote_that_the_file_has(tmp_path):
+    place = a_repo(tmp_path / "repo", lines=20)
+    said = noted(place, "big.py:5-90").split("\n")
+    assert said[1].startswith("    5: value_0004")
+    assert said[-1] == "    (4 more lines not quoted)"
