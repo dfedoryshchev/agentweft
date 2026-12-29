@@ -714,3 +714,17 @@ def test_spend_reads_past_a_steps_line_cut_mid_letter_or_not_a_table(
     lines = spend.report(runs)
     assert [l for l in lines if l.startswith("  digest  1 run, 1 step, ")
             and "$0.0100 priced" in l]
+
+
+@pytest.mark.parametrize("rate", ["1e999999", "1e30", "1e28", "6e26"])
+def test_a_price_too_large_to_count_leaves_the_call_unpriced(tmp_path, rate):
+    path = tmp_path / "prices.yaml"
+    path.write_text(TABLE.replace("    input: 1\n", "    input: '" + rate
+                                  + "'\n", 1), encoding="utf-8")
+    b = Budget(prices=prices.load(path))
+    for _ in range(2):
+        b.charge("p", reply("m-small", input_tokens=10, output_tokens=1))
+    m = b.money()
+    assert m["usd"] is None and list(m["unpriced"]) == [
+        "m-small (a price too large to count)"]
+    assert "unpriced: m-small" in b.summary()

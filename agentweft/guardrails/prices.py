@@ -23,6 +23,10 @@ MILLION = Decimal(1000000)
 NO_MODEL = "no model named"
 NOT_LISTED = None
 NO_WRITE_PRICE = "cache writes, which the table does not price for it"
+TOO_LARGE = "a price too large to count"
+# finer than a cost is kept to, so the calls of a run still add up to one
+# that can be kept
+FINEST = Decimal("1e-12")
 NOT_ITS_TABLE = ("over endpoint kind {kind}, which its listed price is not"
                  " for")
 KIND_UNKNOWN = ("priced apart by endpoint kind, and this call's kind is not"
@@ -262,12 +266,17 @@ class Table(object):
             return Priced(None, [label(model, NO_WRITE_PRICE)])
         read = usage.cache_read_input_tokens
         plain = usage.input_tokens - read - sum(writes.values())
-        usd = rates.cost(plain, read, writes, usage.output_tokens)
-        searches = (raw.get("server_tool_use") or {}).get("web_search_requests")
-        if isinstance(searches, int) and searches > 0:
-            if self.web_search is None:
-                return Priced(None, [label(model, "web search")])
-            usd = usd + searches * self.web_search
+        try:
+            usd = rates.cost(plain, read, writes, usage.output_tokens)
+            searches = (raw.get("server_tool_use") or {}).get(
+                "web_search_requests")
+            if isinstance(searches, int) and searches > 0:
+                if self.web_search is None:
+                    return Priced(None, [label(model, "web search")])
+                usd = usd + searches * self.web_search
+            usd.quantize(FINEST)
+        except ArithmeticError:
+            return Priced(None, [label(model, TOO_LARGE)])
         return Priced(usd)
 
     def estimate(self, model, input_tokens, output_tokens, kind=None):
@@ -279,7 +288,12 @@ class Table(object):
         rates = self.rates(model, kind)
         if rates.over is not None and input_tokens > rates.over:
             rates = rates.above
-        return Priced(rates.cost(input_tokens, 0, {}, output_tokens))
+        try:
+            usd = rates.cost(input_tokens, 0, {}, output_tokens)
+            usd.quantize(FINEST)
+        except ArithmeticError:
+            return Priced(None, [label(model, TOO_LARGE)])
+        return Priced(usd)
 
     @property
     def named(self):
