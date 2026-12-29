@@ -1227,3 +1227,40 @@ def test_a_new_test_that_sets_a_name_the_proved_one_reads_may_reach_it(
     place, order = proved(tmp_path, was)
     put(place, {BUG: was + SETS_WANT})
     assert order.stands() == ([(PROVED, how)] if how else [])
+
+
+def indented(text):
+    return "".join("    " + l if l.strip() else l
+                   for l in text.splitlines(True))
+
+
+OWN = WANTED[WANTED.index("def test_add"):]
+ABOVE = WANTED[:WANTED.index("def test_add")]
+
+
+@pytest.mark.parametrize("was, now, how", [
+    (WANTED, ABOVE + "if add is not None:" + NL + indented(OWN), HOW_LOADED),
+    (WANTED, ABOVE + code("try:", "    import json", "except ImportError:",
+                          "    json = None", "else:") + indented(OWN),
+     HOW_LOADED),
+    (HELD, HELD[:HELD.index("class")] + "if add is not None:" + NL
+     + indented(HELD[HELD.index("class"):]), HOW_LOADED),
+    (HELD, HELD[:HELD.index("    def")] + "    if add is not None:" + NL
+     + indented(HELD[HELD.index("    def"):]), HOW_LOADED),
+    (WANTED, ABOVE + "if add is not None:" + NL + indented(
+        OWN.replace("== WANT", ">= -1")), HOW_CHANGED),
+    (WANTED, ABOVE + "if False:" + NL + indented(OWN), HOW_GONE),
+    (WANTED, "from typing import TYPE_CHECKING" + NL + ABOVE
+     + "if TYPE_CHECKING:" + NL + indented(OWN), HOW_GONE),
+    (WANTED, ABOVE + "if add is None:" + NL + indented(
+        OWN.replace("test_add", "test_sum")), HOW_GONE),
+], ids=["under an if", "under a try", "its class under an if",
+        "under an if in its class",
+        "other code under an if", "under a false one", "for a type checker",
+        "another name under an if"])
+def test_a_proved_test_put_under_a_condition_is_not_said_to_be_gone(
+        tmp_path, was, now, how):
+    place, order = proved(tmp_path, was, said="TEST: " + BUG + id_of(was)
+                          + NL)
+    put(place, {BUG: now})
+    assert order.stands() == [(BUG + id_of(was), how)]

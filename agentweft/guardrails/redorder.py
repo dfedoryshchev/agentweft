@@ -387,7 +387,8 @@ class Order(object):
         for t, sha in sorted(ids.items()):
             code = testedits.code_of(source, f, t)
             if not code:
-                out.append((t, GONE))
+                out.append((t, GONE if was is None
+                            else on_condition(was, source, f, t)))
                 continue
             now = _sha(code.encode("utf-8"))
             if now == sha or now in (grown.get(t) or ()):
@@ -832,6 +833,42 @@ def how_moved(was, now, name, test):
     runs_now, loads_now = reach(later, new, old)
     return BESIDE if runs != runs_now else \
         LOADED if loads != loads_now else off
+
+
+def on_condition(was, now, name, test):
+    """-> how the test `test` of the python source `was` that is not where it
+    was in `now` is moved: LOADED when it is there as it was but under an
+    `if`, a `try` or the like, CHANGED when it is there with other code, GONE
+    when it is not there or only under what is never true as it runs."""
+    old = own_code(ast.parse(was), name, test)
+    tree = ast.parse(now)
+    tree.body = _flat(tree.body)
+    new = own_code(tree, name, test)
+    if not new:
+        return GONE
+    return LOADED if list(map(ast.dump, map(undocumented, old))) == list(
+        map(ast.dump, map(undocumented, new))) else CHANGED
+
+
+def _flat(body):
+    """-> the statements of `body` with those under each compound one put in
+    its place, in a test class too, the body of an `if` that never holds as
+    the file runs left out."""
+    out = []
+    for st in body:
+        if isinstance(st, testedits.COMPOUND):
+            under = _under(st)
+            asks = getattr(st, "test", None)
+            if isinstance(asks, ast.Constant) and not asks.value or \
+                    "TYPE_CHECKING" in (getattr(asks, "id", ""),
+                                        getattr(asks, "attr", "")):
+                under = st.orelse
+            out.extend(_flat(under))
+            continue
+        if isinstance(st, ast.ClassDef) and collected(st):
+            st.body = _flat(st.body)
+        out.append(st)
+    return out
 
 
 def stopped(was, now, name, test):
