@@ -747,3 +747,32 @@ def test_a_redirect_beside_double_brackets_still_writes(tmp_path, command):
     from agentweft.guardrails import shellwrite
 
     assert "> kept" in shellwrite.writes(command, str(tmp_path))
+
+
+def copied(command):
+    """-> how many items `segments` puts into lists it makes anew while it
+    reads `command`: a list that grows in place is counted once."""
+    segments = check().segments
+    seen, count, before = {}, [0], sys.gettrace()
+
+    def trace(frame, event, _):
+        if frame.f_code is not segments.__code__:
+            return None
+        for name, value in frame.f_locals.items():
+            if isinstance(value, list) and \
+                    seen.get((id(frame), name)) is not value:
+                seen[(id(frame), name)] = value
+                count[0] += len(value)
+        return trace
+
+    sys.settrace(trace)
+    try:
+        segments(command)
+    finally:
+        sys.settrace(before)
+    return count[0]
+
+
+def test_twice_the_substitutions_are_twice_the_work_to_read():
+    once, twice = ("echo" + " $(true) `true`" * n for n in (40, 80))
+    assert copied(twice) < 3 * copied(once)

@@ -521,10 +521,10 @@ def segments(command, piped=None, shells=None, ps=False, depth=0):
     for n, text in enumerate(inner):
         within = []
         more, found = segments(text, None, within, ps, depth)
-        out = out + more
-        fed = fed + [False] * len(more)
-        feeds = feeds + [(("$%d" % n,) + o, f) for o, f in within]
-        bodies = bodies + found
+        out.extend(more)
+        fed.extend([False] * len(more))
+        feeds.extend((("$%d" % n,) + o, f) for o, f in within)
+        bodies.extend(found)
     if piped is not None:
         piped.extend(fed)
     if shells is not None:
