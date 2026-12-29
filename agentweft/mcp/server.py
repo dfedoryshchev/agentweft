@@ -176,7 +176,7 @@ def client_of(params):
     """-> the client's name as the record keeps it: `relayed:<it>` and
     `agent:<it>`. self-reported: it decides how a result is shown
     (`client_adapter`), and nothing else."""
-    said = ((params.get("_meta") or {}).get(META_CLIENT) or {})
+    said = meta_of(params).get(META_CLIENT) or {}
     name = said.get("name") if isinstance(said, dict) else None
     return named(name) or "mcp-client"
 
@@ -217,12 +217,21 @@ def wait_of(params):
     return WAIT_TOOL_S if said is None else said
 
 
+def meta_of(params):
+    """-> the request's `_meta`, {} when it is not an object."""
+    said = params.get("_meta")
+    return said if isinstance(said, dict) else {}
+
+
 def caps_of(params):
-    return (params.get("_meta") or {}).get(META_CAPS) or {}
+    said = meta_of(params).get(META_CAPS)
+    return said if isinstance(said, dict) else {}
 
 
 def tasks_on(params, legacy):
-    return not legacy and TASKS in (caps_of(params).get("extensions") or {})
+    said = caps_of(params).get("extensions")
+    return not legacy and isinstance(said, (dict, list, str)) \
+        and TASKS in said
 
 
 def elicits(params, legacy):

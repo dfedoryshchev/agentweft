@@ -104,6 +104,15 @@ def test_a_call_answered_apart_with_no_id_is_done_and_gets_no_reply():
     assert done == ["tools/call"] and stdout.getvalue() == ""
 
 
+def test_a_client_that_names_its_extensions_in_a_list_still_has_its_tasks():
+    meta = dict(META)
+    meta["io.modelcontextprotocol/clientCapabilities"] = {
+        "extensions": [server.TASKS]}
+    [out] = rpc([{"jsonrpc": "2.0", "id": 1, "method": "tasks/get",
+                  "params": {"taskId": "none", "_meta": meta}}])
+    assert out["error"]["message"] == "unknown task id"
+
+
 def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():
     stdin = io.StringIO("{nope\n" + json.dumps(
         {"jsonrpc": "2.0", "id": 7, "method": "ping",
@@ -142,6 +151,21 @@ def test_a_byte_that_is_not_utf_8_in_a_run_s_files_leaves_the_rest_readable():
     texts = [o["result"]["contents"][0]["text"] for o in out]
     assert "said" in texts[0] and "here" in texts[0]
     assert "gate" in texts[1] and "line" in texts[2]
+
+
+def test_a_meta_or_capabilities_of_the_wrong_shape_are_read_as_none():
+    out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": "2025-06-18"}},
+               {"jsonrpc": "2.0", "id": 2, "method": "tools/list",
+                "params": {"_meta": "x"}}])
+    assert out[1].get("error") is None
+    assert "tools" in out[1]["result"]
+    meta = dict(META)
+    meta["io.modelcontextprotocol/clientCapabilities"] = {"extensions": 5}
+    out = rpc([{"jsonrpc": "2.0", "id": 3, "method": "tools/list",
+                "params": {"_meta": meta}}])
+    assert out[0].get("error") is None
+    assert "tools" in out[0]["result"]
 
 
 def test_the_flows_a_run_loads_are_never_the_server_folder_s(tmp_path,
