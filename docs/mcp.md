@@ -160,7 +160,7 @@ operator's settings.
 ## a project file from elsewhere
 
 a `project` file outside the allowed places, by where its links lead, is let in
-by a person and by nothing else: the session's model is what names the file,
+by the operator and by nothing else: the session's model is what names the file,
 and a picker's answer reaches the server through that model. so `run_start`
 comes back `input_required` with a form dialog, for a client that asks with a
 picker too, and with or without the tasks extension. its first line names the

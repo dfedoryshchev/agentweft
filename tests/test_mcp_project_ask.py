@@ -334,7 +334,7 @@ def offer(place, field, params):
 def test_the_offer_lists_the_commands_and_says_a_dialog_comes(place, field):
     said = offer(place, field, caps())["structuredContent"]["question"]
     assert "- gate lint: node lint.js --max 0" + NL in said
-    assert "a dialog asks for your yes" in said
+    assert "a dialog asks for the operator's yes" in said
     assert said.endswith(NL + NL + "paint it")
 
 

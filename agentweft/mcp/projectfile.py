@@ -12,8 +12,8 @@ YES, NO = "yes", "no"
 AGREED = set()
 SHOWN, WIDE = 12, 200
 OUTSIDE = "outside the folders a run may start in"
-COMES = ("that file is " + OUTSIDE + ", so a dialog asks for your yes to it"
-         " before the run starts.")
+COMES = ("that file is " + OUTSIDE + ", so a dialog asks for the operator's"
+         " yes to it before the run starts.")
 
 
 def digest(held):

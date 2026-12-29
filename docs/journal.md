@@ -1624,7 +1624,7 @@ says:
   sent back, by step, and `case`, the case a reviewer sent the test writer for
   that is not held yet (null for none). the three are written together as each
   go starts, and a reviewer's redo is no fourth: its page is in the run's
-  folder. a resume of a run that stopped with nothing for a person to judge
+  folder. a resume of a run that stopped with nothing for the operator to judge
   takes all of them up
 - `began`, when the leg started, in seconds since the epoch, which puts the
   runs of a flow in order

@@ -84,9 +84,9 @@ class Index(object):
         if not found:
             return ""
         return ("the index changed by the time " + step + " finished: "
-                + few(found) + rule + ": if it was yours, leave it as it is;"
-                " if it was the step's, `git restore --staged <file>` takes a"
-                " new entry out"
+                + few(found) + rule + ": if it was the operator's, leave it as"
+                " it is; if it was the step's, `git restore --staged <file>`"
+                " takes a new entry out"
                 + (" and `git update-index --add --cacheinfo <was>,<file>`"
                    " puts an old one back"
                    if any(", was " in f for f in found) else "")

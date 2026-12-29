@@ -251,7 +251,7 @@ def test_the_operator_staging_in_the_middle_is_told_how_to_go_on(
         "tester.md": beside})
     why = read(folder / "why.md")
     assert code == stops.EXIT_STOP
-    assert "if it was yours, leave it as it is" in why
+    assert "if it was the operator's, leave it as it is" in why
     assert "carry the run on" in why
     code, _, folder = leg(
         tmp_path, monkeypatch, place,

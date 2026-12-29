@@ -205,7 +205,7 @@ they are handed under five headers, by what they are: the project's way to
 hold to (a decision, a convention, a why), the claims nobody ruled (a decision
 whose source names a `decisions.md` stamp no entry there has, or one the
 runner wrote whose source names no stamp, step or run; one with no
-`written: ... by runner` line is yours and stands as you wrote it), never a
+`written: ... by runner` line is the operator's and stands as written), never a
 rule and marked `nobody ruled it`, here and on a read, what is open on those
 files (a fact labelled `investigation`, an open question no ruling settled, or
 `pins`, tests that pass without the change they came with), handed as open
