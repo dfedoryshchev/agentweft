@@ -1701,6 +1701,8 @@ def keep_state(run):
     undone (`run.left_at`, `undone.followed`) and the files the operator
     changed since while the run waited (`run.waited`, `undone.waited`).
     nothing is written for a run that holds none."""
+    from . import undone
+
     kept = getattr(run, "kept", None)
     if kept is None or not hasattr(kept, "state"):
         return
@@ -1718,7 +1720,9 @@ def keep_state(run):
         state["stale"] = [dict(s) for s in stale]
     written = getattr(run, "written_red", None)
     if written:
-        state["written_red"] = dict((i, dict(w)) for i, w in written.items())
+        place = getattr(run, "workdir", None) or "."
+        state["written_red"] = dict((i, undone.on_disk(place, w))
+                                    for i, w in written.items())
     cases = getattr(run, "cases", None)
     if cases:
         state["cases"] = [dict(c, goes=[dict(g) for g in c["goes"]])
@@ -1740,6 +1744,8 @@ def carry_state(run):
     pass a mark it may have lost (`sibling_unfixed`); a `left_at` or a
     `waited` that cannot be read is only not known: the line on a part then
     does not say what changed after it."""
+    from . import undone
+
     kept = getattr(run, "kept", None)
     state = getattr(kept, "state", None) if kept is not None else None
     if not state:
@@ -1768,9 +1774,7 @@ def carry_state(run):
             raise ValueError("its stale lines are not in the form written")
         written = state.get("written_red") or {}
         if not isinstance(written, dict) or not all(
-                isinstance(w, dict) and all(isinstance(w.get(k), str) for k in
-                                            ("file", "step", "bytes"))
-                for w in written.values()):
+                undone.in_form(w) for w in written.values()):
             raise ValueError("its written tests are not in the form written")
         cases = state.get("cases") or []
         if not isinstance(cases, list) or not all(
@@ -1793,7 +1797,9 @@ def carry_state(run):
     if stale:
         run.stale = [dict(s) for s in stale]
     if written:
-        run.written_red = dict((i, dict(w)) for i, w in written.items())
+        place = getattr(run, "workdir", None) or "."
+        run.written_red = dict((i, undone.from_disk(place, w))
+                               for i, w in written.items())
     if cases:
         run.cases = [dict(c, goes=[dict(g) for g in c["goes"]])
                      for c in cases]

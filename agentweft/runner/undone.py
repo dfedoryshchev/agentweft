@@ -7,9 +7,11 @@ not do that part, whether or not its quote is found in the request (the quote
 found or not is said beside it). and, with no step having to say anything, a
 red test the run wrote and then lost: every test a step that writes tests
 added (`snapshot.new_test_ids`) is kept with its file's bytes as that step
-left it (`written`); at the end each one the tree no longer holds is run once,
+left it (`written`), on disk a file that may hold a secret by its sha256 alone
+(`on_disk`); at the end each one the tree no longer holds is run once,
 its file as written laid over a checkout of the start commit holding the
-place as the run leaves it (`lost`). one that passes there tested something
+place as the run leaves it (`lost`), or said as not run when a later leg has
+the hash alone. one that passes there tested something
 the run delivered (a duplicate merged into another test, a rename); one that
 does not, or cannot be run, is work the run dropped. a test a WRONG TEST
 line or a ruling on record names is not dropped: it went by a route. on a
@@ -47,6 +49,7 @@ import copy
 import hashlib
 import json
 import re
+from pathlib import Path
 
 from agentweft.guardrails import redorder, snapshot, suitegates, worktree
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
@@ -79,6 +82,7 @@ HOW = {
         " the proved one changed is not known"),
 }
 LOST_BY = " - a test "
+NO_TEXT = "its file's text was not kept: it may hold a secret"
 KEY = "LEFT UNDONE:"
 LINE = re.compile(r"^\W*LEFT UNDONE:\s*(.*)$", re.M)
 QUOTE = re.compile(r'^"([^"]+)"\s*(?:[-,;:]\s*)?(.*)$')
@@ -105,6 +109,41 @@ def written(run, step):
                        "bytes": base64.b64encode(files[path]).decode("ascii")}
             added = True
     return added
+
+
+def on_disk(place, kept):
+    """-> an entry of `written` as the run's folder keeps it: with its file's
+    sha256 and not its bytes when the file may hold a secret."""
+    try:
+        data = base64.b64decode(kept["bytes"])
+    except (KeyError, ValueError):
+        return dict(kept)
+    if not snapshot.may_hold_secret(place, kept["file"], data):
+        return dict(kept)
+    out = dict((k, v) for k, v in kept.items() if k != "bytes")
+    return dict(out, sha256=hashlib.sha256(data).hexdigest())
+
+
+def from_disk(place, kept):
+    """-> an entry `on_disk` wrote, with the bytes it left out while the
+    file in the place still holds them."""
+    if "bytes" in kept:
+        return dict(kept)
+    try:
+        data = (Path(place) / kept["file"]).read_bytes()
+    except OSError:
+        return dict(kept)
+    if hashlib.sha256(data).hexdigest() != kept["sha256"]:
+        return dict(kept)
+    out = dict((k, v) for k, v in kept.items() if k != "sha256")
+    return dict(out, bytes=base64.b64encode(data).decode("ascii"))
+
+
+def in_form(kept):
+    """whether `kept` is an entry as `on_disk` writes one."""
+    return isinstance(kept, dict) and all(
+        isinstance(kept.get(k), str) for k in ("file", "step")) and any(
+            isinstance(kept.get(k), str) for k in ("bytes", "sha256"))
 
 
 def typed(produced, request):
@@ -155,8 +194,12 @@ def lost(run, fm, timeout=120, stopped=False):
                              if suitegates.of(cmd)
                              else "no start commit to set the end out on")
         return [(i, held[i]["step"], why) for i in gone]
+    out = [(i, held[i]["step"], "not run: " + NO_TEXT) for i in gone
+           if "bytes" not in held[i]]
+    gone = [i for i in gone if "bytes" in held[i]]
+    if not gone:
+        return out
     runner = RedFirstGate(command=cmd, timeout=timeout)
-    out = []
     run.lost_ran = True
     try:
         with worktree.temporary(start.root, start.start) as tree:
@@ -171,7 +214,9 @@ def lost(run, fm, timeout=120, stopped=False):
                     out.append((i, held[i]["step"],
                                 did + (" (" + kind + ")" if kind else "")))
     except ValueError as e:
-        return [(i, held[i]["step"], "not run: " + str(e)) for i in gone]
+        said = dict((i, did) for i, _, did in out)
+        return [(i, w["step"], said.get(i, "not run: " + str(e)))
+                for i, w in held.items() if i in said or i in gone]
     return out
 
 
@@ -264,7 +309,7 @@ def moved(start, test, kept):
     test pytest collects in a test module of the tree now, under another
     name or file, word for word: a rename or a move, not a loss."""
     name = test.partition("::")[2].split("::")[-1].split("[")[0]
-    if not name:
+    if not name or "bytes" not in kept:
         return False
     was = bodies(base64.b64decode(kept["bytes"]), name)
     if len(was) != 1:
