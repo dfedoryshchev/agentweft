@@ -282,6 +282,21 @@ def test_a_run_cut_off_as_its_only_test_is_written_again_carries_on(web):
     assert ": 1 written first and red" in head_of(web)
 
 
+def test_a_first_red_is_counted_beside_a_helper_of_the_second(web):
+    """the usual red of a new module, and a second go that brings a helper
+    for its own test and names that test alone."""
+    finds_a_second_place(web)
+    kit = "more './__tests__/kit'"
+    code, _ = web.run("fix-with-test", {
+        "worker.md": [FINDS, said(C)], "architect.md": [MARKS],
+        "patcher.md": [WORKER]}, {
+        "worker.md": [[(A, "!load count")], [
+            (C, kit), ("src/__tests__/kit.ts", "export const kit = 1")]],
+        "patcher.md": [[(CODED[0], CODED[1] + " " + kit)]]})
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert ": 2 written first and red." in head_of(web)
+
+
 def test_a_step_whose_test_never_ran_is_sent_back_and_never_reaches_the_code(
         web):
     code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},

@@ -491,11 +491,14 @@ def red(gate, suite, files, place):
     if code and not proof:
         return gate.broke("could not show red: product code is written ("
                           + short(code) + ") and " + NO_REPLAY)
-    extra = [] if start is None or not start.hashed or code else [
-        f for f in written(suite, start) if f not in files
-        and f not in proof]
+    asked, extra = list(files), []
+    if start is not None and start.hashed and not code:
+        asked += [f for f in moved_since(gate.order, suite, place)
+                  if f not in files]
+        extra = [f for f in written(suite, start) if f not in asked
+                 and f not in proof]
     shown, pins, after, beside, would = {}, [], [], [], []
-    for f in files + extra:
+    for f in asked + extra:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "place"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
         no_proof, control = no_load_proof(
@@ -506,7 +509,7 @@ def red(gate, suite, files, place):
             if control is not None:
                 return failed(gate, control, "not red: " + said)
         if state == suites.GREEN:
-            if f in files and f in proof and not code:
+            if f in asked and f in proof and not code:
                 return gate.fail(f + " passes before the patch, and the run"
                                  " showed it red: " + said)
             pins.append(f)
@@ -521,7 +524,7 @@ def red(gate, suite, files, place):
             if found_there(f, start):
                 would.append(f + " was there before the run: read that the"
                              " test that failed in it is one the step wrote")
-        elif f in files or state == suites.REFUSED:
+        elif f in asked or state == suites.REFUSED:
             return failed(gate, ran, "not red: " + said + (
                 ", on the code as it is now" if state == suites.LOAD and code
                 else ""))
@@ -551,6 +554,21 @@ def red(gate, suite, files, place):
         shown = {f: s + (may_read(place, f, now),) for f, s in shown.items()}
     out.files = shown or None
     return naming(out, files)
+
+
+def moved_since(order, suite, place):
+    """-> the proved files that are not as they were shown red, or that may
+    read a file that is not: before any code, their red is shown again."""
+    proof = getattr(order, "proof", None) or {}
+    now = others(suite, order.start) if proof else ()
+    out = []
+    for f, sha in sorted(held(order).items()):
+        seen = (seen_in(proof).get("seen") or {}).get(f) or []
+        is_now = sha_now(place, f)
+        if is_now is not None and (is_now != sha or len(seen) > 3 and may_read(
+                place, f, now) != seen[3]):
+            out.append(f)
+    return out
 
 
 def red_said(file, outcome, start):

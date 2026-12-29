@@ -445,7 +445,9 @@ the step added is run too: a red one joins the run's red proof, one that passes 
 listed as a pin, and one that holds only todos or skipped tests goes back to the step,
 since the whole suite fails on it later, where the step that writes the code cannot
 mend it. a tests step sent back before any product file moved adds to that proof each
-more test file its gate sees red, one the run found and added a case to as well.
+more test file its gate sees red, one the run found and added a case to as well. a
+file of the proof that moved since, or that may read a helper that did, is run
+again then, whether or not the line names it: one that passes now goes back to the step.
 
 red is shown in the place, which is the start for as long as no product file
 moved. nothing of a declared suite runs in a checkout of the start commit

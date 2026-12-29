@@ -677,6 +677,75 @@ def test_a_red_shown_again_beside_a_mended_helper_is_counted(web, tmp_path,
     assert r.would[0] == not_counted(HELPER)
 
 
+def goes_again(web, *files):
+    """what a tests step whose gates passed leaves on the order."""
+    r = web.red(said(*files))
+    assert r.ok, r.detail
+    web.order.proven("tester.md", [r], said(*files))
+    web.order.shown_again("tester.md", "tests", [r], said(*files))
+    return r
+
+
+@pytest.mark.parametrize("how", ["!load count", "count"])
+@pytest.mark.parametrize("there", [False, True])
+def test_a_helper_a_second_go_adds_for_its_own_test_uncounts_no_first_one(
+        web, how, there):
+    """the line names the second test alone. the first is run again beside
+    the helper, before any code, and is as red as it was."""
+    if there:
+        put(web.place, HELPER, "export const text = 1")
+        web.begin()
+    put(web.place, A, how)
+    goes_again(web, A)
+    put(web.place, HELPER, "export const text = 2")
+    put(web.place, B, "count './helper'")
+    r = goes_again(web, B)
+    assert sorted(r.files) == [A, B] and r.named == [B]
+    put(web.place, UTIL, "export const count = 1 // count './helper'")
+    r = first(web)
+    assert [t["before"] for t in r.tests] == ["red", "red"], r.would
+
+
+def test_a_carried_test_is_run_again_beside_a_new_helper_too(web):
+    put(web.place, HELPER, "export const text = 1")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a helper")
+    put(web.place, A, "count")
+    web.begin()
+    web.order.proof, _ = redorder.carry_commit(web.start, "HEAD",
+                                               web.order.cmd)
+    put(web.place, HELPER, "export const text = 2")
+    put(web.place, B, "count")
+    goes_again(web, B)
+    put(web.place, UTIL, "export const count = 1")
+    assert [t["before"] for t in first(web).tests] == ["red", "red"]
+
+
+def test_a_proved_test_no_go_moved_anything_of_is_not_run_again(web):
+    put(web.place, A, "count")
+    goes_again(web, A)
+    web.log.unlink()
+    put(web.place, B, "count")
+    assert list(goes_again(web, B).files) == [B]
+    assert "a.test.ts" not in web.ran()
+
+
+def test_a_test_whose_red_was_a_missing_helper_goes_back_with_it(web):
+    """it passes on the code as it was, so it asks for none."""
+    put(web.place, A, "throws './__tests__/helper'")
+    goes_again(web, A)
+    # the stub runs no import: what the helper would do to it is put in here
+    put(web.place, A, "!pass")
+    web.order.proof["tests"][A] = suitegates.sha_now(web.place, A)
+    put(web.place, HELPER, "export const text = 1")
+    put(web.place, B, "count")
+    r = web.red(said(B))
+    assert not r.ok and not r.broke
+    assert r.detail.startswith(A + " passes before the patch, and the run"
+                               " showed it red")
+
+
 def test_a_test_that_no_longer_loads_beside_a_helper_keeps_its_first_red(web):
     """a file that does not load names no test that has to pass."""
     put(web.place, HELPER, "export const text = 1")
