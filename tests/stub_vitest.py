@@ -8,7 +8,8 @@ src/util.ts has to hold for it to pass, or a line that says what it does:
 `!load <word>` does not load until the word is there, `!skipif <word>` fails
 until it is there and is skipped from then on, beside a test that passes, and
 `!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
-`!empty`, `!hang` and `!die` do that whatever the code holds.
+`!empty`, `!hang` and `!die` do that whatever the code holds. while
+src/__tests__/setup.ts holds `throw` no file loads.
 """
 import re
 import sys
@@ -23,7 +24,8 @@ AS = {"pass": ("ok", 0), "fail": ("red", 1), "load": ("load", 1),
       "skip": ("skip", 0), "stray": ("stray", 1), "hookall": ("hookall", 1),
       "hookafter": ("hookafter", 1), "only": ("only", 1),
       "empty": ("empty-describe", 1), "skipif": ("red", 0),
-      "mended": ("red", 0)}
+      "mended": ("red", 0),
+      "setup": ("setup-throws", 1)}
 
 
 def state_of(text, code):
@@ -45,13 +47,16 @@ def main(argv):
     asked = [w for w in words[1:] if not w.startswith("-")]
     code = Path("src/util.ts")
     code = code.read_text(encoding="utf-8") if code.is_file() else ""
+    setup = Path("src/__tests__/setup.ts")
+    thrown = setup.is_file() and "throw" in setup.read_text(encoding="utf-8")
     suites, exit = [], 0
     for path in sorted(Path(".").rglob("*.test.*")):
         file = path.as_posix()
         if any(p in SKIP for p in path.parts) or path.suffix == ".snap" \
                 or asked and not any(a in file for a in asked):
             continue
-        how = state_of(path.read_text(encoding="utf-8"), code)
+        how = "setup" if thrown else state_of(
+            path.read_text(encoding="utf-8"), code)
         if how == "hang":
             time.sleep(60)
         if how == "die":

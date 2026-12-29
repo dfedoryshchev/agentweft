@@ -131,6 +131,16 @@ def test_a_run_whose_proved_test_is_skipped_now_is_not_done(web):
     assert "nothing shows the change mends it" in web.sent[-1]
 
 
+def test_a_setup_that_throws_is_never_the_proof_of_a_run(web):
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "!pass"), ("src/__tests__/setup.ts", "throw")]],
+         "worker.md": [[CODE, ("src/__tests__/setup.ts", "fine")]]})
+    assert code == stops.EXIT_STOP and "worker.md" not in asked
+    assert "is not green at this moment either" in web.sent[2]
+
+
 def test_a_guard_the_reviewer_asks_for_does_not_end_the_run(web):
     """the case is green on the code, as it was on the start: a pin, and the
     run goes on from the reviewer after."""

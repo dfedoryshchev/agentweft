@@ -294,6 +294,13 @@ def red(gate, suite, files, place):
     for f in files + extra:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "place"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
+        no_proof, control = no_load_proof(
+            suite, f, ran.outcome, place, seconds_of(gate)) \
+            if state == suites.LOAD and not code else ("", None)
+        if no_proof:
+            said = said + ". " + no_proof
+            if control is not None:
+                return failed(gate, control, "not red: " + said)
         if state == suites.GREEN:
             if f in files and f in proof and not code:
                 return gate.fail(f + " passes before the patch, and the run"
@@ -303,7 +310,8 @@ def red(gate, suite, files, place):
                          " stands, so nothing showed it red")
         elif state == suites.RED and code:
             after.append(said)
-        elif state in (suites.RED, suites.LOAD) and not code:
+        elif state in (suites.RED, suites.LOAD) and not code \
+                and not no_proof:
             shown[f] = seen_red(ran.outcome)
             beside.append(red_said(f, ran.outcome, start))
             if found_there(f, start):
@@ -311,7 +319,8 @@ def red(gate, suite, files, place):
                              " test that failed in it is one the step wrote")
         elif f in files or state == suites.REFUSED:
             return failed(gate, ran, "not red: " + said + (
-                ", on the code as it is now" if state == suites.LOAD else ""))
+                ", on the code as it is now" if state == suites.LOAD and code
+                else ""))
         else:
             would.append(f + " was added, the " + LINE + " line does not name"
                          " it, and it shows nothing: " + said)
@@ -422,8 +431,41 @@ def not_mended(seen, outcome, edited):
                                                if edited else "")
                              if not passed else "ran " + str(was) + " times"
                              " then and " + str(passed) + " now")
+    if how == suites.LOAD and edited:
+        return "it did not load before the code and the file has changed" \
+            " since, so what kept it from loading may have been its own" \
+            " mistake"
     return "" if how else "which test in it failed before the code was not" \
         " kept"
+
+
+def no_load_proof(suite, file, outcome, place, seconds=None):
+    """-> (why the test file `file`, which did not load, shows no red, the
+    Ran of the control test when that is why), ("", None) when it does. a
+    broken setup or install fails every file the way the missing code does:
+    the control test, green at this same moment, tells the two apart."""
+    shared = [p for p in outcome.at if suites._rel(p).rpartition("/")[2]
+              != file.rpartition("/")[2] and suites.is_setup(p, place)]
+    if shared:
+        return "what failed is " + shared[0] + ", a setup the test files" \
+            " share, and not the missing code", None
+    if suite.control is None:
+        return "with no control: in the project file, a file that does not" \
+            " load is no proof. import what is missing inside the test, so" \
+            " that the file loads and the test fails, or have a control:" \
+            " named", None
+    control = _file(suite.control, place)
+    if not control:
+        return "the control test " + suite.control + " is gone from the" \
+            " place, so nothing tells a missing module from a broken" \
+            " install", None
+    ran = one(suite, control, place, seconds)
+    if ran.outcome.state == suites.GREEN:
+        return "", None
+    return "the control test " + control + " is not green at this moment" \
+        " either (" + ran.outcome.said.removeprefix(control + " ").replace(
+            "did not load", "it did not load", 1) \
+        + "), so what is broken is not the missing code", ran
 
 
 # --- the command gate
@@ -551,6 +593,10 @@ def carried(suite, file, place, seen):
     """-> `one_said` of a test file a run carries from a commit, with what
     was seen of its red put in `seen`."""
     o = one(suite, file, place).outcome
+    why = no_load_proof(suite, file, o, place)[0] \
+        if o.state == suites.LOAD else ""
+    if why:
+        return named_in(file, o) + ". " + why, ""
     if o.state in (suites.RED, suites.LOAD):
         seen[file] = list(seen_red(o))
     return as_kind(o)

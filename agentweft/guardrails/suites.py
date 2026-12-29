@@ -22,7 +22,7 @@ import re
 import subprocess
 import xml.etree.ElementTree as ET
 from collections import namedtuple
-from pathlib import PureWindowsPath
+from pathlib import Path, PureWindowsPath
 
 from . import starttests, testread
 
@@ -66,8 +66,10 @@ RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
     "red", "green", "load", "none", "stray", "broke", "refused")
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
-# that name did each
-Outcome = namedtuple("Outcome", "state said why cases", defaults=("", None))
+# that name did each. `at` is the files the failure of one that did not load
+# names, as it names them
+Outcome = namedtuple("Outcome", "state said why cases at",
+                     defaults=("", None, ()))
 # the suite vitest's newer junit reporter writes for an unhandled error
 STRAYS = "vitest unhandled errors"
 WITHIN = " > "
@@ -94,6 +96,15 @@ REFUSALS = (
      "it holds no test. write one in it or take the file out"),
 )
 AT = "\u276f"
+# a js or ts file a failure names: a place in one, or one it was imported from
+NAMED = re.compile(r"""([^\s"'()]+\.[cm]?[jt]sx?)(?=:\d|" ?\.)""")
+# the files vitest and vite read their settings from, at the top of a project
+CONFIG = re.compile(r"(^|/)(vitest|vite)\.(config|workspace|projects)"
+                    r"(\.[\w-]+)?\.([cm]?[jt]s|json)$")
+SETUPS = re.compile(r"\b(?:setupFiles|globalSetup)\s*:\s*(\[[^\]]*\]|[^,\n]*)")
+SETUP = re.compile(r"(^|/)((vitest|jest|tests?)[._-]?)?setup"
+                   r"([._-]?(tests?|env|files?|globals?))?\.[cm]?[jt]sx?$",
+                   re.I)
 
 
 class Suite(object):
@@ -189,8 +200,12 @@ def told(found):
             + "`. on the TEST line name the file alone. where the words above"
             " say pytest, a parametrize case or `file::name`, do the same"
             " thing in this runner. a file that imports a module not written"
-            " yet does not load, and here that is red when the change adds"
-            " the module.\n")
+            " yet does not load, and here that is " + (
+                "red when the change adds the module and leaves the test file"
+                " as it is: later cases go in a file of their own.\n"
+                if s.control else "no proof of anything: import the module"
+                " inside the test (`await import(...)`), so that the file"
+                " loads and the test fails.\n"))
 
 
 def unmatched(found, paths):
@@ -248,7 +263,9 @@ def outcome(suite, file, exit, results, console=""):
     if unloaded is not None:
         why = _why(unloaded)
         return Outcome(LOAD, file + " did not load, so no test in it ran"
-                       + (": " + why if why else ""), why)
+                       + (": " + why if why else ""), why,
+                       at=tuple(dict.fromkeys(NAMED.findall(
+                           unloaded.find("failure").text or ""))))
     if not held:
         there = sorted({_rel(c.get("classname") or "")
                         for c in root.iter("testcase")})
@@ -413,6 +430,31 @@ def _sorted(file, parts):
             tests.append(c)
     return held + killed, None if refused else unloaded, setups, tests, \
         skipped, refused, len(killed)
+
+
+def is_setup(path, place):
+    """whether `path` is a file run before every test file: one named as a
+    setup is, or one a config at the top of `place` names as one."""
+    path = _rel(path)
+    return bool(SETUP.search(path)) or any(
+        path == s or path.endswith("/" + s) for s in setups_named(place))
+
+
+def setups_named(place):
+    """-> the paths the vitest and vite configs at the top of `place` give as
+    setupFiles or globalSetup in so many words, from `place`."""
+    out = []
+    try:
+        found = sorted(p for p in Path(place).iterdir()
+                       if CONFIG.search(p.name))
+        for p in found:
+            for block in SETUPS.findall(p.read_text(encoding="utf-8",
+                                                    errors="replace")):
+                out += [_rel(s) for s in re.findall(r"""["'`]([^"'`]+)["'`]""",
+                                                    block)]
+    except OSError:
+        pass
+    return out
 
 
 def _counted(cases):

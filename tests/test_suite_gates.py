@@ -21,6 +21,7 @@ from test_commit_modes import git, read
 NL = chr(10)
 STUB = str(Path(__file__).resolve().parent / "stub_vitest.py")
 A, B = "src/a.test.ts", "src/b.test.ts"
+SETUP = "src/__tests__/setup.ts"
 
 
 def put(place, rel, text):
@@ -40,7 +41,8 @@ class Bench(object):
         self.place, self.log = place, log
         self.suite = suites.Suite(dict({
             "name": "unit", "runner": "vitest", "files": ["src/**/*.test.ts"],
-            "start": [sys.executable, STUB, str(log)]}, **more))
+            "start": [sys.executable, STUB, str(log)],
+            "control": "src/old.test.ts"}, **more))
         put(place, "src/util.ts", "export const a = 1")
         put(place, "src/old.test.ts", "!pass")
         if ingit:
@@ -163,6 +165,71 @@ def test_a_file_that_does_not_load_is_red_only_once_the_change_loads_it(web):
     assert not r.ok and "not green: src/a.test.ts did not load" in r.detail
     put(web.place, "src/util.ts", "export const count = 1")
     assert web.red(said(A), red=False).ok
+
+
+BROKEN = "throw"
+
+
+@pytest.mark.parametrize("also, words", [
+    # nothing loads: the new test would have passed on the old code
+    ((SETUP, BROKEN), "not red: src/a.test.ts did not load, so no test in it"
+     " ran: Error: the shared setup broke. the control test src/old.test.ts"
+     " is not green at this moment either (it did not load, so no test in it"
+     " ran: Error: the shared setup broke), so what is broken is not the"
+     " missing code"),
+    (("src/old.test.ts", "!fail"), "the control test src/old.test.ts is not"
+     " green at this moment either (1 of 2 tests failed"),
+])
+def test_a_file_that_does_not_load_is_no_red_while_the_control_is_not_green(
+        web, also, words):
+    put(web.place, A, "!load count")
+    put(web.place, *also)
+    r = web.red(said(A))
+    assert not r.ok and not r.broke and words in r.detail, r.detail
+    assert not web.order.proven("tester.md", [r], said(A))
+
+
+def test_with_no_control_a_file_that_does_not_load_is_no_red(web):
+    web.suite.control = None
+    put(web.place, A, "!load count")
+    r = web.red(said(A))
+    assert not r.ok and r.detail.endswith(
+        ". with no control: in the project file, a file that does not load is"
+        " no proof. import what is missing inside the test, so that the file"
+        " loads and the test fails, or have a control: named")
+    put(web.place, B, "count")
+    r = web.red(said(B))
+    assert r.ok and [f for f in r.files] == [B]
+    assert A + " was added, the TEST: line does not name it, and it shows" \
+        " nothing: " in r.would[0]
+
+
+def test_a_failure_in_a_shared_setup_is_no_red(web, monkeypatch):
+    """the control is green, so only the place the failure names tells."""
+    from agentweft.guardrails import suitegates
+
+    recorded = suites.outcome(
+        web.suite, "src/setup-throws.test.js", 1,
+        "tests/fixtures/vitest-4.0.18/setup-throws.xml")
+    assert recorded.at == ("setup-throws.js",)
+    put(web.place, "vitest.config.ts",
+        "export default { test: { setupFiles: ['./setup-throws.js'] } }")
+    put(web.place, A, "!pass")
+    assert suitegates.no_load_proof(web.suite, A, recorded, web.place)[0] == (
+        "what failed is setup-throws.js, a setup the test files share, and"
+        " not the missing code")
+    put(web.place, "vitest.config.ts", "export default {}")
+    assert suitegates.no_load_proof(web.suite, A, recorded,
+                                    web.place)[0] == ""
+
+
+@pytest.mark.parametrize("path, shared", [
+    ("src/__tests__/setup.ts", True), ("vitest.setup.mts", True),
+    ("src/setupTests.js", True), ("test/setup-env.ts", True),
+    ("src/useSetup.ts", False), ("src/setupWizard.tsx", False),
+    ("src/a.test.ts", False)])
+def test_a_setup_file_is_told_by_its_name(tmp_path, path, shared):
+    assert suites.is_setup(path, tmp_path) is shared
 
 
 @pytest.mark.parametrize("line, files", [

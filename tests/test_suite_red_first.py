@@ -60,6 +60,20 @@ def test_a_file_that_did_not_load_closes_when_it_is_green(web):
     assert r.tests[0]["kind"].startswith("did not load: Error: Failed to")
 
 
+def test_a_load_mended_in_the_test_itself_is_no_red_then_green(web):
+    """a wrong path in the test: it would have passed on the old code."""
+    put(web.place, A, "!load a-typo")
+    web.proves(said(A))
+    put(web.place, "src/util.ts", "export const count = 1")
+    put(web.place, A, "!pass")
+    r = first(web)
+    assert r.ok and r.tests[0]["before"] == "not shown red"
+    assert r.would == [
+        "src/a.test.ts is not counted as red then green: it did not load"
+        " before the code and the file has changed since, so what kept it from"
+        " loading may have been its own mistake"]
+
+
 def test_with_no_replay_a_test_added_after_the_code_is_not_called_red(web):
     coded(web)
     put(web.place, B, "other")
@@ -281,6 +295,11 @@ def test_tests_carried_from_a_commit_have_to_be_red_by_their_results(web):
         assert bool(proof) is held, why
         if how == "count":
             carried = proof
+    put(web.place, A, "!load nope")
+    web.suite.control = None
+    proof, why = redorder.carry_commit(snapshot.take(web.place), "HEAD",
+                                       web.suite.command(True))
+    assert not proof and "with no control:" in why
     assert carried["seen"][A][2] == {"sums > is red": 1}
     web.order.proof = carried
     put(web.place, A, "count")
