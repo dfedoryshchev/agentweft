@@ -2001,9 +2001,14 @@ class Run(object):
                     target.relative_to(root)
             except (ValueError, OSError):
                 inside = False
+            try:
+                lies = inside and target.is_file()
+            except OSError:
+                # a name too long for the disk names no file of it
+                lies = False
             if not inside:
                 outside = outside + 1
-            elif target.is_file():
+            elif lies:
                 there.append(rel)
             else:
                 missing.append(rel)

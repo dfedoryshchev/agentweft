@@ -177,3 +177,20 @@ def test_a_width_that_is_no_number_is_named_and_the_tasks_still_run(
     said = capsys.readouterr().out
     assert "AGENTWEFT_WORKERS" in said and "'all'" in said
     assert steps_of(the_folder())[-1]["step"] == "merge.md"
+
+
+# a file to read first that no disk can hold
+
+
+def test_a_read_first_line_too_long_to_be_a_file_name_ends_no_run(
+        tmp_path, monkeypatch):
+    name = "how-features-are-built-" + "x" * 300 + ".md"
+    put(tmp_path, "orchestrate/project.yml", NL.join(
+        ["project:", "  name: shop", "read_first:", "  notes:",
+         "    - pkg/a.py", "    - " + name]) + NL)
+    put(tmp_path, "pkg/a.py", CODE)
+    fake_flow(tmp_path, monkeypatch, PRINTS)
+    assert engine.main() == 0
+    made = engine.Run("facts", runner.config("facts"),
+                      {"worker": "", "notes": ""})
+    assert made.read_first("notes.md")[1] == ["pkg/a.py"]
