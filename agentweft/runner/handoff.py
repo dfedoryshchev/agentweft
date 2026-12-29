@@ -25,7 +25,9 @@ characters or more, in that order in one call's output), `ran` when the command 
 `shortened` when the command is cut short with `...` and so cannot be held
 to anything, `unchecked` when there is no transcript to read. a `cmd:` that
 points at the command above in the words the prompt asks for, "same command
-as above" and no others, is read as the nearest one above it. a script fed on stdin is held to its body: every statement
+as above" and no others, is read as the nearest one above it. a leading
+`cd <the place> &&` is set aside for a call that opens on the rest, and no
+other text is. a script fed on stdin is held to its body: every statement
 the `cmd:` cites must be in one such command's body. a line break in a
 command and the `; ` a step writes for it are one statement break. a Read,
 Grep or Glob call backs a `cmd:` that names the tool, the pattern searched
@@ -109,6 +111,9 @@ TOOLS = ("Read", "Grep", "Glob")
 WORD = re.compile(r"[^\s\"'`()]+")
 READ_ONE = re.compile(r"^Read\s+[`'\"]?([^\s`'\"]+)[`'\"]?$")
 TO_FILE = re.compile(r"(?:^|\s)[1&]?>>?(?!&)")
+CD = re.compile(r"""^\s*cd\s+("[^"]+"|'[^']+'|[^\s"'&;|]+)\s*&&\s*""")
+# a drive as bash on windows writes it, `/d/work`
+MSYS = re.compile(r"^/([A-Za-z])(?:/|$)")
 
 PROJECTS = None
 # the config folders the running run starts its steps on a route that takes
@@ -758,9 +763,44 @@ class Shown(object):
         return False
 
 
+def placed(cited, workdir):
+    """-> what `cited`, `cd <folder> && <command>`, runs in the place itself:
+    the command after the `cd`, or "" for a cited command with no such
+    opening, one whose `cd` goes anywhere but to `workdir`, and one held to
+    no place."""
+    m = CD.match(cited or "")
+    if not m or workdir is None:
+        return ""
+    folder = m.group(1).strip("\"'")
+    if os.name == "nt":
+        folder = MSYS.sub(r"\1:/", folder)
+    if not os.path.isabs(folder):
+        return ""
+    if _folder(folder) != _folder(workdir):
+        return ""
+    return cited[m.end():].strip()
+
+
+def _folder(path):
+    return os.path.normcase(os.path.realpath(str(path)))
+
+
+def opens(cited, cmd):
+    """whether the command `cmd` opens on the whole of `cited`, up to a word
+    edge, with a line break written as a space or as `; ` (`by_breaks`)."""
+    said = norm(breaks(cited))
+    pairs = [(norm(cited), norm(cmd))] + [
+        (said, norm(breaks(cmd, each, edges)))
+        for each, edges in ((False, False), (True, False), (True, True))]
+    return any(want and ran.startswith(want) and _joins(ran, want, 0)
+               for want, ran in pairs)
+
+
 def back(block, calls, workdir=None, start=None):
     """mark every VERIFIED claim against the (command, output) pairs the
     step's transcript holds. `calls` None means there is no transcript. a
+    `cd` to the place a claim writes first is set aside (`placed`) for a call
+    that opens on the rest: the cli can keep a call without it. a
     `Read <file>` held by a shell call is held to that file too: each excerpt
     is in the call's output and in the file under `workdir` as the run found
     it (`start`) or as it is now, so a line another file, an echo or a pipe
@@ -778,12 +818,16 @@ def back(block, calls, workdir=None, start=None):
                            " transcript is not held to it; write it in full")
             continue
         want = norm(item["cmd"])
+        rest = placed(item["cmd"], workdir)
         ran, kinds = [], []
         for cmd, out in calls:
             kind = (BY_COMMAND if want and want in norm(cmd) else
                     BY_STDIN if want and by_stdin(item["cmd"], cmd) else
                     BY_COMMAND if want and by_breaks(item["cmd"], cmd) else
-                    BY_READ if want and by_tool(item["cmd"], cmd) else None)
+                    BY_READ if want and by_tool(item["cmd"], cmd) else
+                    BY_COMMAND if rest and opens(rest, cmd) else
+                    BY_STDIN if rest and "<<" in rest
+                    and by_stdin(rest, cmd) else None)
             files = None
             if kind is None and want:
                 files = shell_read(item["cmd"], cmd) or None

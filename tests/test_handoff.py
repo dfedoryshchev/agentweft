@@ -659,7 +659,76 @@ def test_each_excerpt_is_matched_alone_and_the_missing_one_is_named():
     assert item["backed"] == "backed"
 
 
-CHECKED = [("sh check.sh", "== since [x]\r\nerror: invalid time: x\r\nexit 2\n"
+def in_bash(folder):
+    """`folder` as bash on this machine writes it, a drive as `/<letter>`."""
+    said = folder.as_posix()
+    return "/" + said[0].lower() + said[2:] if said[1:2] == ":" else said
+
+
+SUITE = "python -m pytest -q 2>&1 | tail -2; git diff -- calc.py"
+
+
+@pytest.mark.parametrize("quoted", ["{b}", "{p}", '"{p}"', "'{p}'", "{p}/"])
+@pytest.mark.parametrize("cited, ran", [
+    (SUITE, SUITE),
+    ("cat calc.py cli.py", "cat calc.py cli.py; echo done"),
+    ("python - <<'EOF'; x = 1; print(x); EOF",
+     "python - <<'EOF'\nx = 1\nprint(x)\nEOF"),
+    ('python -c "import calc; print(calc)"',
+     'python -c "\nimport calc\nprint(calc)\n"'),
+    ('python -c " import calc print(calc) "; git status',
+     'python -c "\nimport calc\nprint(calc)\n"; git status')])
+def test_a_command_whose_cd_to_the_place_the_transcript_leaves_out_is_backed(
+        tmp_path, cited, ran, quoted):
+    where = quoted.format(b=in_bash(tmp_path), p=tmp_path.as_posix())
+    block = verified("- it holds\n  cmd: cd " + where + " && " + cited
+                     + "\n  saw: 5 passed\n")
+    [item] = handoff.back(block, [("git status", "clean"),
+                                  (ran, "5 passed in 0.1s")],
+                          tmp_path)["verified"]
+    assert (item["backed"], item["why"]) == ("backed", ""), item
+
+
+@pytest.mark.parametrize("cited, ran", [
+    ("cd {p} && python -m pytest -q", "python -m pytest"),
+    ("cd {p} && python -m pytest -q", "true || python -m pytest -q"),
+    ("cd {p} && python -m pytest -q", "python -m pytest -qx"),
+    ("cd {p} && python -m pytest -q", "cd tests && python -m pytest -q"),
+    ("cd {p} && git stash && python -m pytest -q", "python -m pytest -q"),
+    ("cd {p}; python -m pytest -q", "python -m pytest -q"),
+    ("cd {p} || python -m pytest -q", "python -m pytest -q"),
+    ("cd {p}/tests && python -m pytest -q", "python -m pytest -q"),
+    ("cd tests && python -m pytest -q", "python -m pytest -q"),
+    ("CI=1 && python -m pytest -q", "python -m pytest -q"),
+    ("cd {p} &&", "python -m pytest -q")])
+def test_a_command_with_any_other_text_left_out_stays_unbacked(
+        tmp_path, cited, ran):
+    block = verified("- it holds\n  cmd: " + cited.format(
+        p=tmp_path.as_posix()) + "\n  saw: 5 passed\n")
+    [item] = handoff.back(block, [(ran, "5 passed in 0.1s")],
+                          tmp_path)["verified"]
+    assert item["backed"] == "unbacked", item
+    assert "no such command" in item["why"]
+
+
+def test_a_cd_is_not_set_aside_when_the_place_is_not_known(tmp_path):
+    block = verified("- it holds\n  cmd: cd " + tmp_path.as_posix()
+                     + " && python -m pytest -q\n  saw: 5 passed\n")
+    [item] = handoff.back(block, [("python -m pytest -q", "5 passed")])[
+        "verified"]
+    assert item["backed"] == "unbacked", item
+
+
+def test_an_excerpt_the_shorter_copy_did_not_print_stays_unbacked(tmp_path):
+    block = verified("- it holds\n  cmd: cd " + tmp_path.as_posix()
+                     + " && python -m pytest -q\n  saw: 5 passed\n")
+    [item] = handoff.back(block, [("python -m pytest -q", "1 failed")],
+                          tmp_path)["verified"]
+    assert item["backed"] == "unbacked"
+    assert "does not show 5 passed" in item["why"]
+
+
+CHECKED = [("sh check.sh","== since [x]\r\nerror: invalid time: x\r\nexit 2\n"
                            "== until [y]\r\nexit 0\n"),
            ("sh other.sh", "rate a / b\n")]
 

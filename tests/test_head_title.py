@@ -65,23 +65,43 @@ def test_a_place_that_is_no_git_checkout_still_says_what_was_done(
             " here.") in top[:6]
 
 
-def product_pass(did, changed):
-    p = {"step": "worker.md", "writes": "product", "outcome": "ok",
+def product_pass(did, changed, outcome="ok", step="worker.md"):
+    p = {"step": step, "writes": "product", "outcome": outcome,
          "block": {"did": [did], "state": handoff.PRESENT}, "facts": {}}
     if changed is not None:
         p["facts"]["changed"] = changed
     return p
 
 
-def test_the_title_is_the_last_product_pass_that_changed_the_tree():
-    first = product_pass("add returns a + b", True)
-    again = "re-ran the suite, nothing to change"
+BUILT = "`--since` and the `top` command are built"
+ONE_TEST = "the case the review named has a test. no product code changed"
+
+
+@pytest.mark.parametrize("passes, said", [
+    # a later pass that only answers a review, whatever its line says of the
+    # tree: a pass that wrote one test did change it
+    ([(BUILT, True), (ONE_TEST, True)], BUILT),
+    ([(BUILT, True), (ONE_TEST, False)], BUILT),
+    ([(BUILT, None), (ONE_TEST, None)], BUILT),
+    # one that changed nothing built nothing
+    ([("read the code", False), (BUILT, True)], BUILT),
+    # one its gates refused, or that asked, is not the state the run went on
+    ([("a first try", True, "gate failed"), (BUILT, True)], BUILT),
+    ([("a guess", True, "asked"), (BUILT, True), (ONE_TEST, True)], BUILT),
+    # none got through: the newest that changed the tree
+    ([("a first try", True, "gate failed"), (BUILT, True, "asked")], BUILT)])
+def test_the_title_is_the_pass_that_built_not_the_last_one(passes, said):
     files = {"git": True, "files": []}
-    assert summary.title(files, [first, product_pass(again, False)]) == \
-        "worker.md: add returns a + b"
-    for changed in (None, True):
-        assert summary.title(files, [first, product_pass(again, changed)]) \
-            == "worker.md: " + again
+    assert summary.title(files, [product_pass(*p) for p in passes]) == \
+        "worker.md: " + said
+
+
+def test_the_title_is_of_the_last_product_step_of_a_flow_with_two():
+    files = {"git": True, "files": []}
+    passes = [product_pass("the store", True, step="back.md"),
+              product_pass("the page", True, step="page.md"),
+              product_pass(ONE_TEST, True, step="page.md")]
+    assert summary.title(files, passes) == "page.md: the page"
 
 
 def a_repo(where):

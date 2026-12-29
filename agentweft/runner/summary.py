@@ -1110,20 +1110,24 @@ def run_files(changes):
 
 def title(changes, passes=()):
     """-> what the run did, for the head's first line after the outcome: the
-    first DID line of the last pass that changed the tree of a step the flow
-    lets write product code, as that step wrote it and named as its, when it
-    is there and not a line of a prompt's template; "" else. a pass its line
-    says changed nothing (a re-check) is passed over; a line written before
-    the field says nothing either way and is taken. what git shows changed
-    is on the line under it (`files_said`)."""
-    for p in reversed(list(passes)):
-        if p.get("writes") != "product" or not _present(p["block"]) \
-                or (p.get("facts") or {}).get("changed") is False:
-            continue
-        for item in p["block"].get("did") or []:
-            if item.strip() and not front.templated(item, front.taught()):
-                return p["step"] + ": " + stops.flat(item)
+    first DID line of the pass that built it, as its step wrote it and named
+    as its, when it is there and not a line of a prompt's template; "" else.
+    the step is the last of those the flow lets write product code that
+    changed the tree, and the pass its first one that got through, not a
+    later one that only answers a review; its newest where none got through.
+    a pass its line says changed nothing (a re-check) is passed over; a line
+    written before the field says nothing either way and is taken. what git
+    shows changed is on the line under it (`files_said`)."""
+    wrote = [p for p in passes if p.get("writes") == "product"
+             and _present(p["block"])
+             and (p.get("facts") or {}).get("changed") is not False]
+    if not wrote:
         return ""
+    wrote = [p for p in wrote if p["step"] == wrote[-1]["step"]]
+    built = next((p for p in wrote if p.get("outcome") == "ok"), wrote[-1])
+    for item in built["block"].get("did") or []:
+        if item.strip() and not front.templated(item, front.taught()):
+            return built["step"] + ": " + stops.flat(item)
     return ""
 
 
