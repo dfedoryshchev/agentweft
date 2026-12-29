@@ -86,28 +86,37 @@ def plan_words(fm):
 def sections(text):
     """-> {label: [its lines, the label's own first]}, in the order found.
 
-    a label's lines are the one it is on and the `- ` lines under it. anything
-    else ends it, which is how a code block under the answer is left out.
+    a label's lines are the one it is on and the `- ` lines under it; an
+    indented line right under a `- ` line goes on that item. anything else
+    ends it, which is how a code block under the answer is left out.
     """
     out = {}
-    at = None
+    at, item = None, False
     for line in (text or "").split("\n"):
         line = line.rstrip()
         hit = LABEL.match(line.strip())
+        runs_on, item = item and line[:1] in (" ", "\t"), False
         if hit:
             at = hit.group(1)
             out[at] = [line.strip()]
         elif at and line.strip().startswith("- "):
             out[at].append(line.strip())
+            item = not is_none(line.strip())
+        elif runs_on:
+            out[at][-1] = out[at][-1] + " " + line.strip()
+            item = True
         elif line.strip():
             at = None
     return out
 
 
+def is_none(line):
+    return line[2:].strip().lower().rstrip(".") == "none"
+
+
 def listed(found, label):
     """-> the `- ` lines under a label, with a lone `none` left out."""
-    lines = found.get(label, [])[1:]
-    return [l for l in lines if l[2:].strip().lower().rstrip(".") != "none"]
+    return [l for l in found.get(label, [])[1:] if not is_none(l)]
 
 
 def handed(text):

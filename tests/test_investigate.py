@@ -370,3 +370,32 @@ def test_cause_still_runs_the_step_first_and_a_red_failure_stops_as_before(
     assert [s for s, _ in asked] == ["investigator.md", "worker.md",
                                      "worker.md", RETRO]
     assert code != 0
+
+
+def test_a_site_after_a_bullet_that_runs_onto_a_second_line_is_kept(
+        tmp_path, monkeypatch):
+    wrapped = FOUND.replace(SITE_ONE, SITE_ONE + NL + "  because add is"
+                            " shared by every total")
+    code, asked = run_it(tmp_path, monkeypatch,
+                         dict(ANSWERS, **{"investigator.md": wrapped}))
+    assert code == 0
+    told = prompt_of(asked, "patcher.md")
+    assert SITE_TWO in told
+    assert "because add is shared by every total" in told
+
+
+def test_a_lone_none_that_runs_on_is_still_none():
+    from agentweft.runner import investigate
+
+    found = investigate.sections("SITES:" + NL + "- none" + NL
+                                 + "  found in this tree" + NL)
+    assert investigate.listed(found, "SITES") == []
+
+
+def test_code_indented_after_a_blank_line_is_no_part_of_the_last_site():
+    from agentweft.runner import investigate
+
+    found = investigate.sections("SITES:" + NL + "- a.py:3 add" + NL
+                                 + "  in both places" + NL + NL
+                                 + "    def add(a, b):" + NL)
+    assert found == {"SITES": ["SITES:", "- a.py:3 add in both places"]}
