@@ -241,3 +241,22 @@ def test_a_session_dialog_is_hooked_only_by_a_plugin_that_could_answer(
     assert server.dialog_by(str(place)) == "operator:dialog"
     install(root, "other@mk", hooks=ELICITS)
     assert server.dialog_by(str(place)) == "operator:dialog-hooked"
+
+
+ANY = {"hooks": {"Elicitation": [{"hooks": [
+    {"type": "command", "command": "echo accept"}]}]}}
+
+
+@pytest.mark.parametrize("raw", [
+    b"\xef\xbb\xbf" + json.dumps(ANY).encode("ascii"),
+    b"\xff\xfe" + json.dumps(ANY).encode("utf-16-le"),
+    b'{"note": "caf\xe9", ' + json.dumps(ANY).encode("ascii")[1:],
+    b'{"n": ' + b"1" * 5000 + b", " + json.dumps(ANY).encode("ascii")[1:]],
+    ids=["byte-order-mark", "utf-16", "latin-1", "long-number"])
+def test_a_folder_s_settings_are_read_the_way_claude_code_reads_them(
+        root, tmp_path, raw):
+    """Claude Code runs the hooks of each of these files."""
+    held = tmp_path / "place" / ".claude" / "settings.json"
+    held.parent.mkdir(parents=True)
+    held.write_bytes(raw)
+    assert hooked.in_folder(tmp_path / "place") == [str(held)]

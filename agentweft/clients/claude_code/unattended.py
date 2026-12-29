@@ -27,6 +27,19 @@ def refused(run=None, options=()):
             + "` (`agentweft questions " + str(run) + "` shows the question)")
 
 
+def as_client_reads(raw):
+    """-> the settings file `raw`, bytes, parsed as the client parses it: past
+    one byte order mark, as UTF-16 where the mark says so, a byte that is no
+    UTF-8 as a replacement character, a number of any length. raises
+    ValueError for what the client loads nothing of either."""
+    text = raw.decode("utf-16-le" if raw.startswith(b"\xff\xfe")
+                      else "utf-8", "replace")
+    # python refuses an integer of thousands of digits, and no integer in a
+    # settings file is read here
+    return json.loads(text[1:] if text.startswith("\ufeff") else text,
+                      parse_int=float)
+
+
 def in_folder(place, managed=None):
     """-> the folder's own settings files (the adapter's `FOLDER_SETTINGS`
     under `place`) holding a hook, or enabling a plugin, that could answer a
@@ -39,7 +52,7 @@ def in_folder(place, managed=None):
     for rel in cli_provider.FOLDER_SETTINGS:
         path = Path(place) / rel
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = as_client_reads(path.read_bytes())
         except (OSError, ValueError, TypeError):
             continue
         if isinstance(data, dict):
