@@ -55,16 +55,17 @@ def read(path):
     out = {}
     if not path.is_file():
         return out
-    for text in path.read_text(encoding="utf-8").split("\n"):
+    for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             line = json.loads(text)
             step = line["step"]
-        except (ValueError, KeyError, TypeError):
+            took = capped(line)
+            called = calls_of(line)
+            tokens, calls = out.get(step, [0, 0])
+        except (ValueError, KeyError, TypeError, AttributeError):
             continue
-        tokens, calls = out.get(step, [0, 0])
-        took = capped(line)
         out[step] = [None if tokens is None or took is None
-                     else tokens + took, calls + calls_of(line)]
+                     else tokens + took, calls + called]
     return out
 
 

@@ -45,3 +45,24 @@ def test_a_runs_lines_are_summed_by_step_past_one_that_does_not_read(
              json.dumps({"step": "b"})]
     path.write_text("\n".join(lines), encoding="utf-8")
     assert blocks.read(path) == {"a": [180, 2], "b": [None, 3]}
+
+
+def a_run_with(runs, name, workdir, raw):
+    d = runs / name
+    d.mkdir(parents=True)
+    (d / "workdir").write_text(str(workdir), encoding="utf-8")
+    (d / "steps.jsonl").write_bytes(raw)
+
+
+@pytest.mark.parametrize("bad", [
+    b'{"step": "a.md", "said": "caf\xc3',
+    json.dumps({"step": "a.md", "tokens": {"counted": True}}).encode(),
+    json.dumps({"step": "a.md", "tokens": [1, 2]}).encode()],
+    ids=["cut in a letter", "counted with no counts", "tokens a list"])
+def test_a_line_a_killed_run_left_is_passed_over_by_the_estimate(
+        tmp_path, bad):
+    runs = tmp_path / "runs"
+    good = json.dumps({"step": "a.md", "tokens": TOKENS}).encode()
+    a_run_with(runs, "fix-2020-01-01-101010", tmp_path,
+               good + b"\n" + bad)
+    assert blocks.history(runs, "fix", tmp_path) == {"a.md": (90, 1)}
