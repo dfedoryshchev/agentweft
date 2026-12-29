@@ -572,13 +572,16 @@ def pythons_of(spec, runs=None):
 
 
 def gate_pythons(names):
-    """-> `pythons_of` over the flows `names`, each first word once."""
+    """-> `pythons_of` over the flows `names`, each first word once, each
+    flow on the suite its place's project file declares, as a run is
+    (`begin.on_suites`)."""
+    from .begin import on_suites
     from .config import config
 
     out = {}
     for name in names:
         try:
-            spec = config(name)
+            spec = on_suites(config(name), None)
         except Exception:
             continue
         for python, pytest in pythons_of(spec):

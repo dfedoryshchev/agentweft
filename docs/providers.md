@@ -1734,7 +1734,9 @@ pytest, from `<python> -m pytest --version`, a local process and no spend,
 run in an empty folder of its own without the provider credentials and
 without the names the project's `.env` sets for its tests: a
 virtual environment with no pytest in it is a red gate on every paid run,
-and this says so first. a first word given as a full path is checked as
+and this says so first. a flow is read as a run in the folder would read it: with
+a `tests:` block in `orchestrate/project.yml` its pytest gates start that
+suite, so no pytest is asked for. a first word given as a full path is checked as
 written, unless the flow is the project's own and the file is too, or is on a
 network share: that program, like a model's program such a flow names, is
 named in a `warn` line and not started, since a run starts it and doctor is
