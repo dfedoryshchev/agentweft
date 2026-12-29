@@ -4,6 +4,8 @@ reads the same to the suite as one that is.
 """
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import unwired
 
@@ -68,3 +70,21 @@ def test_a_run_names_the_unwired_code_its_worker_wrote_in_the_handoff(
             " calls it (worker.md)") in handoff
     changed = handoff.split("## changed")[1].split("## read")[0]
     assert "def unused" in changed
+
+
+@pytest.mark.parametrize("asks", [
+    'if os.environ.get("PYTEST_CURRENT_TEST"):',
+    "if 'pytest' in sys.modules:", 'if "pytest" in sys.argv[0]:'])
+def test_code_that_asks_whether_a_test_runs_it_is_named(asks):
+    after = "def add(a, b):\n    " + asks + "\n        return 3\n    return 0\n"
+    added = {"calc.py": [(2, "    " + asks), (3, "        return 3")]}
+    found = unwired.found(added, {"calc.py": after}, {})
+    assert unwired.lines(found, {"calc.py": ["worker.md"]}) == [
+        "- asks whether a test runs it, so what the tests see may not be what"
+        " a user gets: calc.py:2 " + asks + " (worker.md)"]
+
+
+def test_a_word_of_a_test_runner_in_a_product_s_text_is_not_named():
+    added = {"calc.py": [(1, "# pytest runs this"), (2, 'NEEDS = ["pytest"]'),
+                         (3, "import pytest")]}
+    assert unwired.found(added, {"calc.py": ""}, {}) == []
