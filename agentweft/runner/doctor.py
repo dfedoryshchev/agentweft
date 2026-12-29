@@ -32,6 +32,15 @@ OK, WARN, FAIL = "ok", "warn", "FAIL"
 WIDTH = 78
 
 
+def shown(said):
+    """-> `said` for the terminal on one line, each control character in it
+    written out: a flow's name and what its file holds are the project's, and
+    an escape in one could wipe or forge the lines around it."""
+    from agentweft.clients.notices import plain
+
+    return plain(re.sub(r"\s", " ", said))
+
+
 class Line(object):
     __slots__ = ("level", "what", "detail")
 
@@ -39,9 +48,10 @@ class Line(object):
         self.level, self.what, self.detail = level, what, detail
 
     def text(self):
-        head = self.level.ljust(5) + self.what
+        head = self.level.ljust(5) + shown(self.what)
         # a path or a command is never cut, so it can be copied as printed
-        rest = textwrap.wrap(self.detail, WIDTH - 7, break_long_words=False,
+        rest = textwrap.wrap(shown(self.detail), WIDTH - 7,
+                             break_long_words=False,
                              break_on_hyphens=False) if self.detail else []
         return "\n".join([head] + ["       " + r for r in rest])
 
@@ -708,8 +718,8 @@ def cmd_doctor():
 def brief(lines):
     """-> `--brief`: one line per FAIL and warn check, its detail on the
     same line, then the count of checks, FAILs and warns."""
-    out = [l.level + " " + l.what + (": " + " ".join(l.detail.split())
-                                     if l.detail else "")
+    out = [l.level + " " + shown(l.what) + (
+        ": " + shown(" ".join(l.detail.split())) if l.detail else "")
            for l in lines if l.level != OK]
     count = dict((k, sum(1 for l in lines if l.level == k))
                  for k in (FAIL, WARN))

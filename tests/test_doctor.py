@@ -520,3 +520,23 @@ def test_the_claude_program_is_never_one_the_current_folder_holds(
         monkeypatch.setenv("PATH", path)
         with pytest.raises(ValueError):
             CLAUDE_CMD()
+
+
+@pytest.mark.parametrize("flag", [(), ("--brief",)])
+def test_a_project_s_flow_writes_no_escape_into_what_doctor_prints(
+        bare, monkeypatch, capsys, flag):
+    at = bare / "flows" / "x"
+    at.mkdir(parents=True)
+    (at / "flow.yaml").write_text(
+        'name: x\n"\\e[2J\\e[Hok   all is well": 1\n', encoding="utf-8")
+    agentweft(monkeypatch, "doctor", "--flows", "flows", *flag)
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "all is well" in " ".join(out.split())
+
+
+def test_a_path_with_two_blanks_in_it_is_printed_as_it_is():
+    from agentweft.runner import doctor
+
+    line = doctor.Line("ok", "gates", "/opt/my  tools/python\nand more")
+    assert "/opt/my  tools/python and more" in line.text()
