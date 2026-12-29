@@ -927,6 +927,14 @@ NO_ANSWERS = ("init asks its question on stdin and the input ended before"
 CANCELLED = "init cancelled, nothing written"
 
 
+def unwritten(e):
+    """-> what init says when the operator's folder refused a write."""
+    return (str(e.filename or settings.operator_home()) + " can't be"
+            " written (" + (e.strerror or type(e).__name__) + "), so init"
+            " stopped there: " + settings.HOME + " should name a folder"
+            " agentweft can write")
+
+
 def cmd_init():
     """agentweft init [--yes] [--force]"""
     given = sys.argv[2:]
@@ -973,6 +981,9 @@ def cmd_init():
             except ValueError as e:
                 print(str(e))
                 return 1
+            except OSError as e:
+                print(unwritten(e))
+                return 1
             said = said + "\nthe connector: " + choice.said()
         else:
             try:
@@ -980,11 +991,17 @@ def cmd_init():
             except ValueError as e:
                 print(str(e))
                 return 1
+            except OSError as e:
+                print(unwritten(e))
+                return 1
     print(said)
     try:
         print(settings_file("--force" in given)[1])
     except ValueError as e:
         print(str(e))
+        return 1
+    except OSError as e:
+        print(unwritten(e))
         return 1
     print(summary())
     from . import doctor

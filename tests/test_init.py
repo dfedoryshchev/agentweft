@@ -1358,3 +1358,25 @@ def test_with_nothing_set_the_defaults_stand(place, fake_cli):
         dict(cli_provider.NO_SWITCH, **cli_provider.NO_TRAILER),
         separators=(",", ":"))
     assert snapshot.is_spec("TASK.md")
+
+
+def test_init_force_over_a_settings_file_that_is_a_folder_says_so_in_one_line(
+        place, monkeypatch, capsys):
+    answers(monkeypatch)
+    mine().mkdir(parents=True)
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 1
+    assert str(mine()) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("under", ["a file", "a folder under a file"])
+def test_init_into_an_operator_folder_that_is_no_folder_says_so_in_one_line(
+        place, monkeypatch, capsys, tmp_path, under):
+    answers(monkeypatch)
+    blocker = tmp_path / "blocker"
+    blocker.write_text("x\n", encoding="utf-8")
+    home = blocker if under == "a file" else blocker / "agentweft"
+    monkeypatch.setattr(settings, "OPERATOR_HOME", [home])
+    assert agentweft(monkeypatch, "init", "--yes") == 1
+    # windows names the file in the way, not the folder under it
+    assert str(blocker) in capsys.readouterr().out
+    assert blocker.read_text(encoding="utf-8") == "x\n"
