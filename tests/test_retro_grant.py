@@ -134,7 +134,10 @@ def test_the_retro_is_told_whether_it_may_edit():
     assert "- outcome: done" + NL + "- you may edit: yes" + NL in asked
     assert retro.edits_said(retro.NOT_DONE, retro.ON) \
         == "no, " + retro.NOT_DONE
-    assert retro.edits_said("", retro.OBSERVE).startswith("yes, observed")
+    assert retro.edits_said("", retro.OBSERVE) == (
+        "yes, observed: a test you add stays when the lead confirms it and the"
+        " flow's tests run green with it; every other edit the runner keeps is"
+        " then put back and kept as proposed in retro.patch")
 
 
 def test_the_role_and_skill_no_longer_say_the_retro_changes_no_file():

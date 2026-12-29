@@ -1163,8 +1163,10 @@ def edits_said(not_granted, mode):
     if not_granted:
         return "no, " + not_granted
     if mode == OBSERVE:
-        return ("yes, observed: each edit the runner keeps is then put back"
-                " and kept as proposed in " + retrofence.PATCH)
+        return ("yes, observed: a test you add stays when the lead confirms it"
+                " and the flow's tests run green with it; every other edit the"
+                " runner keeps is then put back and kept as proposed in "
+                + retrofence.PATCH)
     return "yes"
 
 
