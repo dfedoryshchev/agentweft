@@ -125,3 +125,12 @@ def test_a_flow_or_step_show_and_step_cannot_find_or_read_is_one_line(
     out = capsys.readouterr().out
     assert said in out
     assert "Traceback" not in out
+
+
+def test_list_of_a_flows_folder_that_is_a_file_says_so(tmp_path, capsys,
+                                                       flow_root):
+    named = tmp_path / "flows.txt"
+    named.write_text("x\n", encoding="utf-8")
+    flow_root[0] = str(named)
+    assert run(["run.py", "list", "--flows", str(named)]) == 1
+    assert str(named) in capsys.readouterr().out

@@ -8,7 +8,7 @@ from .prompts import FLOW_ROOT, flow_path
 
 def flows():
     root = Path(FLOW_ROOT[0])
-    if not root.exists():
+    if not root.is_dir():
         return []
     return sorted(p.name for p in root.iterdir()
                   if p.is_dir() and not p.name.startswith("_"))
