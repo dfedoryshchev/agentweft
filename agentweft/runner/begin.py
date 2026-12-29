@@ -313,6 +313,22 @@ def let_go_ids():
             pass
 
 
+def prices_wrong():
+    """-> the line that refuses a run whose price table cannot be read, ""
+    when it can: each call is priced once it ends, by then paid for."""
+    from agentweft.guardrails import prices
+
+    try:
+        prices.load()
+    except OSError as e:
+        return ("the price table " + str(prices.where_from()) + " can't be"
+                " read (" + (e.strerror or type(e).__name__) + "), so no"
+                " step runs")
+    except ValueError as e:
+        return str(e) + ", so no step runs"
+    return ""
+
+
 def begin(unrecorded):
     """-> the leg to run, or an exit code; the id it reserved is let go once
     the run's folder holds it or nothing will."""
@@ -692,6 +708,12 @@ def set_up(unrecorded):
     held_skips.update(skipped)
     tests_skipped = skipped.get(skips.TESTS) or (
         redorder.load(state.RUNS / pick_up)[0] if pick_up else "")
+    # a resume that runs no step again makes no call to price
+    priced = "" if end_cut or closing_over(found, start, answer) \
+        else prices_wrong()
+    if priced:
+        print(priced)
+        return 1
     refused, pythons = gate_pythons(fm, gate_runs(held_skips, tests_skipped))
     if refused:
         print(refused)

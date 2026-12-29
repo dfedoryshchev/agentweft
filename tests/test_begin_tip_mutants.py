@@ -107,3 +107,47 @@ def test_a_run_here_carries_its_own_proof_and_a_commit_carries_the_commit_s(
     assert begin.carried("abc123", run, {"name": "f"}) == ("q", "")
     assert asked == [("run", folder, "r1", run.start),
                      ("commit", run.start, "abc123", ["pytest", "f"])]
+
+
+def a_fake_flow(tmp_path, monkeypatch, *flags):
+    """a one-step flow on the fake provider in tmp_path/flows, the run's
+    place a folder of its own, and argv set to start it."""
+    import sys
+
+    from agentweft.runner import prompts
+
+    d = tmp_path / "flows" / "f"
+    d.mkdir(parents=True)
+    (d / "flow.yaml").write_text(
+        "name: f\nsteps:\n  - role: worker\n    prompt: worker.md\n"
+        "journal: false\nprovider:\n  provider: fake\n", encoding="utf-8")
+    (d / "worker.md").write_text("# worker\n\ndo it.\n", encoding="utf-8")
+    (d / "instructions.md").write_text("the f flow.\n", encoding="utf-8")
+    place = tmp_path / "place"
+    place.mkdir()
+    monkeypatch.chdir(place)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+    monkeypatch.setattr(sys, "argv", ["run.py", "f", "--force",
+                                      "--flows", str(tmp_path / "flows")]
+                        + list(flags))
+
+
+@pytest.mark.parametrize("table", ["missing", "not yaml"])
+def test_a_price_table_that_cannot_be_read_refuses_the_run_before_a_call(
+        tmp_path, monkeypatch, capsys, table):
+    from agentweft.providers import fake_provider as fake
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch)
+    path = tmp_path / "nope.yaml"
+    if table == "not yaml":
+        path.write_text("models: [\n", encoding="utf-8")
+    monkeypatch.setenv("PRICES", str(path))
+    asked = []
+    real = fake.FakeProvider.ask
+    monkeypatch.setattr(fake.FakeProvider, "ask",
+                        lambda self, *a, **k: asked.append(1)
+                        or real(self, *a, **k))
+    assert engine.main() == 1
+    assert "nope.yaml" in capsys.readouterr().out
+    assert asked == []

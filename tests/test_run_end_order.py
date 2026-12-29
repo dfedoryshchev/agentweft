@@ -216,6 +216,15 @@ def resumed(folder, monkeypatch, capsys):
     return code, capsys.readouterr().out
 
 
+def test_a_resume_that_only_writes_the_end_needs_no_price_table(
+        tmp_path, monkeypatch, capsys):
+    folder = cut_in_its_end(tmp_path, monkeypatch)
+    monkeypatch.setenv("PRICES", str(tmp_path / "nope.yaml"))
+    code, said = resumed(folder, monkeypatch, capsys)
+    assert "its end runs now" in said
+    assert code == 0
+
+
 def test_a_leg_cut_off_in_its_end_is_finished_by_a_resume(tmp_path,
                                                           monkeypatch,
                                                           capsys):
