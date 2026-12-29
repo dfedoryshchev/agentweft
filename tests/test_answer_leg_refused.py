@@ -4,6 +4,7 @@ line, not still waiting, and a wait never hands back the old leg's head while
 the new leg has written nothing."""
 import json
 import sys
+import threading
 
 import pytest
 
@@ -12,7 +13,7 @@ from test_door import NL
 from test_mcp_front import home  # noqa: F401
 
 from agentweft.mcp import server
-from agentweft.runner import door, manifest, state, taskstate
+from agentweft.runner import door, manifest, state, stopping, taskstate
 
 
 def waiting_run(home):
@@ -128,8 +129,8 @@ def test_a_run_whose_answer_s_leg_was_killed_as_it_began_still_waits(
     found = door.status("f-1")
     assert found["status"] == taskstate.INPUT
     [q] = found["questions"]
-    # as before, so a run started there since then is not refused
-    assert door.holds() == {}
+    here = {tmp_path.resolve(): ("f-1", taskstate.INPUT)}
+    assert door.holds() == here
     took = []
     monkeypatch.setattr(door, "next_leg", lambda *a: took.append(a))
     door.answer("f-1", "answer", "red", question_id=q["id"])
@@ -138,3 +139,39 @@ def test_a_run_whose_answer_s_leg_was_killed_as_it_began_still_waits(
     (runs / door.LEGS / "f-2.out").write_text("f has changed since" + NL,
                                               encoding="utf-8")
     assert door.status("f-1")["status"] == taskstate.FAILED
+    assert door.holds() == {}
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="only windows keeps a"
+                    " file another process has open")
+@pytest.mark.parametrize("held_for", [0.05, 1.0], ids=["a poll", "longer"])
+def test_an_answer_refused_beside_a_cancel_leaves_no_leg_behind(
+        tmp_path, monkeypatch, held_for):
+    """a cancel reads every `.legs` file as it polls: one it has open cannot
+    be unlinked, and names this process, which goes on, as the leg."""
+    runs, place = tmp_path / "runs", tmp_path / "place"
+    monkeypatch.setattr(state, "RUNS", runs)
+    monkeypatch.setattr(door, "flow_args", lambda: [])
+    place.mkdir()
+    record = manifest.Manifest.new(runs / "f-1", "f-1", "f", "f", ["a.md"],
+                                   ("d", {}), workdir=str(place))
+    record.data["state"] = manifest.STOPPED
+    record.data["stopped"] = {"step": "a.md", "cause": "parked", "why": "?"}
+    record.save()
+    (runs / door.LEGS).mkdir(exist_ok=True)
+    real, polls = door.write_leg, []
+
+    def beside(run_id, data):
+        real(run_id, data)
+        reader = open(str(door.kept(run_id)) + ".json", "rb")
+        polls.append(threading.Timer(held_for, reader.close))
+        polls[0].start()
+        stopping.stop_run("f-1", "operator:cli")
+
+    monkeypatch.setattr(door, "write_leg", beside)
+    with pytest.raises(ValueError, match="cancelled"):
+        door.next_leg("f-1", {"run": "f-1", "leg": "f-1", "flow": "f"}, [],
+                      {}, True)
+    assert door.pending("f-1") is None
+    polls[0].join()
+    assert door.status("f-1")["status"] == taskstate.CANCELLED

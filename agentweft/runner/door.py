@@ -297,7 +297,7 @@ def holds():
             continue
         if was not in (taskstate.WORKING, taskstate.INPUT):
             continue
-        if was == taskstate.INPUT and refused_after(name) is not None:
+        if was == taskstate.INPUT and turned_down(name) is not None:
             continue
         try:
             out[Path(record.data.get("workdir") or "").resolve()] = (origin,
@@ -500,7 +500,13 @@ def took_or_let_go(run_id, place, pid, **more):
 
 
 def unpicked(run_id):
-    for end in (".json", ".task.md", ".answer"):
+    named = Path(str(kept(run_id)) + ".json")
+    if not removed(named):
+        # left as written it names a process that goes on, and no cancel
+        # sees the run end while that one lives
+        with contextlib.suppress(OSError):
+            named.write_text("{}", encoding="utf-8")
+    for end in (".task.md", ".answer"):
         with contextlib.suppress(OSError):
             Path(str(kept(run_id)) + end).unlink()
 
@@ -613,7 +619,7 @@ def taken_over(place, seen):
 
 
 def removed(path, tries=5):
-    """unlink the hold at `path`; -> whether it is gone."""
+    """unlink the hold or the leg file at `path`; -> whether it is gone."""
     for i in range(tries):
         try:
             path.unlink()
@@ -621,7 +627,7 @@ def removed(path, tries=5):
         except FileNotFoundError:
             return True
         except PermissionError:
-            # on Windows a hold another start has open for its read cannot
+            # on Windows one another process has open for its read cannot
             # be unlinked until that read closes it, a moment later
             if i + 1 < tries:
                 time.sleep(0.05)
