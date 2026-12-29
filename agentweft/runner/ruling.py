@@ -1554,7 +1554,9 @@ def question_of_start_tests(step, red):
 
 START_TESTS_ASKED = re.compile(r"^NEEDS: \S+ wrote product code, and (?:a test"
                                r"|\d+ tests) the run started with, green then,")
-START_TEST_CITED = re.compile(r'^- (\S+) - "')
+# a parametrized case, or a folder, may hold a space, and a case ` - "` too
+START_TEST_CITED = re.compile(r'^- ((?:(?!::| - ").)+::[^\[]+?(?:\[.*?\])?)'
+                              r' - "')
 
 
 def start_tests_asked(question):
@@ -1569,7 +1571,7 @@ def start_tests_asked(question):
         if line.strip() == "OPTIONS:":
             break
         m = START_TEST_CITED.match(line)
-        if m and "::" in m.group(1):
+        if m:
             out.append(m.group(1))
     return out
 

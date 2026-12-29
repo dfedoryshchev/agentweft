@@ -16,8 +16,8 @@ from agentweft.runner import ruling, stops
 
 from test_red_order import a_flow
 from test_test_edits import (COUNT, ID, PLANNER, RIGHT, TESTER, TESTER_SAID,
-                             WORKER, WORKER_SAID, folders, module, read,
-                             running)
+                             WORKER, WORKER_SAID, a_place, folders, module,
+                             read, running)
 from test_you_decide_picks import FILE, LEAD, OTHER, OTHER_ID, planned, \
     spec_place
 
@@ -98,3 +98,41 @@ def test_an_unread_pick_re_parks_with_the_start_tests_wording(tmp_path,
     assert code == stops.exit_code(stops.CONFLICT)
     assert "are not all green as they were" in read(
         folders()[-1] / "handoff.md")
+
+
+CASES = ("import pytest" + NL + NL + NL + "@pytest.mark.parametrize('last',"
+         " ['two words'])" + NL + "def test_cased(last):" + NL
+         + "    assert listed([last, 'a']) == ['a', last]" + NL)
+
+
+def test_the_request_holds_covers_a_start_test_with_a_space_in_its_case(
+        tmp_path, monkeypatch):
+    place = a_place(tmp_path / "repo", baseline=module(CASES, OTHER))
+    a_flow(tmp_path, "build", PLANNER + TESTER + WORKER + LEAD)
+    planned(tmp_path)
+    does = {"planner.md": ({}, WORKER_SAID),
+            "tester.md": ({FILE: module(CASES, OTHER, COUNT)}, TESTER_SAID),
+            "worker.md": ({"report.py": UNSORTED}, WORKER_SAID)}
+    code, _ = running(tmp_path, monkeypatch, place, does, False)
+    assert code == stops.exit_code(stops.CONFLICT)
+    first = folders()[-1]
+    assert FILE + "::test_cased[two words]" in read(first / "question.md")
+    does["planner.md"] = ({}, REQUEST_HOLDS)
+    code, called = running(tmp_path, monkeypatch, place, does, False,
+                           "--resume", first.name, "--answer", "you decide")
+    assert code == 0, read(folders()[-1] / "why.md")
+    assert called == ["planner.md", "worker.md"]
+
+
+def test_a_start_test_is_read_whole_whatever_its_case_holds():
+    ids = [FILE + "::test_a[two words]", FILE + '::test_a[a - "b"]',
+           "my tests/test_x.py::test_b", FILE + "::test_a[x::y/z]"]
+    q = ruling.question_of_start_tests("worker.md", [
+        (t, 'said - "test_y.py::test_c" - "[0]') for t in ids])
+    assert ruling.start_tests_asked(q) == ids
+    q = ruling.question_of_start_tests("worker.md", [
+        ("tests/a.test.js", 'x::y - "z')])
+    assert ruling.start_tests_asked(q) == []
+    # a line cut short is read in one go, however many names it could hold
+    q = q.replace(NL, NL + "- " + "a::b" * 100000 + NL, 1)
+    assert ruling.start_tests_asked(q) == []
