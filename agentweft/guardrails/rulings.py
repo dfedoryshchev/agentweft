@@ -60,6 +60,8 @@ class Kept(object):
         self.data = self.now()
         self.found = [digest(d) for d in decisions.read(self.root)]
         self.written = []
+        # whether the record of the run this one picks up could not be read
+        self.lost = False
         self.folder = None
         # what the run holds beside its rulings that a resumed leg carries
         # on (`runner/asking.keep_state`)
@@ -176,6 +178,7 @@ class Kept(object):
         except (OSError, ValueError, AttributeError, TypeError,
                 RecursionError):
             self.found = []
+            self.lost = True
             self.save()
             return
         self.state = data.get("state") if "state" in data else {}

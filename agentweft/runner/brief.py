@@ -45,6 +45,12 @@ FACTS_HEAD = ("facts for the files you are handed, kept by the runner across"
               " runs: what this project decided about them and why. hold to"
               " them; a change that departs from one says so and why on a"
               " DECIDED or DOUBTS line.")
+UNRULED_HEAD = ("claims nobody ruled on these files, kept by the runner across"
+                " runs: each is written as a decision, and no ruling in"
+                " decisions.md and no run on record stands behind it. not a"
+                " rule to hold to: the spec, the rulings and the code go"
+                " before one, and a step whose work turns on one names it on a"
+                " DOUBTS line.")
 OPEN_HEAD = ("open on these files, kept by the runner across runs: questions no"
              " ruling has settled and tests that pass without the change they"
              " came with. not a rule to hold to: do not settle one quietly; an"
@@ -66,6 +72,8 @@ DOCS_HEAD = ("the project's docs for the files you are handed, quoted from the"
              " place as it is now:")
 FOLDED = "(folded into this run's plan)"
 CHANGED = "changed"
+UNRULED = "unruled"
+NOBODY = "nobody ruled it"
 FOLD = re.compile(r"^\s*fold\s*:\s*(.*?)\s*$", re.I)
 TICKET_ID = re.compile(r"\bF-(\d{1,9})\b", re.I)
 COVERAGE = re.compile(r"^\s*coverage\s*:\s*(\S+?)\s*(?:\s-\s|:\s)\s*(.+?)\s*$",
@@ -120,7 +128,7 @@ def where_of(item):
     return m.group("path"), first, last, m.group("note").strip()
 
 
-HEADS = (FACTS_HEAD, OPEN_HEAD, TROUBLE_HEAD, TICKETS_HEAD)
+HEADS = (FACTS_HEAD, UNRULED_HEAD, OPEN_HEAD, TROUBLE_HEAD, TICKETS_HEAD)
 
 
 def shortly(item):
@@ -135,7 +143,8 @@ def shortly(item):
 def head_of(fact):
     """-> the header a fact is handed under: a nice-to-do is a ticket, an
     open question or a pinning note is open, a defect or a gate issue is
-    known trouble, the rest is the project's way to hold to."""
+    known trouble, a decision marked UNRULED is a claim, the rest is the
+    project's way to hold to."""
     from agentweft.orchestrate import facts
 
     if fact.kind == facts.NICE:
@@ -144,6 +153,8 @@ def head_of(fact):
         return OPEN_HEAD
     if fact.kind in ("defect", "gate-issue"):
         return TROUBLE_HEAD
+    if fact.get(UNRULED):
+        return UNRULED_HEAD
     return FACTS_HEAD
 
 
@@ -428,7 +439,7 @@ class Brief(object):
         from the place: the facts handed are keyed by id and status, the
         docs by path."""
         said = [(f.id, f.status) + ((FOLDED,) if f.id in self.folded else ())
-                for f in handed]
+                + ((UNRULED,) if f.get(UNRULED) else ()) for f in handed]
         return repr(self.entries(before)) + (repr(said) if said else "") \
             + (repr(list(docs)) if docs else "")
 
@@ -481,11 +492,11 @@ class Brief(object):
 
     def kept_facts(self, handed):
         """-> the lines of the facts section for `handed`, under FACTS_CAP,
-        [] for none: the facts to hold to under FACTS_HEAD, the open
-        questions and pinning notes under OPEN_HEAD, the defects and gate
-        issues under TROUBLE_HEAD, each in the order handed. what does not
-        fit is named with the file it is in, and so is each project-wide
-        fact past PROJECT_HANDED."""
+        [] for none: the facts to hold to under FACTS_HEAD, the decisions
+        nobody ruled under UNRULED_HEAD, the open questions and pinning notes
+        under OPEN_HEAD, the defects and gate issues under TROUBLE_HEAD, each
+        in the order handed. what does not fit is named with the file it is
+        in, and so is each project-wide fact past PROJECT_HANDED."""
         shown, left, project = self.fit(handed)
         if not shown and not left and not project:
             return []
@@ -546,7 +557,8 @@ class Brief(object):
         from agentweft.orchestrate import facts
 
         what = ", ".join([fact.kind or "fact"] + ([fact.label]
-                         if fact.label and fact.label != "none" else []))
+                         if fact.label and fact.label != "none" else [])
+                         + ([NOBODY] if fact.get(UNRULED) else []))
         head = "- " + fact.id + (" " + FOLDED if fact.id in self.folded
                                  else "") + " " + ", ".join(fact.scopes) \
             + " (" + what + ")"

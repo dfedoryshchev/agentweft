@@ -75,6 +75,11 @@ EDITS_FILE = "retro-edits.json"
 CAP = 3
 EVIDENCE = re.compile(r"\bevidence:\s*(.*)$", re.S)
 STAMPED = re.compile(r"^decisions\.md\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*$")
+RULED_AT = re.compile(r"\bdecisions\.md\s+(\d{4}-\d{2}-\d{2} \d{2}:\d{2})\b")
+BY_RUNNER = re.compile(r"\bby runner\b")
+# a source is written by a model, so a step is found however it is spelled;
+# a run's name has a digit, which "run the tests" has not
+MADE_BY = re.compile(r"\bseq\b\W*\d+|\brun\s+(?=[\w.-]*\d)\w", re.I)
 RAN = re.compile(r"^`?(?P<cmd>.+?)`?\s+exit\s+(?P<code>-?\d+)\s*$")
 CITE = re.compile(r'''^[`'"]?([^\s:`'"]+):(\d+)(?:-(\d+))?[`'"]?\s+"''')
 ESCAPED = re.compile(r'\\(["\\])')
@@ -1601,6 +1606,23 @@ def held_by_record(p):
     m = EVIDENCE.search(p.get("source") or "")
     said = m.group(1).strip() if m else ""
     return bool(STAMPED.match(said) or RAN.match(said))
+
+
+def unruled(fact, stamps):
+    """whether a stored decision has nobody on record who made it: its
+    source names a ruling of decisions.md that `stamps`, the ones the log
+    holds, does not have, or the runner wrote it (its `written` line) with
+    neither a ruling nor a step or run named before the evidence. an entry
+    the runner did not write is the operator's own, whatever its source
+    says of who decided."""
+    if fact.kind != "decision":
+        return False
+    source = fact.get("source")
+    stamped = RULED_AT.findall(source)
+    if stamped:
+        return not any(s in stamps for s in stamped)
+    return bool(BY_RUNNER.search(fact.get("written"))) \
+        and not MADE_BY.search(EVIDENCE.sub("", source))
 
 
 def unheld(p, said, anchor):

@@ -555,8 +555,8 @@ class Run(object):
         if store is None or store.off:
             return None
         try:
-            found = [f for f in store.read() or []
-                     if f.status in (facts.LIVE, facts.STALE)]
+            found = self.unruled([f for f in store.read() or []
+                                  if f.status in (facts.LIVE, facts.STALE)])
         except (OSError, ValueError) as e:
             print("facts: no index for a read: " + type(e).__name__ + ": "
                   + str(e))
@@ -1953,12 +1953,28 @@ class Run(object):
             found = store.read()
             if not found:
                 return []
-            return self.changed_in_run(facts.handed(
-                store.root, self.files_handed(step, task, extra), found))
+            return self.unruled(self.changed_in_run(facts.handed(
+                store.root, self.files_handed(step, task, extra), found)))
         except (OSError, ValueError) as e:
             print("facts: not handed to " + step + ": " + type(e).__name__
                   + ": " + str(e))
             return []
+
+    def unruled(self, handed):
+        """-> `handed` with each decision nobody on record made marked so
+        (`factsguard.unruled`), for the brief to hand as a claim. on a leg
+        that could not read the rulings record of the one it picks up, a
+        stamp is looked for in the whole of decisions.md: that no entry there
+        can be told apart says nothing of who made a decision."""
+        if not any(f.kind == "decision" for f in handed):
+            return handed
+        held = decisions.read(Path(self.workdir)) \
+            if getattr(getattr(self, "kept", None), "lost", False) \
+            else self.decided()
+        stamps = set(d.at.strftime(decisions.STAMP) for d in held)
+        return [facts.Fact(f.id, f.status, f.fields + [(kept.UNRULED, "yes")],
+                           f.file)
+                if factsguard.unruled(f, stamps) else f for f in handed]
 
     def changed_in_run(self, handed):
         """-> `handed` with each live fact whose anchored lines are no longer

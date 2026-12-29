@@ -196,9 +196,13 @@ first, then the most honoured. at most two project-wide facts (scoped `.`,
 or a glob such as `**` that matches every file) are handed to
 one step, the rest named by id and file for the step to open. a stale one
 comes after them marked `possibly stale` with why and the day.
-they are handed under four headers, by what they are: the project's way to
-hold to (a decision, a convention, a why), what is open on those files (a
-fact labelled `investigation`, an open question no ruling settled, or
+they are handed under five headers, by what they are: the project's way to
+hold to (a decision, a convention, a why), the claims nobody ruled (a decision
+whose source names a `decisions.md` stamp no entry there has, or one the
+runner wrote whose source names no stamp, step or run; one with no
+`written: ... by runner` line is yours and stands as you wrote it), never a
+rule and marked `nobody ruled it`, here and on a read, what is open on those
+files (a fact labelled `investigation`, an open question no ruling settled, or
 `pins`, tests that pass without the change they came with), handed as open
 and never as a rule, known trouble (a defect left as it was, a gate that
 could not do its job), and the runway: nice-to-do tickets, a few lines of
