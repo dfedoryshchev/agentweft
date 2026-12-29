@@ -144,6 +144,27 @@ def test_a_file_that_is_not_there_stops_the_run_before_any_step(
     assert wants in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("more", [[], ["--resume"]])
+def test_the_equals_form_is_refused_and_never_passed_over(
+        place, field, tmp_path, monkeypatch, capsys, more):
+    if more:
+        _, _, first = leg(tmp_path, monkeypatch, place, {
+            "tester.md": lambda w: ""})
+        more = more + [first.name]
+    capsys.readouterr()
+    code, sent, _ = leg(tmp_path, monkeypatch, place, ACTS,
+                        "--project=" + str(field), *more)
+    said = capsys.readouterr().out
+    assert code == 1 and sent == []
+    assert "--project " + str(field) in said
+
+
+def test_a_task_that_opens_with_the_flags_words_is_no_flag():
+    for words in ("--project=x is ignored", "--project=x"):
+        assert engine.given_project(["agentweft", "build", "--task",
+                                     words]) is None
+
+
 def test_a_bad_file_is_named_by_its_own_path(place, field, tmp_path,
                                              monkeypatch, capsys):
     field.write_text(NEVER + "sweets: many" + NL, encoding="utf-8")

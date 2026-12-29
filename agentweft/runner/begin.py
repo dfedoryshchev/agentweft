@@ -244,7 +244,17 @@ def project_kept(folder, place=None):
 def given_project(argv):
     """-> the project file --project names, or the one the run --resume
     carries on was given with it; None when the place's own is read. raises
-    ValueError for a file that cannot be read."""
+    ValueError for a file that cannot be read, and for `--project=<file>`,
+    which no flag here takes: passed over, the run would start on the place's
+    own."""
+    from .cli import VALUED
+
+    joined = [word for before, word in zip(argv, argv[1:])
+              if word.startswith(project.FLAG + "=") and before not in VALUED]
+    if joined:
+        raise ValueError(joined[0] + " is not read: write it as "
+                         + project.FLAG + " "
+                         + (joined[0][len(project.FLAG) + 1:] or "<file>"))
     if project.FLAG in argv:
         i = argv.index(project.FLAG)
         said = argv[i + 1].strip() if len(argv) > i + 1 else ""

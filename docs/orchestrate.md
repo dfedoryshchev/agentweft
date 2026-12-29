@@ -306,7 +306,7 @@ a repo the run must leave as it is keeps its answers elsewhere:
 the named file is read whole in place of the one in the `workdir`, never
 beside it, and the head of the handoff says which file it was. the path is
 read from the folder the run is started in, and a file that is not there
-refuses the run. the run keeps its text the same way, so `--resume` needs no
+refuses the run, as `--project=<file>` in one word does. the run keeps its text the same way, so `--resume` needs no
 flag; one that names a file saying anything else is refused. `agentweft step`
 takes it too, and a session names the file as `run_start`'s `project`
 (`docs/mcp.md`).
