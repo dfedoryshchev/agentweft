@@ -28,10 +28,13 @@ def asks(question):
             + "- TASK.md:2 - amounts are strings" + NL)
 
 
-def prompts_of(tmp_path, monkeypatch, asker, answers, says=None):
+def prompts_of(tmp_path, monkeypatch, asker, answers, says=None, task=()):
     """-> each prompt `asker` is sent over the legs `answers` carry on, `says`
-    its answers in order."""
-    a_flow(tmp_path, monkeypatch, gated=False)
+    its answers in order. `task` is what the first leg is given as one."""
+    d = a_flow(tmp_path, monkeypatch, gated=False)
+    if task:
+        (d / "a.md").write_text("you are the a. the task: {TASK}" + NL,
+                                encoding="utf-8")
     says = says or [asks(HOW), asks(ZERO), "done" + NL]
     sent = []
 
@@ -42,7 +45,7 @@ def prompts_of(tmp_path, monkeypatch, asker, answers, says=None):
         return says[min(len(sent), len(says)) - 1], False
 
     monkeypatch.setattr(engine, "call", fake_call)
-    codes = [run(monkeypatch, "ask", "--force")]
+    codes = [run(monkeypatch, "ask", "--force", *task)]
     for answer in answers:
         codes.append(run(monkeypatch, "ask", "--force", "--resume",
                          folders(tmp_path)[-1].name, "--answer", answer))
@@ -79,6 +82,25 @@ def test_a_later_answer_to_the_same_question_is_the_last_one_read(
         asks(HOW), asks(HOW), "done" + NL])[-1]
     assert "the later one holds" in last
     assert last.index(FIRST) < last.rindex(SECOND)
+    assert last.rstrip().endswith(SECOND)
+
+
+CONFLICT = ('CONFLICT: TASK.md:2 "amounts are strings with 2 decimals"' + NL
+            + "request: write them as numbers" + NL)
+
+
+@pytest.mark.parametrize("asker", ["a.md", "b.md"])
+def test_an_answer_that_amends_the_request_is_handed_after_the_one_it_takes_back(
+        tmp_path, monkeypatch, asker):
+    last = prompts_of(tmp_path, monkeypatch, asker, [
+        FIRST, "request: strings, never numbers", SECOND], [
+            asks(HOW), CONFLICT, asks(ZERO), "done" + NL],
+        ("--task", "write the amounts"))[-1]
+    last = last[last.index(EARLIER):]
+    assert "the later one holds" in last
+    assert last.index(FIRST) < last.index("strings, never numbers") \
+        < last.index(asks(ZERO).strip())
+    assert last.count("strings, never numbers") == 1
     assert last.rstrip().endswith(SECOND)
 
 

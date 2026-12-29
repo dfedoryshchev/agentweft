@@ -440,6 +440,17 @@ class Run(object):
         before.append(answer)
         keep_state(self)
 
+    def amended(self, asker, answer):
+        """keep `answer`, one that amends the request, as the newest that
+        `asker` and each step answered before were given: what it takes back
+        may be in an answer of any of them."""
+        from .asking import keep_state
+
+        self.told.setdefault(asker, [])
+        for given in self.told.values():
+            given.append(answer)
+        keep_state(self)
+
     def held_rulings(self, step):
         """note why `step` fails when it changed decisions.md."""
         kept = getattr(self, "kept", None)

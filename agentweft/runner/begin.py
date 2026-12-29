@@ -1434,6 +1434,7 @@ def set_up(unrecorded):
             and page.is_file() \
             and not ruling.held_edits(found.data.get("stopped")) else ""
         if kind == ruling.REQUEST:
+            run.amended(asker, ruling.told(question, answer, kind))
             print("ruled: the request is amended, and the run starts again at "
                   + start)
         elif closing:
