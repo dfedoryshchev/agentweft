@@ -54,8 +54,10 @@ def start(place, **more):
 
 
 def test_the_named_file_goes_to_the_leg_as_the_flag(place, field, started):
-    start(place, project=str(field))
-    assert started[0]["args"] == ["--project", str(field.resolve())]
+    inside = place / "web.yml"
+    inside.write_text(NEVER, encoding="utf-8")
+    start(place, project=str(inside))
+    assert started[0]["args"] == ["--project", str(inside.resolve())]
 
 
 def test_with_none_named_the_leg_is_started_as_before(place, started):
@@ -121,7 +123,7 @@ def test_the_start_notice_names_both_files_before_the_run_begins(
     assert "project" not in noticed(place, **more)
 
 
-def test_the_start_question_names_both_files(place, field, monkeypatch):
+def test_the_start_question_names_both_files(place, monkeypatch):
     monkeypatch.setattr(server, "size_line", lambda files, place: "small")
 
     def asked(**more):
@@ -132,6 +134,8 @@ def test_the_start_question_names_both_files(place, field, monkeypatch):
 
     own = place / "orchestrate" / "project.yml"
     plain = asked()
+    field = place / "web.yml"
+    field.write_text(NEVER, encoding="utf-8")
     said = asked(project=str(field))
     line = "project file: " + str(field.resolve())
     assert said == plain.replace("small" + NL, "small" + NL + line + ", and "

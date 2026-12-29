@@ -36,7 +36,7 @@ from agentweft.guardrails import police
 from agentweft.runner import (door, question, state, stopping, stops,
                               taskstate)
 
-from . import transport
+from . import projectfile, transport
 
 PROTOCOL = "2026-07-28"
 LEGACY = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -199,6 +199,45 @@ def projected(args):
     held = project.hold(file=str(p))
     held.read()
     return held
+
+
+def unasked(held, place):
+    """whether the project file `held` still waits on the operator's yes for
+    a run in `place` (`projectfile`): one outside the folders a run may start
+    in, not agreed to in this session as it reads now."""
+    return held is not None and not any(
+        root in held.path.parents for root in roots()) \
+        and not projectfile.agreed(held, place)
+
+
+def kept_out(held, place, flow, params, legacy):
+    """-> the refusal of an `unasked` project file where no person could be
+    the one to answer the dialog, "" where one can."""
+    if not elicits(params, legacy):
+        why = projectfile.NO_DIALOG
+    else:
+        folder, hooked = unattended(str(place))
+        why = projectfile.FOLDER_HOOK if folder else \
+            projectfile.USER_HOOK if hooked else ""
+    return projectfile.refusal(held, place, flow, why) if why else ""
+
+
+def let_in(held, place, flow, params, legacy):
+    """-> None once the run in `place` may read the project file `held`, else
+    the result of the call that has to wait for it, or is refused."""
+    if not unasked(held, place):
+        return None
+    refused = kept_out(held, place, flow, params, legacy)
+    if refused:
+        return said(refused)
+    yes = projectfile.said_yes(params, held, place)
+    if yes is None:
+        return projectfile.required(held, place)
+    if not yes:
+        return said(projectfile.refusal(held, place, flow,
+                                        projectfile.NOT_YES))
+    projectfile.agree(held, place)
+    return None
 
 
 def client_of(params):
@@ -1002,10 +1041,13 @@ def run_start(args, params, legacy):
     try:
         place = placed(args.get("place"))
         held = projected(args)
+        waits = let_in(held, place, flow, params, legacy)
+        if waits is not None:
+            return waits
         got = door.start(flow, task=task, place=str(place),
                          task_by="agent:" + client_of(params), detached=True,
                          start=at_start(task, params),
-                         args=["--project", str(held.path)] if held else ())
+                         args=projectfile.flags(held, place) if held else ())
     except Refused as e:
         return said(str(e))
     except ValueError as e:
@@ -1292,6 +1334,9 @@ def offered(flow, place, task, line, held=None):
         line = line + "\nproject file: " + str(held.path) + (
             ", in place of " + str(own) if own.is_file()
             else ", and " + str(own) + " is not there")
+        if unasked(held, place):
+            line = line + "\n" + "\n".join(
+                projectfile.listed(held) + [projectfile.COMES])
     return ("Start " + flow + " in " + place + " on this task?\n" + line
             + "\n\n" + task)
 
@@ -1373,8 +1418,12 @@ def run_offer(args, params, legacy):
     try:
         place = str(placed(args.get("place")))
         held = projected(args)
+        refused = kept_out(held, place, flow, params, legacy) \
+            if unasked(held, place) else ""
     except (Refused, ValueError) as e:
         return said(str(e))
+    if refused:
+        return said(refused)
     for f in files:
         if beyond(f, place):
             return said(f + " is outside " + place + ": files are paths in"
@@ -1446,7 +1495,8 @@ def tool_call(params, legacy):
         raise Refused(INVALID, "unknown tool: " + str(name))
     if not isinstance(args, dict):
         raise Refused(INVALID, "arguments is an object")
-    if name == "run_start" and params.get("requestState") is not None:
+    if name == "run_start" and params.get("requestState") is not None \
+            and not projectfile.asking(params):
         return retried(args, params, legacy)
     if name in BY_RUN and not plain_id(args.get("run")):
         return no_run(args.get("run") or "")

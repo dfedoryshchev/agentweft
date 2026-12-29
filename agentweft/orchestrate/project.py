@@ -33,6 +33,7 @@ the two closed vocabularies it does not own are borrowed rather than restated.
 a tier is `spec.TIERS` and a grant is `spec.GRANTS`, because a second list of
 what `strong` means is how one repo ends up with two answers.
 """
+import hashlib
 import re
 from pathlib import Path
 
@@ -65,6 +66,8 @@ ROLE_KNOWN = ("tier", "tools")
 KEPT = "project.yml"
 # a project file that may live outside the place
 FLAG = "--project"
+# the sha256 the file at FLAG had when the operator agreed to it in a session
+AGREED = "--project-hash"
 COMPLAINS = "project.yml: "
 
 # a path as it appears in a prompt: something in backticks with a separator in
@@ -119,6 +122,10 @@ class Held(object):
         return "" if not self.named else (
             "project file: " + str(self.path) + " (" + FLAG + ", in place of"
             " the place's own).")
+
+    def sha256(self):
+        """-> the hash of what the run reads of the file."""
+        return hashlib.sha256((self.text or "").encode("utf-8")).hexdigest()
 
     def spec(self):
         """-> the spec globs the file names, None when there is no file or

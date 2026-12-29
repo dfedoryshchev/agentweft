@@ -262,7 +262,13 @@ def given_project(argv):
             raise ValueError(project.FLAG + " needs a file")
         if not_text(os.path.abspath(said)):
             raise ValueError(project.FLAG + NOT_TEXT)
-        return project.hold(file=said)
+        held = project.hold(file=said)
+        if project.AGREED in argv and held.sha256() not in argv[
+                argv.index(project.AGREED) + 1:][:1]:
+            raise ValueError(project.FLAG + ": " + str(held.path) + " was"
+                             " changed after the operator agreed to it, so"
+                             " nothing started: start the run again")
+        return held
     if "--resume" not in argv:
         return None
     i = argv.index("--resume")

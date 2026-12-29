@@ -9,8 +9,8 @@ the flows did, and a client so a flow can ask something else what it knows.
 
 (or `python mcp_server.py` from a clone.) stdio, MCP revision 2026-07-28: a
 session in any MCP client starts, waits on, answers and cancels runs, and
-reads what the flows did. it keeps nothing between requests: a run lives in
-its folders (`docs/front-door.md`), so a server started fresh answers for a
+reads what the flows did. it keeps nothing between requests but the
+operator's yes to a project file (below): a run lives in its folders (`docs/front-door.md`), so a server started fresh answers for a
 run another one started, and a run goes on with its server gone.
 
 ## the tools
@@ -21,11 +21,12 @@ run another one started, and a run goes on with its server gone.
   project file the run reads whole in place of the folder's own
   `orchestrate/project.yml`, as `--project` does (`docs/orchestrate.md`): one
   that `--project` would refuse, a relative path, or one on a share no allowed
-  folder is on starts nothing. it may lie outside the allowed places, which is
-  what it is for, and it can name commands the run's gates start, so the start
-  notice below and `run_offer`'s question name it beside the folder's own, and
-  the head says it. a client with no start notice shows it in the question
-  alone. the run keeps its text for every later leg. the
+  folder is on starts nothing. the start notice below and `run_offer`'s
+  question name it beside the folder's own, and the head says it. a client
+  with no start notice shows it in the question alone. it can name commands
+  the run's gates start, so one that lies outside the allowed places goes in
+  only on the operator's own yes ("a project file from elsewhere", below). the
+  run keeps its text for every later leg. the
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused. a client
   that takes tasks gets the run's id at once, as a task (`claude-code`'s
@@ -155,6 +156,33 @@ alone, with `isError`.
 
 no tool takes a model, a connector, a tier or a budget: those are the
 operator's settings.
+
+## a project file from elsewhere
+
+a `project` file outside the allowed places, by where its links lead, is let in
+by a person and by nothing else: the session's model is what names the file,
+and a picker's answer reaches the server through that model. so `run_start`
+comes back `input_required` with a form dialog, for a client that asks with a
+picker too, and with or without the tasks extension. its first line names the
+place and the file; then each command the file can make the run start: the
+declared suite's for one file and for every file, then every one of its
+`gates:`, and the names under `env:` the gates' children are given from the
+folder's `.env`. twelve commands at most, 200 characters each, the rest
+counted; a character that does not print is written as its escape. the retry
+that carries `yes` starts the run. the yes is kept while this server process
+lives, which is the session, for that place, that file and its bytes: the same
+start again asks nothing, and a file that changed is asked about again. the leg
+is handed the hash of what was agreed to (`--project-hash`) and starts
+nothing on a file changed since.
+
+anything else is refused, in one line that says how the operator starts the
+run at their own terminal with `--project`: a client that takes no form
+elicitation or opened with `initialize`, a dialog declined, dismissed or
+answered no, and one a hook could have answered (the folder's own settings or
+the operator's, read as for a run's question, below). `run_offer` lists the
+same commands in its question and says that the dialog comes, and is refused
+at once where no yes could follow. a file inside the allowed places is not
+asked about, nor one given with `--project` at a terminal.
 
 ## a run as a task
 

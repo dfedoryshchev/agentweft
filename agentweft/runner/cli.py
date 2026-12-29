@@ -412,6 +412,8 @@ init      asks, top-down by kind and from the adapters installed, how steps
           outside the place, so a repo the run must leave as it is needs none
           of its own; the head names it. a resumed run keeps what it said
           when the run started
+--project-hash  the sha256 the --project file has to have, or nothing starts:
+          a session passes it for a file the operator agreed to (docs/mcp.md)
 --task    what this run is for: a bug, a feature, a question. it goes where
           the flow wrote {TASK}, and a flow without one refuses it. a flow
           with one does not start without it. a resumed run keeps the task
@@ -764,7 +766,8 @@ VALUED = ("--flows", "--workdir", "--task", "--task-file", "--connector",
           "--on-stop", "--target", "--output-format", "--force-owner",
           "--answer", "--answer-file", "--since", "--option", "--text",
           "--file", "--question", "--relayed", "--base", "--k", "--skip",
-          "--ranking", "--flow", "--goal", "--goal-file", "--project")
+          "--ranking", "--flow", "--goal", "--goal-file", "--project",
+          "--project-hash")
 
 
 def asks_help(argv):
