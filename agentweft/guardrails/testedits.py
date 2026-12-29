@@ -98,19 +98,29 @@ def _docstring(node):
 def _pieces(tree):
     """-> [(key, node, the collected test class it is in or None)] for the
     code at the top of `tree` that is neither a test, an import nor a
-    docstring, the members of a collected test class one by one."""
+    docstring, the members of a collected test class one by one, those of
+    one inside it too, and there a second class of a name as one piece: it
+    takes the place of the first."""
     out = []
-    for node in tree.body:
-        if isinstance(node, (ast.Import, ast.ImportFrom)) or \
-                _is_test_func(node) or _docstring(node):
-            continue
-        if isinstance(node, ast.ClassDef) and collected(node):
-            for member in node.body:
-                if not _is_test_func(member) and not _docstring(member):
-                    out.append((node.name + "." + ast.dump(member), member,
-                                node.name))
-            continue
-        out.append((ast.dump(node), node, None))
+
+    def walk(body, owner):
+        names = set()
+        for node in body:
+            if _is_test_func(node) or _docstring(node) or (
+                    owner is None and isinstance(node, (ast.Import,
+                                                        ast.ImportFrom))):
+                continue
+            if isinstance(node, ast.ClassDef) and collected(node):
+                inner = (owner + "." if owner else "") + node.name
+                if owner and node.name in names:
+                    out.append((inner + "." + ast.dump(node), node, inner))
+                names.add(node.name)
+                walk(node.body, inner)
+                continue
+            out.append(((owner + "." if owner else "") + ast.dump(node),
+                        node, owner))
+
+    walk(tree.body, None)
     return out
 
 
@@ -194,30 +204,27 @@ def _on_the_python(test):
 
 
 def _start_tests(tree):
-    for node in tree.body:
-        if _is_test_func(node):
-            yield node
-        elif isinstance(node, ast.ClassDef) and collected(node):
-            for member in node.body:
-                if _is_test_func(member):
-                    yield member
+    return [node for _, node in _named_tests(tree, "")]
 
 
 def added_code(was, now):
     """whether code `now` gained beside the tests `was` held changes how
     those tests run: a new piece `_acts` holds, at the top or in a test
-    class the file had, or a new name a start test reads or takes as a
-    fixture, which it found elsewhere before."""
+    class the file had, any new piece in a class inside one, or a new name
+    a start test reads or takes as a fixture, which it found elsewhere
+    before."""
     then, later = ast.parse(was), ast.parse(now)
-    classes = {n.name for n in then.body
-               if isinstance(n, ast.ClassDef) and collected(n)}
+    classes = set()
+    for test, _ in _named_tests(then, ""):
+        named = test.split("::")[1:-1]
+        classes.update(".".join(named[:n + 1]) for n in range(len(named)))
     before = shared(was)
     for key, node, owner in _pieces(later):
         if owner is not None and owner not in classes:
             continue
         if before[key] > 0:
             before[key] -= 1
-        elif _acts(node):
+        elif _acts(node) or "." in (owner or ""):
             return True
     used = set()
     for test in _start_tests(then):
@@ -306,11 +313,10 @@ def last_bindings(source):
 
     def walk(body, within=""):
         for node in body:
-            for name, code in _bound(node, not within):
+            for name, code in _bound(node):
                 out[within + name] = code
-            if isinstance(node, ast.ClassDef) and not within \
-                    and collected(node):
-                walk(node.body, node.name + ".")
+            if isinstance(node, ast.ClassDef) and collected(node):
+                walk(node.body, within + node.name + ".")
             elif isinstance(node, COMPOUND):
                 for part in ("body", "orelse", "finalbody"):
                     walk(getattr(node, part, None) or [], within)
@@ -391,9 +397,7 @@ def _named_tests(tree, name):
         if _is_test_func(node):
             yield name + "::" + node.name, node
         elif isinstance(node, ast.ClassDef) and collected(node):
-            for member in node.body:
-                if _is_test_func(member):
-                    yield name + "::" + node.name + "::" + member.name, member
+            yield from _named_tests(node, name + "::" + node.name)
 
 
 def _parametrize(node):

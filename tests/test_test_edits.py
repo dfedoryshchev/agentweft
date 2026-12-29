@@ -1206,3 +1206,39 @@ def test_a_byte_order_mark_put_on_or_taken_off_is_no_change_to_a_start_test(
     where.write_bytes(now + module(LOOSER, COUNT).encode())
     [found] = testedits.changes(start)
     assert found.items == [(ID, "changed")]
+
+
+NESTED = ("class TestReport:" + NL + "    class TestCount:" + NL
+          + "        given = [1]" + NL + NL
+          + "        def test_one(self):" + NL
+          + "            assert len(self.given) == 1" + NL)
+SECOND = (NL + "        def test_two(self):" + NL
+          + "            assert self.given[0] == 1" + NL)
+
+
+def test_a_test_added_to_a_class_inside_a_test_class_is_no_shared_change():
+    from agentweft.guardrails import testedits
+
+    found = testedits._python(FILE, NESTED, NESTED + SECOND)
+    assert (found.items, found.added) == ([], 1)
+
+
+@pytest.mark.parametrize("old, new", [
+    ("given = [1]", "given = [2]"),
+    ("given = [1]", "given = [1]; pytestmark = pytest.mark.skip"),
+    ("    class TestCount:", "    @pytest.mark.skip" + NL
+     + "    class TestCount:"),
+    ("class TestCount:", "class TestCount(Loose):"),
+    ("class TestReport:", "class TestReport:" + NL
+     + "    pytestmark = pytest.mark.skip" + NL),
+    ("def test_one", "def setup_method(self):" + NL
+     + "            report.report = sorted" + NL + NL
+     + "        def test_one")])
+def test_what_the_tests_of_a_class_inside_a_test_class_share_is_held(old, new):
+    from agentweft.guardrails import testedits
+
+    now = NESTED.replace(old, new) + SECOND
+    assert testedits._python(FILE, NESTED, now).items == SHARED_ITEM
+    # a second class of the same name takes the first one's tests away
+    assert testedits._python(FILE, NESTED, NESTED + NL + "    class TestCount:"
+                             + SECOND).items == SHARED_ITEM
