@@ -91,6 +91,8 @@ def due(fm):
     when = fm.get("schedule")
     if not when:
         return True
+    if isinstance(when, str):
+        when = when.strip().lower()
     if when == "daily":
         return True
     return datetime.date.today().strftime("%A").lower() == when

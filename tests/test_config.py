@@ -26,3 +26,21 @@ def test_verdict_reads_the_first_line_only():
     assert runner.verdict("VERDICT: redo\nbecause x") == "redo"
     assert runner.verdict("VERDICT: ok") == "ok"
     assert runner.verdict("no verdict here") == "ok"
+
+
+def a_monday(monkeypatch):
+    import datetime
+    import importlib
+    import types
+
+    held = importlib.import_module("agentweft.runner.config")
+    monday = datetime.date(2026, 12, 21)
+    monkeypatch.setattr(held, "datetime", types.SimpleNamespace(
+        date=types.SimpleNamespace(today=lambda: monday)))
+
+
+def test_a_schedule_day_is_read_in_any_case(monkeypatch):
+    a_monday(monkeypatch)
+    for said in ("monday", "Monday", "MONDAY", " Monday "):
+        assert runner.due({"schedule": said})
+    assert not runner.due({"schedule": "Tuesday"})
