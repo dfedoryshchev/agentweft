@@ -90,3 +90,27 @@ def test_a_red_line_a_test_printed_does_not_stand_for_the_real_one(tmp_path):
     r = gate.run("")
     assert not r.ok and "1 failed" in r.detail
     assert r.failing is None
+
+
+@pytest.mark.parametrize("option, said", [
+    ({"expect": "none"}, "expect: 'none' is not a number"),
+    ({"timeout": "1m"}, "timeout: '1m' is not a number"),
+    ({"cold": {"command": ["x"], "threshold": "hot"}},
+     "cold: threshold: 'hot' is not a number"),
+    ({"command": ["x", 5]}, "command: ['x', 5] should be a list of words")])
+def test_an_option_of_the_wrong_kind_is_the_gate_s_own_fault_and_said(
+        tmp_path, option, said):
+    gate = CommandGate(**dict({"command": ["x"]}, **option))
+    gate.where, gate.ranking = str(tmp_path), "a.py 0.5"
+    r = gate.run("a.py")
+    assert r.broke and r.detail == said
+
+
+def test_a_cold_command_that_is_not_run_is_not_judged(tmp_path):
+    gate = CommandGate(command=[sys.executable, "-c", ""],
+                       cold={"command": ["x", 5]})
+    gate.where, gate.ranking = str(tmp_path), "a.py 0.9"
+    assert gate.run("a.py").ok
+    gate.ranking = "a.py 0.1"
+    assert gate.run("a.py").detail == \
+        "command: ['x', 5] should be a list of words"

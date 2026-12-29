@@ -88,12 +88,33 @@ class CommandGate(Gate):
         return cold["command"], ("nothing it touches is at " + str(threshold)
                                  + ", so the short command")
 
+    def odd_option(self):
+        """-> what is wrong with the options that are numbers, "" for
+        nothing: said on the gate, not raised once the step is paid for."""
+        cold = self.opts.get("cold")
+        cold = cold if isinstance(cold, dict) else {}
+        for name, value, kind in (
+                ("expect", self.opts.get("expect", 0), int),
+                ("timeout", self.opts.get("timeout", 60), int),
+                ("cold: threshold", cold.get("threshold", 0), float)):
+            try:
+                kind(value)
+            except (TypeError, ValueError, OverflowError):
+                return name + ": " + repr(value) + " is not a number"
+        return ""
+
     def run(self, text):
         if not self.opts.get("command"):
             return self.broke("no command")
+        odd = self.odd_option()
+        if odd:
+            return self.broke(odd)
         cmd, why = self.pick(text)
         if cmd is None:
             return self.broke(why)
+        if isinstance(cmd, list) and not all(isinstance(a, str) for a in cmd):
+            return self.broke("command: " + repr(cmd)
+                              + " should be a list of words")
         want = int(self.opts.get("expect", 0))
 
         from agentweft.runner import tree
