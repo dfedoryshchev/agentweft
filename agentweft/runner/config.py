@@ -14,8 +14,9 @@ def config(flow):
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as e:
-        # windows says this of a name it can give no folder, `a?b`
-        if e.errno != errno.EINVAL:
+        # windows says this of a name it can give no folder, `a?b`, and
+        # every system of a name longer than a folder's name may be
+        if e.errno not in (errno.EINVAL, errno.ENAMETOOLONG):
             raise
         raise FileNotFoundError(errno.ENOENT, "no such file", str(path))
     try:

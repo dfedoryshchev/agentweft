@@ -1,5 +1,7 @@
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 
@@ -44,3 +46,12 @@ def test_a_schedule_day_is_read_in_any_case(monkeypatch):
     for said in ("monday", "Monday", "MONDAY", " Monday "):
         assert runner.due({"schedule": said})
     assert not runner.due({"schedule": "Tuesday"})
+
+
+def test_a_flow_name_too_long_for_the_file_system_is_no_such_flow(
+        tmp_path, monkeypatch):
+    from agentweft.runner import prompts
+
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path)])
+    with pytest.raises(FileNotFoundError):
+        runner.config("a" * 300)
