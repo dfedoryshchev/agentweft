@@ -297,3 +297,15 @@ def test_estimates_read_only_the_flows_own_runs(tmp_path):
     got = blocks.history(runs, "fix", tmp_path)
     assert got["a.md"][0] == 200
     assert blocks.history(runs, "fix-2", tmp_path)["a.md"][0] == 9000
+
+
+@pytest.mark.parametrize("left", [b"\0" * 24, b"/srv/caf\xe9"],
+                         ids=["zeroed by a power cut", "not utf-8"])
+def test_an_earlier_run_whose_place_cannot_be_read_does_not_stop_the_next(
+        tmp_path, monkeypatch, left):
+    a_flow(tmp_path, monkeypatch, "fix", [("worker", [])])
+    asking(monkeypatch)
+    assert run(monkeypatch, "fix", "--force") == 0
+    [first] = (tmp_path / "runs").glob("fix-*/workdir")
+    first.write_bytes(left)
+    assert run(monkeypatch, "fix", "--force") == 0

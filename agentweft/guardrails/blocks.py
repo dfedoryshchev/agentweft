@@ -90,8 +90,13 @@ def history(runs, flow, workdir, skip=None):
         if d.name == skip or not any(RUN_TAIL.fullmatch(r) for r in rest) \
                 or not (d / "workdir").is_file():
             continue
-        if state.root_of((d / "workdir").read_text(
-                encoding="utf-8").strip()) != here:
+        try:
+            place = state.root_of((d / "workdir").read_text(
+                encoding="utf-8").strip())
+        except (OSError, ValueError):
+            # zeroed by a power cut, or a place shut to this user since
+            continue
+        if place != here:
             continue
         per = read(d / "steps.jsonl")
         if per:
