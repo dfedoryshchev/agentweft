@@ -75,8 +75,13 @@ from . import duplicates
 
 PASSES = re.compile(r"\b(?:pass(?:es|ed|ing)?|green|pin(?:s|ned|ning)?"
                     r"|without (?:the|this|a|any) (?:change|fix))\b", re.I)
-OPEN = re.compile(r"^\s*(?:#+\s*)?FACTS\s*:?\s*$")
-CLOSE = re.compile(r"^\s*(?:#+\s*)?END FACTS\s*$")
+# the bold or code marks a model puts round the two lines, and the stop or
+# colon after END FACTS, would otherwise drop the whole block without a word
+OPEN = re.compile(r"^\s*(?:#+\s*)?[*`_]{0,3}FACTS[*`_]{0,3}"
+                  r"(?:\s*:[*`_]{0,3})?\s*$")
+CLOSE = re.compile(r"^\s*(?:#+\s*)?[*`_]{0,3}END FACTS[*`_]{0,3}"
+                   r"(?:\s*[:.][*`_]{0,3})?\s*$")
+MARKED = re.compile(r"[*`_]")
 FENCE = re.compile(r"^\s*(```|~~~)")
 HEAD = re.compile(r"^(fact|supersede|re-anchor|retire|guard|edit|doc)\s*:"
                   r"\s*(.*?)\s*$")
@@ -179,9 +184,13 @@ def parse(text):
     opens = [n for n, l in enumerate(lines) if OPEN.match(l)]
     if not opens:
         return None, ""
+    closes = [n for n, l in enumerate(lines) if CLOSE.match(l)]
+    # a marked FACTS with no END FACTS under it, after another, is a heading
+    while len(opens) > 1 and MARKED.search(lines[opens[-1]]) \
+            and not any(n > opens[-1] for n in closes):
+        opens.pop()
     start = opens[-1]
-    end = next((n for n in range(start + 1, len(lines))
-                if CLOSE.match(lines[n])), None)
+    end = next((n for n in closes if n > start), None)
     if end is None:
         return None, "no END FACTS line"
     items = []

@@ -646,3 +646,24 @@ def test_the_def_of_a_pinning_test_is_found_by_its_id_or_is_none(tmp_path):
     assert upkeep.def_line(tmp_path, "tests/test_a.py::test_gone") is None
     assert upkeep.def_line(tmp_path, "tests/test_gone.py::test_x") is None
     assert upkeep.def_line(tmp_path, "tests/test_b.py::test_x") is None
+
+
+@pytest.mark.parametrize("opened, closed", [
+    ("**FACTS**", "**END FACTS**"), ("`FACTS`", "`END FACTS`"),
+    ("FACTS", "END FACTS."), ("FACTS:", "END FACTS:"),
+], ids=["bold", "code", "end-dot", "end-colon"])
+def test_a_facts_block_with_marks_on_its_lines_is_read(opened, closed):
+    plain = upkeep.parse(block(GOOD))
+    said = block(GOOD).replace("\nFACTS\n", "\n" + opened + "\n").replace(
+        "\nEND FACTS\n", "\n" + closed + "\n")
+    assert plain[0] and upkeep.parse(said) == plain
+    # a line of marks is read at once
+    assert not upkeep.OPEN.match("FACTS" + "*" * 1000000 + "x")
+    assert not upkeep.CLOSE.match("END FACTS" + "*" * 1000000 + "x")
+
+
+def test_a_bold_facts_heading_after_the_block_is_no_second_block():
+    said = block(GOOD)
+    assert upkeep.parse(said)[0]
+    assert upkeep.parse(said + "\n**FACTS**\n\none was proposed.\n") \
+        == upkeep.parse(said)
