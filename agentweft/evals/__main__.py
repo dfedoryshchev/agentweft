@@ -25,9 +25,16 @@ def main():
         return 1
     spec = config(flow)
     cases = harness.cases_for(flow)
+    left = harness.cases_for(flow, left_out=True)
+    if "--case" in sys.argv:
+        # one asked for by its name runs, whatever it holds
+        cases, left = sorted(cases + left), []
     if not cases:
         print("no cases under evals/" + flow + "/cases")
         return 1
+    for path in left:
+        print(path.name + " holds no case.yaml, inbox, task.md or "
+              + recording.FILE + ", so it is no case and is left out")
     if "--case" in sys.argv:
         i = sys.argv.index("--case")
         name = sys.argv[i + 1] if len(sys.argv) > i + 1 else ""

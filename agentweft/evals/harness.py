@@ -21,11 +21,16 @@ from . import recording, steps
 ROOT = Path("evals")
 
 
-def cases_for(flow):
+def cases_for(flow, left_out=False):
+    """-> the flow's case folders, or with `left_out` the folders beside them
+    that hold nothing a case is made of: what git leaves of a case it took
+    away would else run on the flow's own provider and be charged."""
     d = ROOT / flow / "cases"
     if not d.exists():
         return []
-    return sorted(p for p in d.iterdir() if p.is_dir())
+    return sorted(p for p in d.iterdir() if p.is_dir() and left_out != any(
+        (p / n).exists() for n in ("case.yaml", "inbox", "task.md",
+                                   recording.FILE)))
 
 
 def load_case(path):

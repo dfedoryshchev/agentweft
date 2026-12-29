@@ -327,3 +327,39 @@ def test_last_scores_that_do_not_read_are_said_before_any_case_runs(
     assert ran == []
     assert harness.LAST.name in capsys.readouterr().out
     assert harness.LAST.read_text(encoding="utf-8") == text
+
+
+def test_a_folder_with_nothing_of_a_case_in_it_is_no_case(
+        evals_root, monkeypatch, capsys):
+    # git takes a case away and leaves what it does not track
+    left = evals_root.parent / "renamed" / "place" / "__pycache__"
+    left.mkdir(parents=True)
+    (left / "calc.pyc").write_bytes(b"")
+    asked = evals_root.parent / "by-task"
+    asked.mkdir()
+    (asked / "task.md").write_text("do it\n", encoding="utf-8")
+    assert [p.name for p in harness.cases_for(FLOW)] == ["by-task",
+                                                         "two-files"]
+    shutil.rmtree(asked)
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW])
+    assert evals_main.main() == 0
+    out = capsys.readouterr().out
+    assert [l for l in out.split("\n") if l.startswith("renamed ")
+            and "no case" in l], out
+    assert list(json.loads(harness.LAST.read_text(encoding="utf-8"))[
+        FLOW]) == ["two-files"]
+    # asked for by name it runs, and its recording makes it a case
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW, "--case", "renamed",
+                                      "--record"])
+    ran = []
+    monkeypatch.setattr(harness, "run_flow_for", lambda flow, case, record:
+                        ran.append(case["name"]) or harness.Ran(
+                            [], None, recording.PREFIX + "not run", []))
+    monkeypatch.setattr(harness, "score", lambda *a, **k: {})
+    monkeypatch.setattr(harness, "produced_by", lambda *a: "")
+    monkeypatch.setattr(harness, "table", lambda *a: "")
+    evals_main.main()
+    assert ran == ["renamed"]
+    (left.parents[1] / recording.FILE).write_text("{}", encoding="utf-8")
+    assert [p.name for p in harness.cases_for(FLOW)] == ["renamed",
+                                                         "two-files"]
