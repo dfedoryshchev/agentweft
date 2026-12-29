@@ -83,6 +83,20 @@ BREAKS = re.compile(r"^\s*(?:-\s*)?spec:\s*breaks\b", re.I)
 CITED = re.compile(r"""^-\s*([^\s:`'"]+:\d+(?:-\d+)?)\b""")
 
 
+# no file has this many lines, and no mark cites this many
+MOST_LINES = 10 ** 9
+MOST_CITED = 10 ** 5
+
+
+def line_no(digits):
+    """-> the line number `digits` writes, MOST_LINES at most: python reads
+    no number of thousands of digits, and a model can write one."""
+    try:
+        return min(int(digits), MOST_LINES)
+    except ValueError:
+        return MOST_LINES
+
+
 def question_of(v, number=None):
     """-> the question as it is shown and kept: the NEEDS line, then the
     cites and options under it. `number` is its place among the questions
@@ -131,7 +145,7 @@ def cited(said, cites, workdir):
                                        errors="replace").split("\n"))
         except OSError:
             continue
-        if 1 <= int(m.group(2)) <= count:
+        if 1 <= line_no(m.group(2)) <= count:
             return text
     return None
 
@@ -864,7 +878,7 @@ def already_at(mark, workdir, start=None, now=False):
     if not m:
         return None
     spec = path_of(m.group(1)) + ":" + m.group(2)
-    rel, n, quote = path_of(m.group(3)), int(m.group(4)), flat(m.group(5))
+    rel, n, quote = path_of(m.group(3)), line_no(m.group(4)), flat(m.group(5))
     if not quote or rel == path_of(m.group(1)) or is_runners(rel):
         return None
     lines, _ = lines_of(workdir, rel, n, n, None if now else start)
@@ -890,13 +904,16 @@ def fix_planned(output, spec):
 def mark_lines(mark):
     """-> the (kind, file, line) of every line a `spec: breaks` or `spec:
     contradicts` mark cites, its kind `breaks` or `contradicts`; an empty set
-    for a mark that cites none."""
+    for a mark that cites none. a range of MOST_CITED lines or more, longer
+    than any spec, is its first and last line."""
     kind = "breaks" if BREAKS.match(mark or "") else "contradicts"
     out = set()
     for m in MARKED.finditer(mark or ""):
-        first = int(m.group(2))
-        out |= set((kind, path_of(m.group(1)), n)
-                   for n in range(first, int(m.group(3) or first) + 1))
+        first = line_no(m.group(2))
+        last = line_no(m.group(3) or first)
+        lines = range(first, last + 1) if last - first < MOST_CITED \
+            else (first, last)
+        out |= set((kind, path_of(m.group(1)), n) for n in lines)
     return out
 
 
@@ -946,8 +963,8 @@ def readings(said):
     m = QUOTE_OPENS.match(said)
     if not m or said[m.end():m.end() + 1] != '"':
         return []
-    rel, first = m.group(1), int(m.group(2))
-    last = int(m.group(3) or first)
+    rel, first = m.group(1), line_no(m.group(2))
+    last = line_no(m.group(3) or first)
     cite = rel + ":" + str(first) + ("-" + str(last) if last != first else "")
     body = said[m.end() + 1:].split("\n")[0]
     return [(rel, first, last, flat(body[:i]), cite)
@@ -1047,11 +1064,11 @@ def mark_ruled(mark, workdir, start=None, ruled=None):
 
     found = False
     for m in MARKED.finditer(mark or ""):
-        rel, first = m.group(1), int(m.group(2))
+        rel, first = m.group(1), line_no(m.group(2))
         bare = rel.replace("\\", "/").removeprefix("./")
         if bare == RULINGS_FILE or is_test(bare):
             continue
-        last = int(m.group(3) or first)
+        last = line_no(m.group(3) or first)
         lines, _ = lines_of(workdir, rel, first, last, start)
         if lines is None or every_ruled(rel, lines[first - 1:last],
                                         ruled) is None:
@@ -1159,8 +1176,8 @@ FIRST_QUOTE = re.compile(r"""^[`'"]?([^\s:`'"]+):(\d+)(?:-(\d+))?[`'"]?\s+"""
 def cite_of(m):
     """-> (the file, first line, last line, the quote, the cite as written)
     from a CONFLICT or FIRST_QUOTE match."""
-    rel, first = m.group(1), int(m.group(2))
-    last = int(m.group(3) or first)
+    rel, first = m.group(1), line_no(m.group(2))
+    last = line_no(m.group(3) or first)
     cite = rel + ":" + str(first) + ("-" + str(last) if last != first else "")
     return rel, first, last, flat(m.group(4)), cite
 

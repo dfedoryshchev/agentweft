@@ -13,7 +13,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.orchestrate import decisions
-from agentweft.runner import engine, prompts, stops
+from agentweft.runner import engine, prompts, ruling, stops
 
 NL = chr(10)
 FAIL = [sys.executable, "-c", "import sys; sys.exit(1)"]
@@ -286,3 +286,32 @@ def test_a_cite_no_file_can_have_the_name_of_is_no_traceback(
         assert code != stops.EXIT_OK
         assert "the CONFLICT line cites" in (folder / "gates.md").read_text(
             encoding="utf-8")
+
+
+@pytest.mark.parametrize("said", [
+    "REFUSED: TASK.md:{} amounts stay strings",
+    'CONFLICT: TASK.md:{} "amounts are strings"',
+    "- behaviour: x" + NL + "  spec: contradicts TASK.md:{}"])
+def test_a_line_number_of_thousands_of_digits_is_no_line_and_no_traceback(
+        tmp_path, monkeypatch, said):
+    a_flow(tmp_path, monkeypatch, gated=False)
+    asking(monkeypatch, said.format("2" * 5000) + NL)
+    code = run(monkeypatch, "ask", "--force")
+    [folder] = folders(tmp_path)
+    kept = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert kept["stopped"]["cause"] != stops.EXCEPTION
+    if said.startswith("REFUSED"):
+        assert code == stops.EXIT_STOP
+        assert "refused with no line of the spec cited" in (
+            folder / "question.md").read_text(encoding="utf-8")
+    else:
+        assert code != stops.EXIT_OK
+        assert "TASK.md" in (folder / "gates.md").read_text(encoding="utf-8")
+
+
+def test_a_mark_citing_more_lines_than_a_spec_has_is_read_at_its_two_ends():
+    # held line by line, a mistyped end of ten digits fills the memory
+    assert ruling.mark_lines("- spec: breaks TASK.md:3-3000000") == {
+        ("breaks", "TASK.md", 3), ("breaks", "TASK.md", 3000000)}
+    assert len(ruling.mark_lines("- spec: breaks TASK.md:3-7")) == 5
+    assert ruling.mark_lines("- spec: breaks TASK.md:7-3") == set()
