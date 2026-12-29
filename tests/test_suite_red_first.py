@@ -262,7 +262,8 @@ def test_a_test_that_failed_and_is_skipped_now_is_no_red_then_green(web):
 
 @pytest.mark.parametrize("cases, words", [
     ({"sums > is red": [0, 0, 1]}, "is skipped now"),
-    ({}, "is not in the results now"),
+    ({}, "is not in the results now. a title made as the file loads (a date,"
+     " a random value) does that: give the test a fixed one"),
     ({"sums > is red": [1, 0, 1]}, "is skipped now"),
     ({"sums > is red": [1, 0, 0]}, "ran 2 times then and 1 now"),
     ({"sums > is red": [2, 0, 0], "more": [0, 0, 1]}, "")])

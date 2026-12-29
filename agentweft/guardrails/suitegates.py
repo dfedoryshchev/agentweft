@@ -691,8 +691,11 @@ def not_mended(seen, outcome, edited):
                 continue
             return "`" + suites._cut(name) + "`, which failed before the" \
                 " code, " + ("is skipped now" if off else "is not in the"
-                             " results now" + (": renamed or taken out"
-                                               if edited else "")
+                             " results now" + (
+                                 ": renamed or taken out" if edited else ". a"
+                                 " title made as the file loads (a date, a"
+                                 " random value) does that: give the test a"
+                                 " fixed one")
                              if not passed else "ran " + str(was) + " times"
                              " then and " + str(passed) + " now")
     if how == suites.LOAD and edited:
