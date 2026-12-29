@@ -842,9 +842,28 @@ def scope_digest(root, scopes, own=None):
     return hashlib.sha256("\n".join(sorted(parts)).encode("utf-8")).hexdigest()
 
 
-def index_lines(found):
+LAST = "the last number given: "
+GIVEN = re.compile(r"\bF-(\d+)\b")
+
+
+def last_number(root):
+    """-> the highest number an entry of the place has or had, 0 for none: an
+    entry a person deleted is still in INDEX.md, so its number, which a
+    handoff may name, is never given to another."""
+    try:
+        said = (folder(root) / INDEX).read_text(encoding="utf-8",
+                                                errors="replace")
+    except OSError:
+        said = ""
+    listed = [int(m.group(1)) for line in said.split("\n")
+              for m in [GIVEN.search(line)] if m
+              and line.startswith(("- F-", LAST))]
+    return max([int(f.id[2:]) for f in read(root)] + listed + [0])
+
+
+def index_lines(found, last=0):
     """-> facts/INDEX.md: one line per live fact, by scope, then the stale
-    ones with why."""
+    ones with why, then the last number given (`last_number`)."""
     def one(f):
         return ("- " + f.id + " " + ", ".join(f.scopes)
                 + (" " + f.label if f.label and f.label != "none" else "")
@@ -860,6 +879,8 @@ def index_lines(found):
     if stale:
         out.extend(["", "## stale", ""])
         out.extend(one(f) + " (stale: " + f.get("stale") + ")" for f in stale)
+    if last:
+        out.extend(["", LAST + "F-%04d" % last])
     return out
 
 

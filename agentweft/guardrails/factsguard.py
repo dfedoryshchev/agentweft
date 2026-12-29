@@ -493,6 +493,19 @@ def secret_in(text):
     return ""
 
 
+def left_out(text):
+    """-> `text` with each word no fact may hold (`secret_in`,
+    `machine_path`) said by its kind instead."""
+    def word(m):
+        said = m.group(0)
+        bare = said.rstrip(".:,!?")
+        held = secret_in(bare)
+        return "(" + held + ", left out)" + said[len(bare):] if held else said
+
+    text = MACHINE_PATH.sub("(a path on the machine, left out)", text or "")
+    return WORD.sub(word, TOKEN.sub("(a token, left out)", text))
+
+
 def machine_path(text):
     """-> the first path in `text` that is on the machine a run ran on, ""
     for none: what a fact, a doc edit or a guard would carry into the repo
@@ -876,8 +889,9 @@ class Store(object):
             return
         path = facts.folder(self.root) / facts.INDEX
         path.parent.mkdir(parents=True, exist_ok=True)
-        written_whole(path, ("\n".join(facts.index_lines(facts.read(
-            self.root))) + "\n").encode("utf-8"))
+        written_whole(path, ("\n".join(facts.index_lines(
+            facts.read(self.root), facts.last_number(self.root)))
+            + "\n").encode("utf-8"))
 
     def check(self, step, how=""):
         """-> "" when facts/ is as the runner left it, else why `step` fails,
@@ -1086,7 +1100,15 @@ class Store(object):
                         and f.status in (facts.LIVE, facts.STALE)]:
             return ("it supersedes " + old + ", which is not a live or stale"
                     " fact")
-        return ""
+        return self.the_operators(old)
+
+    def the_operators(self, id):
+        """-> why no step may retire or replace fact `id`, a found defect's
+        ticket, "" for any other fact."""
+        return (id + " is a ticket: the operator decides on it, and only a run"
+                " that names it and does it closes it") if any(
+                    f.id == id and f.kind == facts.TICKET
+                    for f in self.read()) else ""
 
     def check_refusal(self, said, scopes):
         """-> (why a fact with check `said` is not written, "" when it may
@@ -1176,8 +1198,8 @@ class Store(object):
             if held_as_rule(f):
                 self.watched[f.id] = facts.scope_digest(self.root, f.scopes,
                                                         self.own)
-            elif f.kind in (facts.NICE, facts.TICKET) \
-                    and f.status == facts.LIVE and f.id not in self.tidies:
+            elif f.kind == facts.NICE and f.status == facts.LIVE \
+                    and f.id not in self.tidies:
                 cited = cited_lines(self.root, f.get("source"), f.scopes[0])
                 self.tidies[f.id] = cited if cited is not None else \
                     facts.scope_digest(self.root, f.scopes, self.own)
@@ -1194,7 +1216,8 @@ class Store(object):
         no longer holds. count on each other one the request named and the
         plan folded that the run did not do (`untaken`), and at DECAY mark it
         stale; one that only stood beside the request had no turn, so it is
-        not counted, and a found defect's ticket never goes stale.
+        not counted. a found defect's ticket is none of these: only a run
+        whose request names it closes it (`tickets.close`).
         -> (the ids retired, the ids gone stale)."""
         handed, met, did = set(), set(), set()
         for line in lines if not self.off else ():
@@ -1211,8 +1234,8 @@ class Store(object):
         retired, decayed = [], []
         with self.lock, self.shared():
             for f in self.read():
-                if f.id not in handed or f.status != facts.LIVE \
-                        or f.kind not in (facts.NICE, facts.TICKET):
+                if f.id not in handed or f.kind != facts.NICE \
+                        or f.status != facts.LIVE:
                     continue
                 was = self.tidies.get(f.id)
                 moved = not still_there(self.root, f.scopes[0], was) \
@@ -1231,7 +1254,7 @@ class Store(object):
                                 stamp + " done in run " + run_id)
                     retired.append(f.id)
                     continue
-                if f.id not in met or f.kind == facts.TICKET:
+                if f.id not in met:
                     continue
                 n = int(f.get("untaken") or 0) + 1
                 self.change(f.id, lambda g, n=n: g.put("untaken", str(n)))
@@ -1324,9 +1347,8 @@ class Store(object):
                               " facts, handed to every step on every file:"
                               " scope it to the files it is about, or"
                               " supersede or retire one of them")
-        every = facts.read(self.root)
-        n = max([int(f.id[2:]) for f in every] + [0]) + 1
-        fact = facts.Fact("F-%04d" % n, facts.LIVE)
+        fact = facts.Fact("F-%04d" % (facts.last_number(self.root) + 1),
+                          facts.LIVE)
         for s in scopes:
             fact.fields.append(("scope", s))
         fact.fields.append(("kind", p.get("kind").strip()))
@@ -1369,21 +1391,33 @@ class Store(object):
         """-> (the ticket written from `fields`, [(key, one line)], ""), or
         (None, why not). it is the runner's own word on what a run found
         beside its request (`runner/tickets.py`), so it is held to none of
-        what a step's proposal is, but for the words no fact may hold."""
+        what a step's proposal is, but for the words no fact may hold, which
+        the caller leaves out first (`left_out`)."""
         with self.lock, self.shared(force=True):
             why = "this flow keeps no facts" if self.off else self.astray()
             for key, said in fields:
-                held = "" if key in ("lines", "rules") else secret_in(said)
+                # a cite may name a credential file, a sentence may not
+                held = secret_in(said) if key in ("claim", "also") else \
+                    "a token" if TOKEN.search(said) else ""
                 why = why or (held and "its " + key + " holds " + held) \
                     or on_machine(said, "its " + key)
             if why:
                 return None, why
-            n = max([int(f.id[2:]) for f in facts.read(self.root)] + [0]) + 1
-            fact = facts.Fact("F-%04d" % n, facts.LIVE, list(fields))
+            fact = facts.Fact("F-%04d" % (facts.last_number(self.root) + 1),
+                              facts.LIVE, list(fields))
             stamp = today or datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
             fact.fields.append(("written", stamp + " by runner"))
             self.put(fact, facts.file_for(fact.scopes[0]))
             return fact, ""
+
+    def say_also(self, id, said):
+        """add `said`, other words for the defect of the live ticket `id`, as
+        an `also` line of its own. -> whether it is there now."""
+        with self.lock, self.shared(force=True):
+            if self.off or TOKEN.search(said) or machine_path(said):
+                return False
+            return self.change(id, lambda f: f.fields.append(
+                ("also", said))) is not None
 
     def put(self, fact, rel):
         """write `fact` into facts/<rel>, as the runner's."""
@@ -1443,6 +1477,8 @@ class Store(object):
                     return "it looks like a secret: " + what + " in " + key
             if self.held(id) is None:
                 return id + " is not a live or stale fact"
+            if self.the_operators(id):
+                return self.the_operators(id)
             if self.anchor_out(said or ""):
                 return ("the anchor " + self.anchor_out(said)
                         + " is outside the place")
@@ -1477,6 +1513,8 @@ class Store(object):
                 return "why holds a |, which no taught format carries"
             if self.held(id) is None:
                 return id + " is not a live or stale fact"
+            if self.the_operators(id):
+                return self.the_operators(id)
             stamp = today or datetime.date.today().isoformat()
             self.status(id, facts.RETIRED, "retired",
                         stamp + " by the retro: " + why)

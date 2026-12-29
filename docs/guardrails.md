@@ -1134,11 +1134,11 @@ is put to the flow's lead before the run is left, and only its recorded
 decision moves it (`docs/writing-a-flow.md`, section 10); `critical` on any
 other kind is refused.
 
-a ticket is handed to a step on its file under its own header, never as a
+a nice-to-do is handed to a step on its file under its own header, never as a
 rule, to be reported where it bears on the work; the planner folds it into
 the run only when the request names its number (`docs/flows.md`, "the brief
 the run keeps"). once the leg has ended the runner retires each
-live ticket the run was handed that is done, `retired: <day> done in run
+live nice-to-do the run was handed that is done, `retired: <day> done in run
 <id>`: a step's DID item names its id and does not say it was not done
 (a word such as "not", "left" or "skipped" before the id or opening what
 follows it, "F-0001: not done", "left F-0001 for later", or a doing negated
@@ -1165,11 +1165,18 @@ run and the steps that `found` it. it is held to none of a nice-to-do's
 limits but the words no fact may hold, and no step may propose one. a run
 writes five at most and says on the head which it left out; a defect whose
 ticket stands writes none, known by the words of its code line and its spec
-line, so a line that moved is known again. the retro's own nice-to-do at a
+line, so a line that moved is known again. a number is never given twice:
+facts/INDEX.md ends on the last one given, so the number of one the operator
+deleted stays its own. the retro's own nice-to-do at a
 line a ticket names is refused. the head's line ends on the number and the
 command, `agentweft fix-with-test --task F-0007` (the run's own flow when the
 flows folder has no `fix-with-test`): a task that is a ticket's number alone
 is that ticket's text. the run that does it retires it.
+
+a ticket is the operator's: the look-back may not retire, supersede or anchor
+one, and no word of a step closes one. a request names it by its number
+(`do F-0007`, `f-7`, `F0007`; not `leave F-0007 alone`, nor `#7`, which is
+another tracker's).
 
 ### a fact's check
 

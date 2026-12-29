@@ -192,10 +192,28 @@ def fold_of(text):
     return ["F-%04d" % int(n) for n in TICKET_ID.findall(said)], ""
 
 
+NAMED = re.compile(r"\bF(?:-(\d{1,9})|(\d{4,9}))\b", re.I)
+IS_TICKET = re.compile(r"^ticket (F-\d+): ")
+NOT_THIS = re.compile(r"(?:\b(?:leave|leaving|not|never|skip|except|without"
+                      r"|ignore)|n't)\b(?:\s+\S+){0,3}\s*$", re.I)
+
+
 def named_tickets(request):
-    """-> the ids of the tickets a request names by their number: the only
-    ones a run takes up."""
-    return ["F-%04d" % int(n) for n in TICKET_ID.findall(request or "")]
+    """-> the ids of the tickets a request names by their number (`F-0007`,
+    `f-7`, `F0007`), the only ones a run takes up: a request that is a
+    ticket's own text names that one alone, and one a request says to leave
+    (`leave F-0007 alone`, `not F-0007`) is not named. a `#7` is another
+    tracker's."""
+    text = request or ""
+    own = IS_TICKET.match(text)
+    if own:
+        return [own.group(1)]
+    out = []
+    for m in NAMED.finditer(text):
+        before = re.split(r"[.,;:!?\n]", text[:m.start()])[-1]
+        if not NOT_THIS.search(before):
+            out.append("F-%04d" % int(m.group(1) or m.group(2)))
+    return list(dict.fromkeys(out))
 
 
 def coverage_of(text):

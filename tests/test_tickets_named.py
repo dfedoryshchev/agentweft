@@ -107,6 +107,20 @@ def test_a_standing_ticket_is_folded_only_when_the_request_names_it(
     assert ("F-0001 " + brief.FOLDED in second) is bool(folded)
 
 
+@pytest.mark.parametrize("request_, ids", [
+    ("do F-0001", ["F-0001"]), ("fix f-1 and F0012 please", ["F-0001",
+                                                            "F-0012"]),
+    ("leave F-0001 alone", []), ("do F-0002, not F-0001", ["F-0002"]),
+    ("everything on that page except F-0001", []),
+    ("don't touch F-0001; do F-0002", ["F-0002"]),
+    ("nothing else is left to do. do F-0001", ["F-0001"]),
+    ("F-0001 and F-0001", ["F-0001"]), ("ticket #1", []), ("the F1 key", []),
+    ("RF-1 and HALF-1", []), ("ticket F-0003: it is as F-0001 was", [
+        "F-0003"]), ("", []), (None, [])])
+def test_the_tickets_a_request_names(request_, ids):
+    assert brief.named_tickets(request_) == ids
+
+
 def test_the_planner_is_told_to_report_a_standing_ticket_not_to_fold_it():
     assert "none of them is this run's work unless the request names" \
         in brief.TICKETS_HEAD
