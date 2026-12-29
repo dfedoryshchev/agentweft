@@ -15,7 +15,7 @@ sys.path.insert(0, ".")
 from agentweft import providers
 from agentweft.guardrails.budget import Budget
 from agentweft.providers import cli_provider
-from agentweft.runner import engine, state, warm
+from agentweft.runner import engine, state, underway, warm
 
 __all__ = ["replay"]
 
@@ -274,8 +274,11 @@ def test_a_run_warms_only_with_the_flag_and_stops_before_it_writes_down(
         return self
 
     def stop(self):
-        runs = [p for p in state.RUNS.iterdir() if p.is_dir()]
-        seen.append(any((p / "handoff.md").exists() for p in runs))
+        heads = [(p / "handoff.md").read_text(encoding="utf-8").split("\n")
+                 for p in state.RUNS.iterdir()
+                 if (p / "handoff.md").exists()]
+        # each step leaves a head there too, so only the end's own counts
+        seen.append(any(not underway.is_one(lines) for lines in heads))
         self.stopped.set()
 
     monkeypatch.setattr(warm.Warmer, "start", start)
