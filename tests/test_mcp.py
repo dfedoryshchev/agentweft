@@ -106,6 +106,17 @@ def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():
     assert out[1]["id"] == 7 and out[1]["result"]["resultType"] == "complete"
 
 
+def test_a_line_nested_past_what_json_can_read_gets_a_parse_error():
+    stdin = io.StringIO("[" * 200000 + "\n" + json.dumps(
+        {"jsonrpc": "2.0", "id": 7, "method": "ping",
+         "params": {"_meta": META}}) + "\n")
+    stdout = io.StringIO()
+    server.serve(stdin, stdout)
+    out = [json.loads(l) for l in stdout.getvalue().split("\n") if l.strip()]
+    assert out[0]["error"]["code"] == -32700 and out[0]["id"] is None
+    assert out[1]["id"] == 7 and out[1]["result"]["resultType"] == "complete"
+
+
 def test_the_flows_a_run_loads_are_never_the_server_folder_s(tmp_path,
                                                              monkeypatch):
     from pathlib import Path

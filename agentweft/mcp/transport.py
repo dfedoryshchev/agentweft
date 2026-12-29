@@ -83,7 +83,7 @@ def loop(handle, stdin=None, stdout=None, apart=None):
     while True:
         try:
             msg = read(stdin)
-        except (ValueError, UnicodeDecodeError):
+        except (ValueError, UnicodeDecodeError, RecursionError):
             put({"jsonrpc": "2.0", "id": None,
                  "error": {"code": -32700, "message": "parse error"}})
             continue
