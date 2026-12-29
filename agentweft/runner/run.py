@@ -27,7 +27,8 @@ from agentweft.orchestrate import decisions, facts, project, synthesise
 from agentweft.guardrails.budget import Budget
 from agentweft.guardrails import police, sacrifice
 
-from .handoff import EMPTY, Handoff, back, parse, to_files, transcript
+from .handoff import (EMPTY, Handoff, back, on_record, parse, to_files,
+                      transcript)
 from . import brief as kept
 from . import investigate
 from .errors import Fatal, Outage, kind_of
@@ -2294,8 +2295,12 @@ class Run(object):
             # the investigator's findings are handed as its labelled lines;
             # its account of how it got them still travels
             prompt = prompt + previous.as_brief()
-        else:
+        elif previous:
             prompt = prompt + previous.as_prompt()
+        else:
+            ruled = on_record(self.rulings())
+            if ruled:
+                prompt = prompt + "\n" + "\n".join(ruled) + "\n"
         # last, so every go at the step shares the whole prompt before it
         prompt = prompt + self.gate_said.get(step, "")
         prompt = prompt + getattr(self, "ruled", {}).get(step, "") + last

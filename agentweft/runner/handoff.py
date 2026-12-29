@@ -1510,6 +1510,14 @@ def answers(block):
     return out, unread
 
 
+def on_record(rulings):
+    """-> the lines that hand a step the rulings on record, [] for none."""
+    if not rulings:
+        return []
+    return ["", "rulings on record, in decisions.md:"] + [
+        "- " + r for r in rulings]
+
+
 def brief(h):
     """the lines the next step reads first: the block, as that step's
     account, with the constraints and rulings in force on top. its open
@@ -1541,11 +1549,7 @@ def brief(h):
         out.append(ASKED_HEAD)
         out.extend("- " + question + " (asked by " + ", ".join(roles)
                    + " and went on)" for question, roles in went)
-    rulings = h.meta.get("rulings") or []
-    if rulings:
-        out.append("")
-        out.append("rulings on record, in decisions.md:")
-        out.extend("- " + r for r in rulings)
+    out.extend(on_record(h.meta.get("rulings")))
     b = h.block
     if b["state"] == MISSING:
         out.append("")

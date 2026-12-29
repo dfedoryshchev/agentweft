@@ -9,7 +9,7 @@
   ],
   "build-feature/conflict": [
     "planner.md go 1 38ce13b26bd7ea52fa032ac71ce780764d2a8f593902f3f4ec494471934cddea",
-    "planner.md go 2 8253135dc5bb01a9abec9cc1823609bbba7824d446fc6b5ff73af524bc95b397",
+    "planner.md go 2 e45e98731d4ba6d67617ab8291ace1111d3187d114939fa3a327f5eb7eb751c0",
     "retro.md go 1 21aea54b4660f4ec354ed7c25de92744917d94da4c96f899498ad29298ced784",
     "reviewer-runs.md go 1 82b9f76f814875f43300d2461cd5cb9346f057f7c8e581b02b34a092b33e5818",
     "reviewer.md go 1 42a9b3637ba735f19cd01c317a9605ac191b1b363109d9211b09267c0cabd129",
@@ -307,7 +307,7 @@
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
     "retro.md go 1 c01aa9f8213bc0239b4a3e4eb00c89012f93e20329dab1dd33262c84c72e03f5",
     "worker.md go 1 9397979fe50d1d69a7d533b6b412b1e25538b44d320be8bca9bd8b5ec196c480",
-    "worker.md go 2 bde5cbd258b25ba7f0afc6340872a0e7aba1785133ba6e47537e5f14c1904a9f"
+    "worker.md go 2 3d3bce4b33d7754a7892d9612feb5421ecc752d19931ae951e270cf99749e39d"
   ],
   "fix-with-test/no-answer": [
     "retro.md go 1 fd60fd25203f8b29f25ce933bf6cee8719f662db09110146266309ee59ca1cf8",
@@ -318,7 +318,7 @@
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
     "retro.md go 1 c166f31bec7fc8e06aacbd871fa42579dba9d5282ef91c525606d815756d5d4a",
     "worker.md go 1 9397979fe50d1d69a7d533b6b412b1e25538b44d320be8bca9bd8b5ec196c480",
-    "worker.md go 2 971c105541863454e37f0e98928a7ac126c38c49cbbc59ac32a6d7a8a2a41be0"
+    "worker.md go 2 9125ba9349f64a21f6b6571187f1c3a4f25997f3e809afa1d3013d51e98dbfee"
   ],
   "fix-with-test/no-red-asks": [
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
@@ -332,7 +332,7 @@
     "architect.md go 1 be18ff785dee6909babc3f9f4163f4e3e81babef001eb751aa8d471be5db6637",
     "retro.md go 1 c90a81ad8430ef9f27cb389b6f602b160b1733e852fef067ca6c36dba82c52f7",
     "worker.md go 1 9397979fe50d1d69a7d533b6b412b1e25538b44d320be8bca9bd8b5ec196c480",
-    "worker.md go 2 da78d2a16d61243aa4816cb587e5ccfa81865ccfb14cdc7e36d2a6b8a0d8af7e"
+    "worker.md go 2 139f1dc919b32c36de4163280e82c04f0a39a062486db5f3694c40752eb396a7"
   ],
   "fix-with-test/pass": [
     "patcher.md go 1 cd552328141ae5ec37303728a3980602ff501f3a32919c6a10ebfa641b64dfda",
@@ -361,7 +361,7 @@
     "patcher.md go 1 b4e1744190592c9281093ef8ee0918253179f3501520ea793786174d3abdd2d1",
     "retro.md go 1 88cfbb40098e825a615652676b85dea9ad6403de39d1042afe108e5bef5dce25",
     "worker.md go 1 9397979fe50d1d69a7d533b6b412b1e25538b44d320be8bca9bd8b5ec196c480",
-    "worker.md go 2 ba3e93a052906bfad4ddcaacd503df81daba5f6b5498f362f2b62c262afb7a92"
+    "worker.md go 2 01a171692ad2cd6b809d169d1c385cb4a56722b76727a422b3fac0c6ba2d1743"
   ],
   "fix-with-test/start-test-edited": [
     "worker.md go 1 9397979fe50d1d69a7d533b6b412b1e25538b44d320be8bca9bd8b5ec196c480",
@@ -448,7 +448,7 @@
   ],
   "ops-check/ruling-resume": [
     "planner.md go 1 907bc206000e4ca266b89953108f3cd536fdff2f8d71bffe93ea752efcbc64e0",
-    "planner.md go 2 3156079e3a9be2c824c7dff1694dee33fbebd66cd94253030fbb971b844929d8",
+    "planner.md go 2 33df9b66ffac9cb0f8746d2669de8e4ae05ee69c2da1778759f2b56d245c0dd6",
     "retro.md go 1 53596a255bc2ebfa70d7de0de6eb3104b3c99582d10a5d7c936ba2ff93fccd95",
     "reviewer.md go 1 be0a003a100c5274ad27166eda6e3595d618731fe61a9fc44c67c518bdbbb730",
     "worker.md go 1 39a81699308d6b526bb979b9d3d4be5584a893123e074a907caa37a39d6c309b"
@@ -512,7 +512,7 @@
     "retro.md go 1 9e01a01f915ca21427364494bb2a099d07c28532b9028efec52dc8a048fe6951",
     "reviewer.md go 1 ea7f38330bed133dd5516bad9c89c4ce2f3fa77c12cf6ed5da89045d2fdde181",
     "worker.md go 1 2d48a90c2c00d29310402e502a32a8d712eb9a98884c8de298ef2765fba1d141",
-    "worker.md go 2 d3ac2b95268eafbac850187eb60aa6869fcbbea3a4b9bdc50b705e7a4f675977"
+    "worker.md go 2 68c0f557dc7254d90d7608e29217b2f1d3c771c7a52c8f1ba6f48c8fad0df8bc"
   ],
   "release-notes/tool-fault": [
     "worker.md go 1 2d48a90c2c00d29310402e502a32a8d712eb9a98884c8de298ef2765fba1d141"
@@ -522,8 +522,8 @@
     "planner.md go 1 3e428ba854e733984eda4c7bb8e00a9e5631c46c3a119f21b05284a04cd29235",
     "retro.md go 1 740c7de90c7457a43311ea16decaf6a4ff03c85b019ec59ba028277783a925fd",
     "reviewer.md go 1 5d1bd2828368cde5f46b36890c7845e8859a103e97348f8b6517fcf6b8c1e139",
-    "worker.md task 1 go 1 4e1752c0bd0dc42cbc1ef02f072e160401cf04efa4b3d6d448581d3fef33c71b",
-    "worker.md task 2 go 1 4aab44fe541109b331594bd95f2a8b14b418c11f40e5862610f22293c06b3898"
+    "worker.md task 1 go 1 b99522b1f5c5b9376b483991deafa561ae8c5d16a401714abd7c976e583e7d77",
+    "worker.md task 2 go 1 df8af3b2a766a20735ab7809c857e3edfa8bf5b6d9a1bf8a705d83ff268717ac"
   ],
   "repo-audit/conflict": [
     "planner.md go 1 3e428ba854e733984eda4c7bb8e00a9e5631c46c3a119f21b05284a04cd29235"
@@ -593,11 +593,11 @@
   "repo-audit/ruling-resume": [
     "merge.md go 1 bf199cf867631b00151ea43d50a27391baa6a4ea4d588a01583e37e3d9babd17",
     "planner.md go 1 3e428ba854e733984eda4c7bb8e00a9e5631c46c3a119f21b05284a04cd29235",
-    "planner.md go 2 3156079e3a9be2c824c7dff1694dee33fbebd66cd94253030fbb971b844929d8",
+    "planner.md go 2 33df9b66ffac9cb0f8746d2669de8e4ae05ee69c2da1778759f2b56d245c0dd6",
     "retro.md go 1 e795d5a5888c20ebec8e7fac686dd19c9c21064535329593f5c7ed6b969bd128",
     "reviewer.md go 1 927cf831c2c5f89b4a479f9fb47b8b8dad271a5b33ee6a8b2480a6ea86725f9c",
-    "worker.md task 1 go 1 4e1752c0bd0dc42cbc1ef02f072e160401cf04efa4b3d6d448581d3fef33c71b",
-    "worker.md task 2 go 1 4aab44fe541109b331594bd95f2a8b14b418c11f40e5862610f22293c06b3898"
+    "worker.md task 1 go 1 fdaabb0912ae4b76c85c36e8caa9e7e605397b83be8e2a1edf6150d429f2763c",
+    "worker.md task 2 go 1 7ea9d4d26e2116ad4849c2bbf2264b87a1df244d688ab9474d7adafdee654e7f"
   ],
   "repo-audit/tool-fault": [
     "planner.md go 1 3e428ba854e733984eda4c7bb8e00a9e5631c46c3a119f21b05284a04cd29235"
@@ -672,7 +672,7 @@
     "retro.md go 1 8b1885793dfe4ca9bc9134d7435bb496d0df9b93a9e54f7a6cc0463fcd6822ac",
     "reviewer.md go 1 7f8514e0b78296e7d89650984a0c56cf2636061f7f807e32a9fede5c515bcaea",
     "worker.md go 1 04bb2bf1ddfdf679e8413b26b7edb7f5376b80d8d77d39559d6f9d704c96d4a3",
-    "worker.md go 2 65d4c4cbb3033dac6d3bd6a74972d11ad6fedf4c573e37f78639614750849e61"
+    "worker.md go 2 670855cf5f283b7082cdc96828a04561c5a3cfb9396a414b9b81b80a11784878"
   ],
   "summarise-and-check/tool-fault": [
     "worker.md go 1 04bb2bf1ddfdf679e8413b26b7edb7f5376b80d8d77d39559d6f9d704c96d4a3"
@@ -682,8 +682,8 @@
     "planner.md go 1 bfab7d955e2360a87f61b20112fb7778672491ec2845377684be8ffdada16541",
     "retro.md go 1 d220d8434553adf5fb2215a07f687fd27909b5a274b190e70e2e374eb85cd858",
     "reviewer.md go 1 26d3cf34c2055c3b75622cb3396fd9f615b794aa6b49ef7704f719f6846828b8",
-    "worker.md task 1 go 1 878751eaa0c0f4b658fe6e816cd54a70ed2b3f2659dc91f860bbd0fd67e1904e",
-    "worker.md task 2 go 1 a50eed53a2cacb28561250959d0c84a95cf957dfed81b4121aef5347d7ebeed6"
+    "worker.md task 1 go 1 1cb0fa4fac812c523c82360e4b41d903c0febcb6b5c83cad15eb51324219fe8f",
+    "worker.md task 2 go 1 b2687d22e5e4bd50b821e61c0713670d090ec35fc257621ab33e013fdc760a43"
   ],
   "weekly-digest/conflict": [
     "planner.md go 1 bfab7d955e2360a87f61b20112fb7778672491ec2845377684be8ffdada16541"
@@ -754,11 +754,11 @@
   "weekly-digest/ruling-resume": [
     "merge.md go 1 9144098908a4856570097ed9b69c15b01ffc63e223a80a0731b018db454acdc9",
     "planner.md go 1 bfab7d955e2360a87f61b20112fb7778672491ec2845377684be8ffdada16541",
-    "planner.md go 2 3156079e3a9be2c824c7dff1694dee33fbebd66cd94253030fbb971b844929d8",
+    "planner.md go 2 33df9b66ffac9cb0f8746d2669de8e4ae05ee69c2da1778759f2b56d245c0dd6",
     "retro.md go 1 f599bd675525d7bf89f6fa9858074952ee67494fb3c364d7690b5deae43f02f1",
     "reviewer.md go 1 432e5de27bc48d5ff44061bd27a49e96877640ac6debe07e879f452b1b2a2a58",
-    "worker.md task 1 go 1 878751eaa0c0f4b658fe6e816cd54a70ed2b3f2659dc91f860bbd0fd67e1904e",
-    "worker.md task 2 go 1 a50eed53a2cacb28561250959d0c84a95cf957dfed81b4121aef5347d7ebeed6"
+    "worker.md task 1 go 1 7752cfb13c91580f97cc043fcd27e301b3679162436c9f33c9394f17ffbc96ce",
+    "worker.md task 2 go 1 7d77be709713d971c1cd57b8337e91a5d834889f564c01d38305859afd75c0f7"
   ],
   "weekly-digest/tool-fault": [
     "planner.md go 1 bfab7d955e2360a87f61b20112fb7778672491ec2845377684be8ffdada16541"
