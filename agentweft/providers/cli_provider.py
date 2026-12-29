@@ -7,6 +7,8 @@ import time
 import uuid
 from pathlib import Path
 
+from agentweft.flow.spec import CACHE
+
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
                    effort_said, less, model_for, model_said, no_work, number,
                    register, unsent)
@@ -1417,6 +1419,9 @@ class CliProvider(Provider):
 
     def continues(self):
         return is_claude(self.command)
+
+    def cache_lives(self):
+        return CACHE if is_claude(self.command) else ()
 
     def holds(self, session):
         """the cli keeps its sessions itself, under its projects folder. one

@@ -167,8 +167,11 @@ def test_the_sides_are_not_the_same_size():
     #
     # the flow's `continue` and `session_size` are two more, one way: a phase
     # has no going again to carry a session through, and no session to size.
+    #
+    # `cache`, on the flow and on a step, is two more, one way: a phase makes
+    # no call whose cache it could name a lifetime for.
     assert len(compare.pairs()) == 9
-    assert len(compare.flow_only()) == 63
+    assert len(compare.flow_only()) == 65
     assert len(compare.phase_only()) == 7
 
 

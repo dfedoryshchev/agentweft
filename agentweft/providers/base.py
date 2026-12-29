@@ -3,9 +3,9 @@
 one method. everything else - a cli, an http api, a canned file - is a detail
 of whatever is implementing it, and the engine is not allowed to know.
 """
+import collections
 
-
-from agentweft.flow.spec import LEVELS
+from agentweft.flow.spec import CACHE, LEVELS
 
 
 def count(value):
@@ -311,6 +311,13 @@ def again(status):
     return status in (408, 409, 429) or status >= 500
 
 
+class Life(collections.namedtuple("Life", "span why")):
+    """how long a call's prompt cache is asked to live, one of the flow
+    file's `cache:` words, and the reason for it in words."""
+
+    __slots__ = ()
+
+
 class Provider(object):
     name = "provider"
     # whether a call on no connector takes the operator's MODEL / EFFORT when
@@ -344,6 +351,9 @@ class Provider(object):
     # keeps none, else {"from": the session's id or None to start one, and
     # what it had used as a whole: "usage", "models", "cost"}
     carry = None
+    # the Life the runner chose for the call about to be made's prompt cache,
+    # None when nobody did
+    cache = None
     # the connector a step picked this by, None for a block written inline,
     # and the credential its process is handed (`connectors.py`)
     connector = None
@@ -371,7 +381,27 @@ class Provider(object):
     transport = None
 
     def __init__(self, **opts):
+        if "cache" in opts and opts["cache"] not in CACHE:
+            raise ValueError("cache should be one of " + ", ".join(CACHE)
+                             + ", not " + repr(opts["cache"]))
         self.opts = opts
+
+    def cache_lives(self):
+        """-> the lifetimes the call about to be made can ask its prompt
+        cache for, () for a provider or a call that asks for none."""
+        return ()
+
+    def own_cache(self):
+        """-> the Life this provider's block names, None for none."""
+        said = self.opts.get("cache")
+        return Life(said, "its connector says so") if said else None
+
+    def runs_commands(self):
+        """-> whether a step on this provider can run a command itself: the
+        adapter starts a program that works in the place, and the step's
+        grant leaves it a shell."""
+        return bool(self.capabilities().get("edits_files")) and (
+            self.grant is None or "shell" in self.grant)
 
     @classmethod
     def capabilities(cls):

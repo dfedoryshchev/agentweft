@@ -1269,7 +1269,8 @@ def set_up(unrecorded):
     record.started_in(run.workdir, state.RUNS)
     run.record = record
     run.sessions = dict(record.data.get("sessions") or {})
-    if warm.wanted(sys.argv):
+    run.keeps_warm = warm.wanted(sys.argv)
+    if run.keeps_warm:
         warm.Warmer(run).start()
     record.data["signoff"] = run.signoff
     record.save(run.budget)

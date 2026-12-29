@@ -210,6 +210,10 @@ FLOW_ONLY = (
          "the session size a step that carries its session on aims under, "
          "and the edge past which the next go is advised to start fresh. a "
          "phase has no session to size."),
+    Pair("flow.cache", "",
+         "how long the prompt cache of the flow's calls is asked to live, "
+         "under a step's own `cache`; unsaid, the run chooses per call. a "
+         "phase makes no call of its own."),
     Pair("flow.facts_per_run", "",
          "how many new facts one run's retro may have the runner write. a "
          "phase keeps no facts of its own, so it has nothing to cap."),
@@ -308,6 +312,9 @@ FLOW_ONLY = (
          "whether a step that goes again carries its own session on or reads "
          "everything again. an agent is one session from start to end, and a "
          "phase has no word for going again."),
+    Pair("step.cache", "",
+         "the flow's `cache` for one step, over the flow's own. an agent "
+         "names no cache."),
     Pair("step.brief", "",
          "the flow's `brief` for one step, over the flow's own. an agent has "
          "no word for what was found before it."),

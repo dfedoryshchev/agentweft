@@ -124,7 +124,7 @@ KNOWN = ("name", "steps", "promises", "schedule", "timeout", "retro_timeout",
          "reviewers", "police", "network", "facts_per_run", "tickets_per_run",
          "lane", "conformance", "small_reviewers", "on_fallback",
          "connectors", "consults", "red_proof", "presets", "acceptance",
-         "test_stops", "retro_edits", "continue", "session_size")
+         "test_stops", "retro_edits", "continue", "session_size", "cache")
 # what the retro's edits do on a run it may edit (`runner/retro.py`): kept,
 # never made, or put back and kept as proposed; yaml reads a bare on or off
 # as true or false
@@ -171,7 +171,7 @@ SPEC_FILES = ("read-only", "additions")
 STEP_KNOWN = ("role", "prompt", "fanout", "on_redo", "must_produce", "workers",
               "gates", "provider", "preflight", "pause", "tier", "tools",
               "reports", "writes_tests", "writes", "effort", "verbosity",
-              "continue", "brief", "lens", "on_missed", "mutants")
+              "continue", "brief", "lens", "on_missed", "mutants", "cache")
 WRITES = ("tests", "product", "spec", "none")
 # a `writes: spec` step with no `tools:` of its own: looking and editing, no
 # shell, since a shell writes where no grant can say
@@ -224,6 +224,10 @@ RESUME = "resume"
 # the size line a carried session is read against, in tokens, by the advice
 # each go leaves for the next (`runner/warm.py`); not measured
 SESSION_SIZE_KNOWN = ("aim", "edge")
+# `cache` on a step, on the flow for every call, or on a connector: how long
+# the prompt cache is asked to live. unsaid, the run chooses per call
+# (`runner/cachelife.py`)
+CACHE = ("5m", "1h")
 
 
 def continues(step, raw=None):
@@ -795,6 +799,7 @@ def check(raw):
     if "continue" in raw and raw["continue"] not in CONTINUE:
         bad.append("continue should be one of " + ", ".join(CONTINUE))
     bad.extend(check_session_size(raw))
+    bad.extend(check_cache(raw))
     if "on_stop" in raw and raw["on_stop"] not in ON_STOP:
         bad.append("on_stop should be one of " + ", ".join(ON_STOP))
     if "on_fallback" in raw and raw["on_fallback"] not in ON_FALLBACK:
@@ -924,6 +929,7 @@ def check(raw):
                                    + ", ".join(GRANTS))
         if step.get("continue") is not None:
             bad.extend(at + c for c in check_continue(step))
+        bad.extend(at + c for c in check_cache(step))
         pre = step.get("preflight")
         if isinstance(pre, dict) and \
                 pre.get("mode", "flag") not in PREFLIGHT_MODES:
@@ -996,6 +1002,12 @@ def check_continue(step):
     if step["continue"] == RESUME and step.get("fanout"):
         return ["continue: resume on a fanned-out step, whose tasks run side"
                 " by side with no one session to carry on"]
+    return []
+
+
+def check_cache(block):
+    if "cache" in block and block["cache"] not in CACHE:
+        return ["cache should be one of " + ", ".join(CACHE)]
     return []
 
 

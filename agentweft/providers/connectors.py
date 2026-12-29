@@ -144,10 +144,12 @@ BUILT_IN = {"claude-sub": {"adapter": "claude-cli", "endpoint": FIRST_PARTY,
                            "auth": {"kind": KEY, "scheme": "x-api-key"}},
             "stub": {"adapter": "stub", "auth": {"kind": NONE}}}
 # what the operator's file may set on a built-in's name
-BUILT_IN_KEYS = ("models", "binary", "takeover")
+BUILT_IN_KEYS = ("models", "binary", "takeover", "cache")
 ASK = "ask"
 # the adapters that start a program of their own, the ones `binary:` is for
 STARTS = ("claude-cli", "codex-cli")
+# the adapters that ask for a prompt cache's lifetime, the ones `cache:` is for
+CACHES = ("claude-cli", "anthropic-messages")
 
 # the keys of a resolved block that are the connector's, not the provider's
 OWN = ("connector", "auth", "key_file", "scheme", "endpoint", "models",
@@ -481,7 +483,8 @@ def check_connector(name, block):
         node = schema.SCHEMA["$defs"]["connector"]["properties"]
         bad = [c for key in block for c in schema.check(block[key],
                                                         node[key], key)]
-        return bad or (binary_refused(dict(block, **BUILT_IN[name]))
+        whole = dict(block, **BUILT_IN[name])
+        return bad or (binary_refused(whole) + cache_refused(whole)
                        + ladder_refused(block.get("models")))
     old = old_spellings(block)
     if old:
@@ -534,6 +537,18 @@ def binary_refused(block):
     return []
 
 
+def cache_refused(block):
+    """-> complaints about a connector's `cache:`, the lifetime its calls'
+    prompt cache is asked for. an adapter of an installed package is not
+    held to it: core does not know what it asks."""
+    adapter = block.get("adapter")
+    if "cache" not in block or adapter in CACHES \
+            or adapter not in schema.ADAPTERS:
+        return []
+    return ["cache: " + str(adapter) + " asks for no cache lifetime; it"
+            " belongs to " + ", ".join(CACHES)]
+
+
 ENDPOINTS = {"claude-cli": ("anthropic", "gateway", "bedrock"),
              "anthropic-messages": ("anthropic", "gateway", "local")}
 # the endpoint kinds that are a vendor's own door: no base_url, the adapter's
@@ -558,7 +573,7 @@ def rules(block):
         block = dict(block, auth=dict(auth, kind=KEY))
     point = block.get("endpoint") or {}
     endpoint = point.get("kind")
-    bad = binary_refused(block)
+    bad = binary_refused(block) + cache_refused(block)
     if adapter == "stub":
         if kind != NONE:
             bad.append("auth: the stub answers without a credential, so its"
@@ -760,7 +775,7 @@ def resolve(name, block):
                 "models": by_tier(block.get("models")),
                 "profile": auth.get("profile"),
                 "cleared_as": credential_of(block), "resolved": RESOLVED})
-    for key in ("max_turns", "max_tokens", "binary"):
+    for key in ("max_turns", "max_tokens", "binary", "cache"):
         if key in block:
             out[key] = block[key]
     return out

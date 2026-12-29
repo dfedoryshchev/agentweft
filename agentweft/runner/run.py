@@ -34,8 +34,8 @@ from .errors import Fatal, Outage, kind_of
 from . import goal, prompts
 from .prompts import load_prompt
 from . import commits
-from . import (acceptance, consult, fan, levels, manifest, models, retro,
-               ruling, warm)
+from . import (acceptance, cachelife, consult, fan, levels, manifest, models,
+               retro, ruling, warm)
 from . import settings
 from . import state
 from . import summary
@@ -239,6 +239,10 @@ class Run(object):
         self.sessions = {}
         self.busy = set()
         self.warm_calls = {}
+        # what `cachelife` reads beside the flow: whether `--keep-warm` is on,
+        # and the seconds the run's gates' commands took
+        self.keeps_warm = False
+        self.command_took = {}
         self.lock = threading.Lock()
         self.record = None
         self.policing = police.mode(fm)
@@ -1891,7 +1895,7 @@ class Run(object):
         nothing."""
         from .gating import clocked
 
-        return [clocked(self.held(g, step), "")
+        return [cachelife.noted(self, g, clocked(self.held(g, step), ""))
                 for g in self.gates_for(step) if g.name == "command"]
 
     def effort_for(self, step, used):
@@ -2140,6 +2144,7 @@ class Run(object):
                 record.save(self.budget, secs=0)
             except (OSError, RuntimeError):
                 pass
+        used.cache = cachelife.chosen(self, step, used)
         try:
             answer = engine.call(prompt, timeout=self.timeout_for(step),
                                  cap=self.retries, step=step, provider=used)

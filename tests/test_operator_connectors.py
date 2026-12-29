@@ -214,7 +214,7 @@ def test_a_credential_in_an_inline_block_is_refused(block, said):
     ({"version": 1, "connectors": {"stub": {"adapter": "claude-cli"}}},
      "connectors: stub: is a built-in connector; the operator's file may set"
      " only"
-     " models, binary, takeover on it"),
+     " models, binary, takeover, cache on it"),
     ({"version": 1, "connectors": {"m": MINE}, "select": {"default": "zz"}},
      "select: default: zz names no connector"),
 ])

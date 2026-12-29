@@ -9,7 +9,7 @@ does not know fails the test that holds the two together.
 """
 import json
 
-from agentweft.flow.spec import LEVELS, TIERS
+from agentweft.flow.spec import CACHE, LEVELS, TIERS
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 ADAPTERS = ("anthropic-messages", "claude-cli", "codex-cli", "openai-chat",
@@ -106,6 +106,7 @@ SCHEMA = {
                     "propertyNames": TIER_KEYS,
                     "additionalProperties": {"$ref": "#/$defs/rung"}},
                 "takeover": {"enum": list(TAKEOVER)},
+                "cache": {"enum": list(CACHE)},
                 "binary": TEXT,
                 "max_turns": COUNT,
                 "max_tokens": {"type": "integer", "minimum": 1},

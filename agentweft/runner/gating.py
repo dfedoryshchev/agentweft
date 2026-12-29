@@ -11,7 +11,7 @@ from agentweft.guardrails.gates.redfirst_gate import said_of
 from agentweft.guardrails.gates.redtest_gate import as_ids, named_test
 from agentweft.mcp import context, preflight
 
-from . import leftred, ruling, stops, undone, wrongtest
+from . import cachelife, leftred, ruling, stops, undone, wrongtest
 from .handoff import without
 
 NEWLINE = chr(10)
@@ -378,9 +378,8 @@ def check_step(run, route, step, out, run_dir=None):
     if found:
         out.meta["past_end"] = found
     held = getattr(run, "held", lambda g, s: g.run)
-    results = [observing(g, as_found(run, clocked(held(g, step),
-                                                  without(out.output))))
-               for g in run.gates_for(step)]
+    results = [observing(g, as_found(run, cachelife.noted(run, g, clocked(
+        held(g, step), without(out.output))))) for g in run.gates_for(step)]
     order = getattr(run, "order", None)
     if order is not None:
         began = time.monotonic()

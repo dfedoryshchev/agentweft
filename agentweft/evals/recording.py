@@ -246,6 +246,23 @@ class Recorder(Provider):
     def carry(self, value):
         self.inner.carry = value
 
+    @property
+    def cache(self):
+        return self.inner.cache
+
+    @cache.setter
+    def cache(self, value):
+        self.inner.cache = value
+
+    def cache_lives(self):
+        return self.inner.cache_lives()
+
+    def own_cache(self):
+        return self.inner.own_cache()
+
+    def runs_commands(self):
+        return self.inner.runs_commands()
+
     def continues(self):
         return self.inner.continues()
 

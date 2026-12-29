@@ -4,6 +4,8 @@ import uuid
 
 import httpx
 
+from agentweft.flow.spec import CACHE
+
 from . import connectors
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
                    effort_said, model_said, no_work, register, unsent)
@@ -105,6 +107,11 @@ class ApiProvider(Provider):
 
     def continues(self):
         return True
+
+    def cache_lives(self):
+        """only a call that carries a session on marks a block for the
+        cache."""
+        return CACHE if self.carry is not None else ()
 
     def holds(self, session):
         with self.lock:
