@@ -1,3 +1,4 @@
+import io
 import os
 import sys
 import time
@@ -64,16 +65,22 @@ def load_env(place="."):
     # still the place's file, whatever the link points at
     whose = str(Path(".").resolve() / ".env")
     pairs = []
-    with open(".env", encoding="utf-8") as f:
-        for n, line in enumerate(f, 1):
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            k, eq, v = line.partition("=")
-            if not eq or not k:
-                raise ValueError(whose + " line " + str(n)
-                                 + " is not NAME=value")
-            pairs.append((k, v))
+    try:
+        text = Path(".env").read_bytes().decode("utf-8-sig")
+    except OSError as e:
+        raise ValueError(whose + " can't be read ("
+                         + (e.strerror or type(e).__name__) + ")")
+    except UnicodeDecodeError:
+        raise ValueError(whose + " is not UTF-8 text")
+    for n, line in enumerate(io.StringIO(text, newline=None), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        k, eq, v = line.partition("=")
+        if not eq or not k:
+            raise ValueError(whose + " line " + str(n)
+                             + " is not NAME=value")
+        pairs.append((k, v))
     keep, aside = settings.sorted_out(pairs, whose, place)
     applied(keep, whose)
     settings.PLACE_ENV.update(aside)

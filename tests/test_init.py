@@ -1403,3 +1403,21 @@ def test_init_force_over_a_settings_file_with_a_byte_order_mark_keeps_a_run(
 
 def test_an_answer_of_a_digit_that_is_no_number_picks_nothing():
     assert init.picked("\u00b2", ["runner", "api"]) is None
+
+
+@pytest.mark.parametrize("kind", ["not utf-8", "a folder"])
+def test_a_dot_env_that_cannot_be_read_as_text_is_said_by_its_file(
+        place, kind):
+    if kind == "a folder":
+        (place / ".env").mkdir()
+    else:
+        (place / ".env").write_bytes(b"AGENTWEFT_RETRIES=2\r\n# caf\xe9\r\n")
+    with pytest.raises(ValueError) as e:
+        engine.load_env(place)
+    assert str(place / ".env") in str(e.value)
+
+
+def test_a_dot_env_opening_with_a_byte_order_mark_is_read_past_it(place):
+    (place / ".env").write_bytes(b"\xef\xbb\xbfAGENTWEFT_RETRIES=2\r\n")
+    engine.load_env(place)
+    assert os.environ["AGENTWEFT_RETRIES"] == "2"
