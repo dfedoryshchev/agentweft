@@ -1,0 +1,324 @@
+"""the shipped flows whole on a declared vitest suite, on canned answers, and
+the control test that is run before the first of them is asked for.
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import suitegates, suites
+from agentweft.orchestrate import project
+from agentweft.runner import (engine, errors, once, prompts, resume, state,
+                              stops)
+from agentweft.runner.config import config
+
+from test_commit_modes import git, read
+from test_suite_gates import A, B, NL, STUB, put, said
+from test_wrong_test import PLAN
+
+FLOWS = Path(__file__).resolve().parents[1] / "flows"
+CONTROL = "src/old.test.ts"
+TESTER = said(A)
+WORKER = "- src/util.ts: count" + NL
+OK = "VERDICT: ok" + NL + NL + WORKER
+NAMED = ("VERDICT: ok" + NL + "WOULD PASS: one that changes the default" + NL
+         + "CATCH: the default is as it was" + NL + NL + WORKER)
+CODE = ("src/util.ts", "export const other = 1; export const count = 2")
+
+
+class Web(object):
+    """a project with a declared suite and a model that answers in turn."""
+
+    def __init__(self, tmp_path, monkeypatch):
+        self.tmp, self.patch = tmp_path, monkeypatch
+        self.place = tmp_path / "my [web] (app)"
+        self.log = tmp_path / "log.txt"
+        put(self.place, "TASK.md", "count the words")
+        put(self.place, "src/util.ts", "export const other = 1")
+        put(self.place, CONTROL, "!pass")
+        git(self.place, "init", "-q")
+        git(self.place, "add", ".")
+        git(self.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-qm", "start")
+        self.declare()
+        monkeypatch.setattr(prompts, "FLOW_ROOT", [str(FLOWS)])
+        monkeypatch.setattr(resume, "JOURNAL", tmp_path / "runs/journal.md")
+        monkeypatch.chdir(tmp_path)
+
+    def declare(self, **more):
+        suite = dict({"name": "unit", "runner": "vitest", "files": [
+            "src/**/*.test.ts"], "start": [sys.executable, STUB,
+                                           str(self.log)],
+            "control": CONTROL}, **more)
+        (self.tmp / "web.yml").write_text(json.dumps({
+            "project": {"name": "web"}, "tests": [
+                {k: v for k, v in suite.items() if v is not None}]}),
+            encoding="utf-8")
+
+    def run(self, flow, answers, writes, *args, again=False):
+        """-> (exit code, the steps asked). `writes` is {step: [the files
+        each of its goes writes]}."""
+        asked, self.sent = [], []
+
+        def call(prompt, timeout=None, cap=3, step="?", provider=None):
+            n = asked.count(step)
+            asked.append(step)
+            self.sent.append(prompt)
+            goes = writes.get(step) or [()]
+            for rel, text in goes[min(n, len(goes) - 1)]:
+                put(self.place, rel, text)
+            out = answers.get(step) or ["nothing to keep"]
+            out = out[min(n, len(out) - 1)]
+            if isinstance(out, Exception):
+                raise out
+            return out, False
+
+        self.patch.setattr(engine, "call", call)
+        self.patch.setattr(sys, "argv", ["run.py", flow, "--force"] + (
+            [] if again else ["--workdir", str(self.place), "--task",
+                              "count the words", "--project",
+                              str(self.tmp / "web.yml")])
+            + [str(a) for a in args])
+        code = engine.main()
+        return code, [s for s in asked if s != "retro.md"]
+
+    def folder(self):
+        return sorted(p for p in state.RUNS.iterdir()
+                      if (p / "manifest.json").is_file())[-1]
+
+
+@pytest.fixture
+def web(tmp_path, monkeypatch):
+    return Web(tmp_path, monkeypatch)
+
+
+def test_build_feature_runs_whole_on_vitest(web, capsys):
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "!load count")]],
+         "worker.md": [[CODE, (B, "other")]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert asked[:5] == ["planner.md", "tester.md", "worker.md",
+                         "reviewer.md", "reviewer-runs.md"]
+    out = capsys.readouterr().out
+    assert "the control test src/old.test.ts is green" in out
+    gates = read(web.folder() / "gates.md")
+    assert "PASS red-test - red, src/a.test.ts did not load: Error: Failed" \
+        in gates
+    assert "PASS command - exit 0: 6 tests ran in 3 files, none failed" \
+        in gates
+    assert "PASS red-first - 1 test file red before the code and green now:" \
+        " src/a.test.ts; not shown red" in gates
+    assert "1 written first and red; 1 more, not shown red (no coverage)" \
+        in page
+    assert "- red before the code, as the run saw it, and green now" in page
+    reviewer = web.sent[3]
+    assert "red is as the run saw it before the code" in reviewer
+    assert "on the start commit" not in reviewer.split("red-first gate")[1] \
+        .split(NL)[0]
+
+
+def test_a_guard_the_reviewer_asks_for_does_not_end_the_run(web):
+    """the case is green on the code, as it was on the start: a pin, and the
+    run goes on from the reviewer after."""
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER, said(B)],
+        "worker.md": [WORKER], "reviewer.md": [NAMED],
+        "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "count")], [(B, "other")]],
+         "worker.md": [[CODE]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert asked[:6] == ["planner.md", "tester.md", "worker.md",
+                         "reviewer.md", "tester.md", "reviewer-runs.md"]
+    assert B + " is a pin: every test in it passes as the code stands" in page
+
+
+def test_a_case_the_reviewer_asks_for_that_fails_goes_to_the_code(web):
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER, said(B)],
+        "worker.md": [WORKER], "reviewer.md": [NAMED],
+        "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "count")], [(B, "more")]],
+         "worker.md": [[CODE], [(CODE[0], CODE[1] + "; const more = 3")]]})
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+    assert asked[:7] == ["planner.md", "tester.md", "worker.md",
+                         "reviewer.md", "tester.md", "worker.md",
+                         "reviewer.md"]
+    gates = read(web.folder() / "gates.md")
+    assert "PASS red-test - fails on the code as it is now, not shown red" \
+        in gates
+
+
+def test_fix_with_test_runs_whole_on_vitest(web):
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [said(A + "::counts two words, not one")],
+        "patcher.md": [WORKER], "verify.md": ["VERDICT: ok" + NL]},
+        {"worker.md": [[(A, "count")]], "patcher.md": [[CODE]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    gates = read(web.folder() / "gates.md")
+    assert "PASS red-test - green: src/a.test.ts: 2 tests ran" in gates
+    # the title is off the line the steps after it read
+    assert TESTER.split(NL)[1] + NL in web.sent[1]
+    assert "counts two words" not in web.sent[1]
+    assert "run src/a.test.ts --allowOnly=false" in page
+
+
+def test_a_step_whose_test_never_ran_is_sent_back_and_never_reaches_the_code(
+        web):
+    code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},
+                          {"worker.md": [[(A, "!skip")]]})
+    assert code == stops.EXIT_STOP
+    assert set(asked) == {"worker.md"} and len(asked) > 1
+    assert "all skipped" in web.sent[1]
+
+
+def test_a_runner_that_goes_missing_mid_run_stops_and_blames_no_step(web):
+    code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},
+                          {"worker.md": [[(A, "!die")]]})
+    assert code == stops.EXIT_STOP and asked == ["worker.md"]
+    why = read(web.folder() / "why.md")
+    assert "worker.md was not sent back: the gate could not run" in why
+
+
+def test_a_resume_after_the_code_carries_on_with_its_proof(web, capsys):
+    """the patcher adds a case to the proved file and leaves the suite red,
+    so the run stops; the next leg starts at the patcher."""
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    code, asked = web.run("fix-with-test", answers, {
+        "worker.md": [[(A, "count")]],
+        "patcher.md": [[CODE, (A, "more")]]})
+    assert code == stops.EXIT_STOP and asked[-1] == "patcher.md"
+    first = web.folder().name
+    capsys.readouterr()
+    code, asked = web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], CODE[1] + "; const more = 3")]]},
+        "--resume", first, again=True)
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert asked[0] == "patcher.md"
+    assert "the control test src/old.test.ts is green" \
+        in capsys.readouterr().out
+    assert "src/a.test.ts is not as it was when it was shown red" in page
+
+
+def test_a_step_a_suite_gate_sent_back_is_told_why_after_an_outage(web):
+    """the go the provider's limit cut is the last one there is: the next leg
+    hands it what the suite said, and holds the red the first leg saw."""
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [said(A)],
+        "patcher.md": [WORKER, errors.Outage("hit your limit", "7pm")]},
+        {"worker.md": [[(A, "count")]],
+         "patcher.md": [[(CODE[0], "export const other = 2")], []]})
+    assert asked == ["worker.md", "patcher.md", "patcher.md"]
+    told = web.sent[2][web.sent[2].index("your last answer failed a gate"):]
+    assert "not green: src/a.test.ts" in told
+    code, asked = web.run("fix-with-test", {
+        "patcher.md": [WORKER], "verify.md": ["VERDICT: ok" + NL]},
+        {"patcher.md": [[CODE]]}, "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+    assert asked[0] == "patcher.md" and web.sent[0].endswith(told)
+    assert "PASS red-test - green: src/a.test.ts" \
+        in read(web.folder() / "gates.md")
+
+
+# --- the control test
+
+
+@pytest.mark.parametrize("how, more, words", [
+    ("!fail", {}, "the control test src/old.test.ts: 1 of 2 tests failed"),
+    ("!load x y", {}, "the control test src/old.test.ts did not load"),
+    ("!skip", {}, "but no test ran"),
+    ("!pass", {"start": [sys.executable, "gone.mjs"]}, "no results file"),
+    ("!pass", {"start": ["no-such-program"]},
+     "not on PATH: no-such-program"),
+    ("!hang", {"timeout": 1}, "timed out after 1s"),
+    ("!pass", {"control": "src/gone.test.ts"},
+     "the control test src/gone.test.ts is no file in"),
+])
+def test_a_run_is_refused_when_its_control_test_is_not_green(web, capsys, how,
+                                                             more, words):
+    put(web.place, CONTROL, how)
+    web.declare(**more)
+    code, asked = web.run("fix-with-test", {}, {})
+    out = capsys.readouterr().out
+    assert code == 1 and asked == []
+    line, = [l for l in out.splitlines() if l.startswith("refused before")]
+    assert line.startswith("refused before any step, nothing is spent: ")
+    assert words in line
+    assert "then start it again" in line or "as control:" in line
+    assert not state.RUNS.is_dir() or not [
+        p for p in state.RUNS.iterdir() if (p / "manifest.json").exists()]
+
+
+def test_with_no_control_the_run_says_so_and_goes_on(web, capsys):
+    web.declare(control=None)
+    code, asked = web.run("fix-with-test", {}, {})
+    assert asked and "tests: unit names no control:" \
+        in capsys.readouterr().out
+
+
+def test_what_the_control_writes_is_part_of_the_start(web, monkeypatch):
+    real = suitegates.one
+
+    def one(suite, file, place, *args):
+        if file == CONTROL:
+            put(web.place, "coverage.txt", "a report")
+        return real(suite, file, place, *args)
+
+    monkeypatch.setattr(suitegates, "one", one)
+    code, _ = web.run("fix-with-test", {
+        "worker.md": [said(A)], "patcher.md": [WORKER],
+        "verify.md": ["VERDICT: ok" + NL]},
+        {"worker.md": [[(A, "count")]], "patcher.md": [[CODE]]})
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+
+
+def ready(web, flow, runs=lambda s, g: True, raw=None, **how):
+    fm = config(flow)
+    fm.raw.update(raw or {})
+    held = project.hold(file=str(web.tmp / "web.yml"))
+    return suitegates.ready(suites.apply(fm, held), runs, web.place, **how)
+
+
+def test_a_resumed_leg_is_refused_only_for_a_runner_that_does_not_run(
+        web, capsys):
+    put(web.place, CONTROL, "!fail")
+    ready(web, "fix-with-test", resuming=True)
+    assert "failed. sums > is red" in capsys.readouterr().out
+    (web.place / CONTROL).unlink()
+    ready(web, "fix-with-test", resuming=True)
+    assert "is no file in" in capsys.readouterr().out
+    put(web.place, CONTROL, "!die")
+    with pytest.raises(ValueError, match="the config does not load"):
+        ready(web, "fix-with-test", resuming=True)
+
+
+def test_no_control_is_run_for_a_flow_that_starts_no_suite(web):
+    ready(web, "fix-with-test", runs=lambda s, g: False)
+    suitegates.ready(config("fix-with-test"), lambda s, g: True, web.place)
+    assert not web.log.exists()
+
+
+def test_a_flow_that_shows_its_red_by_a_replay_alone_is_refused(web):
+    with pytest.raises(ValueError, match="own-step shows its red by a replay"):
+        ready(web, "fix-with-test", raw={"red_proof": "own-step"})
+    assert not web.log.exists()
+
+
+def test_a_scored_run_is_refused_the_same(web, monkeypatch):
+    own = web.place / "orchestrate" / "project.yml"
+    own.parent.mkdir()
+    put(web.place, CONTROL, "!fail")
+    own.write_bytes((web.tmp / "web.yml").read_bytes())
+    asked = []
+    monkeypatch.setattr(engine, "call", lambda *a, **k: asked.append(k))
+    with pytest.raises(ValueError, match="nothing is spent"):
+        once.run_once("fix-with-test", workdir=str(web.place), task="count")
+    assert asked == []

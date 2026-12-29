@@ -11,7 +11,8 @@ from agentweft.roles import resolver
 from .config import config, due, steps, where
 from agentweft.flow.spec import REVIEWER, lead_of, off_lead, step_id
 from agentweft.guardrails import (baseline, briefing, factsguard, redorder,
-                                  sacrifice, signoff, skips, snapshot, suites)
+                                  sacrifice, signoff, skips, snapshot,
+                                  suitegates, suites)
 from agentweft.orchestrate import decisions, park, project
 from agentweft.providers import connectors
 
@@ -959,6 +960,9 @@ def set_up(unrecorded):
             if on_test_path(fm) else ""
         if split:
             raise ValueError("refused before any step: " + split)
+        suitegates.ready(on_suites(fm, held_project, started_in or named),
+                         gate_runs(held_skips, tests_skipped),
+                         where(fm, started_in or named), bool(pick_up))
         if pick_up:
             from .asking import restore_kept
 

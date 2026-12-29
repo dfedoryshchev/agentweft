@@ -436,8 +436,27 @@ whole suite runs, since the words it narrows by are pytest's. with no
 what a runner printed and each results file are kept in the run's folder,
 under `results/`. a `beforeEach` that throws fails
 its tests before their bodies run, and vitest's junit file does not tell that
-from a body that threw. `control:` (a small test file known to be green) is
-checked and read by nothing yet.
+from a body that threw.
+
+a file that does not load is red here when the change adds what it misses, and a
+broken install fails to load every file the same way. `control:` tells the two
+apart: a small test file that passes today. it is run in the place before the
+first step, and a run whose control is not green is refused with nothing spent,
+in one line that says what to run and get green. a checkout made with
+`--worktree` holds no `node_modules`, so it is refused there too. a resumed run
+finds the place as a step left it: there only a runner that does not run
+refuses, and a control that is not green is printed. with no `control:` the run
+says so and goes on.
+
+    tests:
+      - name: unit
+        runner: vitest
+        files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+        start: [node, node_modules/vitest/vitest.mjs]
+        control: src/util/format.test.ts
+        timeout: 120
+        suite_timeout: 900
+        replay: off
 
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats
 name a path in their own prose; 0 of the 24 steps on the flow side do, because

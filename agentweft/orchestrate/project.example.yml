@@ -107,7 +107,9 @@ spec: [TASK.md, docs/architecture.md, docs/api]
 # the runner the project's tests are on, when it is not pytest. every gate of a
 # flow that starts pytest starts this one in its place, and every step is told.
 # `start` is how the runner starts here, the runner itself and no npx; the words
-# for one file, the whole suite and a results file are agentweft's to add. one
+# for one file, the whole suite and a results file are agentweft's to add.
+# `control` is a small test file that passes today: it is run before the first
+# step, and a run whose control is not green is refused with nothing spent. one
 # suite, and vitest is the only runner there is. see docs/orchestrate.md.
 #
 # tests:
@@ -115,3 +117,7 @@ spec: [TASK.md, docs/architecture.md, docs/api]
 #     runner: vitest
 #     files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
 #     start: [node, node_modules/vitest/vitest.mjs]
+#     control: src/util/format.test.ts
+#     timeout: 120
+#     suite_timeout: 900
+#     replay: off

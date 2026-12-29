@@ -194,7 +194,7 @@ def test_a_resume_drops_a_proof_whose_file_is_gone(web, tmp_path):
 @pytest.mark.parametrize("how, state", [
     ("count", "red"), ("!pass", "green"), ("!load nope", "error"),
     ("!skip", "exit 0, but no test ran: src/a.test.ts has 1, all skipped"),
-    ("!die", "could not start: exit 1 and no results file")])
+    ("!die", "could not run: exit 1 and no results file")])
 def test_one_file_is_read_from_its_results_everywhere(web, how, state):
     put(web.place, A, how)
     cmd = web.suite.command(True)

@@ -88,6 +88,52 @@ def failed(gate, ran, said):
     return r
 
 
+def ready(fm, runs, place, resuming=False):
+    """raises ValueError, before a step is paid for, when the suite `fm` is
+    on cannot show red in `place`: its control test, a file known to be
+    green, is not. a broken install fails every test the way a missing
+    module does, and only this tells the two apart. `runs(step, gate)` says
+    whether the leg can start a gate; with none of them on a suite nothing
+    is run. a resumed leg finds the place as a step left it, so there only a
+    runner that cannot run refuses, and a control that is not green is
+    printed."""
+    from agentweft.flow.spec import own_steps
+
+    suite = next((of(g.get("command")) for s in fm.steps
+                  for g in s.get("gates") or []
+                  if of(g.get("command")) and runs(s, g)), None)
+    if suite is None:
+        return
+    refused = "refused before any step, nothing is spent: "
+    if own_steps(fm.raw) and any(
+            g.get("gate") == "red-first" and runs(s, g)
+            for s in fm.steps for g in s.get("gates") or []):
+        raise ValueError(refused + "red_proof: own-step shows its red by a"
+                         " replay, and " + NO_REPLAY)
+    if suite.control is None:
+        print("tests: " + suite.name + " names no control:, so nothing shows"
+              " before the first step that its runner works here")
+        return
+    file = _file(suite.control, place)
+    if file:
+        o = one(suite, file, place).outcome
+        if o.state == suites.GREEN:
+            print("the control test " + file + " is green")
+            return
+        said = "the control test " + named_in(file, o)
+        todo = ". make `" + subprocess.list2cmdline([
+            file if w == suites.TEST else w for w in suite.command(True)]) \
+            + "` pass in " + str(place) + ", then start it again"
+    else:
+        said = "the control test " + suite.control + " is no file in " \
+            + str(place)
+        todo = ". name a small test file that passes there as control:"
+    if resuming and (not file or o.state != suites.BROKE):
+        print(said + ", as the run left the place")
+        return
+    raise ValueError(refused + said + todo)
+
+
 def place_of(gate):
     return Path(gate.where) if gate.where else Path.cwd()
 
@@ -443,8 +489,7 @@ def one_said(suite, file, place, seconds=None, keep=None):
         return o.state, o.why
     if o.state == suites.LOAD:
         return "error", "did not load" + (": " + o.why if o.why else "")
-    return ("could not start: " if o.state == suites.BROKE else "") + o.said, \
-        ""
+    return ("could not run: " if o.state == suites.BROKE else "") + o.said, ""
 
 
 def sha_now(place, f):
