@@ -93,10 +93,11 @@ def unmarked(text):
 def typed(entry):
     """-> the text the operator typed that a transcript line holds, CRLF read
     as one line break and the markup Claude Code keeps a command in taken off
-    (`unmarked`); None for any other line: a tool's result, the
-    model's turn, an entry Claude Code marks `isMeta` (a loaded skill's
-    body, put in the operator's turn), a notice Claude Code put there
-    (`<task-notification>`), or a line that is only its markup."""
+    (`unmarked`), an image or a file sent beside it left out; None for any
+    other line: a tool's result, the model's turn, an entry Claude Code
+    marks `isMeta` (a loaded skill's body, put in the operator's turn), a
+    notice Claude Code put there (`<task-notification>`), or a line that is
+    only its markup."""
     if not isinstance(entry, dict) or entry.get("type") != "user" or \
             entry.get("isMeta") is True:
         return None
@@ -105,11 +106,11 @@ def typed(entry):
         return None
     content = message.get("content")
     if isinstance(content, list):
-        if any(isinstance(b, dict) and b.get("type") != "text"
+        if any(isinstance(b, dict) and b.get("type") == "tool_result"
                for b in content):
             return None
         content = "\n".join(b.get("text") or "" for b in content
-                            if isinstance(b, dict))
+                            if isinstance(b, dict) and b.get("type") == "text")
     if not isinstance(content, str) or not content.strip():
         return None
     if content.lstrip().startswith(NOTIFICATION):

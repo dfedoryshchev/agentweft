@@ -571,3 +571,21 @@ def test_the_opening_line_names_the_run_that_holds_a_folder_above(
     monkeypatch.setattr(door, "status", lambda run: waiting(run, "NEEDS: x"))
     said = " | ".join(notice.hello_lines(str(place / "src" / "deep")))
     assert "run f-1 is waiting" in said, said
+
+
+@pytest.mark.parametrize("sent, kind", [("image", "image/png"),
+                                        ("document", "application/pdf")])
+def test_a_typed_line_sent_with_a_pasted_image_or_file_is_the_operator_s(
+        sent, kind):
+    entry = typed_entry([{"type": "text", "text": "only fix the crash"},
+                         {"type": sent, "source": {
+                             "type": "base64", "media_type": kind,
+                             "data": "AA=="}}])
+    assert notice.typed(entry) == "only fix the crash"
+
+
+def test_a_tool_s_result_is_still_no_line_typed():
+    entry = typed_entry([{"type": "tool_result", "tool_use_id": "toolu_x",
+                          "content": "done"},
+                         {"type": "text", "text": "done"}])
+    assert notice.typed(entry) is None
