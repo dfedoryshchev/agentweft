@@ -180,13 +180,16 @@ def bounds(lines, opened, closed):
     """-> ([the lines `opened` matches], [those `closed` does]), by index:
     the ones outside a code fence when a whole block stands there, since one
     in a fence is an example then, else all of them."""
-    shown = verbs.visible("\n".join(lines))
-    opens = [n for n, l in shown if opened.match(l)]
-    closes = [n for n, l in shown if closed.match(l)]
-    if opens and closes and closes[-1] > opens[-1]:
-        return opens, closes
-    return ([n for n, l in enumerate(lines) if opened.match(l)],
-            [n for n, l in enumerate(lines) if closed.match(l)])
+    for shown in (verbs.visible("\n".join(lines)), list(enumerate(lines))):
+        opens = [n for n, l in shown if opened.match(l)]
+        closes = [n for n, l in shown if closed.match(l)]
+        # a marked opening with no end under it, after another, is a heading
+        while len(opens) > 1 and MARKED.search(lines[opens[-1]]) \
+                and not any(n > opens[-1] for n in closes):
+            opens.pop()
+        if opens and closes and closes[-1] > opens[-1]:
+            break
+    return opens, closes
 
 
 def parse(text):
@@ -198,10 +201,6 @@ def parse(text):
     opens, closes = bounds(lines, OPEN, CLOSE)
     if not opens:
         return None, ""
-    # a marked FACTS with no END FACTS under it, after another, is a heading
-    while len(opens) > 1 and MARKED.search(lines[opens[-1]]) \
-            and not any(n > opens[-1] for n in closes):
-        opens.pop()
     start = opens[-1]
     end = next((n for n in closes if n > start), None)
     if end is None:
@@ -233,8 +232,10 @@ def parse(text):
     return items, ""
 
 
-EDITS_OPEN = re.compile(r"^\s*(?:#+\s*)?EDITS\s*:?\s*$")
-EDITS_CLOSE = re.compile(r"^\s*(?:#+\s*)?END EDITS\s*$")
+EDITS_OPEN = re.compile(r"^\s*(?:#+\s*)?[*`_]{0,3}EDITS[*`_]{0,3}"
+                        r"(?:\s*:[*`_]{0,3})?\s*$")
+EDITS_CLOSE = re.compile(r"^\s*(?:#+\s*)?[*`_]{0,3}END EDITS[*`_]{0,3}"
+                         r"(?:\s*[:.][*`_]{0,3})?\s*$")
 EDIT_HEAD = re.compile(r"^edit\s*:\s*(.*?)\s*$")
 EDIT_FIELDS = ("why", "gap", "evidence")
 
@@ -251,7 +252,9 @@ def edits_of(text):
     start = opens[-1]
     end = next((n for n in closes if n > start), None)
     if end is None:
-        return None, "no END EDITS line"
+        # in marks and with no end it is a heading over prose, no block
+        return None, "" if MARKED.search(lines[start]) \
+            else "no END EDITS line"
     out = []
     for raw in lines[start + 1:end]:
         if not raw.strip() or FENCE.match(raw):

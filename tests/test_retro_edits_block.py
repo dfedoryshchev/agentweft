@@ -4,6 +4,8 @@ evidence the record does not hold."""
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import factsguard, retrofence, snapshot
 from agentweft.runner import retro, stops, upkeep
@@ -167,3 +169,23 @@ def test_an_entry_with_no_why_or_no_evidence_puts_its_edit_back(tmp_path):
     said_of = dict((e["path"], e["why"]) for e in out.entries)
     assert said_of == {"README.md": "its EDITS entry has no why",
                        "docs/b.md": "its EDITS entry has no evidence"}
+
+
+@pytest.mark.parametrize("head,end", [
+    ("**EDITS**", "**END EDITS**"), ("**EDITS:**", "END EDITS."),
+    ("`EDITS`:", "`END EDITS`"), ("## **EDITS**", "## END EDITS:")])
+def test_an_edits_block_in_bold_or_code_is_read_as_the_plain_one(head, end):
+    entries, why = upkeep.edits_of(NL.join([
+        "what i changed:", "", head, "edit: README.md", "  why: it was wrong",
+        end, "that is all."]))
+    assert why == ""
+    assert [(e["path"], e["why"]) for e in entries] == [
+        ("README.md", "it was wrong")]
+
+
+def test_a_marked_edits_heading_with_no_block_is_no_block():
+    assert upkeep.edits_of("**EDITS**" + NL + NL + "none this time") == (
+        None, "")
+    assert upkeep.edits_of(NL.join([
+        "EDITS", "edit: a.md", "END EDITS", "", "**EDITS**", "none more"])) \
+        == ([{"path": "a.md", "why": "", "gap": "", "evidence": ""}], "")
