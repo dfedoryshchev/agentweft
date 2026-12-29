@@ -1,5 +1,6 @@
 import datetime
 import errno
+import os
 from pathlib import Path
 
 import yaml
@@ -50,6 +51,23 @@ def where(fm, given=None):
     if not path.is_dir():
         raise ValueError("workdir " + str(named) + ": not a directory")
     return path
+
+
+def no_folder(flag, argv):
+    """-> why the folder `flag` names in argv can be none, "" when it may be:
+    a name longer than a disk takes is an error of its own to whatever looks
+    for it first, not a folder that is not there."""
+    if flag not in argv or len(argv) <= argv.index(flag) + 1:
+        return ""
+    named = argv[argv.index(flag) + 1]
+    try:
+        os.stat(named)
+    except OSError as e:
+        if e.errno == errno.ENAMETOOLONG:
+            return flag + " " + named + ": " + e.strerror.lower()
+    except ValueError:
+        pass
+    return ""
 
 
 VERDICTS = ("ok", "redo")

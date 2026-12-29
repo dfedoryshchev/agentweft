@@ -1,8 +1,9 @@
+import json
 import sys
 from pathlib import Path
 
 from . import doorcli, state, task
-from .config import config
+from .config import config, no_folder
 from .prompts import FLOW_ROOT, flow_path
 
 
@@ -134,8 +135,6 @@ def listed_flows(argv):
 
 
 def list_json(argv):
-    import json
-
     try:
         root, starts, listed = listed_flows(argv)
     except ValueError as e:
@@ -682,6 +681,22 @@ def cmd_worktree():
     return worktrees.cmd()
 
 
+# the commands that look in the folder `--flows` names; `size` does only for
+# the flow it is given
+READ_FLOWS = ("list", "show", "step", "doctor", "check", "vocab")
+
+
+def nowhere(name, argv):
+    """-> why the folders argv names for command `name` can be none, "" for a
+    command that does not look there."""
+    why = ""
+    if name in READ_FLOWS or (name == "size" and "--flow" in argv):
+        why = no_folder("--flows", argv)
+    if name == "step":
+        why = why or no_folder("--workdir", argv)
+    return why
+
+
 def command(name):
     """-> the exit code of one of COMMANDS. `--flows` is read here, so it
     names the folder for every command and not only for a run."""
@@ -696,8 +711,23 @@ def command(name):
             print("--flows needs a directory")
             return 1
         FLOW_ROOT[0] = sys.argv[i + 1]
+    if nowhere(name, sys.argv):
+        return refused(name, nowhere(name, sys.argv))
     code = COMMANDS[name]()
     return 1 if cut_short() and not code else code
+
+
+def refused(name, why):
+    """-> 1, once `why` is said the way the command answers: an object for a
+    program that asked for one."""
+    if "--json" not in sys.argv:
+        print(why)
+        return 1
+    said = {"error": why}
+    if name in ("doctor", "check"):
+        said.update(ok=False, flows=[], checks=[], gates_python=[])
+    print(json.dumps(said, ensure_ascii=False))
+    return 1
 
 
 HELP = ("--help", "-h")

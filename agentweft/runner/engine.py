@@ -8,7 +8,7 @@ from agentweft import providers
 from agentweft.guardrails import redact, signoff  # noqa: F401
 from agentweft.mcp import context, preflight  # noqa: F401
 
-from .config import config, steps  # noqa: F401
+from .config import config, no_folder, steps  # noqa: F401
 from .handoff import EMPTY  # noqa: F401
 from . import errors, unknown
 from .errors import Fatal, Outage, kind_of
@@ -283,6 +283,10 @@ def run_flow(unrecorded):
         from .cli import cmd_help
 
         return cmd_help()
+    for flag in ("--flows", "--workdir"):
+        if no_folder(flag, sys.argv):
+            print(no_folder(flag, sys.argv))
+            return 1
     try:
         load_env(given_place(sys.argv))
     except ValueError as e:

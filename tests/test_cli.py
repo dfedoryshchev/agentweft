@@ -1,3 +1,5 @@
+import io
+import json
 import runpy
 import sys
 from pathlib import Path
@@ -134,3 +136,46 @@ def test_list_of_a_flows_folder_that_is_a_file_says_so(tmp_path, capsys,
     flow_root[0] = str(named)
     assert run(["run.py", "list", "--flows", str(named)]) == 1
     assert str(named) in capsys.readouterr().out
+
+
+# Windows says of such a name only that nothing has it
+LONG_NAMES = pytest.mark.skipif(
+    sys.platform == "win32", reason="needs a system with an error of its own"
+    " for a name past 255 bytes")
+
+
+@LONG_NAMES
+@pytest.mark.parametrize("argv", [
+    ["good", "--force"], ["good", "--force", "--output-format", "json"],
+    ["list"], ["list", "--json"], ["list", "--brief"], ["show", "good"],
+    ["show", "good", "--resolved"], ["step", "good", "worker"], ["doctor"],
+    ["doctor", "--json"], ["size", "--flow", "good"], ["vocab"]],
+    ids=lambda argv: " ".join(argv))
+def test_a_flows_folder_no_disk_can_name_is_said_so(
+        two_flows, capsys, monkeypatch, argv):
+    word = "z" * 300
+    monkeypatch.chdir(two_flows)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    monkeypatch.setattr(sys, "argv", ["agentweft"] + argv
+                        + ["--flows", word])
+    assert cli.entrypoint() == 1
+    out = capsys.readouterr().out
+    assert word in out and len(out.splitlines()) == 1, out
+    if "json" in " ".join(argv):
+        json.loads(out)
+
+
+@LONG_NAMES
+@pytest.mark.parametrize("argv", [
+    ["good", "--force"], ["good", "--force", "--output-format", "json"],
+    ["step", "good", "worker"]], ids=lambda argv: " ".join(argv))
+def test_a_workdir_no_disk_can_name_is_said_so(two_flows, capsys, monkeypatch,
+                                               argv):
+    word = "z" * 300
+    monkeypatch.chdir(two_flows)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    monkeypatch.setattr(sys, "argv", ["agentweft"] + argv
+                        + ["--flows", str(two_flows), "--workdir", word])
+    assert cli.entrypoint() == 1
+    out = capsys.readouterr().out
+    assert word in out and len(out.splitlines()) == 1, out
