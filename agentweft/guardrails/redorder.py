@@ -380,8 +380,9 @@ class Order(object):
                 continue
             now = _sha(code.encode("utf-8"))
             if now == sha or now in (grown.get(t) or ()):
-                # a second class of its class's name is no code of the test
-                how = "" if was is None else stopped(was, source, f, t)
+                # `code_of` leaves every other class pytest collects out, a
+                # base of the test's own class or a second one of its name too
+                how = "" if was is None else how_moved(was, source, f, t)
                 if how:
                     out.append((t, how))
                 continue
@@ -962,6 +963,17 @@ def undocumented(node):
     return out
 
 
+def untested(node):
+    """-> the class `node`, one pytest collects, with its own tests out: a
+    class built on it runs them under its own name."""
+    if not (isinstance(node, ast.ClassDef) and collected(node)):
+        return node
+    out = copy.copy(node)
+    out.body = [m for m in node.body if not testedits._is_test_func(m)
+                or testedits._fixture(m)]
+    return out
+
+
 def by_pytest(bound):
     """whether pytest reads a name bound in a test module, or in a class of
     one, by the name alone: a mark, a plugin list, a hook, `__test__`."""
@@ -1063,7 +1075,7 @@ def reach(tree, tests, reads):
     head = home.decorator_list + home.bases + home.keywords if home else []
     for node in head:
         read(node)
-    parts = [(bound, node, said, False) for bound, node, said
+    parts = [(bound, untested(node), said, False) for bound, node, said
              in _parts(tree.body) if node is not home and node not in tests]
     if home:
         parts += [(bound, node, said, True) for bound, node, said

@@ -1053,3 +1053,30 @@ def test_a_dropped_proof_is_still_read_and_kept_for_the_next_leg(tmp_path):
     assert later.stands() == [(PROVED, HOW_FILE_GONE)]
     assert later.by(PROVED) == "worker.md"
     assert undone.GATE == GATE
+
+
+IN_TEST_BASE = code("from calc import add", "", "", "class TestBase:",
+                    "    def setup_method(self):", "        self.want = 3", "",
+                    "", "class TestAdd(TestBase):", "    def test_add(self):",
+                    "        assert add(1, 2) == self.want")
+IN_CASE_BASE = code("import unittest", "from calc import add", "", "",
+                    "class CalcTestCase(unittest.TestCase):",
+                    "    def setUp(self):", "        self.want = 3", "", "",
+                    "class TestAdd(CalcTestCase):", "    def test_add(self):",
+                    "        assert add(1, 2) == self.want")
+
+
+@pytest.mark.parametrize("was", [IN_TEST_BASE, IN_CASE_BASE],
+                         ids=["named Test", "a unittest case"])
+@pytest.mark.parametrize("old, new, how", [
+    ("self.want = 3", "self.want = -1", HOW_BESIDE),
+    ("self.want = 3", "self.want = 3" + NL + NL + "    def test_near(self):"
+     + NL + "        assert self.want", "")],
+    ids=["its setup changed", "a test added to it"])
+def test_a_base_class_pytest_collects_too_is_code_the_test_runs_with(
+        tmp_path, was, old, new, how):
+    place, order = proved(tmp_path, was, said="TEST: " + BUG
+                          + "::TestAdd::test_add" + NL)
+    put(place, {BUG: was.replace(old, new)})
+    assert order.stands() == ([(BUG + "::TestAdd::test_add", how)]
+                              if how else [])
