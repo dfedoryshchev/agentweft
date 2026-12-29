@@ -173,8 +173,28 @@ def by_task(records, sha):
     out = {}
     for r in records:
         if r["sha"] == sha and not r["dirty"]:
-            out.setdefault((r["source"], r["flow"], r["task"]), []).append(r)
+            out.setdefault((r["source"], r["flow"], r["task"], r["set"] or ""),
+                           []).append(r)
     return out
+
+
+def renamed(was, now):
+    """-> `now` with a task each side holds in one set alone under the set of
+    `was`: a set's folder may have another name by then, and its tasks are
+    the same."""
+    out = {}
+    for key, rs in now.items():
+        there, here = ([k for k in side if k[:3] == key[:3]]
+                       for side in (was, now))
+        out[there[0] if len(there) == len(here) == 1 else key] = rs
+    return out
+
+
+def called(key, keys):
+    """-> a task as the report names it, with its set when `keys` hold the
+    name in more than one."""
+    alike = [k for k in keys if k[:3] == key[:3]]
+    return " ".join(key[:3]) + (" (" + key[3] + ")" if len(alike) > 1 else "")
 
 
 def passes(rs):
@@ -237,7 +257,8 @@ def compare(records, base, head, flow=None):
     no record at all."""
     if flow:
         records = [r for r in records if r["flow"] == flow]
-    was, now = by_task(records, base), by_task(records, head)
+    was = by_task(records, base)
+    now = renamed(was, by_task(records, head))
     out = ["# compare " + head[:7] + " against " + base[:7], ""]
     out += head_line("base", base, was, records)
     out += head_line("head", head, now, records)
@@ -248,14 +269,15 @@ def compare(records, base, head, flow=None):
     out.append("  a/b is passes over repeats; a single repeat is its outcome")
     out.append("")
     failing, missing = [], []
-    width = max(len(" ".join(k)) for k in set(was) | set(now))
-    for key in sorted(set(was) | set(now)):
-        name = " ".join(key).ljust(width)
+    keys = set(was) | set(now)
+    width = max(len(called(k, keys)) for k in keys)
+    for key in sorted(keys):
+        name = called(key, keys).ljust(width)
         if key not in now:
             out.append("  " + name + "  " + shown(was[key])
                        + " on base, no record on head, so not a pass")
             if passes(was[key]):
-                missing.append(" ".join(key))
+                missing.append(called(key, keys))
             continue
         if key not in was:
             out.append("  " + name + "  new, no record on base, "
@@ -266,7 +288,7 @@ def compare(records, base, head, flow=None):
                    + shown(was[key]) + " -> " + shown(now[key])
                    + (", " + note if note else ""))
         if passes(was[key]) and not passes(now[key]):
-            failing.append(" ".join(key))
+            failing.append(called(key, keys))
     if failing:
         out += ["", "  passed on base and fails on every repeat of head: "
                 + ", ".join(failing)]

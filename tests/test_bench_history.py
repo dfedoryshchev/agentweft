@@ -331,3 +331,30 @@ def test_an_eval_keeps_a_record_and_says_when_it_was_replayed(digest,
 def test_an_eval_not_saved_keeps_no_record(digest, monkeypatch):
     assert evals(monkeypatch, "--no-save", "--scores", str(digest)) == 0
     assert not digest.exists()
+
+
+def test_a_task_of_the_same_name_in_two_sets_is_two_tasks(tmp_path, capsys):
+    other = [dict(r, set="other") for r in
+             repeats(BASE, "total-spent", ["pass"] * 2)
+             + repeats(HEAD, "total-spent", ["finished"] * 2)]
+    scores = kept(tmp_path / "scores.jsonl", *other
+                  + repeats(BASE, "total-spent", ["pass"] * 2)
+                  + repeats(HEAD, "total-spent", ["pass"] * 2))
+    # the pass of one set does not stand in for the other's
+    assert compare(scores, "--base", BASE, "--head", HEAD) == 1
+    out = capsys.readouterr().out
+    assert "N 2 tasks, k 2" in out, out
+    lines = [l for l in out.splitlines() if "->" in l]
+    assert [("other" in l, "2/2 -> 0/2" in l) for l in lines] == [
+        (False, False), (True, True)], out
+
+
+def test_a_set_under_another_name_holds_the_same_tasks(tmp_path, capsys):
+    scores = kept(tmp_path / "scores.jsonl",
+                  *repeats(BASE, "total-spent", ["pass"] * 2)
+                  + [dict(r, set="renamed") for r in
+                     repeats(HEAD, "total-spent", ["pass"] * 2)])
+    code = compare(scores, "--base", BASE, "--head", HEAD)
+    out = capsys.readouterr().out
+    assert "2/2 -> 2/2" in out, out
+    assert code == 0
