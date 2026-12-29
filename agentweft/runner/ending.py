@@ -81,19 +81,27 @@ def unlinked(path):
           " plain file of its own")
 
 
+# how long a run waits for another's change of the index before it writes its
+# own line anyway
+INDEX_WAIT = 10.0
+
+
 def write_index(line):
-    from .manifest import written_whole
+    from .manifest import alone, written_whole
 
     index = state.RUNS / "index.md"
     index.parent.mkdir(parents=True, exist_ok=True)
-    unlinked(index)
-    lines = []
-    if index.exists():
-        lines = [l.rstrip("\r") for l in index.read_bytes().decode(
-            "utf-8", "replace").split("\n") if l.strip()]
-    lines.append(line)
-    lines.sort()
-    written_whole(index, ("\n".join(lines) + "\n").encode("utf-8"))
+    # the whole file is read, added to and written back: another run ending
+    # between the two would lose its line
+    with alone(state.RUNS / "index.md.lock", INDEX_WAIT):
+        unlinked(index)
+        lines = []
+        if index.exists():
+            lines = [l.rstrip("\r") for l in index.read_bytes().decode(
+                "utf-8", "replace").split("\n") if l.strip()]
+        lines.append(line)
+        lines.sort()
+        written_whole(index, ("\n".join(lines) + "\n").encode("utf-8"))
 
 
 def resume_command(flow, run_id, caps=None, raise_cap=None):

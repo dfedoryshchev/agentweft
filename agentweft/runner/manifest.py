@@ -22,6 +22,7 @@ it holds:
 a fanned-out step writes each task to `tasks.jsonl` as it finishes, so a step
 that died part way is picked up with only the tasks it had not done.
 """
+import contextlib
 import errno
 import hashlib
 import json
@@ -30,6 +31,7 @@ import re
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 from .errors import disk_full
@@ -643,6 +645,41 @@ PERSON_WAIT = 0.5
 LATE = "handoff.late.md"
 EARLIER = "handoff.late-%d.md"
 EARLIER_NAME = re.compile(r"^handoff\.late-(\d+)\.md$")
+
+
+@contextlib.contextmanager
+def alone(gate, wait):
+    """hold off, for `wait` seconds at most, every other process that asks
+    for the lock file `gate`. the lock is the operating system's, on a file
+    taken away again as it is let go."""
+    from agentweft.guardrails import factsguard
+
+    fh, end = None, time.monotonic() + wait
+    while time.monotonic() < end:
+        fh = factsguard.take(gate, wait=end - time.monotonic())
+        if fh is None or os.name == "nt":
+            break
+        try:
+            if os.path.samestat(os.fstat(fh.fileno()), os.stat(gate)):
+                break
+        except OSError:
+            pass
+        # its last holder took the file away as this one waited for it, so
+        # another can hold a new file of the name
+        factsguard.give(fh)
+        fh = None
+    try:
+        yield
+    finally:
+        if fh is not None:
+            # windows refuses it while it is open, here or by another, which
+            # then takes it away; elsewhere it goes while the lock is held
+            if os.name == "nt":
+                factsguard.give(fh)
+            with contextlib.suppress(OSError):
+                gate.unlink()
+            if os.name != "nt":
+                factsguard.give(fh)
 
 
 def written_whole(path, data):

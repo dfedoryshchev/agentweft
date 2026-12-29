@@ -451,3 +451,32 @@ def test_a_head_moved_to_a_commit_of_the_same_tree_is_no_move(tmp_path):
     (place / "a.py").write_text("x = 3\n", encoding="utf-8")
     git(place, "commit", "-q", "-am", "three")
     assert manifest.moved(before, manifest.tree(place), place)
+
+
+def test_two_runs_ending_at_once_both_keep_their_line_in_the_index(
+        tmp_path, monkeypatch):
+    import threading
+
+    from agentweft.runner import ending, manifest
+
+    monkeypatch.setattr(ending.state, "RUNS", tmp_path / "runs")
+    ending.write_index("f-1.md  f  1 steps")
+    whole, other, inside = manifest.written_whole, [], []
+
+    def written_whole(path, data):
+        # the other run ends here, between this one's read and its write
+        if not inside:
+            inside.append(1)
+            t = threading.Thread(target=ending.write_index,
+                                 args=("f-3.md  f  1 steps",))
+            t.start()
+            t.join(1)
+            other.append(t)
+        return whole(path, data)
+
+    monkeypatch.setattr(manifest, "written_whole", written_whole)
+    ending.write_index("f-2.md  f  1 steps")
+    other[0].join(30)
+    said = (tmp_path / "runs" / "index.md").read_text(encoding="utf-8")
+    assert said.splitlines() == ["f-1.md  f  1 steps", "f-2.md  f  1 steps",
+                                 "f-3.md  f  1 steps"]
