@@ -109,7 +109,7 @@ def run_fanout(run, plan):
     # planner 1, workers N, reviewer 1. the fanned out step is the only one
     # that gets to be plural, and it says so itself.
     turns = fan.turns(tasks)
-    width = min(run.width_for(run.fan), len(turns)) or 1
+    width = max(1, min(run.width_for(run.fan), len(turns)))
     together(in_turn, turns, width)
     parts = [got[t.n] for t in tasks]
     overlap = "; ".join(said for said in (

@@ -13,8 +13,10 @@ import sys
 import threading
 import time
 
+import pytest
+
 sys.path.insert(0, ".")
-from agentweft.runner import engine, fan, prompts, stops
+from agentweft.runner import engine, fan, fanout, prompts, stops
 
 NL = chr(10)
 
@@ -298,6 +300,20 @@ def test_the_eval_path_stops_on_an_overlap_too(tmp_path, monkeypatch):
     _, _, why = engine.run_once("fan-once", workdir=str(place))
     assert why == ("tasks overlap at worker.md: task 1 wrote c.py, which it"
                    " did not name")
+
+
+@pytest.mark.parametrize("workers", [-1, -2, "'-1'", 0])
+def test_a_fan_with_workers_below_1_runs_its_tasks_one_at_a_time(
+        tmp_path, monkeypatch, workers):
+    widths = []
+    real = fanout.together
+    monkeypatch.setattr(fanout, "together", lambda each, turns, width:
+                        widths.append(width) or real(each, turns, width))
+    plan = (block("task 1 a", "a.py") + NL + NL
+            + block("task 2 b", "b.py") + NL)
+    code = go(tmp_path, monkeypatch, plan, {}, workers=workers)
+    assert code == stops.EXIT_OK
+    assert widths == [1]
 
 
 def test_the_audit_planner_caps_tasks_not_lines():
