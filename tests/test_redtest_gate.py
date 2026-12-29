@@ -588,3 +588,26 @@ def test_red_false_keeps_a_pytest_run_whose_test_skipped_observed(tmp_path):
         + "        item.add_marker(pytest.mark.skip(reason='later'))" + NL,
         encoding="utf-8")
     assert g.run("patched" + NL + "TEST: test_bug.py::test_it")
+
+
+def asked(tmp_path, source, line="test_near.py::test_near"):
+    if source:
+        (tmp_path / "test_near.py").write_text(source, encoding="utf-8")
+    g = gates.build({"gate": "red-test", "command": [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "{test}"]})
+    g.where = str(tmp_path)
+    return g.run("FAILS: it is wrong" + NL + "TEST: " + line + NL)
+
+
+def test_a_test_that_only_skipped_is_not_said_to_have_passed(tmp_path):
+    r = asked(tmp_path, "import pytest" + NL + NL + NL + "def test_near():"
+              + NL + '    pytest.skip("later")' + NL)
+    assert not r
+    assert "skipped" in r.detail
+    assert "passed" not in r.detail
+
+
+def test_a_test_that_passed_is_still_said_to_have_passed(tmp_path):
+    r = asked(tmp_path, "def test_near():" + NL + "    pass" + NL)
+    assert not r and "passed before" in r.detail

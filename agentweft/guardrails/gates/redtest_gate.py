@@ -326,7 +326,9 @@ class RedTestGate(Gate):
             why = no_test_ran(argv, r.stderr + "\n" + r.stdout, skips=False)
             return self.observed("exit 0, but " + why) if why else out
         if want_red and code == 0:
-            return self.fail("the test passed before the patch")
+            why = no_test_ran(argv, r.stderr + "\n" + r.stdout)
+            return self.fail("exit 0, but " + why if why
+                             else "the test passed before the patch")
         label, why = unloaded(r.stdout + "\n" + r.stderr) if unloaded \
             else ("", "")
         if label:
