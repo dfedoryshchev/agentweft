@@ -12,6 +12,7 @@ notice's hook ran, in which session, and whether the notice was handed over.
 import datetime
 import hashlib
 import json
+import os
 import threading
 import time
 from pathlib import Path
@@ -153,6 +154,35 @@ def changed_in(place):
         return []
 
 
+def filters_off(place, until):
+    """-> the `-c` switches that turn off each content filter the repo's own
+    config names: git hands it a file whose time moved, so a status would run
+    a program an unpacked folder brought, before anybody started a run. a
+    filter of the operator's own config (an lfs) stays. raises TimeoutError
+    at `until`, and for a filter no `-c` can name."""
+    from agentweft.guardrails import owngit
+    from agentweft.runner import tree
+
+    argv = owngit.argv("-C", str(place), "config", "-z", "--show-scope",
+                       "--name-only", "--get-regexp",
+                       r"^filter\..*\.(clean|process)$")
+    left = until - time.monotonic()
+    ran = tree.run(argv, env=owngit.env(), timeout=left, raw=True) \
+        if left > 0 else None
+    if ran is None or ran.timed_out:
+        raise TimeoutError("git config in " + str(place))
+    said = os.fsdecode(ran.stdout).split("\0")
+    out = []
+    for scope, key in zip(said[::2], said[1::2]):
+        if scope not in ("local", "worktree"):
+            continue
+        if "=" in key:
+            raise TimeoutError("no -c names " + key)
+        out += ["-c", key + "=", "-c", key.rpartition(".")[0]
+                + ".required=false"]
+    return out
+
+
 def listed(place, until):
     """-> the paths `git status` lists in `place`, a renamed file by its new
     name. raises TimeoutError at `until` on the monotonic clock, git ended
@@ -161,10 +191,12 @@ def listed(place, until):
     from agentweft.guardrails import owngit
     from agentweft.runner import tree
 
-    # a git ended while it writes the index leaves the lock file behind
-    argv = owngit.argv("--no-optional-locks", "-C", str(place), "status",
-                       "--porcelain", "-z", "--untracked-files=all", "--",
-                       ".")
+    # a git ended while it writes the index leaves the lock file behind. a
+    # submodule's own config names filters too, so it is not gone into
+    argv = owngit.argv("--no-optional-locks", *filters_off(place, until),
+                       "-C", str(place), "status", "--porcelain",
+                       "-z", "--untracked-files=all",
+                       "--ignore-submodules=dirty", "--", ".")
     left = until - time.monotonic()
     ran = tree.run(argv, env=owngit.env(), timeout=left, raw=True) \
         if left > 0 else None

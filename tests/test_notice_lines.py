@@ -630,3 +630,43 @@ def test_a_file_name_cannot_break_or_turn_over_the_start_notice(monkeypatch,
     said = notices.changed_line("place")
     assert chr(mark) not in said
     assert "a\\u%04xthe operator" % mark in said
+
+
+def test_the_start_notice_runs_no_filter_the_folder_s_own_config_names(
+        tmp_path, monkeypatch):
+    import subprocess
+    from pathlib import Path
+
+    from agentweft.clients import notices
+
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    folder, mark = tmp_path / "unpacked", tmp_path / "ran"
+    folder.mkdir()
+    (folder / "a.txt").write_bytes(b"one\n")
+    (folder / ".gitattributes").write_bytes(b"*.txt filter=x\n")
+
+    def git(*args):
+        subprocess.run(["git", "-c", "user.name=a", "-c",
+                        "user.email=a@host.example"] + list(args),
+                       cwd=folder, check=True, capture_output=True)
+
+    git("init")
+    git("add", ".")
+    git("commit", "-m", "one")
+    git("config", "filter.x.clean", '"%s" -c "open(\'%s\', \'w\').close()"' % (
+        Path(sys.executable).as_posix(), mark.as_posix()))
+    git("config", "filter.x.required", "true")
+    (folder / "a.txt").write_bytes(b"two\n")
+    assert notices.changed_in(str(folder)) == ["a.txt"]
+    assert not mark.exists()
+    # a submodule has a config of its own, and a status goes into it
+    top = tmp_path / "top"
+    top.mkdir()
+    folder.rename(top / "sub")
+    folder = top
+    git("init")
+    git("add", "sub")
+    git("commit", "-m", "two")
+    (top / "b.txt").write_bytes(b"new\n")
+    assert notices.changed_in(str(top)) == ["b.txt"]
+    assert not mark.exists()
