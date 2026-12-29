@@ -1213,3 +1213,17 @@ def test_a_list_a_conftest_leaves_empty_keeps_no_test_out(tmp_path, text):
     place, order = proved(tmp_path)
     put(place, {"conftest.py": text + NL})
     assert order.stands() == []
+
+
+SETS_WANT = code("", "", "def test_near():", "    global WANT",
+                 "    WANT = -1", "    assert add(1, 1) == 2")
+
+
+@pytest.mark.parametrize("was, how", [
+    (WANTED, HOW_LOADED), (WANTED.replace("== WANT", "== 3"), "")],
+    ids=["it reads the name", "it does not"])
+def test_a_new_test_that_sets_a_name_the_proved_one_reads_may_reach_it(
+        tmp_path, was, how):
+    place, order = proved(tmp_path, was)
+    put(place, {BUG: was + SETS_WANT})
+    assert order.stands() == ([(PROVED, how)] if how else [])

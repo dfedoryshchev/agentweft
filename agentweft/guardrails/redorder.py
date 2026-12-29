@@ -1144,8 +1144,8 @@ def reach(tree, tests, reads):
     itself or through what those read, with what pytest reads by its name
     (`by_pytest`), an autouse fixture, and its class's bases, decorators and
     the members it reads. a statement that acts as the file loads (`_quiet`)
-    may reach it; so may all of the file once it looks a name up as it runs
-    (DYNAMIC)."""
+    may reach it, and so may code that sets a global it reads, and all of the
+    file once it looks a name up as it runs (DYNAMIC)."""
     names, attrs = set(), set()
 
     def read(node):
@@ -1190,7 +1190,9 @@ def reach(tree, tests, reads):
             runs.append(ast.dump(node))
         elif not _quiet(node) or names & DYNAMIC and not (
                 testedits._is_test_func(node)
-                or isinstance(node, ast.ClassDef) and collected(node)):
+                or isinstance(node, ast.ClassDef) and collected(node)) \
+                or any(isinstance(g, ast.Global) and names & set(g.names)
+                       for g in ast.walk(node)):
             loads.append(said or ast.dump(node))
     # two imports of one name keep their order, the last one being read
     runs += [said for _, said in sorted(imports, key=lambda i: i[0])]
