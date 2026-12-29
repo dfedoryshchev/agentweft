@@ -260,7 +260,8 @@ class Table(object):
                 return Priced(None, [label(model, "over " + str(rates.over)
                                            + " input tokens, summed over"
                                              " requests")])
-            rates = rates.above
+            while rates.over is not None and usage.input_tokens > rates.over:
+                rates = rates.above
         if any(n and getattr(rates, "cache_write_" + life) is None
                for life, n in writes.items()):
             return Priced(None, [label(model, NO_WRITE_PRICE)])
@@ -286,7 +287,7 @@ class Table(object):
         if why:
             return Priced(None, [why])
         rates = self.rates(model, kind)
-        if rates.over is not None and input_tokens > rates.over:
+        while rates.over is not None and input_tokens > rates.over:
             rates = rates.above
         try:
             usd = rates.cost(input_tokens, 0, {}, output_tokens)

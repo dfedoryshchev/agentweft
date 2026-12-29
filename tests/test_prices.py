@@ -728,3 +728,20 @@ def test_a_price_too_large_to_count_leaves_the_call_unpriced(tmp_path, rate):
     assert m["usd"] is None and list(m["unpriced"]) == [
         "m-small (a price too large to count)"]
     assert "unpriced: m-small" in b.summary()
+
+
+def test_a_band_above_a_band_prices_the_prompts_past_it(tmp_path):
+    path = tmp_path / "prices.yaml"
+    path.write_text(TABLE.replace(
+        "      output: 2.50\n",
+        "      output: 2.50\n      over: 200000\n      above:\n"
+        "        input: 1\n        cache_write_5m: 1.25\n"
+        "        cache_write_1h: 2\n        cache_read: 0.10\n"
+        "        output: 5\n"), encoding="utf-8")
+    t = prices.load(path)
+    long = usage(input_tokens=1000000)
+    assert t.price("m-tiered", long, one_request=True).usd == Decimal(1)
+    assert t.estimate("m-tiered", 1000000, 0).usd == Decimal(1)
+    middle = usage(input_tokens=150000)
+    assert t.price("m-tiered", middle, one_request=True).usd == \
+        Decimal("0.075")
