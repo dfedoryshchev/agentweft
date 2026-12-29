@@ -365,3 +365,42 @@ def test_decisions_md_has_no_name_that_lets_a_step_change_it():
     said = writes.held("tester.md", "tests", before, after, lambda rel: rel)
     assert said.startswith("tester.md writes tests only and changed product"
                            " code: " + decisions.FILE)
+
+
+REPORTS = ("import pathlib" + NL + NL + "HERE = pathlib.Path(__file__).parent"
+           + NL + NL + NL + "def pytest_sessionfinish(session):" + NL
+           + "    n = str(session.testscollected)" + NL
+           + "    (HERE / 'report.txt').write_text('ran ' + n, 'utf-8')" + NL
+           + "    (HERE / 'junit.xml').write_text(n, 'utf-8')" + NL)
+
+
+@pytest.mark.parametrize("writes", ["tests", "none"])
+def test_a_file_every_test_run_rewrites_is_not_the_step_s_change(tmp_path,
+                                                                 writes):
+    from agentweft.guardrails import snapshot
+    from agentweft.guardrails import writes as bounds
+
+    place = a_repo(tmp_path / "repo")
+    (place / "conftest.py").write_text(REPORTS, encoding="utf-8")
+    (place / "report.txt").write_text("ran 0", encoding="utf-8")
+    (place / "tests").mkdir(exist_ok=True)
+    (place / "tests" / "test_ok.py").write_text(
+        "def test_ok():" + NL + "    pass" + NL, encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "a report of each test run")
+    start = snapshot.take(place)
+    before = start.hashes()
+    subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=str(place),
+                   capture_output=True, check=True)
+    assert start.product_changed() == ["junit.xml", "report.txt"]
+    assert bounds.held("tester.md", writes, before, start.hashes(),
+                       start.from_place) == ""
+    (place / "calc.py").write_text(FIXED, encoding="utf-8")
+    why = bounds.held("tester.md", writes, before, start.hashes(),
+                      start.from_place)
+    assert "changed product code: calc.py." in why
+    # its own words in a file the tests write are the step's all the same
+    (place / "report.txt").write_text("ran 99", encoding="utf-8")
+    why = bounds.held("tester.md", writes, before, start.hashes(),
+                      start.from_place)
+    assert "changed product code: calc.py, report.txt." in why
