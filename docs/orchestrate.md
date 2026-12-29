@@ -442,6 +442,8 @@ test it wrote can hang. a junit reporter with an `outputFile` of its own in the
 project's vitest config takes the results there, and the stop says so. a `TEST:`
 line may hold a title after `::`; the file is what runs. every other test file
 the step added is run too: a red one joins the run's red proof, one that passes is listed as a pin.
+a tests step sent back before any product file moved adds to that proof each more
+test file its gate sees red, one the run found and added a case to as well.
 
 red is shown in the place, which is the start for as long as no product file
 moved. nothing of a declared suite runs in a checkout of the start commit

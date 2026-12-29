@@ -49,6 +49,11 @@ step that moved it (`saw`). a step that writes tests and shows its new test
 red moves the proof read to that test (`shown_again`), and a proof a resume
 dropped is still read. nothing here refuses a step: `runner/undone.py` says
 it, observed only.
+
+a declared suite has no replay, so a red a later go shows before any product
+code is written joins the proof there and then (`joins`): `joined` in the
+record is {its file: the step that showed it}, and what the proof held before
+stands without it.
 """
 import ast
 import copy
@@ -165,6 +170,7 @@ class Order(object):
         self.lost = ""
         self.dropped = None
         self.would_drop = []
+        self.left = []
         self.watching = {}
 
     def before(self, step, writes):
@@ -245,15 +251,81 @@ class Order(object):
 
     def proven(self, step, results, output):
         """record the run's red proof from what `step`'s gates ran, the first
-        time there is one. -> whether one was recorded now."""
+        time there is one, and add to it what a later go shows on a declared
+        suite (`joins`). -> whether the record changed now."""
         if self.proof:
-            return False
+            return self.joins(step, results)
         proof = self.shown_red(step, results, output)
         if proof is None:
             return False
         self.proof = proof
         self.lost, self.dropped = "", None
         return True
+
+    def joins(self, step, results):
+        """add to the proof each test file of a declared suite the run wrote
+        or changed that a red-test gate of `step` saw red and the proof does
+        not hold. the gate keeps what it saw (`Result.files`) only while no
+        product file has moved, and with no replay nothing shows that red
+        again. a file the proof holds at the same bytes keeps its red, read
+        again beside the helpers as they are now, unless it named the tests
+        that failed and no longer does. a proof on tests the run was given
+        takes no other file: its readers take each one for given. -> whether
+        the proof changed."""
+        seen = {}
+        for r in results:
+            if r.ok and r.gate == "red-test":
+                seen.update(getattr(r, "files", None) or {})
+        if not seen or self.skip or self.start is None \
+                or not self.start.hashed:
+            return False
+        base = self.proof
+        again = base.get("again") or {}
+        held = suitegates.held(self)
+        wrote = dict((norm(self.start.from_place(rel)),
+                      (self.start.from_place(rel), _sha(now)))
+                     for rel, now in self.start.test_changes())
+        changed = False
+        for name, saw in sorted(seen.items()):
+            saw = list(saw)
+            if name in held:
+                at = again if name in (again.get("tests") or {}) else base
+                was = (at.get("seen") or {}).get(name) or []
+                if self._sha_now(name) != held[name] or saw == was or (
+                        was and was[2] and not saw[2]):
+                    continue
+                at.setdefault("seen", {})[name] = saw
+                changed = True
+                continue
+            f, sha = wrote.get(norm(name), (None, None))
+            if f is None or f in held or base.get("source") == "supplied":
+                continue
+            for at in [base] + ([again] if again else []):
+                at.setdefault("tests", {})[f] = sha
+                at.setdefault("seen", {})[f] = saw
+            base.setdefault("joined", {})[f] = step
+            changed = True
+        return changed
+
+    def called_wrong(self, paths):
+        """the tests in the files `paths` (as `norm` keys) are to be written
+        again and shown red again: a file that joined the proof leaves it
+        alone, one the proof began with takes a proof of this run's own with
+        it."""
+        proof = self.proof or {}
+        hit = [f for f in proof.get("tests") or {} if norm(f) in paths]
+        joined = proof.get("joined") or {}
+        if proof.get("how") == "gate" and any(f not in joined for f in hit):
+            self.proof = None
+        else:
+            self._leave([f for f in hit if f in joined])
+
+    def _leave(self, files):
+        """take `files`, which joined the proof, out of it again."""
+        for at in (self.proof, (self.proof or {}).get("again")):
+            for key in ("tests", "seen", "joined"):
+                for f in files:
+                    ((at or {}).get(key) or {}).pop(f, None)
 
     def shown_red(self, step, results, output):
         """-> the red proof what `step`'s gates ran shows, None for none."""
@@ -555,7 +627,9 @@ class Order(object):
         if not self.proof:
             return {}, ""
         if self.proof.get("how") == "carried":
-            return dict(self.proof.get("tests") or {}), \
+            joined = self.proof.get("joined") or {}
+            return dict((f, sha) for f, sha in (
+                self.proof.get("tests") or {}).items() if f not in joined), \
                 "carried from " + self.proof["from"]
         if self.proof.get("source") == "supplied":
             return dict(self.proof.get("tests") or {}), \
@@ -743,7 +817,8 @@ class Order(object):
     def recheck(self):
         """drop a proof whose proved tests are not what it proved, saying why
         in `lost`: each proved python test read by its code and the code of
-        its file it reads, any other proved file by its whole content, and
+        its file it reads, any other proved file by its whole content (one
+        that joined the proof on a later go is taken out alone, `left`), and
         each conftest.py over a proved file by its code as the proof found
         it (as the run started, for a proof that did not keep them), whose
         move is `would_drop` while CONFTESTS observes. -> the why, "" when
@@ -753,9 +828,15 @@ class Order(object):
         self._text_again(self.proof)
         moved, stays = [], []
         tests = self.proof.get("tests") or {}
-        for f, sha in sorted(tests.items()):
-            if self._sha_now(f) != sha and not self.held_by_tests(f):
+        for f in sorted(tests):
+            if self._sha_now(f) not in _shown_at(self.proof, f) \
+                    and not self.held_by_tests(f):
                 (stays if suitegates.stands(self, f) else moved).append(f)
+        joined = self.proof.get("joined") or {}
+        self.left = []
+        if all(f in joined for f in moved):
+            self._leave(moved)
+            self.left, moved = moved, []
         kept = self.proof.get("conftests")
         kept = kept if isinstance(kept, dict) else {}
         self.would_drop = stays
@@ -785,14 +866,23 @@ class Order(object):
                     " test check applied")
         if not self.proof:
             return ""
-        files = ", ".join(sorted(self.proof.get("tests") or {}))
+        joined = self.proof.get("joined") or {}
+        files = ", ".join(f for f in sorted(self.proof.get("tests") or {})
+                          if f not in joined)
+        more = "".join(
+            ", then red-test on " + step + " (" + ", ".join(
+                f for f in sorted(joined) if joined[f] == step) + ", written)"
+            for step in sorted(set(joined.values())))
+        if self.left:
+            more += "; taken off it, not as it was shown red: " + ", ".join(
+                self.left)
         if self.proof.get("how") == "carried":
             return "tests carried from " + self.proof["from"] + " (" + files \
-                + ")"
+                + ")" + more
         source = self.proof.get("source")
         line = ("red before any product code: " + self.proof["gate"] + " on "
                 + self.proof["step"] + " (" + files
-                + (", " + source if source else "") + ")")
+                + (", " + source if source else "") + ")" + more)
         if self.would_drop:
             line = line + "; would drop it, observed only: " + ", ".join(
                 c + " is not as the proof found it" for c in self.would_drop)
@@ -1400,8 +1490,18 @@ def _kept_in(folder):
     return data if isinstance(data, dict) else {}
 
 
+def _shown_at(proof, f):
+    """-> the sha256s the proved file `f` was seen red at: the one the proof
+    holds and, on a declared suite, the one a later go showed red again."""
+    again = (proof.get("again") or {}).get("tests") or {}
+    return [proof["tests"][f]] + (
+        [again[f]] if proof.get("seen") and f in again else [])
+
+
 def carry_run(folder, run_id, start):
-    """-> (proof, "") carried from an earlier run's record, or (None, why)."""
+    """-> (proof, "") carried from an earlier run's record, or (None, why). a
+    file that joined that proof on a later go and moved since is left out
+    alone."""
     _, proof = load(folder)
     if not proof:
         return None, run_id + " holds no red proof to carry"
@@ -1410,13 +1510,15 @@ def carry_run(folder, run_id, start):
             + "'s tests against"
     now = dict((start.from_place(rel), sha)
                for rel, sha in start.tests.items())
-    moved = [f for f, sha in sorted(proof["tests"].items())
-             if now.get(f) != sha]
-    if moved:
+    moved = [f for f in sorted(proof["tests"])
+             if now.get(f) not in _shown_at(proof, f)]
+    joined = proof.get("joined") or {}
+    if any(f not in joined for f in moved):
         return None, ("the tests " + run_id + " proved red are not as they"
                       " were: " + ", ".join(moved))
     return {"how": "carried", "from": "run " + run_id,
-            "tests": dict(proof["tests"]), **suitegates.seen_in(proof)}, ""
+            "tests": dict((f, now[f]) for f in proof["tests"]
+                          if f not in moved), **suitegates.seen_in(proof)}, ""
 
 
 def carry_commit(start, rev, cmd):

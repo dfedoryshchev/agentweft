@@ -191,6 +191,49 @@ def test_fix_with_test_runs_whole_on_vitest(web):
     assert "run src/a.test.ts --allowOnly=false" in page
 
 
+SPEC, FOUND = "docs/spec.md", "src/found.ts"
+FINDS = (said(A) + "HANDOFF" + NL + "DID:" + NL + "- the count has a red test"
+         + NL + "ADJACENT:" + NL + "- the search shows what it found in no order"
+         ", against " + SPEC + ":3 - " + FOUND + ":1" + NL + "  fixed: no" + NL
+         + "  test: none" + NL + "QUESTION: none" + NL + "END HANDOFF" + NL)
+MARKS = ("FIX 1: " + SPEC + ":3 for the search results" + NL + "spec: breaks "
+         + SPEC + ":3, already at " + FOUND + ':1 "export const found = 1"' + NL)
+
+
+def finds_a_second_place(web):
+    """a spec line the search breaks too, and a test file of the search that
+    is green as the run starts."""
+    put(web.place, SPEC, "# lists" + NL + NL + "every list is in order.")
+    put(web.place, FOUND, "export const found = 1")
+    put(web.place, B, "other")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a search")
+
+
+def test_a_case_added_to_a_test_file_on_a_second_go_is_shown_red(web):
+    """the lead sends the worker back for a second place before any code is
+    written, and the case for it goes into a test file that was there."""
+    finds_a_second_place(web)
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [FINDS, said(A, B)], "architect.md": [MARKS],
+        "patcher.md": [WORKER]}, {
+        "worker.md": [[(A, "count")], [(B, "other" + NL + "ordered")]],
+        "patcher.md": [[("src/util.ts", "export const count = 2 // other" + NL
+                         + "ordered")]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert asked == ["worker.md", "architect.md", "worker.md", "patcher.md"]
+    gates = read(web.folder() / "gates.md")
+    assert "PASS red-first - 2 test files red before the code and green now:" \
+        " src/a.test.ts, src/b.test.ts" + NL in gates
+    head = page.split("## the one decision")[0]
+    assert "red first: shown on patcher.md: 2 written first and red." in head
+    assert "not shown red" not in page
+    assert "red before any product code: red-test on worker.md (src/a.test.ts," \
+        " written), then red-test on worker.md (src/b.test.ts, written)" in page
+
+
 def test_a_step_whose_test_never_ran_is_sent_back_and_never_reaches_the_code(
         web):
     code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},

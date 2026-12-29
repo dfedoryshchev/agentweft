@@ -524,17 +524,15 @@ class Run(object):
 
     def wrong_back(self, step, writer, tests, told):
         """send the tests `step` called wrong back to `writer`: the claims at
-        the end of its prompt, and the red proof they gave dropped, so the
-        corrected tests have to be shown red again before product code."""
+        the end of its prompt, and the red proof they gave dropped
+        (`Order.called_wrong`), so the corrected tests have to be shown red
+        again before product code."""
         self.gate_said[writer] = told
         self.ups[writer] = self.ups.get(writer, 0) + 1
         if writer != step:
             self.gate_said[step] = wrongtest.back_to(writer, tests)
-        proof = self.order.proof
-        paths = set(redorder.norm(t.partition("::")[0]) for t in tests)
-        if proof and proof.get("how") == "gate" and paths & set(
-                redorder.norm(f) for f in proof.get("tests") or {}):
-            self.order.proof = None
+        self.order.called_wrong(set(
+            redorder.norm(t.partition("::")[0]) for t in tests))
 
     def keep_in(self, folder, origin=None):
         """every provider of this run notes a refused shell write in folder,

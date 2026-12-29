@@ -1,6 +1,7 @@
 """the red-first gate on a declared suite, which has no replay: a file is red
 as the run saw it before the code, and green now.
 """
+import copy
 import sys
 
 import pytest
@@ -424,6 +425,263 @@ def test_a_resume_drops_a_proof_whose_file_is_gone(web, tmp_path):
     coded(web)
     (web.place / A).unlink()
     assert "src/a.test.ts" in picked_up(web, tmp_path / "run").recheck()
+
+
+# --- a red shown on a later go, before any code
+
+
+def second_go(web, how="a" + NL + "more", files=(A, B)):
+    """the red of a second go of the tests step, in a test file that was there
+    and green as the run started."""
+    put(web.place, B, "a")
+    web.begin()
+    put(web.place, A, "count")
+    web.proves(said(A))
+    put(web.place, B, how)
+    return web.red(said(*files))
+
+
+def joined(web):
+    r = second_go(web)
+    assert web.order.proven("tester.md", [r], said(A, B))
+
+
+CODED = "export const count = 1 // a" + NL + "more"
+
+
+def test_a_red_of_a_later_go_joins_the_proof_and_is_counted(web):
+    r = second_go(web)
+    first_red = copy.deepcopy(web.order.proof)
+    assert web.order.proven("tester.md", [r], said(A, B))
+    proof = web.order.proof
+    assert sorted(proof["tests"]) == [A, B]
+    assert proof["tests"][B] == suitegates.sha_now(web.place, B)
+    assert proof["seen"][B] == ["red", "AssertionError: expected 3 to be 4 //"
+                                " Object.is equality", {"sums > is red": 1},
+                                {}]
+    # what the first go showed is as it was
+    for key, was in first_red.items():
+        now = proof[key]
+        if key in ("tests", "seen"):
+            now = {f: v for f, v in now.items() if f != B}
+        assert now == was, key
+    put(web.place, UTIL, CODED)
+    r = first(web)
+    assert r.ok and r.detail == ("2 test files red before the code and green"
+                                 " now: src/a.test.ts, src/b.test.ts")
+    assert not r.would and summary.red_counts(
+        {"tests": r.tests}, proof) == "2 written first and red"
+    assert web.order.said() == (
+        "red before any product code: red-test on tester.md (src/a.test.ts,"
+        " written), then red-test on tester.md (src/b.test.ts, written)")
+
+
+def test_the_test_that_failed_in_a_file_that_was_there_is_the_one_asked_after(
+        web):
+    """its other tests were green before the run, and say nothing."""
+    joined(web)
+    put(web.place, UTIL, CODED)
+    put(web.place, B, "!pass and the red one is taken out")
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["red", "not shown red"]
+    assert "src/b.test.ts (`sums > is red`, which failed before the code, is" \
+        " not in the results now" in r.detail
+
+
+def test_a_helper_that_moved_after_a_later_go_is_asked_after_too(web):
+    put(web.place, HELPER, "export const text = 1")
+    joined(web)
+    assert list(web.order.proof["seen"][B][3]) == [HELPER]
+    put(web.place, UTIL, CODED)
+    put(web.place, HELPER, "export const text = 2")
+    assert [t["before"] for t in first(web).tests] == ["not shown red"] * 2
+
+
+@pytest.mark.parametrize("how, ok", [("!pass", True), ("!skip", False),
+                                     ("!stray", False), ("!die", False)])
+def test_only_a_red_the_gate_saw_joins(web, how, ok):
+    r = second_go(web, how)
+    assert r.ok is ok
+    words = "FAILS: AssertionError" + NL + "TEST: " + A + " " + B + NL
+    assert not web.order.proven("tester.md", [r], words)
+    assert list(web.order.proof["tests"]) == [A]
+
+
+def test_a_red_seen_once_code_is_written_joins_nothing(web):
+    second_go(web)
+    put(web.place, UTIL, "export const other = 1")
+    r = web.red(said(A, B))
+    assert r.ok and "fails on the code as it is now" in r.detail
+    assert not web.order.proven("tester.md", [r], said(A, B))
+    assert list(web.order.proof["tests"]) == [A]
+
+
+def test_a_later_go_moves_no_proof_of_a_pytest_place(web, monkeypatch):
+    """its gate shows the red again on the start commit."""
+    from agentweft.guardrails.gates.base import Result
+
+    def never(*a, **k):
+        raise AssertionError("a test was run again for a proof that is held")
+
+    second_go(web)
+    monkeypatch.setattr(redorder.Order, "red_at_start", never)
+    r = Result("red-test", True, "red, exit 1")
+    r.ids = [B]
+    assert not web.order.proven("tester.md", [r], said(B))
+    assert list(web.order.proof["tests"]) == [A]
+
+
+def test_a_test_the_run_was_given_stays_the_whole_of_its_proof(web):
+    put(web.place, A, "count")
+    web.begin()
+    web.proves(said(A))
+    put(web.place, B, "count")
+    r = web.red(said(A, B))
+    assert web.order.proof["source"] == "supplied"
+    assert not web.order.proven("tester.md", [r], said(A, B))
+    assert list(web.order.proof["tests"]) == [A]
+
+
+def test_a_later_rewrite_of_the_first_test_leaves_what_joined(web):
+    joined(web)
+    put(web.place, A, "count" + NL)
+    r = web.red(said(A))
+    assert web.order.shown_again("tester.md", "tests", [r], said(A))
+    put(web.place, "src/c.test.ts", "count")
+    r = web.red(said(A, "src/c.test.ts"))
+    assert web.order.proven("tester.md", [r], "")
+    assert web.order.stands() == []
+    assert sorted(suitegates.held(web.order)) == [A, B, "src/c.test.ts"]
+    put(web.place, "src/c.test.ts", "count and more")
+    assert [t for t, _ in web.order.stands()] == ["src/c.test.ts"]
+
+
+def test_a_resume_reads_what_joined(web, tmp_path):
+    joined(web)
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and sorted(suitegates.held(order)) == [A, B]
+    assert "would drop it" not in order.said()
+    put(web.place, UTIL, CODED)
+    assert [t["before"] for t in first(web).tests] == ["red", "red"]
+
+
+def test_a_joined_test_moved_before_any_code_leaves_the_proof_alone(
+        web, tmp_path):
+    joined(web)
+    put(web.place, B, "a" + NL + "more by hand")
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and list(suitegates.held(order)) == [A]
+    assert order.before("worker.md", "product") == ""
+    assert order.said() == (
+        "red before any product code: red-test on tester.md (src/a.test.ts,"
+        " written); taken off it, not as it was shown red: src/b.test.ts")
+    put(web.place, A, "count and more")
+    assert "src/a.test.ts" in order.recheck() and order.proof is None
+
+
+@pytest.mark.parametrize("f", [A, B])
+def test_a_test_shown_red_again_as_it_is_stands_on_a_resume(web, tmp_path, f):
+    """the second case goes into the file a go before showed red."""
+    joined(web)
+    put(web.place, f, "a" + NL + "third")
+    r = web.red(said(A, B))
+    assert web.order.shown_again("tester.md", "tests", [r], said(A, B))
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and sorted(suitegates.held(order)) == [A, B]
+    assert "taken off" not in order.said() and "would drop" not in order.said()
+    proof, why = redorder.carry_run(tmp_path / "run", "one", snapshot.take(
+        web.place))
+    assert sorted(proof["tests"]) == [A, B], why
+    assert proof["tests"][f] == suitegates.sha_now(web.place, f)
+
+
+def test_a_run_carries_what_joined_the_proof_of_another(web, tmp_path):
+    joined(web)
+    web.order.save(tmp_path / "run")
+
+    def carried():
+        return redorder.carry_run(tmp_path / "run", "one",
+                                  snapshot.take(web.place))
+
+    proof, _ = carried()
+    assert sorted(proof["tests"]) == sorted(proof["seen"]) == [A, B]
+    put(web.place, B, "a" + NL + "more by hand")
+    assert list(carried()[0]["tests"]) == [A]
+    put(web.place, A, "count by hand")
+    assert carried() == (None, "the tests one proved red are not as they were:"
+                         " src/a.test.ts, src/b.test.ts")
+
+
+def test_a_red_the_run_shows_joins_one_it_carries(web):
+    put(web.place, A, "count")
+    web.begin()
+    web.order.proof, _ = redorder.carry_commit(web.start, "HEAD",
+                                               web.order.cmd)
+    came = web.order.said()
+    put(web.place, B, "count")
+    assert web.order.proven("tester.md", [web.red(said(A, B))], "")
+    assert list(web.order.given()[0]) == [A]
+    assert web.order.said() == came + ", then red-test on tester.md" \
+        " (src/b.test.ts, written)"
+    put(web.place, UTIL, "export const count = 1")
+    assert [t["before"] for t in first(web).tests] == ["red", "red"]
+
+
+@pytest.mark.parametrize("given", [False, True])
+def test_a_red_shown_again_beside_a_mended_helper_is_counted(web, tmp_path,
+                                                             given):
+    """the tests step adds to a helper after the red, and its gate sees the
+    same test red with the helper as it is then."""
+    put(web.place, HELPER, "export const text = 1")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a helper")
+    if given:
+        put(web.place, A, "count")
+    web.begin()
+    if given:
+        web.order.proof, _ = redorder.carry_commit(web.start, "HEAD",
+                                                   web.order.cmd)
+    else:
+        put(web.place, A, "count")
+        web.proves(said(A))
+    put(web.place, HELPER, "export const text = 2")
+    r = web.red(said(A))
+    assert web.order.proven("tester.md", [r], said(A))
+    assert not web.order.proven("tester.md", [r], said(A))
+    picked_up(web, tmp_path / "run")
+    put(web.place, UTIL, "export const count = 1")
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["red"] and not r.would
+    # the helper mended beside the code says nothing of the code
+    put(web.place, HELPER, "export const text = 3")
+    r = first(web)
+    assert [t["before"] for t in r.tests] == ["not shown red"]
+    assert r.would[0] == not_counted(HELPER)
+
+
+def test_a_test_that_no_longer_loads_beside_a_helper_keeps_its_first_red(web):
+    """a file that does not load names no test that has to pass."""
+    put(web.place, HELPER, "export const text = 1")
+    web.begin()
+    put(web.place, A, "count")
+    web.proves(said(A))
+    was = copy.deepcopy(web.order.proof)
+    put(web.place, HELPER, "export const text = 2")
+    r = web.red(said(A))
+    how, why, _, beside = r.files[A]
+    r.files[A] = (suites.LOAD, why, {}, beside)
+    assert not web.order.proven("tester.md", [r], said(A))
+    assert web.order.proof == was
+
+
+@pytest.mark.parametrize("wrong, left", [(B, [A]), (A, [])])
+def test_a_joined_test_called_wrong_leaves_the_proof_alone(web, wrong, left):
+    joined(web)
+    web.order.called_wrong({redorder.norm(wrong)})
+    assert list(suitegates.held(web.order)) == left
+    assert bool(web.order.proof) is bool(left)
+    assert B not in web.order.said()
 
 
 # --- the other readers of one test
