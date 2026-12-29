@@ -367,6 +367,39 @@ def test_decisions_md_has_no_name_that_lets_a_step_change_it():
                            " code: " + decisions.FILE)
 
 
+def held_after(place, change, writes="tests"):
+    """-> why a tester that did `change` to the committed `place` fails."""
+    from agentweft.guardrails import snapshot
+    from agentweft.guardrails import writes as bounds
+
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "the place as it starts")
+    start = snapshot.take(place)
+    before = start.hashes()
+    change()
+    return bounds.held("tester.md", writes, before, start.hashes(),
+                       start.from_place)
+
+
+def test_a_product_file_a_test_of_the_step_writes_is_the_step_s_change(
+        tmp_path):
+    place = a_repo(tmp_path / "repo")
+    (place / "limits.json").write_text('{"most": 1}', encoding="utf-8")
+
+    def change():
+        (place / "limits.json").write_text('{"most": 9}', encoding="utf-8")
+        (place / "tests").mkdir(exist_ok=True)
+        (place / "tests" / "test_limits.py").write_text(
+            "import pathlib" + NL + NL + NL + "def test_most():" + NL
+            + "    at = pathlib.Path(__file__).parents[1] / 'limits.json'" + NL
+            + "    at.write_text('{\"most\": 9}', encoding='utf-8')" + NL,
+            encoding="utf-8")
+
+    assert held_after(place, change) == (
+        "tester.md writes tests only and changed product code: limits.json."
+        " put each back as the run found it")
+
+
 REPORTS = ("import pathlib" + NL + NL + "HERE = pathlib.Path(__file__).parent"
            + NL + NL + NL + "def pytest_sessionfinish(session):" + NL
            + "    n = str(session.testscollected)" + NL
@@ -374,33 +407,43 @@ REPORTS = ("import pathlib" + NL + NL + "HERE = pathlib.Path(__file__).parent"
            + "    (HERE / 'junit.xml').write_text(n, 'utf-8')" + NL)
 
 
+@pytest.mark.parametrize("ignored", [False, True])
 @pytest.mark.parametrize("writes", ["tests", "none"])
-def test_a_file_every_test_run_rewrites_is_not_the_step_s_change(tmp_path,
-                                                                 writes):
-    from agentweft.guardrails import snapshot
-    from agentweft.guardrails import writes as bounds
-
+def test_a_report_a_test_run_writes_is_named_until_git_ignores_it(
+        tmp_path, writes, ignored):
     place = a_repo(tmp_path / "repo")
     (place / "conftest.py").write_text(REPORTS, encoding="utf-8")
-    (place / "report.txt").write_text("ran 0", encoding="utf-8")
     (place / "tests").mkdir(exist_ok=True)
     (place / "tests" / "test_ok.py").write_text(
         "def test_ok():" + NL + "    pass" + NL, encoding="utf-8")
-    git(place, "add", ".")
-    git(place, "commit", "-qm", "a report of each test run")
-    start = snapshot.take(place)
-    before = start.hashes()
-    subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=str(place),
-                   capture_output=True, check=True)
-    assert start.product_changed() == ["junit.xml", "report.txt"]
-    assert bounds.held("tester.md", writes, before, start.hashes(),
-                       start.from_place) == ""
-    (place / "calc.py").write_text(FIXED, encoding="utf-8")
-    why = bounds.held("tester.md", writes, before, start.hashes(),
-                      start.from_place)
-    assert "changed product code: calc.py." in why
-    # its own words in a file the tests write are the step's all the same
-    (place / "report.txt").write_text("ran 99", encoding="utf-8")
-    why = bounds.held("tester.md", writes, before, start.hashes(),
-                      start.from_place)
-    assert "changed product code: calc.py, report.txt." in why
+    (place / ("report.txt" if not ignored else ".gitignore")).write_text(
+        "report.txt" + NL + "junit.xml" + NL + "__pycache__/" + NL,
+        encoding="utf-8")
+
+    def change():
+        subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=str(place),
+                       capture_output=True, check=True)
+
+    why = held_after(place, change, writes)
+    if ignored:
+        assert why == ""
+        return
+    assert "changed product code: junit.xml, report.txt. put each" in why
+    assert "found it. junit.xml, report.txt: named like what a test run" \
+        " writes" in why
+    assert ".gitignore" in why and "git rm --cached" in why
+
+
+@pytest.mark.parametrize("name, like", [
+    ("coverage.xml", True), ("coverage/lcov.info", True),
+    ("htmlcov/index.html", True), ("TEST-calc.xml", True),
+    ("build/test-results/test/out.xml", True), ("report.html", True),
+    ("limits.json", False), ("report.py", False), ("reports.ts", False),
+    ("web/coverage.js", False), ("api/client.json", False)])
+def test_only_a_file_named_like_a_report_is_said_to_be_one(name, like):
+    from agentweft.guardrails import writes
+
+    said = writes.held("tester.md", "tests", ({}, {}, {}),
+                       ({}, {}, {name: "a" * 64}), lambda rel: rel)
+    assert "changed product code: " + name + ". put" in said
+    assert (".gitignore" in said) is like
