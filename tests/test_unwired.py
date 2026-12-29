@@ -88,3 +88,13 @@ def test_a_word_of_a_test_runner_in_a_product_s_text_is_not_named():
     added = {"calc.py": [(1, "# pytest runs this"), (2, 'NEEDS = ["pytest"]'),
                          (3, "import pytest")]}
     assert unwired.found(added, {"calc.py": ""}, {}) == []
+
+
+def test_a_def_its_decorator_hands_to_a_framework_is_not_said_to_be_uncalled():
+    after = ("@app.get('/sum',\n         tags=['a'])\nasync def total(a, b):\n"
+             "    return a + b\n\n\n@property\ndef size(self):\n    return 1\n"
+             "\n\n@dataclass(frozen=True)\nclass Row:\n    a: int\n\n\n"
+             "@cli.command()\n@click.option('--n')\ndef show(n):\n    pass\n")
+    added = {"app.py": list(enumerate(after.split("\n"), 1))}
+    assert names(unwired.found(added, {"app.py": after}, {})) == [
+        ("app.py", 8, "size", False), ("app.py", 13, "Row", False)]
