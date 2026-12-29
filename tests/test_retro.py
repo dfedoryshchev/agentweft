@@ -546,3 +546,20 @@ def test_a_retro_the_limit_refused_is_still_charged(
     folder = the_folder()
     assert outcomes(folder)[-1] == "retro.md:failed"
     assert manifest.load(folder).spend["refused_calls"] == 1
+
+
+def test_a_kept_page_cut_inside_a_letter_still_gives_its_why(tmp_path):
+    class Entry(object):
+        written = {"seq": 1, "step": "worker", "outcome": "failed",
+                   "file": "steps/001-worker.md"}
+
+    class Trail(object):
+        folder = tmp_path
+        closed = [(Entry(), None)]
+
+    page = tmp_path / "steps" / "001-worker.md"
+    page.parent.mkdir()
+    said = "the caf\u00e9 test failed\nmore \u00e9".encode("utf-8")
+    page.write_bytes(said[:-1])
+    [why] = retro.whys(Trail())
+    assert why.startswith("- seq 1 worker, failed: the caf\u00e9 test failed")

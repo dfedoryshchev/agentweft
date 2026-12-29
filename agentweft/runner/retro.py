@@ -157,7 +157,8 @@ def whys(trail, earlier=None):
         why = line.get("why")
         kept = line.get("file")
         if not why and kept and (folder / kept).is_file():
-            why = summary.redo_why((folder / kept).read_text(encoding="utf-8"))
+            why = summary.redo_why((folder / kept).read_bytes().decode(
+                "utf-8", "replace"))
         out.append("- seq " + str(line.get("seq")) + " " + str(line.get("step"))
                    + ", " + str(line.get("outcome")) + ": "
                    + stops.flat(why or "no why was written"))
