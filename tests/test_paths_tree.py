@@ -327,8 +327,9 @@ def test_a_kill_out_of_tries_still_ends_the_leg_and_its_groups(
             "%d %s\n" % (group.pid, tree.born(group.pid)), encoding="utf-8")
         assert sorted(tree.members(LEG)) == sorted([leg.pid, group.pid])
         tree.kill(LEG, tries=1)
-        assert group.wait(10) == -9
-        assert leg.wait(10) == -9
+        # what is ended is asked to go first
+        assert group.wait(10) in (-15, -9)
+        assert leg.wait(10) in (-15, -9)
         assert tree.empty(LEG) is True
     finally:
         for p in (leg, group):

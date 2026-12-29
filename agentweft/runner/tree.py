@@ -823,6 +823,30 @@ def end_pid(pid):
         pass
 
 
+# how long what is ended has to put down what it holds: git takes its
+# index.lock away on a SIGTERM, and killed outright leaves it in the place,
+# where no git writes again until someone deletes it
+LET_GO = 0.5
+
+
+def asked_to_go(pids):
+    """ask the processes `pids` to end, and wait for LET_GO at most until
+    none of them runs. windows has no such ask: its SIGTERM is a kill."""
+    if sys.platform == "win32":
+        return
+    asked = set()
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGTERM)
+            asked.add(pid)
+        except OSError:
+            pass
+    end = time.monotonic() + LET_GO
+    while asked and time.monotonic() < end:
+        time.sleep(0.02)
+        asked.intersection_update(pid for pid, _ in table() or [])
+
+
 def kill(leg, tries=50, said=None):
     """end every process in the tree of `leg`, the leg last; -> whether the
     tree then reads empty (None when that cannot be told). from inside the
@@ -847,7 +871,7 @@ def kill(leg, tries=50, said=None):
         finally:
             kernel32().CloseHandle(handle)
         return empty(leg, said)
-    clear = 0
+    clear, asked = 0, False
     for _ in range(tries):
         found = members(leg, said)
         if found is None:
@@ -859,6 +883,11 @@ def kill(leg, tries=50, said=None):
                 break
             continue
         clear = 0
+        if not asked:
+            asked = True
+            asked_to_go(rest)
+            # read again: a number let go in the wait can be another's
+            rest = [p for p in members(leg, said) or [] if p != me]
         for pgid in held_groups(leg, said) - {me}:
             try:
                 os.killpg(pgid, signal.SIGKILL)
@@ -1123,8 +1152,12 @@ def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
         end_tree(proc, job)
         put_down(proc, hands, 1)
         raise
+    # what it prints as it is asked to go is no part of its answer
+    said = (list(out), list(err)) if ended_it else None
     killed = end_tree(proc, job)
     code = put_down(proc, hands, 5)
+    if said:
+        out, err = said
     if ended_it:
         code = 0
     if raw:
@@ -1222,8 +1255,9 @@ def end_job(proc, job):
 
 def end_group(pgid):
     listed = table()
-    killed = None if listed is None else len(
-        [pid for pid, g in listed if g == pgid and pid != pgid])
+    here = [pid for pid, g in listed or [] if g == pgid]
+    killed = None if listed is None else len([p for p in here if p != pgid])
+    asked_to_go(here)
     try:
         os.killpg(pgid, signal.SIGKILL)
     except OSError:
@@ -1282,7 +1316,11 @@ def close(leg=None):
             if not rest:
                 left = None if unsure(leg, said) else []
                 break
+            first = not ended_now
             ended_now.update(rest)
+            if first:
+                asked_to_go(rest)
+                rest = [p for p in members(leg, said) or [] if p != me]
             for pid in rest:
                 end_pid(pid)
             time.sleep(0.05)

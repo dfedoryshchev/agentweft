@@ -861,3 +861,94 @@ def test_a_ledger_the_disk_has_no_room_for_keeps_the_groups_it_held(
     assert set(tree.groups(leg)) == {3000}
     assert [p.name for p in tree.folder().iterdir()] == [
         tree.groups_path(leg).name]
+
+
+# holds a file and takes it away when asked to end, as git does its
+# index.lock: killed outright, it leaves the file, and the next git in the
+# folder refuses to start
+LOCKER = ("import os, signal, sys\n"
+          "def end(*a):\n"
+          "    os.unlink(sys.argv[1])\n"
+          "    os._exit(1)\n"
+          "signal.signal(signal.SIGTERM, end)\n"
+          "open(sys.argv[1], 'w').close()\n"
+          "with open(sys.argv[1] + '.made', 'w') as f:\n"
+          "    f.write('x')\n"
+          "while True:\n"
+          "    signal.pause()\n")
+
+
+def made(lock):
+    """-> a wait for the locker of `lock` to say that it has it."""
+    import select
+
+    os.mkfifo(str(lock) + ".made")
+    fd = os.open(str(lock) + ".made", os.O_RDONLY | os.O_NONBLOCK)
+
+    def wait():
+        said = select.select([fd], [], [], 60)[0]
+        os.close(fd)
+        assert said, "never made " + str(lock)
+    return wait
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM asks on POSIX")
+def test_what_a_call_prints_as_it_is_ended_is_no_part_of_its_answer(
+        monkeypatch):
+    monkeypatch.setattr(tree, "GRACE", 0.1)
+    said = ("import signal, sys, time\n"
+            "def bye(*a):\n    print('interrupted', flush=True)\n"
+            "    sys.exit(1)\n"
+            "signal.signal(signal.SIGTERM, bye)\n"
+            "print('{}', flush=True)\ntime.sleep(60)\n")
+    r = tree.run([sys.executable, "-c", said], timeout=30,
+                 done=lambda text: "}" in text)
+    assert (r.returncode, r.stdout.strip()) == (0, "{}")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM asks on POSIX")
+def test_a_number_free_since_it_was_asked_to_go_is_not_killed(monkeypatch):
+    killed, seen = [], [[7001, 7002], [7002], [], []]
+    monkeypatch.setattr(tree, "members", lambda leg, said: seen.pop(0))
+    monkeypatch.setattr(tree, "asked_to_go", lambda pids: None,
+                        raising=False)
+    monkeypatch.setattr(tree, "held_groups", lambda leg, said: set())
+    monkeypatch.setattr(tree, "end_pid", killed.append)
+    monkeypatch.setattr(tree, "alive", lambda pid, born=None: False)
+    monkeypatch.setattr(tree, "empty", lambda leg, said: True)
+    assert tree.kill("f-1", said={"pid": 7000, "kind": tree.SESSION}) is True
+    assert killed == [7002]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM asks on POSIX")
+def test_a_call_ended_early_takes_its_lock_away_first(tmp_path):
+    import threading
+
+    lock, stop = tmp_path / "index.lock", threading.Event()
+    wait = made(lock)
+    t = threading.Thread(target=lambda: (wait(), stop.set()))
+    t.start()
+    ran = tree.run([sys.executable, "-S", "-c", LOCKER, str(lock)], stop=stop)
+    t.join()
+    assert ran.timed_out is True
+    assert not lock.exists()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="SIGTERM asks on POSIX")
+def test_what_a_killed_leg_left_running_takes_its_lock_away_first(tmp_path):
+    lock = tmp_path / "index.lock"
+    wait = made(lock)
+    leg = subprocess.Popen(
+        [sys.executable, "-S", "-c", "import subprocess, sys\n"
+         "subprocess.Popen([sys.executable, '-S', '-c'] + sys.argv[1:])"
+         ".wait()", LOCKER, str(lock)], start_new_session=True)
+    said = {"pid": leg.pid, "born": tree.born(leg.pid), "sid": leg.pid,
+            "kind": tree.SESSION}
+    try:
+        wait()
+    finally:
+        leg.kill()
+        leg.wait()
+        done = tree.kill("f-1", said=said)
+    assert done is True
+    assert not lock.exists()
