@@ -101,14 +101,14 @@ def on_path(name, path=None, windows=None):
         here = Path(folder)
         if not windows:
             found = here / name
-            if found.is_file() and os.access(str(found), os.X_OK):
+            if os.path.isfile(found) and os.access(str(found), os.X_OK):
                 return str(found)
             continue
         names = [name] if ext in EXECUTABLES + SHIMS + NEVER \
             else [name + e for e in EXECUTABLES + SHIMS + NEVER]
         for candidate in names:
             found = here / candidate
-            if not found.is_file():
+            if not os.path.isfile(found):
                 continue
             kind = os.path.splitext(candidate)[1].lower()
             if kind in EXECUTABLES:

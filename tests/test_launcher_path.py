@@ -91,3 +91,19 @@ def test_a_program_in_the_place_is_not_started_through_a_dot_on_path(
                         where=place)
     assert p.ask("go", timeout=5)
     assert cli.calls[0]["argv"][0] == str(full.resolve())
+
+
+@pytest.mark.skipif(WINDOWS or (hasattr(os, "geteuid") and os.geteuid() == 0),
+                    reason="needs a folder whose exec bit keeps its user out,"
+                           " which Windows and root do not honour")
+def test_a_path_folder_that_cannot_be_entered_is_passed_over(tmp_path):
+    closed = tmp_path / "closed"
+    executable(closed)
+    full = executable(tmp_path / "full")
+    closed.chmod(0)
+    try:
+        found = launcher.on_path("claude", os.pathsep.join(
+            [str(closed), str(tmp_path / "full")]))
+    finally:
+        closed.chmod(0o755)
+    assert found == str(full)
