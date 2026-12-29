@@ -813,3 +813,38 @@ def test_double_parentheses_are_no_comparison_to_powershell(tmp_path):
         got = check().decide([], bash("((x > out.txt))", tool=tool,
                                       cwd=tmp_path))
         assert got[0] == code, tool
+
+
+@pytest.mark.parametrize("code", [
+    "print(open('app.py').read())", "print(open(r'web/index.html').read())",
+    "import json; print(json.load(open('api.json'))['a'])",
+    "open(p, encoding='ascii').read()", "fit(xs, mode='exact')",
+    "x = dict(mode='max')", "open('tax.csv', 'rb').read()"])
+def test_python_that_reads_a_file_named_like_a_mode_writes_nothing(
+        code, tmp_path):
+    for command in ('python -c "' + code + '"',
+                    "python3 - <<'EOF'\n" + code + "\nEOF"):
+        assert check().writes(command, str(tmp_path)) == "", command
+
+
+@pytest.mark.parametrize("code", [
+    "open('app.py', 'w')", "open(p, 'wb+')", "open(p, 'at')", "open(p, 'x')",
+    "Path('a').open('w')", "open(p, mode='a')",
+    "tarfile.open('x.tgz', 'w:gz')", "tarfile.open(p, mode='x:bz2')",
+    "open(p, 'w' if new else 'a')", "gzip.open(f(p), 'rwb')",
+    "h5py.File(p, mode='w-')", "zarr.open(p, 'w-')", "gzip.open(p, 'w9')"])
+def test_python_that_opens_a_file_to_write_is_still_seen(code, tmp_path):
+    for command in ('python -c "' + code + '"',
+                    'python -c "' + code.replace("'", '\\"') + '"',
+                    "python -c '" + code.replace("'", '"') + "'",
+                    "python -c $'" + code.replace("'", "\\'") + "'",
+                    "python3 - <<'EOF'\n" + code + "\nEOF"):
+        assert check().writes(command, str(tmp_path)), command
+
+
+@pytest.mark.parametrize("code", ["f(p, mode = 'wt')",
+                                  "df.write.csv(p, mode='overwrite')",
+                                  "table.save(p, mode='write')"])
+def test_a_mode_to_write_in_handed_to_another_call_is_still_seen(code,
+                                                                 tmp_path):
+    assert check().writes('python -c "' + code + '"', str(tmp_path))

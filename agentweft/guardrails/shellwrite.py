@@ -136,9 +136,13 @@ WRAPPED = {"sudo": ("-u", "-g", "-p", "-C", "-D", "-r", "-t", "-T", "-U",
 COPIERS = {"cp", "mv", "install", "copy-item", "move-item", "copy", "move"}
 PS_WRITERS = {"set-content", "out-file", "add-content", "tee-object", "sc",
               "ac"}
-PY_WRITE = re.compile(r"""\bopen\s*\((?:[^()]|\([^()]*\))*?['"][rbt]*[wax]"""
-                      r"""|\bmode\s*=\s*['"][^'"]*[wax]"""
-                      r"""|\.write_(?:text|bytes)\s*\(""")
+# a whole string that is a mode to write in, tarfile's `w:gz`, h5py's `w-` and
+# gzip's `w9` too: a file's own name (`open('app.py')`) can open on the same
+# letters
+PY_MODE = r"""['"][rbtU+]*[wax][bt+\d-]*(?:[:|]\w*)?\\?['"]"""
+PY_WRITE = re.compile(r"""\bopen\s*\((?:[^()]|\([^()]*\))*?""" + PY_MODE
+                      + r"""|\bmode\s*=\s*\\?(?:['"](?:(?:over)?write"""
+                      + r"""|append)|""" + PY_MODE + r""")|\.write_(?:text|bytes)\s*\(""")
 NET_WRITE = re.compile(r"\bWriteAll(?:Text|Lines|Bytes)\b|\bAppendAll"
                        r"(?:Text|Lines)\b")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
