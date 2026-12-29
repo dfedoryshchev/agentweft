@@ -1187,3 +1187,22 @@ def test_a_guarded_block_that_may_reach_the_start_tests_is_still_a_change(
     was = module(RIGHT)
     assert testedits._python(FILE, was, was + NL + NL
                              + added).items == SHARED_ITEM
+
+
+@pytest.mark.parametrize("was, now", [(b"\xef\xbb\xbf", b""),
+                                      (b"", b"\xef\xbb\xbf"),
+                                      (b"\xef\xbb\xbf", b"\xef\xbb\xbf")])
+def test_a_byte_order_mark_put_on_or_taken_off_is_no_change_to_a_start_test(
+        tmp_path, was, now):
+    from agentweft.guardrails import testedits
+
+    place = a_place(tmp_path / "repo")
+    where = place / "tests" / "test_report.py"
+    where.write_bytes(was + module(RIGHT).encode())
+    start = snapshot.take(place)
+    where.write_bytes(now + module(RIGHT, COUNT).encode())
+    [found] = testedits.changes(start)
+    assert (found.items, found.added) == ([], 1)
+    where.write_bytes(now + module(LOOSER, COUNT).encode())
+    [found] = testedits.changes(start)
+    assert found.items == [(ID, "changed")]

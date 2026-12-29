@@ -80,7 +80,8 @@ class Edit(object):
 
 
 def _text(data):
-    return data.decode("utf-8", "replace")
+    # python reads past a byte order mark, and an editor may add or drop it
+    return data.decode("utf-8-sig", "replace")
 
 
 def _is_test_func(node):
