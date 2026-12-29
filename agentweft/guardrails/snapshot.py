@@ -26,6 +26,8 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 FILE = "start-snapshot.json"
+# what is kept of a declared suite, and only of one
+SUITE_KEYS = ("left_out", "suite_red")
 SKIP_DIRS = ("__pycache__", "node_modules", "venv", ".venv", "build", "dist",
              "target")
 TOOLING_NAMES = ("conftest.py", "pytest.ini")
@@ -421,7 +423,7 @@ class Snapshot(object):
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
                  "loose", "own", "why", "hashed", "ingit", "runner",
-                 "left_out", "passed", "passed_on")
+                 "left_out", "suite_red", "passed", "passed_on")
 
     def __init__(self, place, own=None, why=""):
         self.place = Path(place).resolve()
@@ -429,9 +431,10 @@ class Snapshot(object):
         # changed for a retro in a leg before this one (`kept_out`)
         self.runner = {}
         # the test files a run of a declared suite left out as the run
-        # started, by path from the place, None when that run was not seen
-        # green (`suitegates.ready`)
+        # started, by path from the place, None when it was not run, and
+        # whether it was red then (`suitegates.ready`)
         self.left_out = None
+        self.suite_red = None
         # {path from the top of the repo: the sha256 the test-edits check
         # passed it at} of the test files a later leg cannot compare
         self.passed = {}
@@ -561,8 +564,8 @@ class Snapshot(object):
                 "start": self.start, "own": self.own, "why": self.why,
                 "hashed": self.hashed, "ingit": self.ingit, "tests": self.tests,
                 "specs": self.specs, "product": self.product,
-                **({} if self.left_out is None
-                   else {"left_out": self.left_out}),
+                **dict((k, getattr(self, k)) for k in SUITE_KEYS
+                       if getattr(self, k) is not None),
                 "loose": dict((rel, self._on_disk(rel, data))
                               for rel, data in self.loose.items())}
 
@@ -910,7 +913,8 @@ def load(folder):
         shot.ingit = bool(data.get("ingit"))
         shot.tests = dict(data.get("tests") or {})
         shot.specs = dict(data.get("specs") or {})
-        shot.left_out = data.get("left_out")
+        for k in SUITE_KEYS:
+            setattr(shot, k, data.get(k))
         shot.product = dict((rel, sha) for rel, sha
                             in (data.get("product") or {}).items()
                             if not shot.runners(rel))

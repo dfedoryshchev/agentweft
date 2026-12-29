@@ -452,6 +452,23 @@ def test_once_the_whole_suite_was_green_at_the_start_a_red_is_the_runs(web):
     assert not r.would and "the run found this file" not in r.detail
 
 
+def test_a_suite_carried_red_was_not_seen_green_though_its_files_are_known(
+        web):
+    from agentweft.guardrails import suitegates
+
+    suitegates.keep_start(web.start, suitegates.Began([], red=True))
+    web.start.save(web.log.parent / "run")
+    web.start = snapshot.load(web.log.parent / "run")
+    assert web.start.left_out == [] and web.start.suite_red is True
+    put(web.place, "src/old.test.ts", "count")
+    r = web.red(said("src/old.test.ts"))
+    assert r.ok and "was there before the run: read that" in r.would[0]
+
+
+def test_a_place_with_no_declared_suite_keeps_nothing_of_one(web):
+    assert not {"left_out", "suite_red"} & set(web.start.to_json())
+
+
 # --- the green side
 
 

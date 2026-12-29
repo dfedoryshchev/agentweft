@@ -990,7 +990,7 @@ def set_up(unrecorded):
             if on_test_path(fm) else ""
         if split:
             raise ValueError("refused before any step: " + split)
-        left_out = suitegates.ready(
+        began = suitegates.ready(
             on_suites(fm, held_project, started_in or named),
             gate_runs(held_skips, tests_skipped),
             where(fm, started_in or named), bool(pick_up), bool(carry),
@@ -1015,8 +1015,7 @@ def set_up(unrecorded):
                   chosen=chosen, efforts=efforts, routes=routes,
                   connector=run_default, held=held_project)
         fm = run.fm
-        if left_out is not None and run.start is not None:
-            run.start.left_out = left_out
+        suitegates.keep_start(run.start, began)
         run.goal = aim
         if decisions.linked(run.workdir):
             raise ValueError(decisions.linked(run.workdir))

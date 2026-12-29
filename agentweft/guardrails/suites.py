@@ -348,10 +348,10 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=()):
         return Outcome(RED, ended + ": " + str(len(red)) + " of "
                        + _tests(ran) + " failed. " + _first(said + lost
                                                             + barred),
-                       _why(red[0][1]))
+                       _why(red[0][1]), at=absent)
     if unread:
         return Outcome(LOAD, ended + ": " + _first(lost + barred),
-                       _why(unread[0][1]))
+                       _why(unread[0][1]), at=absent)
     if barred:
         return Outcome(REFUSED, ended + ": " + _first(barred))
     if lacking:

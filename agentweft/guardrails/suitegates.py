@@ -36,6 +36,9 @@ READ = "to read: "
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
 Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
+# what the whole suite showed as the run started: the test files it left out,
+# and whether it was red and the run carries that
+Began = namedtuple("Began", "left_out red", defaults=(False,))
 
 
 def of(cmd):
@@ -117,8 +120,8 @@ def failed(gate, ran, said):
 
 
 def ready(fm, runs, place, resuming=False, carrying=False, own=False):
-    """-> the test files the project leaves out of a run of its whole suite,
-    None when that was not seen green. raises ValueError, before a step is paid
+    """-> what a run of the whole suite showed as the run starts (Began),
+    None when it was not run. raises ValueError, before a step is paid
     for, when the suite `fm` is on cannot show red in `place`: its control
     test, a file known to be green, is not. a broken install fails every test
     the way a missing module does, and only this tells the two apart. the
@@ -151,19 +154,18 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     files = files_of(suite, take(place))
     ran = suite_run(suite, place, timed[0], files)
     o = ran.outcome
-    if o.state == suites.GREEN:
-        print("the whole suite is green as the run starts: " + o.said)
+    red = carrying and o.state in (suites.RED, suites.LOAD)
+    if o.state == suites.GREEN or red:
+        print(("red as the run starts, and carried: " if red
+               else "the whole suite is green as the run starts: ") + o.said)
         if o.at:
             print("left out by the project, so no gate runs "
                   + ("it" if len(o.at) == 1 else "them") + ": "
                   + ", ".join(o.at))
-        return list(o.at)
+        return Began(list(o.at), red)
     if o.state == suites.NONE and not files and not o.at:
         print("the whole suite holds no test yet: " + o.said)
-        return []
-    if carrying and o.state in (suites.RED, suites.LOAD):
-        print("red as the run starts, and carried: " + o.said)
-        return None
+        return Began([])
     raise ValueError(
         REFUSED + "the whole suite is not green as it is: " + o.said
         + ". each step would be sent back for what was there before it" + (
@@ -171,6 +173,13 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
             + str(place) + (", or raise " + SUITE_KEY if ran.late else
                             ", or take out what fails")
             + ", then start it again"))
+
+
+def keep_start(start, began):
+    """put what `ready` gave on the start snapshot `start`, which a resumed
+    leg reads it from."""
+    if began is not None and start is not None:
+        start.left_out, start.suite_red = began.left_out, began.red
 
 
 def typed(suite, file=None):
@@ -487,7 +496,8 @@ def red_said(file, outcome, start):
 def found_there(file, start):
     """whether `file` was there as the run started, the run changed it, and
     nothing showed its tests green before that."""
-    return start is not None and start.left_out is None and any(
+    return start is not None and (
+        start.left_out is None or start.suite_red) and any(
         rel in start.tests and start.from_place(rel) == file
         for rel, _ in start.test_changes())
 

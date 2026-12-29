@@ -441,6 +441,33 @@ def test_a_run_that_carries_red_tests_starts_on_them(web, capsys):
     assert "patcher.md" in asked
 
 
+@pytest.mark.parametrize("how", ["count", "!load count"])
+def test_a_carried_run_goes_on_past_a_file_the_project_leaves_out(
+        web, capsys, how):
+    put(web.place, "src/slow.test.ts", "!fail")
+    put(web.place, CONFIG, "exclude src/slow.test.ts")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a slow one, left out")
+    put(web.place, A, how)
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    code, _ = web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], "export const other = 2")]]},
+        "--continue", "HEAD")
+    assert code == stops.EXIT_STOP
+    out = capsys.readouterr().out
+    assert "red as the run starts, and carried: exit 1" in out
+    assert "left out by the project, so no gate runs it: src/slow.test.ts" \
+        in out
+    # the next leg has it from the run's folder
+    code, _ = web.run("fix-with-test", answers, {"patcher.md": [[CODE]]},
+                      "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "gates.md")
+    assert "not run, as when the run started: src/slow.test.ts" \
+        in read(web.folder() / "gates.md")
+
+
 @pytest.mark.parametrize("broken", [True, False])
 def test_a_refusal_in_a_runs_own_checkout_names_no_folder_that_is_gone(
         web, capsys, broken):
