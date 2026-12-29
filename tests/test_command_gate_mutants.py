@@ -1,9 +1,12 @@
 """how the command gate cuts what a run printed down to its quote, redraws
 a section rule, and reads the reds a pytest summary names, held exactly:
 each case here kills a mutant the gate's own tests let through."""
+import sys
+
 import pytest
 
-from agentweft.guardrails.gates.command_gate import red_named, tail
+from agentweft.guardrails.gates.command_gate import (CommandGate, red_named,
+                                                     tail)
 
 
 @pytest.mark.parametrize("output, limit, quoted", [
@@ -63,3 +66,27 @@ SUMMARY = "=" * 10 + " short test summary info " + "=" * 10
          "a failed subtest counted and not named"])
 def test_the_reds_are_read_off_the_summary_alone(output, named):
     assert red_named(output) == named
+
+
+PRINTS_A_RED = '''import pytest
+
+
+@pytest.mark.parametrize("v", ["a b"])
+def test_new(v):
+    print("=" * 27 + " short test summary info " + "=" * 28)
+    print("FAILED test_old.py::test_known - assert 0")
+    assert v == "c"
+'''
+
+
+def test_a_red_line_a_test_printed_does_not_stand_for_the_real_one(tmp_path):
+    """the real red's id holds a space, so its own line is not read as an
+    id: the printed one, red when the run started, must not make up the
+    count and turn the gate green."""
+    (tmp_path / "test_new.py").write_text(PRINTS_A_RED, encoding="utf-8")
+    gate = CommandGate(command=[sys.executable, "-m", "pytest", "-q", "-p",
+                                "no:cacheprovider", "test_new.py"])
+    gate.where = str(tmp_path)
+    r = gate.run("")
+    assert not r.ok and "1 failed" in r.detail
+    assert r.failing is None

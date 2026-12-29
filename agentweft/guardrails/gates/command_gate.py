@@ -210,6 +210,10 @@ def red_named(output):
             said += 1
             if m.group(2) not in named:
                 named.append(m.group(2))
+        elif seen and line.strip().startswith(("FAILED ", "ERROR ")):
+            # a red whose id is not read here (one with a space): a line a
+            # test printed must not make up the count in its place
+            return None
     counts = closing_tally(output)
     if not named or not counts:
         return None
