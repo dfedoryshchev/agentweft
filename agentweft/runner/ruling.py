@@ -102,14 +102,15 @@ def under(workdir, rel):
     """-> the whole path of `rel`, read from `workdir`, or None when it is
     outside it. one on a share `workdir` is not on is outside as written,
     and is never resolved: `rel` is a step's word, and resolving it asks the
-    host it names."""
+    host it names. one that cannot be resolved, a name with a NUL in it or a
+    link that leads to itself, is a path of no place."""
     root = Path(workdir).resolve()
     if share_of(rel) not in ("", share_of(str(root))):
         return None
-    path = (root / rel).resolve()
     try:
+        path = (root / rel).resolve()
         path.relative_to(root)
-    except ValueError:
+    except (ValueError, OSError, RuntimeError):
         return None
     return path
 
@@ -122,9 +123,10 @@ def cited(said, cites, workdir):
         if not m:
             continue
         path = under(workdir, m.group(1))
-        if path is None or not path.is_file():
-            continue
+        # `is_file` raises on a name too long, or in a folder it may not read
         try:
+            if path is None or not path.is_file():
+                continue
             count = len(path.read_text(encoding="utf-8",
                                        errors="replace").split("\n"))
         except OSError:
@@ -1188,13 +1190,13 @@ def unfound_why(workdir, rel, start=None):
     if path is None:
         return "is outside the place"
     if start is None or not getattr(start, "hashed", False):
-        if path.is_dir():
-            return "is a folder, not a file"
-        if path.exists():
-            try:
+        try:
+            if path.is_dir():
+                return "is a folder, not a file"
+            if path.exists():
                 path.read_bytes()
-            except OSError as e:
-                return "could not be read: " + type(e).__name__
+        except OSError as e:
+            return "could not be read: " + type(e).__name__
         return "was not there when the run started"
     try:
         key = path.relative_to(start.root).as_posix()

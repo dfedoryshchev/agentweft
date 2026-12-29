@@ -12,7 +12,7 @@ sys.path.insert(0, ".")
 from agentweft.guardrails import snapshot
 from agentweft.orchestrate.decisions import Decision
 from agentweft.runner import ruling
-from conftest import socket_file
+from conftest import link_file, socket_file
 
 NL = chr(10)
 TASK = ["# task", "", "amounts are strings with 2 decimals.",
@@ -248,3 +248,15 @@ def test_a_cite_of_a_file_there_that_will_not_open_says_it_could_not_be_read(
         lines, why = ruling.lines_of(str(where), "TASK.md", 1, 1, None)
     assert lines is None
     assert why == "TASK.md could not be read: OSError"
+
+
+def test_a_cite_through_a_link_that_leads_to_itself_is_no_line_of_the_place(
+        repo):
+    where, start = repo
+    link_file(where / "notes", "notes")
+    said = 'notes/a.md:1 "amounts are strings"'
+    assert ruling.cited(said, (), str(where)) is None
+    assert ruling.place_cites("see notes/a.md:1", str(where)) == []
+    for at in (start, None):
+        cite, _, _, why = ruling.checked_conflict(said, str(where), at)
+        assert cite is None and why.startswith("the CONFLICT line cites")

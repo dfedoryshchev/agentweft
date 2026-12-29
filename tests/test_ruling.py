@@ -9,6 +9,8 @@ a finished run, not a failed one.
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.orchestrate import decisions
 from agentweft.runner import engine, prompts, stops
@@ -263,3 +265,24 @@ def test_a_step_refusing_is_its_own_cause_and_exits_clean():
     assert stops.outcome(stops.DECLINED) == "refused (spec cited)"
     assert stops.exit_code(stops.DECLINED) == stops.EXIT_OK
     assert stops.status(stops.DECLINED, "a.md") == "refused at a.md"
+
+
+@pytest.mark.parametrize("name", ["no" + chr(0) + "tes.md",
+                                  "n" * 300 + ".md"])
+@pytest.mark.parametrize("said", [
+    "REFUSED: {}:2 amounts stay strings",
+    'CONFLICT: {}:2 "amounts are strings"'])
+def test_a_cite_no_file_can_have_the_name_of_is_no_traceback(
+        tmp_path, monkeypatch, name, said):
+    a_flow(tmp_path, monkeypatch, gated=False)
+    asking(monkeypatch, said.format(name) + NL)
+    code = run(monkeypatch, "ask", "--force")
+    [folder] = folders(tmp_path)
+    if said.startswith("REFUSED"):
+        assert code == stops.EXIT_STOP
+        assert "refused with no line of the spec cited" in (
+            folder / "question.md").read_text(encoding="utf-8")
+    else:
+        assert code != stops.EXIT_OK
+        assert "the CONFLICT line cites" in (folder / "gates.md").read_text(
+            encoding="utf-8")
