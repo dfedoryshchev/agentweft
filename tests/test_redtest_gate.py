@@ -526,6 +526,31 @@ def test_a_red_test_with_the_product_as_it_started_runs_in_the_place(
     assert r.detail.startswith("red, exit 1")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="windows locks a file")
+def test_a_named_test_file_another_program_holds_ends_in_a_result(tmp_path):
+    import msvcrt
+    import subprocess
+
+    from agentweft.guardrails import snapshot
+    place, _ = a_started_place(tmp_path)
+    test = place / "tests" / "test_calc.py"
+    test.write_text(ADD_TEST, encoding="utf-8")
+    for args in (["add", "."], ["commit", "-qm", "a start test"]):
+        subprocess.run(["git", "-C", str(place)] + args, check=True,
+                       capture_output=True)
+    start = snapshot.take(place)
+    test.write_text(ADD_TEST + NL + NL + "def test_two():" + NL
+                    + "    assert add(2, 2) == 4" + NL, encoding="utf-8")
+    with open(test, "r+b") as f:
+        msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 4)
+        try:
+            r = a_command_gate(place, start).run(NAMES_IT)
+        finally:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 4)
+    assert not r and "exit 2" in r.detail
+
+
 def a_patched_pytest_place(where, ini=""):
     place = where / "project"
     place.mkdir()

@@ -400,6 +400,28 @@ def test_a_product_file_a_test_of_the_step_writes_is_the_step_s_change(
         " put each back as the run found it")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="windows locks a file")
+def test_a_changed_file_another_program_holds_is_named(tmp_path):
+    import msvcrt
+
+    place = a_repo(tmp_path / "repo")
+    (place / "data.txt").write_text("one one", encoding="utf-8")
+    held = []
+
+    def change():
+        (place / "data.txt").write_text("two two", encoding="utf-8")
+        held.append(open(place / "data.txt", "r+b"))
+        msvcrt.locking(held[0].fileno(), msvcrt.LK_NBLCK, 4)
+
+    try:
+        assert "changed product code: data.txt." in held_after(
+            place, change, "none")
+    finally:
+        held[0].seek(0)
+        msvcrt.locking(held[0].fileno(), msvcrt.LK_UNLCK, 4)
+        held[0].close()
+
+
 REPORTS = ("import pathlib" + NL + NL + "HERE = pathlib.Path(__file__).parent"
            + NL + NL + NL + "def pytest_sessionfinish(session):" + NL
            + "    n = str(session.testscollected)" + NL

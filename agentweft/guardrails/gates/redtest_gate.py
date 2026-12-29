@@ -175,7 +175,7 @@ class RedTestGate(Gate):
             return named
         try:
             ids = s.new_test_ids([(rel, (place / named).read_bytes())])
-        except ValueError:
+        except (OSError, ValueError):
             return named
         ids = [i for i in ids if "::" in i]
         return " ".join(ids) if ids else named
