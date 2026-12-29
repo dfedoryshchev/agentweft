@@ -20,6 +20,11 @@ LABELS = ("RULED OUT", "DECISIONS", "RELATED", "ROOTED", "CAUSE", "SITES",
 HANDED = ("CAUSE", "SITES", "FEEDS", "TESTS", "RULED OUT", "REPRO")
 FOR_THE_PERSON = ("RELATED", "DECISIONS")
 LABEL = re.compile(r"^(" + "|".join(LABELS) + r"):(.*)$")
+# the marks a model puts round a label. ROOTED in them is left as text: read,
+# its `no` would park a run that goes on without it
+MARKED = re.compile(r"^(?=[#*_`])(?:#+\s+)?([*_`]*)("
+                    + "|".join(l for l in LABELS if l != "ROOTED")
+                    + r")(?:\1:|:\1)\s*(.*)$")
 
 SCOPE = "{SCOPE}"
 REACHED = "do not touch anything the test does not reach"
@@ -86,14 +91,19 @@ def plan_words(fm):
 def sections(text):
     """-> {label: [its lines, the label's own first]}, in the order found.
 
-    a label's lines are the one it is on and the `- ` lines under it; an
-    indented line right under a `- ` line goes on that item. anything else
-    ends it, which is how a code block under the answer is left out.
+    a label in bold, code or a heading is read as the plain one, unless that
+    one is there already. a label's lines are the one it is on and the `- `
+    lines under it; an indented line right under a `- ` line goes on that
+    item. anything else ends it, which is how a code block under the answer
+    is left out.
     """
     out = {}
     at, item = None, False
     for line in (text or "").split("\n"):
         line = line.rstrip()
+        marked = MARKED.match(line.strip())
+        if marked and marked.group(2) not in out:
+            line = (marked.group(2) + ": " + marked.group(3)).rstrip()
         hit = LABEL.match(line.strip())
         runs_on, item = item and line[:1] in (" ", "\t"), False
         if hit:

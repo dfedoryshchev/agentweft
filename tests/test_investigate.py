@@ -15,7 +15,7 @@ from agentweft import runner
 from agentweft.flow import spec
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.roles import resolver
-from agentweft.runner import engine, prompts, resume, state
+from agentweft.runner import engine, investigate, prompts, resume, state
 
 NL = chr(10)
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
@@ -399,3 +399,28 @@ def test_code_indented_after_a_blank_line_is_no_part_of_the_last_site():
                                  + "  in both places" + NL + NL
                                  + "    def add(a, b):" + NL)
     assert found == {"SITES": ["SITES:", "- a.py:3 add in both places"]}
+
+
+@pytest.mark.parametrize("head", ["**{}:** ", "**{}**: ", "## {}: ",
+                                  "`{}:` ", "### **{}:** "])
+def test_labels_in_markdown_are_handed_on_as_plain_ones(head):
+    said = NL.join([head.format("CAUSE") + "parse.py:3 - drops the last line",
+                    head.format("SITES").rstrip(), "- parse.py:lines",
+                    "- load.py:lines", "", "and more words."])
+    found = investigate.sections(said)
+    assert found == {"CAUSE": ["CAUSE: parse.py:3 - drops the last line"],
+                     "SITES": ["SITES:", "- parse.py:lines",
+                               "- load.py:lines"]}
+    assert "CAUSE: parse.py:3 - drops the last line" in \
+        investigate.handed(said)
+    assert investigate.scope("{SCOPE}", said) == investigate.NAMED
+
+
+def test_a_marked_label_never_stands_in_for_a_plain_one():
+    said = NL.join(["CAUSE: parse.py:3 - drops it", "RELATED:",
+                    "- load.py is slow", "**CAUSE:** of that: a copy"])
+    assert investigate.sections(said)["CAUSE"] == [
+        "CAUSE: parse.py:3 - drops it"]
+    # read as it always was: what is not rooted parks the run
+    assert investigate.unrooted(investigate.STEP, "**ROOTED:** no, x") == ""
+    assert investigate.unrooted(investigate.STEP, "ROOTED: no, x")
