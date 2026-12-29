@@ -310,3 +310,20 @@ def test_a_retro_the_recording_cannot_answer_is_a_mismatch(
     assert evals_main.main() == 1
     assert "not saved" in capsys.readouterr().out
     assert harness.LAST.read_text(encoding="utf-8") == baseline
+
+
+@pytest.mark.parametrize("text", [
+    '{"weekly-digest": {"two-fi', "[]", "", '{"weekly-digest": [1]}',
+    '{"weekly-digest": null}', '{"weekly-digest": {"two-files": 3}}'])
+def test_last_scores_that_do_not_read_are_said_before_any_case_runs(
+        evals_root, monkeypatch, capsys, text):
+    ran = []
+    real = harness.run_flow_for
+    monkeypatch.setattr(harness, "run_flow_for", lambda *a, **k:
+                        ran.append(1) or real(*a, **k))
+    harness.LAST.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW])
+    assert evals_main.main() == 1
+    assert ran == []
+    assert harness.LAST.name in capsys.readouterr().out
+    assert harness.LAST.read_text(encoding="utf-8") == text

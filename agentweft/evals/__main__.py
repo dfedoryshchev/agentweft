@@ -19,6 +19,7 @@ def main():
     flow = sys.argv[1]
     try:
         scores = history.place(valued(sys.argv, "--scores"))
+        harness.previous(flow)
     except ValueError as e:
         print(str(e))
         return 1

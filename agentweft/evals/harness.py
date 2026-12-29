@@ -368,13 +368,25 @@ def by(key):
 LAST = ROOT / ".last.json"
 
 
-def save_scores(flow, results):
-    import json
-
-    ROOT.mkdir(exist_ok=True)
-    blob = {}
-    if LAST.exists():
+def last():
+    """-> the scores kept, by flow, {} for none. ValueError when the file does
+    not read: a baseline that cannot be read is never taken as none."""
+    if not LAST.exists():
+        return {}
+    try:
         blob = json.loads(LAST.read_text(encoding="utf-8"))
+    except ValueError as e:
+        raise ValueError(str(LAST) + ", the last scores, does not read: "
+                         + str(e))
+    if not isinstance(blob, dict):
+        raise ValueError(str(LAST) + ", the last scores, holds no flow's"
+                         " scores")
+    return blob
+
+
+def save_scores(flow, results):
+    ROOT.mkdir(exist_ok=True)
+    blob = last()
     blob.setdefault(flow, {}).update(
         {name: {"passed": r["passed"], "checked": r["checked"],
                 "calls": r["calls"], "tokens": r["tokens"],
@@ -386,11 +398,12 @@ def save_scores(flow, results):
 
 
 def previous(flow):
-    import json
-
-    if not LAST.exists():
-        return {}
-    return json.loads(LAST.read_text(encoding="utf-8")).get(flow, {})
+    was = last().get(flow, {})
+    if not isinstance(was, dict) or not all(isinstance(c, dict)
+                                            for c in was.values()):
+        raise ValueError(str(LAST) + ", the last scores, holds no scores of "
+                         + flow)
+    return was
 
 
 def compare(flow, results):
