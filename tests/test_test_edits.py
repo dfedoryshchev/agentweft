@@ -1145,3 +1145,45 @@ def test_a_docstring_or_a_return_annotation_on_a_start_test_is_no_change(
             "():", "() -> setattr(report, 'report', sorted):", 1))):
         [found] = edits_from(tmp_path / n, module(RIGHT), module(module(now)))
         assert found.items == [(ID, "changed")]
+
+
+GUARDED = "try:" + NL + "    import tomllib" + NL + "except ImportError:" + NL
+RUN_ALONE = 'if __name__ == "__main__":' + NL
+
+
+@pytest.mark.parametrize("added", [
+    GUARDED + "    tomllib = None" + NL,
+    GUARDED + "    import tomli as tomllib" + NL,
+    "if TYPE_CHECKING:" + NL + "    from report import Names" + NL,
+    "if sys.version_info >= (3, 11):" + NL + "    import tomllib" + NL
+    + "else:" + NL + "    tomllib = None" + NL,
+    RUN_ALONE + "    pytest.main([__file__])" + NL])
+def test_a_guarded_import_or_a_main_block_added_is_no_shared_change(added):
+    from agentweft.guardrails import testedits
+
+    was = module(RIGHT)
+    assert testedits._python(FILE, was, was + NL + NL + added).items == []
+
+
+@pytest.mark.parametrize("added", [
+    GUARDED + "    report.report = sorted" + NL,
+    "if TYPE_CHECKING:" + NL + "    pass" + NL + "else:" + NL
+    + "    pytestmark = pytest.mark.skip" + NL,
+    "try:" + NL + "    from other import listed" + NL + "except ImportError:"
+    + NL + "    pass" + NL,
+    "if patched():" + NL + "    import tomllib" + NL,
+    GUARDED.replace("tomllib", "a") + "    from b import *" + NL,
+    GUARDED + "    from b import pytest_runtest_setup" + NL,
+    GUARDED + "    tomllib = patched()" + NL,
+    GUARDED + "    patched()" + NL,
+    GUARDED.replace("ImportError", "patched()") + "    pass" + NL,
+    RUN_ALONE + "    pytest.main()" + NL + "else:" + NL
+    + "    report.report = sorted" + NL,
+    'if __name__ != "__main__":' + NL + "    report.report = sorted" + NL])
+def test_a_guarded_block_that_may_reach_the_start_tests_is_still_a_change(
+        added):
+    from agentweft.guardrails import testedits
+
+    was = module(RIGHT)
+    assert testedits._python(FILE, was, was + NL + NL
+                             + added).items == SHARED_ITEM

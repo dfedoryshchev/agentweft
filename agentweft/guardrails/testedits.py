@@ -134,9 +134,9 @@ def _plain(target):
 
 def _acts(node):
     """whether a statement added beside the tests changes how the tests
-    around it run: anything but a definition or an assignment to plain
-    names, a name pytest reads (`pytestmark`, `pytest_plugins`) and a
-    fixture with autouse among them."""
+    around it run: anything but a definition, an assignment to plain names,
+    a guarded import or a main block; a name pytest reads (`pytestmark`,
+    `pytest_plugins`) and a fixture with autouse do."""
     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
         return node.name.startswith("pytest") or \
             any(_autouse(d) for d in node.decorator_list)
@@ -144,7 +144,52 @@ def _acts(node):
         return not all(_plain(t) for t in node.targets)
     if isinstance(node, ast.AnnAssign):
         return not _plain(node.target)
+    if isinstance(node, ast.If) and _on_its_own(node.test):
+        return any(map(_does, node.orelse))
+    if isinstance(node, ast.If) and _on_the_python(node.test):
+        return any(map(_does, node.body + node.orelse))
+    if isinstance(node, ast.Try):
+        return any(map(_does, node.body + node.orelse + node.finalbody
+                       + [n for h in node.handlers for n in h.body])) or any(
+            _calls(h.type) for h in node.handlers if h.type)
     return True
+
+
+def _does(node):
+    """whether a statement inside a block added beside the tests does more
+    than import something or give a name a value it works nothing out for: a
+    `*` and a `pytest_` hook may reach the tests, and so may a call."""
+    if isinstance(node, ast.ImportFrom):
+        return any(a.name == "*" or (a.asname or a.name).startswith("pytest_")
+                   for a in node.names)
+    if isinstance(node, (ast.Assign, ast.AnnAssign)):
+        return _acts(node) or _calls(node)
+    return not isinstance(node, (ast.Import, ast.Pass))
+
+
+def _calls(node):
+    return any(isinstance(n, (ast.Call, ast.NamedExpr))
+               for n in ast.walk(node))
+
+
+def _on_its_own(test):
+    """whether a condition holds only where the file is run as a program,
+    which pytest never does: `__name__ == "__main__"`."""
+    return isinstance(test, ast.Compare) and isinstance(
+        test.left, ast.Name) and test.left.id == "__name__" \
+        and [type(o) for o in test.ops] == [ast.Eq] \
+        and getattr(test.comparators[0], "value", None) == "__main__"
+
+
+def _on_the_python(test):
+    """whether a condition asks which python or system this is, or whether
+    a type checker reads the file, and nothing else."""
+    if isinstance(test, ast.Compare) and all(isinstance(
+            n, (ast.Constant, ast.Tuple)) for n in test.comparators):
+        test = test.left
+    return ast.unparse(test) in ("TYPE_CHECKING", "typing.TYPE_CHECKING",
+                                 "sys.version_info", "sys.platform",
+                                 "os.name")
 
 
 def _start_tests(tree):
