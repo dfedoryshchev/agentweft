@@ -502,6 +502,22 @@ def unpicked(run_id):
         pass
 
 
+def words_kept(run_id, end, text, place):
+    """-> the file `text` is handed to the leg `run_id` in. a disk that takes
+    no more lets the id and its `place` go, since no leg starts."""
+    path = Path(str(kept(run_id)) + end)
+    try:
+        path.write_bytes(text.encode("utf-8"))
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            path.unlink()
+        if place:
+            release(place, run_id)
+        unpicked(run_id)
+        raise ValueError(unwritten(path.parent, e))
+    return path
+
+
 def holding(place):
     """-> (the hold's text as read, the run holding `place` or None): a
     hold read as stale still holds while the leg it names runs by what
@@ -835,8 +851,7 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
     if place is not None:
         argv = argv + ["--workdir", str(place)]
     if task is not None:
-        held = Path(str(kept(run_id)) + ".task.md")
-        held.write_bytes(task.encode("utf-8"))
+        held = words_kept(run_id, ".task.md", task, place)
         argv = argv + ["--task-file", str(held)]
     argv = argv + list(args)
     got = None
@@ -1114,8 +1129,7 @@ def next_leg(run, found, more, env, detached):
         # a pasted answer can exceed the command line's length limit, which
         # Windows reports as a missing file
         i = more.index("--answer")
-        held = Path(str(kept(run_id)) + ".answer")
-        held.write_bytes(more[i + 1].encode("utf-8"))
+        held = words_kept(run_id, ".answer", more[i + 1], place)
         more[i:i + 2] = ["--answer-file", str(held)]
     argv = [found["flow"], "--resume", folder.name] + flows_of(
         kept_.get("flows"), found["flow"]) + more

@@ -604,3 +604,29 @@ def test_a_run_that_cannot_be_closed_for_now_is_still_read(
         with pytest.raises(ValueError, match="cannot write"):
             door.cancel("f-1")
     assert door.status("f-1")["status"] == "cancelled"
+
+
+@pytest.mark.parametrize("verb", ["start", "answer"])
+def test_a_leg_whose_words_do_not_fit_the_disk_holds_no_place(
+        tmp_path, monkeypatch, verb):
+    from agentweft.runner import door
+
+    a_run_asking(tmp_path, monkeypatch)
+    monkeypatch.setattr(door, "spawn", lambda *a: pytest.fail("it started"))
+    monkeypatch.setattr(door, "flow_args", lambda: [])
+    place = tmp_path / "place"
+    place.mkdir()
+    was = manifest.load(tmp_path / "runs" / "f-1")
+    was.data["workdir"] = str(place)
+    was.save()
+    with monkeypatch.context() as m:
+        FullFor(m, "f-20")
+        with pytest.raises(ValueError, match="cannot write"):
+            if verb == "start":
+                door.start("f", task="paint it", place=place, detached=True)
+            else:
+                door.next_leg("f-1", {"run": "f-1", "flow": "f"},
+                              ["--answer", "red"], {}, True)
+    assert door.holder(place) is None
+    legs = tmp_path / "runs" / ".legs"
+    assert [p.name for p in legs.iterdir() if p.suffix != ".door"] == []
