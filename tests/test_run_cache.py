@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.evals import harness
+from agentweft.providers import cli_provider
 from agentweft.providers.base import Provider, Reply
 from agentweft.roles import resolver
 from agentweft.runner import engine, errors, prompts, state
@@ -325,3 +326,38 @@ def test_half_a_character_in_why_a_call_failed_still_ends_with_a_handoff(
     assert said in (folder / "handoff.md").read_text(encoding="utf-8")
     assert json.loads((folder / "manifest.json").read_text(
         encoding="utf-8"))["state"] == "stopped"
+
+
+# what the record says was spent while the run goes on
+
+
+def spent_on_record():
+    [folder] = [p for p in state.RUNS.iterdir() if p.is_dir()]
+    return json.loads((folder / "manifest.json").read_text(
+        encoding="utf-8"))["spend"].get("calls")
+
+
+def test_each_answered_task_of_a_fan_is_on_record_as_spent_before_the_next(
+        tmp_path, monkeypatch, fake_cli):
+    """a run killed in the fan is carried on with the tasks it finished, so
+    what they cost has to be in what it carries on from."""
+    a_flow(tmp_path, monkeypatch, "wide", ["planner", "worker", "merge"],
+           tail=CLAUDE)
+    flow = tmp_path / "flows" / "wide" / "flow.yaml"
+    flow.write_text(flow.read_text(encoding="utf-8").replace(
+        "prompt: worker.md\n", "prompt: worker.md\n    fanout: true\n"
+        "    workers: 1\n"), encoding="utf-8")
+    cli = fake_cli(answer("".join("TASK: look at " + n + "\nFILES:\n- " + n
+                                  + ".py\n\n" for n in "abc")),
+                   answer("looked\n"), answer("looked\n"), answer("looked\n"),
+                   answer("joined\n"))
+    spent, real = [], cli_provider.call
+
+    def seen(argv, **kw):
+        spent.append(spent_on_record())
+        return real(argv, **kw)
+
+    monkeypatch.setattr(cli_provider, "call", seen)
+    assert engine.main() == 0
+    assert len(cli.calls) == 5
+    assert [n for n in spent if n is not None][-5:] == [0, 1, 2, 3, 4]

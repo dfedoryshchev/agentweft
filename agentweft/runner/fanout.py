@@ -96,6 +96,7 @@ def run_fanout(run, plan):
             windows.append(window)
         if folder is not None and part:
             manifest.task_done(folder, run.fan, t.n, t.text, part)
+            run.save_spent()
         return part, window.after
 
     def in_turn(turn):

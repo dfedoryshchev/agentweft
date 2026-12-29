@@ -2140,6 +2140,21 @@ class Run(object):
             self.answers[key] = answer[0]
         return answer
 
+    def save_spent(self):
+        """put what the run has spent on its record while a fan-out's other
+        tasks go on: a run killed in them is carried on with the tasks it
+        finished. one that cannot be written fails at the next save, where
+        the loop says so."""
+        record = getattr(self, "record", None)
+        if record is None:
+            return
+        # one at a time, or a task's older count could land on a newer one
+        with self.lock:
+            try:
+                record.save(self.budget, secs=0)
+            except (OSError, RuntimeError):
+                pass
+
     def timeout_for(self, step):
         """-> a step's timeout; the retro's too, lowered only by the flow's
         `retro_timeout`, never past a step's."""
