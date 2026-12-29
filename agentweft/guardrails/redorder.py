@@ -38,7 +38,10 @@ proof; a conftest whose code moved is observed first (CONFTESTS): the proof
 stands, and the line on the order says it would be dropped.
 
 the proof is kept as runs/<id>/red-proof.json beside the start snapshot, so
-a run picked up later has both.
+a run picked up later has both. it keeps the text of a proved file that may
+hold a secret no more than the snapshot does: a later leg reads that text from
+the place while the file is as it was proved, and by its tests' code alone once
+it is not.
 
 while a run goes on, a proof on tests the run wrote is only read again
 (`Order.stands`): how each proved test that is not as it was moved, and the
@@ -59,7 +62,8 @@ from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import suitegates, testedits, testread, worktree
 from agentweft.guardrails import writes as bounds
-from agentweft.guardrails.snapshot import _git, _sha, collected, is_test
+from agentweft.guardrails.snapshot import (_git, _sha, collected, is_test,
+                                           may_hold_secret)
 
 from .gates.redfirst_gate import RedFirstGate, red_on
 from .gates.redtest_gate import named_test
@@ -744,6 +748,7 @@ class Order(object):
         it holds."""
         if not self.proof or self.start is None:
             return ""
+        self._text_again(self.proof)
         moved, stays = [], []
         tests = self.proof.get("tests") or {}
         for f, sha in sorted(tests.items()):
@@ -791,13 +796,42 @@ class Order(object):
                 c + " is not as the proof found it" for c in self.would_drop)
         return line
 
+    def _on_disk(self, proof):
+        """-> `proof` as the run's folder keeps it: without the text of a
+        file that may hold a secret, whose tests its `nodes` still hold by
+        their code."""
+        if not proof or self.start is None:
+            return proof
+        out = dict(proof)
+        if isinstance(out.get("again"), dict):
+            out["again"] = self._on_disk(out["again"])
+        if isinstance(out.get("text"), dict):
+            out["text"] = dict(
+                (f, text) for f, text in out["text"].items()
+                if not may_hold_secret(self.start.place, f,
+                                       text.encode("utf-8", "replace")))
+        return out
+
+    def _text_again(self, proof):
+        """take back, from the place, the text `_on_disk` left out of `proof`
+        for each file that is still as it was proved."""
+        for held in (proof, proof.get("again")):
+            if not isinstance(held, dict) or \
+                    not isinstance(held.get("text"), dict):
+                continue
+            tests = held.get("tests") or {}
+            left = [f for f in held.get("nodes") or {}
+                    if f not in held["text"] and f in tests
+                    and self._sha_now(f) == tests[f]]
+            held["text"].update(self.texts(left))
+
     def save(self, folder):
         from agentweft.runner.manifest import written_whole
 
         Path(folder).mkdir(parents=True, exist_ok=True)
-        held = {"skip": self.skip, "proof": self.proof}
+        held = {"skip": self.skip, "proof": self._on_disk(self.proof)}
         if self.dropped and not self.proof:
-            held["dropped"] = self.dropped
+            held["dropped"] = self._on_disk(self.dropped)
         written_whole(Path(folder) / FILE, json.dumps(
             held, indent=1, sort_keys=True).encode("utf-8"))
 
