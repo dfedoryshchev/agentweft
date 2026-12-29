@@ -221,3 +221,26 @@ def test_healing_a_store_file_of_mixed_line_ends_adds_no_return(tmp_path):
     [change] = facts.heal(tmp_path, today="2026-10-22")
     assert change.how == "moved"
     assert b"\r" not in store.read_bytes()
+
+
+def test_a_mistyped_status_opens_an_entry_of_its_own(tmp_path):
+    put(tmp_path, "pkg/a.py", "x = 1\n")
+    put(tmp_path, "pkg/b.py", "y = 1\n")
+    put(tmp_path, "facts/pkg/a.py.md",
+        entry("F-0001", "pkg/a.py", "a.py never prints") + "\n"
+        + entry("F-0002", "pkg/b.py", "b.py keeps the v1 parser",
+                status="Live") + "\n"
+        + entry("F-0003", "pkg/b.py", "b.py reads utf-8 only",
+                status="active"))
+    assert [f.id for f in facts.read(tmp_path)] == ["F-0001", "F-0002",
+                                                    "F-0003"]
+    assert [f.id for f in facts.lookup(tmp_path, "pkg/a.py")] == ["F-0001"]
+    assert [f.id for f in facts.lookup(tmp_path, "pkg/b.py")] == ["F-0002"]
+
+
+def test_a_heading_of_more_words_stays_in_the_entry_it_is_written_in(
+        tmp_path):
+    put(tmp_path, "facts/pkg/a.py.md",
+        entry("F-0001", "pkg/a.py", "a.py never prints")
+        + "## F-0002 is what this one came from\n")
+    assert [f.id for f in facts.read(tmp_path)] == ["F-0001"]

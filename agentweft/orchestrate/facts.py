@@ -62,7 +62,9 @@ LABELS = ("important", "wip", "investigation", PINS, CRITICAL)
 # step on every file, and past this many they read as an overview
 PROJECT_CAP = 8
 
-HEADING = re.compile(r"^## (F-\d+) (" + "|".join(STATUSES) + r")\s*$")
+# any `## F-<n> <word>` opens an entry, so a status a person mistyped
+# (`Live`, `active`) never folds the entry into the one above it
+HEADING = re.compile(r"^## (F-\d+)[ \t]+(\S+)\s*$")
 FIELD = re.compile(r"^([a-z][a-z-]*):\s?(.*)$")
 ANCHOR = re.compile(r"^(?P<path>.+):(?P<first>\d+)-(?P<last>\d+)"
                     r"(?:\s+sha256:(?P<sha>[0-9a-f]{64}))?\s*$")
@@ -210,7 +212,9 @@ def parse(text, file=None):
         m = HEADING.match(raw)
         if m:
             trim(out)
-            out.append(Fact(m.group(1), m.group(2), file=file))
+            said = m.group(2)
+            out.append(Fact(m.group(1), said.lower() if said.lower()
+                            in STATUSES else said, file=file))
             continue
         if not out:
             head.append(raw)
