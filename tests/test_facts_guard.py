@@ -764,3 +764,49 @@ def test_a_ledger_not_in_the_shape_written_counts_for_nothing(tmp_path,
     put(tmp_path, "facts/pkg/_folder.md", entry("F-0009", "pkg/", "forged"))
     assert "added or edited F-0009" in store.check("worker.md")
     assert [f.id for f in facts.read(tmp_path)] == [fact.id]
+
+
+def saved_by_a_person(tmp_path):
+    """-> a store file an editor saved as latin-1, with CRLF line ends."""
+    store = tmp_path / "facts" / "pkg" / "a.py.md"
+    store.parent.mkdir(parents=True)
+    store.write_bytes(entry("F-0001", "pkg/a.py", "caf\u00e9 lines raise")
+                      .replace(NL, "\r" + NL).encode("latin-1"))
+    return store
+
+
+def kept_as_saved(store):
+    held = store.read_bytes()
+    assert b"claim: caf\xe9 lines raise\r\n" in held
+    assert b"\n" not in held.replace(b"\r\n", b"")
+    return held
+
+
+def test_a_fact_is_written_beside_one_a_person_saved_in_latin_1(tmp_path):
+    saved = saved_by_a_person(tmp_path)
+    store, record = a_store(tmp_path)
+    fact, why = store.add(proposal(), record)
+    assert why == ""
+    assert fact.id.encode("ascii") in kept_as_saved(saved)
+    assert store.check("worker.md") == ""
+
+
+def test_a_fact_saved_in_latin_1_is_counted_and_retired_in_its_own_bytes(
+        tmp_path):
+    saved = saved_by_a_person(tmp_path)
+    store, _ = a_store(tmp_path)
+    assert store.attached([{"facts_attached": ["F-0001"]}]) == ["F-0001"]
+    assert b"attached" in kept_as_saved(saved)
+    assert store.retire("F-0001", "parse no longer has that path") == ""
+    assert b"## F-0001 retired\r\n" in kept_as_saved(saved)
+    assert store.check("worker.md") == ""
+
+
+def test_the_line_for_a_store_file_saved_in_latin_1_names_its_facts(tmp_path):
+    from agentweft.runner import upkeep
+
+    saved_by_a_person(tmp_path)
+    done = upkeep.Maintained()
+    done.changed.append("F-0001")
+    assert upkeep.files_changed(done, ["facts/pkg/a.py.md"], tmp_path) == [
+        ("facts/pkg/a.py.md", "- facts/pkg/a.py.md: F-0001 live")]

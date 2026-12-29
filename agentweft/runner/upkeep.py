@@ -877,7 +877,7 @@ def files_changed(done, touched, root):
         else:
             try:
                 found = facts.parse((root / rel).read_text(
-                    encoding="utf-8"))[1]
+                    encoding="utf-8", errors="replace"))[1]
             except OSError:
                 found = []
             named = [f.id + " " + f.status for f in found if f.id in ids]

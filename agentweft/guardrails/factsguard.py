@@ -507,8 +507,20 @@ def norm_claim(text):
 
 
 def digest(fact):
-    text = "\n".join(fact.lines())
+    # a byte that is no UTF-8 counts as `facts.read` shows it, however the
+    # fact was read
+    text = "\n".join(fact.lines()).encode("utf-8", "surrogateescape").decode(
+        "utf-8", "replace")
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def stored(path):
+    """-> (the head, the facts, the line end) of the store file `path`, read
+    so that `facts.write` gives back the bytes a person saved it with."""
+    raw = path.read_bytes()
+    crlf = raw.count(b"\r\n")
+    head, found = facts.parse(raw.decode("utf-8", "surrogateescape"), path)
+    return head, found, "\r\n" if crlf and crlf == raw.count(b"\n") else "\n"
 
 
 def in_place(root, scope):
@@ -1339,10 +1351,10 @@ class Store(object):
         path = facts.folder(self.root) / rel
         if facts.escapes(facts.folder(self.root), rel):
             raise ValueError(rel + " is not a file under facts/")
-        head, found = (facts.parse(path.read_text(encoding="utf-8"), path)
-                       if path.is_file() else (["# facts: " + rel[:-3]], []))
+        head, found, eol = (stored(path) if path.is_file()
+                            else (["# facts: " + rel[:-3]], [], "\n"))
         found = [f for f in found if f.id != fact.id] + [fact]
-        facts.write(path, head, found)
+        facts.write(path, head, found, eol)
         self.mine(fact, path)
 
     def mine(self, fact, path):
@@ -1365,11 +1377,11 @@ class Store(object):
         if self.astray():
             return None
         for path in facts.files(self.root):
-            head, found = facts.parse(path.read_text(encoding="utf-8"), path)
+            head, found, eol = stored(path)
             for f in found:
                 if f.id == id:
                     how(f)
-                    facts.write(path, head, found)
+                    facts.write(path, head, found, eol)
                     self.mine(f, path)
                     return f
         return None
@@ -1466,10 +1478,11 @@ class Store(object):
             said["proposed"] = 1
         said[counter] = said.get(counter, 0) + n
         fact.put("seen", seen_line(said))
-        head, found = facts.parse(fact.file.read_text(encoding="utf-8"),
-                                  fact.file)
-        found = [fact if f.id == fact.id else f for f in found]
-        facts.write(fact.file, head, found)
+        head, found, eol = stored(fact.file)
+        for f in found:
+            if f.id == fact.id:
+                f.put("seen", fact.get("seen"))
+        facts.write(fact.file, head, found, eol)
         self.mine(fact, fact.file)
 
     def attached(self, lines):
