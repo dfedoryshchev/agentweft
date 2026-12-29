@@ -2,6 +2,7 @@ import io
 import json
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -234,3 +235,65 @@ def test_an_unknown_method_is_an_error():
     out = rpc([{"jsonrpc": "2.0", "id": 1, "method": "wat"}])
     assert "error" in out[0]
 
+
+
+class Lines(object):
+    """a client's lines, read by the server one by one; `spent` is set once
+    it asks for one past the last, and the input ends when `over` is."""
+
+    def __init__(self, *msgs):
+        self.left = [json.dumps(dict(m, jsonrpc="2.0")) for m in msgs]
+        self.spent, self.over = threading.Event(), threading.Event()
+
+    def readline(self):
+        if self.left:
+            return self.left.pop(0) + "\n"
+        self.spent.set()
+        self.over.wait(20)
+        return ""
+
+
+def waiting(monkeypatch, lines, waits):
+    """serve `lines` with every tool call waiting, at most `waits` seconds,
+    for a cancel. -> ([whether each call was cancelled], the replies)."""
+    stopped, out = [], io.StringIO()
+    count = sum('"tools/call"' in line for line in lines.left)
+
+    def call(params, legacy):
+        stopped.append(server.ASKED.stop.wait(waits))
+        if len(stopped) == count:
+            lines.over.set()
+        return {"content": []}
+
+    monkeypatch.setattr(server, "tool_call", call)
+    server.served(lines, out)
+    return stopped, [json.loads(l) for l in out.getvalue().splitlines()]
+
+
+CALL = {"id": 1, "method": "tools/call", "params": {"name": "run_wait"}}
+CANCEL = {"method": "notifications/cancelled", "params": {"requestId": 1}}
+OPEN = {"id": 0, "method": "initialize"}
+
+
+def test_a_cancel_stops_every_request_in_flight_under_its_id(monkeypatch):
+    lines = Lines(OPEN, CALL, CALL, CANCEL)
+    stopped, replies = waiting(monkeypatch, lines, 5)
+    assert stopped == [True, True]
+    assert [r["id"] for r in replies] == [0]
+
+
+def test_a_cancel_right_behind_its_request_is_not_lost(monkeypatch):
+    lines = Lines(OPEN, CALL, CANCEL)
+    real, main = threading.Thread, threading.current_thread()
+
+    class Late(real):
+        # a thread the system starts only once the next line is read
+        def run(self):
+            lines.spent.wait(10)
+            real.run(self)
+
+    monkeypatch.setattr(threading, "Thread", Late)
+    stopped, replies = waiting(monkeypatch, lines, 1)
+    assert threading.current_thread() is main
+    assert stopped == [True]
+    assert [r["id"] for r in replies] == [0]

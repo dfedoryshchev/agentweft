@@ -1696,21 +1696,35 @@ def serve(stdin=None, stdout=None):
 
 def served(stdin, stdout):
     server = Server()
-    asked = {}
+    # {request id: the stop of each request in flight under it}, and the stop
+    # of a request read and not yet begun, by the message it came in
+    asked, unbegun = {}, {}
     guard = threading.Lock()
+
+    def noted(msg):
+        stop = threading.Event()
+        with guard:
+            asked.setdefault(json.dumps(msg.get("id")), []).append(stop)
+        return stop
+
+    def apart(msg):
+        # noted as it is read, not on the thread that answers it: a cancel on
+        # the next line may be read before that thread begins
+        if msg.get("method") not in APART:
+            return False
+        unbegun[id(msg)] = noted(msg)
+        return True
 
     def handle(msg):
         if msg.get("method") == "notifications/cancelled":
             said = (msg.get("params") or {}).get("requestId")
             with guard:
-                stop = asked.get(json.dumps(said))
-            if stop is not None:
+                ends = list(asked.get(json.dumps(said)) or [])
+            for stop in ends:
                 stop.set()
             return None
         key = json.dumps(msg.get("id"))
-        stop = threading.Event()
-        with guard:
-            asked[key] = stop
+        stop = unbegun.pop(id(msg), None) or noted(msg)
         ASKED.stop = stop
         try:
             out = {"result": server.handle(msg)}
@@ -1722,8 +1736,9 @@ def served(stdin, stdout):
         finally:
             ASKED.stop = None
             with guard:
-                asked.pop(key, None)
+                asked[key].remove(stop)
+                if not asked[key]:
+                    del asked[key]
         return transport.SILENT if stop.is_set() else out
 
-    return transport.loop(handle, stdin, stdout,
-                          apart=lambda msg: msg.get("method") in APART)
+    return transport.loop(handle, stdin, stdout, apart=apart)
