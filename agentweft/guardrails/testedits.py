@@ -175,14 +175,45 @@ def added_code(was, now):
             return True
     used = set()
     for test in _start_tests(then):
-        for n in ast.walk(test):
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
-                used.add(n.id)
-            elif isinstance(n, ast.arg):
-                used.add(n.arg)
+        own = _own_names(test)
+        for part in ast.iter_child_nodes(test):
+            # its decorators and defaults are read in the module, not in it
+            mine = own if part in test.body else ()
+            for n in ast.walk(part):
+                if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) \
+                        and n.id not in mine:
+                    used.add(n.id)
+                elif isinstance(n, ast.arg):
+                    used.add(n.arg)
     bound = last_bindings(was)
     return any(name in used and name not in bound
                for name in last_bindings(now))
+
+
+SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef,
+          ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _own_names(test):
+    """-> the names a test function binds in its own body, where no module
+    binding of that name is read, but the ones it says are global."""
+    out, said = set(), set()
+    todo = list(test.body)
+    while todo:
+        n = todo.pop()
+        if isinstance(n, (ast.Global, ast.Nonlocal)):
+            said.update(n.names)
+        elif isinstance(n, ast.Name) and isinstance(n.ctx,
+                                                    (ast.Store, ast.Del)):
+            out.add(n.id)
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            out.update((a.asname or a.name).split(".")[0] for a in n.names)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef,
+                          ast.ClassDef)):
+            out.add(n.name)
+        if not isinstance(n, SCOPES):
+            todo.extend(ast.iter_child_nodes(n))
+    return out - said
 
 
 COMPOUND = (ast.If, ast.Try, ast.With, ast.For, ast.While)
