@@ -124,6 +124,21 @@ def test_a_fixture_that_does_not_fit_its_schema_fails_the_check(tmp_path):
                for c in report["checks"])
 
 
+@pytest.mark.parametrize("raw", [b"[1]", b'{"v": 1, "id": 5}',
+                                 b"[" * 200000, b"\xff\xfe{}", None])
+def test_a_fixture_that_cannot_be_read_fails_the_check_by_its_file(tmp_path,
+                                                                    raw):
+    path = tmp_path / "odd.json"
+    if raw is None:
+        path.mkdir()
+    else:
+        path.write_bytes(raw)
+    report = checks.run("anthropic-messages", str(tmp_path))
+    assert not report["passed"]
+    assert [c for c in report["checks"]
+            if c["result"] != checks.OK and c["fixture"] == "odd"]
+
+
 def test_no_fixture_for_a_wire_is_no_pass(tmp_path):
     report = checks.run("anthropic-messages", str(tmp_path))
     assert not report["passed"]

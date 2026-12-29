@@ -165,11 +165,16 @@ def adapter_of(name):
 
 def fixtures(cls, folder=None):
     """-> [(path, fixture)] for the adapter's wire: the shipped set for a
-    wire core speaks, or the folder handed."""
+    wire core speaks, or the folder handed. fixture is None for a file that
+    cannot be read as json."""
     where = Path(folder) if folder else FIXTURES / cls.adapter
     out = []
     for path in sorted(where.glob("*.json")) if where.is_dir() else ():
-        out.append((path, json.loads(path.read_text(encoding="utf-8"))))
+        try:
+            fixture = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            fixture = None
+        out.append((path, fixture))
     return out
 
 
@@ -290,12 +295,16 @@ def check(cid, invariant, ok, detail, fixture=""):
 def run_fixture(cls, path, fixture, root):
     """-> [check] for one fixture."""
     out = []
-    fid = fixture.get("id") or path.stem
+    fid = fixture.get("id") if isinstance(fixture, dict) else None
+    fid = fid if isinstance(fid, str) and fid else path.stem
 
     def said(invariant, ok, detail):
         out.append(check(fid + ":" + str(invariant), invariant, ok, detail,
                          fid))
 
+    if fixture is None:
+        said(9, False, "the fixture could not be read as json text")
+        return out
     bad = schema.check(fixture, schema.FIXTURE)
     if bad:
         said(9, False, "the fixture does not fit its schema: "
