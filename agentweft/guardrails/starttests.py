@@ -52,17 +52,20 @@ pytest ends with an exit other than 0 or 1, that writes a results file it
 cannot read, or that writes none, could not run; a place that turns its
 junit plugin off is named as the cause.
 """
+import json
 import os
 import posixpath
 import re
 import subprocess
 import tempfile
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PurePath, PurePosixPath, PureWindowsPath
 
 from agentweft.guardrails import hostfault, testread, worktree
 from agentweft.guardrails.gates.base import OBSERVED, Result, captured, \
     fresh_python
-from agentweft.guardrails.snapshot import TEST_MODULE, _read, changed
+from agentweft.guardrails.gates.interpreter import taken
+from agentweft.guardrails.snapshot import COPIED, TEST_MODULE, _read, \
+    changed
 
 NAME = "start-tests"
 RED = testread.RED
@@ -130,6 +133,67 @@ def split_path(there):
             + str(there) + "; move the place to a path without it")
 
 
+# what a python imports from with nothing of the runner's said: its own path,
+# and the packages an editable install finds by a hook of its own
+FINDS = """import json, os, sys
+found = [p for p in sys.path if p]
+for name, mod in list(sys.modules.items()):
+    if name.startswith("__editable__"):
+        found += [os.path.dirname(p) for p in getattr(mod, "MAPPING", {}).values()]
+print(json.dumps(found))"""
+FOUND = {}
+
+
+def imported_from(python, root):
+    """-> the folders inside the repo `root` that `python`, a gate's own
+    first word, imports from by itself, as paths from `root`: a package
+    installed from its folder there (an editable install), or a PYTHONPATH
+    of the shell. [] for a first word that is no python, or one that does
+    not say. asked once a leg."""
+    if taken(python) is None and not taken(PureWindowsPath(
+            str(python)).name.removesuffix(".exe")):
+        return []
+    key = (str(python), str(root), os.environ.get("PYTHONPATH"))
+    if key not in FOUND:
+        try:
+            with fresh_python() as env:
+                r = captured([python, "-c", FINDS], cwd=str(root), env=env,
+                             timeout=60)
+            said = json.loads(r.stdout.strip().splitlines()[-1])
+        except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+            said = []
+        FOUND[key] = [rel for rel in (inside(p, root) for p in said) if rel]
+    return FOUND[key]
+
+
+def inside(path, root):
+    """-> `path` as one from the folder `root`, "" when it is not in it or
+    is an environment's own folder of installed packages there."""
+    try:
+        rel = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
+    except ValueError:
+        return ""
+    parts = PurePath(rel).parts
+    return "" if parts[:1] == ("..",) or rel == "." or any(
+        p in ("site-packages", "dist-packages") for p in parts) else rel
+
+
+def python_path(there, python, first=None):
+    """-> the PYTHONPATH of a test run in `there`: `first` when given, the
+    place, its src/, and in a checkout of the start commit the folders there
+    of what `python` imports from the repo itself (`imported_from`), which
+    would hand the checkout the product as the run has changed it."""
+    path = ([str(first)] if first else []) + [str(there),
+                                              str(Path(there) / "src")]
+    tree, root = COPIED.get(str(there), ("", ""))
+    if tree:
+        path += [os.path.join(tree, rel) for rel in imported_from(python,
+                                                                  root)]
+    if os.environ.get("PYTHONPATH"):
+        path.append(os.environ["PYTHONPATH"])
+    return os.pathsep.join(path)
+
+
 def pytest_ran(base, extra, files, there, timeout):
     """-> (the finished pytest run of `files` in `there`, "") with the
     runner's options and `extra`, or (None, why it could not start). the
@@ -138,16 +202,13 @@ def pytest_ran(base, extra, files, there, timeout):
     split = split_path(there)
     if split:
         return None, split
-    path = [str(there), str(Path(there) / "src")]
-    if os.environ.get("PYTHONPATH"):
-        path.append(os.environ["PYTHONPATH"])
     try:
         # a place's --ff, --lf or --nf needs the cache plugin, so it is kept
         # and handed an empty folder; stepwise would stop at the first red
         with tempfile.TemporaryDirectory(prefix="agentweft-cache-",
                                          ignore_cleanup_errors=True) as cache, \
                 fresh_python(dict(os.environ,
-                                  PYTHONPATH=os.pathsep.join(path),
+                                  PYTHONPATH=python_path(there, base[0]),
                                   COLUMNS="1000"), where=there) as env:
             argv = list(base) + [
                 "-q", "--tb=short", "--color=no", "--maxfail=0", "-p",

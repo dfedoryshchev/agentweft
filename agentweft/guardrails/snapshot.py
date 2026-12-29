@@ -526,7 +526,14 @@ class Snapshot(object):
 
     def place_in(self, tree):
         """the place, inside a checkout of the same repo at `tree`."""
-        return Path(tree) / self.place.relative_to(self.root)
+        there = Path(tree) / self.place.relative_to(self.root)
+        COPIED[str(there)] = (str(tree), str(self.root))
+        return there
+
+
+# {a place inside a checkout: (the top of the checkout, the top of the repo
+# it was made from)}, so a run there can be kept off the repo's own files
+COPIED = {}
 
 
 def changed(before, now):

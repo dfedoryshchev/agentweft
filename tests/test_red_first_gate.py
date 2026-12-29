@@ -752,3 +752,32 @@ def test_a_resumed_run_with_no_kept_snapshot_does_not_replay(tmp_path,
     second =[p for p in state.RUNS.iterdir() if p.is_dir() and p != first][0]
     assert "no start snapshot" in (second / "why.md").read_text(
         encoding="utf-8")
+
+
+@pytest.mark.parametrize("seen_by", ["an editable install", "PYTHONPATH"])
+def test_code_the_place_is_installed_from_is_replayed_as_it_started(
+        tmp_path, monkeypatch, seen_by):
+    """a package in a folder of its own, imported from there by the
+    interpreter: without the fix the checkout's copy has to be the one run."""
+    place = a_repo(tmp_path / "repo")
+    lib = place / "packages" / "calc" / "src"
+    lib.mkdir(parents=True)
+    git(place, "mv", "calc.py", "packages/calc/src/calc.py")
+    git(place, "commit", "-qm", "a folder of its own")
+    if seen_by == "PYTHONPATH":
+        monkeypatch.setenv("PYTHONPATH", str(lib))
+    else:
+        site = tmp_path / "site"
+        site.mkdir()
+        (site / "calc_editable.pth").write_text(str(lib) + NL,
+                                                encoding="utf-8")
+        (site / "sitecustomize.py").write_text(
+            "import site" + NL + "site.addsitedir(" + repr(str(site)) + ")"
+            + NL, encoding="utf-8")
+        monkeypatch.setenv("PYTHONPATH", str(site))
+    run = started(place)
+    (place / "tests" / "test_calc.py").write_text(RED_TEST, encoding="utf-8")
+    (lib / "calc.py").write_text(FIXED, encoding="utf-8")
+    r = replayed(run)
+    assert r, r.detail
+    assert [t["before"] for t in r.tests] == ["red"]
