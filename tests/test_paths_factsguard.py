@@ -222,6 +222,33 @@ def test_a_ledger_lock_that_cannot_be_opened_lets_the_write_go_on_alone(
     assert ledger.gate.is_dir()
 
 
+@pytest.mark.parametrize("code, waits", [
+    ("ENOLCK", False), ("EOPNOTSUPP", False), ("EINVAL", False),
+    ("EACCES", True), ("EAGAIN", True), ("EDEADLK", True)])
+def test_only_a_lock_someone_holds_is_waited_for(tmp_path, monkeypatch, code,
+                                                 waits):
+    """a network share can know no lock at all, and says so at once."""
+    import errno
+
+    from agentweft.runner import door
+
+    asked = []
+
+    def refused(*a):
+        asked.append(a)
+        raise OSError(getattr(errno, code), "refused")
+
+    locks = __import__("msvcrt" if os.name == "nt" else "fcntl")
+    monkeypatch.setattr(locks, "locking" if os.name == "nt" else "flock",
+                        refused)
+    assert factsguard.take(tmp_path / "gate", wait=0.3) is None
+    assert (len(asked) > 1) is waits
+    if not waits:
+        begun = time.monotonic()
+        assert door.took(tmp_path / "f-1.settling") is True
+        assert time.monotonic() - begun < 5
+
+
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a POSIX pipe")
 def test_a_pipe_a_step_leaves_under_facts_is_never_opened(tmp_path):
     store, _ = a_kept_store(tmp_path)

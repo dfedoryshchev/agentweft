@@ -49,6 +49,7 @@ it or broke it (`Store.held_to`).
 import base64
 import contextlib
 import datetime
+import errno
 import hashlib
 import json
 import math
@@ -608,10 +609,16 @@ class Ledger(object):
         os.replace(str(part), str(self.path))
 
 
+# what a system says of a lock another process has
+ELSEWHERE = (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK,
+             errno.EDEADLK)
+
+
 def take(gate, wait=None):
     """-> the open file `gate` once this process holds its lock, None when
-    it could not within `wait` seconds (WAIT when not given). the lock is the
-    operating system's, so it goes with its process."""
+    it could not within `wait` seconds (WAIT when not given), or at once
+    where the file system knows no lock. the lock is the operating system's,
+    so it goes with its process."""
     gate.parent.mkdir(parents=True, exist_ok=True)
     try:
         fh = open(str(gate), "a+b")
@@ -630,8 +637,8 @@ def take(gate, wait=None):
 
                 fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             return fh
-        except OSError:
-            if time.time() > until:
+        except OSError as e:
+            if e.errno not in ELSEWHERE or time.time() > until:
                 fh.close()
                 return None
             time.sleep(0.05)

@@ -74,18 +74,65 @@ def _git(where, *args, given=None):
 
 
 # how long the run's own git waits for another one in the place, an editor's
-# or a person's: git ends at once where the index is locked
-INDEX_WAIT = 10.0
+# or a person's: git ends at once where the index is locked. `back` waits
+# inside a settle's lock, which another close takes over after
+# `door.SETTLE_STALE`
+INDEX_WAIT = 5.0
+# how long a lock is seen with nobody to hold it before its git is taken to
+# be gone: one program can let it go a moment before it takes it away
+GONE_FOR = 0.5
 
 
 def _git_locking(where, *args, given=None):
-    """`_git` for a command that takes the index's lock."""
+    """`_git` for a command that takes the index's lock. where that is still
+    locked at the end, what git said comes after whose lock it is
+    (`lock_said`)."""
     end = time.monotonic() + INDEX_WAIT
+    lock = since = None
     while True:
         code, out, err = _git(where, *args, given=given)
-        if code == 0 or "index.lock" not in err or time.monotonic() >= end:
+        if code == 0 or "index.lock" not in err:
             return code, out, err
+        if lock is None:
+            lock = Path(where) / (_git(where, "rev-parse", "--git-path",
+                                       "index.lock")[1].strip()
+                                  or ".git/index.lock")
+        left, said = lock_said(lock)
+        now = time.monotonic()
+        since = (now if since is None else since) if left else None
+        if now >= end or since is not None and now - since >= GONE_FOR:
+            return code, out, said + err
         time.sleep(0.1)
+
+
+def lock_said(lock):
+    """-> (whether nobody is left to hold the index's lock file `lock`, a
+    line on its age and who may hold it, "" for one that is gone by now). a
+    git holds one in its name alone, with no word of which git it is, and
+    only windows says here which programs run and what they have open."""
+    from . import tree
+
+    try:
+        written = lock.stat().st_mtime
+    except OSError:
+        return False, ""
+    said = (str(lock) + " is " + str(max(0, int(time.time() - written)))
+            + " s old, ")
+    gits = tree.pids_of("git.exe")
+    if gits:
+        gits = [p for p in gits if not tree.born_after(p, written)]
+    if gits is None:
+        return False, (said + "held by another git or left by one that was"
+                       " killed; when no git runs there, delete it. git said: ")
+    if gits:
+        return False, (said + "and git runs here (process "
+                       + ", ".join(str(p) for p in gits[:3])
+                       + (" and more" if len(gits) > 3 else "")
+                       + "), which may hold it. git said: ")
+    if tree.held_open(lock):
+        return False, said + "and another program has it open. git said: "
+    return True, (said + "and nothing here holds it: a git that was killed left"
+                  " it, so delete it. git said: ")
 
 
 def load(folder):

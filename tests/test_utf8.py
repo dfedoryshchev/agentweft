@@ -416,6 +416,38 @@ def test_a_run_whose_reader_went_away_goes_on_to_its_end(tmp_path, flags):
     went_to_its_end(tmp_path, proc)
 
 
+@pytest.mark.parametrize("code, whole", [
+    ("EPIPE", True), ("ECONNRESET", True),
+    ("EINVAL", sys.platform == "win32"), ("EAGAIN", False), ("EIO", False),
+    ("ENOSPC", False)])
+def test_only_a_reader_that_went_away_leaves_the_exit_code_as_it_is(
+        monkeypatch, code, whole):
+    import errno
+
+    spare = os.open(os.devnull, os.O_WRONLY)
+
+    class Refusing(object):
+        def write(self, text):
+            raise OSError(getattr(errno, code), "not taken")
+
+        def flush(self):
+            pass
+
+        def fileno(self):
+            return spare
+
+    said = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", engine.Quiet(Refusing()))
+    monkeypatch.setattr(sys, "stderr", said)
+    try:
+        print('{"type": "result"}')
+        assert engine.cut_short() is not whole
+    finally:
+        os.close(spare)
+    assert ("not taken" in said.getvalue()
+            and "cut short" in said.getvalue()) is not whole
+
+
 @pytest.mark.skipif(not os.path.exists("/dev/full"),
                     reason="needs a device that is always full")
 def test_a_run_whose_log_is_on_a_full_disk_goes_on_to_its_end(tmp_path):

@@ -6,15 +6,19 @@ step. `squash` does the same and folds the step commits into one for the
 task once every step has passed. the gates read content, not commits, so a
 representative set of them gives the same verdict with and without.
 """
+import os
 import re
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
 sys.path.insert(0, ".")
 from agentweft.flow import spec as flowspec
-from agentweft.runner import commits, engine, prompts, resume, state, stops
+from agentweft.runner import (commits, engine, prompts, resume, state, stops,
+                              tree)
 
 from test_path_safety import Full
 from test_red_order import RED_GATE, a_flow
@@ -549,3 +553,99 @@ def test_the_run_waits_for_another_git_that_has_the_index(
         (place / "report.py").write_text(COUNTED, encoding="utf-8")
         assert kept.step("worker.md", "build") == kept.head()
     assert len(seen) >= 2
+
+
+windows = pytest.mark.skipif(sys.platform != "win32", reason="elsewhere a git"
+                             " the run ends takes its lock away itself")
+
+
+def locked(tmp_path):
+    from agentweft.guardrails import snapshot
+
+    place = a_place(tmp_path / "repo")
+    kept = commits.Committer(commits.WIP, snapshot.take(place))
+    lock = place / ".git" / "index.lock"
+    lock.write_bytes(b"")
+    os.utime(lock, (time.time() - 90,) * 2)
+    return kept, lock
+
+
+@windows
+def test_a_lock_whose_git_is_gone_is_not_waited_for(tmp_path, monkeypatch):
+    kept, lock = locked(tmp_path)
+    monkeypatch.setattr(tree, "pids_of",lambda name: [], raising=False)
+    monkeypatch.setattr(commits, "INDEX_WAIT", 60)
+    begun = time.monotonic()
+    with pytest.raises(ValueError) as refused:
+        kept.begin("f-1")
+    assert time.monotonic() - begun < 20
+    said = str(refused.value)
+    assert str(lock) in said and "nothing here holds it" in said
+    assert re.search(r"is (9\d|1\d\d) s old", said), said
+    assert lock.exists()
+
+
+@windows
+def test_a_git_started_after_the_lock_was_written_is_not_the_one_that_holds_it(
+        tmp_path, monkeypatch):
+    _, lock = locked(tmp_path)
+    later = subprocess.Popen([sys.executable, "-c",
+                              "import time; time.sleep(60)"])
+    try:
+        monkeypatch.setattr(tree, "pids_of", lambda name: [later.pid],
+                            raising=False)
+        assert commits.lock_said(lock)[0] is True
+        os.utime(lock)
+        assert commits.lock_said(lock)[0] is False
+    finally:
+        later.kill()
+        later.wait()
+
+
+@windows
+def test_a_lock_another_program_has_open_is_waited_for(tmp_path, monkeypatch):
+    kept, lock = locked(tmp_path)
+    monkeypatch.setattr(tree, "pids_of",lambda name: [], raising=False)
+    monkeypatch.setattr(commits, "INDEX_WAIT", 60)
+    held = open(lock, "rb")
+
+    def done():
+        held.close()
+        lock.unlink()
+
+    timer = threading.Timer(3, done)
+    timer.start()
+    kept.begin("f-1")
+    timer.join()
+    assert kept.current() == kept.branch
+
+
+@pytest.mark.parametrize("gits", [[4242], None])
+def test_a_lock_still_there_after_the_wait_says_its_age_and_who_may_hold_it(
+        tmp_path, monkeypatch, gits):
+    kept, lock = locked(tmp_path)
+    monkeypatch.setattr(tree, "pids_of",lambda name: gits, raising=False)
+    monkeypatch.setattr(commits, "INDEX_WAIT", 1)
+    with pytest.raises(ValueError) as refused:
+        kept.begin("f-1")
+    said = str(refused.value)
+    assert str(lock) in said and re.search(r"is (9\d|1\d\d) s old", said), said
+    if gits and sys.platform == "win32":
+        assert "process 4242" in said
+    else:
+        assert "delete it" in said
+
+
+@windows
+def test_the_processes_of_a_program_are_listed_by_its_file_s_name():
+    name = os.path.basename(sys._base_executable)
+    found = tree.pids_of(name.upper())
+    assert os.getpid() in found or os.getppid() in found
+    assert tree.pids_of("no-such-program.exe") == []
+
+
+def test_the_wait_for_the_index_ends_before_a_settle_s_lock_is_stale():
+    """a cancel's close switches the branch back while it holds that lock."""
+    from agentweft.runner import door
+
+    assert commits.INDEX_WAIT < door.SETTLE_STALE

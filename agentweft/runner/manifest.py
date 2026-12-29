@@ -287,7 +287,7 @@ def _read_lock(path):
         return None, None
     try:
         kept = json.loads(data.decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return data, {}
     return data, kept if isinstance(kept, dict) else {}
 

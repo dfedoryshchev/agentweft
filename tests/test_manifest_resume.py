@@ -395,6 +395,13 @@ def test_a_manifest_nested_too_deep_for_json_is_no_manifest(tmp_path):
 DEEP = "[" * 200000
 
 
+def test_a_run_lock_nested_too_deep_names_no_holder(tmp_path):
+    from agentweft.runner import manifest
+
+    (tmp_path / "lock").write_text(DEEP, encoding="utf-8")
+    assert manifest._read_lock(tmp_path / "lock") == (DEEP.encode(), {})
+
+
 def deepened(tmp_path, monkeypatch, name):
     """-> a parked run of a flow, one file of its record nested too deep for
     json: what a disk that lost a page, or a hand, leaves."""

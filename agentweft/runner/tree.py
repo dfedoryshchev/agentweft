@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import threading
@@ -178,8 +179,84 @@ def kernel32():
         k.GetProcessTimes.argtypes = (wintypes.HANDLE,) + (ctypes.c_void_p,) * 4
         k.GetExitCodeProcess.argtypes = (wintypes.HANDLE, ctypes.c_void_p)
         k.CloseHandle.argtypes = (wintypes.HANDLE,)
+        k.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+        k.CreateToolhelp32Snapshot.argtypes = (wintypes.DWORD, wintypes.DWORD)
+        for step in (k.Process32FirstW, k.Process32NextW):
+            step.argtypes = (wintypes.HANDLE, ctypes.c_void_p)
+        k.CreateFileW.restype = wintypes.HANDLE
+        k.CreateFileW.argtypes = (
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p,
+            wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
         KERNEL32.append(k)
     return KERNEL32[0]
+
+
+def pids_of(program):
+    """-> the pids of the processes, any user's, started from a file called
+    `program`, None where they cannot be listed (windows only)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD),
+                    ("pid", wintypes.DWORD), ("heap", ctypes.c_size_t),
+                    ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("parent", wintypes.DWORD), ("priority", wintypes.LONG),
+                    ("flags", wintypes.DWORD), ("name", wintypes.WCHAR * 260)]
+
+    try:
+        k = kernel32()
+    except (OSError, AttributeError):
+        return None
+    # TH32CS_SNAPPROCESS
+    listed = k.CreateToolhelp32Snapshot(0x2, 0)
+    if listed in (None, NO_HANDLE):
+        return None
+    try:
+        at, out = Entry(), []
+        at.size = ctypes.sizeof(at)
+        more = k.Process32FirstW(listed, ctypes.byref(at))
+        if not more:
+            return None
+        while more:
+            if at.name.lower() == program.lower():
+                out.append(at.pid)
+            more = k.Process32NextW(listed, ctypes.byref(at))
+        return out
+    finally:
+        k.CloseHandle(listed)
+
+
+# from 1601, where windows' own clock starts, to 1970, in seconds
+FROM_1601 = 11644473600
+
+
+def born_after(pid, when):
+    """whether the process `pid` is known to have been started after the
+    wall clock's `when`, two seconds let by, the coarsest a file system
+    keeps a time (windows only)."""
+    said = born(pid)
+    return said is not None and int(said) / 1e7 - FROM_1601 > when + 2
+
+
+# INVALID_HANDLE_VALUE, as ctypes hands it back
+NO_HANDLE = 2 ** (8 * struct.calcsize("P")) - 1
+
+
+def held_open(path):
+    """-> whether some process has the file at `path` open (windows only)."""
+    import ctypes
+
+    k = kernel32()
+    # GENERIC_READ, shared with nobody, OPEN_EXISTING
+    handle = k.CreateFileW(str(path), 0x80000000, 0, None, 3, 0, None)
+    if handle in (None, NO_HANDLE):
+        # ERROR_SHARING_VIOLATION
+        return ctypes.get_last_error() == 32
+    k.CloseHandle(handle)
+    return False
 
 
 def kill_on_close(job):
