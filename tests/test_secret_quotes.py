@@ -247,3 +247,22 @@ def test_a_line_that_holds_a_token_is_withheld_in_a_file_of_any_name(
     assert said.count(WITHHELD) == held
     assert LIKE_A_TOKEN not in said
     assert not any(k in said for k in KEY_LINES)
+
+
+STORES = """
+    .htpasswd conf/.htpasswd .dockercfg .my.cnf .s3cfg .boto .vault-token
+    .vault_pass .vault_pass.txt .vault_password credentials
+    .cargo/credentials.toml .gem/credentials credentials.toml credentials.yml
+    credentials.yaml deploy.ppk app.jks app.keystore passwords.kdbx
+    terraform.tfstate terraform.tfstate.backup
+    """.split()
+NO_STORES = """
+    credentials.rst credentials/app.py credentials.ts htpasswd.py boto.py
+    vault_pass.py my.cnf keystore.go tfstate.py s3cfg.md
+    """.split()
+
+
+@pytest.mark.parametrize("rel, held", [(r, True) for r in STORES]
+                         + [(r, False) for r in NO_STORES])
+def test_the_file_a_tool_keeps_a_login_in_is_held_by_its_name(rel, held):
+    assert brief.names_secret(rel) is held

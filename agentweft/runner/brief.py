@@ -87,7 +87,10 @@ CREDENTIAL = re.compile(r"^(?:\.env(?!(?:\..*)?\.(?:" + SAFE + r")$)(?:\..*)?"
                         + r"|.*\.(?:pem|key))$", re.IGNORECASE)
 FILE_NAMED = re.compile(r"^(?:\.envrc|(?!(?:.*\.)?(?:" + SAFE + r")\.env$).*\.env"
                         r"|\.pgpass|_netrc|\.git-credentials"
-                        r"|\.?credentials\.json|.*\.(?:p12|pfx))$",
+                        r"|\.htpasswd|\.dockercfg|\.my\.cnf|\.s3cfg|\.boto"
+                        r"|\.vault-token|\.vault_pass(?:word)?"
+                        r"|\.?credentials(?:\.(?:json|toml|ya?ml))?"
+                        r"|.*\.(?:p12|pfx|ppk|jks|keystore|kdbx|tfstate))$",
                         re.IGNORECASE)
 # a copy kept of a file under its name
 BACKUP = re.compile(r"(?:~|\.(?:old|bak|backup|orig|save|copy|txt|\d+))+$",
