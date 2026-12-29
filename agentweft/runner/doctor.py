@@ -222,6 +222,23 @@ class Refused(object):
         self.text, self.sids, self.level = text, sids, level
 
 
+NOT_CHECKED = "could not be checked: "
+
+
+def error_said(e):
+    return type(e).__name__ + ": " + str(e)[:160]
+
+
+def check_of(p):
+    """-> what `p` says of its own check, a fail naming the error for one
+    that raises: a flow's provider block can hold a value of any kind, and
+    one flow must not end the check of the rest."""
+    try:
+        return p.check()
+    except Exception as e:
+        return False, NOT_CHECKED + error_said(e)
+
+
 def routes_of(name):
     """-> what a run of flow `name` would ask, from the folder
     prompts.FLOW_ROOT names: a FAIL Line when the flow does not load, a
@@ -235,7 +252,10 @@ def routes_of(name):
         spec = config(name)
     except Exception as e:
         return [Line(FAIL, name, "does not load: " + str(e)[:160])]
-    routes, bad = selection.routes(spec)
+    try:
+        routes, bad = selection.routes(spec)
+    except Exception as e:
+        return [Line(FAIL, name, NOT_CHECKED + error_said(e))]
     if not routes:
         return [Line(FAIL, name, "; ".join(bad))]
     out, refused, fell = [], {}, {}
@@ -408,7 +428,10 @@ def left_alone(command):
     said = " a flow of this project names: a run starts it, doctor does not"
     if share_of(command):
         return command + " is on a network share, and" + said
-    path = Path(command).expanduser()
+    path = os.path.expanduser(command)
+    if path.startswith("~") or "\0" in path:
+        # no file at all: the start itself says why
+        return ""
     # judged where it is spelled as well as where it leads
     if settings.the_projects(path, ".") or settings.the_projects(
             Path(os.path.abspath(path)).parent, "."):
@@ -483,11 +506,11 @@ def provider_lines(names):
                 out.append(Line(WARN, p.connector or p.name, why))
                 continue
             if p.connector and key[:4] in told:
-                ok, detail = p.check()
+                ok, detail = check_of(p)
                 if not ok:
                     tier_failed(out, p, tier, detail)
                 continue
-            ok, detail = p.check()
+            ok, detail = check_of(p)
             for text in tier_texts(p):
                 detail = detail.replace(", " + text, "", 1)
             said = told.setdefault(key[:4], set())
@@ -624,7 +647,7 @@ def pytest_said(python, resolved=None, placed=True):
         return None, AS_WRITTEN
     try:
         r = pytest_version(exe, placed)
-    except (OSError, subprocess.TimeoutExpired) as e:
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
         return False, "could not start " + exe + ": " + str(e)
     said = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if l.strip()]
     if r.returncode != 0:

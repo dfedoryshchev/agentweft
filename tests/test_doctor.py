@@ -540,3 +540,24 @@ def test_a_path_with_two_blanks_in_it_is_printed_as_it_is():
 
     line = doctor.Line("ok", "gates", "/opt/my  tools/python\nand more")
     assert "/opt/my  tools/python and more" in line.text()
+
+
+@pytest.mark.parametrize("more", [
+    "provider: {provider: [a]}\n",
+    "provider: {provider: cli, command: 5}\n",
+    "provider: {provider: cli, command: [a, b]}\n",
+    'provider: {provider: cli, command: "claude\\0x"}\n',
+    "provider: {provider: cli, command: '~no-such-user/claude'}\n",
+    "provider: {provider: api, model: 5}\n",
+    '    gates:\n      - gate: command\n        command: ["/no\\0x", "-m",'
+    ' "pytest"]\nprovider: {provider: fake}\n'],
+    ids=["provider-list", "command-number", "command-list", "command-nul",
+         "command-tilde", "model-number", "python-nul"])
+def test_one_flow_of_odd_values_does_not_end_the_whole_check(
+        bare, monkeypatch, capsys, more):
+    monkeypatch.setenv("API_KEY", "not-a-key")
+    flow_in(bare, more)
+    agentweft(monkeypatch, "doctor", "--json", "--flows", "flows")
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert doctor.FAIL in [c["level"] for c in checks]
+    assert "shell" in [c["what"] for c in checks]
