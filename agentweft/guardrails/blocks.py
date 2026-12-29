@@ -77,16 +77,16 @@ RUN_TAIL = re.compile(r"\d{4}-\d{2}-\d{2}-\d{6}(-\d+)?")
 def history(runs, flow, workdir, skip=None):
     """-> {step: (tokens or None, calls)}, the mean over the newest earlier
     runs of `flow` on the same project, rounded up."""
-    from agentweft.runner import state
+    from agentweft.runner import resume, state
 
     if not runs.is_dir():
         return {}
     here = state.root_of(workdir)
+    stems = tuple(s + "-" for s in {flow, resume.stem_of(flow)})
     found = []
     for d in sorted(runs.iterdir(), reverse=True):
-        rest = d.name[len(flow) + 1:]
-        if d.name == skip or not d.name.startswith(flow + "-") \
-                or not RUN_TAIL.fullmatch(rest) \
+        rest = [d.name[len(s):] for s in stems if d.name.startswith(s)]
+        if d.name == skip or not any(RUN_TAIL.fullmatch(r) for r in rest) \
                 or not (d / "workdir").is_file():
             continue
         if state.root_of((d / "workdir").read_text(

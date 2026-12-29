@@ -9,6 +9,7 @@ when the manifest keeps the step as not run and the resume starts at it.
 where a run stopped is read from its own `manifest.json` (see `manifest`); the
 journal is only asked about a run from before there was one.
 """
+import hashlib
 import re
 
 from . import manifest, state, stops
@@ -99,16 +100,35 @@ def workdir(run_id):
     return text_of(p).strip() if p.exists() else ""
 
 
+# the most bytes of a flow's name its run ids open with: past it a stamp and
+# the suffixes of the files `.legs` keeps per run would not fit the 255 bytes
+# of a file name
+STEM = 176
+
+
+def stem_of(flow):
+    """-> what the ids of `flow`'s runs open with: its name, or for one of
+    more than STEM bytes its start and a digest of the whole, so two names
+    that open alike keep their runs apart."""
+    whole = flow.encode("utf-8", "surrogateescape")
+    if len(whole) <= STEM:
+        return flow
+    mark = "~" + hashlib.sha256(whole).hexdigest()[:8]
+    return whole[:STEM - len(mark)].decode("utf-8", "ignore") + mark
+
+
 def runs_for(flow):
     """-> the run folders of this flow, oldest first.
 
     matched on the whole name: `fix-` is also the start of every run of a flow
-    called fix-with-test.
+    called fix-with-test. a long name's runs are found under its stem and
+    under the name itself, which their ids held once.
     """
     runs = state.RUNS
     if not runs.exists():
         return []
-    named = re.compile(re.escape(flow) + r"-\d{4}-\d{2}-\d{2}-\d+(-\d+)?$")
+    named = re.compile("(?:" + re.escape(flow) + "|" + re.escape(stem_of(flow))
+                       + r")-\d{4}-\d{2}-\d{2}-\d+(-\d+)?$")
     found = [p.name for p in runs.iterdir() if p.is_dir() and named.match(p.name)]
     return sorted(found, key=order_of)
 

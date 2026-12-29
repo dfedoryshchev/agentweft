@@ -268,18 +268,21 @@ MADE = []
 
 
 def new_run_id(flow, started):
-    """-> <flow>-<day>-<time>, with -2, -3 on it when a run of the same flow
+    """-> <flow>-<day>-<time>, the flow's name cut when it is long
+    (`resume.stem_of`), with -2, -3 on it when a run of the same flow
     started in the same second: a resume is quick, and the two would have
     shared a folder. `.legs/<id>.json` is created exclusively as the id is
     picked, so two runs picking at once step on to -2. a face that starts a
     leg picks the id first and names it in RUN_ID, taken while no manifest
     is under it."""
     given = os.environ.get(RUN_ID) or ""
-    if given.startswith(flow + "-") and Path(given).name == given \
+    stem = resume.stem_of(flow)
+    if given.startswith((flow + "-", stem + "-")) \
+            and Path(given).name == given \
             and not factsguard.is_link(state.RUNS / given) \
             and not (state.RUNS / given / manifest.FILE).exists():
         return given
-    base = flow + "-" + started.strftime("%Y-%m-%d-%H%M%S")
+    base = stem + "-" + started.strftime("%Y-%m-%d-%H%M%S")
     run_id, n = base, 1
     while True:
         if not os.path.lexists(str(state.RUNS / run_id)):

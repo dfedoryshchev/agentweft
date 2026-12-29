@@ -1,6 +1,8 @@
 """which run ids begin refuses, from the command line or the environment,
 and what a run of this place carries, held exactly: each case here kills a
 mutant begin's own tests let through."""
+import sys
+
 import pytest
 
 from agentweft.runner import begin, state
@@ -202,3 +204,69 @@ def test_a_word_too_long_for_a_file_name_is_said_in_one_line(
     out = capsys.readouterr().out
     assert word in out
     assert "Traceback" not in out
+
+
+# a whole path past 260 letters is refused on a Windows with its default limit
+LONG_PATHS = pytest.mark.skipif(
+    sys.platform == "win32", reason="Windows limits a path's length")
+
+
+@LONG_PATHS
+@pytest.mark.parametrize("length", [begin.LONGEST, begin.LONGEST - 7])
+def test_a_run_of_a_flow_with_the_longest_name_ends_and_the_verbs_take_it(
+        tmp_path, length):
+    import os
+    import subprocess
+    from pathlib import Path
+
+    flow = "f" * length
+    d = tmp_path / "flows" / flow
+    d.mkdir(parents=True)
+    (d / "a.md").write_text("say a\n", encoding="utf-8")
+    (d / "flow.yaml").write_text(
+        "name: f\nsteps:\n  - role: a\n    prompt: a.md\n"
+        "provider:\n  provider: fake\n  reply: done a\n", encoding="utf-8")
+    boot = tmp_path / "boot.py"
+    boot.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "from agentweft.runner import state\n"
+        "state.RUNS = Path('runs').resolve()\n"
+        "from agentweft.runner.cli import entrypoint\n"
+        "sys.exit(entrypoint())\n", encoding="utf-8")
+    env = dict(os.environ,
+               PYTHONPATH=str(Path(begin.__file__).resolve().parents[2]))
+    env.pop(begin.RUN_ID, None)
+
+    def said(*argv):
+        got = subprocess.run([sys.executable, str(boot)] + list(argv),
+                             cwd=str(tmp_path), env=env, timeout=300,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT)
+        return got.returncode, got.stdout.decode("utf-8", "replace")
+
+    code, out = said(flow, "--force")
+    assert code == 0, out[-600:]
+    [made] = [p.name for p in (tmp_path / "runs").iterdir()
+              if (p / "manifest.json").is_file()]
+    code, out = said("status", made)
+    assert code == 0, out
+    assert "completed" in out
+
+
+@LONG_PATHS
+def test_two_long_flow_names_that_open_alike_keep_their_runs_apart():
+    import datetime
+
+    from agentweft.runner import resume
+
+    at = datetime.datetime(2026, 1, 2, 3, 4, 5)
+    one, two = "f" * 199 + "1", "f" * 199 + "2"
+    first, second = begin.new_run_id(one, at), begin.new_run_id(two, at)
+    begin.let_go_ids()
+    # a run made under the whole name is still that flow's
+    whole = one + "-2026-01-01-030405"
+    for name in (first, second, whole):
+        (state.RUNS / name).mkdir(parents=True)
+    assert resume.runs_for(one) == [whole, first]
+    assert resume.runs_for(two) == [second]
+    assert not begin.no_name(first)
