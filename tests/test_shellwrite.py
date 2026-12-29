@@ -776,3 +776,40 @@ def copied(command):
 def test_twice_the_substitutions_are_twice_the_work_to_read():
     once, twice = ("echo" + " $(true) `true`" * n for n in (40, 80))
     assert copied(twice) < 3 * copied(once)
+
+
+@pytest.mark.parametrize("command", [
+    "(( x > 3 )) && echo ok", "x=5; (( x > 3 )) || echo small",
+    "if (( $x > 3 )); then echo big; fi",
+    "for ((i=0; 3>i; i++)); do echo $i; done",
+    "while ! (( n >> 2 )); do n=$((n+1)); done",
+    "(( $(wc -l < in.txt) > 5 )) && echo long"])
+def test_a_comparison_in_double_parentheses_writes_nothing(command,
+                                                           tmp_path):
+    assert check().writes(command, str(tmp_path)) == ""
+    assert check().writes("bash -c '" + command + "'", str(tmp_path)) == ""
+
+
+@pytest.mark.parametrize("command", [
+    "((echo hi > out.txt); cat out.txt)", "( (echo hi > out.txt) )",
+    "((echo hi) > out.txt)", "(( $(echo 1 > out.txt) > 3 ))",
+    "(( x > 3 )) > out.txt", "(( x > 3 )) && echo hi > out.txt",
+    "for f in a; do ((x > 3)); echo $f > out.txt; done",
+    "sh -c '(( x > 3 ))'", "dash -c '((x > 3)) && echo ok'"])
+def test_a_write_in_or_beside_double_parentheses_is_still_one(command,
+                                                              tmp_path):
+    assert check().writes(command, str(tmp_path))
+
+
+@pytest.mark.parametrize("command", [
+    "((echo a; ls) # don't mind\n)", "((", "(" * 3000 + "a" + ")" * 3000,
+    "((ls))", "(((a+b) - 3)) && ls"])
+def test_double_parentheses_that_pass_unread_still_pass(command, tmp_path):
+    assert check().writes(command, str(tmp_path)) == ""
+
+
+def test_double_parentheses_are_no_comparison_to_powershell(tmp_path):
+    for tool, code in (("PowerShell", 2), ("Bash", 0)):
+        got = check().decide([], bash("((x > out.txt))", tool=tool,
+                                      cwd=tmp_path))
+        assert got[0] == code, tool

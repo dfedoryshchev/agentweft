@@ -411,11 +411,37 @@ def paren_end(text, i, nesting=0):
     raise ValueError("no closing parenthesis")
 
 
-def tokens(text, inner, ps=False, depth=0):
+# no comparison a command holds is longer, and to look no further keeps a line
+# of open brackets from being read again from each
+COMPARED = 400
+
+
+def compared_end(text, i, last):
+    """-> the index past the `((...))` at `i`, bash's own arithmetic command,
+    0 when it is not one: `last`, the token ahead of it, is no place for a
+    command, the two closing brackets do not stand together within COMPARED
+    characters, or its body reads as a command (`arithmetic`), as
+    `((cd a; ls))` does. after `for` the body holds its own `;`."""
+    if not text.startswith("((", i) or not (
+            last is None or last in SEPARATORS or last in KEYWORDS
+            or last == "for"):
+        return 0
+    near = text[i:i + COMPARED]
+    try:
+        end = paren_end(near, 1)
+        if paren_end(near, 2) != end - 1:
+            return 0
+    except ValueError:
+        return 0
+    return i + end + 1 if last == "for" or arithmetic(near[1:end]) else 0
+
+
+def tokens(text, inner, ps=False, depth=0, compares=False):
     """-> the words and operators of a command, each word with its quotes as
     written. an unquoted newline is `;`, a comment and a backslash-newline
     go, and each command substituted by `$(...)`, backquotes, `<(...)` or
-    `>(...)` joins `inner`. raises ValueError on a quote or a substitution
+    `>(...)` joins `inner`. `compares`, for bash, reads a `((...))` as one
+    word (`compared_end`). raises ValueError on a quote or a substitution
     left open."""
     out, word = [], []
 
@@ -470,6 +496,13 @@ def tokens(text, inner, ps=False, depth=0):
             i = end + 1
         elif c in PUNCTUATION:
             flush()
+            end = compared_end(text, i, out[-1] if out else None) \
+                if compares else 0
+            if end:
+                tokens(text[i + 2:end - 2], inner, depth=nested(depth))
+                out.append(text[i:end])
+                i = end
+                continue
             op = next((o for o in OPERATORS if text.startswith(o, i)), c)
             out.append(op)
             i = i + len(op)
@@ -480,13 +513,14 @@ def tokens(text, inner, ps=False, depth=0):
     return out
 
 
-def segments(command, piped=None, shells=None, ps=False, depth=0):
+def segments(command, piped=None, shells=None, ps=False, depth=0,
+             compares=False):
     """-> ([[word]] one list per simple command, those inside a `$(...)` or
     backquotes too, [heredoc bodies]). raises ValueError on a quote or a
     substitution left open, which the shell could not run either. a list
     handed as `piped` gets, per simple command, whether a pipe feeds it, and
     one handed as `shells` gets (the subshells it runs in, outermost first,
-    whether it feeds a pipe)."""
+    whether it feeds a pipe). `compares` is `tokens`' own."""
     depth = nested(depth)
     expanded = []
     body, bodies = heredocs(command.replace("\r\n", "\n"), expanded)
@@ -496,7 +530,7 @@ def segments(command, piped=None, shells=None, ps=False, depth=0):
             heredoc_substituted(text, inner)
     out, now, fed, last = [], [], [], None
     opened, open_now, feeds = 0, [], []
-    for token in tokens(body, inner, ps):
+    for token in tokens(body, inner, ps, compares=compares):
         if token in SEPARATORS or (set(token) <= set(";&|()")
                                    and ">" not in token):
             if now:
@@ -520,7 +554,7 @@ def segments(command, piped=None, shells=None, ps=False, depth=0):
         feeds.append((tuple(open_now), False))
     for n, text in enumerate(inner):
         within = []
-        more, found = segments(text, None, within, ps, depth)
+        more, found = segments(text, None, within, ps, depth, compares)
         out.extend(more)
         fed.extend([False] * len(more))
         feeds.extend((("$%d" % n,) + o, f) for o, f in within)
@@ -774,13 +808,15 @@ def unquoted(word):
     return "".join(out)
 
 
-def writes(command, cwd=None, scratch=None, temps=None, tests=True):
+def writes(command, cwd=None, scratch=None, temps=None, tests=True, ps=False):
     """-> the part of a shell command that writes a file, "" when none does.
     a write into `scratch`, the run's own tmp, is let through; one into the
     system's temp folder is not, and its target joins `temps`. raises
     ValueError when the command cannot be read."""
     cwd = cwd or os.getcwd()
-    found, bodies = segments(command)
+    # a plain sh and powershell (`ps`) have no `((`: they run the words
+    # inside, and a `>` there writes
+    found, bodies = segments(command, compares=tests and not ps)
     for words in found:
         hit = writes_in(words, bodies, cwd, scratch, temps, tests)
         if hit:
@@ -1913,7 +1949,8 @@ def decide(argv, raw):
             if not isinstance(command, str):
                 raise TypeError("the command is not text")
             temps = []
-            hit = writes(command, data.get("cwd") or None, scratch, temps)
+            hit = writes(command, data.get("cwd") or None, scratch, temps,
+                         ps=tool == "PowerShell")
             said = REASON.format(snippet(hit))
             if not hit:
                 hit = undoes(command, data.get("cwd") or None, places)
