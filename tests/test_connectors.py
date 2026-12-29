@@ -768,3 +768,16 @@ def test_a_key_file_with_a_byte_order_mark_hands_the_key_without_it(
     assert p.ask("go", timeout=5)
     as_written = cli.calls[0]["kw"]["env"]["ANTHROPIC_API_KEY"] == KEY
     assert as_written
+
+
+def test_a_key_file_that_is_not_utf_8_refuses_the_step_in_one_line(
+        tmp_path, monkeypatch, fake_cli):
+    cli = fake_cli(answer("done\n"))
+    path = tmp_path / "keys" / "aw-key.txt"
+    path.parent.mkdir()
+    path.write_bytes(KEY.encode("utf-16"))
+    p = providers.build(keyed(tmp_path, monkeypatch, path))
+    why = p.refuses()
+    assert why.startswith("keyed could not read its key file ")
+    assert "aw-key.txt" in why and KEY not in why
+    assert not p.ask("go", timeout=5) and cli.calls == []

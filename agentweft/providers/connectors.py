@@ -924,6 +924,9 @@ def key_refused(p):
     except OSError as e:
         return (who + " could not read its key file " + str(path) + ": "
                 + type(e).__name__)
+    except UnicodeDecodeError:
+        return (who + " could not read its key file " + str(path) + ": it is"
+                " not UTF-8 text; save the key in it as UTF-8")
     if not text.strip():
         return str(path) + " is empty, and " + who + " reads its key from it"
     from agentweft.guardrails.redact import SHORTEST
