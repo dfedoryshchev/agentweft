@@ -12,7 +12,7 @@ from agentweft.guardrails.gates.base import machines
 from agentweft.orchestrate import decisions, park
 
 from .config import steps
-from .handoff import EMPTY
+from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
                upkeep, warm)
@@ -153,6 +153,24 @@ def go(leg):
     before = {}
     # what each step was handed, for a step a wrong test sends the work back to
     given = {}
+
+    def handed_to(writer):
+        """-> what `writer` was handed. a run picked up after it did not see
+        that, so then it is what the step before it wrote in an earlier
+        leg."""
+        if writer in given or not leg.found:
+            return given.get(writer, EMPTY)
+        for by in reversed(order[:order.index(writer)]):
+            said = resume.step_output(
+                (leg.found.step(by) or {}).get("in") or pick_up, by)
+            if said:
+                return Handoff(run.role_for(by), said,
+                               meta={"rulings": run.rulings()},
+                               carried=list(run.constraints),
+                               asked=list(run.questions),
+                               answered=list(run.answered_asks))
+        return EMPTY
+
     # a run parked before a step is carried on by the person who read why, so
     # that step is not checked again on what it was handed the first time round
     cleared = None
@@ -768,7 +786,7 @@ def go(leg):
                 record.mark(step, manifest.REDO, run_id, out.output)
                 record.save(run.budget)
                 run.wrong_back(step, writer, tests, told)
-                out = given.get(writer, EMPTY)
+                out = handed_to(writer)
                 came_from = step
                 step = writer
                 continue
@@ -1073,7 +1091,7 @@ def go(leg):
                 record.mark(step, manifest.REDO, run_id, out.output)
                 record.save(run.budget)
                 run.gate_said[writer] = mutation.told(step, survived)
-                out = given.get(writer, EMPTY)
+                out = handed_to(writer)
                 came_from = step
                 step = writer
                 continue
@@ -1139,7 +1157,7 @@ def go(leg):
                     run.gate_said[writer] = lead.sibling_wanted(
                         run.lead, [as_placed(m, h) for m, h
                                    in run.adjacent.items() if not h["test"]])
-                    out = given.get(writer, EMPTY)
+                    out = handed_to(writer)
                     came_from = step
                     step = writer
                     apart_for = writer if built else None
@@ -1187,7 +1205,7 @@ def go(leg):
                                 "before": wouldpass.ids(run.start),
                                 "again": False}
                     case_for["record"] = wouldpass.case(case_for, run)
-                out = given.get(writer, EMPTY)
+                out = handed_to(writer)
                 came_from = step
                 step = writer
                 continue

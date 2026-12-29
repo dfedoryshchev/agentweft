@@ -403,3 +403,10 @@ def test_a_run_picked_up_sends_a_wrong_test_to_the_step_that_wrote_it(
     assert asked[:4] == ["worker.md", "tester.md", "worker.md",
                          "reviewer.md"]
     assert code == stops.EXIT_OK
+
+
+def test_a_step_a_run_picked_up_sends_work_back_to_is_handed_what_it_was(
+        tmp_path, monkeypatch):
+    asked, sent, _ = picked_up(tmp_path, monkeypatch)
+    assert asked[1] == "tester.md"
+    assert "- behaviour: mul(2, 3) is 6" in sent[1]
