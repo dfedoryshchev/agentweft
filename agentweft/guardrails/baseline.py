@@ -82,9 +82,14 @@ def key_of(start, base):
 def cached(path):
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
-    return data if isinstance(data, dict) and "tests" in data else None
+    if not isinstance(data, dict) or not isinstance(data.get("tests"), dict) \
+            or not isinstance(data.get("red") or {}, dict) \
+            or not isinstance(data.get("flaky") or [], list) \
+            or not isinstance(data.get("passed") or [], list):
+        return None
+    return data
 
 
 def run(start, files, base, timeout):

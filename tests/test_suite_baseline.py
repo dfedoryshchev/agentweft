@@ -10,6 +10,8 @@ red at the start is named in the handoff as red when the run started.
 import json
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import starttests
 from agentweft.runner import state, stops
@@ -187,3 +189,20 @@ def test_the_setting_is_a_flow_key_with_three_values():
         assert spec.check(dict(base, baseline=said)) == [], said
     bad = spec.check(dict(base, baseline="sometimes"))
     assert any("baseline" in b for b in bad)
+
+
+@pytest.mark.parametrize("broken", [
+    {"tests": ["tests/test_a.py::test_a"]},
+    {"tests": {}, "red": ["tests/test_a.py::test_a"]},
+    {"tests": {}, "flaky": 3},
+    {"tests": {}, "passed": 3}],
+    ids=["tests a list", "red a list", "flaky a number", "passed a number"])
+def test_a_kept_suite_of_the_wrong_shape_is_run_again_not_read(tmp_path,
+                                                               broken):
+    from agentweft.guardrails import baseline
+
+    path = tmp_path / "baseline-k.json"
+    path.write_text(json.dumps(broken), encoding="utf-8")
+    assert baseline.cached(path) is None
+    path.write_bytes(b"[" * 200000)
+    assert baseline.cached(path) is None
