@@ -319,3 +319,24 @@ def test_a_consult_line_is_a_key_the_lead_is_taught_and_its_off_forms_park():
     off = NL.join(["HANDOFF", "DID:", "- x", "QUESTION: q?",
                    "- CONSULT: architect a", "END HANDOFF"])
     assert asking.unread_asking(off) == ["- CONSULT: architect a"]
+
+
+@pytest.mark.parametrize("said,instead", [
+    ("yes, keep the product as it is", ""), ("Yes. the spec says so", ""),
+    ("yes - line 3 settles it", ""), ("yes (names.md:3)", ""),
+    ("yes, but round it to an int", "yes, but round it to an int"),
+    ("yes, if the file is there", "yes, if the file is there"),
+    ("yes, though not for a list", "yes, though not for a list"),
+    ("yes, provided the file is there", "yes, provided the file is there"),
+    ("yes, once the names are read", "yes, once the names are read"),
+    ("yes, with the second reading", "yes, with the second reading"),
+    ("yes: also rename it", "yes: also rename it"),
+    ("yes, in part", "yes, in part"),
+    ("yes, it should round down", "yes, it should round down"),
+    ("yes or no", "yes or no"), ("yesterday's reading",
+                                 "yesterday's reading"),
+    ("no, round it", ", round it")])
+def test_a_yes_with_its_reason_agrees_and_a_yes_but_does_not(said, instead):
+    from agentweft.runner import consult
+
+    assert consult.agrees(said) == instead

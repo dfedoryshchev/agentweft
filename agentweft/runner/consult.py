@@ -44,7 +44,14 @@ TEST = re.compile(r"^test\s+(\S.*)$")
 SPLIT = re.compile(r"^split\s+(\S.*)$")
 PERSON = re.compile(r"^person\s+(\S.*)$")
 NO = re.compile(r"^no\b\s*(.*)$", re.I)
-YES = re.compile(r"^yes\s*[.!]?$", re.I)
+# a yes with a reason after it, unless a word in the reason takes it back,
+# puts a condition on it or asks for something more
+YES = re.compile(r"^yes\b(?!.*\b(?:but|except|unless|if|only|though|although"
+                 r"|however|instead|rather|yet|not?|or|provid(?:ed|ing)"
+                 r"|assuming|given|as\s+long|while|with|without|after|before"
+                 r"|once|when|until|also|plus|and|then|else|otherwise|other"
+                 r"|part|partly|mostly|second|option|should|must|needs?"
+                 r"|chang\w*|add\w*)\b)", re.I)
 UNREAD = "UNREAD"
 
 
@@ -233,8 +240,8 @@ def read(run, said):
 
 
 def agrees(value):
-    """-> "" for `AGREES: yes`, else what it would answer instead; an
-    AGREES line that reads as neither is a no."""
+    """-> "" for `AGREES: yes`, alone or with its reason, else what it would
+    answer instead; an AGREES line that reads as neither is a no."""
     if YES.match(value.strip()):
         return ""
     m = NO.match(value.strip())
