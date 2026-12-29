@@ -17,6 +17,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.flow import spec
 from agentweft.providers import cli_provider
@@ -285,3 +287,25 @@ def test_the_command_line_choice_wins_over_the_flow(monkeypatch):
         leftred.KEEP
     assert leftred.chosen(spec.load({"name": "x", "steps": [{"role": "a"}]}),
                           ["run.py", "x"]) == leftred.KEEP
+
+
+@pytest.mark.parametrize("named", [
+    "tests/test_p.py::test_p[2.5]",
+    "tests/test_p.py::test_p[a b]",
+    "tests/test_p.py::test_p[a[0]-[b]]",
+    "tests/test_p.py::TestC::test_m",
+    "tests/test_p.py::TestC::test_m[x-1]"],
+    ids=["a dot in its case", "a space in its case", "brackets in its case",
+         "a method", "a method's case"])
+def test_a_start_test_a_question_names_is_read_whole(tmp_path, named):
+    import types
+
+    from agentweft.runner import leftred
+
+    start = types.SimpleNamespace(hashed=True, root=tmp_path,
+                                  place=tmp_path,
+                                  tests={"tests/test_p.py": "x"})
+    said = "the step left " + named + ". and stopped"
+    assert leftred.named_in(start, said) == [named]
+    other = "tests/test_p.py::test_q[1]"
+    assert leftred.named_in(start, named + " and " + other) == [named, other]

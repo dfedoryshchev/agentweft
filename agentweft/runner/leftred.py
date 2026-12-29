@@ -42,7 +42,10 @@ def chosen(fm, argv):
     return given(argv) or fm.get(KEY) or KEEP
 
 
-NAMED = re.compile(r"(?<![\w./\\-])([\w./\\-]+\.py::[\w\[\]-]+)")
+# a case may hold brackets of its own (`[a[0]]`), one pair deep. an open
+# bracket ends the look for the one that closes, so a line of them is quick
+NAMED = re.compile(r"(?<![\w./\\-])([\w./\\-]+\.py::\w+(?:::\w+)*"
+                   r"(?:\[(?:[^\[\]\n]|\[[^\[\]\n]*\])*\])?)")
 
 
 def named_in(start, text):
