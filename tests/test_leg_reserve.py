@@ -5,6 +5,7 @@ no process is started here: the spawn is a stand-in."""
 import datetime
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -609,3 +610,24 @@ def test_an_attached_answer_whose_leg_is_refused_can_be_given_again(
     monkeypatch.setattr(door, "spawn", spawn)
     door.next_leg("f-1", found, [], {}, False)
     assert door.status("f-1")["status"] == "input_required"
+
+
+def test_the_scratch_folder_of_a_leg_killed_with_its_reaper_goes(
+        tmp_path, monkeypatch):
+    from agentweft.runner import door, state, tree
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    p = subprocess.Popen([sys.executable, "-S", "-c", "input()"],
+                         stdin=subprocess.PIPE)
+    said = {"pid": p.pid, "born": tree.born(p.pid), "kind": tree.NONE,
+            "run": "f-1"}
+    p.communicate(b"\n")
+    left = tree.scratch_path("f-1")
+    left.mkdir(parents=True)
+    (left / "half.txt").write_text("half", encoding="utf-8")
+    tree.registration("f-1").write_text(json.dumps(said), encoding="utf-8")
+    place = tmp_path / "place"
+    place.mkdir()
+    door.hold(place, "f-1", p.pid)
+    door.take(place, "f-2")
+    assert not left.exists()

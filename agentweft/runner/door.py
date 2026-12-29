@@ -25,6 +25,7 @@ import datetime
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -562,9 +563,12 @@ def swept(leg):
         return True
     if tree.alive(said["pid"], said.get("born")) is not False:
         return None
-    if tree.empty(leg, said) is True:
-        return True
-    return tree.kill(leg, said=said)
+    empty = tree.empty(leg, said) is True or tree.kill(leg, said=said)
+    if empty:
+        # the leg's own end or its reaper takes it away, unless both were
+        # killed
+        shutil.rmtree(str(tree.scratch_path(leg)), ignore_errors=True)
+    return empty
 
 
 # how long a start waits for another's change of a hold: each holds the
