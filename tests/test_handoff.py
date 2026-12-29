@@ -2262,3 +2262,20 @@ def test_a_number_past_any_line_in_an_answer_cites_no_line():
     assert handoff.cites(found) == [("calc.py", 4, 4)]
     assert handoff.answers(found) == (
         [], ["worker.d" + many + " by calc.py:4"])
+
+
+@pytest.mark.parametrize("saw, out, backed", [
+    ("0 failed", "10 failed, 3 passed", "unbacked"),
+    ("3 passed", "13 passed", "unbacked"),
+    ("exit code 1", "exit code 127", "unbacked"),
+    ("3 passed", "13 passed, then 3 passed", "backed"),
+    ("failed", "10 failed", "backed"),
+    ("0.5s", "10 passed in 0.5s", "backed"),
+    ("passed in 0", "passed in 0.5s", "backed"),
+    ("5 passed in 1", "5 passed in 12s", "unbacked"),
+    ("HEAD is now at 1a2b3", "HEAD is now at 1a2b34d", "backed"),
+    ("HEAD is now at 1234", "HEAD is now at 12345ab", "backed"),
+    ("wrote part1", "wrote part12", "backed")])
+def test_an_excerpt_never_starts_or_ends_inside_a_number_of_the_output(
+        saw, out, backed):
+    assert held_to(saw, out)["backed"] == backed

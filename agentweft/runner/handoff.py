@@ -101,6 +101,7 @@ ELIDED = re.compile(r"\s\.\.\.\s")
 # the least a piece of a saw cut with ` ... ` holds: shorter ones are found
 # in almost any output
 PIECE = 3
+HASH = re.compile(r"(?=\d*[a-f])[0-9a-f]{7,64}")
 # what the cli writes, as `norm` reads it, for a call that printed nothing
 SILENT_CALL = "(bash completed with no output)"
 # the tools that read or search, held as a call the way a Bash command is
@@ -698,9 +699,34 @@ class Shown(object):
         that writes lines as `a / b`, as those lines, consecutive: the first
         ends its line, the last starts its line, any between are whole
         lines; for one cut as `a ... b`, as its pieces, in that order."""
-        if norm(excerpt) in self.text:
+        if self._holds(norm(excerpt)):
             return True
         return self._consecutive(excerpt) or self._in_order(excerpt)
+
+    def _holds(self, said):
+        """whether the output holds `said`, no number of it cut: `0 failed` is
+        not what `10 failed` says."""
+        at = self.text.find(said)
+        while at >= 0:
+            if not said or not (self._in_number(at)
+                                or self._in_number(at + len(said))):
+                return True
+            at = self.text.find(said, at + 1)
+        return False
+
+    def _in_number(self, at):
+        """whether `at` falls between two digits of a number. the digits of a
+        name or of a commit's hash, which is often quoted short, are none."""
+        if not (self.text[max(0, at - 1):at].isdigit()
+                and self.text[at:at + 1].isdigit()):
+            return False
+        a, b = at, at
+        while a and self.text[a - 1].isalnum():
+            a -= 1
+        while self.text[b:b + 1].isalnum():
+            b += 1
+        word = self.text[a:b]
+        return word[0].isdigit() and not HASH.fullmatch(word)
 
     def _in_order(self, excerpt):
         pieces = [norm(p) for p in ELIDED.split(excerpt)]
