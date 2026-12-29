@@ -466,6 +466,14 @@ def reads(rel):
         WHOLE_FILE.search(PurePosixPath(rel).name))
 
 
+def unread_for(start):
+    """-> why what a start test file held cannot be read back: the run has
+    no start commit, or it has one and agentweft's own git now refuses to
+    run in the place (a step changed the repo's config)."""
+    refused = start.refused() if start.start else ""
+    return "not compared, " + refused if refused else UNREAD
+
+
 def changes(start):
     """-> an Edit for each test file the run started with that is not as it
     was, in path order. files that are not test code (data under a test
@@ -483,7 +491,7 @@ def changes(start):
         name = start.from_place(rel)
         was = start.before(rel)
         if was is None:
-            found = Edit(name, [(name, UNREAD)], unread=True)
+            found = Edit(name, [(name, unread_for(start))], unread=True)
             found.rel = rel
             out.append(found)
             continue
@@ -687,8 +695,10 @@ def passed(found, ruled):
         line += ", none the run started with changed"
     unread = [e.path for e in found if e.unread]
     if unread:
-        line += ("; " if line else "") + "not compared, the run has no start" \
-            " commit to read them from: " + ", ".join(unread)
+        why = next((how for e in found if e.unread for _, how in e.items
+                    if how != UNREAD), "not compared, the run has no start"
+                   " commit to read them from")
+        line += ("; " if line else "") + why + ": " + ", ".join(unread)
     return Result(NAME, True, line)
 
 

@@ -384,6 +384,19 @@ class Snapshot(object):
             return None
         return _git(self.root, "show", self.start + ":" + rel, text=False)
 
+    def refused(self):
+        """-> why agentweft's own git reads nothing in the place now, ""
+        while it does (`owngit.Refused`)."""
+        from agentweft.guardrails import owngit
+
+        try:
+            owngit.argv("-C", str(self.place), "status")
+        except owngit.Refused as e:
+            return "agentweft's own git refused in the place: " + str(e)
+        except OSError:
+            pass
+        return ""
+
     def test_changes(self):
         """-> [(path from the top of the repo, its bytes now)] for every test
         file under the place that is new since the start or not as it was."""

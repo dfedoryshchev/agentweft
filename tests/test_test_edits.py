@@ -1028,3 +1028,20 @@ def test_only_the_test_edits_check_s_park_is_held_to_a_deciding_answer():
     assert not ruling.held_edits({"runner": {"id": "spec", "held": True,
                                              "tests": [ID]}})
     assert not ruling.held_edits(None)
+
+
+def test_a_git_that_refuses_mid_run_is_said_and_not_a_missing_start(tmp_path):
+    from agentweft.guardrails import testedits
+
+    place = a_place(tmp_path / "repo")
+    start = snapshot.take(place)
+    # a hook under a name no -c can switch off: agentweft's git will not run
+    git(place, "config", "hook.a=b.event", "pre-commit")
+    (edit,) = testedits.changes(start)
+    assert start.start and edit.unread
+    ((_, how),) = edit.items
+    assert "no start commit" not in how
+    assert "hook.a=b" in how
+    said = testedits.passed([edit], []).detail
+    assert "no start commit" not in said
+    assert "hook.a=b" in said
