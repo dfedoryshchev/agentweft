@@ -111,9 +111,9 @@ def test_the_dialog_names_the_file_and_every_command_it_brings(
         + ", outside the folders a run may start in?",
         "it names 4 commands the run can start as you:",
         "- tests unit (one file): node node_modules/vitest/vitest.mjs run"
-        " <file> --allowOnly=false --pool forks",
+        " <file> --allowOnly=false --coverage.enabled=false --pool forks",
         "- tests unit (every file): node node_modules/vitest/vitest.mjs run"
-        " --allowOnly=false --pool forks",
+        " --allowOnly=false --coverage.enabled=false --pool forks",
         "- gate audit: \"tools/my audit.exe\" --all",
         "- gate lint: node lint.js --max 0",
         "what the gates start is also given, from the folder's .env:"

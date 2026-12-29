@@ -244,6 +244,9 @@ class Start(object):
     def from_place(self, rel):
         return rel
 
+    def stood_in(self):
+        return []
+
 
 def test_no_cut_baseline_is_cached_when_the_disk_fills(tmp_path,
                                                        monkeypatch):
