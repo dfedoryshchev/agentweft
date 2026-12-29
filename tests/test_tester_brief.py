@@ -9,6 +9,7 @@ writes the test that fails for the reported reason and checks the request
 against the spec; cases written before that check are spent on a request that
 may be stopped as a conflict.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -318,3 +319,23 @@ def test_the_loader_takes_the_test_settings_and_refuses_wrong_values():
     assert "tests_e2e should be bool" in bad
     assert "tests_integration should be true, false or auto" in bad
     assert "step 0: writes_tests should be true or false" in bad
+
+
+@pytest.mark.skipif(sys.platform == "win32" or os.geteuid() == 0,
+                    reason="needs permissions that hold for this user")
+@pytest.mark.parametrize("shut", ["data", "pyproject.toml", "."])
+def test_what_the_person_may_not_read_is_no_entry_point_and_no_stop(
+        tmp_path, shut):
+    from agentweft.runner import levels
+
+    place = tmp_path / "place"
+    (place / "data").mkdir(parents=True)
+    (place / "tool").mkdir()
+    (place / "tool" / "__main__.py").write_text("", encoding="utf-8")
+    (place / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (place / shut).chmod(0)
+    try:
+        assert levels.entry_point(place) == (
+            "" if shut == "." else "tool/__main__.py")
+    finally:
+        (place / shut).chmod(0o700)

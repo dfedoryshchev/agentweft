@@ -19,23 +19,39 @@ SCRIPTS = ("[project.scripts]", "[tool.poetry.scripts]")
 
 
 def entry_point(where):
-    """-> where the project's entry point is declared, or "" for none found."""
+    """-> where the project's entry point is declared, or "" for none found.
+    what this user may not read is passed over: a data folder of another
+    user's in the place says nothing about its entry point."""
     root = Path(where)
     pyproject = root / "pyproject.toml"
-    if pyproject.is_file():
-        for line in pyproject.read_text(encoding="utf-8",
-                                        errors="replace").splitlines():
+    if a_file(pyproject):
+        try:
+            text = pyproject.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        for line in text.splitlines():
             if line.strip() in SCRIPTS:
                 return "pyproject.toml " + line.strip()
     for name in MAIN:
-        if (root / name).is_file():
+        if a_file(root / name):
             return name
-    if not root.is_dir():
+    try:
+        subs = sorted(p for p in root.iterdir() if p.is_dir())
+    except OSError:
         return ""
-    for sub in sorted(p for p in root.iterdir() if p.is_dir()):
-        if (sub / "__main__.py").is_file():
+    for sub in subs:
+        if a_file(sub / "__main__.py"):
             return sub.name + "/__main__.py"
     return ""
+
+
+def a_file(path):
+    """`path.is_file()`, which raises for a folder shut to this user before
+    Python 3.14 and says no from there on."""
+    try:
+        return path.is_file()
+    except OSError:
+        return False
 
 
 def levels(fm, where):
