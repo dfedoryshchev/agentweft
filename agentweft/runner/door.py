@@ -209,6 +209,15 @@ def refused_after(leg):
     return found, printed(found) or REFUSED_LEG
 
 
+def turned_down(leg):
+    """-> `refused_after` for a leg that said why it was refused, else None:
+    one that was killed as it began, or lost its machine, refused nothing,
+    and the question it was to answer still waits."""
+    refused = refused_after(leg)
+    return None if refused is not None and refused[1] == REFUSED_LEG \
+        else refused
+
+
 def printed(leg):
     """-> the lines leg `leg` printed that are not its result object, ""
     when it printed none or they cannot be read."""
@@ -927,7 +936,7 @@ def looked(run):
             found.update(status=state_, reason=reason, exit=None)
             return found
         if found["status"] == taskstate.INPUT:
-            refused = refused_after(found["leg"])
+            refused = turned_down(found["leg"])
             if refused is not None:
                 return carried_on_refused(found, *refused)
         state_, reason = taskstate.of_leg(found["status"], found["reason"],
@@ -1033,7 +1042,7 @@ def answer(run, option, text="", question_id=None, by="operator:cli",
     found = result.of_run(run)
     if found is None:
         raise ValueError(never_began(run, ", not waiting on a question"))
-    refused = refused_after(found.get("leg")) \
+    refused = turned_down(found.get("leg")) \
         if found["status"] == taskstate.INPUT else None
     if refused is not None:
         found = carried_on_refused(found, *refused)

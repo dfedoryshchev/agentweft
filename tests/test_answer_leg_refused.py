@@ -110,3 +110,31 @@ def test_a_wait_while_the_answer_leg_has_written_nothing_shows_no_old_head(
     assert found["status"] == taskstate.WORKING
     assert found["head"] != old["head"]
     assert "f-2" in found["head"]
+
+
+def test_a_run_whose_answer_s_leg_was_killed_as_it_began_still_waits(
+        tmp_path, monkeypatch):
+    runs = tmp_path / "runs"
+    monkeypatch.setattr(state, "RUNS", runs)
+    record = manifest.Manifest.new(runs / "f-1", "f-1", "f", "f", ["a.md"],
+                                   ("d", {}), workdir=str(tmp_path))
+    record.data["state"] = manifest.STOPPED
+    record.data["stopped"] = {"step": "a.md", "cause": "parked", "why": "?",
+                              "question": "which colour?"}
+    record.data["steps"][0]["state"] = manifest.RULING
+    record.save()
+    monkeypatch.setattr(door, "up", lambda leg: False)
+    a_started_leg(runs, "f-2", "f-1")
+    found = door.status("f-1")
+    assert found["status"] == taskstate.INPUT
+    [q] = found["questions"]
+    # as before, so a run started there since then is not refused
+    assert door.holds() == {}
+    took = []
+    monkeypatch.setattr(door, "next_leg", lambda *a: took.append(a))
+    door.answer("f-1", "answer", "red", question_id=q["id"])
+    assert len(took) == 1
+    # one that said why it was refused is not asked again
+    (runs / door.LEGS / "f-2.out").write_text("f has changed since" + NL,
+                                              encoding="utf-8")
+    assert door.status("f-1")["status"] == taskstate.FAILED
