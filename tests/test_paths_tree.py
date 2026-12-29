@@ -46,6 +46,19 @@ def sleeper():
                              "import time; time.sleep(60)"])
 
 
+def deaf():
+    """-> a process leading a group of its own that a SIGTERM does not end."""
+    p = subprocess.Popen(
+        [sys.executable, "-c", "import signal, time\n"
+         "signal.signal(signal.SIGTERM, signal.SIG_IGN)\n"
+         "print('up', flush=True)\ntime.sleep(60)\n"],
+        stdout=subprocess.PIPE, start_new_session=True)
+    # the ask must not reach it before it ignores one
+    p.stdout.readline()
+    p.stdout.close()
+    return p
+
+
 def old(path, seconds=60):
     when = time.time() - seconds
     os.utime(str(path), (when, when))
@@ -319,23 +332,39 @@ def test_a_kill_out_of_tries_still_ends_the_leg_and_its_groups(
     group = subprocess.Popen([sys.executable, "-c",
                               "import time; time.sleep(60)"],
                              start_new_session=True)
+    held = deaf()
     try:
         said = {"pid": leg.pid, "born": tree.born(leg.pid),
                 "kind": tree.LEDGER, "run": LEG}
         registered(said)
-        tree.groups_path(LEG, said).write_text(
-            "%d %s\n" % (group.pid, tree.born(group.pid)), encoding="utf-8")
-        assert sorted(tree.members(LEG)) == sorted([leg.pid, group.pid])
+        tree.groups_path(LEG, said).write_text("".join(
+            "%d %s\n" % (p.pid, tree.born(p.pid)) for p in (group, held)),
+            encoding="utf-8")
+        assert sorted(tree.members(LEG)) == sorted([leg.pid, group.pid,
+                                                    held.pid])
         tree.kill(LEG, tries=1)
         # what is ended is asked to go first
         assert group.wait(10) in (-15, -9)
         assert leg.wait(10) in (-15, -9)
+        assert held.wait(10) == -9
         assert tree.empty(LEG) is True
     finally:
-        for p in (leg, group):
+        for p in (leg, group, held):
             if p.poll() is None:
                 p.kill()
                 p.wait()
+
+
+@ON_LEDGER
+def test_a_call_that_ignores_the_ask_to_go_is_killed():
+    held = deaf()
+    try:
+        tree.end_group(held.pid)
+        assert held.wait(10) == -9
+    finally:
+        if held.poll() is None:
+            held.kill()
+            held.wait()
 
 
 def test_a_child_that_exits_before_reading_its_input_ends_the_call_cleanly():
