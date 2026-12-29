@@ -47,8 +47,7 @@ import os
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
-from agentweft.guardrails import (retroedits, snapshot, suitegates,
-                                  testedits)
+from agentweft.guardrails import retroedits, snapshot, testedits
 from agentweft.guardrails.gates.redtest_gate import other_share
 from agentweft.guardrails.redorder import norm
 
@@ -447,21 +446,21 @@ def judge(output, step, run, route):
                                 " written it")
         writers.append(writer)
     batch = [c for c, w in zip(said, writers) if w == writers[0]]
-    order = getattr(run, "order", None)
-    # a declared suite is read by the file, so a title there names nothing
-    # that is checked, and another title is no other test
-    by_file = suitegates.of(getattr(order, "cmd", None)) is not None
-    counted = [c[0].partition("::")[0] if by_file else c[0] for c in batch]
-    for (test, why, spec), key in zip(batch, counted):
-        n = route.wrong_tries.get(key, 0)
+    past = getattr(getattr(run, "order", None), "past_red", None)
+    past = past is not None and past()
+    # a declared suite is read by the file: once no red can be shown again a
+    # title there names nothing that is checked, and another title is no
+    # other test
+    counted = [[c[0], c[0].partition("::")[0]] if past else [c[0]]
+               for c in batch]
+    for (test, why, spec), keys in zip(batch, counted):
+        n = max(route.wrong_tries.get(key, 0) for key in keys)
         if n >= route.gate_limit:
             return "ask", asked(step, test, why, spec,
                                 "it went back to " + writers[0] + " " + str(n)
                                 + " time" + ("" if n == 1 else "s")
                                 + " already (send_backs: "
                                 + str(route.gate_limit) + ")")
-    for key in dict.fromkeys(counted):
+    for key in dict.fromkeys(key for keys in counted for key in keys):
         route.wrong_back(key)
-    past = getattr(order, "past_red", None)
-    return "back", writers[0], [c[0] for c in batch], told(
-        step, batch, past is not None and past())
+    return "back", writers[0], [c[0] for c in batch], told(step, batch, past)

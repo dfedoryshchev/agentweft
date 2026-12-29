@@ -16,9 +16,10 @@ from agentweft.guardrails import redorder, snapshot
 from agentweft.runner import engine, stops, undone, wrongtest
 
 from test_claim_is_checked import (  # noqa: F401
-    SOUND, bench, claim, first_line, goes, unseen, web)
+    SOUND, VERIFY, bench, claim, first_line, goes, unseen, web)
 from test_commit_modes import read
-from test_suite_flows import A, NL, SPEC, WORKER, head_of
+from test_suite_flows import (A, CODED, NL, SPEC, TESTER as TESTER_A, WORKER,
+                              head_of)
 from test_suite_gates import put
 from test_wrong_test import (AFTER, OK, PLAN, RIGHT, TESTER, WRONG,
                              claim as claim_mul, run_it, two_tests)
@@ -135,6 +136,49 @@ def test_a_file_goes_back_as_often_as_allowed_whatever_title_is_named(web):
     question = read(web.folder() / "question.md")
     assert A + "::t1" in question and "it went back to worker.md 1 time" \
         in question
+
+
+def two_titles(web, second, writes, *last):
+    """`::one` is called wrong, then `second`, each by a sound claim, and the
+    worker writes the file again each time. `writes` is what each go of the
+    patcher writes."""
+    return web.run("fix-with-test", dict({
+        "worker.md": [TESTER_A], "patcher.md": [
+            claim(SOUND, A + "::one"), claim(SOUND, second), *last]},
+        **VERIFY), {
+        "worker.md": [[(A, "count")], [(A, "count" + NL)],
+                      [(A, "count" + NL + NL)]], "patcher.md": writes})
+
+
+def test_before_code_a_second_wrong_test_of_the_file_goes_back(web):
+    """no code is there, so each one written again is shown red again."""
+    code, asked = two_titles(web, A + "::two", [[], [], [CODED]], WORKER)
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert asked[:6] == ["worker.md", "patcher.md"] * 3
+    assert ": 1 written first and red" in head_of(web)
+    assert "never seen red" not in read(web.folder() / "handoff.md")
+
+
+@pytest.mark.parametrize("writes", [
+    [[], []], [[], [CODED]], [[CODED], []]],
+    ids=["no code", "code on the second go", "code from the first"])
+def test_the_same_test_called_wrong_twice_asks_the_person(web, writes):
+    code, asked = two_titles(web, A + "::one", writes)
+    assert code == stops.EXIT_STOP
+    assert asked == ["worker.md", "patcher.md"] * 2
+    question = read(web.folder() / "question.md")
+    assert A + "::one" in question and "it went back to worker.md 1 time" \
+        in question
+
+
+def test_the_file_is_counted_from_when_the_code_is_there(web):
+    """one title goes back before the code, a second once it is there, and a
+    third then asks."""
+    code, asked = two_titles(web, A + "::two", [[], [CODED]],
+                             claim(SOUND, A + "::three"))
+    assert code == stops.EXIT_STOP
+    assert asked == ["worker.md", "patcher.md"] * 3
+    assert A + "::three" in read(web.folder() / "question.md")
 
 
 def test_several_titles_of_one_file_go_back_in_one_round(web):
