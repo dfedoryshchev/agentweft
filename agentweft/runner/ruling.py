@@ -730,12 +730,22 @@ def placed(lines, first, last, quote):
     end = runs_to(lines, first, last, quote)
     if end is None:
         return None
-    found = []
-    for a in range(first, end + 1):
-        for b in range(a, end + 1):
-            if quote in flat(" ".join(lines[a - 1:b])):
-                found.append((a, b))
-                break
+    # the lines as one string, each quote in it mapped back to the lines it
+    # stands on: reading each range of lines apart takes minutes on a cite
+    # of a whole spec
+    held, owner = [], []
+    for n in range(first, end + 1):
+        text = flat(lines[n - 1])
+        if text:
+            held.append(text)
+            owner.extend([n] * (len(text) + 1))
+    held, found = " ".join(held), []
+    at = held.find(quote) if quote else -1
+    while at >= 0:
+        span = owner[at], owner[at + len(quote) - 1]
+        if not found or span[0] != found[-1][0]:
+            found.append(span)
+        at = held.find(quote, at + 1)
     if not found:
         return first, end
     least = min(found, key=lambda s: s[1] - s[0])

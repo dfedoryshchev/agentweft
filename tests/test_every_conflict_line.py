@@ -165,3 +165,32 @@ def test_a_range_cite_whose_quote_cannot_be_placed_asks_about_the_range(
     assert ruling.conflict_of(said, tmp_path, ruled=page_only) is not None
     missing = conflict("docs/api.md:1-3", "not in the file", "x")
     assert ruling.conflict_of(missing, tmp_path)[1]
+
+
+def test_a_quote_cited_as_somewhere_in_a_whole_long_spec_is_placed_in_one_go(
+        tmp_path, monkeypatch):
+    lines = ["rule " + str(n) + " says what it says" for n in range(400)]
+    (tmp_path / "SPEC.md").write_text(NL.join(lines) + NL, encoding="utf-8")
+    calls, flat = [], ruling.flat
+
+    def counted(text):
+        calls.append(1)
+        return flat(text)
+    monkeypatch.setattr(ruling, "flat", counted)
+    cite, quote, _, why = ruling.checked_conflict(
+        'SPEC.md:1-400 "rule 250 says what it says rule 251 says"', tmp_path)
+    assert (cite, why) == ("SPEC.md:251-252", "")
+    assert len(calls) < 10 * len(lines), "every range of lines was read"
+
+
+def test_a_quote_is_placed_on_the_fewest_lines_that_hold_it():
+    def at(quote, *lines):
+        return ruling.placed(list(lines), 1, len(lines), quote)
+    assert at("a b", "x", "a", "b a", "b") == (1, 4)
+    assert at("a b", "x a", "", "b", "y") == (1, 3)
+    assert at("b", "a b", "c", "a b") == (1, 3)
+    assert at("b b", "x", "b", "b b") == (3, 3)
+    assert at("b b", "x", "b b", "b", "y") == (2, 2)
+    assert at("a", "a a", "c") == (1, 1)
+    assert at("x y", "a", "x", "y") == (2, 3)
+    assert at("nope", "a", "b") is None
