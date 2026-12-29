@@ -542,3 +542,13 @@ def test_a_decline_is_read_when_the_retro_ran_after_it(example, tmp_path,
     record = [{"step": "a.md", "cause": stops.GATE}, {"step": "b.md"},
               {"step": "retro.md"}]
     assert scorer.outcome("", record) == stops.DONE
+
+
+def test_the_shells_pytest_options_do_not_cut_a_suite(tmp_path, monkeypatch):
+    (tmp_path / "test_two.py").write_text(
+        "def test_one():\n    assert False\n\n\n"
+        "def test_two():\n    assert True\n", encoding="utf-8")
+    want = {"test_two::test_one": False, "test_two::test_two": True}
+    for said in ("-x", "-k test_one"):
+        monkeypatch.setenv("PYTEST_ADDOPTS", said)
+        assert scorer.pytest(tmp_path, ["test_two.py"], timeout=60) == want

@@ -62,6 +62,8 @@ def pytest(where, targets, env=None, timeout=None):
 
     run_env = dict(stripped(), PYTHONDONTWRITEBYTECODE="1")
     run_env.update(env or {})
+    # a shell's -x or -k would leave cases out of the score
+    run_env.pop("PYTEST_ADDOPTS", None)
     limit = timeout or TIMEOUT
     try:
         code = bounded([sys.executable, "-m", "pytest", "-q", "-p",
