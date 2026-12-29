@@ -205,19 +205,20 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     ran = suite_run(suite, place, timed[0], files, own=own)
     o = ran.outcome
     red = carrying and o.state in (suites.RED, suites.LOAD)
+    words = testlog.hidden(o.said)
     if o.state == suites.GREEN or red:
         print(("red as the run starts, and carried: " if red
-               else "the whole suite is green as the run starts: ") + o.said)
+               else "the whole suite is green as the run starts: ") + words)
         if o.at:
             print("left out by the project, so no gate runs "
                   + ("it" if len(o.at) == 1 else "them") + ": "
                   + ", ".join(o.at))
         return Began(list(o.at), red, o.idle, o.skipped)
     if o.state == suites.NONE and not files and not o.at:
-        print("the whole suite holds no test yet: " + o.said)
+        print("the whole suite holds no test yet: " + words)
         return Began([])
     raise ValueError(
-        REFUSED + "the whole suite is not green as it is: " + o.said
+        REFUSED + "the whole suite is not green as it is: " + words
         + ". each step would be sent back for what was there before it" + (
             GONE_AGAIN if own else ". make `" + typed(suite) + "` pass in "
             + str(place) + (", or raise " + SUITE_KEY if ran.late else
@@ -262,7 +263,7 @@ def control_green(fm, suite, runs, place, resuming, own):
         if o.state == suites.GREEN:
             print("the control test " + file + " is green")
             return
-        said = "the control test " + named_in(file, o)
+        said = "the control test " + testlog.hidden(named_in(file, o))
         todo = ". make `" + typed(suite, file) + "` pass in " + str(place) \
             + (", or raise " + FILE_KEY if ran.late else "") \
             + ", then start it again"
@@ -621,7 +622,18 @@ def seen_red(outcome):
     before the file is green. what else it may have read goes after these
     (`may_read`)."""
     return outcome.state, testlog.hidden(outcome.why), dict(
-        (name, sum(n)) for name, n in (outcome.cases or {}).items() if n[1])
+        (name, sum(n)) for name, n in by_title(
+            {t: n for t, n in (outcome.cases or {}).items() if n[1]}).items())
+
+
+def by_title(cases):
+    """-> `cases` ({name: [passed, failed, neither]}) by each name as a record
+    keeps it (`testlog.hidden`), the ones that read the same then as one."""
+    out = {}
+    for name, n in (cases or {}).items():
+        was = out.setdefault(testlog.hidden(name), [0, 0, 0])
+        was[:] = [a + b for a, b in zip(was, n)]
+    return out
 
 
 def others(suite, start):
@@ -712,8 +724,10 @@ def not_mended(seen, outcome, edited):
     file holds other bytes than when it was red."""
     how, _, names = (list(seen) + ["", "", {}])[:3]
     if how == suites.RED and names:
+        now = by_title(outcome.cases)
         for name, was in sorted(names.items()):
-            passed, _, off = (outcome.cases or {}).get(name) or (0, 0, 0)
+            name = testlog.hidden(name)
+            passed, _, off = now.get(name) or (0, 0, 0)
             if passed >= was and not off:
                 continue
             return "`" + suites._cut(name) + "`, which failed before the" \
@@ -912,7 +926,7 @@ def carried(suite, file, start, seen):
     why = no_load_proof(suite, file, o, place)[0] \
         if o.state == suites.LOAD else ""
     if why:
-        return named_in(file, o) + ". " + why, ""
+        return testlog.hidden(named_in(file, o) + ". " + why), ""
     if o.state in (suites.RED, suites.LOAD):
         seen[file] = list(seen_red(o)) + [
             may_read(place, file, others(suite, start))]
@@ -920,11 +934,14 @@ def carried(suite, file, start, seen):
 
 
 def as_kind(o):
+    """-> (state, kind) of an outcome, as a record keeps both."""
+    why = testlog.hidden(o.why)
     if o.state in (suites.RED, suites.GREEN):
-        return o.state, o.why
+        return o.state, why
     if o.state == suites.LOAD:
-        return "error", "did not load" + (": " + o.why if o.why else "")
-    return ("could not run: " if o.state == suites.BROKE else "") + o.said, ""
+        return "error", "did not load" + (": " + why if why else "")
+    return testlog.hidden(("could not run: " if o.state == suites.BROKE
+                           else "") + o.said), ""
 
 
 def sha_now(place, f):

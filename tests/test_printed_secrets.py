@@ -4,13 +4,14 @@ gate decides on the text as it was printed."""
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
-from agentweft.guardrails import (baseline, redact, starttests, suitegates,
-                                  suites, testlog)
+from agentweft.guardrails import (baseline, redact, redorder, snapshot,
+                                  starttests, suitegates, suites, testlog)
 from agentweft.guardrails.gates import command_gate
 from agentweft.guardrails.gates.base import Result, issue_of
 from agentweft.guardrails.gates.redfirst_gate import said_of
@@ -19,6 +20,7 @@ from test_commit_modes import COUNT_SAID, TESTER, a_place, git, read
 from test_commits_never import code_written, leg, new_test
 from test_record_secrets import MARK, holders
 from test_red_order import a_flow
+from test_suite_gates import Bench
 
 NL = chr(10)
 DSN = "postgres://app:" + MARK + "@db/x"
@@ -156,6 +158,64 @@ def test_what_a_declared_suite_said_of_a_red_is_hidden_in_the_red_proof():
     assert seen == (suites.RED, "Error: " + SAID, {"reaches": 1})
     assert SAID in said_of({"test": "a.test.ts", "before": "red",
                             "kind": "Error: " + DSN, "after": "green"})
+
+
+def test_a_title_that_holds_one_is_hidden_there_and_still_asked_after():
+    """a table of cases puts a value in each title. two that differ by it
+    alone are one name in the record, so both are asked after."""
+    one, two = "reaches " + DSN, "reaches " + DSN.replace("app", "job")
+    red = suitegates.seen_red(suites.Outcome(
+        suites.RED, "", "", {one: [0, 1, 0], one + "2": [0, 1, 0],
+                             two: [1, 0, 0]}))
+    kept = {"reaches " + SAID: 1, "reaches " + SAID + "2": 1}
+    assert red[2] == kept
+    same = one.replace(MARK, "another")
+    assert suitegates.seen_red(suites.Outcome(suites.RED, "", "", {
+        one: [0, 1, 0], same: [0, 1, 0]}))[2] == {"reaches " + SAID: 2}
+
+    def now(cases):
+        return suitegates.not_mended(red, suites.Outcome(
+            suites.GREEN, "", "", cases), False)
+
+    assert now({one: [1, 0, 0], one + "2": [1, 0, 0]}) == ""
+    said = now({one: [1, 0, 0], two: [1, 0, 0]})
+    assert "is not in the results now" in said and MARK not in said
+
+
+@pytest.fixture
+def web(tmp_path):
+    return Bench(tmp_path / "web", tmp_path / "log.txt")
+
+
+PRINTS = "!fail cannot reach " + DSN
+
+
+def test_a_carried_proof_and_a_refused_one_hold_no_password(web):
+    put(web.place, "src/a.test.ts", PRINTS)
+    cmd = web.suite.command(True)
+    proof, why = redorder.carry_commit(snapshot.take(web.place), "HEAD", cmd)
+    assert SAID in proof["kinds"]["src/a.test.ts"], why
+    assert MARK not in json.dumps(proof)
+    said, _ = suitegates.as_kind(suites.Outcome(suites.STRAY, "x " + DSN))
+    assert said == "x " + SAID
+
+
+@pytest.mark.parametrize("control", [True, False])
+@pytest.mark.parametrize("how", [{}, {"carrying": True}, {"resuming": True}])
+def test_what_a_run_says_of_the_suite_as_it_starts_holds_no_password(
+        web, capsys, control, how):
+    """a run the client starts has its console in a file."""
+    put(web.place, "src/old.test.ts" if control else "src/a.test.ts", PRINTS)
+    flow = SimpleNamespace(raw={}, steps=[{"gates": [
+        {"gate": "command", "command": web.suite.command(False)}]}])
+    try:
+        suitegates.ready(flow, lambda s, g: True, web.place, **how)
+        said = ""
+    except ValueError as e:
+        said = str(e)
+    said += capsys.readouterr().out
+    assert MARK not in said
+    assert (SAID in said) is (control or "resuming" not in how)
 
 
 def test_one_function_hides_it_in_a_result_file_and_a_record():

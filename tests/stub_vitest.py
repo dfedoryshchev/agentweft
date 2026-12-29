@@ -9,7 +9,8 @@ src/util.ts has to hold for it to pass, or a line that says what it does:
 until it is there and is skipped from then on, beside a test that passes,
 `!partoff <word>` is the same but passes until then, `!offif <word>` passes
 until the word is there and is skipped whole from then on, and `!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
-`!empty`, `!hang` and `!die` do that whatever the code holds. while
+`!empty`, `!hang` and `!die` do that whatever the code holds. words after
+`!fail` are what the test that failed says. while
 src/__tests__/setup.ts holds `throw` no file loads, and a line `exclude <file>`
 in vitest.config.ts leaves that file out.
 """
@@ -65,8 +66,8 @@ def main(argv):
                 or asked and not any(a in path.resolve().as_posix()
                                      for a in asked):
             continue
-        how = "setup" if thrown else state_of(
-            path.read_text(encoding="utf-8"), code)
+        held = path.read_text(encoding="utf-8")
+        how = "setup" if thrown else state_of(held, code)
         if how == "hang":
             time.sleep(60)
         if how == "die":
@@ -77,6 +78,9 @@ def main(argv):
         if how in ("skipif", "mended"):
             text = re.sub(r"<failure.*?</failure>", "<skipped/>"
                           if how == "skipif" else "", text, flags=re.S)
+        if held.startswith("!fail "):
+            text = text.replace("expected 3 to be 4", escape(
+                held[len("!fail "):].strip(), {'"': "&quot;"}))
         suites.append(re.search(r"<testsuite .*</testsuite>", text, re.S)
                       .group(0).replace("src/" + name + ".test.js",
                                         escape(file, {'"': "&quot;"})))

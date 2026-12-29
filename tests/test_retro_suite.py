@@ -63,6 +63,20 @@ def test_one_beside_a_whole_that_is_red_goes_back(web):
     assert "src/b.test.ts" in why
 
 
+TOKEN = "abcdefgh-secret"
+PRINTS = "!fail expected 'Bearer " + TOKEN + "' to be 'Bearer none-at-all'"
+HID = "expected 'Bearer <hidden>' to be 'Bearer <hidden 2>'"
+
+
+@pytest.mark.parametrize("files, run_wrote", [
+    ({LOST: PRINTS}, {}), ({LOST: "!pass"}, {B: PRINTS})])
+def test_a_token_a_test_printed_is_hidden_in_what_the_retro_is_told(
+        web, files, run_wrote):
+    """the words go into the handoff, the retro's record and a ticket."""
+    gate, why = held(web, files, **run_wrote)[LOST]
+    assert gate == "restored" and HID in why and TOKEN not in why
+
+
 def test_a_test_of_another_runner_goes_back(web):
     [(gate, why)] = held(web, {
         "tools/test_x.py": "def test_x():\n    pass"}).values()

@@ -1147,7 +1147,7 @@ def suite_left(fenced, before, tests, kept):
     """run each test file of `kept` by the project's declared suite and put
     back each it does not show green, then every file of the suite, as its
     command gate does, and put back the rest when that is not green."""
-    from agentweft.guardrails import suitegates, suites
+    from agentweft.guardrails import suitegates, suites, testlog
 
     suite, start = tests.cmd.suite, tests.start
     fenced.ran = set(e["path"] for e in fenced.kept())
@@ -1161,7 +1161,7 @@ def suite_left(fenced, before, tests, kept):
         got = suitegates.one(suite, rel, before.place, tests.timeout).outcome
         if got.state != suites.GREEN:
             restore(fenced, before, entry,
-                    NOT_GREEN + suitegates.named_in(rel, got))
+                    NOT_GREEN + testlog.hidden(suitegates.named_in(rel, got)))
     left = [e for e in kept if e["gate"] == KEPT]
     if left:
         got = suitegates.suite_run(
@@ -1171,7 +1171,8 @@ def suite_left(fenced, before, tests, kept):
         if got.state != suites.GREEN:
             for entry in left:
                 restore(fenced, before, entry,
-                        NOT_GREEN + "the whole suite: " + got.said)
+                        NOT_GREEN + "the whole suite: "
+                        + testlog.hidden(got.said))
     tests.seconds += time.monotonic() - began
 
 
