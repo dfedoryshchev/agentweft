@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T15:04:20",
+  "recorded": "2026-12-27T19:55:21",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -22,7 +22,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "2fb0b146b6a28d6e2bf360d1aae50ca65a8c51243761f1f5136f1c814b07b1ef",
+      "prompt": "3f5a69a3061151250e0c4d79985ab782362379be62b6ad96ff348f95b2761e63",
       "say": "TEST: tests/test_report.py\n\ncalc.py: add returned a - b, it returns a + b now\n",
       "detail": "",
       "retryable": null,
@@ -56,7 +56,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "ac2a63530331bf55ff69eb7ad09f15ea470e9696a39443bb7a636457f0d61520",
+      "prompt": "9c51ee9602e6f25cd57482d43e7e5a74429c5e82419dd09e109a77ecc6bdeaff",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_report.py\n",
       "detail": "",
       "retryable": null,

@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.runner import lead
+from agentweft.runner import handoff, lead
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted(p.relative_to(ROOT).as_posix() for d in (
@@ -49,6 +49,20 @@ def test_every_step_is_taught_to_leave_it_and_what_to_say_of_it():
     said = flat("agentweft/fragments/handoff.md")
     assert "do not plan, test or fix it" in said
     assert "what right looks like" in said
+
+
+def test_the_mark_taught_is_the_one_the_runner_reads():
+    lines = (ROOT / "agentweft/fragments/handoff.md").read_text(
+        encoding="utf-8").split("\n")
+    [taught] = [l.strip() for l in lines
+                if l.strip().startswith("on the request's path:")]
+    assert taught == "on the request's path: <yes or no>"
+    for word in ("yes", "no"):
+        assert handoff.on_path(taught.replace("<yes or no>", word)) == word
+    assert handoff.on_path(taught) == "unread"
+    said = flat("agentweft/fragments/handoff.md")
+    assert "whoever wrote the line: that is put right in the run" in said
+    assert "`no` when only another path does: the operator decides" in said
 
 
 def test_the_lead_may_mark_only_the_request_s_own_path_to_be_put_right():

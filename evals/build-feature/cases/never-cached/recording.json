@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T14:58:09",
+  "recorded": "2026-12-27T19:59:06",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "planner.md",
       "task": null,
       "go": 1,
-      "prompt": "db989b468e1c37f76242337a87839a84352a1a1c0bf532860c151083d9645847",
+      "prompt": "cf5fa803c1a2df38cdbbe566daaab2f78fa738c655c61e188b926d7195a74d52",
       "say": "- behaviour: api.list_items() called twice within 5 minutes fetches once\n  file: api.py\n  spec: contradicts TASK.md:3\n\nCONFLICT: TASK.md:3 \"The list is never cached: every call fetches it again.\"\nrequest: cache the list, so the page does not fetch it again within 5 minutes\n",
       "detail": "",
       "retryable": null,
