@@ -112,9 +112,11 @@ class World(object):
                 self._prices = prices.load()
             except (OSError, ValueError):
                 self._prices = False
-        rates = self._prices.rates(model, kind) if self._prices else None
-        if rates is None:
+        # `unlisted`, as the call is charged: a model with two kinds' prices
+        # has none here while the kind is not known
+        if not self._prices or self._prices.unlisted(model, kind):
             return "unpriced"
+        rates = self._prices.rates(model, kind)
         return {"input": str(rates.input), "output": str(rates.output),
                 "cache_read": str(rates.cache_read)}
 

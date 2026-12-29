@@ -732,3 +732,36 @@ def test_the_guard_passes_an_unrelated_call():
                    "d = {}\nd.get('provider')\n",
                    "def resolve(a):\n    return a\nresolve(1)\n"):
         assert deciding("agentweft/x.py", ast.parse(source)) == []
+
+
+@pytest.mark.parametrize("endpoint,shown", [
+    (None, "unpriced"), ({"kind": "openai"}, "2"),
+    ({"kind": "gateway", "base_url": "https://gw.example/v1"}, "3")])
+def test_the_table_shows_no_price_for_a_call_it_then_leaves_unpriced(
+        tmp_path, monkeypatch, endpoint, shown):
+    from agentweft.guardrails import prices
+    from agentweft.providers.base import Reply, Usage
+
+    section = ("    source: s\n    checked: c\n    models:\n"
+               "      m-1: {input: %d, output: 9, cache_read: 1}\n")
+    path = tmp_path / "prices.yaml"
+    path.write_text("source: s\nchecked: c\nmodels: {}\nendpoints:\n"
+                    "  openai:\n" + section % 2 + "  gateway:\n"
+                    + section % 3, encoding="utf-8")
+    monkeypatch.setenv("PRICES", str(path))
+    block = {"adapter": "codex-cli", "models": {"standard": {"model": "m-1"}}}
+    if endpoint:
+        block["endpoint"] = endpoint
+        block["auth"] = {"kind": "key", "file": str(tmp_path / "k")}
+    r = routing.route(
+        routing.Ask(own_call=True, step_provider="mine", said="standard",
+                    said_from="step"),
+        routing.World(connectors.merged({"mine": block}), {}))
+    assert r.refused == []
+    said = r.price if isinstance(r.price, str) else r.price["input"]
+    reply = Reply("x", usage=Usage({"input_tokens": 1000000,
+                                    "output_tokens": 0}, requests=1))
+    reply.model, reply.endpoint = "m-1", (endpoint or {}).get("kind")
+    charged = prices.of_reply(prices.load(), reply)
+    assert (charged.usd is None) == (said == "unpriced"), charged.missing
+    assert said == shown
