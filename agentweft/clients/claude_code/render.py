@@ -223,25 +223,26 @@ def known(parts, first=()):
     the work left undone, a doubt, a defect found beside the change, a test
     left red, a spec line or a check the run did not wait on; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
-    own counts of what it left out added in. the work left undone is never
-    taken for a line about the protocol: its words are the request's."""
+    own counts of what it left out added in. only a doubt or a defect is ever
+    taken for a line about the protocol: the work left undone holds the
+    request's words, and a test left red the project's."""
     from agentweft.runner import leftred, summary
 
-    left = [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
-    out = list(first) + left
-    out += grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
-                                                     front.BESIDE_LEFT))
+    noted = grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
+                                                      front.BESIDE_LEFT))
+    said = [l for l in noted if PROTOCOL.search(l) and not COUNTED.match(l)]
+    out = list(first)
+    out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
+    out += [l for l in noted if l not in said]
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
                                                     leftred.NAMED_RED))
     for e in entries(parts.get(front.OPEN[0]) or []):
         if e[0].startswith(UNWAITED):
             out.append(e[0])
-    more = sum(int(COUNTED.match(l).group(1)) for l in out
-               if COUNTED.match(l))
-    said = [l for l in out[len(first) + len(left):] if PROTOCOL.search(l)]
-    more += len(said)
+    more = len(said) + sum(int(COUNTED.match(l).group(1)) for l in out
+                           if COUNTED.match(l))
     out = [l.replace(front.MORE, IN_HANDOFF) for l in out
-           if not COUNTED.match(l) and l not in said]
+           if not COUNTED.match(l)]
     if len(out) > NOTES_MOST:
         more += len(out) - NOTES_MOST
         out = out[:NOTES_MOST]

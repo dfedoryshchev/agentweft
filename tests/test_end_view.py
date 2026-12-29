@@ -14,7 +14,7 @@ import pytest
 
 from agentweft.clients.claude_code import ClaudeCode
 from agentweft.mcp import server
-from agentweft.runner import front, taskstate
+from agentweft.runner import front, leftred, summary, taskstate
 
 WAITING = "- should total on non-empty lists of non-numbers raise TypeError?"
 CANCELLED_HEAD = "\n".join([
@@ -422,3 +422,26 @@ def test_the_box_shows_the_line_alone_and_the_data_is_below_the_fold():
     assert "{" not in "".join(first) and first[1:] == ["", ""]
     below = text.split(server.FOLD, 1)[1]
     assert below == server.unfolded(got)["show"] and "{" not in below
+
+
+@pytest.mark.parametrize("label, line", [
+    (leftred.LEFT_RED, "- tests/test_state.py::test_next[DECIDED]: failed on"
+     " assert None == 'DECIDED'"),
+    (leftred.NAMED_RED, "- tests/test_vote.py::test_total: failed on KeyError:"
+     " 'VERDICT'")], ids=["left red", "named by the stop"])
+def test_a_test_left_red_is_shown_whatever_words_it_holds(label, line):
+    head = "\n".join(["# f f-1: stopped", "", summary.NEEDS,
+                      label + " (run once after the stop):", line])
+    lines = show_of(ended(head)).split("\n")
+    assert line in lines, lines
+    assert not any("more in the handoff" in l for l in lines), lines
+
+
+@pytest.mark.parametrize("line", [
+    front.STALE_LINE.format(at="spec.md:4", line="a VERDICT line ends it"),
+    front.BROKEN_LINE + "a reply opens with its VERDICT"],
+    ids=["a spec line", "a convention"])
+def test_a_line_the_run_did_not_wait_on_is_shown_whatever_words_it_holds(
+        line):
+    head = "\n".join(["# f f-1: done", "", front.OPEN[0], line])
+    assert line in show_of(ended(head)).split("\n")
