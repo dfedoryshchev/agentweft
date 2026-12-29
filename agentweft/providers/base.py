@@ -9,7 +9,8 @@ from agentweft.flow.spec import LEVELS
 
 
 def count(value):
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+    return value if isinstance(value, int) and not isinstance(value, bool) \
+        and value >= 0 else 0
 
 
 class Usage(object):
@@ -41,7 +42,8 @@ class Usage(object):
                              + self.cache_creation_input_tokens)
         self.output_tokens = count(raw.get("output_tokens"))
         thinking = (raw.get("output_tokens_details") or {}).get("thinking_tokens")
-        self.reasoning_output_tokens = thinking if isinstance(thinking, int) else None
+        self.reasoning_output_tokens = count(thinking) \
+            if isinstance(thinking, int) else None
 
     @classmethod
     def of(cls, raw, requests=None):

@@ -436,3 +436,13 @@ def test_the_total_is_input_plus_output_whatever_the_input_is_made_of(raw,
     b = Budget()
     b.charge("p", counted(raw))
     assert b.tokens == want
+
+
+def test_a_count_below_zero_takes_nothing_off_what_the_run_spent():
+    b = Budget(max_tokens=100)
+    b.charge("p", counted({"input_tokens": 90, "output_tokens": 20}))
+    b.charge("p", counted({"input_tokens": -500, "output_tokens": -9,
+                           "cache_read_input_tokens": -40,
+                           "output_tokens_details": {"thinking_tokens": -3}}))
+    assert b.tokens == 110 and b.counted["reasoning"] == 0
+    assert b.over() is not None
