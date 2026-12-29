@@ -190,8 +190,8 @@ class Router(object):
 
     def wrong_back(self, test):
         """whether a test a step called wrong may go back to the step that
-        wrote it: the flow's `send_backs` times per test, once when it has
-        none. asked once per claim, which is what spends it."""
+        wrote it: the flow's `send_backs` times per test, or per test file
+        on a declared suite (`wrongtest.judge`), once when it has none. asked once per claim, which is what spends it."""
         tries = self.wrong_tries.get(test, 0)
         if tries >= self.gate_limit:
             return False

@@ -1946,7 +1946,8 @@ the work walks on, on the start commit when the step that made the claim
 had already written code (`docs/gates.md`, red-test; a declared suite cannot, and
 the head says so first, `docs/orchestrate.md`); the step's line in `steps.jsonl` is a `redo` with `to`
 naming the writer. it goes back `send_backs` times per test, once by default,
-and a second claim on the same test parks for a ruling. a test the run started
+and a second claim on the same test parks for a ruling (on a declared suite, whose
+titles are not read, on the same test file). a test the run started
 with never goes back: the claim parks for a ruling, quoted in `question.md`. a
 `spec:` line that is not there is read as a question too, but on a declared suite once
 code is written the step goes back for it first, as for any claim there that quotes no

@@ -21,7 +21,7 @@ from test_commit_modes import read
 from test_suite_flows import A, NL, SPEC, WORKER, head_of
 from test_suite_gates import put
 from test_wrong_test import (AFTER, OK, PLAN, RIGHT, TESTER, WRONG,
-                             claim as claim_mul, run_it)
+                             claim as claim_mul, run_it, two_tests)
 
 WINDOWS = os.name == "nt"
 SPELT = {
@@ -124,6 +124,41 @@ def test_a_claim_on_a_test_the_run_was_given_is_read_the_same(
     run.wrong_ruled = lambda test, spec="": "it" if spec else None
     assert engine.Run.wrong_covered(run, [text], [old]) == (
         "it", SPEC + ":3")
+
+
+def test_a_file_goes_back_as_often_as_allowed_whatever_title_is_named(web):
+    """a suite is read by the file, so no title in a claim is checked."""
+    code, asked = goes(web, *[claim(SOUND, A + "::t" + str(n))
+                              for n in range(6)])
+    assert code == stops.EXIT_STOP
+    assert asked == ["worker.md", "patcher.md", "worker.md", "patcher.md"]
+    question = read(web.folder() / "question.md")
+    assert A + "::t1" in question and "it went back to worker.md 1 time" \
+        in question
+
+
+def test_several_titles_of_one_file_go_back_in_one_round(web):
+    both = claim(SOUND, A + "::one") + claim(SOUND, A + "::two")
+    code, asked = goes(web, both, WORKER)
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert asked[:4] == ["worker.md", "patcher.md", "worker.md",
+                         "patcher.md"]
+
+
+def test_on_pytest_each_test_of_a_file_has_its_own_count(
+        tmp_path, monkeypatch):
+    """its tests are read by their names, so a second wrong one is no
+    repeat of the first."""
+    f = "tests/test_mul.py"
+    asked, _, code, _, _ = run_it(tmp_path, monkeypatch, {
+        "planner.md": [PLAN], "tester.md": [TESTER],
+        "worker.md": [claim_mul(f + "::test_mul"),
+                      claim_mul(f + "::test_mul_zero"), WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]}, {
+        "tester.md": [(f, two_tests(5, 1)), (f, two_tests(6, 1)),
+                      (f, two_tests(6, 0))],
+        "worker.md": [("", ""), ("", ""), ("calc.py", AFTER)]})
+    assert code == stops.EXIT_OK and asked.count("tester.md") == 3
 
 
 def test_a_file_that_is_gone_is_named_from_the_place_too(bench):
