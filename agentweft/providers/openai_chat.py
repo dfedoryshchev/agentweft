@@ -34,6 +34,9 @@ TOOLS_SAID = ("the model asked for a tool (finish_reason {}), and openai-chat"
 NO_CONNECTOR = ("openai-chat runs only on a connector, which names its"
                 " endpoint and its key: declare one in the operator's"
                 " connectors file ({}) and name it with `provider: <name>`")
+UNSENDABLE = ("the key {} is handed holds a line break or a character outside"
+              " ASCII, which no http header carries: save the key alone in its"
+              " file, on one line")
 
 
 def short(text, most):
@@ -274,6 +277,9 @@ class OpenAIChat(Provider):
             key = self.key()
         except connectors.NoKey as e:
             return unsent(str(e))
+        if not key.isascii() or any(c in key for c in "\r\n\v\f\0"):
+            # refused here, as the http library's own words quote the key
+            return unsent(UNSENDABLE.format(self.connector or self.name))
         body = {"model": self._model(), "messages": messages}
         effort = self.asks_effort()
         if effort:

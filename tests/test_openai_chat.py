@@ -413,3 +413,31 @@ def test_a_key_a_reply_quotes_at_the_cut_is_in_no_detail(
     _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(status, body))
     assert not reply and "x" * 100 in reply.detail
     assert KEY[:8] not in redact.redact(reply.detail)
+
+
+@pytest.mark.parametrize("held", [
+    KEY + "\n# the second line of its file", KEY + "\u2019s", KEY + "\0",
+    KEY + "\fsecond"], ids=["two lines", "a curly quote", "a nul",
+                            "a page break"])
+def test_a_key_no_header_can_carry_is_refused_and_not_quoted(
+        tmp_path, monkeypatch, held):
+    import socket
+
+    from agentweft.guardrails import budget
+
+    with socket.socket() as door:
+        # a server that takes the call: the header is read once connected
+        door.bind(("127.0.0.1", 0))
+        door.listen(1)
+        operator(tmp_path, monkeypatch, {"oa": {
+            "adapter": "openai-chat", "auth": {"kind": "key"},
+            "endpoint": {"kind": "local", "base_url": "http://127.0.0.1:"
+                         + str(door.getsockname()[1]) + "/v1"},
+            "models": {"standard": {"model": "gpt-test-1"}}}})
+        (tmp_path / "keys" / "openai.txt").write_text(held, encoding="utf-8")
+        p = providers.build("oa", tier="standard", where=str(tmp_path))
+        p.where = None
+        reply = p.ask("go", timeout=5)
+    assert KEY[:8] not in reply.detail
+    assert not reply and reply.retryable is False
+    assert "key" in reply.detail and reply.metered == budget.UNSENT
