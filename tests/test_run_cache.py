@@ -296,10 +296,10 @@ def test_half_a_character_in_an_answer_does_not_lose_the_answer(
 
 def test_a_nul_in_an_answer_does_not_stop_the_step_after_it(
         tmp_path, monkeypatch, fake_cli):
-    a_flow(tmp_path, monkeypatch, "nul", ["worker", "notes"],
+    a_flow(tmp_path, monkeypatch, "nulls", ["worker", "notes"],
            tail=CLAUDE.replace("claude", "mytool"))
     # one in the step's own file, or in a line a brief quotes, is no better
-    (tmp_path / "flows" / "nul" / "notes.md").write_text("note\0 it.\n",
+    (tmp_path / "flows" / "nulls" /"notes.md").write_text("note\0 it.\n",
                                                          encoding="utf-8")
     cli = fake_cli((0, b"found \0 here\n\nHANDOFF\nVERIFIED:\n"
                     b"- a\0.py:1 \"the line\"\n  cmd: Read a.py\n  saw: x\n"
