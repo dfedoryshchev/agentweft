@@ -598,15 +598,16 @@ def score_run(folder, correct=None):
 
 
 def runs_in(folders):
-    """-> every folder at or under `folders` that holds a handoff.md."""
-    out = []
+    """-> every folder at or under `folders` that holds a handoff.md, once
+    each."""
+    out = {}
     for f in folders:
         f = Path(f)
-        if (f / FILE).is_file():
-            out.append(f)
-        elif f.is_dir():
-            out.extend(sorted(p.parent for p in f.rglob(FILE)))
-    return out
+        found = [f] if (f / FILE).is_file() else sorted(
+            p.parent for p in f.rglob(FILE)) if f.is_dir() else []
+        for run in found:
+            out.setdefault(run.resolve(), run)
+    return list(out.values())
 
 
 def _num(n):

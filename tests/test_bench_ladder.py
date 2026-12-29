@@ -479,3 +479,17 @@ def test_a_done_head_with_a_lead_fix_scores_its_decision():
         zip(("head", "secs", "order"), ladder.parse(head)),
         text=head, path=ladder.DONE, word="done"))
     assert score == 1, line
+
+
+def test_a_run_under_two_of_the_folders_given_is_scored_once(tmp_path,
+                                                            capsys):
+    for name, text in (("a-run", DONE), ("b-run", ESCALATED)):
+        (tmp_path / "runs" / name).mkdir(parents=True)
+        (tmp_path / "runs" / name / "handoff.md").write_text(
+            text, encoding="utf-8")
+    runs = tmp_path / "runs"
+    assert bench.main(["--ladder", str(runs / "a-run"), str(runs),
+                       str(runs / "b-run" / ".." / "a-run")]) == 0
+    out = capsys.readouterr().out
+    assert "done: 1 run, mean 9," in out, out
+    assert "parked: 1 run, mean 6," in out, out
