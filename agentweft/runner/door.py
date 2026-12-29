@@ -1101,14 +1101,34 @@ def next_leg(run, found, more, env, detached):
         kept_.get("flows"), found["flow"]) + more
     got = None
     try:
+        # named as coming before the ask is looked for once more: a cancel
+        # then waits for this leg (`pending`), or its ask is seen here
+        me = os.getpid()
+        write_leg(run_id, {"pid": me, "born": tree.born(me), "argv": argv})
+        if stopping.held(found["run"]):
+            raise ValueError(asked_first(found["run"], folder))
         got = spawn(argv, run_id, env, detached)
     finally:
+        if not detached:
+            # the caller saw how it ended; kept, a leg refused before it
+            # began would read as an answer no other can be given after
+            with contextlib.suppress(OSError):
+                write_leg(run_id, {})
+        if got is None:
+            unpicked(run_id)
         if place and (got is None or not detached):
             release(place, run_id)
     if place and detached:
         held_by(place, run_id, got)
     return {"run": found["run"], "leg": run_id,
             ("pid" if detached else "exit"): got}
+
+
+def asked_first(run, folder):
+    record = manifest.load(folder)
+    if record is not None and record.data.get("cancelled"):
+        return str(run) + " is cancelled, so no leg of it starts"
+    return str(run) + " is being cancelled, so no leg of it starts"
 
 
 def never_began(run, why):

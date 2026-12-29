@@ -379,7 +379,9 @@ class Kept(object):
     def see(self, pid, when=None):
         from agentweft.runner import tree
 
-        if not isinstance(pid, int) or pid <= 0:
+        # a leg about to start is kept with the pid of who starts it: the
+        # test itself, which is not to be put down
+        if not isinstance(pid, int) or pid <= 0 or pid == os.getpid():
             return
         if self.born.get(pid) is None:
             self.born[pid] = when or (None if pid in self.born

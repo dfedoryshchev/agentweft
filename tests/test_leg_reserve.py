@@ -555,3 +555,57 @@ def test_an_answer_to_a_question_another_answer_took_is_refused(frozen,
     assert door.holder(place) is None
     legs = Path(door.state.RUNS) / door.LEGS
     assert [p.name for p in legs.iterdir() if p.suffix != ".door"] == []
+
+
+def test_a_cancel_beside_an_answer_waits_for_the_leg_it_starts(frozen,
+                                                               monkeypatch):
+    tmp_path, spawned = frozen
+    place = a_place(tmp_path, "a")
+    found = a_waiting_run(tmp_path, place)
+    seen = []
+
+    def spawn(argv, run_id, env, detached):
+        # the cancel comes once the leg's process is started and before it
+        # has registered itself
+        door.stopping.stop_run("f-1", "operator:cli")
+        seen.append((door.settle("f-1"), door.status("f-1")["status"]
+                     == "cancelled"))
+        return 1
+
+    monkeypatch.setattr(door, "spawn", spawn)
+    door.next_leg("f-1", found, [], {}, False)
+    assert seen == [(None, False)]
+    assert door.status("f-1")["status"] == "cancelled"
+
+
+def test_an_answer_a_cancel_came_before_starts_no_leg(frozen, monkeypatch):
+    tmp_path, spawned = frozen
+    place = a_place(tmp_path, "a")
+    found = a_waiting_run(tmp_path, place)
+    pick = door.new_id
+
+    def picked_late(flow):
+        door.stopping.stop_run("f-1", "operator:cli")
+        assert door.settle("f-1") is not None
+        return pick(flow)
+
+    monkeypatch.setattr(door, "new_id", picked_late)
+    with pytest.raises(ValueError, match="cancelled"):
+        door.next_leg("f-1", found, [], {}, False)
+    assert spawned == []
+    assert door.holder(place) is None
+
+
+def test_an_attached_answer_whose_leg_is_refused_can_be_given_again(
+        frozen, monkeypatch):
+    tmp_path, spawned = frozen
+    found = a_waiting_run(tmp_path, a_place(tmp_path, "a"))
+
+    def spawn(argv, run_id, env, detached):
+        Path(str(door.kept(run_id)) + ".out").write_text(
+            "f has changed since\n", encoding="utf-8")
+        return 1
+
+    monkeypatch.setattr(door, "spawn", spawn)
+    door.next_leg("f-1", found, [], {}, False)
+    assert door.status("f-1")["status"] == "input_required"
