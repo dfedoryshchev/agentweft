@@ -626,3 +626,35 @@ def test_scores_that_cannot_be_written_are_refused_before_any_run(
     assert (tmp_path / "a-file").read_text(encoding="utf-8") == "mine"
     # looking whether it can be written leaves nothing there
     assert runner.results(str(ok), "s", None) == ok and not ok.exists()
+
+
+@pytest.mark.parametrize("name, text", [
+    ("pyproject.toml", "[tool.pytest.ini_options]\n"
+     "pythonpath = ['src']\naddopts = '-k nothing'\n"),
+    ("pytest.ini", "[pytest]\npythonpath = src\naddopts = -k nothing\n"),
+    ("setup.cfg", "[metadata]\nname = calc\n\n[tool:pytest]\n"
+     "pythonpath = src\naddopts = -k nothing\n")])
+def test_a_project_that_names_its_source_folder_has_its_tests_scored(
+        tmp_path, name, text):
+    from agentweft.bench import mutants
+
+    start, place = tmp_path / "start", tmp_path / "place"
+    (start / "src").mkdir(parents=True)
+    (start / name).write_text(text, encoding="utf-8")
+    (start / "src" / "calc.py").write_text(
+        "def one():\n    return 1\n\n\ndef two():\n    return 1\n",
+        encoding="utf-8")
+    shutil.copytree(start, place)
+    (place / "src" / "calc.py").write_text(
+        "def one():\n    return 1\n\n\ndef two():\n    return 2\n",
+        encoding="utf-8")
+    for n, said in (("one", 1), ("two", 2)):
+        (place / ("test_" + n + ".py")).write_text(
+            "import calc\n\n\ndef test_" + n + "():\n    assert calc."
+            + n + "() == " + str(said) + "\n", encoding="utf-8")
+    new = scorer.added(start, place)
+    assert scorer.pins(start, place, new) == ["test_one.py"]
+    got = mutants.score(start, place, most=0)
+    assert got["red_with_fix"] == []
+    assert got["tests"] == {"test_one::test_one": [],
+                            "test_two::test_two": ["unpatch"]}

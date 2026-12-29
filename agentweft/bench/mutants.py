@@ -313,7 +313,8 @@ def run(place, mutant, tests, limit=None):
                 # the file whole, never the ids: one id pytest does not
                 # collect ends the run with none of the others run
                 said = scorer.pytest(here, [ids[0].split("::")[0]], env=env,
-                                     timeout=limit or scorer.TIMEOUT)
+                                     timeout=limit or scorer.TIMEOUT,
+                                     project=True)
                 got.update((c, ok) for c, ok in said.items()
                            if c.startswith("::") or asked_for(c, ids))
             return got

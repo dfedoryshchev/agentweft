@@ -48,10 +48,39 @@ def tests_in(folder):
                   if p.is_file() and is_test(p))
 
 
-def pytest(where, targets, env=None, timeout=None):
+def config_in(where):
+    """-> the file in the folder `where` that pytest would read its config
+    from there, None for none."""
+    import configparser
+
+    from agentweft.guardrails.gates.base import PYTEST_CONFIGS, toml_addopts
+
+    for name, section in PYTEST_CONFIGS:
+        path = Path(where) / name
+        if not path.is_file():
+            continue
+        if section is None:
+            if toml_addopts(str(path)) in (False, None):
+                continue
+            return path
+        if name.startswith(("pytest", ".pytest")):
+            return path
+        parser = configparser.ConfigParser(interpolation=None)
+        try:
+            parser.read(str(path), encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        if parser.has_section(section):
+            return path
+    return None
+
+
+def pytest(where, targets, env=None, timeout=None, project=False):
     """-> {case: passed} for one pytest over `targets` in `where`, every case
     by its file and name, with a config of its own so nothing above `where`
-    is read as one. `where` is resolved first: pytest names each case by its
+    is read as one. `project` is for a `where` holding the project: its own
+    config is used, which says where its code is, without the options it
+    adds to every run. `where` is resolved first: pytest names each case by its
     real path, so a rootdir given through a link would leave every case
     without its file."""
     where = Path(where).resolve()
@@ -65,9 +94,11 @@ def pytest(where, targets, env=None, timeout=None):
     # a shell's -x or -k would leave cases out of the score
     run_env.pop("PYTEST_ADDOPTS", None)
     limit = timeout or TIMEOUT
+    config = (config_in(where) if project else None) or ini
     try:
         code = bounded([sys.executable, "-m", "pytest", "-q", "-p",
-                        "no:cacheprovider", "-c", str(ini), "--rootdir",
+                        "no:cacheprovider", "-c", str(config), "-o",
+                        "addopts=", "--rootdir",
                         str(where), "--junitxml", str(report)]
                        + list(targets), where, run_env, limit)
         if code is None:
@@ -148,7 +179,7 @@ def pins(start, place, files):
             target = here / name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(str(Path(place) / name), str(target))
-            said = pytest(here, [name])
+            said = pytest(here, [name], project=True)
         if said and all(said.values()):
             out.append(name)
     return out
