@@ -7,6 +7,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 
 import pytest
 
@@ -683,3 +684,50 @@ def test_the_step_line_carries_the_unknown_outcome():
     b = trace.Attempt()
     b.replies = [Reply("ok")]
     assert unknown.of([b]) is None
+
+
+def test_of_three_resumes_at_a_dead_run_s_lock_one_holds_it(tmp_path,
+                                                            monkeypatch):
+    kept = a_kept(tmp_path, manifest.STOPPED, manifest.owner())
+    kept.save()
+    lock = manifest.lock_of(kept)
+    lock.write_text(json.dumps(dict(manifest.owner(), pid=dead_pid())),
+                    encoding="utf-8")
+    others = [subprocess.Popen([sys.executable, "-c", "input()"],
+                               stdin=subprocess.PIPE) for _ in range(2)]
+    here = manifest.owner()
+    who = dict((name, dict(here, pid=p.pid, born=manifest.born(p.pid)))
+               for name, p in zip(("second", "third"), others))
+    said, threads = {}, []
+    monkeypatch.setattr(manifest, "owner", lambda: who.get(
+        threading.current_thread().name, here))
+    monkeypatch.setattr(manifest, "_release_at_exit", lambda *a: None)
+    real = os.replace
+
+    def meanwhile(name):
+        t = threading.Thread(name=name, target=lambda: said.__setitem__(
+            name, manifest.hold(kept)))
+        threads.append(t)
+        t.start()
+        t.join(2)
+
+    def replace(one, other):
+        # the first has read the dead leg's lock and moves it aside: the
+        # second takes it over just before, the third comes just after
+        if threads or threading.current_thread() is not \
+                threading.main_thread():
+            return real(one, other)
+        meanwhile("second")
+        real(one, other)
+        meanwhile("third")
+
+    monkeypatch.setattr(manifest.os, "replace", replace)
+    try:
+        said["first"] = manifest.hold(kept)
+        for t in threads:
+            t.join(60)
+        assert sorted(said) == ["first", "second", "third"]
+        assert len([name for name in said if said[name] == ""]) == 1, said
+    finally:
+        for p in others:
+            p.communicate(b"\n")

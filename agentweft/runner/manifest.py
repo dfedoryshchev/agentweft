@@ -311,6 +311,17 @@ def hold(found, force=False):
     removed by a leg that may still be running.
     """
     path = lock_of(found)
+    # a third resume could make the lock while the first of two takers has
+    # the second's aside, so one at a time reads and takes it
+    with alone(path.with_name(path.name + ".taking"), TAKING_WAIT):
+        return _held(found, path, force)
+
+
+# how long a resume waits for another that is taking the run lock
+TAKING_WAIT = 10.0
+
+
+def _held(found, path, force):
     here = owner()
     mine = (json.dumps(here) + "\n").encode("utf-8")
     for _ in range(3):
