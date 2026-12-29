@@ -230,6 +230,31 @@ def test_a_resume_after_the_code_carries_on_with_its_proof(web, capsys):
     assert "src/a.test.ts is not as it was when it was shown red" in page
 
 
+def test_a_resume_names_no_check_on_the_start_state_for_there_is_none(
+        web, capsys):
+    """a declared suite is never run on the start commit, so a file the start
+    holds by its hash alone is not laid out for one."""
+    settings = "appsettings.json"
+    put(web.place, settings, json.dumps({"password": "hunter2-hunter2"}))
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    web.run("fix-with-test", answers, {
+        "worker.md": [[(A, "count")]], "patcher.md": [[CODE, (A, "more")]]})
+    put(web.place, settings, "{}")
+    capsys.readouterr()
+    code, _ = web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], CODE[1] + "; const more = 3")]]},
+        "--resume", web.folder().name, again=True)
+    out = capsys.readouterr().out
+    assert code == stops.EXIT_OK, out
+    noted = "with " + settings + " as the place holds it now"
+    pages = "".join(read(p) for p in web.folder().rglob("*.md"))
+    for text in (out, pages):
+        assert noted in text
+        assert "it may hold a secret." in text
+        assert "a check on the start state" not in text
+
+
 def test_a_step_a_suite_gate_sent_back_is_told_why_after_an_outage(web):
     """the go the provider's limit cut is the last one there is: the next leg
     hands it what the suite said, and holds the red the first leg saw."""

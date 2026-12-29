@@ -1045,8 +1045,9 @@ def set_up(unrecorded):
                         "the start of " + pick_up + " is read with "
                         + ", ".join(stood_in) + " as the place holds "
                         + ("it" if len(stood_in) == 1 else "them") + " now",
-                        "each " + snapshot.NOT_KEPT + ". a check on the start"
-                        " state runs with what is there now."))
+                        "each " + snapshot.NOT_KEPT + "." + (
+                            "" if run.suites else " a check on the start"
+                            " state runs with what is there now.")))
                     print(notes[-1][0] + ": " + notes[-1][1])
             if run.fence is not None:
                 run.fence.kept_out(applied)
