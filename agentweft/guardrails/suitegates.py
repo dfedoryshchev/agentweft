@@ -444,6 +444,16 @@ def held(order):
 # --- the red-test gate
 
 
+def rewrites(order, text, place):
+    """whether an answer owes no word on how its test fails: a test it names
+    was called wrong once product code was written (`Order.rewritten`), so no
+    red of it can be shown. one with no `TEST:` line is told of that line."""
+    ruled = getattr(order, "rewritten", None)
+    if not ruled or not order.past_red():
+        return False
+    return not on_line(text) or any(f in ruled for f in named(text, place)[0])
+
+
 def red_test(gate, suite, text, want_red):
     """-> what the red-test gate says of a suite's test files."""
     from .gates.redtest_gate import says_no_test

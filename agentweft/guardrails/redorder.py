@@ -326,20 +326,26 @@ class Order(object):
         again and shown red again: a file that joined the proof leaves it
         alone, one the proof began with takes a proof of this run's own with
         it. a declared suite cannot show that red once product code is
-        written, so there each file `ruled` ({key: the ruling that calls its
-        test wrong}) names is put in `rewritten` and leaves alone: the run
-        goes on, and the file is never counted as red."""
+        written, so there each file `ruled` ({its path: the ruling that calls
+        its test wrong}) names is put in `rewritten`, one whose red was never
+        in the proof too, and leaves alone: the run goes on, and the file is
+        never counted as red."""
         proof = self.proof or {}
         hit = [f for f in proof.get("tests") or {} if norm(f) in paths]
         joined = proof.get("joined") or {}
         own = proof.get("how") == "gate"
         if ruled and self.past_red():
             held = suitegates.held(self)
+            by = dict((norm(f), said) for f, said in ruled.items())
+            beside = [f for f in ruled if self._sha_now(f) and norm(f) not in
+                      {norm(t) for t in [*held, *self.rewritten]}]
             hit = [f for f in hit if own or f in joined]
-            for f in hit + [f for f in self.rewritten if norm(f) in paths]:
-                if norm(f) in ruled:
-                    was = held.get(f) or self.rewritten[f]["was"]
-                    self.rewritten[f] = {"ruling": ruled[norm(f)], "was": was}
+            for f in hit + [f for f in self.rewritten if norm(f) in paths] \
+                    + beside:
+                if norm(f) in by:
+                    was = held.get(f) or (self.rewritten.get(f) or {}).get(
+                        "was") or self._sha_now(f)
+                    self.rewritten[f] = {"ruling": by[norm(f)], "was": was}
             self._leave(hit)
             if own and not proof["tests"]:
                 self.proof = None

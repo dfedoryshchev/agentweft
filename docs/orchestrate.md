@@ -461,7 +461,8 @@ show red: product code is written`. a test a step calls wrong once product code
 is written (`WRONG TEST:`, with the spec line that says so) does not end the run: the
 step that wrote it writes it again, that file leaves the red proof, and the head says
 first that it `was rewritten after the code was there and never seen red`, with who
-called it wrong and by which line. it counts as not shown red. the claim stands in for
+called it wrong and by which line. it counts as not shown red. the step is told that the
+code is written and that the test may pass now, and owes no `FAILS:` line for it. the claim stands in for
 the red there, so it counts only when its `spec:` line quotes, in double quotes and word
 for word, a line that is there: whole, or three words or more of it, as the run found it
 or as your ruling lets it be, in a file your `spec:` globs name, in a doc

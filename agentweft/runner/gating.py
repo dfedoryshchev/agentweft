@@ -507,8 +507,9 @@ def check_step(run, route, step, out, run_dir=None):
     failed = [r for r in results if not r.ok]
     if failed:
         return failed[0].gate, ""
-    if order is not None and order.skip and \
-            getattr(route, "must", {}).get(step) == RED_MARKER:
+    if order is not None and \
+            getattr(route, "must", {}).get(step) == RED_MARKER and (
+                order.skip or suitegates.rewrites(order, out.output, workdir)):
         return "", route.unread(step, out) or ""
     return "", route.gate(step, out) or ""
 

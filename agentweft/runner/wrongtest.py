@@ -226,9 +226,22 @@ def asked_all(step, said):
     return out
 
 
-def told(step, said):
+def told(step, said, past=False):
     """-> the end of the writer's prompt: the claims last, so they are the
-    final thing the step reads. `said` is the (test, why, spec) claims."""
+    final thing the step reads. `said` is the (test, why, spec) claims, and
+    `past` whether no red can be shown again (`Order.past_red`)."""
+    if past:
+        one = len(said) == 1
+        return ("\n\n" + step + " found " + ("a test" if one else str(
+            len(said)) + " tests") + " this step wrote wrong, so this step"
+                " runs again. the code is written by now, and this suite runs"
+                " on it alone, so the corrected test may well pass: that is"
+                " right. make " + ("the test" if one else "each test") + " say"
+                " what the spec line says, whether it passes or not, and"
+                " change nothing else. name it on the TEST: line. no FAILS:"
+                " line is asked for, so make none up; the run reports the test"
+                " as never seen failing. what " + step + " said:\n\n"
+                + "\n\n".join(claimed(*c) for c in said) + "\n")
     if len(said) == 1:
         return ("\n\n" + step + " found a test this step wrote wrong, so this"
                 " step runs again. change the test only where the spec line"
@@ -443,4 +456,6 @@ def judge(output, step, run, route):
                                 + str(route.gate_limit) + ")")
     for test, _, _ in batch:
         route.wrong_back(test)
-    return "back", writers[0], [c[0] for c in batch], told(step, batch)
+    past = getattr(getattr(run, "order", None), "past_red", None)
+    return "back", writers[0], [c[0] for c in batch], told(
+        step, batch, past is not None and past())

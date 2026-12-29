@@ -545,7 +545,7 @@ class Run(object):
             self.gate_said[step] = wrongtest.back_to(writer, tests)
         ruled = {}
         for test, why, spec in wrongtest.claims(told):
-            ruled.setdefault(redorder.norm(test.partition("::")[0]),
+            ruled.setdefault(test.partition("::")[0],
                              testlog.hidden(step + " called it wrong by "
                                             + spec
                                             + (" (" + why + ")" if why

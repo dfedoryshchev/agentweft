@@ -63,12 +63,14 @@ class RedTestGate(Gate):
         if not (text or "").strip():
             return self.fail("the step answered nothing")
         has = marker in text
-        if want_red and not has:
+        cmd = self.opts.get("command")
+        if want_red and not has and not (
+                suitegates.of(cmd) and suitegates.rewrites(
+                    self.order, text, suitegates.place_of(self))):
             return self.fail("no " + marker + " line, so the test never failed")
         if not want_red and has:
             return self.fail(marker + " still there after the patch")
         said = "red" if want_red else "green"
-        cmd = self.opts.get("command")
         if suitegates.of(cmd):
             r = suitegates.red_test(self, cmd.suite, text, want_red)
             r.ids = list(r.named or ())
