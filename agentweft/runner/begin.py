@@ -342,7 +342,11 @@ def set_up(unrecorded):
     """-> the exit code when the run ends before its first step, else the
     Leg the step loop goes on from."""
     if "--flows" in sys.argv:
-        prompts.FLOW_ROOT[0] = sys.argv[sys.argv.index("--flows") + 1]
+        i = sys.argv.index("--flows")
+        if len(sys.argv) <= i + 1:
+            print("--flows needs a directory")
+            return 1
+        prompts.FLOW_ROOT[0] = sys.argv[i + 1]
     flow = sys.argv[1]
     pick_up = None
     resuming = "--resume" in sys.argv

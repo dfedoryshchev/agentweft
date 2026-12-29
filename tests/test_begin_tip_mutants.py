@@ -151,3 +151,15 @@ def test_a_price_table_that_cannot_be_read_refuses_the_run_before_a_call(
     assert engine.main() == 1
     assert "nope.yaml" in capsys.readouterr().out
     assert asked == []
+
+
+def test_a_run_whose_flows_flag_names_no_folder_says_so(tmp_path,
+                                                        monkeypatch, capsys):
+    import sys
+
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["run.py", "f", "--force", "--flows"])
+    assert engine.main() == 1
+    assert "--flows needs a directory" in capsys.readouterr().out
