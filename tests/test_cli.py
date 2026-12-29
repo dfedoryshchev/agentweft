@@ -209,3 +209,16 @@ def test_the_list_a_program_reads_names_the_flow_whose_words_are_not_text(
     said = dict((f["name"], f) for f in
                 json.loads(capsys.readouterr().out)["flows"])
     assert str(path) in said["good"]["broken"]
+
+
+@pytest.mark.parametrize("how", ["not utf-8", "a folder"])
+def test_the_vocabulary_is_counted_past_a_prompt_that_cannot_be_read(
+        two_flows, capsys, monkeypatch, how):
+    path = two_flows / "good" / "worker.md"
+    path.unlink()
+    if how == "a folder":
+        path.mkdir()
+    else:
+        path.write_bytes(b"caf\xe9\n")
+    assert run(["run.py", "vocab", "--flows", str(two_flows)]) == 0
+    assert "names a path in its prose" in capsys.readouterr().out

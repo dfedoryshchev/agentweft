@@ -474,7 +474,8 @@ def census(wf=None):
         for s in sp.steps:
             try:
                 sent.append(prompts.read(name, spec.step_id(s), s["role"]))
-            except FileNotFoundError:
+            except (OSError, UnicodeDecodeError):
+                # `show` and `step` name the file; here it is not counted
                 continue
     pathy_steps = [t for t in sent if project.in_prose(t)]
 
