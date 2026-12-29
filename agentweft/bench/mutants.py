@@ -22,6 +22,7 @@ no model is asked; the same place gives the same mutants in the same order.
 """
 import ast
 import difflib
+import io
 import os
 import random
 import shutil
@@ -78,8 +79,9 @@ def sources(start, place):
 
 def hunks(before, after):
     """-> the difflib opcodes that are not equal, over lines."""
-    a = (before or "").splitlines(True)
-    b = (after or "").splitlines(True)
+    # str.splitlines also ends a line on a form feed and a few more, which
+    # the syntax tree's line numbers do not
+    a, b = (io.StringIO(t or "").readlines() for t in (before, after))
     return a, b, [op for op in difflib.SequenceMatcher(None, a, b,
                                                        autojunk=False)
                   .get_opcodes() if op[0] != "equal"]

@@ -364,3 +364,17 @@ def test_a_class_pytest_does_not_collect_leaves_the_files_tests_scored(
     assert list(got["tests"]) == ["test_calc::test_two"]
     assert "unpatch" in got["tests"]["test_calc::test_two"]
     assert got["suite"] == 1
+
+
+def test_a_form_feed_above_the_change_does_not_move_the_mutants(tmp_path):
+    start, place = tmp_path / "start", tmp_path / "place"
+    start.mkdir()
+    place.mkdir()
+    text = ("X = 1\n\x0c\ndef one(a):\n    return a > 3\n\n\n"
+            "def two(a):\n    return a == 7\n")
+    (start / "m.py").write_text(text, encoding="utf-8", newline="\n")
+    (place / "m.py").write_text(text.replace("== 7", "== 8"),
+                                encoding="utf-8", newline="\n")
+    names = [m["name"] for m in mutants.build(start, place)]
+    assert "m.py:8:11 flip 1" in names, names
+    assert mutants.changed_lines(text, text.replace("== 7", "== 8")) == {8}
