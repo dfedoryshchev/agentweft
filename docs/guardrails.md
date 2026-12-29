@@ -960,7 +960,8 @@ observe` a confirm there reads `confirmed, observed: put back and kept as
 proposed`. `later` is read in any case. the page is one
 call of the call cap the run keeps for it, beside the retro's; a lead that
 cannot be paid for or whose go fails leaves every edit undecided and says
-why on the head of the edits. in a flow with no lead the edits are said as
+why on the head of the edits, in retro.md and on the handoff. decisions that
+cannot be written to decisions.md are said there too, with why. in a flow with no lead the edits are said as
 `not reviewed by a lead: the flow has none`. the lead never edits.
 
 only a run whose outcome is `done` keeps an edit: on any other, every

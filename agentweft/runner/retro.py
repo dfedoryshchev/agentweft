@@ -1290,11 +1290,11 @@ def page_ruled(run, fenced, said, run_id):
 
 
 def handed_edits(fenced, went, sha, patch, run_id):
-    """-> the handoff's lines for the retro's edits: each kept one with its
-    why, gap and the lead's verdict, process notes first, the line that
-    undoes them, then each put back or left with its reason and where it
-    went."""
-    out = []
+    """-> the handoff's lines for the retro's edits: what the fence says of
+    them all, each kept one with its why, gap and the lead's verdict, process
+    notes first, the line that undoes them, then each put back or left with
+    its reason and where it went."""
+    out = ["- " + fenced.note] if fenced.note else []
     kept = sorted(fenced.kept(), key=lambda e: (e["class"] != retrofence.NOTE,
                                                 e["path"]))
     if any(e.get("lead") == lead.NO_LEAD for e in kept):
