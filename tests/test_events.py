@@ -164,3 +164,56 @@ def test_a_line_nested_too_deep_for_json_is_read_past(tmp_path):
         + json.dumps({"seq": 1, "type": "run.started"}).encode("utf-8")
         + b"\n")
     assert [e["seq"] for e in events.read(tmp_path)] == [1]
+
+
+def followed(monkeypatch, stdout, slept):
+    """-> the exit of `events f-1 --follow` printing to `stdout`, on a run
+    that has said one event and works on; `slept` is called between looks."""
+    from agentweft.runner import cli, door, doorcli, taskstate
+
+    monkeypatch.setattr(sys, "argv", ["agentweft", "events", "f-1",
+                                      "--follow"])
+    monkeypatch.setattr(events, "legs_of", lambda run: ["f-1"])
+    monkeypatch.setattr(door, "of_events", lambda run, since: [
+        {"seq": 1, "type": "run.started"}] if since < 1 else [])
+    monkeypatch.setattr(door, "status", lambda run: {
+        "status": taskstate.WORKING, "alive": True})
+    monkeypatch.setattr(doorcli.time, "sleep", slept)
+    monkeypatch.setattr(sys, "stdout", stdout)
+    return cli.entrypoint()
+
+
+class Enough(Exception):
+    pass
+
+
+def test_events_followed_through_a_pipe_come_as_they_happen(monkeypatch):
+    import io
+
+    raw = io.BytesIO()
+    seen = []
+
+    def slept(secs):
+        seen.append(raw.getvalue())
+        raise Enough
+
+    with pytest.raises(Enough):
+        followed(monkeypatch, io.TextIOWrapper(raw, encoding="utf-8"), slept)
+    assert b"run.started" in seen[0]
+
+
+def test_events_nobody_reads_any_more_are_not_followed_on(monkeypatch):
+    import os
+
+    read, write = os.pipe()
+    os.close(read)
+    looks = []
+
+    def slept(secs):
+        looks.append(secs)
+        if len(looks) > 3:
+            raise Enough
+
+    with open(write, "w", encoding="utf-8") as out:
+        assert followed(monkeypatch, out, slept) == 0
+    assert looks == []

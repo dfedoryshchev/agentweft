@@ -20,7 +20,8 @@ def value(flag, argv=None):
 
 
 def printed(obj):
-    print(json.dumps(obj, ensure_ascii=False, indent=None))
+    # a pipe is handed what is in the buffer only when told to
+    print(json.dumps(obj, ensure_ascii=False, indent=None), flush=True)
 
 
 def the_run(usage):
@@ -86,6 +87,8 @@ def cmd_events():
         for e in door.of_events(run, since):
             printed(e)
             since = e["seq"]
+        if getattr(sys.stdout, "gone", False):
+            return 0
         found = door.status(run)
         still = found["status"] == taskstate.WORKING and \
             found.get("alive") is not False

@@ -687,8 +687,9 @@ def command(name):
     names the folder for every command and not only for a run."""
     from .engine import console, cut_short
 
-    # these three end when nobody reads them; the others do their work first
-    console(keep=name not in ("events", "mcp", "client"))
+    # these two answer another program and end with it; the others do their
+    # work whether or not anyone reads what they print
+    console(keep=name not in ("mcp", "client"))
     if "--flows" in sys.argv:
         i = sys.argv.index("--flows")
         if len(sys.argv) <= i + 1:
