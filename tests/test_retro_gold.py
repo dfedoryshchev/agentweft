@@ -435,3 +435,23 @@ def test_a_fact_past_the_per_run_cap_scores_no_fact_point():
     # nor does one said again
     again = [other[0]] * 3 + [fact]
     assert retrogold.score(said(*again), gold, case)["fact"] == 1
+
+
+def test_the_answers_already_scored_are_kept_when_the_set_dies(
+        tmp_path, monkeypatch):
+    folder = a_set(tmp_path, [retrogold.answer_of(CASES / "cross-file")])
+    real, asked = retrogold.ask, []
+
+    def dies_second(provider, case):
+        if asked:
+            raise KeyboardInterrupt
+        asked.append(case)
+        return real(provider, case)
+
+    monkeypatch.setattr(retrogold, "ask", dies_second)
+    out = tmp_path / "scores.json"
+    with pytest.raises(KeyboardInterrupt):
+        bench.main(["--retro", str(folder), "--out", str(out)])
+    kept = json.loads(out.read_text(encoding="utf-8"))
+    assert [(r["case"], r["score"]) for r in kept["runs"]] == [
+        ("cross-file", 4)]

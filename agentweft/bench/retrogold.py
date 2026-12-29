@@ -299,9 +299,10 @@ def ask(provider, case):
             trace.tokens([types.SimpleNamespace(replies=[reply])]), seconds)
 
 
-def run(folder, block, k, said=print):
+def run(folder, block, k, said=print, scored=None):
     """-> a row per case and repeat, one provider for the whole set, with
-    the read grant a run gives the retro."""
+    the read grant a run gives the retro. `scored` is called with the rows
+    so far after each, so a set that dies keeps them."""
     from agentweft.providers import build
 
     provider = build(block, grant=retro.GRANT)
@@ -313,6 +314,8 @@ def run(folder, block, k, said=print):
             got = score(text, gold_of(case), case)
             rows.append(dict(got, case=case.name, k=n, cost=cost,
                              tokens=tokens, seconds=seconds, answer=text))
+            if scored is not None:
+                scored(rows)
             said(case.name + " k" + str(n) + ": " + str(got["score"])
                  + " of " + str(len(names))
                  + ("" if got["passed"] else ", "
@@ -365,18 +368,21 @@ def main(argv, valued, live_flag="--live", fake="fake"):
     if not found:
         print(str(folder) + ": no case (a folder with " + GOLD + ")")
         return 1
-    rows = run(folder, block, k)
-    total = summary(rows, k)
     date = datetime.datetime.now()
     out = valued(argv, "--out")
     path = Path(out) if out else (Path(state.RUNS) / "bench" / (
         "retro-" + folder.name + "-" + date.strftime("%Y%m%d-%H%M%S")
         + ".json"))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"set": folder.name, "provider": block,
-                                "date": date.isoformat(timespec="seconds"),
-                                "summary": total, "runs": rows}, indent=2),
-                    encoding="utf-8")
+
+    def scored(rows):
+        path.write_text(json.dumps({"set": folder.name, "provider": block,
+                                    "date": date.isoformat(timespec="seconds"),
+                                    "summary": summary(rows, k),
+                                    "runs": rows}, indent=2),
+                        encoding="utf-8")
+
+    total = summary(run(folder, block, k, scored=scored), k)
     print(str(total["passed"]) + " of " + str(total["cases"]) + " cases passed"
           " at " + str(k) + " of " + str(k))
     print("scores: " + str(path))
