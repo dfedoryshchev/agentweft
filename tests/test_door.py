@@ -448,6 +448,14 @@ def test_an_answer_file_that_is_not_utf_8_is_said_in_one_line(
     assert str(bad) in capsys.readouterr().out
 
 
+def test_events_since_a_digit_that_is_no_number_says_what_it_takes(
+        monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["agentweft", "events", "r1", "--since",
+                                      "\u00b2"])
+    assert cli.entrypoint() == 1
+    assert "--since" in capsys.readouterr().out
+
+
 def test_a_leg_finds_its_flow_where_it_is_now_when_the_kept_folder_is_gone(
         legs, monkeypatch, capsys):
     from agentweft.runner import prompts

@@ -163,3 +163,10 @@ def test_a_run_whose_flows_flag_names_no_folder_says_so(tmp_path,
     monkeypatch.setattr(sys, "argv", ["run.py", "f", "--force", "--flows"])
     assert engine.main() == 1
     assert "--flows needs a directory" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--max-calls", "--max-tokens"])
+def test_a_cap_of_a_digit_that_is_no_number_names_its_flag(flag):
+    with pytest.raises(ValueError) as e:
+        begin.caps_given(["run.py", "f", flag, "\u00b2"])
+    assert flag in str(e.value)

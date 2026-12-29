@@ -1399,3 +1399,7 @@ def test_init_force_over_a_settings_file_with_a_byte_order_mark_keeps_a_run(
     mine().write_bytes(b"\xef\xbb\xbfAGENTWEFT_RETRIES=2\r\n")
     assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
     assert ("AGENTWEFT_RETRIES", "2") in settings.operator_env()[0]
+
+
+def test_an_answer_of_a_digit_that_is_no_number_picks_nothing():
+    assert init.picked("\u00b2", ["runner", "api"]) is None

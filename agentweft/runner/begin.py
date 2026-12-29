@@ -222,7 +222,7 @@ def caps_given(argv):
             continue
         i = argv.index(flag)
         value = argv[i + 1] if len(argv) > i + 1 else ""
-        if not value.isdigit():
+        if not value.isdecimal():
             raise ValueError(flag + " needs a whole number, 0 for no cap")
         out[key] = int(value)
     return out

@@ -193,7 +193,7 @@ def picked(said, among):
     """-> the one of `among` (words) `said` names, by the word or its
     number, None for neither."""
     said = said.strip().lower()
-    if said.isdigit() and 0 < int(said) <= len(among):
+    if said.isdecimal() and 0 < int(said) <= len(among):
         return among[int(said) - 1]
     return next((w for w in among if w.lower() == said), None)
 

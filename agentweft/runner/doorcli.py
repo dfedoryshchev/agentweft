@@ -75,7 +75,7 @@ def cmd_events():
     if run is None:
         return 1
     since = value("--since") or "0"
-    if not since.isdigit():
+    if not since.isdecimal():
         print("--since takes the number of the last event seen")
         return 1
     since = int(since)
