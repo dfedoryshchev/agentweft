@@ -44,9 +44,15 @@ TEST = re.compile(r"^test\s+(\S.*)$")
 SPLIT = re.compile(r"^split\s+(\S.*)$")
 PERSON = re.compile(r"^person\s+(\S.*)$")
 NO = re.compile(r"^no\b\s*(.*)$", re.I)
-# a yes with a reason after it, unless a word in the reason takes it back,
-# puts a condition on it or asks for something more
-YES = re.compile(r"^yes\b(?!.*\b(?:but|except|unless|if|only|though|although"
+# a yes alone, or with a reason after it that opens as one (a cite, because,
+# the spec): `yes, make it 5` is an answer of its own. a word in the reason
+# that takes the yes back, puts a condition on it or asks for something more
+# makes it none
+YES = re.compile(r"^yes(?:[.!]*$|[\s.,;:(\u2013\u2014-]+(?=because\b|since\b"
+                 r"|as\s+(?:the|it|lines?)\b|the\s+spec\b|lines?\s+\d"
+                 r"|(?:as\s+)?[`\"]?[\w./\\-]+:\d"
+                 r"|keep\b.*\bas\s+(?:it\s+is|they\s+are)\b))"
+                 r"(?!.*\b(?:but|except|unless|if|only|though|although"
                  r"|however|instead|rather|yet|not?|or|provid(?:ed|ing)"
                  r"|assuming|given|as\s+long|while|with|without|after|before"
                  r"|once|when|until|also|plus|and|then|else|otherwise|other"

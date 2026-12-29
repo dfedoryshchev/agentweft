@@ -41,14 +41,21 @@ KEY = "WOULD PASS"
 CATCH = "CATCH"
 NONE = ("none", "nothing", "n/a", "-")
 # none with its reason after a comma, a colon, a bracket or a dash of its own:
-# a reason that tells of the tests, with no word in it that takes the none back
-# or tells of code, as None is also what a wrong implementation may hand back
+# a reason that says the tests hold it, with no word in it that denies that,
+# takes the none back or tells of code, as None is also what a wrong
+# implementation may hand back
 REASONED = re.compile(r"^[*`_]*(?:none|nothing|n/a)[*`_]*"
                       r"(?:\s*[,;:(\u2013\u2014]|\s+--?\s)"
-                      r"(?=.*\b(?:tests?|suites?|cases?|branch(?:es)?|cover\w*"
-                      r"|pin\w*)\b)(?!.*\b(?:but|except|unless|besides|other"
+                      r"(?=.*\b(?:tests?|suites?|cases?|branch(?:es)?)\b)"
+                      r"(?=.*\b(?:pin\w*|cover\w*|holds?|held|ha(?:s|ve)"
+                      r"|catch\w*|caught)\b)"
+                      r"(?!.*\b(?:but|except|unless|besides|other"
                       r"|only|apart|not?|would|pass\w*|return\w*|hand(?:s|ed)"
-                      r"|functions?|implementations?|stubs?)\b)", re.I)
+                      r"|functions?|implementations?|stubs?|never|cannot"
+                      r"|\w+n['\u2019]t|none|nothing|neither|nor|without"
+                      r"|hardly|barely|few|some|most|miss\w*|ignor\w*"
+                      r"|skip\w*|lack\w*|fail\w*|accept\w*|allow\w*|lets?"
+                      r"|escap\w*)\b)", re.I)
 
 
 def says_none(value):
