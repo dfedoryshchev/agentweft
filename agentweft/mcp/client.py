@@ -52,10 +52,11 @@ class Client(object):
         self._id = self._id + 1
         return self._id
 
-    def _session(self, messages):
+    def _session(self, messages, skipped=None):
         """one process, several messages, replies in order. servers are cheap
         to start and holding one open across a whole run is a thing to get
-        wrong later, not now. -> (replies, err)."""
+        wrong later, not now. -> (replies, err). a line of the output that
+        is not json is added to `skipped` when one is given."""
         from agentweft.guardrails.gates.base import stripped
         from agentweft.providers.launcher import Unlaunchable
 
@@ -78,7 +79,7 @@ class Client(object):
             return [], "timed out"
         except UnicodeEncodeError:
             return [], "the server's output is not UTF-8 text"
-        return transport.parse_lines(r.stdout), ""
+        return transport.parse_lines(r.stdout, skipped), ""
 
     def handshake(self):
         return [{"jsonrpc": "2.0", "id": self._next_id(), "method": "initialize",
@@ -97,10 +98,14 @@ class Client(object):
         msgs = self.handshake()
         asked = {"jsonrpc": "2.0", "id": self._next_id(), "method": method,
                  "params": params}
-        replies, err = self._session(msgs + [asked])
+        skipped = []
+        replies, err = self._session(msgs + [asked], skipped)
         if err:
             return None, err
         why = "no reply to " + method
+        if skipped:
+            why += " (%d line%s of the server's output could not be read" \
+                " as JSON)" % (len(skipped), "" if len(skipped) == 1 else "s")
         for r in replies:
             if not isinstance(r, dict) or "method" in r:
                 continue

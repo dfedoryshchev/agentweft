@@ -132,7 +132,11 @@ def test_output_holding_no_reply_to_the_request_is_no_reply(monkeypatch, verb,
     answering(monkeypatch, "\n".join(lines_[a] for a in around) + "\n")
     method = {"call": "tools/call", "list": "tools/list",
               "read": "resources/read"}[verb]
-    assert asked(verb) == (None, "no reply to " + method)
+    unread = sum(a in ("cut", "word") for a in around)
+    said = "" if not unread else (
+        " (%d line%s of the server's output could not be read as JSON)"
+        % (unread, "" if unread == 1 else "s"))
+    assert asked(verb) == (None, "no reply to " + method + said)
 
 
 @given(values)

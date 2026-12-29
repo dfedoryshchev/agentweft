@@ -83,10 +83,14 @@ def test_a_server_that_answers_only_the_handshake_has_not_answered_the_call():
     assert err == "no reply to tools/call"
 
 
+UNREAD = ("no reply to tools/call (1 line of the server's output could not be"
+          " read as JSON)")
+
+
 def test_a_reply_cut_off_where_the_server_closed_is_no_reply():
     text, err = Client(said(INIT, RANKED[:40])).call_tool("hotspots")
     assert text is None
-    assert err == "no reply to tools/call"
+    assert err == UNREAD
 
 
 def test_a_reply_to_another_id_is_not_the_answer():
@@ -160,7 +164,18 @@ def test_a_line_nested_past_what_json_reads_is_no_reply():
             + "); print('[' * 200000 + ']' * 200000)"]
     text, err = Client(deep).call_tool("hotspots")
     assert text is None
-    assert err == "no reply to tools/call"
+    assert err == UNREAD
+
+
+def test_two_replies_on_one_line_are_said_to_be_unread_not_missing():
+    text, err = Client(said(INIT + RANKED)).call_tool("hotspots")
+    assert text is None
+    assert err == UNREAD
+
+
+def test_no_reply_with_every_line_read_says_nothing_of_unread_lines():
+    text, err = Client(said(INIT)).call_tool("hotspots")
+    assert "could not be read" not in err
 
 
 SHAPE = "the reply to tools/call is not what the protocol says"

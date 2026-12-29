@@ -11,7 +11,9 @@ def dumps(payload):
     return json.dumps(payload) + "\n"
 
 
-def parse_lines(text):
+def parse_lines(text, unread=None):
+    """-> each line of `text` that is json, read. a line that is not is
+    added to `unread` when one is given."""
     out = []
     for line in text.split("\n"):
         if not line.strip():
@@ -19,7 +21,8 @@ def parse_lines(text):
         try:
             out.append(json.loads(line))
         except (ValueError, RecursionError):
-            continue
+            if unread is not None:
+                unread.append(line)
     return out
 
 
