@@ -227,6 +227,22 @@ unless the flow says so:
 but those three words is refused. a resume refuses a mode other than the one
 the run started with.
 
+`none` says what the run does, and a step can still run `git commit` itself:
+the shipped `build-feature` asks its tester to. a repo that takes no commit
+from a step either says so in its project.yml (`docs/orchestrate.md`):
+
+    commits: never    # in orchestrate/project.yml, the only word it takes
+
+every step is then told to commit nothing, HEAD is read after each step and
+once more at the end, and a step that moved it stops the run (`gate failed`,
+the `commits` check), the commits named. the step is not sent back and the
+runner undoes nothing: what becomes of the commit is the operator's to say.
+carrying on runs the step again from HEAD as it is then, so a commit the
+operator made, or left, between two legs is never held against a step. a
+commit a step made and took back is not seen, nor is one on a branch HEAD is
+not on. in a place outside git there is nothing to read. a flow that asks for
+`wip` or `squash` there is refused before its first step.
+
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
 started it on, and nothing is ever pushed. a cancelled run, once closed, puts
 a place still on its branch back on the branch it started from, unless

@@ -185,6 +185,15 @@ class Run(object):
         if bad:
             raise ValueError("; ".join(bad))
         self.commits = commits.mode(fm)
+        self.unmoved = None
+        if self.project.commits() == project.NEVER:
+            if self.commits != commits.NONE:
+                raise ValueError(
+                    "project.yml says commits: never, and the flow (or "
+                    + settings.env_name("commits") + ") says commits: "
+                    + self.commits + ". this project takes no commit from a"
+                    " run: run it with commits: none")
+            self.unmoved = commits.Unmoved(self.workdir)
         if replays(fm) or bounds.declared(fm) or fm.get("spec_files") \
                 or self.suite == baseline.ON or self.reads_spec() \
                 or self.commits != commits.NONE:
@@ -1498,6 +1507,13 @@ class Run(object):
                 + " finished. they were there before the run and git has no"
                 " copy of them")
 
+    def committed(self, step):
+        """why `step` fails for a commit in a project that takes none
+        (`commits.Unmoved`), "" for nothing or a project that does not
+        say."""
+        held = getattr(self, "unmoved", None)
+        return held.said(step) if held is not None else ""
+
     def refused(self, step):
         """why this step may not start, or "" when it may.
 
@@ -2316,6 +2332,8 @@ class Run(object):
             prompt = prompt + testmap.as_prompt(self.workdir, [
                 self.task_text or "", self.produced.get(PLANNER, "")])
             prompt = prompt + testmap.supplied(self.supplied(step))
+        if getattr(self, "unmoved", None) is not None:
+            prompt = prompt + commits.TOLD
         # the grant goes out with the role's own rules, before whatever this
         # particular call is about. it is the only half of a boundary that can
         # happen before the answer exists, and a step that was never told its

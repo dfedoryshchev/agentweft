@@ -224,6 +224,61 @@ def back(folder, place):
     return "back on " + kept["was"]
 
 
+GATE = "commits"
+TOLD = ("\n\nTHIS PROJECT TAKES NO COMMIT: never run `git commit`, or any other"
+        " git command that moves HEAD or a branch, whatever the words above"
+        " say about committing. leave every change in the work tree. the"
+        " runner reads HEAD after each step and stops the run when a step"
+        " moved it.\n")
+
+
+class Unmoved(object):
+    """HEAD of the place as a leg of the run found it, for a project whose
+    project.yml says `commits: never`. what the operator does to HEAD before
+    the leg starts is never held against a step."""
+
+    def __init__(self, place):
+        self.place = place
+        self.head = self.now()
+
+    def now(self):
+        """-> the commit HEAD is at, "" for none: outside git, in a repo with
+        no commit yet, or when git cannot say."""
+        code, out, _ = _git(self.place, "rev-parse", "--verify", "-q", "HEAD")
+        return out.strip() if code == 0 else ""
+
+    def said(self, step):
+        """-> why `step` fails, naming the commits, "" while HEAD is where
+        the leg found it. nothing here changes the repo."""
+        now = self.now()
+        if now == self.head:
+            return ""
+        was = self.head[:12] or "no commit"
+        rule = (". this project takes no commit from a run (commits: never in"
+                " project.yml)")
+        if not now:
+            return ("HEAD was at " + was + " and cannot be read by the time "
+                    + step + " finished" + rule)
+        code, out, _ = _git(self.place, "rev-list", "--reverse",
+                            now, *(["^" + self.head] if self.head else []))
+        new = [sha[:12] for sha in out.split()] if code == 0 else []
+        named = ", ".join(new[:SHOWN]) + (
+            ", and " + str(len(new) - SHOWN) + " more"
+            if len(new) > SHOWN else "")
+        ahead = bool(new and self.head) and _git(
+            self.place, "merge-base", "--is-ancestor", self.head, now)[0] == 0
+        return ("HEAD moved from " + was + " to " + now[:12] + " by the time "
+                + step + " finished, "
+                + ("with " + str(len(new)) + " commit"
+                   + ("" if len(new) == 1 else "s") + " under it that "
+                   + ("was" if len(new) == 1 else "were") + " not there: "
+                   + named if new else "with no commit added") + rule
+                + ". the runner undid nothing"
+                + (": `git reset --soft " + was + "` takes "
+                   + ("it" if len(new) == 1 else "them") + " back and keeps"
+                   " every file" if ahead else ""))
+
+
 class Committer(object):
     """the commits of one run. with `none` every method does nothing."""
 

@@ -50,7 +50,10 @@ NEEDS = {"project": "needs a top-level `project:` block with at least"
 NEEDS_NAME = ("project: needs a `name:`, as in"
               " agentweft/orchestrate/project.example.yml")
 KNOWN = ("project", "read_first", "standards", "coverage", "gates", "roles",
-         "fence", "spec", "connectors", "env")
+         "fence", "spec", "connectors", "env", "commits")
+# the one word `commits:` takes here. the modes a run commits in are the
+# flow's to say (`runner/commits.py`)
+NEVER = "never"
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 PROJECT_KNOWN = ("name", "stack")
 FENCE_KNOWN = ("skip",)
@@ -105,6 +108,11 @@ class Held(object):
         """-> the spec globs the file names, None when there is no file or
         it names none."""
         return None if self.text is None else self.read().spec()
+
+    def commits(self):
+        """-> NEVER when the file says the project takes no commit from a
+        run, None when there is no file or it does not say."""
+        return None if self.text is None else self.read().commits()
 
 
 def hold(place=None):
@@ -205,6 +213,9 @@ class Project(object):
         """-> the variables the project's own tests read, which a `.env`
         inside the place may set for the gates' child only."""
         return list(self.raw.get("env") or [])
+
+    def commits(self):
+        return self.raw.get("commits")
 
 
 def _strings(bad, where, value):
@@ -388,11 +399,19 @@ def _check_env(bad, block):
             bad.append("env: " + str(name) + " should be a variable name")
 
 
+def _check_commits(bad, said):
+    if said != NEVER:
+        bad.append("commits: should be " + NEVER + ", or left out, not "
+                   + repr(said) + ". what a run commits is the flow's"
+                   " `commits:`")
+
+
 CHECKS = (("project", _check_project), ("read_first", _check_read_first),
           ("standards", _check_standards), ("coverage", _check_coverage),
           ("gates", _check_gates), ("roles", _check_roles),
           ("fence", _check_fence), ("spec", _check_spec),
-          ("connectors", _check_connectors), ("env", _check_env))
+          ("connectors", _check_connectors), ("env", _check_env),
+          ("commits", _check_commits))
 
 
 def check(raw):
@@ -410,6 +429,9 @@ def check(raw):
     # otherwise read as a fence and run as none.
     if "fence" in raw and raw["fence"] is None:
         bad.append("fence: should be a mapping, {} for one that skips nothing")
+    # a bare `commits:` would otherwise read as a project that takes commits
+    if "commits" in raw and raw["commits"] is None:
+        _check_commits(bad, None)
     _unknown(bad, "", raw, KNOWN)
     for key, checker in CHECKS:
         if raw.get(key) is not None:

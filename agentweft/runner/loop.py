@@ -13,8 +13,8 @@ from agentweft.orchestrate import decisions, park
 
 from .handoff import EMPTY, Handoff
 from . import investigate
-from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
-               sentback, upkeep, warm)
+from . import (chain, commits, consult, lead, leftred, manifest, resume, retro,
+               ruling, sentback, upkeep, warm)
 from . import ending
 from .errors import disk_full
 from . import state
@@ -39,8 +39,8 @@ from .ending import (FLAG_OF, cap_of, finish, passes, remember,
 from .fanout import run_fanout
 from .laps import Laps
 from .gating import (NEWLINE, and_forged, boundary_note, check_step,
-                     cited_past_end, forged_by, forged_first, gate_told,
-                     gate_why, held_after_stop, names_said, nothing_why,
+                     cited_past_end, commit_first, forged_by, forged_first,
+                     gate_told, gate_why, held_after_stop, names_said, nothing_why,
                      off_task, outage_why,
                      police_line, preflight_after, preflight_before,
                      proof_at_end, proof_seen, risk_map, reviewers_on, sent_back_times, since, SIZED, struck_of,
@@ -407,6 +407,11 @@ def go(leg):
         """
         lap.to("stop")
         at = at or step or came_from or todo[-1]
+        # the next leg reads HEAD afresh, so a commit made since the step's
+        # answer (its gates run its code, or it raised) is said here or never
+        moved = run.committed(came_from if handed and came_from else at)
+        if moved and moved not in why:
+            why = and_forged(why, moved)
         if entry is None and step:
             entry = trail.open(step, run.taken(), used, came_from,
                                fanned=step == run.fan)
@@ -714,6 +719,14 @@ def go(leg):
             if forged:
                 entry.gates = out.meta["gates"]
                 entry.ungated = False
+            moved = commit_first(run, step, out)
+            if moved:
+                entry.gates = out.meta["gates"]
+                entry.ungated = False
+                print("stopped at " + step + ": " + moved)
+                return stop(stops.GATE, moved, "gate failed", entry,
+                            index="GATE  " + flow + "  " + commits.GATE
+                            + " at " + step)
             fenced = run.fenced(step)
             if fenced:
                 fenced = and_forged(fenced, forged)
@@ -1351,6 +1364,13 @@ def go(leg):
                         waiting="user", question=unfixed, kind=trace.ASKED,
                         by=SIBLING_END + came_from,
                         hold=stops.park_by(stops.BY_UNFIXED))
+        moved = run.committed(came_from)
+        if moved:
+            print("stopped at the end: " + moved)
+            return stop(stops.GATE, commits.GATE + ": " + moved, "gate failed",
+                        entry=trail.open(came_from, [], used, came_from),
+                        index="GATE  " + flow + "  " + commits.GATE + " at "
+                        + came_from)
         closing = run.closing_claim()
         if closing:
             print("start tests changed after the operator's answer are asked"

@@ -11,7 +11,7 @@ from agentweft.guardrails.gates.redfirst_gate import said_of
 from agentweft.guardrails.gates.redtest_gate import as_ids, named_test
 from agentweft.mcp import context, preflight
 
-from . import cachelife, leftred, ruling, stops, undone, wrongtest
+from . import cachelife, commits, leftred, ruling, stops, undone, wrongtest
 from .handoff import without
 
 NEWLINE = chr(10)
@@ -63,6 +63,23 @@ def forged_first(run, step, out):
         out.meta["gates"] = [Result(rulings.GATE, False, said)]
         out.meta["ungated"] = False
     return said
+
+
+def commit_first(run, step, out):
+    """-> why the run stops after `step` in a project that takes no commit
+    (`Run.committed`), "" when it goes on, put on `out` as a failed commits
+    gate. what the step did to decisions.md or a fenced file is said with it.
+    the step is never sent back for it: undoing a commit rewrites the repo's
+    history, which is the operator's to do."""
+    moved = run.committed(step)
+    if not moved:
+        return ""
+    out.meta["gates"] = list(out.meta.get("gates") or []) + [
+        Result(commits.GATE, False, moved)]
+    out.meta["ungated"] = False
+    return "; ".join(s for s in (commits.GATE + ": " + moved,
+                                 run.fenced(step),
+                                 getattr(run, "forged", {}).get(step)) if s)
 
 
 def off_task(run, step, folder=None):
