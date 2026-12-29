@@ -15,8 +15,17 @@ run another one started, and a run goes on with its server gone.
 
 ## the tools
 
-- `run_start {flow, task or task_file, place}` - starts a run of an allowed
-  flow in `place`, the full path of a folder under the allowed places. the
+- `run_start {flow, task or task_file, place, project}` - starts a run of an
+  allowed flow in `place`, the full path of a folder under the allowed places.
+  `project`, left out unless the operator named one, is the full path of a
+  project file the run reads whole in place of the folder's own
+  `orchestrate/project.yml`, as `--project` does (`docs/orchestrate.md`): one
+  that `--project` would refuse, a relative path, or one on a share no allowed
+  folder is on starts nothing. it may lie outside the allowed places, which is
+  what it is for, and it can name commands the run's gates start, so the start
+  notice below and `run_offer`'s question name it beside the folder's own, and
+  the head says it. a client with no start notice shows it in the question
+  alone. the run keeps its text for every later leg. the
   task is recorded as written by `agent:<client>` (the name the client sends
   in its `clientInfo`). a place a leg already works in is refused. a client
   that takes tasks gets the run's id at once, as a task (`claude-code`'s
@@ -94,10 +103,12 @@ run another one started, and a run goes on with its server gone.
   for a client that shows the result whole in the tool's box the tool's own
   description says that the result is the whole answer and the turn ends
   there; no program can hold a session to it.
-- `run_offer {flow, task, place, files}` - starts nothing: it runs `agentweft
-  size <files> --workdir <place> --brief` as its own process and hands back
-  the start question, `Start <flow> in <place> on this task?`, the line the
-  sizer printed, as printed, and the task whole, with its two answers,
+- `run_offer {flow, task, place, files, project}` - starts nothing: it runs
+  `agentweft size <files> --workdir <place> --brief` as its own process and
+  hands back the start question, `Start <flow> in <place> on this task?`, the
+  line the sizer printed, as printed, for a `project` (as `run_start` takes
+  it) a line naming that file and the folder's own it is read in place of, or
+  that there is none, and the task whole, with its two answers,
   `start it` and `do not start`. a client adapter that asks with a picker
   (`claude-code`) gets it as `ask.picker`, which the session asks as given,
   so the size reaches the operator in the program's words and never in the
@@ -350,7 +361,9 @@ and a loaded skill's body, an entry it marks `isMeta`, are not theirs and
 are left out; so is a line that is only Claude Code's own markup, a typed
 `/clear` or what a command printed, while a command typed with arguments
 reads as it was typed, `/<name> <arguments>` or `! <the shell line>`; a CRLF
-is one line break) and the operator's uncommitted
+is one line break), before them the project file the start names and the
+folder's own it is read in place of (a start that names a file and no task is
+shown too), and the operator's uncommitted
 changes `git status` lists in the folder, which the run starts on top of
 (the first eight paths, then how many more; python's compiled files,
 `__pycache__/`, and what agentweft keeps there itself, the place's

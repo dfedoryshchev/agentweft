@@ -275,14 +275,34 @@ def changed_line(place):
             + (", and %d more" % more if more > 0 else ""))
 
 
-def start_text(flow, task, mine, place):
-    """-> the start notice's words: the task, the operator's last lines
-    `mine` (oldest first, [] when the client cannot read them), the changes
-    already in `place`, cut at SHOWN_MOST."""
-    lines = ["agentweft will start " + plain(str(flow))
-             + " on this task, written by the session's model:"]
-    lines.extend("    " + plain(l) for l in task.replace("\r\n", "\n").split(
-        "\n"))
+def project_line(named, place):
+    """-> the notice's line on the project file a start names, beside the
+    folder's own, None when it names none. whether the folder has one is not
+    looked up: a place on a host that does not answer must not hold the
+    hook."""
+    from agentweft.orchestrate import project
+
+    if not isinstance(named, str) or not named.strip():
+        return None
+    return ("agentweft will read the project file " + plain(named)
+            + ", named by the session's model, in place of the folder's own, "
+            + plain(str(project.path(place if isinstance(place, str)
+                                     else None))) + ", where there is one")
+
+
+def start_text(flow, task, mine, place, project=None):
+    """-> the start notice's words: the project file `project` the start
+    names, first so that no cut takes it off, the task (None for a start with
+    none), the operator's last lines `mine` (oldest first, [] when the client
+    cannot read them), the changes already in `place`, cut at SHOWN_MOST."""
+    said = project_line(project, place)
+    lines = [said] if said else []
+    lines.append("agentweft will start " + plain(str(flow))
+                 + (" on this task, written by the session's model:"
+                    if task is not None else " with no task"))
+    if task is not None:
+        lines.extend("    " + plain(l) for l in
+                     task.replace("\r\n", "\n").split("\n"))
     if mine:
         lines.append("the operator's last lines:")
         for said in mine:
@@ -290,7 +310,10 @@ def start_text(flow, task, mine, place):
     left = changed_line(place)
     if left:
         lines.append(left)
-    lines.append("if that is not the task, say so: the run can be cancelled")
+    lines.append("if that is not the task, say so: the run can be cancelled"
+                 if task is not None else
+                 "if that is not the start you asked for, say so: the run can"
+                 " be cancelled")
     said = "\n".join(lines)
     if len(said) > SHOWN_MOST:
         said = said[:SHOWN_MOST] + "\n[cut: the whole task is in the run's" \

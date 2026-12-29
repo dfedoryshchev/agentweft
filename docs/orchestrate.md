@@ -308,7 +308,8 @@ beside it, and the head of the handoff says which file it was. the path is
 read from the folder the run is started in, and a file that is not there
 refuses the run. the run keeps its text the same way, so `--resume` needs no
 flag; one that names a file saying anything else is refused. `agentweft step`
-takes it too.
+takes it too, and a session names the file as `run_start`'s `project`
+(`docs/mcp.md`).
 
 the split is the point. agentweft ships the shapes - role, phase, gate, grant,
 tier - and a shape that names a folder is not a shape. everything specific is

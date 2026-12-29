@@ -30,7 +30,11 @@ a command, never from your own reading of the code.
    the line the sizer printed: never restate that line, in the picker or
    around it. Whatever a command or a tool prints that you pass on, quote as
    printed, never reworded into another claim: `unknown blast` stays
-   `unknown blast`, never "no blast radius".
+   `unknown blast`, never "no blast radius". Add a project file,
+   `run_offer(flow, task, place, files, project)`, only when the operator
+   named it for this folder: the run then reads that file whole in place of
+   the folder's own, and the question says both. Never name one you found or
+   wrote yourself.
 4. Uncommitted changes already in the folder are the start notice's to
    name: the start notice says they exist and that the run starts on top of
    them. Never say where they came from. Say in one line which flow and
@@ -49,7 +53,9 @@ a command, never from your own reading of the code.
    changes: write the task again with them and call `run_offer` again. Start
    only once they pick `start it`.
 5. Start with `run_start(flow, task, place)` (or `task_file` for a long task):
-   `place` is the full path of the folder. Give it nothing else: the model, the
+   `place` is the full path of the folder. Where the operator named a project
+   file, `run_start(flow, task, place, project)` with the one the question
+   showed. Give it nothing else: the model, the
    payer and every limit are the operator's settings. One run per place: a
    second start in a folder a run works in is refused; say so and wait for the
    first. It returns at once as a background task whose id is the run's id:

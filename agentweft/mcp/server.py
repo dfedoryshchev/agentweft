@@ -173,6 +173,34 @@ def placed(place):
                   + " (mcp: places: in the operator's connectors file)")
 
 
+def projected(args):
+    """-> the project file a call names (`project.hold`), None when it names
+    none. it is held to what --project holds it to, and named by its full
+    path: the folder a relative one would be read from is the server's, which
+    the caller is not told. raises Refused, or ValueError for a file no run
+    could start on."""
+    from agentweft.orchestrate import project
+
+    named = args.get("project")
+    if named is None:
+        return None
+    if not isinstance(named, str) or not named.strip():
+        raise Refused(INVALID, "project is the full path of the run's project"
+                      " file")
+    if not written(named):
+        raise Refused(INVALID, "the project file's path holds " + UNWRITTEN)
+    p = Path(named).expanduser()
+    if not p.is_absolute():
+        raise Refused(INVALID, "project should be a full path: " + named)
+    if unshared(str(p)):
+        raise Refused(INVALID, named + " is on a share none of the folders a"
+                      " run may start in is on (mcp: places: in the"
+                      " operator's connectors file)")
+    held = project.hold(file=str(p))
+    held.read()
+    return held
+
+
 def client_of(params):
     """-> the client's name as the record keeps it: `relayed:<it>` and
     `agent:<it>`. self-reported: it decides how a result is shown
@@ -256,6 +284,10 @@ def tools(params=None):
         else " it"
     run = {"type": "string", "description": "the run's id, as run_start"
            " returned it"}
+    named_file = {"type": "string", "description": "only when the operator"
+                  " named one: the full path of the project file the run reads"
+                  " whole in place of the folder's own"
+                  " orchestrate/project.yml"}
     starts = (" it returns at once as a task, its id the run's, that"
               " completes when the run asks a question or ends, its result"
               " the question or the end." if legs else tasked
@@ -276,7 +308,7 @@ def tools(params=None):
     return [
         {"name": "run_start",
          "description": "start an agentweft run of one allowed flow on a task,"
-         " in a folder." + starts + " give it nothing but these three.",
+         " in a folder." + starts + " give it nothing but these.",
          "inputSchema": {
              "type": "object", "additionalProperties": False,
              "required": ["flow", "place"],
@@ -287,7 +319,8 @@ def tools(params=None):
                  "task_file": {"type": "string", "description": "a file"
                                " holding the task, instead of task"},
                  "place": {"type": "string", "description": "the full path"
-                           " of the folder the run works in"}}}},
+                           " of the folder the run works in"},
+                 "project": named_file}}},
         {"name": "run_wait",
          "description": waits,
          "inputSchema": {"type": "object", "additionalProperties": False,
@@ -353,7 +386,8 @@ def tools(params=None):
                            " of the folder the run works in"},
                  "files": {"type": "array", "items": {"type": "string"},
                            "description": "the files the task is about,"
-                           " from the folder"}}}}]
+                           " from the folder"},
+                 "project": named_file}}}]
 
 
 def view(found, client=None):
@@ -967,9 +1001,11 @@ def run_start(args, params, legacy):
         return said("the task holds " + UNWRITTEN)
     try:
         place = placed(args.get("place"))
+        held = projected(args)
         got = door.start(flow, task=task, place=str(place),
                          task_by="agent:" + client_of(params), detached=True,
-                         start=at_start(task, params))
+                         start=at_start(task, params),
+                         args=["--project", str(held.path)] if held else ())
     except Refused as e:
         return said(str(e))
     except ValueError as e:
@@ -1245,9 +1281,17 @@ START_OPTIONS = (("start it", "start the run with exactly this task"),
 SIZE_S = 120
 
 
-def offered(flow, place, task, line):
+def offered(flow, place, task, line, held=None):
     """-> the start question: who starts what where, the sizer's line as it
-    printed it, then the task whole."""
+    printed it, the project file the call named (`held`) beside the folder's
+    own, then the task whole."""
+    from agentweft.orchestrate import project
+
+    if held is not None:
+        own = project.path(place)
+        line = line + "\nproject file: " + str(held.path) + (
+            ", in place of " + str(own) if own.is_file()
+            else ", and " + str(own) + " is not there")
     return ("Start " + flow + " in " + place + " on this task?\n" + line
             + "\n\n" + task)
 
@@ -1328,15 +1372,18 @@ def run_offer(args, params, legacy):
                     " opening with -")
     try:
         place = str(placed(args.get("place")))
-    except Refused as e:
+        held = projected(args)
+    except (Refused, ValueError) as e:
         return said(str(e))
     for f in files:
         if beyond(f, place):
             return said(f + " is outside " + place + ": files are paths in"
                         " the place")
     line = size_line(files, place)
-    question_ = offered(flow, place, task, line)
+    question_ = offered(flow, place, task, line, held)
     out = {"flow": flow, "place": place, "task": task, "size": line}
+    if held is not None:
+        out["project"] = str(held.path)
     client = client_adapter(params)
     if client.capabilities().get("ask") == "picker":
         out["ask"] = {"picker": {

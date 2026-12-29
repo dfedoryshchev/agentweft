@@ -176,14 +176,17 @@ def stamp(task, data, shown=True):
 
 def shown_task(data):
     """-> (the notice's words for a run_start hook input `data`, the task),
-    (None, None) when the call carries no task to show."""
+    (None, None) when the call carries neither a task nor a project file to
+    show."""
     tool_input = data.get("tool_input") or {}
-    task = task_in(tool_input) if isinstance(tool_input, dict) else None
-    if task is None:
+    if not isinstance(tool_input, dict):
+        return None, None
+    task, named = task_in(tool_input), tool_input.get("project")
+    if task is None and notices.project_line(named, None) is None:
         return None, None
     return notices.start_text(tool_input.get("flow"), task,
                               last_typed(data.get("transcript_path")),
-                              tool_input.get("place")), task
+                              tool_input.get("place"), named), task
 
 
 def starting(argv=(), stdin=None, stdout=None):
@@ -203,7 +206,7 @@ def starting(argv=(), stdin=None, stdout=None):
         said, _ = shown_task(data)
         if said is not None:
             emit(stdout, {"systemMessage": said})
-            stamp(task, data)
+            stamp(task or "", data)
     except Exception:
         take(task)
     return 0
