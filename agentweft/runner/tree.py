@@ -1044,7 +1044,17 @@ def run(argv, stdin=None, cwd=None, timeout=None, done=None, env=None,
             job = job_for(proc.pid)
         else:
             job = None
-            noted(proc.pid)
+            try:
+                noted(proc.pid)
+            except BaseException:
+                # in no ledger, it would outlive a leg that is killed, and
+                # nobody waits for it once this has raised
+                end_tree(proc, job)
+                put_down(proc, [], 5)
+                for pipe in (proc.stdin, proc.stdout, proc.stderr):
+                    if pipe is not None:
+                        pipe.close()
+                raise
     out, err = [], []
     answer, eof, woke = threading.Event(), threading.Event(), threading.Event()
 
@@ -1238,8 +1248,15 @@ def forgot(pgid):
             return
         kept = [line for line in raw.split("\n")
                 if line.split() and line.split()[0] != str(pgid)]
-        path.write_text("".join(line + "\n" for line in kept),
-                        encoding="utf-8")
+        # swapped in whole: cut short, by a kill or a full disk, it would
+        # lose the groups of the calls still running
+        try:
+            written_whole(path, "".join(line + "\n" for line in kept)
+                          .encode("utf-8"))
+        except OSError:
+            # the group stays named with its leader's birth, so a number
+            # used again is not taken for it
+            pass
 
 
 def close(leg=None):

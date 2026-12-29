@@ -796,3 +796,68 @@ def test_an_owner_that_ended_with_no_parent_to_read_its_exit_drives_no_run():
         assert worktree.alive(p.pid) is False
     finally:
         p.wait()
+
+
+def ledger_leg(monkeypatch, leg="f-2026-12-03-190000"):
+    """this process as a leg that owns its tree by a ledger."""
+    me = os.getpid()
+    said = {"pid": me, "born": tree.born(me), "kind": tree.LEDGER,
+            "run": leg}
+    tree.folder().mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(tree, "OWNED", {"leg": leg, "kind": tree.LEDGER,
+                                        "said": said})
+    return leg
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="no ledger on windows")
+def test_a_call_that_could_not_be_noted_is_not_left_running(tmp_path,
+                                                            monkeypatch):
+    import errno
+
+    from agentweft.runner import state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    leg = ledger_leg(monkeypatch)
+    # nothing can be appended to a folder, as nothing can to a full disk
+    tree.groups_path(leg).mkdir()
+    procs = []
+
+    def start(*a, **kw):
+        if not tree.GROUP_KW:
+            # before 3.11 only the runner's own start makes the group
+            kw["start_new_session"] = True
+        procs.append(subprocess.Popen(*a, **kw))
+        return procs[0]
+
+    try:
+        with pytest.raises(OSError) as e:
+            tree.run([sys.executable, "-S", "-c", "input()"], stdin="",
+                     start=start)
+        assert e.value.errno == errno.EISDIR
+        assert procs[0].poll() is not None
+    finally:
+        procs[0].kill()
+        procs[0].wait()
+
+
+def test_a_ledger_the_disk_has_no_room_for_keeps_the_groups_it_held(
+        tmp_path, monkeypatch):
+    from agentweft.runner import manifest, state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    leg = ledger_leg(monkeypatch)
+    note(leg, "2000 b2000", "3000 b3000")
+
+    def full(tmp, path, secs=5.0):
+        raise OSError(28, "No space left on device", str(path))
+
+    with monkeypatch.context() as m:
+        m.setattr(manifest, "replaced", full)
+        m.setattr(tree.Path, "write_text", lambda self, *a, **kw: (
+            self.write_bytes(b""), full(None, self)))
+        tree.forgot(2000)
+    assert set(tree.groups(leg)) == {2000, 3000}
+    tree.forgot(2000)
+    assert set(tree.groups(leg)) == {3000}
+    assert [p.name for p in tree.folder().iterdir()] == [
+        tree.groups_path(leg).name]
