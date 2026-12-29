@@ -2589,7 +2589,9 @@ def answer_of(argv):
         if len(argv) <= i + 1:
             return None, "--answer-file needs a file"
         try:
-            text = Path(argv[i + 1]).read_text(encoding="utf-8")
+            # windows editors save UTF-8 with a byte order mark, and an
+            # `override:` behind one would be read as a free answer
+            text = Path(argv[i + 1]).read_text(encoding="utf-8-sig")
         except OSError as e:
             return None, "--answer-file " + argv[i + 1] + ": " + str(e)
         except UnicodeDecodeError as e:

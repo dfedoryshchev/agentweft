@@ -328,3 +328,22 @@ def test_a_place_outside_git_keeps_its_spec_text(tmp_path):
     assert shot.before("TASK.md") == (place / "TASK.md").read_bytes()
     (place / "TASK.md").write_text("changed" + NL, encoding="utf-8")
     assert ruling.as_found(place, "TASK.md", shot).split() == SPEC.split()
+
+
+@pytest.mark.parametrize("opens", [b"", b"\xef\xbb\xbf"])
+def test_an_answer_file_saved_with_a_byte_order_mark_is_read_as_typed(
+        tmp_path, monkeypatch, opens):
+    place = a_place(tmp_path / "repo")
+    flow_with(tmp_path, "additions")
+    does = worker_writes(SPEC.replace(LINE, REWRITTEN))
+    code, _ = running(tmp_path, monkeypatch, place, does, False)
+    assert code == stops.exit_code(stops.PARKED)
+    first = folders()[-1]
+    said = tmp_path / "answer.txt"
+    said.write_bytes(opens + b"override: sorted output was asked for\r\n")
+    code, called = running(tmp_path, monkeypatch, place, does, False,
+                           "--resume", first.name, "--answer-file", str(said))
+    assert called == ["worker.md"]
+    assert code == 0, read(folders()[-1] / "why.md")
+    ruled = decisions.read(place)[-1]
+    assert ruling.answered(ruled) == "override: sorted output was asked for"
