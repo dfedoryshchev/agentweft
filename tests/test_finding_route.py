@@ -594,13 +594,35 @@ def test_a_plan_written_straight_under_a_fix_reads_its_marks_as_the_fixs():
         1: ("TASK.md:3 for `--limit`", [MARK_LIMIT, MARK_WIDTH])}
 
 
-def test_the_leads_escalation_still_parks(place, monkeypatch):
+DISPUTE = ("I would round", [("dispute", "needs: may mul round?")], "5.d1")
+ITEM = ("a finding", [("TASK.md:3", "a.py:" + str(at(NOW, LIMIT)))], "5.1",
+        "why", {("id", "5.1", "")})
+
+
+def test_the_lead_s_escalation_parks_a_dispute_and_no_finding(place,
+                                                              monkeypatch):
+    page = "ESCALATE 1: the operator's call" + NL
     run = run_of(place)
-    head, said, asked = lead_answers(run, monkeypatch,
-                                     "ESCALATE 1: the operator's call" + NL)
+    head, said, asked = lead_answers(run, monkeypatch, page, found=[ITEM])
+    assert (said, asked) == ("", "") and "passed" not in head.meta
+    assert run.found_ruled == [{"id": "5.1", "how": asking.LEFT_TO,
+                                "why": "the operator's call"}]
+    run = run_of(place)
+    head, said, asked = lead_answers(run, monkeypatch, page, found=[DISPUTE])
     assert said == "park"
     assert "1 escalated: the operator's call" in head.meta["passed"]
     assert asked.startswith("NEEDS: ")
+
+
+def test_a_finding_asked_with_a_dispute_that_parks_is_asked_again(
+        place, monkeypatch):
+    run = run_of(place)
+    page = ("FIX 1: TASK.md:3 for `--limit`" + NL + mark(ITEM[1][0][1], LIMIT)
+            + NL + "ESCALATE 2: ask" + NL)
+    _, said, _ = lead_answers(run, monkeypatch, page, found=[ITEM, DISPUTE])
+    assert said == "park" and run.found_ruled == []
+    assert not held(run)
+    assert run.found == {DISPUTE[1][0]}
 
 
 def test_a_finding_on_lines_a_held_mark_names_is_not_asked_again(place):

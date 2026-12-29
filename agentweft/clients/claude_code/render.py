@@ -220,7 +220,8 @@ def left_parts(parts):
 
 def known(parts, first=()):
     """-> the head's lines the operator must know of, `first` before them:
-    the work left undone, a doubt, a defect found beside the change, a test
+    a defect left on the request's own path, the work left undone, a doubt, a
+    defect found beside the change, a test
     left red, a spec line or a check the run did not wait on; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
     own counts of what it left out added in. only a doubt or a defect is ever
@@ -233,6 +234,7 @@ def known(parts, first=()):
                                                       front.BESIDE_EARLIER))
     said = [l for l in noted if PROTOCOL.search(l) and not COUNTED.match(l)]
     out = list(first)
+    out += grouped(parts.get(front.OPEN[1]) or [], (front.OWN_LEFT,))
     out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
     out += [l for l in noted if l not in said]
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,

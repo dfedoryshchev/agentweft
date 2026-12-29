@@ -441,27 +441,29 @@ def test_a_finding_the_lead_decides_is_recorded_and_the_run_goes_on(
     "DECIDED 1: leave add as it is" + NL + "why: tests/test_add.py::test_add"
     " can go to the length" + NL,
 ], ids=["in the decision", "in the why"])
-def test_a_finding_decided_on_a_start_test_parks_as_the_test_question(
+def test_a_finding_decided_on_a_start_test_lets_no_test_change_and_goes_on(
         tmp_path, monkeypatch, decided):
+    """the lead's entry is never the ruling that lets a start test change, so
+    its word on a finding asks the operator nothing."""
     asked, _, code, folder, project = found_by_the_worker(
         tmp_path, monkeypatch, [decided],
-        start=[("tests/test_add.py", START_TEST)])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
-    said = ab.question(folder)
-    assert "- tests/test_add.py - a test the run started with" in said
-    assert "RECOMMEND: leave add as it is" in said
-    record = project / "decisions.md"
-    assert "planner.md decided for worker.md" not in (
-        record.read_text(encoding="utf-8") if record.is_file() else "")
+        start=[("tests/test_add.py", START_TEST)], left=ab.FIXED)
+    assert asked == AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert not (folder / "question.md").exists()
+    assert "planner.md decided for worker.md: leave add as it is" in (
+        project / "decisions.md").read_text(encoding="utf-8")
 
 
-def test_a_finding_the_lead_escalates_parks(tmp_path, monkeypatch):
+def test_a_finding_the_lead_escalates_goes_on_and_is_left_to_the_operator(
+        tmp_path, monkeypatch):
     asked, _, code, folder, _ = found_by_the_worker(
         tmp_path, monkeypatch, ["ESCALATE 1: the operator's call" + NL])
-    assert asked == ["planner.md", "tester.md", "worker.md", "planner.md"]
-    assert code == stops.EXIT_STOP
-    assert "TASK.md:3" in ab.question(folder)
+    assert asked == AFTER_FINDING
+    assert code == stops.EXIT_OK
+    assert not (folder / "question.md").exists()
+    assert "the lead leaves it to the operator: the operator's call" \
+        in not_done(folder)
 
 
 AFTER_FINDING = ["planner.md", "tester.md", "worker.md", "planner.md",

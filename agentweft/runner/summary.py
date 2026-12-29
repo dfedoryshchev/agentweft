@@ -917,6 +917,8 @@ def facts_of(line, root=None):
         out["found"] = line["found"]
     if isinstance(line.get("touched"), list):
         out["touched"] = line["touched"]
+    if isinstance(line.get("found_ruled"), list):
+        out["found_ruled"] = line["found_ruled"]
     if isinstance(line.get("changed"), bool):
         out["changed"] = line["changed"]
     if isinstance(line.get("folded"), list):
@@ -1525,14 +1527,17 @@ def beside(item):
     """an ADJACENT item -> {"defect", "fixed", "test"}: `fixed` True, False
     or None when the step did not say, `test` "" when it named none. read
     from the lines under the defect or, in a one-line form, from between its
-    `|` separators."""
+    `|` separators. `path` is there when it carries an `on the request's
+    path:` line, as `handoff.on_path` reads it."""
     parts = [p.strip() for p in item.split("\n")]
     if len(parts) == 1:
         parts = [p.strip() for p in item.split("|")]
     out = {"defect": parts[0], "fixed": None, "test": ""}
     for p in parts[1:]:
         low = p.lower()
-        if low.startswith("fixed:"):
+        if handoff.on_path(p) is not None:
+            out["path"] = handoff.on_path(p)
+        elif low.startswith("fixed:"):
             said = p[6:].strip().lower().rstrip(".")
             out["fixed"] = True if said in YES else False if said in NO \
                 else None
@@ -1730,9 +1735,7 @@ def placement(entry, k):
         else:
             unplaced.append((c["as"], str(c.get("why") or "not placed")))
     return {"id": e["id"], "placed": placed, "unplaced": unplaced,
-            "rules": [s for s in e.get("spec") or () if isinstance(s, str)],
-            "sent": [s for s in e.get("shared") or () if isinstance(s, str)]
-            if e.get("sent") else None}
+            "rules": [s for s in e.get("spec") or () if isinstance(s, str)]}
 
 
 def said_beside(entry, k):
@@ -1748,7 +1751,8 @@ def said_beside(entry, k):
             continue
         at = placement([dict(e, id="." + str(1))], 1)
         if at is not None:
-            out.append(({"defect": e["said"], "fixed": False, "test": ""},
+            out.append(({"defect": e["said"], "fixed": False, "test": "",
+                         "path": "no"},
                         dict(at, id=e["id"])))
     return out
 
@@ -1779,7 +1783,8 @@ def found_beside(blocks, found=None):
                 home = (found_now, [role], starts)
                 out.append(home)
             else:
-                home[0].update(fixed=found_now["fixed"], test=found_now["test"])
+                home[0].update(dict((key, found_now[key]) for key in (
+                    "fixed", "test", "path") if key in found_now))
                 if role not in home[1]:
                     home[1].append(role)
             if at is not None:
@@ -1789,8 +1794,7 @@ def found_beside(blocks, found=None):
                 home[0].update(placed=at["placed"], unplaced=at["unplaced"])
                 if at["rules"]:
                     home[0]["rules"] = at["rules"]
-                if at["sent"] is not None:
-                    home[0]["sent"] = at["sent"]
+                home[0]["last"] = n
             else:
                 for key in ("placed", "unplaced", "rules"):
                     home[0].pop(key, None)
@@ -3129,7 +3133,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
-          project_file="", unseen=(), beside_lines=None, beyond=()):
+          project_file="", unseen=(), beside_lines=None, beyond=(),
+          on_path=None):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3137,6 +3142,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     ([(defect, roles)]), and gives them back in the order the head says them,
     each with the words that follow it (`besides.lines`); `beyond` is a line
     for each product file changed that nothing asked for (`besides.beyond`).
+    `on_path` reads whether one of those defects and its roles lie on the
+    request's own path as the run leaves the tree (`ownpath.at_end`), for one
+    the lead did not rule on.
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3335,11 +3343,12 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = [(fixed_at_end(f, end), r)
-                 for f, r in changed_after(reconciled(
-                     already_broken(every) + found_beside(blocks, [
-                         (p.get("facts") or {}).get("found")
-                         for p in every]), end), every, end)]
+    beside_it = besides.ruled_on(
+        [(fixed_at_end(f, end), r)
+         for f, r in changed_after(reconciled(
+             already_broken(every) + found_beside(blocks, [
+                 (p.get("facts") or {}).get("found")
+                 for p in every]), end), every, end)], every)
     why.append((front.ALSO_FIXED,
                 [f["defect"] + (front.claim("fix, beside, its test")
                                 + f["test"] if f["test"]
@@ -3349,11 +3358,23 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     why.append((besides.BEYOND, list(beyond)))
     why.append((besides.OWN, [besides.own_said(f, r) for f, r in beside_it
                               if "sent" in f and not f["fixed"]]))
-    left_beside = besides.merged([(f, r) for f, r in beside_it
+    left_beside = besides.merged([(besides.on_path(f, r, on_path), r)
+                                  for f, r in beside_it
                                   if not f["fixed"] and "sent" not in f],
                                  [(f, r) for f, r in beside_it if f["fixed"]])
     placed_beside = beside_lines(left_beside) if beside_lines else [
         (f, r, "") for f, r in left_beside]
+
+    def left_lines(own):
+        return [f["defect"] + ("" if f["fixed"] is False
+                               else ", " + red_said(f) if red_said(f)
+                               else ", fixed or not, not said")
+                + "".join("; " + said for said in (
+                    f.get("own"), in_part(f), marked(f), later_said(f),
+                    f.get("ruling"), words) if said)
+                + " (" + ", ".join(roles) + ")"
+                for f, roles, words in placed_beside
+                if bool(f.get("own")) is own]
     settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
@@ -3421,16 +3442,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                   for text, who in front.doubts(every, taken)]
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
                     for l in investigate.listed(dug, "RELATED")]),
-                (front.BESIDE_LEFT,
-                 [f["defect"] + ("" if f["fixed"] is False
-                                 else ", " + red_said(f) if red_said(f)
-                                 else ", fixed or not, not said")
-                  + ("; " + in_part(f) if in_part(f) else "")
-                  + ("; " + marked(f) if marked(f) else "")
-                  + ("; " + later_said(f) if later_said(f) else "")
-                  + ("; " + words if words else "")
-                  + " (" + ", ".join(roles) + ")"
-                  for f, roles, words in placed_beside]),
+                (front.OWN_LEFT, left_lines(True)),
+                (front.BESIDE_LEFT, left_lines(False)),
                 ("a fact's check broken at the end of the run:",
                  check_left(every)),
                 ("cut for the budget, not run:", cut_lines(skipped)),

@@ -400,7 +400,7 @@ class Entry(object):
                  "conformance", "past_end", "case", "held", "went_on",
                  "kind", "calls", "consulted", "waits", "parks", "takeover",
                  "spec_doubts", "would_let", "struck", "found", "park", "route",
-                 "touched")
+                 "touched", "ruled")
 
     def __init__(self, seq, step, attempts, provider, came_from, file, fanned):
         self.written = None
@@ -431,6 +431,9 @@ class Entry(object):
         self.past_end = None
         self.found = None
         self.touched = None
+        # how the lead ruled on what was found, put to it after this pass
+        # (`asking.rule_found`)
+        self.ruled = None
         # on the line of a step a park stopped at: what held it
         # (`stops.park_by`)
         self.park = None
@@ -551,6 +554,8 @@ class Trail(object):
             entry.written["found"] = entry.found
         if entry.touched:
             entry.written["touched"] = entry.touched
+        if entry.ruled:
+            entry.written["found_ruled"] = entry.ruled
         if entry.park:
             entry.written[stops.PARK] = entry.park
         if entry.went_on:

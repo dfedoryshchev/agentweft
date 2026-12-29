@@ -25,7 +25,87 @@ UNPLACED = "whether it is on the same user flow is not read: no code line cited"
 
 
 CITED = re.compile(r"(?<![\w./-])([\w./-]+\.\w+):(\d+)")
-OWN ="found late on the request's own path, and sent back to be put right:"
+OWN = "found late on the request's own path, and sent back to be put right:"
+
+
+def flat(text):
+    return " ".join((text or "").lower().split()).rstrip(".")
+
+
+WORD = re.compile(r"[a-z][a-z0-9_]{3,}")
+CITE = re.compile(r"[^\s,;()]+:\d+(?:-\d+)?")
+FILLER = frozenset("against with that this when from which where into through"
+                   " does have there their".split())
+
+
+def words(text):
+    return set(WORD.findall(CITE.sub(" ", flat(text)))) - FILLER
+
+
+def alike(one, other):
+    """whether two sentences read as one defect: the same words, or two of
+    them and half of the shorter one's, its cites left out."""
+    a, b = words(one), words(other)
+    both = len(a & b)
+    return flat(one) == flat(other) or (
+        both > 1 and both * 2 >= min(len(a), len(b)))
+
+
+def ruled_on(beside, passes):
+    """-> `beside`, [(defect, roles)], each one left not fixed carrying how
+    the lead ruled on it (`asking.rule_found`, by its id, the newest word):
+    `ruled` and `why`, and for one sent back `sent`, the shared lines it
+    cites. one a later step names again after it was sent back is not taken
+    as put right."""
+    from .asking import SENT
+
+    by = {}
+    for n, p in enumerate(passes):
+        for r in (p.get("facts") or {}).get("found_ruled") or ():
+            if isinstance(r, dict) and isinstance(r.get("id"), str):
+                by[r["id"]] = (n, r)
+    out = []
+    for f, roles in beside:
+        had = [by[i] for i in f.get("ids") or () if i in by]
+        if had and not f["fixed"]:
+            n, r = max(had, key=lambda x: x[0])
+            f = dict(f, ruled=r.get("how"), why=str(r.get("why") or ""))
+            if r.get("how") == SENT and f.get("last", n) <= n:
+                f["sent"] = [s for s in r.get("shared") or ()
+                             if isinstance(s, str)]
+        out.append((f, roles))
+    return out
+
+
+STILL = "it was sent back to be put right, and a later step still names it"
+NO_STEP = ("the lead calls for a fix, and no step of this flow is held to a red"
+           " test, so none was sent out for it")
+LEFT = "the lead leaves it to the operator: "
+NOT_RULED = "; nobody ruled on it"
+
+
+def on_path(found, roles, read=None):
+    """-> `found`, a defect the run leaves, with `own`, why it lies on the
+    request's own path ("" for one beside it), and `ruling`, what else is to
+    be said of that. the lead's word stands; with none, `read` gives
+    `ownpath.reading` of it on the tree the run leaves, and with no reader
+    the finder's own mark is all there is."""
+    from . import asking, ownpath
+
+    how, own, said = found.get("ruled"), "", ""
+    if how == asking.SENT:
+        own = STILL
+    elif how == asking.NOWHERE:
+        own = NO_STEP
+    elif how == asking.LEFT_TO:
+        said = LEFT + found.get("why", "")
+    elif how != asking.BESIDE_IT:
+        at, why = read(found, roles) if read else (
+            ownpath.OWN if found.get("path") == "yes" else ownpath.FAR,
+            "its finder marks it so")
+        own = why if at == ownpath.OWN else ""
+        said = why + NOT_RULED if at == ownpath.ASK else ""
+    return dict(found, own=own, ruling=said)
 
 
 def own_said(found, roles):
@@ -66,11 +146,24 @@ def merged(left, fixed):
             out.append((f, list(roles)))
             continue
         kept, named = out[home]
+        both = [kept, f]
         if rules and not kept.get("rules"):
             kept = dict(f, ids=list(kept.get("ids") or ())
                         + list(f.get("ids") or ()))
+        kept = joined(kept, both)
         out[home] = (kept, named + [r for r in roles if r not in named])
     return out
+
+
+def joined(kept, both):
+    """-> `kept` on the request's own path when one of `both` is, unless the
+    lead ruled one of them beside it."""
+    from .asking import BESIDE_IT
+
+    beside = any(f.get("ruled") == BESIDE_IT for f in both)
+    said = dict((key, next((f[key] for f in both if f.get(key)), ""))
+                for key in ("own", "ruling") if any(key in f for f in both))
+    return dict(kept, **(dict.fromkeys(said, "") if beside else said))
 
 
 def _alike(rules, other):

@@ -377,10 +377,17 @@ and `continued`
   commit, `[{"id", "spec", "cites": [{"as", "start", "why", "seen"}]}]`;
   `seen`, on a placed cite only, is 12 hex characters of the sha1 of the
   cited line as the step saw it, its `\r` left out (the found-beside
-  section, below).
+  section, below); a cited range is its first line, `to` its last. the lead's
+  own answers keep theirs too.
 - `touched`: each earlier finding's cite whose line this step changed after
   the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
   section, below).
+- `found_ruled`: how the lead ruled on each finding put to it at the end of
+  this step, an earlier step's among them, `[{"id", "how", "why",
+  "shared"}]`: `sent` back to be put right, with the lines it cites the run
+  had not written, `nowhere`, a fix no step of the flow could be sent out
+  for, `beside` the request, or left to the `operator`
+  (`writing-a-flow.md`).
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,
@@ -1251,8 +1258,9 @@ it answers, in order:
   test not held green by either record and a line in no such
   form are listed under `answers the runner did not take:` and the item
   stays open. then each
-  defect a step found beside the change and left (`found beside the change,
-  not fixed:`); the runner places each code line a step's ADJACENT item cites
+  defect a step found and left (`on the request's own path, and not fixed:`
+  first, then `found beside the request, not changed:`,
+  `writing-a-flow.md`); the runner places each code line a step's ADJACENT item cites
   on the start commit when the step hands over, through the file's own line
   map, and keeps it on the step line (`found`: the item's id, its spec lines,
   each cite with its start line or why it is not placed: added by the run, past

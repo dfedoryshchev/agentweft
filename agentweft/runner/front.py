@@ -779,6 +779,7 @@ def gaps(found, spec_changed=(), lead=True):
 LEFT = "## left undone"
 
 
+OWN_LEFT = "on the request's own path, and not fixed:"
 BESIDE_LEFT = "found beside the request, not changed:"
 # no run writes this one now; the end view reads a head written before by it
 BESIDE_EARLIER = "found beside the change, not fixed:"
@@ -810,7 +811,7 @@ AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
 PARTS_LEFT = "## parts a step left"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
+WHOLE = (None, OWN_LEFT, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
          TO_READ, WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
 
 
@@ -969,7 +970,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
                             entire=(ALSO_FIXED, besides.OWN, besides.BEYOND)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=AS_LEFT + (BESIDE_LEFT,)))
+                            entire=AS_LEFT + (OWN_LEFT, BESIDE_LEFT)))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))

@@ -234,32 +234,34 @@ def brief(asker, question):
 
 
 def finding_brief(asker, question):
-    """-> the end of the lead's prompt for what a step found on the lines
-    the run wrote: each finding by its number, its four answers last."""
-    return ("\n\nFINDINGS FOR THE LEAD. " + asker + " found what may be a"
-            " line of the spec that the path the request builds or changes"
-            " breaks, or it answers a question you decided otherwise. this"
-            " flow's lead decides each before the operator is asked; do not"
+    """-> the end of the lead's prompt for what the steps found that may lie
+    on the request's own path: each finding by its number, its answers
+    before it."""
+    return ("\n\nFINDINGS FOR THE LEAD. " + asker + " hands you what may break"
+            " on the path the request builds or changes, or what answers a"
+            " question you decided otherwise. rule on each: what breaks on"
+            " the request's own path is put right in this run, anything else"
+            " is left as it is and the operator gets a ticket for it. do not"
             " do " + asker
             + "'s work.\n\nanswer each by its number with one of:\n- a line"
             " `FIX <n>: <spec file>:<line> for <the path it is broken on>`"
             " and under it a line `spec: breaks <spec file>:<line>, already"
             " at <file>:<line> \"<the code line, word for word>\"`, the code"
             " line quoted as printed below or as the file reads now, when the"
-            " request's own path breaks that spec line there: the run shows"
-            " it with a test and puts it right. a line other paths share may"
-            " be the one, when the request's own path needs it changed\n- a"
-            " line `DECIDED <n>: <what stands>` with a line `why:"
-            " <why, with the spec line it rests on>` under it, when it is no"
-            " breach, when your decision stands, or when only a path that was"
-            " there before the run breaks the line: that is left as it is,"
-            " and the run says it on its last page\n- a line `STALE <n>: <spec"
+            " request's own path breaks that spec line there. a line other"
+            " paths share may be the one, when the request's own path needs"
+            " it changed. for a fault on that path that breaks no line of the"
+            " spec, `FIX <n>: the request for <the path>` and `spec: breaks"
+            " the request, already at <file>:<line> \"<the code line>\"`\n- a"
+            " line `DECIDED <n>: beside the request` with a line `why: <why>`"
+            " under it, when only a path that was there before the run breaks"
+            " the line, or nothing is broken; for a question you decided,"
+            " `DECIDED <n>: <what stands>`\n- a line `STALE <n>: <spec"
             " file>:<line> \"<the line, word for word>\" -> \"<the line as it"
             " should read>\"`, when the code is right and that spec line is"
-            " out of date: the run goes on and the head asks the operator to"
-            " change the line\n- `ESCALATE <n>: <why>` when"
-            " only the operator can decide it; a bare `ESCALATE: <why>`"
-            " sends them all.\n\nwhat " + asker + " found:\n\n" + question
+            " out of date: the head asks the operator to change the line\n-"
+            " `ESCALATE <n>: <why>`, for a question you decided that only the"
+            " operator can settle.\n\nwhat it hands you:\n\n" + question
             + "\n")
 
 
@@ -289,10 +291,10 @@ def finding_answers(output):
 
 def sibling_wanted(lead, marks):
     """-> what the test writer is told when the lead marked a later step's
-    finding as a spec line the request's own path breaks."""
+    finding as broken on the request's own path."""
     return ("\n\nMARKED BY THE LEAD. the flow's lead, " + lead + ", marks"
-            " what a later step found as a line of the spec that the path"
-            " this run built or changed breaks:\n\n" + "\n".join(
+            " what a later step found as broken on the path this run built or"
+            " changed:\n\n" + "\n".join(
                 "- " + m for m in marks) + "\n\nwrite a test of that path"
             " that fails on the code as it is now, for its outcome, and keep"
             " the tests you wrote. write none for another path that breaks"

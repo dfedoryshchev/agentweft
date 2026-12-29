@@ -90,7 +90,10 @@ PART = re.compile(r"^(cmd|command|ran|saw|output)\s*:\s*(.*)$", re.I)
 ASSUMING = re.compile(r"^(why|if wrong)\s*:\s*(.*)$", re.I)
 CITED = re.compile(r"^(from|led to)\s*:\s*(.*)$", re.I)
 OLD_CITED = re.compile(r"\s*\|\s*(from|led to)\s*:\s*", re.I)
-FOUND = re.compile(r"^(fixed|test)\s*:\s*(.*)$", re.I)
+ON_PATH = re.compile(r"^on the request['\u2019]?s (?:own )?path\s*:\s*(.*)$",
+                     re.I)
+FOUND = re.compile(r"^(?:fixed|test|on the request['\u2019]?s (?:own )?path)"
+                   r"\s*:", re.I)
 ABOVE = re.compile(r"^\(?\s*same\s+command\s+as\s+above\s*\.?\s*\)?$", re.I)
 # `./...` and `a...b` are whole commands (go packages, git ranges); dots that
 # stand alone or close a quote are a command cut short
@@ -130,6 +133,17 @@ def empty(state=MISSING, why=None):
     out["questions"] = []
     out["other"] = {}
     return out
+
+
+def on_path(line):
+    """-> "yes" or "no" for an ADJACENT item's `on the request's path:` line,
+    "unread" for one that says neither, None for any other line."""
+    m = ON_PATH.match((line or "").strip())
+    if not m:
+        return None
+    said = re.match(r"[\s`*]*(yes|no)\b[\s`*]*(?=$|[.,;:(-])", m.group(1),
+                    re.I)
+    return said.group(1).lower() if said else "unread"
 
 
 def not_shown(item):
@@ -174,7 +188,8 @@ def parse(text):
     while the command is still open (`_open`) so is a bare `read:` and any
     line that is not a bullet. an ASSUMED item's `why:` and
     `if wrong:` lines are its own, kept on lines of their own under the
-    choice, and so are an ADJACENT item's `fixed:` and `test:` lines and a
+    choice, and so are an ADJACENT item's `fixed:`, `test:` and `on the
+    request's path:` lines and a
     BECAUSE item's `from:` and `led to:` lines; the
     older one-line form with `|` stays one line. `QUESTION:`
     opens an open question, and the `RECOMMEND:`, `SIZE:` and `SETTLED BY:`

@@ -32,8 +32,8 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import blocks, snapshot
-from agentweft.runner import (asking, engine, loop, ruling, spend, stops,
-                              wouldpass)
+from agentweft.runner import (asking, engine, loop, ownpath, ruling, spend,
+                              stops, wouldpass)
 
 import test_lead as tl
 
@@ -75,10 +75,13 @@ def old_route(monkeypatch):
         return []
 
     monkeypatch.setattr(loop, "planned_breaches", planned)
-    monkeypatch.setattr(loop, "own_fixes", lambda run, entry: [
+    monkeypatch.setattr(loop, "own_fixes", lambda run, sent=True: [
         asking.as_placed(m, h) for m, h in run.adjacent.items()
         if not h["test"]])
-    monkeypatch.setattr(asking, "own_line", lambda run, cite: True)
+    monkeypatch.setattr(loop, "in_request", lambda run, step, out, seq, goes:
+                        asking.findings(run, step, out, seq))
+    monkeypatch.setattr(loop, "path_reader", lambda run: lambda found, roles: (
+        ownpath.FAR, ""))
     monkeypatch.setattr(asking, "own_mark", lambda run, mark, named: False)
 
 
@@ -186,7 +189,8 @@ def test_no_sibling_test_named_parks_as_a_break(tmp_path, monkeypatch):
 def test_the_second_form_parks_no_plan_whatever_it_holds(tmp_path,
                                                          monkeypatch, plan):
     asked, _, code, _, _ = run(tmp_path, monkeypatch, plan=plan, old=False,
-                               tester=tl.TESTER)
+                               tester=tl.TESTER, tests=tl.TEST,
+                               fixed=BROKEN + MUL)
     assert asked[:len(ALL)] == ALL
     assert code == stops.EXIT_OK
 

@@ -54,7 +54,9 @@ def test_every_step_is_taught_to_leave_it_and_what_to_say_of_it():
 def test_the_lead_may_mark_only_the_request_s_own_path_to_be_put_right():
     page = lead.finding_brief("worker.md", "NEEDS: 1. a doubt")
     assert "the request's own path breaks that spec line" in page
-    assert "was there before the run breaks the line: that is left" in page
+    assert "`DECIDED <n>: beside the request`" in page
+    assert "was there before the run breaks the line" in page
+    assert "`ESCALATE <n>: <why>`, for a question you decided" in page
     told = lead.sibling_wanted("planner.md", ["a mark"])
     assert "what was there before the run stays as it is" in told
     assert "SIBLING TEST" not in told

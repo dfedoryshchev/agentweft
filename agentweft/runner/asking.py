@@ -13,6 +13,7 @@ from . import consult, lead, ruling, stops, trace
 from .gating import (and_forged, check_step, cited_past_end, gate_why,
                      off_task, police_line)
 from .handoff import EMPTY, PARTIAL, PRESENT
+from .handoff import on_path
 from .handoff import parse as parse_handoff
 
 
@@ -432,9 +433,11 @@ STALE_N = re.compile(r'^[\s*_`-]*STALE\s+(\d+)[\s*_`]*:(?:[*_`]+\s)?\s*(\S+?)'
 
 def split_found(item):
     """-> (what an ADJACENT item says, whether it says it is fixed, the test
-    it names or "")."""
+    it names or ""), its `on the request's path:` line left out."""
     said, fixed, test = [], False, ""
     for line in (item or "").split("\n"):
+        if on_path(line) is not None:
+            continue
         m = FOUND_LINE.match(line)
         if m and m.group(1).lower() == "fixed":
             fixed = m.group(2).lower().strip(" .`*").startswith("yes")
@@ -469,7 +472,7 @@ def found_key(run, pair, now=True):
     """-> what the run knows a finding's (spec line, code line) by: each
     file with the text of its line (`cite_line`), so the same lines are
     known again after a change moved them. anything else is its own key."""
-    if len(pair) != 2 or pair[0] == "dispute":
+    if len(pair) != 2 or pair[0] in ("dispute", "words"):
         return tuple(pair)
     out = []
     for cite in pair:
@@ -670,7 +673,8 @@ def placed_findings(run, step, out, seq):
     handoff, read at the one moment the tree the step saw is on disk: its
     id (`finding_id`), the spec lines it cites, and per code line it cites
     as written {"as", "start", "why"}, the line on the start commit
-    (`place_cite`) or None with why not. the head joins findings and marks
+    (`place_cite`) or None with why not; a range is its first line, with
+    `to` its last. the head joins findings and marks
     by these, never by a cite's text. [] for a handoff with no block."""
     block = getattr(out, "block", None)
     if seq is None or not isinstance(block, dict) \
@@ -685,11 +689,10 @@ def placed_findings(run, step, out, seq):
         specs, cites = [], []
         for m in ruling.MARKED.finditer(said):
             rel = ruling.path_of(m.group(1))
-            if m.group(3) and m.group(3) != m.group(2):
-                continue
+            ranged = m.group(3) and m.group(3) != m.group(2)
             cite = rel + ":" + m.group(2)
             if in_specs(rel, start) or rel.lower().endswith(".md"):
-                if cite not in specs:
+                if cite not in specs and not ranged:
                     specs.append(cite)
                 continue
             if any(c["as"] == cite for c in cites):
@@ -701,6 +704,8 @@ def placed_findings(run, step, out, seq):
             c = {"as": cite, "start": at, "why": why}
             if at:
                 c["seen"] = line_seen(run.workdir, rel, int(m.group(2)))
+            if ranged:
+                c["to"] = int(m.group(3))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
     return note_placed(run, found)
@@ -795,22 +800,24 @@ def own_line(run, cite):
         != now[int(n) - 1].rstrip("\r")
 
 
-def in_request(run, step, out, seq=None):
-    """-> the findings of `step` (`findings`) that are the request's own: a
-    dispute of the lead's decision, and an ADJACENT item that cites a line
-    this run wrote or changed (`own_line`). the lead is asked about those,
-    and what breaks on the request's own path is fixed in the run whoever
-    finds it. any other item is beside the request and goes to nobody."""
-    return [f for f in findings(run, step, out, seq)
-            if any(p[0] == "dispute" or own_line(run, p[1]) for p in f[1])]
+def in_request(run, step, out, seq=None, goes=()):
+    """-> what the steps found that the lead rules on at the end of `step`:
+    each item of `goes`, the run's steps so far and what they found
+    (`ownpath.to_ask`), that may lie on the request's own path, and a dispute
+    of the lead's decision. any other item is beside the request and goes to
+    nobody."""
+    from . import ownpath
+
+    return ownpath.to_ask(run, step, goes) + against_lead(run, step, out, seq)
 
 
-def own_fixes(run, entry):
+def own_fixes(run, sent=True):
     """-> the marks the lead's answer just gave for what breaks on the
     request's own path, taken off the marks held for a proof on the start
-    commit, where that path is not. each finding they fix is noted `sent` on
-    the step's line, with the lines it cites that the run had not written
-    (`shared`)."""
+    commit, where that path is not. each finding they fix is ruled so on
+    `run.found_ruled`: `sent` back, with the lines it cites that the run had
+    not written (`shared`), or with `sent` False a fix no step was sent out
+    for."""
     held = getattr(run, "adjacent", None) or {}
     marks, fixed = list(getattr(run, "own_marks", None) or ()), set(
         getattr(run, "own_ids", None) or ())
@@ -820,13 +827,33 @@ def own_fixes(run, entry):
             del held[mark]
             marks.append(as_placed(mark, h))
             fixed |= set(h.get("ids") or ())
-    for f in entry.found or ():
-        if f.get("id") in fixed:
-            f["sent"] = True
-            f["shared"] = [c["as"] for c in f.get("cites") or ()
-                           if not own_line(run, c["as"])]
+    placed = getattr(run, "placed", None) or {}
+    for i in sorted(fixed):
+        rule_found(run, i, SENT if sent else NOWHERE, shared=[
+            c["as"] for c in (placed.get(i) or {}).get("cites") or ()
+            if not own_line(run, c["as"])] if sent else ())
     keep_state(run)
     return marks
+
+
+# how the lead ruled on what a step found (`run.found_ruled`)
+SENT, NOWHERE, BESIDE_IT, LEFT_TO = "sent", "nowhere", "beside", "operator"
+
+
+def rule_found(run, fid, how, why="", shared=()):
+    """keep how the lead ruled on the finding `fid`, for the line of the step
+    that was read and for the head."""
+    if fid is None:
+        return
+    held = getattr(run, "found_ruled", None)
+    if held is None:
+        held = run.found_ruled = []
+    said = {"id": fid, "how": how}
+    if why:
+        said["why"] = ruling.flat(why)
+    if shared:
+        said["shared"] = list(shared)
+    held.append(said)
 
 
 LEAVE = ("\n\nNOT PART OF THIS RUN. the plan names what the code broke before"
@@ -1083,6 +1110,8 @@ def finding_question(run, found):
                                  + '" (' + tree + ")")
         if len(lines) > 1:
             lines.insert(1, "CITES:")
+        if len(f) > 3 and f[3]:
+            lines.append("asked because " + f[3])
         parts.append("\n".join(lines))
     return "\n".join(parts)
 
@@ -1165,10 +1194,14 @@ def finding_pass(run, step, found, given, where, folder):
     `run.adjacent`, at the line as the run found it, whichever line of the
     file it is, to be shown red by a sibling test and fixed ("fix"), with
     the finding's lines it was the lead's fix for (`answered`). a decision
-    goes on record as the lead's (""). an escalation parks them all
-    ("park"), and so does a decision that names a test the run started with,
+    goes on record as the lead's (""). how it ruled on each is kept
+    (`rule_found`). what a step found never parks the run: one the lead
+    escalates is left to the operator on the head. a dispute of the lead's
+    own decision is about the request, so its escalation parks ("park"), and
+    so does a decision of it that names a test the run started with,
     as the test question (`decided_risk`), what the record keeps of it on
-    `run.lead_held`. an answer the runner cannot take (a mark it cannot
+    `run.lead_held`; what else was asked with it is then asked again when the
+    run is carried on. an answer the runner cannot take (a mark it cannot
     place, a FIX line naming another spec line, a FIX with no mark, a stale
     line that does not hold, no taught form) is observed only (`seen_only`):
     the run has built and its gates passed, so a reading of the lead's
@@ -1178,8 +1211,22 @@ def finding_pass(run, step, found, given, where, folder):
     "")."""
     head = run.lead
     question = finding_question(run, found)
-    run.found = set(getattr(run, "found", None) or ()) | set(
-        found_key(run, p) for f in found for p in f[1])
+    before = set(getattr(run, "found", None) or ())
+    asks = [f[1][0][0] == "dispute" for f in found]
+    fids = [f[2] if len(f) > 2 else None for f in found]
+    run.found_ruled = []
+
+    def keys(fs):
+        return set(found_key(run, p) for f in fs for p in f[1]).union(
+            *[f[4] for f in fs if len(f) > 4])
+
+    def parked():
+        """keep only the disputes as asked: the rest was not ruled on."""
+        run.found = before | keys(f for f, d in zip(found, asks) if d)
+        run.found_ruled = []
+        keep_state(run)
+
+    run.found = before | keys(found)
     keep_state(run)
     waits = run.budget.ahead(1)
     if head in (getattr(run, "cut", None) or {}) or waits:
@@ -1189,6 +1236,7 @@ def finding_pass(run, step, found, given, where, folder):
     out, held = lead_go(run, head, given, lead.finding_brief(step, question),
                         folder, asker=step)
     if held:
+        parked()
         held_for(run, stops.BY_REFUSED, held)
         return out, "park", lead.passed(question, held)
     wanted = list(range(1, len(found) + 1))
@@ -1199,10 +1247,14 @@ def finding_pass(run, step, found, given, where, folder):
     wrong, marks, stale, untaken = [], {}, [], []
     own, own_ids = [], []
     for n in wanted:
+        fid = fids[n - 1]
         if whole is not None or n in escalated:
-            wrong.append(str(n) + " escalated: " + (
-                (whole if whole is not None else escalated[n])
-                or "no reason"))
+            why = (whole if whole is not None else escalated[n]) \
+                or "no reason"
+            if asks[n - 1]:
+                wrong.append(str(n) + " escalated: " + why)
+            else:
+                rule_found(run, fid, LEFT_TO, why)
         elif n in stales and n not in fixes:
             held = stale_held(run, stales[n], found[n - 1][1])
             if held is None:
@@ -1213,16 +1265,18 @@ def finding_pass(run, step, found, given, where, folder):
             else:
                 held["by"] = head + ", for what " + step + " found"
                 stale.append(held)
+                rule_found(run, fid, BESIDE_IT, held["at"] + " is out of date,"
+                           " by the lead's word")
         elif n in fixes:
             named = (fixes[n][0].split() or [""])[0].strip("`'\",")
             if not fixes[n][1]:
                 untaken.append(str(n) + " is answered FIX with no mark under"
                                " it")
             taken = {}
-            fid = found[n - 1][2] if len(found[n - 1]) > 2 else None
             for mark in fixes[n][1]:
                 held, why = placed_at(mark, run.workdir, start)
-                if held is None and own_mark(run, mark, named):
+                if held is None and (own_mark(run, mark, named)
+                                     or request_mark(run, mark)):
                     own.append(mark)
                     own_ids.append(fid)
                 elif held is None:
@@ -1248,6 +1302,7 @@ def finding_pass(run, step, found, given, where, folder):
     if wrong:
         why = head + " did not settle what " + step + " found: " + \
             "; ".join(wrong)
+        parked()
         held_for(run, stops.BY_ESCALATED)
         out.meta["passed"] = why
         return out, "park", lead.passed(question, why)
@@ -1255,8 +1310,12 @@ def finding_pass(run, step, found, given, where, folder):
     for n in sorted(decided):
         if n in fixes or n in stales:
             continue
+        if not asks[n - 1]:
+            rule_found(run, fids[n - 1], BESIDE_IT, decided[n][0])
+            continue
         said, record = decided_risk(run, step, asked[n], *decided[n])
         if said:
+            parked()
             run.lead_held = record
             out.meta["passed"] = (head + " decided " + str(n) + " on a test"
                                   " the run started with, which only the"
@@ -1322,6 +1381,29 @@ def own_mark(run, mark, named):
         m.group(5))) and own_line(run, rel + ":" + str(n))
 
 
+# a FIX of what breaks no line of the spec, a crash say
+OF_REQUEST = re.compile(r"""^\s*(?:-\s*)?spec:\s*breaks\s+the\s+request\s*,"""
+                        r"""\s*already\s+at\s+[`'"]?([^\s:`'"]+):(\d+)[`'"]?"""
+                        r"""\s+"(.*)"\s*$""", re.I)
+
+
+def request_mark(run, mark):
+    """whether a mark of the lead's says the request itself is broken at a
+    line of the product, its quote on that line as the file is now."""
+    from agentweft.guardrails.snapshot import is_runners, is_test
+
+    m = OF_REQUEST.match(mark or "")
+    if not m:
+        return False
+    rel, n = ruling.path_of(m.group(1)), int(m.group(2))
+    if is_test(rel) or in_specs(rel, getattr(run, "start", None)) \
+            or is_runners(rel):
+        return False
+    now, _ = ruling.lines_of(run.workdir, rel, n, n, None)
+    return now is not None and holds_quote(now[n - 1], ruling.flat(
+        m.group(3)))
+
+
 FINDING = "finding"
 UNTAKEN = "the runner could not take {lead}'s answer to what {step} found: {why}"
 NOT_SHOWN = "{mark} is taken off as not shown broken: {why}"
@@ -1384,6 +1466,7 @@ def lead_pass(trail, run, out, asker, decided, cap=False):
                        run.by_step.get(run.lead, run.provider), asker,
                        output=out.output)
     entry.handoff = out.block
+    entry.found = placed_findings(run, run.lead, out, entry.seq) or None
     entry.police = out.meta.get("police")
     entry.decided = bool(decided)
     entry.past_end = cited_past_end(run, out, looked=False) or None

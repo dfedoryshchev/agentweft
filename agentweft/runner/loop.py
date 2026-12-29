@@ -15,8 +15,8 @@ from agentweft.orchestrate import decisions, park
 from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (besides, chain, commits, consult, lead, leftred, manifest,
-               prompts, resume, retro, ruling, sentback, tickets, upkeep,
-               warm)
+               ownpath, prompts, resume, retro, ruling, sentback, tickets,
+               upkeep, warm)
 from . import ending
 from .errors import disk_full
 from . import state
@@ -66,6 +66,31 @@ def roles_of(run, todo):
         except KeyError:
             out[step] = step
     return out
+
+
+def goes_of(earlier, trail):
+    """-> [(step, its handoff block, its placed findings)] of every go of the
+    run so far, the ones a leg before this one made first."""
+    return [(p["step"], p.get("block"), (p.get("facts") or {}).get("found"))
+            for p in earlier] + [(e.step, e.handoff, e.found)
+                                 for e in trail.opened()]
+
+
+def path_reader(run):
+    """-> what reads whether a defect the head lists lies on the request's
+    own path (`ownpath.at_end`); one that cannot be read is said so."""
+    made, why = observed_or_why(lambda: [ownpath.wrote(run)])
+    lead_role = roles_of(run, [run.lead]).get(run.lead) \
+        if getattr(run, "lead", None) else None
+
+    def read(found, roles):
+        said, wrong = observed_or_why(lambda: ownpath.at_end(
+            run, found, made[0], mine=list(roles) == [lead_role])) \
+            if made else ([], why)
+        return tuple(said) if said else (
+            ownpath.ASK, "whether it is on the request's path could not be"
+            " read: " + wrong)
+    return read
 
 
 def beside_lines(run, found, changes, run_id, stopped):
@@ -392,7 +417,8 @@ def go(leg):
                               + unread,
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
-                                  run, found, changes, run_id, stopped))
+                                  run, found, changes, run_id, stopped),
+                              on_path=path_reader(run))
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
@@ -1222,7 +1248,8 @@ def go(leg):
             entry.found = (entry.found or []) + planned or None
             leave_beside(run, planned, route.order[
                 route.order.index(step) + 1:] if step in route.order else ())
-            found = in_request(run, step, out, entry.seq) if honest else []
+            found = in_request(run, step, out, entry.seq, goes_of(
+                earlier, trail)) if honest else []
             if found:
                 run.lead_held = None
                 run.held_park = None
@@ -1247,12 +1274,18 @@ def go(leg):
                                     stops.BY_ESCALATED))
                 writer = test_writer(run, route, step) if how == "fix" \
                     else None
+                fixes = own_fixes(run, bool(writer)) if how == "fix" else []
+                entry.ruled = getattr(run, "found_ruled", None) or None
+                if how == "fix" and not writer:
+                    print(run.lead + " marks what " + step + " found on the"
+                          " request's own path, and no step of this flow is"
+                          " held to a red test: it is left as it is")
                 if writer:
                     print(run.lead + " marks what " + step + " found on the"
                           " request's own path, sent to " + writer + " for"
                           " its test")
-                    run.gate_said[writer] = lead.sibling_wanted(
-                        run.lead, own_fixes(run, entry))
+                    run.gate_said[writer] = lead.sibling_wanted(run.lead,
+                                                                fixes)
                     if step in before:
                         entry.changed = before[step] != snapshot.fingerprint(
                             run.workdir, own=state.RUNS)

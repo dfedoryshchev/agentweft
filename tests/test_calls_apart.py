@@ -149,7 +149,8 @@ def found(item=FOUND_ITEM):
 def the_capped_run(tmp_path, monkeypatch, reviewer_runs=None):
     """the shipped build-feature flow, its own cap, on the shape above: the
     first reviewer routes a case to the tester, the second finds a spec line
-    the built code breaks, the lead marks it, the tester writes its test, the worker fixes it, and the second reviewer sends one redo."""
+    the built code breaks, the lead marks it, the tester writes its test, the
+    worker fixes it, and the second reviewer sends one redo."""
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"planner.md": [tl.PLAN, LEAD_MARKS],
                "tester.md": [tl.TESTER, CASE_SAID,

@@ -110,7 +110,7 @@ def test_a_placement_out_of_shape_reads_as_none():
                                     {"as": "b.py:9", "why": "gone"}]}
     assert summary.placement([good], 1) == {
         "id": "r1.1", "placed": [("a.py:3", "3")],
-        "unplaced": [("b.py:9", "gone")]}
+        "unplaced": [("b.py:9", "gone")], "rules": []}
     for entry, k in (({"id": "r1.1"}, 1), ([good], 0), ([good], 2),
                      (["r1.1"], 1), ([dict(good, id=7)], 1),
                      ([dict(good, id="r1.2")], 1),

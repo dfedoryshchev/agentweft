@@ -546,7 +546,8 @@ behaviour `fix: <file>:<line> for <the path>` for it included. a plain
 breaks it too, and is asked like any other.
 
 a run changes what the request needs and nothing else. what a step finds
-beside it (an ADJACENT item, that mark) goes to nobody and stops nothing:
+beside it (an ADJACENT item, that mark) and off the request's own path (which
+items the lead rules on is below) goes to nobody and stops nothing:
 the head lists each defect once under `found beside the request, not
 changed:`, two steps' words on one placed line joined, with whether it lies
 on the same user flow, those first. that is a program's reading: its file is
@@ -631,13 +632,30 @@ writes `already-broken`, and a carried record that cannot be read parks
 the resumed run at its end.
 
 a breach on the path the request itself builds or changes stays in the run,
-whoever finds it and however late. an ADJACENT
-item of a step's handoff, not shown fixed by a test, that cites a single line
-of a spec file and a line of a product file this run wrote or changed goes to
-the lead once its gates passed, all of that step's items in one numbered ask, once per pair
+whoever finds it and however late. every ADJACENT item says so on a line of
+its own, `on the request's path: yes` or `no`, and the lead rules on an item
+marked `yes`; on one with no mark, or one that says neither (the older form);
+on one that cites a line this run wrote or changed, a range with such a line
+in it included, with a spec line or none; and on one marked `no` that the
+code speaks against: a line it cites sits in a function or block whose name a
+line this run wrote uses, or in the one function such a line sits in. the
+names are read in the text, by indentation, for any language, and only on
+lines of product files, so a common name may ask the lead once too often. a
+cite whose line cannot be read is asked about too. an item marked `no` that
+nothing speaks against goes to nobody and costs no pass. what the lead itself
+found is its own word that the thing is beside the request, so only the code
+built since asks it again. an item no one ruled on is read again at the end
+of each later step, so one found before the code was written is asked about
+once the run builds through its line; so is one of a go cut short by a
+question, and one of the leg a resumed run carries on. all of them go to the
+lead once the step's gates passed, in one numbered ask that says why each is
+asked, once per pair
 of lines in a run (known by the text of each line, so a change that moves
-them asks nothing twice); so does a DOUBTS line that names a question the
-lead decided by its first words. the step ran on the tree as it is now, so
+them asks nothing twice; an item with no spec line is known by its words on
+that line too); so does a DOUBTS line that names a question the
+lead decided by its first words. a flow that writes no product asks none of
+them, and one with no lead has nobody to ask: the head says what nobody ruled
+on. the step ran on the tree as it is now, so
 its cites are read there, and on the start commit only where the file as
 it is now has no such line; the ask prints each cited line with `(as the
 file is now)` or `(as the run found it)` after it. the lead answers each
@@ -695,13 +713,23 @@ says the finding under `found late on the request's own path, and sent back
 to be put right:`, with each line it cites that changed after it, and says by
 itself a line it cites that this run had not written: a shared line may
 change for the request's own path, and every other path through it changes
-with it. a decision goes
-on record as the lead's, unless it or its why names a test the run started
-with, which sends it up as the test question with the decision as its
+with it. a fault that breaks no line of the spec, a crash say, is marked
+`FIX <n>: the request for <the path>` with `spec: breaks the request, already
+at <file>:<line> "<the line>"` under it. a breach on that path nobody put
+right is under not done, first, as `on the request's own path, and not
+fixed:`, with why: its finder marks it so, it cites a line this run wrote,
+the lead calls for a fix and no step of the flow is held to a red test, or a
+later step still names it after it was sent back. it stops nothing and gets
+its ticket like any other. a decision goes
+on record as the lead's; one on a disputed decision that names, or whose why
+names, a test the run started
+with is sent up as the test question with the decision as its
 recommendation; a stale line that is the finding's spec line, reads as
 quoted when the run started and gets a new text is listed on the head
 among the questions, with the line and the text proposed, and the run goes
-on without waiting on it. only the lead's escalation parks. the run has
+on without waiting on it. only the lead's escalation of a disputed decision
+parks; what a step found never does, and one the lead escalates is left to
+the operator on the head, with the lead's why. the run has
 built and its gates passed, so an answer the runner cannot take never stops
 it: a mark in no `already at` form, a quote on neither tree, a quote on no
 line or on several lines of the file as the run found it, a mark in a test,

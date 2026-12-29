@@ -20,16 +20,20 @@ import test_already_broken as ab
 import test_lead as tl
 
 NL = chr(10)
-RESERVED = ("def reserved(books):" + NL + "    return sorted(books)" + NL)
+RESERVED = ("def listing(books):" + NL + "    return sorted(books)" + NL)
 SEARCH = ("def search(books, word):" + NL
           + "    return [b for b in books if word in b]" + NL)
 START = [("reserved.py", RESERVED), ("search.py", SEARCH)]
 BUILT = "import reserved" + NL + NL + NL + ab.FIXED
 
 
-def adjacent(*items):
+def adjacent(*items, **kw):
+    """`mark` is what each item says of the request's path, None for the
+    older form, which says nothing of it."""
+    mark = kw.get("mark", "no")
     return "ADJACENT:" + NL + "".join(
         "- " + i + NL + "  fixed: no" + NL + "  test: none" + NL
+        + ("" if mark is None else "  on the request's path: " + mark + NL)
         for i in items)
 
 
@@ -37,7 +41,7 @@ def page(said, *items, **kw):
     return (said + NL + "HANDOFF" + NL + "DID:" + NL + "- "
             + kw.get("did", "did the step") + NL
             + ("BECAUSE:" + NL + kw["because"] if "because" in kw else "")
-            + adjacent(*items) + "END HANDOFF" + NL)
+            + adjacent(*items, mark=kw.get("mark", "no")) + "END HANDOFF" + NL)
 
 
 RAW = "reserved books go by raw title, against TASK.md:3, at reserved.py:2"
@@ -172,21 +176,26 @@ TOLD_TEST = (tl.TEST + NL + NL + "def test_told_is_one_line():" + NL
              + '    assert told(2, 3) == "6"' + NL)
 
 
-def late(tmp_path, monkeypatch, finder, built, item, mark, fixed):
+def late(tmp_path, monkeypatch, finder, built, item, mark, fixed, path="no",
+         says=None):
     """a run whose `finder` reports, once the code is built, that what the
-    request built breaks TASK.md:4; the lead marks it."""
+    request built breaks TASK.md:4; the lead marks it, or answers `says`.
+    `path` is the finder's own word on whether it is on the request's path."""
     monkeypatch.setattr(tl, "BEFORE", SHOW)
-    fix = "FIX 1: TASK.md:4 for told" + NL + mark + NL
-    first = {"worker.md": tl.WORKER, "reviewer.md": tl.OK}
+    fix = says or "FIX 1: TASK.md:4 for told" + NL + mark + NL
+    first = {"planner.md": tl.PLAN, "tester.md": tl.TESTER,
+             "worker.md": tl.WORKER, "reviewer.md": tl.OK}
     answers = {"planner.md": [tl.PLAN, fix],
                "tester.md": [tl.TESTER], "worker.md": [tl.WORKER],
                "reviewer.md": [tl.OK], "reviewer-runs.md": [tl.OK]}
-    answers[finder] = [page(first[finder], item), first[finder]]
+    answers[finder] = [page(first[finder], item, mark=path)] + (
+        answers[finder][1:] or [first[finder]])
     return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, {
         "tester.md": [("tests/test_mul.py", tl.TEST),
                       ("tests/test_mul.py", TOLD_TEST)],
         "worker.md": [("calc.py", built), ("calc.py", fixed)]},
-        start=[("TASK.md", ONE_LINE)])
+        start=[("TASK.md", ONE_LINE), ("tests/test_old.py", "def test_old():"
+                                       + NL + "    assert True" + NL)])
 
 
 @pytest.mark.parametrize("finder", ["reviewer.md", "worker.md"])
@@ -232,7 +241,7 @@ def test_a_file_beyond_the_plan_is_said_with_the_step_s_own_reason(
            + "  led to: search.py:2" + NL)
     _, _, code, folder, _ = feature(
         tmp_path, monkeypatch, worker=page(tl.WORKER, because=why),
-        writes=[("search.py", SEARCH.replace("[b for", "sorted(b for")
+        reviewer=tl.OK, writes=[("search.py", SEARCH.replace("[b for", "sorted(b for")
                  .replace("in b]", "in b)"))])
     assert code == stops.EXIT_OK
     head = head_of(folder)
