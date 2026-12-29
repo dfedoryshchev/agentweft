@@ -292,3 +292,18 @@ def test_a_run_folder_whose_manifest_is_nested_too_deep_is_passed_over(
     assert command(monkeypatch, "worktree") == 0
     assert run_id in capsys.readouterr().out
     assert command(monkeypatch, "worktree", "remove", run_id, "--force") == 0
+
+
+def test_a_repo_git_will_not_open_is_refused_with_git_s_reason(
+        tmp_path, monkeypatch, capsys):
+    project = a_repo(tmp_path)
+    git(project, "config", "core.repositoryformatversion", "99")
+    said = subprocess.run(["git", "-C", str(project), "status"],
+                          capture_output=True, text=True).stderr
+    a_flow(tmp_path, monkeypatch)
+    capsys.readouterr()
+    assert go(monkeypatch, "--workdir", "project", "--worktree") == 1
+    assert said.strip().splitlines()[0] in capsys.readouterr().out
+    (tmp_path / "bare").mkdir()
+    assert go(monkeypatch, "--workdir", "bare", "--worktree") == 1
+    assert "bare is not in one" in capsys.readouterr().out

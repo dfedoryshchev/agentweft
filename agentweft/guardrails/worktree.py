@@ -160,7 +160,11 @@ def for_run(place, path, base="HEAD"):
     place = Path(place).resolve()
     try:
         top = Path(_git(place, "rev-parse", "--show-toplevel").strip())
-    except ValueError:
+    except ValueError as e:
+        if any((p / ".git").exists() for p in [place] + list(place.parents)):
+            raise ValueError("--worktree needs a git repo, and git will not"
+                             " open the one " + str(place) + " is in: "
+                             + str(e))
         raise ValueError("--worktree needs a git repo, and " + str(place)
                          + " is not in one")
     top = top.resolve()
