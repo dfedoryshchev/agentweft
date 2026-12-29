@@ -135,7 +135,45 @@ def _numstat(text):
     return out
 
 
-HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+
+
+def hunk_of(line):
+    """-> (how many lines the hunk takes out, the first it adds, how many it
+    adds) of a hunk's header."""
+    return tuple(int(n or 1) for n in HUNK.match(line).groups())
+
+
+def diff_lines(text):
+    """-> (path, line) for each file of a `git diff --unified=0`, the line ""
+    where it begins, then each hunk's header and each line it adds or takes
+    out, with its mark. a deleted file is under the path it had."""
+    path, old, left = None, None, 0
+    for line in (text or "").split("\n"):
+        # inside a hunk no line is a header: a comment taken out of sql is
+        # `--- ...` there
+        if left and line[:1] in ("+", "-"):
+            left -= 1
+            if path is not None:
+                yield path, line
+        elif line.startswith("--- "):
+            old = _side(line[4:], "a/")
+        elif line.startswith("+++ "):
+            path = _side(line[4:], "b/") or old
+            if path is not None:
+                yield path, ""
+        elif HUNK.match(line):
+            took, _, gave = hunk_of(line)
+            left = took + gave
+            if path is not None:
+                yield path, line
+
+
+def _side(said, side):
+    """-> the path on a `---` or `+++` line of `side`, None for another."""
+    # git ends the header with a tab when the path holds a space
+    path = _unquote(said) if said[:1] == '"' else said.rstrip("\t")
+    return path[len(side):] if path.startswith(side) else None
 
 
 def _unquote(path):
@@ -154,22 +192,10 @@ def _ranges(text):
     holds now that the diff added or changed, and where lines were only
     taken out."""
     out = {}
-    path = None
-    old = None
-    for line in (text or "").split("\n"):
-        if line.startswith("--- "):
-            old = _unquote(line[4:])
-            old = old[2:] if old.startswith("a/") else old
-        elif line.startswith("+++ "):
-            new = _unquote(line[4:])
-            path = new[2:] if new.startswith("b/") else old
-            out.setdefault(path, [])
-        elif path is not None:
-            m = HUNK.match(line)
-            if not m:
-                continue
-            first = int(m.group(1))
-            many = 1 if m.group(2) is None else int(m.group(2))
+    for path, line in diff_lines(text):
+        out.setdefault(path, [])
+        if line[:1] == "@":
+            _, first, many = hunk_of(line)
             if many == 0:
                 out[path].append("removed after " + str(first))
             elif many == 1:
@@ -187,20 +213,9 @@ def _touched(text):
     each file's change adds or takes out, and in the function git prints on
     each hunk's header."""
     out = {}
-    path = None
-    old = None
-    for line in (text or "").split("\n"):
-        if line.startswith("--- "):
-            old = _unquote(line[4:])
-            old = old[2:] if old.startswith("a/") else old
-        elif line.startswith("+++ "):
-            new = _unquote(line[4:])
-            path = new[2:] if new.startswith("b/") else old
-            out.setdefault(path, set())
-        elif path is not None and HUNK.match(line):
-            out[path].update(NAME.findall(line.split("@@", 2)[-1]))
-        elif path is not None and line[:1] in ("+", "-"):
-            out[path].update(NAME.findall(line[1:]))
+    for path, line in diff_lines(text):
+        out.setdefault(path, set()).update(NAME.findall(
+            line.split("@@", 2)[-1] if line[:1] == "@" else line[1:]))
     return out
 
 

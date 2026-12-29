@@ -624,32 +624,6 @@ def reviewers_on(run, fm, step, sizing):
     return None
 
 
-HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
-
-
-QUOTED = re.compile(r"\\([0-7]{3}|.)")
-ESCAPED = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v", "f": "\f",
-           "r": "\r"}
-
-
-def _unquoted(m):
-    c = m.group(1)
-    return chr(int(c, 8)) if len(c) == 3 else ESCAPED.get(c, c)
-
-
-def _header(line, side):
-    """-> the path on a `---` / `+++` line of `side`, None for another."""
-    if line[4:5] == '"':
-        # git puts a name with a quote, a backslash or a control character
-        # in quotes, whatever core.quotepath says
-        line = line[:4] + QUOTED.sub(_unquoted, line[5:].rstrip("\t")[:-1])
-        return line[len(side):] if line.startswith(side) else None
-    if not line.startswith(side):
-        return None
-    # git ends the header with a tab when the path holds a space
-    return line[len(side):].rstrip("\t")
-
-
 def added_since_start(run):
     """-> {path from the top of the repo: ([(line number, line)] added, how
     many taken out)} for what the run changed since it started, read from
@@ -698,30 +672,17 @@ def changed_lines(place, since):
 def diffed(text):
     """-> {path: [[(line number, line)] added, how many taken out]} read
     off a `git diff --unified=0`."""
-    files, path, old, number, left = {}, None, None, 0, 0
-    for line in (text or "").split("\n"):
-        # inside a hunk no line is a header: a comment taken out of sql is
-        # `--- ...` there
-        body = left and line[:1] in ("+", "-")
-        left -= 1 if body else 0
-        if line.startswith("+++ ") and not body:
-            # a deleted file's new side is /dev/null: its lines taken out
-            # count under the path it had
-            path = _header(line, "+++ b/") or old
-            if path is not None:
-                files.setdefault(path, [[], 0])
-        elif line.startswith("--- ") and not body:
-            old = _header(line, "--- a/")
-            continue
-        elif line.startswith("@@"):
-            m = HUNK.match(line)
-            took, number, gave = (int(n or 1) for n in m.groups()) if m \
-                else (0, 0, 0)
-            left = took + gave
-        elif path is not None and line.startswith("+"):
+    from .summary import diff_lines, hunk_of
+
+    files, number = {}, 0
+    for path, line in diff_lines(text):
+        files.setdefault(path, [[], 0])
+        if line[:1] == "@":
+            number = hunk_of(line)[1]
+        elif line[:1] == "+":
             files[path][0].append((number, line[1:]))
             number += 1
-        elif path is not None and line.startswith("-"):
+        elif line:
             files[path][1] += 1
     return files
 
