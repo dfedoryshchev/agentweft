@@ -563,3 +563,44 @@ def test_a_line_written_after_one_the_disk_cut_short_is_read(tmp_path,
             if l] == [("2026-12-03", "f-1"), ("2026-12-03", "f-2")]
     assert sorted(manifest.tasks_done(folder, "a.md")) == [(1, "- f.py"),
                                                            (2, "- f.py")]
+
+
+def a_run_asking(tmp_path, monkeypatch, run="f-1"):
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    record = manifest.Manifest.new(tmp_path / "runs" / run, run, "f", "f",
+                                   ["a.md"], ("d", {}), workdir=str(tmp_path))
+    record.data["state"] = manifest.STOPPED
+    record.data["stopped"] = {"step": "a.md", "cause": "parked", "why": "?"}
+    record.save()
+    (tmp_path / "runs" / ".legs").mkdir()
+
+
+def test_a_cancel_the_disk_has_no_room_for_asks_nothing(tmp_path,
+                                                        monkeypatch):
+    from agentweft.runner import door, stopping
+
+    a_run_asking(tmp_path, monkeypatch)
+    with monkeypatch.context() as m:
+        FullFor(m, "f-1.stop")
+        m.setattr(stopping, "open", io.open, raising=False)
+        with pytest.raises(ValueError, match="cannot write"):
+            door.cancel("f-1")
+    assert stopping.held("f-1") is None
+    assert door.status("f-1")["status"] == "input_required"
+
+
+@pytest.mark.parametrize("name", ["f-1.settling", "manifest.json"])
+def test_a_run_that_cannot_be_closed_for_now_is_still_read(
+        tmp_path, monkeypatch, name):
+    from agentweft.runner import door, stopping
+
+    a_run_asking(tmp_path, monkeypatch)
+    stopping.stop_run("f-1", "operator:cli")
+    with monkeypatch.context() as m:
+        FullFor(m, name)
+        m.setattr(door, "open", io.open, raising=False)
+        found = door.status("f-1")
+        assert found["status"] == "input_required" and found["stopping"]
+        with pytest.raises(ValueError, match="cannot write"):
+            door.cancel("f-1")
+    assert door.status("f-1")["status"] == "cancelled"

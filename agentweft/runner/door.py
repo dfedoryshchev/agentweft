@@ -356,6 +356,11 @@ def new_id(flow):
         run_id = base + "-" + str(n)
 
 
+class Unwritten(ValueError):
+    """the runs folder takes no write for now: a full disk, or one mounted
+    read-only."""
+
+
 def unwritten(folder, e):
     """-> the one line for a verb that cannot write in `folder`."""
     return ("agentweft cannot write in " + str(folder) + ": "
@@ -368,7 +373,7 @@ def put_new(path, text):
     for again in (True, False):
         try:
             with open(path, "x", encoding="utf-8") as f:
-                f.write(text)
+                stopping.whole(f, path, text)
             return
         except PermissionError:
             # windows says this, not FileExistsError, of a folder that has the
@@ -867,7 +872,12 @@ def status(run):
     asked = stopping.held(found["run"])
     if asked is None:
         return found
-    if settle(run) is not None:
+    try:
+        closed = settle(run)
+    except Unwritten:
+        # nothing can be written there for now, and a later poll closes it
+        closed = None
+    if closed is not None:
         found = looked(run)
         if found is not None and found["status"] in (taskstate.COMPLETED,
                                                      taskstate.CANCELLED):
@@ -913,7 +923,8 @@ def said_stop(run):
     if up(folder.name) is not False:
         return
     record.stopped_now()
-    record.save()
+    with contextlib.suppress(OSError):
+        record.save()
 
 
 def looked(run):
@@ -1315,7 +1326,8 @@ def settle(run):
     deadline what is left is ended from outside first, never a leg writing
     its end (`finishing`) while it lives. a leg that is gone and whose ledger
     still cannot be read then holds the run open no longer: the close names
-    the file (`UNREAD_LEDGER`). idempotent."""
+    the file (`UNREAD_LEDGER`). idempotent. raises Unwritten when the close
+    cannot be written."""
     found = result.of_run(run)
     origin = found["run"] if found is not None else run
     asked = stopping.held(origin)
@@ -1355,14 +1367,17 @@ def settle(run):
         datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "proof": proof}
     if unread:
         said["unread"] = UNREAD_LEDGER % ", ".join(unread)
-    with settling(origin) as mine:
-        if not mine:
-            return None
-        folder = newest(run)
-        if folder is None:
-            stopping.closed(origin, said)
-        else:
-            closed_on(folder, said)
+    try:
+        with settling(origin) as mine:
+            if not mine:
+                return None
+            folder = newest(run)
+            if folder is None:
+                stopping.closed(origin, said)
+            else:
+                closed_on(folder, said)
+    except OSError as e:
+        raise Unwritten(unwritten(Path(state.RUNS), e))
     return proof
 
 
@@ -1873,7 +1888,12 @@ def cancel(run, by="operator:cli", wait=None):
     begun = time.monotonic()
     hard = None
     while True:
-        settle(run)
+        try:
+            settle(run)
+        except Unwritten as e:
+            raise ValueError(str(run) + " is asked to stop, and cannot be"
+                             " closed for now: " + str(e) + ". agentweft"
+                             " status " + str(run) + " closes it once it can")
         now = looked(run)
         if now is not None and finishing(now):
             if made:

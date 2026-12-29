@@ -17,6 +17,7 @@ nudge is let go where it lands (`nudged`), so the run's handoff and journal
 line are written whole. an ask heard once every step has passed (`finishing`) is
 not taken: the run writes its end and finishes.
 """
+import contextlib
 import json
 import os
 import threading
@@ -129,6 +130,23 @@ def run_path(run):
     return Path(state.RUNS) / ".legs" / (str(run) + ".stop")
 
 
+def whole(f, path, text):
+    """write `text` to `f`, a file just created at `path`; one the disk has
+    no room for is taken away again: left empty, it would stand for what its
+    maker was told could not be written."""
+    try:
+        f.write(text)
+        f.flush()
+    except OSError:
+        # its close writes what is left again, and windows unlinks no file
+        # that is open
+        with contextlib.suppress(OSError):
+            f.close()
+        with contextlib.suppress(OSError):
+            os.unlink(str(path))
+        raise
+
+
 def stop_run(run, by):
     """-> the ask standing for `run`, made now unless one stands already: a
     second ask keeps the first's stamp, so it does not move the deadline."""
@@ -143,7 +161,7 @@ def ask_run(run, by):
     made = False
     try:
         with open(p, "x", encoding="utf-8") as f:
-            f.write(json.dumps({"by": str(by), "at": time.time()}))
+            whole(f, p, json.dumps({"by": str(by), "at": time.time()}))
         made = True
     except FileExistsError:
         pass
