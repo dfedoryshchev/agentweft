@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-22T16:33:50",
+  "recorded": "2026-12-27T14:38:35",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -7,7 +7,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "949736d92dafd0263c0017f2a6ac18d417c9ddc8a2e67f8fb11b2012e9b132ac",
+      "prompt": "6f49c90e887df6000a55fc6496968d89d7d34bf3900050d2473b509d94859233",
       "say": "TEST: tests/test_add.py\n\ncalc.py: add and sub share one body now\n",
       "detail": "",
       "retryable": null,
@@ -25,7 +25,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 2,
-      "prompt": "2a5d1abf267d1ea86fba62e6c88831150eac86d3fec4e208945a2a7525b756b2",
+      "prompt": "9fcf3cd9911bcacaee3fb006f0d98bfe28fdb938f375f5a949a5bfbd8c4d66e3",
       "say": "TEST: tests/test_add.py\n\ncalc.py: add and sub share one body now\n",
       "detail": "",
       "retryable": null,
@@ -58,7 +58,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "083962993c498bb720805913e349fc44df20185da2752ba576f7119ba5ab76f0",
+      "prompt": "ef0afe84c7524c95c485d0418872c555b3a9a239b2cd81984149555090b175d3",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_add.py\n",
       "detail": "",
       "retryable": null,

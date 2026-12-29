@@ -537,17 +537,28 @@ parks like a plain `spec: breaks`, as
 does `, changed`. a `spec:
 breaks` mark parks the run with no
 question too, but one in the second form, `spec: breaks <file>:<line>,
-already at <code file>:<line> "<quote>"`, whose quote is on that code line
-as the run found it (or, when it is not, on exactly one line of that code
-file as the run found it, which is then the line held: a line counted over
-several files, past the file's end or a few lines off, is placed by its
-quote; a quote on no line or on several, or in a test or spec file, is
-not) and whose plan carries a behaviour `fix: <file>:<line>
-for <the sibling path>`: the code already breaks the line that way, so the
-run fixes that breach test-first rather than asking, the lead's
-recommendation deciding how, and a plain `spec: breaks` of the same spec
-line on the same page is that breach on the new path, fixed with it. the
-test writer names
+already at <code file>:<line> "<quote>"`: by its own words the code broke
+that line before the run, so it is beside the request, asks nothing and
+parks nothing, whether or not its quote is on a line of that file. the head
+says it, and the steps after the plan are told to leave it as it is, a
+behaviour `fix: <file>:<line> for <the path>` for it included. a plain
+`spec: breaks` of the same spec line on the same page is the new path's,
+which is built so that the line holds.
+
+a run changes what the request needs and nothing else. what a step finds
+beside it (an ADJACENT item, that mark) goes to nobody and stops nothing:
+the head lists each defect once under `found beside the request, not
+changed:`, two steps' words on one placed line joined, with whether it lies
+on the same user flow, those first. that is a program's reading: its file is
+one the request names or the run changed, or a file the run changed names
+it. a product file the run changed that neither the request nor the plan
+names (the planner's page, or in a flow with none the pages of the steps
+before the first that writes the product; never a handoff block) is said
+under `changed beyond what the request and the plan name (it stops
+nothing):` with the reason its step gave.
+
+a run an older version stopped on such a mark, to be fixed, is carried on
+as that version began it. in it, the test writer names
 the sibling's test on a `SIBLING TEST:` line, one line per test when the
 marks sit on several code lines, and once its red-test gate passes the
 runner runs each named test alone in a checkout of the start commit, with
@@ -619,10 +630,11 @@ with your answer as the ruling on it and neither proves the mark again nor
 writes `already-broken`, and a carried record that cannot be read parks
 the resumed run at its end.
 
-a step other than the lead that finds such a line is heard too. an ADJACENT
-item of its handoff, not shown fixed by a test, that cites a single line of a
-spec file and a single line of a product file goes to the lead once its
-gates passed, all of that step's items in one numbered ask, once per pair
+a breach on the path the request itself builds or changes stays in the run,
+whoever finds it and however late. an ADJACENT
+item of a step's handoff, not shown fixed by a test, that cites a single line
+of a spec file and a line of a product file this run wrote or changed goes to
+the lead once its gates passed, all of that step's items in one numbered ask, once per pair
 of lines in a run (known by the text of each line, so a change that moves
 them asks nothing twice); so does a DOUBTS line that names a question the
 lead decided by its first words. the step ran on the tree as it is now, so
@@ -662,7 +674,7 @@ the `already-broken` line carries `its test on the start commit reaches:
 <lines>; does not reach: <lines>`. a finding whose every cite was placed
 and is reached by the test of a fixed mark held for it is shown fixed by
 that effect, under `also fixed beside the change:`; any other stays under
-`found beside the change, not fixed:` with `; the runner's check shows
+`found beside the request, not changed:` with `; the runner's check shows
 <spec line> fixed at <file>:<line> as the run found the file (<test>)` and
 each cite's fate (`reached`, `not reached`, `not placed: <why>`), or, with
 no reading of the lines, `it does not place the lines cited here on that
@@ -674,10 +686,16 @@ fixed: <spec line> already broken at <file>:<line> (shown by <test>)` (or,
 when that test is red at the end of the run, `held, shown by <test>, which
 is red at the end of the run: <spec line> already broken at <file>:<line>`,
 and the finding stays under not fixed), `held and not shown broken: <mark>:
-<why>` and `not placed: <mark>: <why>`. each
-held mark sends the run back to
-the step held to a red test for the sibling test, told the line as the run
-found it, and is then shown and fixed as a planned one is; a decision goes
+<why>` and `not placed: <mark>: <why>`. a
+mark sends the run back to the step held to a red test, for a test of the
+request's own path that fails on the code as it is now. such marks are held
+for no proof on the start commit, where that path is not, so what is said
+above of a held mark's fate is read on an older run's record only. the head
+says the finding under `found late on the request's own path, and sent back
+to be put right:`, with each line it cites that changed after it, and says by
+itself a line it cites that this run had not written: a shared line may
+change for the request's own path, and every other path through it changes
+with it. a decision goes
 on record as the lead's, unless it or its why names a test the run started
 with, which sends it up as the test question with the decision as its
 recommendation; a stale line that is the finding's spec line, reads as

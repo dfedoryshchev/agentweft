@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-26T14:50:03",
+  "recorded": "2026-12-27T14:41:14",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -22,7 +22,7 @@
       "step": "patcher.md",
       "task": null,
       "go": 1,
-      "prompt": "949736d92dafd0263c0017f2a6ac18d417c9ddc8a2e67f8fb11b2012e9b132ac",
+      "prompt": "6f49c90e887df6000a55fc6496968d89d7d34bf3900050d2473b509d94859233",
       "say": "TEST: tests/test_add.py\n\ncalc.py: add returned a - b, it returns a + b now\n\nNEEDS: should add() turn down a string, the way sub() does not?\nRECOMMEND: leave it\nSIZE: none if left; one line in calc.py plus a test if a string should be turned down\n",
       "detail": "",
       "retryable": null,
@@ -55,7 +55,7 @@
       "step": "worker.md",
       "task": null,
       "go": 1,
-      "prompt": "083962993c498bb720805913e349fc44df20185da2752ba576f7119ba5ab76f0",
+      "prompt": "ef0afe84c7524c95c485d0418872c555b3a9a239b2cd81984149555090b175d3",
       "say": "FAILS: assert -1 == 3\nTEST: tests/test_add.py\n",
       "detail": "",
       "retryable": null,

@@ -224,7 +224,10 @@ def test_a_step_line_keeps_what_each_figure_in_its_cost_came_to(
     sent = cli_.calls[0]["stdin"].decode("utf-8")
     # a prompt sent to a five-minute cache is priced as the write it is
     first = prices.stored(Decimal(len(sent) // 4) * Decimal("1.25") / 1000000)
-    assert step.get("cost_parts") == {"provider": 0.005, "estimate": first}
+    parts = step.get("cost_parts")
+    assert set(parts) == {"provider", "estimate"} and parts["provider"] == 0.005
+    # a prompt whose price ends on half a millionth is rounded either way
+    assert abs(float(parts["estimate"]) - float(first)) < 1.5e-6
 
 
 def a_run(runs, name, steps):

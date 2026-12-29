@@ -30,16 +30,15 @@ and what TASK.md says about it, each on its own line:
   holds the line unchanged to the end; `, changed` when it changes, narrows
   or drops the line or a test the run started with, which goes to the
   operator. a mark with neither goes to the operator.
-- `spec: breaks TASK.md:<line>, already at <file>:<line> "<the code line's
-  words>"` says the code already breaks that line the same way for a
-  sibling path, quoted from where it does. the run fixes that breach
-  test-first instead of asking: plan it as a behaviour of its own, `-
-  behaviour: fix: TASK.md:<line> for <the sibling path>`, so the line holds
-  for the new path and the old one alike. a quote that is not on that code
-  line, or no `fix:` behaviour, is a plain `breaks`. it is the form also
-  when the fix makes a second line's template print a value escaped or
-  refused: that tension goes on the handoff as an ASSUMED item with its
-  `if wrong:`, never the reason to ask.
+
+a line of TASK.md the code already breaks on a path the request does not
+change is no mark and no question: it is an ADJACENT item of your handoff,
+with the `<file>:<line>` it is broken at, the spec line and what right looks
+like. do not plan it, no step of this run fixes it, and the operator decides
+on it. plan the request's own path so that the line holds for it; a line of
+code that path shares may change for that. when that makes a second line's
+template print a value escaped or refused, that tension goes on the handoff
+as an ASSUMED item with its `if wrong:`, never the reason to ask.
 
 TASK.md saying fields are separated by commas: a `--delimiter` option that
 uses another character only when it is given adds to that line, and making
@@ -68,8 +67,7 @@ is built, said on a line of its own under the question:
 
     SPLIT: the request "<its words, word for word>" reads as <one>, or as <the other>
 
-or `SPLIT: TASK.md:<line> "<the line, word for word>" reads as ...`. how
-an `already at` breach is fixed is your decision too.
+or `SPLIT: TASK.md:<line> "<the line, word for word>" reads as ...`.
 
 a path of a file you plan in that its tests already leave unchecked, seen in
 the code or the tests, may be named for that step on its own line,
