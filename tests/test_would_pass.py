@@ -11,6 +11,8 @@ import sys
 import types
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.flow import reader
 from agentweft.flow import spec as flowspec
@@ -458,3 +460,33 @@ def test_a_redo_is_a_redo_and_the_line_waits(tmp_path, monkeypatch):
     assert asked[:5] == ["planner.md", "tester.md", "worker.md",
                          "reviewer.md", "worker.md"]
     assert asked.count("tester.md") == 1
+
+
+@pytest.mark.parametrize("said", [
+    "none, the tests pin every branch", "None - every branch is pinned",
+    "none: each case has its test", "nothing \u2014 the suite covers it",
+    "none (the tests pin every branch)", "`none`, the tests pin it",
+    "none; the suite covers it" + NL + "CATCH: none",
+    "none, the tests pin it" + NL + "CATCH: -"])
+def test_none_with_its_reason_beside_it_names_nothing(said):
+    assert wouldpass.read("VERDICT: ok" + NL + "WOULD PASS: " + said
+                          + NL) is None
+
+
+@pytest.mark.parametrize("said", [
+    "none of the tests reads the limit", "none is returned for no line",
+    "None-returning parse", "nothing is checked past the first line",
+    "none, except a parse that drops the last line",
+    "none, but a parse that drops the last line would",
+    "None (returned for every line)", "none: return None always",
+    "none, a stub that hands back 0 passes",
+    "none - an empty parse would do", "none: a parse that skips the check",
+    "nothing, unless the limit is 0"])
+def test_a_line_that_only_opens_on_none_still_names_what_it_names(said):
+    assert wouldpass.read("WOULD PASS: " + said + NL) == (said, "")
+
+
+def test_none_with_a_case_under_it_is_read_with_its_case():
+    assert wouldpass.read("WOULD PASS: None, handed back for an empty line"
+                          + NL + "CATCH: parse an empty line" + NL) == (
+        "None, handed back for an empty line", "parse an empty line")

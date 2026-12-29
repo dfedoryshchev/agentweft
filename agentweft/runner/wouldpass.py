@@ -33,17 +33,32 @@ or ruling names and that no later go held red replaced, is listed under not
 done with the step that removed it (`removed`), observed only: the outcome
 stays as it is.
 """
+import re
+
 from . import verbs
 
 KEY = "WOULD PASS"
 CATCH = "CATCH"
 NONE = ("none", "nothing", "n/a", "-")
+# none with its reason after a comma, a colon, a bracket or a dash of its own:
+# a reason that tells of the tests, with no word in it that takes the none back
+# or tells of code, as None is also what a wrong implementation may hand back
+REASONED = re.compile(r"^[*`_]*(?:none|nothing|n/a)[*`_]*"
+                      r"(?:\s*[,;:(\u2013\u2014]|\s+--?\s)"
+                      r"(?=.*\b(?:tests?|suites?|cases?|branch(?:es)?|cover\w*"
+                      r"|pin\w*)\b)(?!.*\b(?:but|except|unless|besides|other"
+                      r"|only|apart|not?|would|pass\w*|return\w*|hand(?:s|ed)"
+                      r"|functions?|implementations?|stubs?)\b)", re.I)
+
+
+def says_none(value):
+    return value.strip().strip("*`_").rstrip(".").lower() in NONE + ("",)
 
 
 def read(output):
     """-> (the wrong implementation, the case) of the first `WOULD PASS:`
     line, the case "" when no `CATCH:` line follows it, or None for no line
-    or `none`."""
+    or `none`, alone or with its reason and no case under it."""
     wrong = None
     catch = ""
     for _, line in verbs.visible(output):
@@ -58,6 +73,8 @@ def read(output):
         elif name == KEY:
             break
     if wrong is None or wrong.strip().rstrip(".").lower() in NONE + ("",):
+        return None
+    if REASONED.match(wrong.strip()) and says_none(catch):
         return None
     return wrong, catch
 
