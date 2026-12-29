@@ -137,7 +137,8 @@ def compared(argv):
     try:
         head = history.named(records, head)
         base = (history.named(records, base) if base
-                else history.previous(records, head))
+                else history.previous([r for r in records if not flow
+                                       or r["flow"] == flow], head))
     except ValueError as e:
         print(str(e))
         return 1

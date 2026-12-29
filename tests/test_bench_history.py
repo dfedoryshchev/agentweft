@@ -358,3 +358,17 @@ def test_a_set_under_another_name_holds_the_same_tasks(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "2/2 -> 2/2" in out, out
     assert code == 0
+
+
+def test_the_base_of_one_flow_is_a_commit_with_records_of_it(tmp_path,
+                                                             capsys):
+    between = "c" * 40
+    scores = kept(tmp_path / "scores.jsonl", record(BASE, "a", "pass"),
+                  record(between, "a", "pass", flow="fix-with-test"),
+                  record(HEAD, "a", "pass"))
+    assert compare(scores, "--head", HEAD) == 1
+    capsys.readouterr()
+    code = compare(scores, "--head", HEAD, "--flow", "build-feature")
+    out = capsys.readouterr().out
+    assert "against " + BASE[:7] in out, out
+    assert code == 0, out
