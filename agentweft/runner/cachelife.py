@@ -104,6 +104,10 @@ def waited(run, step, own, used):
         if name not in WAITED:
             continue
         measured = took.get(key_of(name, g))
+        # a project's own ceiling is set far above what its suite takes, so
+        # it says nothing of the wait
+        if measured is None and getattr(g.get("command"), "ceiling", False):
+            continue
         seconds = g.get("timeout") if measured is None else measured
         if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) \
                 or seconds <= warm.SHORT:

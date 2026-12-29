@@ -141,11 +141,13 @@ class Suite(object):
 
 
 class Command(list):
-    """a gate's command that carries the Suite it runs."""
+    """a gate's command that carries the Suite it runs. `ceiling` is whether
+    the gate's timeout is the project's and not the flow's."""
 
     def __init__(self, words=(), suite=None):
         super().__init__(words)
         self.suite = suite
+        self.ceiling = False
 
 
 def declared(held):
@@ -178,6 +180,7 @@ def apply(fm, held):
                 seconds = suite.timeout if one else suite.suite_timeout
                 if seconds:
                     gate["timeout"] = seconds
+                    gate["command"].ceiling = True
             cold = gate.get("cold")
             if isinstance(cold, dict) and _pytests(cold.get("command")):
                 cold["command"] = suite.command(TEST in cold["command"])

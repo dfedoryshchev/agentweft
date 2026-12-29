@@ -416,6 +416,41 @@ def test_a_run_that_carries_red_tests_starts_on_them(web, capsys):
     assert "patcher.md" in asked
 
 
+def test_the_projects_ceiling_is_no_word_on_how_long_the_suite_takes(web):
+    """an hour's cache costs more to write: only a measured wait buys it."""
+    from agentweft.runner import cachelife
+
+    class Used(object):
+        carry = None
+
+        def cache_lives(self):
+            return ("5m", "1h")
+
+        def own_cache(self):
+            return None
+
+        def runs_commands(self):
+            return True
+
+    class Run(object):
+        timeout = 600
+        keeps_warm = False
+        command_took = {}
+
+        def timeout_for(self, step):
+            return self.timeout
+
+    web.declare(suite_timeout=900)
+    run = Run()
+    run.fm = suites.apply(config("build-feature"),
+                          project.hold(file=str(web.tmp / "web.yml")))
+    assert cachelife.chosen(run, "worker.md", Used()).span == "5m"
+    gate, = [g for s in run.fm.steps for g in s.get("gates") or []
+             if g["gate"] == "command"]
+    run.command_took = {cachelife.key_of("command", gate): 400}
+    assert cachelife.chosen(run, "worker.md", Used()).span == "1h"
+
+
 def ready(web, flow, runs=lambda s, g: True, raw=None, **how):
     fm = config(flow)
     fm.raw.update(raw or {})

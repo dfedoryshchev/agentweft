@@ -849,7 +849,8 @@ a step waits on a slow command when a `command`, `project` or `red-test` gate
 of its own took over five minutes and under an hour in this run. until the
 run has timed that gate, the `timeout` the flow gives it speaks: any over 300,
 an hour or more included, since a timeout is a ceiling and the command may
-still come back within the hour. a command timed at an hour or more outlives
+still come back within the hour. a `suite_timeout:` or `timeout:` from the
+project's own `tests:` says nothing here until the gate is timed. a command timed at an hour or more outlives
 the hour's cache too, so the step gets `5m` and the reason says that. a step
 runs no command itself, so never waits on one, on a provider with no program
 of its own (the **api**), without a shell in its `tools`, or with a timeout of
