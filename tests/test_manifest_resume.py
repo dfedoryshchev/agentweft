@@ -380,3 +380,11 @@ def test_a_manifest_not_in_the_shape_written_is_no_manifest(tmp_path):
         assert manifest.legs(tmp_path) == ([tmp_path], None)
     (tmp_path / manifest.FILE).write_text(json.dumps(good), encoding="utf-8")
     assert manifest.load(tmp_path).start_at(["a.md"]) == "a.md"
+
+
+def test_a_manifest_nested_too_deep_for_json_is_no_manifest(tmp_path):
+    from agentweft.runner import manifest
+
+    (tmp_path / manifest.FILE).write_bytes(b"[" * 200000)
+    assert manifest.load(tmp_path) is None
+    assert manifest.legs(tmp_path) == ([tmp_path], None)

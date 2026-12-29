@@ -907,7 +907,7 @@ def load(folder):
             # on Windows the file is briefly unreadable while the leg that
             # owns it swaps a new copy in; another process reads it then
             time.sleep(0.02)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             return None
     return None
 
