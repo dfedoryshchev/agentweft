@@ -454,9 +454,15 @@ class Run(object):
         start = getattr(self, "start", None)
         if start is None or not start.hashed:
             return
+        looked = getattr(self, "looked", None)
         for rel, now in start.test_changes():
             sha = snapshot._sha(now)
             if self.test_seen.get(rel) == sha:
+                continue
+            # a test an earlier leg left is as it was before this step, and
+            # is the step's that writes tests, where the flow names one
+            if looked is not None and looked[0].get(rel) == sha \
+                    and wrongtest.author({}, self.fm, step, rel):
                 continue
             self.test_seen[rel] = sha
             self.authors.setdefault(start.from_place(rel), step)

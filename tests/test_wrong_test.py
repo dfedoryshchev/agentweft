@@ -9,9 +9,11 @@ canned answers and a real pytest in a git repo.
 """
 import subprocess
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, ".")
+from agentweft.guardrails import snapshot
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, stops
 
@@ -356,3 +358,48 @@ def test_the_claim_is_read_off_its_own_lines_and_never_split_on_a_pipe():
                     'TASK.md:4 "a | b is every key in either"')
     assert wrongtest.read("```" + NL + "WRONG TEST: x" + NL + "```" + NL) \
         is None
+
+
+def test_only_a_test_that_is_as_it_was_before_a_step_is_an_earlier_one_s():
+    start = types.SimpleNamespace(
+        hashed=True, from_place=lambda rel: rel,
+        test_changes=lambda: [("tests/test_a.py", b"left"),
+                              ("tests/test_b.py", b"changed")])
+    run = types.SimpleNamespace(
+        start=start, test_seen={}, authors={},
+        looked=({"tests/test_a.py": snapshot._sha(b"left"),
+                 "tests/test_b.py": snapshot._sha(b"was")}, {}, {}),
+        fm=types.SimpleNamespace(steps=[{"role": "tester", "writes": "tests"},
+                                        {"role": "worker"}]))
+    engine.Run.wrote_tests(run, "worker.md")
+    assert run.authors == {"tests/test_b.py": "worker.md"}
+
+
+def picked_up(tmp_path, monkeypatch):
+    """-> (the steps asked, the prompts they were sent, the exit code) of a
+    run picked up at its worker, which then calls the test an earlier leg's
+    tester wrote wrong."""
+    answers = {"planner.md": [PLAN], "tester.md": [TESTER],
+               "worker.md": ["", claim("tests/test_mul.py::test_mul"),
+                             WORKER],
+               "reviewer.md": [OK], "reviewer-runs.md": [OK]}
+    writes = {"tester.md": [("tests/test_mul.py", WRONG),
+                            ("tests/test_mul.py", RIGHT)],
+              "worker.md": [("", ""), ("", ""), ("calc.py", AFTER)]}
+    asked, sent, code, folder, _ = run_it(tmp_path, monkeypatch, answers,
+                                          writes)
+    assert code == stops.EXIT_STOP
+    before = len(asked)
+    monkeypatch.setattr(sys, "argv", [
+        "run.py", "build-feature", "--force", "--flows", str(FLOWS),
+        "--workdir", "project", "--resume", folder.name])
+    code = engine.main()
+    return asked[before:], sent[before:], code
+
+
+def test_a_run_picked_up_sends_a_wrong_test_to_the_step_that_wrote_it(
+        tmp_path, monkeypatch):
+    asked, _, code = picked_up(tmp_path, monkeypatch)
+    assert asked[:4] == ["worker.md", "tester.md", "worker.md",
+                         "reviewer.md"]
+    assert code == stops.EXIT_OK
