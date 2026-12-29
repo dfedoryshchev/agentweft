@@ -1078,7 +1078,9 @@ before its fence (`retrofence.interrupted`), and `retrofence.undo` puts back
 every path it wrote, saving what is there first. a run starting in that
 place does so before it reads the place, for each such journal of a run
 known not to be running now, prints one `retro cut off:` line per path and
-closes the journal, so it is put back once. a path changed after the
+closes the journal, so it is put back once. with the journal closed, the
+copy it kept of a file that may hold a secret (`gates.md`) is deleted, unless
+the path stayed as the retro left it: then that copy is the only one. a path changed after the
 journal's last line (a few seconds left for the retro's last write), and
 every path when HEAD moved since that run ended, may be the operator's
 later work: it stays as found, named in one line. a journal that cannot be

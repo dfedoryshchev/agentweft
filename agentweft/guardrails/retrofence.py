@@ -64,7 +64,8 @@ from agentweft.guardrails import briefing, factsguard, retroedits
 from agentweft.guardrails.shellwrite import JOURNAL_FILE, PRE
 from agentweft.guardrails.snapshot import (SKIP_DIRS, TEST_MODULE,
                                            TOOLING_DIRS, WHOLE_FILE, _git,
-                                           is_runners, is_spec, is_test)
+                                           is_runners, is_spec, is_test,
+                                           may_hold_secret)
 from agentweft.mcp import preflight
 
 KEPT = "kept"
@@ -1282,21 +1283,39 @@ def journal_head(where):
     return head if isinstance(head, str) and head else None
 
 
-def close_journal(where):
-    """end the journal `where` with its closing line: its fence ran."""
+def close_journal(where, fenced=None):
+    """end the journal `where` with its closing line: its fence ran. the
+    copy of a file that may hold a secret goes then, when `fenced` kept or
+    put back what the retro made of it or the place holds the same: any
+    other copy is the one there is."""
     try:
         with open(str(Path(where) / JOURNAL_FILE), "a",
                   encoding="utf-8") as f:
             f.write(json.dumps({"closed": True}) + "\n")
-    except OSError:
-        pass
+        place, pre, _ = journal_of(where)
+    except (OSError, JournalUnread):
+        return
+    settled = set(e["path"] for e in getattr(fenced, "entries", ())
+                  if e["gate"] in (KEPT, RESTORED))
+    held = [(rel, seen.data) for rel, seen in pre.items()
+            if seen.data is not None]
+    stay = set(_sha(data) for rel, data in held
+               if rel not in settled and _read(place / rel) != data)
+    for rel, data in held:
+        if _sha(data) in stay or not may_hold_secret(place, rel, data):
+            continue
+        try:
+            (Path(where) / PRE / _sha(data)).unlink()
+        except OSError:
+            pass
 
 
 def journal_of(where):
     """-> (the place, {path: what it was before the retro's tools first
     wrote it}, whether the journal was closed) of the journal folder
     `where`. raises JournalUnread when the journal, its opening line, a
-    line or the bytes one names cannot be read."""
+    line or the bytes one names cannot be read; a copy gone from a closed
+    one is none (`close_journal`), and its path is left out."""
     try:
         raw = (Path(where) / JOURNAL_FILE).read_text(encoding="utf-8")
         lines = [json.loads(l) for l in raw.splitlines() if l.strip()]
@@ -1306,6 +1325,8 @@ def journal_of(where):
             or not isinstance(lines[0].get("opened"), str):
         raise JournalUnread("it has no opening line")
     pre, closed = {}, False
+    ended = any(isinstance(i, dict) and i.get("closed") is True
+                for i in lines[1:])
     for item in lines[1:]:
         if isinstance(item, dict) and item.get("closed") is True:
             closed = True
@@ -1322,6 +1343,8 @@ def journal_of(where):
         sha = item.get("sha256")
         data = _read(Path(where) / PRE / str(sha)) \
             if item.get("kind") == FILE else None
+        if ended and data is None and item.get("kind") == FILE:
+            continue
         if data is None or _sha(data) != sha \
                 or not isinstance(item.get("mode"), int):
             raise JournalUnread("no copy of " + rel + " can be read")

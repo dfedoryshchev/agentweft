@@ -800,7 +800,7 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         if journal is not None and called is None:
             retrofence.said_too(fenced, retrofence.CALLS_UNREAD)
         if opened is not None:
-            retrofence.close_journal(opened)
+            retrofence.close_journal(opened, fenced)
         if gate is not None and hasattr(trail, "gate_seconds"):
             trail.gate_seconds += gate.seconds
     paged = None
@@ -969,7 +969,7 @@ def cut_off_one(where, folder, here):
            + e["path"] + ": " + e["why"] for e in fenced.entries]
     if fenced.note:
         out.append(fenced.note)
-    retrofence.close_journal(where)
+    retrofence.close_journal(where, fenced)
     return out
 
 
