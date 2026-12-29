@@ -339,22 +339,24 @@ def handed(root, paths, found=None):
     globs, the project's), and within one of those `important` before the
     rest and the most honoured first, path by path in the order given."""
     found = read(root) if found is None else found
+    # keyed on the entry, not its id: two branches merged can leave two
+    # entries one id, and each still holds
     seen, order, near = set(), [], {}
     for path in paths:
         rel = relative(root, path)
         for fact in lookup(root, path, found=found):
             ranks = [r for r in (rank(s, rel) for s in fact.scopes)
                      if r is not None]
-            near[fact.id] = min(ranks + [near.get(fact.id, 10 ** 7)])
-            if fact.id not in seen:
-                seen.add(fact.id)
+            near[id(fact)] = min(ranks + [near.get(id(fact), 10 ** 7)])
+            if id(fact) not in seen:
+                seen.add(id(fact))
                 order.append(fact)
 
     def honoured(f):
         m = HONOURED.search(f.get("seen"))
         return int(m.group(1)) if m else 0
 
-    return sorted(order, key=lambda f: (f.status != LIVE, near[f.id],
+    return sorted(order, key=lambda f: (f.status != LIVE, near[id(f)],
                                         f.label != "important", -honoured(f)))
 
 

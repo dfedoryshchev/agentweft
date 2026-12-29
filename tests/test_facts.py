@@ -244,3 +244,14 @@ def test_a_heading_of_more_words_stays_in_the_entry_it_is_written_in(
         entry("F-0001", "pkg/a.py", "a.py never prints")
         + "## F-0002 is what this one came from\n")
     assert [f.id for f in facts.read(tmp_path)] == ["F-0001"]
+
+
+def test_two_entries_that_share_an_id_are_both_handed(tmp_path):
+    put(tmp_path, "pkg/a.py", "x = 1\n")
+    put(tmp_path, "facts/pkg/_folder.md",
+        entry("F-0003", "pkg/", "pkg code never imports requests"))
+    put(tmp_path, "facts/pkg/a.py.md",
+        entry("F-0003", "pkg/a.py", "a.py keeps the v1 parser"))
+    assert sorted(f.claim for f in facts.handed(
+        tmp_path, ["pkg/a.py", "pkg/a.py"])) \
+        == ["a.py keeps the v1 parser", "pkg code never imports requests"]
