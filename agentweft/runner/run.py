@@ -18,7 +18,7 @@ from agentweft.flow.spec import (MID_BUILD, RED_PROOF, REVIEWER,
 from agentweft.guardrails import (baseline, boundary, briefing, defaults,
                                   fence, gates, redorder, rulings,
                                   shellwrite, snapshot, specfiles, starttests,
-                                  testedits, testlog, worktree)
+                                  suites, testedits, testlog, worktree)
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import Result
 from agentweft.guardrails.gates.redtest_gate import named_test, truth
@@ -144,6 +144,8 @@ class Run(object):
             self.budget.max_calls += 1
         self.caps = {}
         self.project = held or project.hold(self.workdir)
+        self.suites = suites.declared(self.project)
+        fm = self.fm = suites.apply(fm, self.project)
         named = providers.connectors.declared(fm, self.project)
         self.connectors = named
         # an override replaces the per-step ones too. half a run on the pinned
@@ -2332,6 +2334,7 @@ class Run(object):
             prompt = prompt + testmap.as_prompt(self.workdir, [
                 self.task_text or "", self.produced.get(PLANNER, "")])
             prompt = prompt + testmap.supplied(self.supplied(step))
+        prompt = prompt + suites.told(getattr(self, "suites", None))
         if getattr(self, "unmoved", None) is not None:
             prompt = prompt + commits.TOLD
         # the grant goes out with the role's own rules, before whatever this

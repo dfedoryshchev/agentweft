@@ -353,6 +353,45 @@ read, grep, write, edit, shell, browser`. a tier is `spec.TIERS` and a grant is
 `spec.GRANTS`, borrowed rather than restated, because a second list of what
 `strong` means is how one repo grows two answers.
 
+### a project whose tests are not on pytest
+
+the shipped flows start pytest. a project on another runner says so in its
+project.yml, and a flow is run on it with no copy of the flow:
+
+    tests:
+      - name: unit
+        runner: vitest
+        files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+        start: [node, node_modules/vitest/vitest.mjs]
+        timeout: 120          # seconds for one file
+        suite_timeout: 900    # seconds for all of them
+
+every `red-test`, `red-first` and `command` gate whose command starts pytest
+then starts this runner; a lint or any other command is left to the flow. the
+file says how the runner starts and agentweft adds the rest: `run <file>` or
+`run`, `--allowOnly=false`, and junit to the results file where the flow's own
+command names `{results}`. `args:` goes on every run and `suite_args:` on a run
+of the whole suite; an option agentweft gives (`--reporter`, `--outputFile`,
+`--allowOnly`) or one that never ends (`--watch`, `--ui`) is refused there.
+without `timeout:` or `suite_timeout:` the flow's own stands. `start:` names
+the runner itself: `npx` is a `.cmd` file on Windows and is refused.
+
+every step is told the runner, what a test file is called (`files:`) and to
+name the file alone on its `TEST:` line, and the head of the handoff says which
+suite it was. a run whose `files:` name no test file yet says so as it starts
+and goes on. the acceptance checks are written for pytest, so they make no call
+and say why.
+
+one suite, and vitest is the only runner there is. a project on pytest needs no
+`tests:`. the gates read this runner as they read any command they have no
+reader for, by its exit code: vitest exits 1 for a test that failed, for a file
+that did not load and for a filter that matched nothing, and node exits 1 when
+vitest is not installed, so red here means "exited 1" and no more. that holds
+for the red-first gate too, which runs in a checkout of the start commit: git
+does not hold `node_modules`, so a runner started from there exits 1 whatever
+the test says. `control:` (a small test file known to be green) and
+`replay: off` are checked and read by nothing yet.
+
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats
 name a path in their own prose; 0 of the 24 steps on the flow side do, because
 a flow's prompt names nothing outside itself. that row is the gap, and it does

@@ -26,9 +26,10 @@ the run is not credited with what was there before it.
 it is observed, as the retro is apart: its own line in steps.jsonl carries the
 count, and a run with an item not met says on its head only what it would
 have ended as; the outcome and the exit code are never changed for it. a
-count that could not be made (no start commit, no test command, the call cap
-reached, a failed call, an empty answer, no item counted, an error) is said
-on that line alone as not run, never as met, and never stops the run.
+count that could not be made (no start commit, no test command, a project
+whose `tests:` name another runner than pytest, the call cap reached, a failed
+call, an empty answer, no item counted, an error) is said on that line alone
+as not run, never as met, and never stops the run.
 """
 import os
 import re
@@ -141,6 +142,10 @@ def command(fm):
 def unready(run, fm):
     """-> why no check could be run in this run, so no call is made for
     them, or ""."""
+    declared = getattr(run, "suites", None)
+    if declared:
+        return ("each check is written for pytest, and the project's tests"
+                " run on " + declared[0].runner)
     start = getattr(run, "start", None)
     if start is None or not getattr(start, "start", None) \
             or getattr(start, "why", None):

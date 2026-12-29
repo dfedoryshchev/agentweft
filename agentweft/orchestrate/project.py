@@ -50,7 +50,7 @@ NEEDS = {"project": "needs a top-level `project:` block with at least"
 NEEDS_NAME = ("project: needs a `name:`, as in"
               " agentweft/orchestrate/project.example.yml")
 KNOWN = ("project", "read_first", "standards", "coverage", "gates", "roles",
-         "fence", "spec", "connectors", "env", "commits")
+         "fence", "spec", "connectors", "env", "commits", "tests")
 # the one word `commits:` takes here. the modes a run commits in are the
 # flow's to say (`runner/commits.py`)
 NEVER = "never"
@@ -261,6 +261,10 @@ class Project(object):
     def commits(self):
         return self.raw.get("commits")
 
+    def tests(self):
+        """-> the suites it declares, as written (`guardrails/suites.py`)."""
+        return list(self.raw.get("tests") or [])
+
 
 def _strings(bad, where, value):
     if not isinstance(value, list):
@@ -450,12 +454,18 @@ def _check_commits(bad, said):
                    " `commits:`")
 
 
+def _check_tests(bad, block):
+    from agentweft.guardrails import suites
+
+    bad.extend("tests: " + c for c in suites.check(block))
+
+
 CHECKS = (("project", _check_project), ("read_first", _check_read_first),
           ("standards", _check_standards), ("coverage", _check_coverage),
           ("gates", _check_gates), ("roles", _check_roles),
           ("fence", _check_fence), ("spec", _check_spec),
           ("connectors", _check_connectors), ("env", _check_env),
-          ("commits", _check_commits))
+          ("commits", _check_commits), ("tests", _check_tests))
 
 
 def check(raw):
@@ -476,6 +486,9 @@ def check(raw):
     # a bare `commits:` would otherwise read as a project that takes commits
     if "commits" in raw and raw["commits"] is None:
         _check_commits(bad, None)
+    # a bare `tests:` would otherwise run the flow's pytest
+    if "tests" in raw and raw["tests"] is None:
+        _check_tests(bad, None)
     _unknown(bad, "", raw, KNOWN)
     for key, checker in CHECKS:
         if raw.get(key) is not None:

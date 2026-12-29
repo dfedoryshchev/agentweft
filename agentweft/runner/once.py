@@ -76,6 +76,7 @@ def run_once(flow, provider=None, task=None, trail=None, workdir=None):
 def scored(flow, fm, provider, task, trail, workdir):
     by_role = resolver.resolve(fm.raw, flow_path(flow), fm.promises.as_prompt())
     run = Run(flow, fm, by_role, provider=provider, task=task, workdir=workdir)
+    fm = run.fm
     route = router.Router(fm)
     run.ups = route.ups
     kept = trace.Trail(Path(trail)) if trail is not None else None

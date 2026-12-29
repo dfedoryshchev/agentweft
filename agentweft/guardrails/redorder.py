@@ -115,13 +115,14 @@ def ordered(fm):
 
 def test_command(fm):
     """-> the first command of a red-test or red-first gate in the flow that
-    runs one test, or None."""
+    runs one test, or None. one that carries a suite keeps it
+    (`suites.Command`)."""
     for s in fm.steps:
         for g in s.get("gates") or []:
             cmd = g.get("command")
             if g.get("gate") in TEST_GATES and isinstance(cmd, (list, tuple)) \
                     and "{test}" in cmd:
-                return list(cmd)
+                return copy.copy(cmd) if isinstance(cmd, list) else list(cmd)
     return None
 
 

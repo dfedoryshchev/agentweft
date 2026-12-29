@@ -90,13 +90,14 @@ def numbered(gates):
 
 def testing(gates):
     """-> `gates`, those of a step that fit one promise, without the commands
-    that run no test when another of them runs pytest: a lint beside the
-    suite shows nothing of the suite."""
+    that run no test when another of them runs pytest or the project's
+    declared suite: a lint beside the suite shows nothing of the suite."""
     from .starttests import pytest_at
 
     tests = [g for g in gates if g[0] == "command"
              and isinstance(g[2].get("command"), (list, tuple))
-             and pytest_at(g[2]["command"]) is not None]
+             and (getattr(g[2]["command"], "suite", None) is not None
+                  or pytest_at(g[2]["command"]) is not None)]
     return tests or gates
 
 

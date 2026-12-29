@@ -103,3 +103,15 @@ spec: [TASK.md, docs/architecture.md, docs/api]
 # only word it takes, and a flow with `commits: wip` or `squash` is refused.
 #
 # commits: never
+
+# the runner the project's tests are on, when it is not pytest. every gate of a
+# flow that starts pytest starts this one in its place, and every step is told.
+# `start` is how the runner starts here, the runner itself and no npx; the words
+# for one file, the whole suite and a results file are agentweft's to add. one
+# suite, and vitest is the only runner there is. see docs/orchestrate.md.
+#
+# tests:
+#   - name: unit
+#     runner: vitest
+#     files: ["src/**/*.test.ts", "src/**/*.test.tsx"]
+#     start: [node, node_modules/vitest/vitest.mjs]

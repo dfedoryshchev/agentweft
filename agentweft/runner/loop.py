@@ -5,7 +5,7 @@ import traceback
 
 from agentweft.flow.spec import REVIEWER, parks_on_fallback
 from agentweft.guardrails import (baseline, briefing, police, redorder,
-                                  signoff, skips, snapshot)
+                                  signoff, skips, snapshot, suites)
 from agentweft.guardrails.budget import CAP, REACHING
 from agentweft.guardrails import blocks, sacrifice
 from agentweft.guardrails.gates.base import machines
@@ -312,7 +312,9 @@ def go(leg):
                               worktree=worktrees.lines(
                                   made, run.committer.branch),
                               headline=worktrees.headline(made),
-                              project_file=run.project.said(),
+                              project_file=" ".join(filter(None, (
+                                  run.project.said(),
+                                  suites.said(run.suites)))),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),

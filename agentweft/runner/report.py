@@ -30,8 +30,10 @@ FILE = "handoff.json"
 def of_run(run, runs=None):
     """-> the handoff.json object of the run named `run`, None for none."""
     from agentweft.flow.spec import step_id
+    from agentweft.orchestrate import project
 
     from . import summary
+    from .begin import on_suites
     from .config import config_of
 
     folders = events.legs_of(run, runs)
@@ -41,7 +43,7 @@ def of_run(run, runs=None):
     record = manifest.load(newest)
     status, reason = taskstate.of_record_asked(record)
     try:
-        fm = config_of(record.data)
+        fm = on_suites(config_of(record.data), project.kept(newest))
         roles = dict((step_id(s), s["role"]) for s in fm.steps)
     except Exception as e:
         return {"v": V, "run": record.origin, "leg": record.run,

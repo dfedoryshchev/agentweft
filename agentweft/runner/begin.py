@@ -11,7 +11,7 @@ from agentweft.roles import resolver
 from .config import config, due, steps, where
 from agentweft.flow.spec import REVIEWER, lead_of, off_lead, step_id
 from agentweft.guardrails import (baseline, briefing, factsguard, redorder,
-                                  sacrifice, signoff, skips, snapshot)
+                                  sacrifice, signoff, skips, snapshot, suites)
 from agentweft.orchestrate import decisions, park, project
 from agentweft.providers import connectors
 
@@ -107,6 +107,19 @@ def gate_pythons(fm, runs=None):
             return python + " -m pytest: " + said, []
         PYTEST_STARTS.add(found.path)
     return "", out
+
+
+def on_suites(fm, held, place=None):
+    """-> `fm` on the suites a run's project file declares, as `Run` makes
+    it, `fm` itself when that file or its place cannot be read: `Run` says
+    why, in the words it says it to every caller, and a report of a run that
+    ended is still read."""
+    import yaml
+
+    try:
+        return suites.apply(fm, held or project.hold(where(fm, place)))
+    except (ValueError, yaml.YAMLError):
+        return fm
 
 
 def gate_runs(skipped, tests_skipped):
@@ -897,7 +910,9 @@ def set_up(unrecorded):
             return 1
         for line in lacking:
             print(line)
-    refused, pythons = gate_pythons(fm, gate_runs(held_skips, tests_skipped))
+    refused, pythons = gate_pythons(
+        on_suites(fm, held_project, started_in or named),
+        gate_runs(held_skips, tests_skipped))
     if refused:
         print(refused)
         return 1
@@ -963,6 +978,7 @@ def set_up(unrecorded):
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
                   chosen=chosen, efforts=efforts, routes=routes,
                   connector=run_default, held=held_project)
+        fm = run.fm
         run.goal = aim
         if decisions.linked(run.workdir):
             raise ValueError(decisions.linked(run.workdir))
@@ -1323,6 +1339,14 @@ def set_up(unrecorded):
     if run.project.named:
         record.data["project"] = str(run.project.path)
         print(run.project.said())
+    if run.suites:
+        print(suites.said(run.suites))
+        none = suites.unmatched(run.suites, [
+            run.start.from_place(rel) for rel in run.start.tests]) \
+            if run.start is not None and run.start.hashed else []
+        if none:
+            print("no test file of the place is named by files: "
+                  + ", ".join(none))
     if held:
         record.data["caps"] = held
     if made:
