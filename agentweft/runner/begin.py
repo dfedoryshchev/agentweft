@@ -1445,6 +1445,9 @@ def set_up(unrecorded):
                 question, answer, kind, files, lead=leads, step=start,
                 also=handed))
             print("ruled: " + start + " runs again with the answer")
+    if pick_up and start not in run.ruled:
+        # the go the last answer was handed to may have been cut off
+        run.ruled[start] = ruling.earlier(run.told.get(start))
     return Leg(flow=flow, fm=fm, run=run, route=route, record=record,
                folder=folder, run_id=run_id, started=started, ticks=ticks,
                clock=clock, made=made, origin=origin, earlier=earlier, asked=asked,

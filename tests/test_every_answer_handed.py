@@ -9,7 +9,7 @@ import sys
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.runner import asking, engine, stops
+from agentweft.runner import asking, engine, errors, stops
 
 from test_lead import (AFTER, DECIDED, INTS, NEEDS, OK, PLAN, TEST, TESTER,
                        TESTER_ASKS, WORKER, run_it)
@@ -83,6 +83,32 @@ def test_a_later_answer_to_the_same_question_is_the_last_one_read(
     assert "the later one holds" in last
     assert last.index(FIRST) < last.rindex(SECOND)
     assert last.rstrip().endswith(SECOND)
+
+
+def test_an_answer_whose_go_was_cut_off_is_handed_again_with_no_new_one(
+        tmp_path, monkeypatch):
+    a_flow(tmp_path, monkeypatch, gated=False)
+    sent = []
+    says = [asks(HOW), errors.Outage("hit your limit", "7pm"), "done" + NL]
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        if step != "a.md":
+            assert FIRST not in prompt
+            return "done by another" + NL, False
+        sent.append(prompt)
+        if isinstance(says[len(sent) - 1], Exception):
+            raise says[len(sent) - 1]
+        return says[len(sent) - 1], False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    run(monkeypatch, "ask", "--force")
+    for more in (["--answer", FIRST], []):
+        code = run(monkeypatch, "ask", "--force", "--resume",
+                   folders(tmp_path)[-1].name, *more)
+    assert code == stops.EXIT_OK and len(sent) == 3
+    assert sent[1].count(FIRST) == sent[2].count(FIRST) == 1
+    assert sent[2].index(EARLIER) < sent[2].index(asks(HOW).strip()) \
+        < sent[2].index(FIRST)
 
 
 CONFLICT = ('CONFLICT: TASK.md:2 "amounts are strings with 2 decimals"' + NL

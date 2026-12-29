@@ -1822,8 +1822,9 @@ before, with the question and the answer at the very end of its prompt. a step
 that asks more than once in a run, of you or of the lead, is handed every
 answer it was given, each under its question, the newest last, and an answer
 that amended the request among them: where two speak of one thing the later one
-holds. the question, the answer and who gave it go into `decisions.md` in the place the
-run works in, so the ruling sits beside the code it changes and the handoff
+holds. a leg that carries on with no answer of its own, as after a provider's
+limit, hands the step it starts at the ones it was given. the question, the
+answer and who gave it go into `decisions.md` in the place the run works in, so the ruling sits beside the code it changes and the handoff
 lists it as on record. the runner also keeps its own record of every entry
 it writes, with a sha256 and who wrote it (`answer`, `lead`, `cap`), as
 `runs/<run-id>/rulings.json`; an entry in `decisions.md` that is neither in
