@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 
 sys.path.insert(0, ".")
+from agentweft.guardrails import prices
 from agentweft.guardrails.gates import base as gates_base
 from agentweft.runner import engine, handoff, spend, stops, summary, trace
 
@@ -221,7 +222,8 @@ def test_a_step_line_keeps_what_each_figure_in_its_cost_came_to(
     assert engine.main() == 0
     [step] = steps_of(the_folder())
     sent = cli_.calls[0]["stdin"].decode("utf-8")
-    first = round((len(sent) // 4) / 1000000.0, 6)
+    # a prompt sent to a five-minute cache is priced as the write it is
+    first = prices.stored(Decimal(len(sent) // 4) * Decimal("1.25") / 1000000)
     assert step.get("cost_parts") == {"provider": 0.005, "estimate": first}
 
 

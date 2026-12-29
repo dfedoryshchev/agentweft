@@ -121,11 +121,12 @@ def stated(r):
 def one_go(table, r, model):
     """-> Priced for a go the provider never answered for."""
     from agentweft.guardrails import prices
+    from agentweft.guardrails.budget import span_of
 
     if r.usage is not None:
         return prices.of_reply(table, r, asked=model)
     return table.estimate(r.model or model, r.guess or 0, 0,
-                          getattr(r, "endpoint", None))
+                          getattr(r, "endpoint", None), span_of(r))
 
 
 def or_answered(replies, model):

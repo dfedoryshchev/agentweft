@@ -9,9 +9,10 @@ from pathlib import Path
 
 from agentweft.flow.spec import CACHE
 
-from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, less, model_for, model_said, no_work, number,
-                   register, say_again, unsent)
+from .base import (CUT, KEPT_WARM, TERSE_SHARE, Life, Provider, Reply, Usage,
+                   again, asked_for, came_back, cap_for, effort_said, less,
+                   model_for, model_said, no_work, number, register,
+                   say_again, unsent)
 
 PIPE = subprocess.PIPE
 
@@ -127,9 +128,12 @@ AHEAD = SWITCHES + ("CLAUDE_CODE_GATEWAY_TOKEN",
                     "ANTHROPIC_ORGANIZATION_ID")
 LOGINS = ("CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN")
 SCRUB_VAR = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"
-# an api key's cache lives 5 minutes unless asked for the hour, and a step
-# waiting on a gate or a sibling is often longer than that
-ON_KEY = {"CLAUDE_CODE_PROMPT_CACHE_TTL": "1h", SCRUB_VAR: "1"}
+ON_KEY = {SCRUB_VAR: "1"}
+# how long the cli asks the prompt cache of its own conversation, and of its
+# subagents', to live; a subagent's is done with once it answers
+TTL_VAR = "CLAUDE_CODE_PROMPT_CACHE_TTL"
+SUB_TTL_VAR = "CLAUDE_CODE_SUBAGENT_PROMPT_CACHE_TTL"
+SHORT_LIFE, LONG_LIFE = CACHE
 # every step loads only the person's settings, but a settings `env` block the
 # cli did load would be applied over the process environment, so a credential
 # a step is handed is also pinned to where the person sends it
@@ -1135,6 +1139,8 @@ class CliProvider(Provider):
         switched to (`routes`), and the names the provider's `env` and the
         operator's OPERATOR_ENV list. nothing else the run holds, its keys and
         tokens included, reaches the model's process."""
+        from . import connectors
+
         keep = set(BASE)
         listed = self.opts.get("env") or ()
         if isinstance(listed, str):
@@ -1156,6 +1162,12 @@ class CliProvider(Provider):
         if own and (self.connector or operator_listed()
                     or any(switched_on(route.get(s)) for s in ROUTES)):
             out.setdefault(SCRUB_VAR, "1")
+        life = self.cache_life()
+        if life is not None:
+            out[TTL_VAR] = life.span
+            out.setdefault(SUB_TTL_VAR, SHORT_LIFE)
+        elif own and self.auth == connectors.KEY:
+            out[TTL_VAR] = LONG_LIFE
         return self.credential(out)
 
     def credential(self, env):
@@ -1465,6 +1477,14 @@ class CliProvider(Provider):
     def cache_lives(self):
         return CACHE if is_claude(self.command) else ()
 
+    def own_cache(self):
+        """the block's `cache:`, else the lifetime the operator's environment
+        sets for the cli."""
+        said = os.environ.get(TTL_VAR, "").strip()
+        return Provider.own_cache(self) or (
+            Life(said, TTL_VAR + " in the operator's environment says so")
+            if said in self.cache_lives() else None)
+
     def holds(self, session):
         """the cli keeps its sessions itself, under its projects folder. one
         that folder does not have would fail every go at carrying it on; a
@@ -1571,10 +1591,12 @@ class CliProvider(Provider):
     def ask(self, prompt, timeout=None):
         carry = self.carry
         chosen = str(uuid.uuid4()) if carry is not None else None
-        reply = self.go(prompt, timeout, carry, chosen)
+        life = self.cache_life()
+        reply = asked_for(self.go(prompt, timeout, carry, chosen), life)
         if reply.session and self.cache_lives():
-            say_again(reply, *asked_in(reply.session,
-                                       (carry or {}).get("from")))
+            asked = asked_in(reply.session, (carry or {}).get("from"))
+            say_again(reply, *asked)
+            reply.came_back = came_back(*asked)
         return reply
 
     def warm(self, carry, timeout=None, stop=None):
@@ -1582,9 +1604,12 @@ class CliProvider(Provider):
 
         if not is_claude(self.command):
             return None
+        span = carry.get("cache")
         try:
-            return self.go(WARM, timeout, carry, None, carry.get("effort"),
-                           stop)
+            return asked_for(
+                self.go(WARM, timeout, carry, None, carry.get("effort"),
+                        stop),
+                Life(span, KEPT_WARM) if span else None)
         except stopping.Asked:
             # the keep-warm thread has no one above it to carry the stop to
             return None
@@ -1607,6 +1632,9 @@ class CliProvider(Provider):
             return unsent(str(e))
         flags = session_flags(carry, chosen) if carry is not None else ()
         warming = carry is not None and not chosen
+        if warming and carry.get("cache"):
+            # `self.cache` is the call another thread may be making
+            env[TTL_VAR] = carry["cache"]
         if is_claude(self.command) and timeout and env is not None:
             env[BG_WAIT_VAR] = str(bg_wait(timeout, env.get(BG_WAIT_VAR)))
         argv, stdin = self.argv(prompt, flags, effort,

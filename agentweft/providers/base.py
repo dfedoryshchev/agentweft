@@ -114,16 +114,23 @@ class Reply(object):
     `retry_after` is the seconds the server asked to be left before going
     again (its Retry-After), None when it asked none.
 
+    `lifetime` is the Life the call asked its prompt cache for, None for a
+    call that asked for none.
+
     `again` is what the call wrote to the prompt cache that its session had
     read before (`written_again`), None when the provider's usage does not
     tell. `again_first` is the tokens of it that the go's first request wrote,
     the part the token cap leaves out.
+
+    `came_back` is whether a go that carried a session on read any of it from
+    the cache (`came_back`), None when that was not told request by request.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
                  "writes", "kept", "turns", "blocked", "ended", "unknown",
-                 "endpoint", "retry_after", "again", "again_first")
+                 "endpoint", "retry_after", "lifetime", "again", "again_first",
+                 "came_back")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
@@ -134,8 +141,10 @@ class Reply(object):
         self.unknown = None
         self.endpoint = None
         self.retry_after = None
+        self.lifetime = None
         self.again = None
         self.again_first = 0
+        self.came_back = None
         self.blocked = blocked
         self.turns = turns
         self.kept = kept
@@ -206,6 +215,19 @@ def say_again(reply, requests, start):
     reply.again = written_again(requests, start)
     reply.again_first = sum(n for _, _, n in written_again(
         requests[:start + 1], start)) if reply.again else 0
+
+
+def came_back(requests, start):
+    """-> whether the `start`th of a session's `requests`, the first of a go
+    that carried it on, read back any of what the session had written: more
+    than the session's own first request found, which others had cached. None
+    when no earlier go is there to tell by, or a request does not say."""
+    if not 0 < start < len(requests):
+        return None
+    was, now = (usage.get("cache_read_input_tokens")
+                if isinstance(usage, dict) else None
+                for _, usage in (requests[0], requests[start]))
+    return now > was if is_count(was) and is_count(now) else None
 
 
 def unsent(detail):
@@ -364,6 +386,19 @@ class Life(collections.namedtuple("Life", "span why")):
     __slots__ = ()
 
 
+OWN_CACHE = "its connector says so"
+KEPT_WARM = "it keeps its session's cache"
+
+
+def asked_for(reply, life):
+    """-> `reply`, naming the Life its call asked for when it was sent."""
+    from agentweft.guardrails.budget import UNSENT
+
+    if reply is not None and reply.metered != UNSENT:
+        reply.lifetime = life
+    return reply
+
+
 class Provider(object):
     name = "provider"
     # whether a call on no connector takes the operator's MODEL / EFFORT when
@@ -440,7 +475,14 @@ class Provider(object):
     def own_cache(self):
         """-> the Life this provider's block names, None for none."""
         said = self.opts.get("cache")
-        return Life(said, "its connector says so") if said else None
+        return Life(said, OWN_CACHE) if said else None
+
+    def cache_life(self):
+        """-> the Life the call about to be made asks its prompt cache for:
+        the runner's choice, else the provider's own; None when neither says
+        or the call asks for none."""
+        return (self.cache or self.own_cache()) if self.cache_lives() \
+            else None
 
     def runs_commands(self):
         """-> whether a step on this provider can run a command itself: the

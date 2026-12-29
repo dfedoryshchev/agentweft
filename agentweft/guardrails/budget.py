@@ -71,6 +71,13 @@ def again_first(reply):
         usage.cache_creation_input_tokens, getattr(reply, "again_first", 0))
 
 
+def span_of(reply):
+    """-> the lifetime the call `reply` came from asked its prompt cache for,
+    None for one that asked for none."""
+    life = getattr(reply, "lifetime", None)
+    return life.span if life is not None else None
+
+
 class Budget(object):
     def __init__(self, max_calls=0, max_tokens=0, prices=None):
         self.max_calls = int(max_calls or 0)
@@ -151,7 +158,8 @@ class Budget(object):
             self.price(self.prices.estimate(
                 getattr(answer, "model", None) or model,
                 len(prompt) // CHARS_PER_TOKEN, 0,
-                getattr(answer, "endpoint", None)), estimated=True)
+                getattr(answer, "endpoint", None),
+                span_of(answer)), estimated=True)
         else:
             text = getattr(answer, "text", answer) or ""
             self.estimated += (len(prompt) + len(text)) // CHARS_PER_TOKEN
@@ -160,7 +168,8 @@ class Budget(object):
                 getattr(answer, "model", None) or model,
                 len(prompt) // CHARS_PER_TOKEN,
                 len(text) // CHARS_PER_TOKEN,
-                getattr(answer, "endpoint", None)), estimated=True)
+                getattr(answer, "endpoint", None),
+                span_of(answer)), estimated=True)
         cost = getattr(answer, "cost", None)
         if isinstance(cost, (int, float)) and not isinstance(cost, bool):
             self.reported += Decimal(str(cost))

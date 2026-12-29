@@ -280,17 +280,23 @@ class Table(object):
             return Priced(None, [label(model, TOO_LARGE)])
         return Priced(usd)
 
-    def estimate(self, model, input_tokens, output_tokens, kind=None):
+    def estimate(self, model, input_tokens, output_tokens, kind=None,
+                 life=None):
         """-> Priced for a call nobody counted, from the chars/4 guess, over
-        an endpoint of `kind` (None: not known)."""
+        an endpoint of `kind` (None: not known). `life` is the lifetime the
+        call asked its prompt cache for: its prompt is then a cache write of
+        it, where the model has a rate for one."""
         why = self.unlisted(model, kind)
         if why:
             return Priced(None, [why])
         rates = self.rates(model, kind)
         while rates.over is not None and input_tokens > rates.over:
             rates = rates.above
+        writes = {life: input_tokens} if life in LIFETIMES and getattr(
+            rates, "cache_write_" + life) is not None else {}
         try:
-            usd = rates.cost(input_tokens, 0, {}, output_tokens)
+            usd = rates.cost(0 if writes else input_tokens, 0, writes,
+                             output_tokens)
             usd.quantize(FINEST)
         except ArithmeticError:
             return Priced(None, [label(model, TOO_LARGE)])

@@ -150,7 +150,8 @@ def test_a_retried_step_counts_its_first_go_and_totals_every_go(
               .read_text(encoding="utf-8").split("\n") if l]
     assert step["retries"] == {"transient": 1}
     sent = cli_.calls[0]["stdin"].decode("utf-8")
-    first = round((len(sent) // 4) / 1000000.0, 6)
+    # a prompt sent to a five-minute cache is priced as the write it is
+    first = (len(sent) // 4) * 1.25 / 1000000.0
     assert step["cost"] == round(0.005 + first, 6)
     assert step.get("cost_from") == {"provider": 1, "estimate": 1}
     journal = (state.RUNS / "journal.md").read_text(encoding="utf-8")

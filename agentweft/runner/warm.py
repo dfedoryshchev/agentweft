@@ -14,12 +14,13 @@ no process left to warm anything, so this only covers waits inside one run.
 import threading
 import time
 
+from agentweft.flow.spec import CACHE
 from agentweft.guardrails import redact
 
 from .errors import kind_of
 
 FLAG = "--keep-warm"
-# the long cache lifetime and the short one, in seconds
+# the long cache lifetime and the short one (`spec.CACHE`), in seconds
 LIFETIME = 3600
 SHORT = 300
 # how long before the end of its lifetime a waiting session is warmed, at
@@ -109,6 +110,22 @@ def lifetime(usage, before=None):
     return before
 
 
+def left(reply, before, carried):
+    """-> how long the cache of the session `reply` left lives. a go that
+    `carried` it on and read any of it back still leans on what an earlier go
+    wrote, which lives `before`, so the shorter of the two holds; one that
+    read nothing back wrote it all anew. a go that does not say what it read
+    is taken to have read some."""
+    usage = reply.kept.get("usage")
+    lives = lifetime(usage, before)
+    back = reply.came_back
+    if back is None:
+        back = not isinstance(usage, dict) \
+            or usage.get("cache_read_input_tokens") != 0
+    return min(lives, before) if carried and back and lives and before \
+        else lives
+
+
 class Warmer(object):
     """looks over `run.sessions` and warms the ones that are due. the run
     hands it `sessions`, `busy` (the steps in a call now), `lock`, `budget`,
@@ -146,9 +163,10 @@ class Warmer(object):
             if self.stopped.is_set() or run.budget.ahead(1):
                 return
             used = run.provider_for(step)
+            carry = carry_of(kept)
+            carry["cache"] = CACHE[kept["lifetime"] > SHORT]
             try:
-                reply = used.warm(carry_of(kept), timeout=TIMEOUT,
-                                  stop=self.stopped)
+                reply = used.warm(carry, timeout=TIMEOUT, stop=self.stopped)
             except Exception as e:
                 # an adapter someone installed: its session is let lapse, and
                 # the thread goes on for the others

@@ -300,7 +300,8 @@ def test_a_step_names_a_connector_and_each_gets_its_own_credential(
     assert engine.main() == 0
     api, sub = (c["kw"]["env"] for c in cli.calls)
     assert api["ANTHROPIC_API_KEY"] == KEY
-    assert api["CLAUDE_CODE_PROMPT_CACHE_TTL"] == "1h"
+    assert api["CLAUDE_CODE_PROMPT_CACHE_TTL"] == \
+        sub["CLAUDE_CODE_PROMPT_CACHE_TTL"] == "5m"
     assert api["CLAUDE_CODE_SUBPROCESS_ENV_SCRUB"] == "1"
     assert "CLAUDE_CODE_OAUTH_TOKEN" not in api
     assert "ANTHROPIC_API_KEY" not in sub

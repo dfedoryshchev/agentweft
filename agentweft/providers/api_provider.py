@@ -7,17 +7,16 @@ import httpx
 from agentweft.flow.spec import CACHE
 
 from . import connectors
-from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, model_said, no_work, register, say_again,
-                   unsent)
+from .base import (CUT, KEPT_WARM, TERSE_SHARE, Life, Provider, Reply, Usage,
+                   again, asked_for, cap_for, effort_said, model_said,
+                   no_work, register, say_again, unsent)
 
 VERSION = "2023-06-01"
 FIRST_PARTY_URL = "https://api.anthropic.com/v1/messages"
 MESSAGES_PATH = "/v1/messages"
 
-# a step that carries its session on marks the end of each prompt for the
-# cache, with the long lifetime: its next go may be a whole step away
-HOUR = {"type": "ephemeral", "ttl": "1h"}
+# what a step that carries its session on asks the cache for when nothing chose
+LONG_LIFE = CACHE[-1]
 WARM = "reply with the one word ok."
 WARM_TOKENS = 256
 
@@ -26,12 +25,13 @@ def said(role, text):
     return {"role": role, "content": [{"type": "text", "text": text}]}
 
 
-def marked(messages):
-    """-> messages with the last block of the last one marked for the
-    cache. the kept history stays unmarked, so the marks never pile up."""
+def marked(messages, span):
+    """-> messages with the last block of the last one marked for the cache,
+    to live `span`. the kept history stays unmarked, so the marks never pile
+    up."""
     last = dict(messages[-1])
     blocks = [dict(b) for b in last["content"]]
-    blocks[-1]["cache_control"] = HOUR
+    blocks[-1]["cache_control"] = {"type": "ephemeral", "ttl": span}
     last["content"] = blocks
     return list(messages[:-1]) + [last]
 
@@ -127,7 +127,9 @@ class ApiProvider(Provider):
         if carry is None:
             return self.post([{"role": "user", "content": prompt}], timeout)
         sent = self.history(carry) + [said("user", prompt)]
-        reply = self.post(marked(sent), timeout)
+        life = self.cache_life()
+        reply = asked_for(self.post(marked(
+            sent, life.span if life else LONG_LIFE), timeout), life)
         if reply.usage is not None:
             before = [(reply.model, carry.get("usage"))] \
                 if carry.get("from") else []
@@ -150,8 +152,10 @@ class ApiProvider(Provider):
         before = self.history(carry)
         if not before:
             return None
-        return self.post(marked(before + [said("user", WARM)]), timeout,
-                         carry.get("effort"), WARM_TOKENS)
+        span = carry.get("cache") or LONG_LIFE
+        return asked_for(self.post(
+            marked(before + [said("user", WARM)], span), timeout,
+            carry.get("effort"), WARM_TOKENS), Life(span, KEPT_WARM))
 
     def key(self):
         """-> the key a request carries: the connector's key file, read now,

@@ -12,7 +12,7 @@ minutes, waited on by the step that runs it, writes that step's context again
 each time.
 """
 from agentweft.flow.spec import CACHE, gates_of, step_id
-from agentweft.providers.base import Life
+from agentweft.providers.base import OWN_CACHE, Life
 
 from . import warm
 
@@ -24,7 +24,8 @@ WAITED = ("command", "project", "red-test")
 
 def chosen(run, step, used):
     """-> the Life of the call `step` is about to make on `used`: what the
-    step, the flow or the connector says, else what the run's own facts say;
+    step, the flow, the connector or, for the cli, the operator's environment
+    says (`Provider.own_cache`), else what the run's own facts say;
     None for a provider that asks for no cache lifetime, or not on this
     call."""
     lives = getattr(used, "cache_lives", None)
@@ -51,6 +52,20 @@ def chosen(run, step, used):
         return Life(FIVE, "nothing carries its session on")
     return Life(FIVE, "what carries its session on comes within five minutes,"
                 " or too seldom to pay for an hour")
+
+
+def operators(run):
+    """-> the line a run says as it starts when the operator's environment
+    sets the lifetime of its calls, "" when nothing there does."""
+    fm = getattr(run, "fm", None)
+    if fm is not None and fm.get("cache"):
+        return ""
+    for used in [run.provider] + list(run.by_step.values()):
+        said = used.own_cache()
+        if said and said.why != OWN_CACHE:
+            return ("prompt cache: " + said.span + " wherever no `cache:` says"
+                    " otherwise, since " + said.why)
+    return ""
 
 
 def key_of(name, opts):

@@ -20,8 +20,8 @@ from . import investigate
 from .prompts import flow_path
 from . import prompts
 from . import commits
-from . import (asking, chain, errors, events, fan, leftred, manifest, models,
-               resume, router, ruling, sentback, warm)
+from . import (asking, cachelife, chain, errors, events, fan, leftred,
+               manifest, models, resume, router, ruling, sentback, warm)
 from . import selection
 from . import state
 from . import stops
@@ -1270,6 +1270,9 @@ def set_up(unrecorded):
     run.record = record
     run.sessions = dict(record.data.get("sessions") or {})
     run.keeps_warm = warm.wanted(sys.argv)
+    said = cachelife.operators(run)
+    if said:
+        print(said)
     if run.keeps_warm:
         warm.Warmer(run).start()
     record.data["signoff"] = run.signoff

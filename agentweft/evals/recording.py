@@ -20,7 +20,7 @@ import threading
 from pathlib import Path
 
 from agentweft.guardrails.redact import redacted
-from agentweft.providers.base import Provider, Reply, Usage, unserved
+from agentweft.providers.base import Life, Provider, Reply, Usage, unserved
 from agentweft.providers.fake_provider import write_into
 
 FILE = "recording.json"
@@ -156,6 +156,8 @@ def kept(reply):
         out["kept"] = reply.kept
     if getattr(reply, "ended", None):
         out["ended"] = reply.ended
+    if getattr(reply, "lifetime", None):
+        out["lifetime"] = list(reply.lifetime)
     if getattr(reply, "again", None):
         out["again"] = reply.again
     if getattr(reply, "again_first", 0):
@@ -176,6 +178,7 @@ def reply_of(call):
                 kept=call.get("kept"), ended=call.get("ended"),
                 models=None if not models
                 else {k: Usage(raw) for k, raw in models.items()})
+    out.lifetime = Life(*call["lifetime"]) if call.get("lifetime") else None
     out.again = [tuple(one) for one in call.get("again") or ()] or None
     out.again_first = call.get("again_first") or 0
     return out

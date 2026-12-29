@@ -1618,14 +1618,15 @@ class Run(object):
         with self.lock:
             was = self.sessions.get(step) or {}
             if kept is not None:
-                usage = kept.kept.get("usage")
                 self.sessions[step] = {
                     "id": kept.session, "model": used.asks_for(),
-                    "head": manifest.of_text(head), "usage": usage,
+                    "head": manifest.of_text(head),
+                    "usage": kept.kept.get("usage"),
                     "models": kept.kept.get("models"),
                     "cost": kept.kept.get("cost"), "at": time.time(),
                     "effort": used.asks_effort() or "",
-                    "lifetime": warm.lifetime(usage, was.get("lifetime")),
+                    "lifetime": warm.left(kept, was.get("lifetime"),
+                                          carry.get("from")),
                     "warmed": 0}
             elif carry.get("from"):
                 self.sessions.pop(step, None)
@@ -2134,7 +2135,11 @@ class Run(object):
         if key in self.answers:
             print("step " + step + " came from the cache")
             return engine.Answer(self.answers[key], True)
+        used.cache = cachelife.chosen(self, step, used)
         record = getattr(self, "record", None)
+        if record is not None and used.cache is not None:
+            record.data.setdefault("cache", {}).setdefault(step, []).append(
+                {"for": used.cache.span, "why": used.cache.why})
         if record is not None and record.data.get("at_work") != step:
             # what a status line names while the call goes (`said.step_now`),
             # and no more: the next save writes one that fails here. another
@@ -2144,7 +2149,6 @@ class Run(object):
                 record.save(self.budget, secs=0)
             except (OSError, RuntimeError):
                 pass
-        used.cache = cachelife.chosen(self, step, used)
         try:
             answer = engine.call(prompt, timeout=self.timeout_for(step),
                                  cap=self.retries, step=step, provider=used)
