@@ -26,6 +26,7 @@ and the committer are whoever git config names in the place, and with no
 user.name or user.email there the run refuses before its first step.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -263,14 +264,110 @@ def few(said):
         if len(said) > SHOWN else "")
 
 
+# how far the repos under a place are looked for, so a place of many folders
+# costs a leg's start a bounded time
+DEEP, LOOKED_IN, REPOS = 2, 2000, 20
+SUBMODULE = re.compile(r"^\s*path\s*=\s*(.+?)\s*$", re.M)
+
+
+def git_folder(where):
+    """-> the folder git keeps the repo at `where` in, None when there is
+    none or `where` is a work tree of another repo, whose branches are that
+    repo's."""
+    at = Path(where) / ".git"
+    try:
+        if at.is_file():
+            said = at.read_text(encoding="utf-8").strip()
+            at = Path(where) / said[len("gitdir:"):].strip()
+        return at if (at / "HEAD").is_file() and \
+            not (at / "commondir").exists() else None
+    except (OSError, ValueError):
+        return None
+
+
+def repos_in(place):
+    """-> the repos under `place`: DEEP folders down, in none that opens on a
+    dot nor in node_modules, and wherever its .gitmodules names one."""
+    found, looked, level = [], 0, [Path(place)]
+    for _ in range(DEEP):
+        below = []
+        for folder in level:
+            looked += 1
+            if looked > LOOKED_IN:
+                break
+            try:
+                with os.scandir(folder) as entries:
+                    names = sorted(e.name for e in entries
+                                   if not e.name.startswith(".")
+                                   and e.name != "node_modules"
+                                   and e.is_dir(follow_symlinks=False))
+            except OSError:
+                continue
+            for name in names:
+                (found if git_folder(folder / name) else below).append(
+                    folder / name)
+        level = below
+    try:
+        said = (Path(place) / ".gitmodules").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        said = ""
+    for rel in SUBMODULE.findall(said):
+        at = Path(place) / rel
+        if at not in found and git_folder(at):
+            found.append(at)
+    if len(found) > REPOS:
+        print("commits: more than " + str(REPOS) + " repo"
+              + ("" if REPOS == 1 else "s") + " under " + str(place)
+              + ": a commit in one past those is not seen", file=sys.stderr)
+    return found[:REPOS]
+
+
+def glance(where):
+    """-> what HEAD of the repo at `where` says and what its branch holds,
+    read with no git: the same twice when no commit and no switch was made
+    between."""
+    at = git_folder(where)
+    if at is None:
+        return None
+    try:
+        head = (at / "HEAD").read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return None
+    if not head.startswith("ref: "):
+        return head, ""
+    try:
+        return head, (at / head[len("ref: "):]).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return head, None
+
+
+class Inside(object):
+    """a repo under the place, asked of git again only once its HEAD or the
+    branch it is on reads otherwise than as the leg started."""
+
+    def __init__(self, place, where):
+        self.name = where.relative_to(place).as_posix()
+        self.where = where
+        self.glanced = glance(where)
+        self.held = Unmoved(where, inside=False)
+
+    def said(self, step):
+        if glance(self.where) == self.glanced:
+            return ""
+        said = self.held.said(step)
+        return "in the repo " + self.name + ": " + said if said else ""
+
+
 class Unmoved(object):
     """HEAD, the branches and the tags of the place as a leg of the run found
-    them, for a project whose project.yml says `commits: never`. what the
-    operator does to them before the leg starts is never held against a
-    step."""
+    them, for a project whose project.yml says `commits: never`, and those of
+    the repos under it that were there then. what the operator does to them
+    before the leg starts is never held against a step."""
 
-    def __init__(self, place):
+    def __init__(self, place, inside=True):
         self.place = place
+        self.inside = [Inside(Path(place), where)
+                       for where in repos_in(place)] if inside else []
         self.was = self.now()
         if self.was is None:
             print("commits: HEAD, the branches and the tags of "
@@ -378,9 +475,14 @@ class Unmoved(object):
         return [sha[:12] for sha in out.split()] if code == 0 else None
 
     def said(self, step):
-        """-> why `step` fails, naming what moved and the commits, "" while
-        HEAD, the branches and the tags are what the leg found. nothing here
-        changes the repo."""
+        """-> why `step` fails, naming what moved and the commits, in the
+        place's repo and in each under it, "" while HEAD, the branches and
+        the tags are what the leg found. nothing here changes a repo."""
+        return "; ".join(s for s in [self.own(step)] + [
+            repo.said(step) for repo in self.inside] if s)
+
+    def own(self, step):
+        """-> `said` of the place's own repo."""
         now = self.now()
         if self.was is None:
             self.was = now

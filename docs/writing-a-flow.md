@@ -245,10 +245,14 @@ took back is not seen. a fetch stops nothing: it moves no branch here, and a
 tag it brought is known as fetched. a branch checked out in another work tree
 of the repo is that tree's own to commit on, so a move of it, or a new one, is
 said on the console and stops nothing either: a run with `--worktree` leaves
-the operator's tree free to commit in. `agentweft step` reads the repo the
-same way: it prints the answer, says the commit on stderr and exits 2. in a
-place outside git there is nothing to read. a flow that asks for `wip` or
-`squash` there is refused before its first step.
+the operator's tree free to commit in. a repo of its own under the place is
+read too, once its HEAD or the branch it is on moves: one at most two folders
+down, or a submodule `.gitmodules` names, that was there as the run started,
+the first twenty of them in the first two thousand folders. one deeper, in `node_modules` or in a folder that
+opens on a dot is not looked for, nor is one a step made. `agentweft step`
+reads the repo the same way: it prints the answer, says the commit on stderr
+and exits 2. in a place outside git only the repos under it are read. a flow
+that asks for `wip` or `squash` there is refused before its first step.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
 started it on, and nothing is ever pushed. a cancelled run, once closed, puts
