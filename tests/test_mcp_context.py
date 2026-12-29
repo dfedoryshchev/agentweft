@@ -138,3 +138,17 @@ def test_the_engine_hands_the_risk_map_the_runs_place(tmp_path, monkeypatch):
                                       "--workdir", str(work)])
     engine.main()
     assert handed == [({"dir": "."}, work.resolve())]
+
+
+def test_a_context_value_of_the_wrong_kind_is_a_line_and_not_a_raise():
+    for wrong in (conf(timeout="abc"), conf(timeout=[]), conf(tool=["a"]),
+                  conf(tool=5), conf(timeout=float("inf"))):
+        text, why = context.risk_map(wrong)
+        assert text == ""
+        assert why.startswith("context: ")
+
+
+def test_a_context_timeout_written_as_digits_still_asks_the_tool():
+    text, why = context.risk_map(conf(timeout="30", arguments={"dir": "."}))
+    assert why == ""
+    assert "a.py  0.910" in text

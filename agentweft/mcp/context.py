@@ -31,8 +31,15 @@ def risk_map(config, where=None):
     arguments = config.get("arguments") or {}
     if not isinstance(arguments, dict):
         return "", "context: arguments should be a mapping"
-    client = Client(command, timeout=int(config.get("timeout", 60)), cwd=where)
+    try:
+        timeout = int(config.get("timeout", 60))
+    except (TypeError, ValueError, OverflowError):
+        return "", ("context: timeout should be a whole number of seconds,"
+                    " not " + repr(config.get("timeout")))
     tool = config.get("tool", DEFAULT_TOOL)
+    if not isinstance(tool, str):
+        return "", "context: tool should be a name, not " + repr(tool)
+    client = Client(command, timeout=timeout, cwd=where)
 
     # advisory. a flow does not fail because a side channel is down.
     tools, err = client.list_tools()
