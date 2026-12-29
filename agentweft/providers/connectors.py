@@ -947,10 +947,11 @@ def key_of(p):
     but this process's memory, where the redaction looks for it."""
     from agentweft.guardrails import redact
 
-    why = key_refused(p)
+    plugged = plug_of(p) is not None
+    why = command_refused(p) if plugged else key_refused(p)
     if why:
         raise NoKey(why)
-    if plug_of(p) is not None:
+    if plugged:
         key = plug_key(p)
     else:
         named, _ = key_file_of(p)

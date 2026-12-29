@@ -781,3 +781,53 @@ def test_a_key_file_that_is_not_utf_8_refuses_the_step_in_one_line(
     assert why.startswith("keyed could not read its key file ")
     assert "aw-key.txt" in why and KEY not in why
     assert not p.ask("go", timeout=5) and cli.calls == []
+
+
+class Counted(object):
+    """an auth plug that counts how often it is asked for a key."""
+
+    kind = "counted"
+
+    def __init__(self):
+        self.asked = 0
+
+    def credential(self, auth):
+        self.asked += 1
+        return "decoy-counted-key-" + str(self.asked).zfill(8)
+
+
+def test_an_auth_plug_is_asked_for_its_key_once_a_call(tmp_path,
+                                                        monkeypatch):
+    import httpx
+
+    from agentweft.providers import connectors
+
+    plug = Counted()
+    point = types.SimpleNamespace(name="counted", group=connectors.AUTH_GROUP,
+                                  load=lambda: lambda: plug)
+    monkeypatch.setattr(connectors, "entry_points",
+                        lambda group=None: [point] if group == point.group
+                        else [])
+    connectors.AUTH_PLUGS.pop("counted", None)
+    operator(tmp_path, monkeypatch, {"vaulted": {
+        "adapter": "anthropic-messages",
+        "endpoint": {"kind": "gateway", "base_url": "https://gw.example/v1"},
+        "auth": {"kind": "counted", "scheme": "bearer"},
+        "models": {"standard": {"model": "m-1"}}}})
+    sent = []
+
+    def handle(request):
+        sent.append(request.headers.get("authorization"))
+        return httpx.Response(200, json={
+            "model": "m-1", "content": [{"type": "text", "text": "ok"}],
+            "stop_reason": "end_turn"})
+
+    try:
+        p = providers.build("vaulted", tier="standard", where=str(tmp_path))
+        p.transport = httpx.MockTransport(handle)
+        assert p.ask("go").text == "ok"
+    finally:
+        connectors.AUTH_PLUGS.pop("counted", None)
+    assert plug.asked == 1
+    handed_the_one_asked = sent == ["Bearer decoy-counted-key-00000001"]
+    assert handed_the_one_asked
