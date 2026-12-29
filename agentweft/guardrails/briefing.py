@@ -206,8 +206,11 @@ def holds_token(said):
 
 def read_of(path, most=None):
     """-> (sha256 of the file, its text or its first `most` characters,
-    whether that is all of it), (None, "", True) for one not read."""
+    whether that is all of it), (None, "", True) for one not read. a device
+    a link leads to may have no end, so it is not opened."""
     h = hashlib.sha256()
+    if not os.path.isfile(path):
+        return None, "", True
     try:
         with open(path, "rb") as f:
             # no character takes more than 4 bytes
@@ -288,10 +291,12 @@ def digest(where):
             rel = p.relative_to(root).as_posix()
             if not watched(rel):
                 continue
+            out[rel] = "unreadable"
             try:
-                out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
+                if p.is_file():
+                    out[rel] = hashlib.sha256(p.read_bytes()).hexdigest()
             except OSError:
-                out[rel] = "unreadable"
+                pass
     for rel, sha, _, _ in reached(root, out):
         if rel not in out:
             out[rel] = sha or "unreadable"

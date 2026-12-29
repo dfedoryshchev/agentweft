@@ -539,3 +539,16 @@ def test_a_file_is_named_as_its_folder_lists_it(tmp_path, monkeypatch):
     named, said = brief(tmp_path)
     assert named == ["CLAUDE.md", "docs/AGENTS.md"]
     assert said.count(MARK) == 1
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/null"),
+                    reason="needs a device to link to, /dev/null")
+@pytest.mark.parametrize("rel", ["CLAUDE.md", ".claude/rules/style.md"])
+def test_an_instruction_file_that_is_no_file_is_not_read(tmp_path, rel):
+    put(tmp_path, {".claude/rules/base.md": MARK + "\n"})
+    link_file(tmp_path / rel, "/dev/null")
+    files = briefing.digest(tmp_path)
+    assert files[rel] == "unreadable"
+    assert briefing.read_of(tmp_path / rel) == (None, "", True)
+    assert dict(briefing.handed(tmp_path, files)) == {
+        rel: None, ".claude/rules/base.md": MARK + "\n"}
