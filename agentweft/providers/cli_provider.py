@@ -11,7 +11,7 @@ from agentweft.flow.spec import CACHE
 
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
                    effort_said, less, model_for, model_said, no_work, number,
-                   register, unsent)
+                   register, say_again, unsent)
 
 PIPE = subprocess.PIPE
 
@@ -790,6 +790,48 @@ def read_session(session, earlier=None):
     return None if spent is None else spent + (session,)
 
 
+def requests_in(rows):
+    """-> {message id: (model, raw usage)} of the requests a transcript
+    records, in the order they were made, a subagent's left out: each has a
+    context of its own. so is the row the cli itself writes for a request
+    that failed. a message is written in several rows, and its last one holds
+    its usage."""
+    from .served import NO_MODEL
+
+    out = {}
+    for n, data in enumerate(rows):
+        message = data.get("message")
+        if data.get("type") != "assistant" or data.get("isSidechain") \
+                or not isinstance(message, dict) or "usage" not in message \
+                or message.get("model") in NO_MODEL:
+            continue
+        out[message.get("id") or data.get("requestId") or n] = (
+            message.get("model") or "", message["usage"])
+    return out
+
+
+def asked_in(session, earlier=None):
+    """-> (the requests of `session`'s transcript, the ones its last go made
+    after the ones before it; how many were before it), ([], 0) when there is
+    none to read. a carried-on go's file starts with a copy of `earlier`'s,
+    whose requests are what it is held to and not its own."""
+    from agentweft.runner import handoff
+
+    try:
+        found = handoff.found("*/" + session + ".jsonl")
+        if not found:
+            return [], 0
+        made = requests_in(rows_of(found[0]))
+        old = set()
+        for path in handoff.found("*/" + earlier + ".jsonl") \
+                if earlier else ():
+            old.update(requests_in(rows_of(path)))
+    except OSError:
+        return [], 0
+    before = [v for k, v in made.items() if k in old]
+    return before + [v for k, v in made.items() if k not in old], len(before)
+
+
 USAGE_LIMIT = "usage_limit_reached"
 
 
@@ -1529,7 +1571,11 @@ class CliProvider(Provider):
     def ask(self, prompt, timeout=None):
         carry = self.carry
         chosen = str(uuid.uuid4()) if carry is not None else None
-        return self.go(prompt, timeout, carry, chosen)
+        reply = self.go(prompt, timeout, carry, chosen)
+        if reply.session and self.cache_lives():
+            say_again(reply, *asked_in(reply.session,
+                                       (carry or {}).get("from")))
+        return reply
 
     def warm(self, carry, timeout=None, stop=None):
         from agentweft.runner import stopping

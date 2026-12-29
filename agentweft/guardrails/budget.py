@@ -62,6 +62,15 @@ def plural(n, what):
     return str(n) + " " + what + ("" if n == 1 else "s")
 
 
+def again_first(reply):
+    """-> the tokens of a counted `reply` the token cap leaves out as written
+    again: what its go's first request wrote again (`base.say_again`), never
+    more than the reply was counted as writing."""
+    usage = getattr(reply, "usage", None)
+    return 0 if usage is None else min(
+        usage.cache_creation_input_tokens, getattr(reply, "again_first", 0))
+
+
 class Budget(object):
     def __init__(self, max_calls=0, max_tokens=0, prices=None):
         self.max_calls = int(max_calls or 0)
@@ -77,6 +86,8 @@ class Budget(object):
         self.by_provider = {}
         self.counted = dict.fromkeys(SPLIT, 0)
         self.counted_calls = 0
+        # the part of `cache_creation` the token cap leaves out (`again_first`)
+        self.again_first = 0
         self.estimated = 0
         self.estimated_calls = 0
         # failed goes the provider gave no usage for, by error kind. each is
@@ -127,6 +138,7 @@ class Budget(object):
             self.counted["cache_creation"] += usage.cache_creation_input_tokens
             self.counted["reasoning"] += usage.reasoning_output_tokens or 0
             self.counted_calls += 1
+            self.again_first += again_first(answer)
             self.price(prices.of_reply(self.prices, answer, asked=model))
         elif error and getattr(answer, "metered", None) == UNSENT:
             self.unsent[error] = self.unsent.get(error, 0) + 1
@@ -157,11 +169,10 @@ class Budget(object):
         self.by_provider[provider] = self.by_provider.get(provider, 0) + 1
         return self
 
-    KEPT = ("calls", "by_provider", "counted", "counted_calls", "estimated",
-            "estimated_calls", "unreported", "unsent", "unworked",
-            "priced_calls",
-            "unpriced", "reported_calls", "refused_calls", "apart_calls",
-            "apart_by")
+    KEPT = ("calls", "by_provider", "counted", "counted_calls",
+            "again_first", "estimated", "estimated_calls", "unreported",
+            "unsent", "unworked", "priced_calls", "unpriced",
+            "reported_calls", "refused_calls", "apart_calls", "apart_by")
     MONEY = ("usd", "usd_estimated", "reported")
 
     def saved(self):
@@ -259,27 +270,35 @@ class Budget(object):
 
     @property
     def capped(self):
-        """what the token cap reads: the total without the cache reads.
+        """what the token cap reads: the total without the cache reads and
+        without what each go's first request wrote again.
 
         a cache read is a prompt the provider already had, billed at a
         fraction of an input token. on a cli run it is often most of the
         count and little of the money, so a cap that counted it stopped cheap
-        runs.
+        runs. context a go's first request writes again, its cache lapsed
+        since the go before, is a read that came late: counted, the same work
+        would stop at another place by how long the cache was asked to live.
+        what the go's later requests write again counts, so a cache that is
+        never read back does not take the cap away.
         """
-        return self.tokens - self.counted["cache_read"]
+        return self.tokens - self.counted["cache_read"] - self.again_first
 
     def capped_split(self):
         c = self.counted
         fresh = c["input"] - c["cache_read"] - c["cache_creation"]
+        writes = c["cache_creation"] - self.again_first
         parts = ["input " + str(fresh)]
-        if c["cache_creation"]:
-            parts.append("cache_creation " + str(c["cache_creation"]))
+        if writes:
+            parts.append("cache_creation " + str(writes))
         parts.append("output " + str(c["output"]))
-        out = (str(fresh + c["cache_creation"] + c["output"]) + " counted: "
+        out = (str(fresh + writes + c["output"]) + " counted: "
                + ", ".join(parts))
-        if c["cache_read"]:
-            out = out + "; cache_read " + str(c["cache_read"]) + " not counted"
-        return out
+        left = [name + " " + str(n) for name, n in (
+            ("cache_read", c["cache_read"]),
+            ("written again as a go began", self.again_first)) if n]
+        return out + ("; " + " and ".join(left) + " not counted" if left
+                      else "")
 
     def metered(self):
         """-> "counted", "estimated" or "mixed: N estimated calls"."""

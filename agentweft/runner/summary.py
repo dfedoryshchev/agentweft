@@ -814,7 +814,7 @@ def struck_lines(passes):
 
 RETRO = ("cost", "cost_from", "cached", "retries", "background_killed",
          "shell_writes_denied", "shell_trap_recoveries", "won", "fallback",
-         "thinking", "effort", "calls")
+         "thinking", "effort", "calls", "written_again")
 
 
 def fallen(passes):
@@ -2257,6 +2257,22 @@ def without_reasons(text):
     return "\n".join(out)
 
 
+# what `_money` says was written again, inside the brackets of a pass's cost
+AGAIN_BESIDE = re.compile(r"^(- [^(]*s \([^()]*), " + trace.AGAIN
+                          + r"[^,()]*\)")
+
+
+def without_again(text):
+    """-> handoff.md's text with what was paid to write context again taken
+    out of its retro section: the retro is handed the same words whether a
+    session's cache lapsed or not."""
+    lines = text.split("\n")
+    first, end = section(lines, "retro") or (0, 0)
+    return "\n".join(lines[:first] + [
+        AGAIN_BESIDE.sub(r"\1)", l) for l in lines[first:end]
+        if not l.startswith("- " + trace.AGAIN)] + lines[end:])
+
+
 def ended(stopped, unsure=(), part=()):
     """-> the words after the run id: the outcome first, then for a stop
     where and why."""
@@ -2578,7 +2594,8 @@ def _money(facts):
     if came:
         out = out + ", " + ", ".join(k + " x" + str(n)
                                      for k, n in sorted(came.items()))
-    return out
+    again = trace.again_said([facts])
+    return out + (", " + again if again else "")
 
 
 def retro(passes):
@@ -2737,6 +2754,10 @@ def bought(passes):
     if upkeep:
         out.append("- upkeep, not waste: the retro $%.4f"
                    % sum(_cost(p) for p in upkeep))
+    again = trace.again_said([p.get("facts") or {} for p in passes])
+    if again:
+        out.append("- " + again + ", context the same session had read"
+                   " before")
     return out + thought(passes) + ["- total: " + _tally(passes)]
 
 

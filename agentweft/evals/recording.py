@@ -156,22 +156,29 @@ def kept(reply):
         out["kept"] = reply.kept
     if getattr(reply, "ended", None):
         out["ended"] = reply.ended
+    if getattr(reply, "again", None):
+        out["again"] = reply.again
+    if getattr(reply, "again_first", 0):
+        out["again_first"] = reply.again_first
     return redacted(out)
 
 
 def reply_of(call):
     usage = call.get("usage")
     models = call.get("models")
-    return Reply(call.get("say") or "", detail=call.get("detail") or "",
-                 metered=call.get("metered"), guess=call.get("guess"),
-                 usage=None if usage is None
-                 else Usage(usage["raw"], usage.get("requests")),
-                 cost=call.get("cost"), session=call.get("session"),
-                 model=call.get("model"), retryable=call.get("retryable"),
-                 outage=call.get("outage"), writes=call.get("writes"),
-                 kept=call.get("kept"), ended=call.get("ended"),
-                 models=None if not models
-                 else {k: Usage(raw) for k, raw in models.items()})
+    out = Reply(call.get("say") or "", detail=call.get("detail") or "",
+                metered=call.get("metered"), guess=call.get("guess"),
+                usage=None if usage is None
+                else Usage(usage["raw"], usage.get("requests")),
+                cost=call.get("cost"), session=call.get("session"),
+                model=call.get("model"), retryable=call.get("retryable"),
+                outage=call.get("outage"), writes=call.get("writes"),
+                kept=call.get("kept"), ended=call.get("ended"),
+                models=None if not models
+                else {k: Usage(raw) for k, raw in models.items()})
+    out.again = [tuple(one) for one in call.get("again") or ()] or None
+    out.again_first = call.get("again_first") or 0
+    return out
 
 
 class Recorder(Provider):

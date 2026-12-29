@@ -23,7 +23,7 @@ LAST = 20
 class Group(object):
     __slots__ = ("runs", "steps", "counted", "input", "output", "cache_read",
                  "cache_creation", "usd", "unpriced", "reported", "unreported",
-                 "table_priced", "estimated", "unsplit")
+                 "table_priced", "estimated", "unsplit", "again")
 
     def __init__(self):
         self.runs = set()
@@ -35,12 +35,16 @@ class Group(object):
         self.estimated = Decimal(0)
         self.unsplit = Decimal(0)
         self.unpriced = self.unreported = 0
+        # the lines that wrote context again (`trace.written_again`)
+        self.again = []
 
     def add(self, run, step):
         self.runs.add(run)
         if step.get("cached") or trace.no_call(step):
             return
         self.steps += 1
+        if step.get("written_again"):
+            self.again.append(step)
         tokens = step.get("tokens") or {}
         if tokens.get("counted"):
             self.counted += 1
@@ -97,7 +101,8 @@ class Group(object):
             if self.unreported:
                 out = out + " on " + str(self.steps - self.unreported) + " of " \
                     + plural(self.steps, "step")
-        return out
+        again = trace.again_said(self.again)
+        return out + (", " + again if again else "")
 
 
 def read_steps(folder):

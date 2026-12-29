@@ -36,12 +36,15 @@ def share(role):
 
 def capped(line):
     """-> what the token cap would read for one line, None when uncounted."""
+    from agentweft.runner.trace import FIRST, tokens_again
+
     if line.get("cached"):
         return 0
     t = line.get("tokens") or {}
     if not t.get("counted"):
         return None
-    return t["input"] + t["output"] - t["cache_read"]
+    return t["input"] + t["output"] - t["cache_read"] - min(
+        tokens_again(line, FIRST), t.get("cache_creation", 0))
 
 
 def calls_of(line):

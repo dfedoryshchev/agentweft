@@ -8,7 +8,8 @@ from agentweft.flow.spec import CACHE
 
 from . import connectors
 from .base import (CUT, TERSE_SHARE, Provider, Reply, Usage, again, cap_for,
-                   effort_said, model_said, no_work, register, unsent)
+                   effort_said, model_said, no_work, register, say_again,
+                   unsent)
 
 VERSION = "2023-06-01"
 FIRST_PARTY_URL = "https://api.anthropic.com/v1/messages"
@@ -127,6 +128,11 @@ class ApiProvider(Provider):
             return self.post([{"role": "user", "content": prompt}], timeout)
         sent = self.history(carry) + [said("user", prompt)]
         reply = self.post(marked(sent), timeout)
+        if reply.usage is not None:
+            before = [(reply.model, carry.get("usage"))] \
+                if carry.get("from") else []
+            say_again(reply, before + [(reply.model, reply.usage.raw)],
+                      len(before))
         if reply:
             # a new id for every answer: the session carried on is left as
             # it was, so a go that fails goes again from the same point

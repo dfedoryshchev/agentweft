@@ -581,10 +581,10 @@ VIEW = "retro-view"
 
 def view(folder, into=None):
     """-> the path of a copy of the run folder's steps.jsonl with no step's
-    own reasons in it, written under `into` (`<folder>/retro-view` when
-    None) with each answer file a line names beside it, the BECAUSE section
-    of every block in it taken out (`handoff.without_because`), and the gate
-    record as it is.
+    own reasons in it, nor what it paid to write context again, written
+    under `into` (`<folder>/retro-view` when None) with each answer file a
+    line names beside it, the BECAUSE section of every block in it taken out
+    (`handoff.without_because`), and the gate record as it is.
     the run's own files keep the reasons."""
     out = Path(into) if into is not None else Path(folder) / VIEW
     out.mkdir(parents=True, exist_ok=True)
@@ -602,6 +602,7 @@ def view(folder, into=None):
         if isinstance(line.get("handoff"), dict) \
                 and line["handoff"].get("because"):
             line["handoff"] = dict(line["handoff"], because=[])
+        line.pop("written_again", None)
         name = line.get("file")
         if isinstance(name, str) and (Path(folder) / name).is_file():
             copy = out / name
@@ -650,7 +651,7 @@ def prompt(run_id, flow, outcome, folder, lines, issued=(), worked=(),
         if path.is_file():
             said = path.read_text(encoding="utf-8")
             if name == summary.FILE:
-                said = summary.without_reasons(said)
+                said = summary.without_again(summary.without_reasons(said))
                 if record is None or Path(record).parent == folder / VIEW:
                     run = "runs/" + run_id + "/"
                     said = said.replace(run + "steps/", run + VIEW

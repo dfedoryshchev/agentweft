@@ -296,6 +296,28 @@ class Table(object):
             return Priced(None, [label(model, TOO_LARGE)])
         return Priced(usd)
 
+    def written(self, model, usage, tokens, kind=None):
+        """-> Priced for `tokens` of the cache writes one request's `usage`
+        counted, at the write rate they were made at (their mean when it
+        wrote for two lifetimes)."""
+        why = self.unlisted(model, kind)
+        writes = split_writes(usage) or {}
+        total = sum(writes.values())
+        rates = self.rates(model, kind)
+        while not why and rates.over is not None \
+                and usage.input_tokens > rates.over:
+            rates = rates.above
+        if why or not total or any(
+                n and getattr(rates, "cache_write_" + life) is None
+                for life, n in writes.items()):
+            return Priced(None, [why or label(model, NO_WRITE_PRICE)])
+        try:
+            usd = rates.cost(0, 0, writes, 0) * tokens / total
+            usd.quantize(FINEST)
+        except ArithmeticError:
+            return Priced(None, [label(model, TOO_LARGE)])
+        return Priced(usd)
+
     @property
     def named(self):
         out = [self.source + ", checked " + self.checked]

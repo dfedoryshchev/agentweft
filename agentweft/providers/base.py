@@ -8,9 +8,13 @@ import collections
 from agentweft.flow.spec import CACHE, LEVELS
 
 
+def is_count(value):
+    return isinstance(value, int) and not isinstance(value, bool) \
+        and value >= 0
+
+
 def count(value):
-    return value if isinstance(value, int) and not isinstance(value, bool) \
-        and value >= 0 else 0
+    return value if is_count(value) else 0
 
 
 class Usage(object):
@@ -109,12 +113,17 @@ class Reply(object):
 
     `retry_after` is the seconds the server asked to be left before going
     again (its Retry-After), None when it asked none.
+
+    `again` is what the call wrote to the prompt cache that its session had
+    read before (`written_again`), None when the provider's usage does not
+    tell. `again_first` is the tokens of it that the go's first request wrote,
+    the part the token cap leaves out.
     """
 
     __slots__ = ("text", "cached", "detail", "usage", "cost", "session", "model",
                  "retryable", "outage", "models", "killed", "metered", "guess",
                  "writes", "kept", "turns", "blocked", "ended", "unknown",
-                 "endpoint", "retry_after")
+                 "endpoint", "retry_after", "again", "again_first")
 
     def __init__(self, text, cached=False, detail="", usage=None, cost=None,
                  session=None, model=None, retryable=None, outage=None,
@@ -125,6 +134,8 @@ class Reply(object):
         self.unknown = None
         self.endpoint = None
         self.retry_after = None
+        self.again = None
+        self.again_first = 0
         self.blocked = blocked
         self.turns = turns
         self.kept = kept
@@ -160,6 +171,41 @@ def unserved(reply):
         return True
     return bool(reply.detail) and not (reply.usage is not None
                                        and reply.usage.output_tokens)
+
+
+def written_again(requests, start):
+    """-> [(model, usage, tokens)] for each request of one conversation, from
+    the `start`th on, that wrote to the cache what the request before it on
+    the same model had read or written there: what it did not read back,
+    never more than it wrote. `requests` is [(model, raw usage)] in order. a
+    request smaller than what was held carries another context, so nothing
+    of it is again. None when there is no such request, or one does not say
+    what it read and wrote."""
+    if not requests[start:]:
+        return None
+    out, held = [], {}
+    for i, (model, usage) in enumerate(requests):
+        if not isinstance(usage, dict):
+            return None
+        read, wrote = (usage.get("cache_read_input_tokens"),
+                       usage.get("cache_creation_input_tokens"))
+        if not (is_count(read) and is_count(wrote)):
+            return None
+        was = held.get(model, 0)
+        if read + wrote + count(usage.get("input_tokens")) >= was:
+            tokens = min(was - read, wrote)
+            if tokens > 0 and i >= start:
+                out.append((model, usage, tokens))
+        held[model] = read + wrote
+    return out
+
+
+def say_again(reply, requests, start):
+    """puts on `reply` what its go, the `requests` from the `start`th on,
+    wrote again: `again` of them all, `again_first` of the first alone."""
+    reply.again = written_again(requests, start)
+    reply.again_first = sum(n for _, _, n in written_again(
+        requests[:start + 1], start)) if reply.again else 0
 
 
 def unsent(detail):

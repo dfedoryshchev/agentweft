@@ -255,6 +255,67 @@ def last(attempt, what):
     return said[-1] if said else None
 
 
+def written_again(attempts):
+    """-> {"tokens", "usd"} the goes wrote to the prompt cache that their
+    session had read before, at the write price (None when the table does not
+    price them all), and under FIRST the part the token cap leaves out, when
+    there is any (`budget.again_first`); None when there were none or no go
+    could tell."""
+    from agentweft.guardrails import prices
+    from agentweft.guardrails.budget import again_first
+    from agentweft.providers.base import Usage
+
+    found = [(r, one) for a in attempts for r in a.replies
+             for one in getattr(r, "again", None) or ()]
+    if not found:
+        return None
+    table = prices.load()
+    paid = prices.Priced(Decimal(0))
+    for r, (model, usage, tokens) in found:
+        paid = paid + table.written(model or r.model, Usage(usage), tokens,
+                                    getattr(r, "endpoint", None))
+    out = {"tokens": sum(one[2] for _, one in found),
+           "usd": prices.stored(paid.usd)}
+    first = sum(again_first(r) for a in attempts for r in a.replies)
+    return dict(out, **{FIRST: first}) if first else out
+
+
+AGAIN = "written again: "
+FIRST = "first"
+
+
+def tokens_again(line, part="tokens"):
+    """-> the tokens of a line's `written_again`, or of its FIRST `part`, 0
+    for a line that has none in the shape `written_again` writes."""
+    said = line.get("written_again") if isinstance(line, dict) else None
+    n = said.get(part) if isinstance(said, dict) else None
+    return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 \
+        else 0
+
+
+def again_of(line):
+    """-> (USD, unpriced tokens) of a line's `written_again`, (0, 0) for a
+    line that has none."""
+    tokens = tokens_again(line)
+    usd = line["written_again"].get("usd") if tokens else 0
+    if usd is None:
+        return Decimal(0), tokens
+    if isinstance(usd, bool) or not isinstance(usd, (int, float)):
+        return Decimal(0), 0
+    return Decimal(str(usd)), 0
+
+
+def again_said(lines):
+    """-> "written again: $x" over step lines, "" when none wrote any."""
+    from agentweft.guardrails import prices
+
+    found = [again_of(line) for line in lines]
+    usd, bare = sum(f[0] for f in found), sum(f[1] for f in found)
+    parts = ([prices.money(usd)] if usd else []) + (
+        [str(bare) + " tokens unpriced"] if bare else [])
+    return AGAIN + " + ".join(parts) if parts else ""
+
+
 def turns(attempts):
     """-> the turns the provider says every reply took, summed; None unless
     each one said."""
@@ -1133,6 +1194,9 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
     lapsed = [a.lapsed for a in attempts if getattr(a, "lapsed", None)]
     if lapsed:
         out["lapsed"] = lapsed[-1]
+    again = written_again(attempts)
+    if again:
+        out["written_again"] = again
     advised = [a.advice for a in attempts if getattr(a, "advice", None)]
     if advised:
         out["session_advice"] = advised[-1]
