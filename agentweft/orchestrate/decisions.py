@@ -81,6 +81,14 @@ def record(root, decided, why, at=None):
     if linked(root):
         raise ValueError(linked(root))
     head = [] if path.exists() else ["# decisions", ""]
+    if path.exists() and path.stat().st_size:
+        with open(path, "rb") as f:
+            f.seek(-1, os.SEEK_END)
+            if f.read(1) not in (b"\n", b"\r"):
+                # a hand edit left no newline at the end: the heading has
+                # to start a line of its own, or the entry is read as the
+                # why of the one above it
+                head = ["", ""]
     with open(path, "a", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(head + body) + "\n")
     return path

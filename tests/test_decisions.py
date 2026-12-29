@@ -89,3 +89,15 @@ def test_a_log_that_cannot_be_read_is_refused_naming_the_file(
         decisions.read(tmp_path)
     assert str(e.value).startswith(str(tmp_path / decisions.FILE) + ": ")
     assert said in str(e.value)
+
+
+def test_an_entry_after_a_hand_edit_with_no_last_newline_reads_back(tmp_path):
+    (tmp_path / "decisions.md").write_bytes(
+        b"# decisions\n\n## 2026-03-02 10:00  keep the v1 api for now\n\n"
+        b"bob asked, until the migration lands")
+    decisions.record(tmp_path, "round the product", "the operator said so",
+                     at=datetime.datetime(2026, 3, 4, 9, 0))
+    assert [d.decided for d in decisions.read(tmp_path)] == [
+        "keep the v1 api for now", "round the product"]
+    assert decisions.read(tmp_path)[0].why == \
+        "bob asked, until the migration lands"
