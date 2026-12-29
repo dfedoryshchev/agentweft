@@ -39,3 +39,22 @@ def test_a_line_whose_indentation_changed_is_a_line_rewritten(was, now, said):
 
 def test_an_indented_line_kept_is_found_where_it_moved():
     assert specfiles.stayed("  a", "x\n  a") == {2: 1}
+
+
+@pytest.mark.parametrize("rel, heading", [
+    ("docs/spec notes.md", "rename it"),
+    ("docs/api.md", "keep it (ruling stands)"),
+    ("docs/api.md", "as docs/b.md:4 (ruling stands)"),
+    ("docs/spec notes.md", "as said (ruling one), then more")],
+    ids=["a path with a space", "a heading holding the marker",
+         "a heading holding a line and the marker", "both"])
+def test_each_line_a_ruled_replacement_let_change_is_read_back(rel,
+                                                               heading):
+    stamp = "2026-01-01 10:00 " + heading
+    other = "2026-01-01 09:00 other, (ruling x)"
+    ruled = [("docs/a b.md", 1, other),
+             (rel, 3, stamp + "; " + specfiles.same_replacement("qty", "n")),
+             (rel, 5, stamp + "; " + specfiles.same_replacement("qty", "n"))]
+    line = specfiles.passed([(rel, "x", "x\ny")], ruled).detail
+    assert specfiles.replaced_lines(line) == [
+        (stamp, "qty", "n", [rel + ":3", rel + ":5"])]

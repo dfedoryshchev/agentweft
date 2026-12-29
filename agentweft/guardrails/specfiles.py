@@ -223,30 +223,38 @@ def same_replacement(a, b):
 SAME_LINE = re.compile("; " + re.escape(SAME) + r"`(\w+)` to `(\w+)`"
                        + re.escape(SAME_AS) + r"\)")
 RULED_AT = " (ruling "
-CITE_END = re.compile(r"(\S+?:\d+)$")
+COVERED = "each covered by a ruling: "
+CITE_AT = re.compile(r":\d+" + re.escape(RULED_AT)
+                     + r"(?=\d{4}-\d\d-\d\d \d\d:\d\d )")
 
 
 def replaced_lines(detail):
     """-> [(the ruling's stamp, a, b, ["path:line"])] read from a passing
     spec-files line (`passed`): the lines it let change by the replacement
     the ruled lines made, grouped by ruling and replacement, in order. the
-    stamp is read back from the marker to its own `(ruling `, since a
-    ruling's heading may hold any text."""
+    stamp is read back from the last `(ruling ` before its marker that a
+    date follows, since a ruling's heading may hold any text."""
     detail = detail or ""
     out = []
+    lo = 0
     for m in SAME_LINE.finditer(detail):
-        before = detail[:m.start()]
-        at = before.rfind(RULED_AT)
-        cite = CITE_END.search(before[:at]) if at != -1 else None
-        if cite is None:
+        heads = list(CITE_AT.finditer(detail, lo, m.start()))
+        lo = m.end()
+        if not heads:
             continue
-        key = (before[at + len(RULED_AT):], m.group(1), m.group(2))
+        at = heads[-1].end() - len(RULED_AT)
+        top = detail.rfind(COVERED, 0, at)
+        # each entry ends on its own `)`, so the one before it ends on `), `
+        begin = max(top + len(COVERED) if top != -1 else 0,
+                    detail.rfind("), ", 0, at) + 3)
+        cite = detail[begin:at]
+        key = (detail[heads[-1].end():m.start()], m.group(1), m.group(2))
         for got in out:
             if got[:3] == key:
-                got[3].append(cite.group(1))
+                got[3].append(cite)
                 break
         else:
-            out.append(key + ([cite.group(1)],))
+            out.append(key + ([cite],))
     return out
 
 
@@ -260,8 +268,8 @@ def passed(found, ruled):
     line = "; ".join(said) + ", no line the run started with removed or" \
         " changed"
     if ruled:
-        line = "; ".join(said) + ". removed or changed, each covered by a" \
-            " ruling: " + ", ".join(rel + ":" + str(n) + " (ruling " + by
+        line = "; ".join(said) + ". removed or changed, " + COVERED \
+            + ", ".join(rel + ":" + str(n) + " (ruling " + by
                                     + ")" for rel, n, by in ruled)
     return Result(NAME, True, line)
 
