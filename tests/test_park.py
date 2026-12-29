@@ -1,5 +1,7 @@
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.flow import spec
@@ -200,3 +202,27 @@ def test_a_long_step_s_name_and_its_seconds_are_told_apart():
                   park.no_change("a.md", "nothing to do", done)):
         ran = [line.split() for line in lines[lines.index("ran") + 1:][:2]]
         assert ran == [[name, "12s"], ["a.md", "3s"]]
+
+
+@pytest.mark.parametrize("said, who", [
+    ("true", "the operator"), ("[sam, kim]", "sam, kim"), ("7", "7")])
+def test_a_pause_that_is_no_word_still_waits_for_someone(
+        tmp_path, monkeypatch, said, who):
+    flow = tmp_path / "flows" / "asks"
+    flow.mkdir(parents=True)
+    (flow / "flow.yaml").write_text(
+        "name: asks\nsteps:\n  - {role: worker, pause: " + said + "}\n"
+        "  - {role: next}\nprovider: {provider: fake, reply: done}\n",
+        encoding="utf-8")
+    for name in ("worker", "next"):
+        (flow / (name + ".md")).write_text("do it\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", ["flows"])
+    monkeypatch.setattr(sys, "argv", ["run.py", "asks", "--force",
+                                      "--flows", "flows"])
+    engine.main()
+    kept = next((tmp_path / "runs").glob("asks-*/handoff.md"))
+    text = kept.read_text(encoding="utf-8")
+    assert "waiting for    " + who in text.splitlines(), text
+    journal = (tmp_path / "runs" / "journal.md").read_text(encoding="utf-8")
+    assert "parked at worker.md" in journal

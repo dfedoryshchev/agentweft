@@ -97,10 +97,15 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
 
 def named(who):
     """-> who a park waits for as the section names them: the runner's
-    `user` is the operator."""
+    `user` is the operator, and so is a flow's bare `pause: true`. a list
+    names each of them."""
     from agentweft.runner import stops
 
-    return stops.OPERATOR if who == stops.WAS_OPERATOR else who
+    if isinstance(who, list):
+        return ", ".join(str(w) for w in who)
+    if who is None:
+        return None
+    return stops.OPERATOR if who in (True, stops.WAS_OPERATOR) else str(who)
 
 
 def ran_and_left(out, done, left, step=None):
