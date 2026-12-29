@@ -306,8 +306,9 @@ KEY_LINE = re.compile(r"[^\w+/=]*(?:[A-Za-z0-9+/=]+(?:\\[nr])*|END [A-Z ]*KEY)"
 
 def token_lines(text):
     """-> the numbers of the lines of `text` that hold a token of a known
-    shape (`factsguard.TOKEN`), each line of a private key among them."""
-    from agentweft.guardrails import factsguard
+    shape (`factsguard.TOKEN`), each line of a private key among them, or a
+    connection string with its password (`briefing.holds_connection`)."""
+    from agentweft.guardrails import briefing, factsguard
 
     out, in_key = set(), False
     for n, line in enumerate(text.split("\n"), 1):
@@ -320,7 +321,7 @@ def token_lines(text):
                 or bool(KEY_LINE.fullmatch(rest))
         else:
             in_key = in_key and bool(KEY_LINE.fullmatch(line))
-        if found or in_key:
+        if found or in_key or briefing.holds_connection(line):
             out.add(n)
         in_key = in_key and "END " not in line
     return out

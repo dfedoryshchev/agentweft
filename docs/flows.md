@@ -175,8 +175,8 @@ a quote in doubt:
   every line of a file agentweft puts in a prompt: a fact's anchored lines,
   what a fact's check found, a cited line handed to a consult and a line of
   the project's docs; in a file of any other name the brief leaves out only
-  the lines that hold a token of a known shape or are part of a private key,
-  each marked the same way
+  the lines that hold a token of a known shape or a connection string with its
+  password written out, or are part of a private key, each marked the same way
 
 a step gets what the steps before it in the flow's order found, so a step
 asked again with nothing new above it still gets the same prompt and the
