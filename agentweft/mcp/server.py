@@ -959,7 +959,7 @@ def run_start(args, params, legacy):
     if task_file is not None:
         try:
             task = Path(str(task_file)).read_bytes().decode("utf-8")
-        except (OSError, UnicodeDecodeError) as e:
+        except (OSError, ValueError) as e:
             return said("task_file could not be read: " + type(e).__name__)
     if task is not None and not isinstance(task, str):
         return said("task is text")
@@ -1024,6 +1024,9 @@ def answered(found, responses, by):
     if found is None or found["status"] != taskstate.INPUT or \
             not found["questions"]:
         return None
+    if responses and not isinstance(responses, dict):
+        raise Refused(INVALID, "inputResponses is an object, each result"
+                      " under its question's id")
     q = found["questions"][0]
     got = (responses or {}).get(q["id"])
     if not isinstance(got, dict) or got.get("action") != "accept":
@@ -1171,6 +1174,8 @@ def run_answer(args, params, legacy):
         if isinstance(got, dict):
             return got
         option, text = got
+    elif not isinstance(text, str):
+        return said("text is the operator's answer, as text")
     if not written(text):
         return said("the answer holds " + UNWRITTEN)
     try:
@@ -1717,7 +1722,11 @@ def served(stdin, stdout):
 
     def handle(msg):
         if msg.get("method") == "notifications/cancelled":
-            said = (msg.get("params") or {}).get("requestId")
+            params = msg.get("params") or {}
+            if not isinstance(params, dict):
+                return {"error": {"code": INVALID,
+                                  "message": "params is an object"}}
+            said = params.get("requestId")
             with guard:
                 ends = list(asked.get(json.dumps(said)) or [])
             for stop in ends:

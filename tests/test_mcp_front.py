@@ -759,3 +759,38 @@ def test_a_leg_outlives_its_server(home):
     c.proc.wait(20)
     again = open_()
     assert again.poll(run, ("input_required",))["taskId"] == run
+
+
+def test_a_request_part_of_the_wrong_kind_is_named_and_not_an_internal_error(
+        home):
+    tmp_path, said, open_ = home
+    c = open_()
+    place = str(tmp_path / "place")
+    run = c.call("run_start", flow="f", task="paint it",
+                 place=place)["taskId"]
+    asked = c.poll(run, ("input_required",))
+    [(qid, _)] = asked["inputRequests"].items()
+    state = json.dumps({"run": run, "question": qid})
+    for wrong in ([1], "x", 5, True):
+        for method, params in (
+                ("tasks/update", {"taskId": run, "inputResponses": wrong}),
+                ("tools/call", {"name": "run_start", "arguments": {},
+                                "requestState": state,
+                                "inputResponses": wrong})):
+            error = c.send(method, params)["error"]
+            assert error["code"] == -32602, (method, wrong)
+            assert "inputResponses" in error["message"]
+        if wrong != "x":
+            got = c.call("run_answer", run=run, question=qid, text=wrong)
+            assert got["isError"] is True and "text" in \
+                got["content"][0]["text"], wrong
+    for name in ("\ud800.md", "a\0b.md"):
+        got = c.call("run_start", flow="f", task_file=name, place=place)
+        assert got["isError"] is True
+        assert "task_file could not be read" in got["content"][0]["text"]
+    assert c.ok("tasks/get", {"taskId": run})["status"] == "input_required"
+    said.write_text("done b" + NL, encoding="utf-8")
+    c.ok("tasks/update", {"taskId": run, "inputResponses": {
+        qid: {"action": "accept",
+              "content": {"option": "answer", "text": "blue"}}}})
+    assert c.poll(run, ("completed", "failed"))["status"] == "completed"

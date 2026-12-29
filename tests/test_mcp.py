@@ -297,3 +297,18 @@ def test_a_cancel_right_behind_its_request_is_not_lost(monkeypatch):
     assert threading.current_thread() is main
     assert stopped == [True]
     assert [r["id"] for r in replies] == [0]
+
+
+@pytest.mark.parametrize("params", [[1], "x", 5])
+def test_a_cancel_whose_params_are_no_object_is_refused_as_that(
+        params, capsys):
+    lines = Lines(OPEN, {"method": CANCEL["method"], "params": params},
+                  {"id": 7, "method": CANCEL["method"], "params": params})
+    lines.over.set()
+    out = io.StringIO()
+    server.served(lines, out)
+    [_, reply] = [json.loads(l) for l in out.getvalue().splitlines()]
+    assert reply["id"] == 7
+    assert reply["error"] == {"code": -32602,
+                              "message": "params is an object"}
+    assert "Traceback" not in capsys.readouterr().err
