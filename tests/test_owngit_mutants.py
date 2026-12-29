@@ -62,7 +62,7 @@ def test_a_name_says_it_holds_a_secret_by_a_part_of_it(name, said):
 
 def test_the_environment_given_is_the_one_stripped():
     assert owngit.env({"ANTHROPIC_API_KEY": "k", "HOME": "/h"}) == \
-        {"HOME": "/h"}
+        {"HOME": "/h", "GIT_OPTIONAL_LOCKS": "0"}
 
 
 def test_a_place_whose_hooks_cannot_be_switched_off_is_refused_by_name(

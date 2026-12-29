@@ -126,7 +126,9 @@ def env(base=None):
             and (git_config_key(k) or not secret_shaped(k))})
     from agentweft.guardrails.gates.base import stripped
 
-    return full_path(stripped(base))
+    # a status would else take the lock of the place's index to note file times
+    # in it, and a `git add` the person types at that moment fails on the lock
+    return full_path(dict(stripped(base), GIT_OPTIONAL_LOCKS="0"))
 
 
 def _leading(args):

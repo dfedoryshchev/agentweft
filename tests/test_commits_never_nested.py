@@ -124,5 +124,6 @@ def test_both_the_places_own_commit_and_a_nested_one_are_said(tmp_path):
     ours = commit(place)
     said = held.said("tester.md")
     assert theirs[:12] in said and ours[:12] in said
-    assert said.count("commits: never") == 2
+    assert said.count("HEAD moved from ") == 2
+    assert "api is new in it" in said, "the place's own commit staged it"
     assert head(place) == ours

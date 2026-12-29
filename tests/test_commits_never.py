@@ -151,7 +151,7 @@ def test_a_commit_a_step_made_and_took_back_is_not_held(place, tmp_path,
     def takes_it_back(where):
         said = new_test(where)
         commit(where)
-        git(where, "reset", "-q", "--soft", "HEAD~1")
+        git(where, "reset", "-q", "HEAD~1")
         return said
 
     code, _, _ = leg(tmp_path, monkeypatch, place, {

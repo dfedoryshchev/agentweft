@@ -233,7 +233,7 @@ from a step either says so in its project.yml (`docs/orchestrate.md`):
 
     commits: never    # in orchestrate/project.yml, the only word it takes
 
-every step is then told to commit nothing. HEAD, the branch it is on, every
+every step is then told to commit nothing and to stage nothing. HEAD, the branch it is on, every
 branch and every tag are read after each step and once more at the end, and
 one that moved, is new or is gone stops the run (`gate failed`, the `commits`
 check), named with its commits. the step is not sent back and the runner
@@ -253,6 +253,20 @@ opens on a dot is not looked for, nor is one a step made. `agentweft step`
 reads the repo the same way: it prints the answer, says the commit on stderr
 and exits 2. in a place outside git only the repos under it are read. a flow
 that asks for `wip` or `squash` there is refused before its first step.
+
+the index is held the same way, since it can be your own mark of what you have
+reviewed: its entries (path, mode, blob, stage, the assume-unchanged,
+skip-worktree and intent-to-add flags) are read as the leg starts and beside
+HEAD after each step, and a step that ran `git add`, `reset`, `rm --cached`,
+`stash` or a `checkout` of a path stops the run with each file named, and, for
+an entry it took away or replaced, the mode and blob to put back. file times
+git notes in the index are no change, and an edit of a file you had staged is
+none until it is staged again. staging of your own while a step works is said
+too: leave it and carry the run on, which goes on from the index as it is
+then. the repos under the place have their indexes read with them, but not
+another work tree's. agentweft itself writes no entry of that index: it reads
+the place with git's optional locks off, and the merge it tries at the end is
+built in an index of its own.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
 started it on, and nothing is ever pushed. a cancelled run, once closed, puts

@@ -25,6 +25,7 @@ and the run committed nothing that branch lacks (`back`). the author
 and the committer are whoever git config names in the place, and with no
 user.name or user.email there the run refuses before its first step.
 """
+import hashlib
 import json
 import os
 import re
@@ -35,7 +36,7 @@ from pathlib import Path
 
 from agentweft.guardrails.snapshot import is_spec, is_test, is_tooling
 
-from . import settings
+from . import settings, staged
 from .manifest import written_whole
 
 NONE, WIP, SQUASH = "none", "wip", "squash"
@@ -228,11 +229,13 @@ def back(folder, place):
 
 
 GATE = "commits"
-TOLD = ("\n\nTHIS PROJECT TAKES NO COMMIT: never run `git commit`, or any other"
-        " git command that moves HEAD, or makes, moves or deletes a branch or"
-        " a tag, whatever the words above say about committing. leave every"
-        " change in the work tree. the runner reads HEAD, the branches and"
-        " the tags after each step and stops the run when a step moved one.\n")
+TOLD = ("\n\nTHIS PROJECT TAKES NO COMMIT: never run `git add`, `git commit`,"
+        " `git stash`, or any other git command that changes the index, moves"
+        " HEAD, or makes, moves or deletes a branch or a tag, whatever the"
+        " words above say about committing. leave every change in the work"
+        " tree, unstaged. the runner reads HEAD, the branches, the tags and"
+        " the index after each step and stops the run when a step changed"
+        " one.\n")
 HEADS, TAGS = "refs/heads/", "refs/tags/"
 FETCHED_TAG = re.compile(r"^([0-9a-f]+)\t[^\t]*\ttag '(.+)' of ", re.M)
 
@@ -323,9 +326,9 @@ def repos_in(place):
 
 
 def glance(where):
-    """-> what HEAD of the repo at `where` says and what its branch holds,
-    read with no git: the same twice when no commit and no switch was made
-    between."""
+    """-> what HEAD of the repo at `where` says, what its branch holds and
+    the hash of its index, read with no git: the same twice when no commit, no
+    switch and no staging was made between."""
     at = git_folder(where)
     if at is None:
         return None
@@ -333,17 +336,22 @@ def glance(where):
         head = (at / "HEAD").read_text(encoding="utf-8").strip()
     except (OSError, ValueError):
         return None
-    if not head.startswith("ref: "):
-        return head, ""
     try:
-        return head, (at / head[len("ref: "):]).read_text(encoding="utf-8")
+        index = hashlib.sha256((at / "index").read_bytes()).hexdigest()
+    except OSError:
+        index = None
+    if not head.startswith("ref: "):
+        return head, "", index
+    try:
+        return head, (at / head[len("ref: "):]).read_text(
+            encoding="utf-8"), index
     except (OSError, ValueError):
-        return head, None
+        return head, None, index
 
 
 class Inside(object):
-    """a repo under the place, asked of git again only once its HEAD or the
-    branch it is on reads otherwise than as the leg started."""
+    """a repo under the place, asked of git again only once its HEAD, the
+    branch it is on or its index reads otherwise than as the leg started."""
 
     def __init__(self, place, where):
         self.name = where.relative_to(place).as_posix()
@@ -359,8 +367,8 @@ class Inside(object):
 
 
 class Unmoved(object):
-    """HEAD, the branches and the tags of the place as a leg of the run found
-    them, for a project whose project.yml says `commits: never`, and those of
+    """HEAD, the branches, the tags and the index of the place as a leg of the
+    run found them, for a project whose project.yml says `commits: never`, and those of
     the repos under it that were there then. what the operator does to them
     before the leg starts is never held against a step."""
 
@@ -368,6 +376,7 @@ class Unmoved(object):
         self.place = place
         self.inside = [Inside(Path(place), where)
                        for where in repos_in(place)] if inside else []
+        self.index = staged.Index(_git, place)
         self.was = self.now()
         if self.was is None:
             print("commits: HEAD, the branches and the tags of "
@@ -475,10 +484,12 @@ class Unmoved(object):
         return [sha[:12] for sha in out.split()] if code == 0 else None
 
     def said(self, step):
-        """-> why `step` fails, naming what moved and the commits, in the
-        place's repo and in each under it, "" while HEAD, the branches and
-        the tags are what the leg found. nothing here changes a repo."""
-        return "; ".join(s for s in [self.own(step)] + [
+        """-> why `step` fails, naming what moved, the commits and the files
+        staged, in the place's repo and in each under it, "" while HEAD, the
+        branches, the tags and the index are what the leg found. nothing here
+        changes a repo."""
+        return "; ".join(s for s in [
+            self.own(step), self.index.said(step, few)] + [
             repo.said(step) for repo in self.inside] if s)
 
     def own(self, step):

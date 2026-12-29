@@ -98,9 +98,9 @@ fence:
 spec: [TASK.md, docs/architecture.md, docs/api]
 
 # a repo that takes no commit from a run, whatever a flow's prompt asks for.
-# every step is told, HEAD is read after each one, and a step that moved it
-# stops the run with the commits named. the runner undoes nothing. never is the
-# only word it takes, and a flow with `commits: wip` or `squash` is refused.
+# every step is told, HEAD and the index are read after each one, and a step that
+# moved HEAD or staged a file stops the run with the commits or files named. the
+# runner undoes nothing. never is the only word it takes, and a flow with `commits: wip` or `squash` is refused.
 #
 # commits: never
 

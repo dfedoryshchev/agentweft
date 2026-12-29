@@ -344,7 +344,7 @@ they reach the gates that run the tests and nothing else, never agentweft's
 own environment or the model's process; a name that steers a program
 (`GIT_*`, `PYTHON*`, `PATH`, the classes in `docs/quickstart.md`) is refused
 even when listed. `commits: never` says the project takes no commit from a
-run (see `docs/writing-a-flow.md`). `roles: <name>: tools:` is checked and
+run, nor any staging (see `docs/writing-a-flow.md`). `roles: <name>: tools:` is checked and
 applied nowhere yet; when it is, it may only narrow the flow's grant (take `shell` away from a
 reviewer, never add it), since the file is the repo's. no role takes its
 pre-work from it, and a reject rule with no pattern is still only a sentence.
