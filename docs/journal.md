@@ -510,6 +510,8 @@ and `continued`
   the ones shown in full, in the order shown, then the ones the on-read hook
   handed when the step opened a file (`providers.md`), from
   `runs/<run-id>/facts-read.jsonl` by the step's sessions.
+  what the brief looked up and left out is in
+  `runs/<run-id>/facts-considered.jsonl` ("what a step considered", below).
 - `tickets_named` is only on `planner.md`'s line: the nice-to-do tickets among
   `facts_attached` it was handed only because a spec names their file.
 - `docs_handed` is only on the line of a step whose brief handed it some of
@@ -2350,6 +2352,47 @@ sends the work back on its own `VERDICT: redo` with a `CONVENTION:` line
 that names a fact by its id adds one to that fact's `contradicted` at the end
 of the leg, once per pass whatever the number of lines; a `CONVENTION:` line
 on any other pass counts for nothing.
+
+### what a step considered
+
+`runs/<run-id>/facts-considered.jsonl` is only there when the place had live
+or stale facts as the run began. it has one line per go of a step, a task of a
+fanned step its own, joined to the step's line in `steps.jsonl` by `seq` and to
+`facts-read.jsonl` by `sessions`. a go the provider never answered has its line
+too. it is a record for a person: no run reads it back, no step is handed it
+and no gate looks at it. it holds no fact's words, only ids, paths, numbers and
+the words here:
+
+    {"seq": 4, "step": "worker.md", "task": null, "sessions": ["<id>"],
+     "store": 77, "brief": true, "sent": true, "prompt": 33810, "chars": 1910,
+     "files": [["pkg/parse.py", "task"], ["TASK.md", "spec"]], "files_more": 0,
+     "facts": [["F-0041", 0, "handed"], ["F-0007", 2, "cut"]], "facts_more": 0,
+     "docs_cut": ["docs/data.md"], "docs_more": 0}
+
+- `store` is how many facts `facts-index.json` holds. one that is in the index
+  and on no line was reached by no file, unless `facts_more` counts some.
+- `brief` is false for a step with the brief off, which looks nothing up.
+  `sent` is false for a go that carried its own session on: the brief was in
+  that session already.
+- `prompt` is the characters sent, `chars` the ones of the facts shown with
+  their headers, as the brief's cap counts them.
+- `files` is each file the go was handed and what named it first: `task`,
+  `spec`, `steps` (a step before it) or `own` (a fanned task's own FILES).
+- `facts` is each fact those files reached, in the order the brief takes them:
+  the id, how near it holds (0 the file itself, 1 its folder and one more for
+  each folder up, 1000000 a glob, 1000001 the project, null for a ticket
+  handed by name) and what became of it, `handed`, `cut` at the size cap or
+  `project`, one past the two project-wide facts a brief shows. after that
+  comes `changed` when this run changed the lines it is anchored on, `stale`,
+  or `by-name`, where it holds.
+- `docs_cut` is the project's docs that name one of the files and were left out
+  at the docs' cap.
+- a line holds at most 64 files, 200 facts and 64 docs. `files_more`,
+  `facts_more` and `docs_more` count the rest.
+- `unread` is only there, `true`, when the facts could not be looked up: an
+  empty `facts` then says nothing of what holds.
+
+a line that cannot be written is said once on the console and ends nothing.
 
 ## what it does not do
 

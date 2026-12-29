@@ -35,8 +35,8 @@ from .errors import Fatal, Outage, kind_of
 from . import goal, prompts
 from .prompts import load_prompt
 from . import commits
-from . import (acceptance, cachelife, consult, fan, levels, manifest, models,
-               retro, ruling, warm)
+from . import (acceptance, cachelife, considered, consult, fan, levels,
+               manifest, models, retro, ruling, warm)
 from . import settings
 from . import state
 from . import summary
@@ -576,6 +576,7 @@ class Run(object):
         the place has none, or the store cannot be read. a fact is written as
         the brief hands it, without its anchored lines: the step that opened
         the file has them in front of it."""
+        self.indexed = 0
         store = getattr(self, "facts", None)
         if store is None or store.off:
             return None
@@ -597,6 +598,7 @@ class Run(object):
         path = Path(folder) / factsread.INDEX
         path.write_text(json.dumps({"facts": entries}, indent=1) + "\n",
                         encoding="utf-8")
+        self.indexed = len(entries)
         return path
 
     def rulings(self):
@@ -1987,26 +1989,35 @@ class Run(object):
         return True
 
     def files_handed(self, step, task=None, extra=""):
-        """-> the paths `step` is handed: the ones the task names, the spec
-        files, the ones the steps before it named on their MUST NOT MISS,
-        DID and READ lines, and a fanned task's own FILES."""
+        """-> the paths `step` is handed, each once (`files_named`)."""
+        return [path for path, _ in self.files_named(step, task, extra)]
+
+    def files_named(self, step, task=None, extra=""):
+        """-> [(path, what named it first)] of the paths `step` is handed:
+        the ones the task names, the spec files, the ones the steps before it
+        named on their MUST NOT MISS, DID and READ lines, and a fanned task's
+        own FILES."""
         from agentweft.mcp.preflight import files_mentioned
 
-        out = sorted(files_mentioned(self.task_text or ""))
-        out.extend(p for p in spec_paths(self.workdir) if p not in out)
+        out = dict((p, considered.TASK)
+                   for p in sorted(files_mentioned(self.task_text or "")))
+        for p in spec_paths(self.workdir):
+            out.setdefault(p, considered.SPEC)
         notes = getattr(self, "brief", None)
         if notes is not None:
-            out.extend(p for p in notes.paths(step) if p not in out)
+            for p in notes.paths(step):
+                out.setdefault(p, considered.STEPS)
         if task is not None:
-            out.extend(p for p in sorted(files_mentioned(extra))
-                       if p not in out)
-        return out
+            for p in sorted(files_mentioned(extra)):
+                out.setdefault(p, considered.OWN)
+        return list(out.items())
 
-    def facts_handed(self, step, task=None, extra=""):
+    def facts_handed(self, step, task=None, extra="", seen=None):
         """-> the project's facts for the files `step` is handed, the ones
         the runner has on record, in the order the brief shows them. a live
         fact whose anchored lines this run changed is handed stale, after
-        the live ones (`changed_in_run`)."""
+        the live ones (`changed_in_run`). the files looked up go on `seen`
+        (`considered.Seen`), when given one."""
         from agentweft.orchestrate import facts
 
         store = getattr(self, "facts", None)
@@ -2016,10 +2027,13 @@ class Run(object):
             found = store.read()
             if not found:
                 return []
-            handed = facts.handed(
-                store.root, self.files_handed(step, task, extra), found)
-            return self.unruled(self.changed_in_run(handed)) \
+            named = self.files_named(step, task, extra)
+            handed = facts.handed(store.root, [p for p, _ in named], found)
+            out = self.unruled(self.changed_in_run(handed)) \
                 + self.tickets_by_name(step, found, handed)
+            if seen is not None:
+                seen.files, seen.unread = named, False
+            return out
         except (OSError, ValueError) as e:
             print("facts: not handed to " + step + ": " + type(e).__name__
                   + ": " + str(e))
@@ -2144,12 +2158,13 @@ class Run(object):
                 + " outside the place left out"
         return line, there
 
-    def docs_handed(self, step, task=None, extra=""):
+    def docs_handed(self, step, task=None, extra="", seen=None):
         """-> (the lines on the project's docs for `step`, the docs they
         name): the files its role reads first, then the docs that name a
         file of the place it is handed, the nearest first, under their own
         cap; a handed path that is no file of the place names nothing. with
-        the lane off no doc is searched."""
+        the lane off no doc is searched. the docs left out at the cap go on
+        `seen` (`considered.Seen`), when given one."""
         from agentweft.guardrails import retroedits
 
         line, first = self.read_first(step)
@@ -2162,7 +2177,8 @@ class Run(object):
                 lines.extend(retroedits.named(
                     store.root, files,
                     own=store.own, docs=retroedits.DOCS_HANDED,
-                    chars=retroedits.CHARS_HANDED, near=True))
+                    chars=retroedits.CHARS_HANDED, near=True,
+                    cut=seen.docs_cut if seen is not None else None))
             except OSError as e:
                 print("docs: not handed to " + step + ": " + str(e))
         names = list(first)
@@ -2355,12 +2371,14 @@ class Run(object):
         briefed = ""
         handed = []
         docs, docs_named = [], []
-        if not self.briefs(step):
+        reached, takes_brief = considered.Seen(), self.briefs(step)
+        if not takes_brief:
             prompt = prompts.drop_brief(prompt, resolver.fragment("brief"))
         else:
-            handed = self.facts_handed(step, task, extra) if notes else []
+            handed = self.facts_handed(step, task, extra, reached) \
+                if notes else []
             if notes:
-                docs, docs_named = self.docs_handed(step, task, extra)
+                docs, docs_named = self.docs_handed(step, task, extra, reached)
             briefed = notes.text(step, handed, docs) if notes else ""
             values.update(prompts.brief_of(briefed))
         if self.task_text is not None:
@@ -2424,9 +2442,10 @@ class Run(object):
         prompt = prompt + self.gate_said.get(step, "")
         prompt = prompt + getattr(self, "ruled", {}).get(step, "") + last
         tried = trace.Attempt(task)
-        tickets = []
+        tickets, fit = [], ([], [], [])
         if handed:
-            fitted = [f for f, _ in notes.fit(handed)[0]]
+            fit = notes.fit(handed)
+            fitted = [f for f, _ in fit[0]]
             tried.facts = [f.id for f in fitted]
             tickets = [f.id for f in fitted if f.kind == facts.NICE]
             if step == PLANNER:
@@ -2459,6 +2478,8 @@ class Run(object):
         if carry and carry.get("from"):
             tried.continued = carry["from"]
             sent = prompts.CARRIED_ON + prompt[len(head):]
+        tried.considered = considered.of(self, reached, handed, fit,
+                                         takes_brief, tried.continued, sent)
         if step != getattr(self, "fan", None):
             getattr(self, "forged", {}).pop(step, None)
         if carry:

@@ -29,7 +29,7 @@ from decimal import Decimal
 from agentweft.guardrails import redact, testlog
 from agentweft.providers import served as served_kinds
 
-from . import chain, events, stops
+from . import chain, considered, events, stops
 from .task import FILE as TASK
 
 FILE = "steps.jsonl"
@@ -54,11 +54,14 @@ class Attempt(object):
     __slots__ = ("task", "began", "started", "seconds", "cached", "replies",
                  "retries", "effort", "verbosity", "continued", "lapsed",
                  "advice", "facts", "docs", "folded", "fold_why", "coverage",
-                 "by_name")
+                 "by_name", "considered")
 
     def __init__(self, task=None):
         self.task = task
         self.effort = None
+        # what it considered of the project's facts (`considered.of`): its
+        # line, a fault said in words, or None for nothing to record
+        self.considered = None
         # the ids of the project's facts this go was handed in its brief
         self.facts = None
         # the tickets among them the planner was handed only because a spec
@@ -487,6 +490,8 @@ class Trail(object):
         self.parks = False
         # each step's entry of the run's table, for its line (`keyed`)
         self.routes = {}
+        # whether a fault in the record of the facts considered was said
+        self.unconsidered = False
         self.lines = chain.raw(folder)
         chain.kept(folder)
 
@@ -577,6 +582,26 @@ class Trail(object):
                 waiting.waits = False
         self.held.append((entry, outcome))
         self.flush()
+        self.consider(entry)
+
+    def consider(self, entry):
+        """write what each go of `entry` considered of the project's facts
+        (`considered.FILE`), for a person. whatever goes wrong is said once a
+        leg and ends nothing."""
+        found = [a for a in entry.attempts if getattr(a, "considered", None)]
+        fault = next((a.considered for a in found
+                      if isinstance(a.considered, str)), "")
+        try:
+            data = "".join(considered.text(
+                entry.seq, entry.step, a.task, sessions([a]), a.considered)
+                for a in found if not isinstance(a.considered, str))
+            if data:
+                appended(self.folder / considered.FILE, data.encode("utf-8"))
+        except Exception as e:
+            fault = type(e).__name__ + ": " + str(e)
+        if fault and not self.unconsidered:
+            self.unconsidered = True
+            print("facts: what a step considered is not on record: " + fault)
 
     def flush(self, every=False):
         """write each held line no open entry and no waiting line comes

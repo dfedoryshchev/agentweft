@@ -145,7 +145,7 @@ def handed_docs(lines):
 
 
 def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
-          near=False):
+          near=False, cut=None):
     """-> a line per doc of the place that names a file in `changed` or one
     of `names`, with the lines that name them, at most `docs` docs and
     `chars` characters; the docs left out at the cap are named on one line
@@ -156,7 +156,8 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
     longer name (`plan.md` in `budget-plan.md`) not taken for it, and a line
     that names a path on the machine is not quoted. a doc that is a link to
     a file that may hold a credential is named and never quoted
-    (`brief.withheld`); one named so itself is no doc (`place_refusal`)."""
+    (`brief.withheld`); one named so itself is no doc (`place_refusal`).
+    every doc left out at the cap goes on the list `cut`, when given one."""
     from agentweft.runner.brief import withheld
 
     root = Path(root)
@@ -204,6 +205,8 @@ def named(root, changed, names=(), own=None, docs=DOCS, chars=CHARS,
         used, kept = used + size, kept + 1
     if left:
         out.append(left_out(docs, chars, left))
+        if cut is not None:
+            cut.extend(left)
     return out
 
 
