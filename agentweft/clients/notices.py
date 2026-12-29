@@ -23,13 +23,20 @@ SHOWN_MOST = 4000
 # a stamp older than this is a notice for another start
 FRESH_S = 120
 SAID = {"\r": "\\r", "\t": "\\t"}
+# the line and paragraph separators, and the marks that turn the direction of
+# the text after them over: a terminal may break or reorder a line at one.
+# written by number, since they do not show
+TURNS = tuple(map(chr, (0x2028, 0x2029) + tuple(range(0x202a, 0x202f))
+                  + tuple(range(0x2066, 0x206a))))
 
 
 def plain(text):
-    """-> `text` with every control character written out (`\\x1b`), so a
-    line cannot move the cursor or wipe what the notice shows."""
+    """-> `text` with every control character written out (`\\x1b`), and
+    each of TURNS (`\\u202e`), so a line cannot move the cursor, or wipe or
+    reorder what the notice shows."""
     return "".join(
-        c if 32 <= ord(c) < 127 or ord(c) >= 160
+        ("\\u%04x" % ord(c) if c in TURNS else c)
+        if 32 <= ord(c) < 127 or ord(c) >= 160
         else SAID.get(c, "\\x%02x" % ord(c)) for c in text)
 
 

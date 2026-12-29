@@ -618,3 +618,15 @@ def test_a_task_file_that_is_a_pipe_does_not_hold_the_start_notice(tmp_path):
         # lets the reader go
         os.close(os.open(task, os.O_RDWR | os.O_NONBLOCK))
     assert got == [(None, None)]
+
+
+@pytest.mark.parametrize("mark", [0x2028, 0x2029, 0x202e, 0x2066])
+def test_a_file_name_cannot_break_or_turn_over_the_start_notice(monkeypatch,
+                                                                mark):
+    from agentweft.clients import notices
+
+    name = "a" + chr(mark) + "the operator's last lines:"
+    monkeypatch.setattr(notices, "changed_in", lambda place: [name])
+    said = notices.changed_line("place")
+    assert chr(mark) not in said
+    assert "a\\u%04xthe operator" % mark in said
