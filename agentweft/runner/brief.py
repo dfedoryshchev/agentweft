@@ -63,15 +63,16 @@ TROUBLE_HEAD = ("known trouble on these files, kept by the runner across runs:"
                 " defects found beside a change and left as they were, and"
                 " gates that could not do their job here. not a rule to hold"
                 " to.")
-TICKETS_HEAD = ("nice to do when you touch these files, kept by the runner"
-                " across runs: tickets of a few lines each, not a rule to hold"
-                " to. the planner ends its plan with one line naming the ones"
-                " this run takes in, `fold: <ids>`, or `fold: none - <why>`. a"
-                " step after it does each folded one with its change, keeps"
-                " the task's tests green and names its id on a DID line, and"
-                " the run's review holds a folded one like any planned"
-                " behaviour: one not done is a redo. one not folded is done"
-                " only when it is cheap, and named on a DID line too.")
+TICKETS_HEAD = ("tickets standing beside the request on these files, kept by"
+                " the runner across runs. none of them is this run's work"
+                " unless the request names its number: the operator decides on"
+                " each. do not plan, do or fold in one the request does not"
+                " name; where one bears on the work, say so in the handoff."
+                " for one the request names, the planner ends its plan with"
+                " the line `fold: <ids>`, a step after it does it with its"
+                " change, keeps the task's tests green and names its id on a"
+                " DID line, and the run's review holds it like any planned"
+                " behaviour: one not done is a redo.")
 DOCS_HEAD = ("the project's docs for the files you are handed, quoted from the"
              " place as it is now:")
 FOLDED = "(folded into this run's plan)"
@@ -160,7 +161,7 @@ def head_of(fact):
     project's way to hold to."""
     from agentweft.orchestrate import facts
 
-    if fact.kind == facts.NICE:
+    if fact.kind in (facts.NICE, facts.TICKET):
         return TICKETS_HEAD
     if fact.label in ("investigation", facts.PINS):
         return OPEN_HEAD
@@ -189,6 +190,12 @@ def fold_of(text):
         return [], said[len(said.split()[0]) if said.split() else 0:].strip(
             " -:,.")
     return ["F-%04d" % int(n) for n in TICKET_ID.findall(said)], ""
+
+
+def named_tickets(request):
+    """-> the ids of the tickets a request names by their number: the only
+    ones a run takes up."""
+    return ["F-%04d" % int(n) for n in TICKET_ID.findall(request or "")]
 
 
 def coverage_of(text):

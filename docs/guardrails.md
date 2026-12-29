@@ -1135,8 +1135,9 @@ decision moves it (`docs/writing-a-flow.md`, section 10); `critical` on any
 other kind is refused.
 
 a ticket is handed to a step on its file under its own header, never as a
-rule, and the planner folds it into the run or says why not (`docs/flows.md`,
-"the brief the run keeps"). once the leg has ended the runner retires each
+rule, to be reported where it bears on the work; the planner folds it into
+the run only when the request names its number (`docs/flows.md`, "the brief
+the run keeps"). once the leg has ended the runner retires each
 live ticket the run was handed that is done, `retired: <day> done in run
 <id>`: a step's DID item names its id and does not say it was not done
 (a word such as "not", "left" or "skipped" before the id or opening what
@@ -1148,10 +1149,10 @@ there; for evidence cited in another file, its file changed); on a test
 file, the file gained a test or changed one it held, or those lines went
 with every test it held still there, so a test added for the ticket does
 it and a file emptied or deleted does not; or its check no longer holds.
-each other one it was handed gains one on `untaken: <n>`, and at 5 it is
+each other one the plan folded gains one on `untaken: <n>`, and at 5 it is
 marked stale, `stale: <day> not taken in 5 runs it was handed to`, for the
-retro to argue again or retire. one only the planner was handed, since a spec
-names its file, is not counted: no step went to that file.
+retro to argue again or retire. one that only stood beside the request is not
+counted: it had no turn.
 
 ### a ticket
 

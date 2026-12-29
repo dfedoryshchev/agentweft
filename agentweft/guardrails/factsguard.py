@@ -1176,8 +1176,8 @@ class Store(object):
             if held_as_rule(f):
                 self.watched[f.id] = facts.scope_digest(self.root, f.scopes,
                                                         self.own)
-            elif f.kind == facts.NICE and f.status == facts.LIVE \
-                    and f.id not in self.tidies:
+            elif f.kind in (facts.NICE, facts.TICKET) \
+                    and f.status == facts.LIVE and f.id not in self.tidies:
                 cited = cited_lines(self.root, f.get("source"), f.scopes[0])
                 self.tidies[f.id] = cited if cited is not None else \
                     facts.scope_digest(self.root, f.scopes, self.own)
@@ -1191,15 +1191,16 @@ class Store(object):
         its file are no longer there as the run found them (its file changed,
         for evidence cited elsewhere); on a test file, it gained a test, or
         those lines moved with every test it held still there; or its check
-        no longer holds. count on each other one handed a run it was not
-        taken in (`untaken`), and at DECAY mark it stale; one a line holds
-        only as `tickets_named`, on a file no step went to, is not counted.
+        no longer holds. count on each other one the request named and the
+        plan folded that the run did not do (`untaken`), and at DECAY mark it
+        stale; one that only stood beside the request had no turn, so it is
+        not counted, and a found defect's ticket never goes stale.
         -> (the ids retired, the ids gone stale)."""
         handed, met, did = set(), set(), set()
         for line in lines if not self.off else ():
             given = set((line or {}).get("facts_attached") or [])
             handed |= given
-            met |= given - set((line or {}).get("tickets_named") or [])
+            met |= set((line or {}).get("folded") or [])
             for item in ((line or {}).get("handoff") or {}).get("did") or []:
                 for n in re.findall(r"\bF-(\d+)\b", str(item)):
                     if not undone(item, "F-%04d" % int(n)):
@@ -1210,8 +1211,8 @@ class Store(object):
         retired, decayed = [], []
         with self.lock, self.shared():
             for f in self.read():
-                if f.id not in handed or f.kind != facts.NICE \
-                        or f.status != facts.LIVE:
+                if f.id not in handed or f.status != facts.LIVE \
+                        or f.kind not in (facts.NICE, facts.TICKET):
                     continue
                 was = self.tidies.get(f.id)
                 moved = not still_there(self.root, f.scopes[0], was) \
@@ -1230,7 +1231,7 @@ class Store(object):
                                 stamp + " done in run " + run_id)
                     retired.append(f.id)
                     continue
-                if f.id not in met:
+                if f.id not in met or f.kind == facts.TICKET:
                     continue
                 n = int(f.get("untaken") or 0) + 1
                 self.change(f.id, lambda g, n=n: g.put("untaken", str(n)))

@@ -1,10 +1,10 @@
 """the runway: a nice-to-do ticket is handed to a step on its file under a
-header of its own, never as a rule; the planner names the ones the run takes
-in on a `fold:` line, or none and why; the steps after it are told which
-were folded, so the run's own review holds them; the runner retires a ticket
-once a step's DID line says it did it and its own lines changed, and one
-handed in five
-runs and never taken goes stale."""
+header of its own, never as a rule and never as the run's work unless the
+request names its number; the planner folds those in on a `fold:` line; the
+steps after it are told which were folded, so the run's own review holds
+them; the runner retires a ticket once a step's DID line says it did it and
+its own lines changed, and one folded in five runs and never done goes
+stale."""
 import sys
 
 import pytest
@@ -63,7 +63,7 @@ def test_the_plans_fold_line_is_kept_and_the_steps_after_are_told(
             + "- pkg/a.py - parse" + NL + "END HANDOFF" + NL)
     fake = a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
                  answer(plan), answer("done" + NL),
-                 task="make pkg/a.py stricter")
+                 task="make pkg/a.py stricter, and do F-0001")
     assert engine.main() == 0
     planner, worker = steps_of(the_folder())
     assert planner["folded"] == ["F-0001"]
@@ -95,7 +95,7 @@ def test_a_fold_keeps_only_the_tickets_it_was_handed(tmp_path, monkeypatch,
     plan = "- behaviour: an empty line raises" + NL + NL + "fold: F-0001, F-0002"
     a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
           answer(plan + NL), answer("done" + NL),
-          task="make pkg/a.py stricter")
+          task="make pkg/a.py stricter, and do F-0001 and F-0002")
     assert engine.main() == 0
     planner = steps_of(the_folder())[0]
     assert sorted(planner["facts_attached"]) == ["F-0001", "F-0002"]
@@ -144,7 +144,8 @@ def test_a_ticket_not_done_on_its_own_lines_is_not_retired(tmp_path, did,
     a_place(tmp_path)
     store = factsguard.Store(tmp_path)
     put(tmp_path, "pkg/a.py", CODE.replace(*change))
-    lines = [{"facts_attached": ["F-0001"], "handoff": {"did": [did]}}]
+    lines = [{"facts_attached": ["F-0001"], "folded": ["F-0001"],
+              "handoff": {"did": [did]}}]
     assert store.runway(lines, "run-9", today="2026-11-01") == ([], [])
     [fact] = facts.read(tmp_path)
     assert fact.status == facts.LIVE and fact.get("untaken") == "1"
@@ -174,7 +175,7 @@ def test_a_ticket_whose_check_stops_holding_is_retired_on_no_did(tmp_path):
 def test_a_did_line_with_its_file_unchanged_retires_nothing(tmp_path):
     a_place(tmp_path)
     store = factsguard.Store(tmp_path)
-    lines = [{"facts_attached": ["F-0001"],
+    lines = [{"facts_attached": ["F-0001"], "folded": ["F-0001"],
               "handoff": {"did": ["F-0001: done"]}}]
     assert store.runway(lines, "run-9") == ([], [])
     [fact] = facts.read(tmp_path)
@@ -290,25 +291,25 @@ def test_a_test_gap_ticket_not_done_by_a_test_is_not_retired(tmp_path, did,
     assert store.runway(lines, "run-9") == ([], []), did
 
 
-def test_a_ticket_handed_five_times_and_never_taken_goes_stale(tmp_path):
+def test_a_ticket_folded_five_times_and_never_done_goes_stale(tmp_path):
     a_place(tmp_path, untaken=4)
     store = factsguard.Store(tmp_path)
-    assert store.runway([{"facts_attached": ["F-0001"]}], "run-9",
-                        today="2026-11-01") == ([], ["F-0001"])
+    assert store.runway([{"facts_attached": ["F-0001"], "folded": ["F-0001"]}],
+                        "run-9", today="2026-11-01") == ([], ["F-0001"])
     [fact] = facts.read(tmp_path)
     assert fact.status == facts.STALE
     assert fact.get("stale") == ("2026-11-01 not taken in 5 runs it was"
                                  " handed to")
 
 
-def test_the_end_of_a_run_counts_a_ticket_it_handed_and_did_not_take(
+def test_the_end_of_a_run_counts_no_ticket_that_only_stood_beside_it(
         tmp_path, monkeypatch, fake_cli):
     a_place(tmp_path, untaken=4)
     a_run(tmp_path, monkeypatch, fake_cli, ["planner"], answer("done" + NL),
           task="make pkg/a.py stricter")
     assert engine.main() == 0
     [fact] = facts.read(tmp_path)
-    assert fact.status == facts.STALE and fact.get("untaken") == "5"
+    assert fact.status == facts.LIVE and fact.get("untaken") == "4"
 
 
 def test_a_ticket_not_handed_in_the_run_is_left_as_it_is(tmp_path):

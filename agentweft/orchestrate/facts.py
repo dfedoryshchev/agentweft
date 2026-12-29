@@ -336,15 +336,15 @@ def lookup(root, path, found=None):
 HONOURED = re.compile(r"\bhonoured (\d+)")
 
 
-def handed(root, paths, found=None):
+def handed(root, paths, found=None, tickets=False):
     """-> the facts that hold for any of `paths`, each once: live before
     stale, then nearest first (a file's own, each folder up from it, the
     globs, the project's), and within one of those `important` before the
     rest and the most honoured first, path by path in the order given. a
-    ticket is handed to nobody by the files it names: a run is started on
-    it."""
+    ticket is not among them but with `tickets`, for the planner to report:
+    a run is started on it."""
     found = [f for f in (read(root) if found is None else found)
-             if f.kind != TICKET]
+             if tickets or f.kind != TICKET]
     # keyed on the entry, not its id: two branches merged can leave two
     # entries one id, and each still holds
     seen, order, near = set(), [], {}

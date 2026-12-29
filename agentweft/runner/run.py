@@ -2071,25 +2071,35 @@ class Run(object):
     def tickets_by_name(self, step, found, handed):
         """-> the live tickets of `found`, not in `handed`, that reach `step`
         by name, marked so (`brief.BY_NAME`): for the planner, which touches
-        no file, the first TICKETS_BY_NAME on a file the text of a spec
-        names; for a step after it, the ones the plan folded."""
+        no file, the ones the request names by number, then the first
+        TICKETS_BY_NAME on a file it is handed or the text of a spec names;
+        for a step after it, the ones the plan folded, and in a flow with no
+        planner the ones the request names."""
         from agentweft.mcp.preflight import files_mentioned
 
         # by the entry, as `facts.handed` takes them: two can share an id
         have = set(id(f) for f in handed)
-        tickets = [f for f in found if f.kind == facts.NICE
+        tickets = [f for f in found if f.kind in (facts.NICE, facts.TICKET)
                    and f.status == facts.LIVE and id(f) not in have]
+        asked = kept.named_tickets(self.task_text)
         if step != PLANNER:
-            tickets = [f for f in tickets if f.id in self.brief.folded]
+            wanted = set(self.brief.folded) if PLANNER in self.brief.order \
+                else set(asked)
+            tickets = [f for f in tickets if f.id in wanted]
         elif tickets:
             root = Path(self.workdir)
             named = set()
             for rel in spec_paths(root):
                 named |= files_mentioned((snapshot._read(root / rel)
                                           or b"").decode("utf-8", "replace"))
-            tickets = facts.handed(root, sorted(named),
-                                   tickets)[:kept.TICKETS_BY_NAME]
-        return [facts.Fact(f.id, f.status, f.fields + [(kept.BY_NAME, "yes")],
+            named |= files_mentioned(self.task_text or "")
+            first = [f for f in tickets if f.id in asked]
+            tickets = first + facts.handed(
+                root, sorted(named), [f for f in tickets if f not in first],
+                tickets=True)[:kept.TICKETS_BY_NAME]
+        return [facts.Fact(f.id, f.status, f.fields + (
+            [("why", "at " + f.get("where") + "; right: " + f.get("right"))]
+            if f.kind == facts.TICKET else []) + [(kept.BY_NAME, "yes")],
                            f.file) for f in tickets]
 
     def fold_kept(self, plan, earlier):
@@ -2476,7 +2486,8 @@ class Run(object):
             fit = notes.fit(handed)
             fitted = [f for f, _ in fit[0]]
             tried.facts = [f.id for f in fitted]
-            tickets = [f.id for f in fitted if f.kind == facts.NICE]
+            tickets = [f.id for f in fitted
+                       if f.kind in (facts.NICE, facts.TICKET)]
             if step == PLANNER:
                 tried.by_name = [f.id for f in fitted if f.get(kept.BY_NAME)]
         if docs_named:
@@ -2571,7 +2582,8 @@ class Run(object):
         self.keep(role, block)
         fold = kept.fold_of(text) if step == PLANNER and tickets else None
         if fold is not None:
-            tried.folded = [i for i in fold[0] if i in tickets]
+            asked = kept.named_tickets(self.task_text)
+            tried.folded = [i for i in fold[0] if i in tickets and i in asked]
             tried.fold_why = fold[1]
         named = kept.coverage_of(text) if self.writes_for(step) != "tests" \
             else []

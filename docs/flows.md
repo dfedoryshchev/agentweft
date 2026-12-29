@@ -210,15 +210,20 @@ rule and marked `nobody ruled it`, here and on a read, what is open on those
 files (a fact labelled `investigation`, an open question no ruling settled, or
 `pins`, tests that pass without the change they came with), handed as open
 and never as a rule, known trouble (a defect left as it was, a gate that
-could not do its job), and the runway: nice-to-do tickets, a few lines of
-one file each (`guardrails.md`, "a nice-to-do"), each in that order. the
-planner touches no file, so it is also handed the live tickets on a file the
-text of a spec file names, the three first at most and 2000 characters of
+could not do its job), and the tickets standing beside the request (a
+nice-to-do, and a defect an earlier run left, `guardrails.md`, "a ticket"),
+each in that order. none of those is the run's work unless the request names
+its number: they are handed to be reported where they bear on it. the
+planner touches no file, so it is also handed the live tickets the request
+names, then those on a file the request or the text of a spec file names, the
+three first at most and 2000 characters of
 them, a cap of their own past the facts'; a later step is handed that way only
-the ones the plan folded. the
-planner, `planner.md`, names the tickets the run takes in on one line (no
-other step's is read), `fold: F-0003` or `fold: none - <why>`; the line goes
-in `steps.jsonl` as `folded` (only tickets it was handed) and `fold_why`, and
+the ones the plan folded, or, in a flow with no planner, the ones the request
+names. the
+planner, `planner.md`, takes the ones the request names into the plan on one
+line (no other step's is read), `fold: F-0003`; the line goes
+in `steps.jsonl` as `folded` (only tickets it was handed and the request
+names) and `fold_why`, and
 every step after it is handed those marked `(folded into this run's plan)`:
 the step that changes the file does each with its change and names its id
 on a DID line; the run's reviewers hold one like any planned behaviour.

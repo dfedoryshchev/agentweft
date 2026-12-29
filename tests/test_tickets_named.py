@@ -78,12 +78,39 @@ def test_a_ticket_folded_by_name_reaches_the_steps_after(
     spec(tmp_path, "pkg/a.py", "pkg/b.py")
     fake = a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
                  answer("a plan" + NL + NL + "fold: F-0002" + NL),
-                 answer(DONE), task=ASKS)
+                 answer(DONE), task=ASKS + ", and do F-0002")
     assert engine.main() == 0
     planner, worker = steps_of(the_folder())
     assert planner["folded"] == ["F-0002"]
     assert worker["facts_attached"] == ["F-0002"]
     assert "F-0002 " + brief.FOLDED in asked(fake)[1]
+
+
+@pytest.mark.parametrize("task, folded, kind", [
+    (ASKS, [], "nice-to-do"), (ASKS + ", and do F-0001", ["F-0001"],
+                               "nice-to-do"),
+    (ASKS, [], "ticket"), (ASKS + ", and do f-1", ["F-0001"], "ticket")])
+def test_a_standing_ticket_is_folded_only_when_the_request_names_it(
+        tmp_path, monkeypatch, fake_cli, task, folded, kind):
+    tickets_on(tmp_path, "pkg/a.py")
+    put(tmp_path, "facts/pkg/a.py.md", ticket("F-0001", "pkg/a.py").replace(
+        "kind: nice-to-do", "kind: " + kind))
+    spec(tmp_path, "pkg/a.py")
+    fake = a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
+                 answer("a plan" + NL + NL + "fold: F-0001" + NL),
+                 answer(DONE), task=task)
+    assert engine.main() == 0
+    planner, worker = steps_of(the_folder())
+    first, second = asked(fake)
+    assert "F-0001 pkg/a.py" in first.split(brief.TICKETS_HEAD)[1]
+    assert planner["folded"] == folded
+    assert ("F-0001 " + brief.FOLDED in second) is bool(folded)
+
+
+def test_the_planner_is_told_to_report_a_standing_ticket_not_to_fold_it():
+    assert "none of them is this run's work unless the request names" \
+        in brief.TICKETS_HEAD
+    assert "do not plan, do or fold in" in brief.TICKETS_HEAD
 
 
 @pytest.mark.parametrize("named", ["pkg/other.py", "a.py", "a page"])
@@ -139,8 +166,8 @@ def test_a_named_ticket_takes_no_room_from_the_facts_and_has_a_cap(
 
 @pytest.mark.parametrize("task, untaken, status", [
     (ASKS, "4", facts.LIVE),
-    ("make pkg/a.py stricter", "5", facts.STALE)])
-def test_a_ticket_only_named_is_not_counted_as_not_taken(
+    ("make pkg/a.py stricter", "4", facts.LIVE)])
+def test_a_ticket_beside_the_request_is_not_counted_as_not_taken(
         tmp_path, monkeypatch, fake_cli, task, untaken, status):
     tickets_on(tmp_path, "pkg/a.py")
     put(tmp_path, "facts/pkg/a.py.md",
@@ -163,7 +190,8 @@ def test_a_fold_is_carried_into_a_leg_that_goes_on(tmp_path, monkeypatch,
     a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
           answer("a plan" + NL + NL + "fold: F-0001" + NL),
           answer("NEEDS: which file?" + NL + "OPTIONS:" + NL + "- a.py" + NL
-                 + "- b.py" + NL), task=ASKS, head="lead: none" + NL)
+                 + "- b.py" + NL), task=ASKS + ", and do F-0001",
+          head="lead: none" + NL)
     engine.main()
     first = the_folder()
     assert steps_of(first)[-1]["facts_attached"] == ["F-0001"]
@@ -187,8 +215,8 @@ def test_a_leg_that_goes_on_folds_only_what_the_planner_was_handed(
     asks = answer("NEEDS: which file?" + NL + "OPTIONS:" + NL + "- a.py" + NL
                   + "- b.py" + NL)
     a_run(tmp_path, monkeypatch, fake_cli, ["planner", "worker"],
-          answer("a plan" + NL + NL + plan + NL), asks, task=ASKS,
-          head="lead: none" + NL)
+          answer("a plan" + NL + NL + plan + NL), asks,
+          task=ASKS + ", and do F-0001", head="lead: none" + NL)
     engine.main()
     last = the_folder()
     seen = [last]
