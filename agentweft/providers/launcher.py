@@ -59,7 +59,9 @@ class Unlaunchable(Exception):
 def cmd_safe(arg):
     """-> whether `arg` reaches a program started through a shim as it
     is."""
-    return isinstance(arg, str) and SAFE.match(arg) is not None
+    # a `match` lets a last line break through at `$`, and cmd ends the
+    # command there and drops every argument after it
+    return isinstance(arg, str) and SAFE.fullmatch(arg) is not None
 
 
 def unsafe(arg):

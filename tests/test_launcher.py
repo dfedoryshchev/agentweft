@@ -301,3 +301,13 @@ def test_no_shell_is_asked_for_on_the_provider_path():
         text = path.read_text(encoding="utf-8")
         assert "shell=True" not in text, path.name
         assert "COMSPEC" not in text.replace('"COMSPEC"', ""), path.name
+
+
+def test_an_argument_ending_in_a_line_break_is_not_handed_to_a_shim(
+        tmp_path):
+    """cmd ends the command there, so the tool limits after it would be
+    dropped."""
+    through = launcher.Plan(str(tmp_path / "claude.cmd"), launcher.CMD)
+    with pytest.raises(launcher.Unlaunchable) as e:
+        launcher.argv_of(through, ["--model", "m\n", "--tools", ""])
+    assert "a line break" in str(e.value)
