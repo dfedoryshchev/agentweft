@@ -151,3 +151,29 @@ def test_a_project_yml_whose_read_first_is_of_the_wrong_shape_names_no_file(
 
     made.project = project.hold(tmp_path)
     assert made.read_first("worker.md") == ("", [])
+
+
+# a width that is no number
+
+
+def a_fan(tmp_path, monkeypatch):
+    from test_stops import a_flow
+
+    a_flow(tmp_path, monkeypatch, "wide",
+           ["planner", "worker\nfanout: true", "merge"],
+           tail=NL.join(["provider:", "  provider: fake", "  replies:",
+                         "    planner.md: |", "      TASK: look at a",
+                         "      FILES:", "      - a.py", "",
+                         "      TASK: look at b", "      FILES:",
+                         "      - b.py", "    worker.md: looked",
+                         "    merge.md: joined"]) + NL)
+
+
+def test_a_width_that_is_no_number_is_named_and_the_tasks_still_run(
+        tmp_path, monkeypatch, capsys):
+    a_fan(tmp_path, monkeypatch)
+    monkeypatch.setenv("AGENTWEFT_WORKERS", "all")
+    assert engine.main() == 0
+    said = capsys.readouterr().out
+    assert "AGENTWEFT_WORKERS" in said and "'all'" in said
+    assert steps_of(the_folder())[-1]["step"] == "merge.md"

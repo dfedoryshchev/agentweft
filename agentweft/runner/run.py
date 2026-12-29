@@ -2071,7 +2071,18 @@ class Run(object):
     def width_for(self, step):
         for s in self.fm.steps:
             if step_id(s) == step:
-                return int(settings.get("workers", step=s, flow=self.fm))
+                said = settings.get("workers", step=s, flow=self.fm)
+                try:
+                    return int(said)
+                except ValueError:
+                    # the environment's, as a flow file's is checked when it
+                    # is read. it says only how many tasks run at once, and
+                    # the step before them is paid for, so it ends no run
+                    width = settings.DEFAULTS["workers"]
+                    print(settings.env_name("workers") + " should be a whole"
+                          " number, not " + repr(said) + ", so "
+                          + str(width) + " tasks run at once")
+                    return width
         return 1
 
     def calls_for(self, step, handed):
