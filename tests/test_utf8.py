@@ -366,7 +366,8 @@ def test_a_piped_run_on_an_ascii_locale_prints_utf8():
     assert out.replace(b"\r\n", b"\n") == (SAID + "\n").encode("utf-8")
 
 
-def a_run_printing_to(tmp_path, stdout, *flags, argv=("f", "--force")):
+def a_run_printing_to(tmp_path, stdout, *flags, first="",
+                      argv=("f", "--force")):
     """start a two-step run on the fake provider in a process of its own,
     its runs in tmp_path/runs. -> the process, its stderr in tmp_path/err."""
     import subprocess
@@ -384,7 +385,7 @@ def a_run_printing_to(tmp_path, stdout, *flags, argv=("f", "--force")):
         "from agentweft.runner import state\n"
         "state.RUNS = Path('runs').resolve()\n"
         "from agentweft.runner.cli import entrypoint\n"
-        "sys.exit(entrypoint())\n", encoding="utf-8")
+        + first + "sys.exit(entrypoint())\n", encoding="utf-8")
     env = dict(os.environ, PYTHONPATH=os.getcwd())
     env.pop("AGENTWEFT_RUN_ID", None)
     with open(tmp_path / "err", "wb") as err:
@@ -434,3 +435,18 @@ def test_an_answer_a_full_disk_cut_short_is_no_success(tmp_path, argv):
     err = (tmp_path / "err").read_text(encoding="utf-8")
     assert "Traceback" not in err
     assert "the disk is full" in err.splitlines()[-1]
+
+
+@pytest.mark.parametrize("flags", [
+    ("--output-format", "json"), ("--output-format", "stream-json")],
+    ids=["json", "stream-json"])
+@pytest.mark.parametrize("closed", ["stdout", "stderr"])
+def test_a_run_started_with_a_stream_closed_goes_on_to_its_end(
+        tmp_path, closed, flags):
+    with open(tmp_path / "out", "wb") as out:
+        # python has None for a stream that was closed when it was started
+        proc = a_run_printing_to(tmp_path, out, *flags,
+                                 first="sys." + closed + " = None\n")
+    went_to_its_end(tmp_path, proc)
+    said = (tmp_path / "out").read_text(encoding="utf-8")
+    assert ('"type": "result"' in said) == (closed == "stderr")

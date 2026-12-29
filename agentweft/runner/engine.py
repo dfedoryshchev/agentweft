@@ -136,7 +136,10 @@ class Quiet(object):
 
 def quiet(stream):
     """-> `stream` as Quiet, or itself where it is a terminal, has no file
-    under it or is Quiet already."""
+    under it or is Quiet already. for one that was closed when the command
+    was started, which python has None for, one that leads nowhere."""
+    if stream is None:
+        return open(os.devnull, "w", encoding="utf-8")
     try:
         if isinstance(stream, Quiet) or stream.isatty():
             return stream
