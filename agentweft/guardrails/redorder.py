@@ -1125,10 +1125,10 @@ def _quiet(node):
     """whether a statement does nothing as the file loads but bind the names
     it binds: a definition, an import of names, an assignment to plain names,
     an `if` or a `try` of those, a main guard pytest never enters. one that
-    may skip the file does something."""
+    may skip the file or patches something does more."""
     if _main_guard(node):
         return True
-    if any(_skips(n) for n in _at_load(node)):
+    if any(_skips(n) or _patches(n) for n in _at_load(node)):
         return False
     if isinstance(node, (ast.If, ast.Try)):
         asks = getattr(node, "test", None) or ast.Pass()
@@ -1170,6 +1170,16 @@ def _skips(node):
     called = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
     return called == "importorskip" or called == "skip" and getattr(
         getattr(node.func, "value", None), "id", "") == "pytest"
+
+
+def _patches(node):
+    """whether `node` is a call that may put something else in place of what a
+    test calls: a `setattr`, or the `start` of a patch, not of a match."""
+    if not isinstance(node, ast.Call):
+        return False
+    called = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+    return called in ("setattr", "delattr") or called == "start" and \
+        "patch" in ast.dump(node.func)
 
 
 def reach(tree, tests, reads):

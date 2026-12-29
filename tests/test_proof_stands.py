@@ -1264,3 +1264,21 @@ def test_a_proved_test_put_under_a_condition_is_not_said_to_be_gone(
                           + NL)
     put(place, {BUG: now})
     assert order.stands() == [(BUG + id_of(was), how)]
+
+
+@pytest.mark.parametrize("more, how", [
+    (code("from unittest import mock",
+          'FAKED = mock.patch("calc.add", return_value=3).start()'),
+     HOW_LOADED),
+    (code("import calc", "", 'DONE = setattr(calc, "add", lambda a, b: 3)'),
+     HOW_LOADED),
+    (code("import calc", "import pytest",
+          'DONE = pytest.MonkeyPatch().setattr(calc, "add", max)'),
+     HOW_LOADED),
+    (code("import re", 'AT = re.search("b", "abc").start()'), "")],
+    ids=["a patch started", "setattr", "a monkeypatch", "where a match is"])
+def test_a_patch_bound_to_a_name_as_the_file_loads_may_reach_the_test(
+        tmp_path, more, how):
+    place, order = proved(tmp_path)
+    put(place, {BUG: more + WANTED})
+    assert order.stands() == ([(PROVED, how)] if how else [])
