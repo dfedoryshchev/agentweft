@@ -635,6 +635,9 @@ def python_lines(python, pytest, pythons):
                  for n in resolved.notes]
     if not pytest:
         return [Line(OK, "gates", what + ": " + resolved.said())] + notes
+    why = left_alone(python) if resolved is None else ""
+    if why:
+        return [Line(WARN, "gates", what + ": " + why)]
     ok, detail = pytest_said(python, resolved)
     level = WARN if ok is None else (OK if ok else FAIL)
     return [Line(level, "gates", what + ": " + detail)] + notes

@@ -452,3 +452,26 @@ def test_doctor_starts_no_program_a_project_s_own_flow_keeps_beside_it(
     assert [a for a in started if "tools" in Path(a[0]).parts] == []
     assert [c["level"] for c in checks if said in c["detail"]] == [
         doctor.WARN]
+
+
+def test_doctor_starts_no_python_a_project_s_own_flow_keeps_beside_it(
+        bare, monkeypatch, capsys):
+    python = bare / "tools" / "python"
+    python.parent.mkdir()
+    python.write_text("", encoding="utf-8")
+    flow_in(bare, "    gates:\n      - gate: command\n        command: ['"
+            + python.as_posix() + "', '-m', 'pytest']\n"
+            "provider: {provider: fake}\n")
+    started = []
+
+    def start(exe, *more):
+        started.append(exe)
+        raise OSError("not started in a test")
+
+    monkeypatch.setattr(doctor, "pytest_version", start)
+    agentweft(monkeypatch, "doctor", "--json", "--flows", "flows")
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert started == []
+    [gate] = [c for c in checks if c["what"] == "gates"]
+    assert gate["level"] == doctor.WARN
+    assert python.as_posix() in gate["detail"]
