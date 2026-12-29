@@ -552,3 +552,12 @@ def test_the_connector_table_is_kept_whole_when_the_disk_fills(tmp_path,
             selection.save(folder, selection.document([], "f", "s2"))
     assert selection.load(folder) == was
     assert sorted(p.name for p in folder.iterdir()) == [selection.FILE]
+
+
+@pytest.mark.parametrize("body", [b'{\n  "flags": {\n ', b"\xff\xfe{}\n"],
+                         ids=["cut short", "not utf-8"])
+def test_a_table_that_cannot_be_read_is_said_by_its_file(tmp_path, body):
+    (tmp_path / selection.FILE).write_bytes(body)
+    with pytest.raises(ValueError) as e:
+        selection.load(tmp_path)
+    assert str(tmp_path / selection.FILE) in str(e.value)

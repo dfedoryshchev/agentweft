@@ -198,7 +198,12 @@ def load(folder):
     path = folder / FILE
     if not path.is_file():
         return None
-    return json.loads(path.read_text(encoding="utf-8"))
+    try:
+        return json.loads(path.read_bytes().decode("utf-8"))
+    except ValueError:
+        raise ValueError(str(path) + " can't be read (cut short or not a"
+                         " run's record), so the connectors the run started"
+                         " with are not known")
 
 
 WHERE_FROM = ("connector", "tier", "model", "effort")
