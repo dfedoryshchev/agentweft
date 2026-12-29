@@ -7,6 +7,7 @@ empty tree. the legs here are python stand-ins (tests/leg_stub.py): no
 model, no network, every process killed and confirmed gone at the end."""
 import json
 import os
+import subprocess
 import sys
 import time
 
@@ -774,3 +775,24 @@ def test_a_leg_that_cannot_own_its_tree_says_so(tmp_path, monkeypatch,
     finally:
         tree.OWNED.clear()
         k.CloseHandle(held)
+
+
+@pytest.mark.skipif(not hasattr(os, "waitid"), reason="windows keeps no"
+                    " zombie, and an exit is waited for and left unread")
+def test_an_owner_that_ended_with_no_parent_to_read_its_exit_drives_no_run():
+    # the first process of a container often reads no exit, so a leg that was
+    # killed stays listed under its pid and birth until the container stops
+    from agentweft.guardrails import worktree
+    from agentweft.runner import manifest
+
+    p = subprocess.Popen([sys.executable, "-S", "-c", "input()"],
+                         stdin=subprocess.PIPE)
+    try:
+        kept = {"pid": p.pid, "born": tree.born(p.pid)}
+        assert manifest.driving(kept, {"pid": 1}) is True
+        p.stdin.close()
+        os.waitid(os.P_PID, p.pid, os.WEXITED | os.WNOWAIT)
+        assert manifest.driving(kept, {"pid": 1}) is False
+        assert worktree.alive(p.pid) is False
+    finally:
+        p.wait()

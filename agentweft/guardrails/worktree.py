@@ -69,7 +69,11 @@ def alive(pid):
         return False
     except PermissionError:
         return True
-    return True
+    from agentweft.runner import tree
+
+    # ended, but kept until its parent reads its exit, which the first
+    # process of a container may never do
+    return not tree.zombie(pid)
 
 
 def remove(root, path):
