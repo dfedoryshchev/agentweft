@@ -466,3 +466,29 @@ def test_a_line_of_the_change_that_reads_like_a_diff_header_is_counted(
     assert sizing.changed(repo) == [("q.sql", ["++ b/other.py"], 30)]
     assert size()["logic_lines"] == 31
     assert size()["size"] == preflight.NOT_SMALL
+
+
+def test_a_lock_file_git_is_told_not_to_diff_is_still_a_manifest_change(
+        tmp_path):
+    from agentweft.runner import sizing
+
+    repo = a_repo(tmp_path, {".gitattributes": "package-lock.json -diff" + NL,
+                             "package-lock.json": '{"a": 1}' + NL})
+    _, size = sized_now(repo, COLD)
+    (repo / "package-lock.json").write_text('{"a": 2}' + NL, encoding="utf-8")
+    assert sizing.changed(repo) == [("package-lock.json", ['{"a": 2}'], 1)]
+    assert (size()["size"], size()["blast"]) == (preflight.NOT_SMALL, "high")
+
+
+def test_a_binary_file_beside_a_small_change_leaves_it_small(tmp_path):
+    from agentweft.runner import sizing
+
+    repo = a_repo(tmp_path, {".gitattributes": "made.py -diff" + NL,
+                             "made.py": "x = 1" + NL, "calc.py": "y = 1" + NL,
+                             "logo.woff2": (chr(0) + NL) * 90})
+    _, size = sized_now(repo, COLD)
+    (repo / "logo.woff2").write_bytes(b"\0\1\n" * 90)
+    (repo / "made.py").write_text(("x = 2" + NL) * 90, encoding="utf-8")
+    (repo / "calc.py").write_text("y = 2" + NL, encoding="utf-8")
+    assert sizing.changed(repo) == [("calc.py", ["y = 2"], 1)]
+    assert size()["size"] == preflight.SMALL

@@ -36,7 +36,7 @@ def read(place, since, paths):
     from agentweft.guardrails.snapshot import is_litter
     from agentweft.mcp.server import beyond
 
-    from .gating import diffed
+    from .gating import changed_lines
     from .summary import _diff, _git, _porcelain
 
     top = _git(place, "rev-parse", "--show-toplevel")
@@ -51,8 +51,7 @@ def read(place, since, paths):
                              " the change of the place alone, so name a"
                              " folder that holds it with --workdir")
         named.append((Path(place) / p).resolve().relative_to(top).as_posix())
-    files = diffed(_diff(place, "--unified=0", "--no-renames", str(since),
-                         "--", "."))
+    files = changed_lines(place, str(since))
     for code, rel in _porcelain(place):
         if code == "??" and not is_litter(rel) and (top / rel).is_file():
             text = (top / rel).read_text(encoding="utf-8", errors="replace")

@@ -635,13 +635,12 @@ def added_since_start(run):
     many taken out)} for what the run changed since it started, read from
     git, a new file whole; the run's own records and the files dirty before
     it left out. None outside a git work tree with a commit to start from."""
-    from .summary import _diff, _porcelain
+    from .summary import _porcelain
 
     tree = run.tree
     if not tree.git or not tree.start:
         return None
-    files = diffed(_diff(run.workdir, "--unified=0", "--no-renames",
-                         tree.start, "--", "."))
+    files = changed_lines(run.workdir, tree.start)
     for code, rel in _porcelain(run.workdir):
         if code == "??":
             try:
@@ -654,6 +653,26 @@ def added_since_start(run):
     return dict((p, (a, d)) for p, (a, d) in files.items()
                 if p not in tree.dirty
                 and not any(p == o or p.startswith(o + "/") for o in own))
+
+
+def changed_lines(place, since):
+    """-> `diffed` of what git says changed in `place` since the commit
+    `since`. a file git is told not to diff has no line in it, but for a
+    manifest: a lock file is often marked so, and its change reaches
+    everything."""
+    from .summary import _diff
+
+    files = diffed(_diff(place, "--unified=0", "--no-renames", since, "--",
+                         "."))
+    names = _diff(place, "--name-only", "-z", "--no-renames", since, "--",
+                  ".") or ""
+    hidden = [n for n in names.split("\0")
+              if n and n not in files and preflight.manifest(n)]
+    if hidden:
+        files.update(diffed(_diff(
+            place, "--unified=0", "--no-renames", "--text", since, "--",
+            *[":(top,literal)" + n for n in hidden])))
+    return files
 
 
 def diffed(text):
