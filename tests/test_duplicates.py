@@ -137,3 +137,19 @@ def test_a_run_with_no_alike_new_tests_hands_the_retro_no_such_part(
     supplied.run_it(tmp_path, monkeypatch, {"tests/test_more.py":
                                             supplied.PIN}, sent=sent)
     assert "look alike" not in sent[supplied.RETRO]
+
+
+@pytest.mark.parametrize("head,encoding", [
+    ("", "utf-8-sig"), ("# -*- coding: latin-1 -*-" + NL, "latin-1")],
+    ids=["a byte order mark", "a latin-1 file"])
+def test_a_test_file_is_read_as_python_reads_it(tmp_path, head, encoding):
+    from agentweft.runner import duplicates
+
+    path = tmp_path / "tests" / "test_calc.py"
+    path.parent.mkdir()
+    path.write_bytes((head + CALC).encode(encoding))
+    assert duplicates.groups(tmp_path, NEW[:4]) == [
+        ("unit", "tests/test_calc.py", GROUP)]
+    # an encoding that is none of text's: python reads no such file either
+    path.write_bytes(b"# coding: hex\n" + CALC.encode("utf-8"))
+    assert duplicates.groups(tmp_path, NEW[:4]) == []

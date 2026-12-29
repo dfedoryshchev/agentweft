@@ -93,8 +93,12 @@ def groups(place, ids):
     out = []
     for rel in sorted(named):
         try:
-            text = (Path(place) / rel).read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            # as python reads it: past a byte order mark, in the encoding its
+            # first lines name
+            with open(Path(place) / rel, "rb") as f:
+                encoding = tokenize.detect_encoding(f.readline)[0]
+            text = (Path(place) / rel).read_text(encoding=encoding)
+        except (OSError, SyntaxError, LookupError, UnicodeDecodeError):
             continue
         found = bodies(text)
         names = [n for n in dict.fromkeys(named[rel]) if found.get(n)]
