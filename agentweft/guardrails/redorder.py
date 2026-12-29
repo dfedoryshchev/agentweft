@@ -794,11 +794,6 @@ class Order(object):
             held, indent=1, sort_keys=True).encode("utf-8"))
 
 
-# what pytest calls or reads in a test module, or in a class of one, by its
-# name alone, lower case and without the `_`
-HOOKS = frozenset(["asyncsetup", "asyncteardown"] + [
-    when + what for when in ("setup", "teardown")
-    for what in ("", "module", "class", "function", "method")])
 # a name read through one of these is not in the code as a name
 DYNAMIC = frozenset(("globals", "locals", "vars", "eval", "exec"))
 
@@ -1061,13 +1056,6 @@ def untested(node):
     return out
 
 
-def by_pytest(bound):
-    """whether pytest reads a name bound in a test module, or in a class of
-    one, by the name alone: a mark, a plugin list, a hook, `__test__`."""
-    return bound.startswith("pytest_") or bound in (
-        "pytestmark", "__test__") or bound.replace("_", "").lower() in HOOKS
-
-
 def _wide(node):
     """-> (the names the code of `node` reads, takes as a fixture or spells
     as a string, the attributes it reads)."""
@@ -1189,10 +1177,11 @@ def reach(tree, tests, reads):
     whose names are looked up, as it was proved. it runs with each statement
     that binds a name it reads, takes as a fixture or spells as a string,
     itself or through what those read, with what pytest reads by its name
-    (`by_pytest`), an autouse fixture, and its class's bases, decorators and
-    the members it reads. a statement that acts as the file loads (`_quiet`)
-    may reach it, and so may code that sets a global it reads, and all of the
-    file once it looks a name up as it runs (DYNAMIC)."""
+    (`testedits.by_pytest`), an autouse fixture, and its class's bases,
+    decorators and the members it reads. a statement that acts as the file
+    loads (`_quiet`) may reach it, and so may code that sets a global it
+    reads, and all of the file once it looks a name up as it runs
+    (DYNAMIC)."""
     names, attrs = set(), set()
 
     def read(node):
@@ -1221,7 +1210,7 @@ def reach(tree, tests, reads):
                     any(b in names or member and b in attrs for b in bound)
                     or _given(node) in names
                     or not testedits._is_test_func(node)
-                    and any(by_pytest(b) for b in bound)
+                    and any(testedits.by_pytest(b) for b in bound)
                     or any(testedits._autouse(d) for d in getattr(
                         node, "decorator_list", []))):
                 continue

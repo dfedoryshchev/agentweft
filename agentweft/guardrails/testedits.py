@@ -29,14 +29,15 @@ back is held as changed, since nothing can show the change was an addition.
 """
 import ast
 import difflib
+import re
 import textwrap
 from collections import Counter, namedtuple
 from pathlib import PurePosixPath
 
 from agentweft.guardrails import specfiles
 from agentweft.guardrails.gates.base import Result
-from agentweft.guardrails.snapshot import WHOLE_FILE, _read, collected, \
-    test_ids
+from agentweft.guardrails.snapshot import FUNCTIONS, WHOLE_FILE, _read, \
+    built_on, collected, test_ids
 
 NAME = "test-edits"
 CHANGED = "changed"
@@ -140,7 +141,9 @@ def _autouse(decorator):
 def _plain(target):
     if isinstance(target, (ast.Tuple, ast.List)):
         return all(_plain(t) for t in target.elts)
-    return isinstance(target, ast.Name) and not target.id.startswith("pytest")
+    return isinstance(target, ast.Name) and not (
+        target.id.startswith("pytest") or _hook(target.id) in HOOKS
+        and _taken(target.id))
 
 
 def _acts(node):
@@ -203,6 +206,158 @@ def _on_the_python(test):
                                  "os.name")
 
 
+# what pytest or unittest calls in a test module, or in a class of one, by its
+# name alone, lower case and without the `_`
+HOOKS = frozenset(["asyncsetup", "asyncteardown"] + [
+    when + what for when in ("setup", "teardown")
+    for what in ("", "module", "class", "function", "method")])
+SWAPS = ("setattr", "delattr", "exec", "eval", "reload", "importlib.reload",
+         "pytest.skip", "pytest.importorskip", "self.skipTest", "cls.skipTest")
+PATCHES = re.compile(r"^patch\b|\bmonkeypatch\b|\bmock(er)?\.patch\b"
+                     r"|\bpatch\w*(\(.*\))?\.start$", re.S)
+# a method that changes what it is called on, where every module can read it
+SHARED_STATE = re.compile(
+    r"(\benviron|\bmodules|__dict__|\bsys\.path|\b(vars|globals)\(.*\))"
+    r"\.(update|setdefault|pop|popitem|clear|insert|append|extend|remove)$",
+    re.S)
+
+
+def by_pytest(bound):
+    """whether pytest reads a name bound in a test module, or in a class of
+    one, by the name alone: a mark, a plugin list, a hook, `__test__`."""
+    return bound.startswith("pytest_") or bound in (
+        "pytestmark", "__test__") or _hook(bound) in HOOKS
+
+
+def _hook(name):
+    return name.replace("_", "").lower()
+
+
+def _taken(bound):
+    """whether a value or an import given the name `bound` is one pytest
+    reads: a bare `setup` is as often a project's own name for a value."""
+    return by_pytest(bound) and _hook(bound) not in ("setup", "teardown") \
+        or bound in ("setUp", "tearDown")
+
+
+def _family(tree):
+    """-> {the name of each class at the top of `tree`: the classes it is
+    built on there, itself first}."""
+    classes = dict((n.name, n) for n in tree.body
+                   if isinstance(n, ast.ClassDef))
+    return dict((name, built_on(node, classes))
+                for name, node in classes.items())
+
+
+def _on_self(tree, owner):
+    """-> (the names the class `owner` of `tree` and those it is built on
+    there read off `self` and never set there, every attribute they read)."""
+    read, bound, every = set(), set(), set()
+    for top in _family(tree).get((owner or "").split(".")[0], ()):
+        for n in ast.walk(top):
+            if isinstance(n, ast.Attribute):
+                own = getattr(n.value, "id", "") in ("self", "cls")
+                if isinstance(n.ctx, ast.Load):
+                    every.add(n.attr)
+                    read.update([n.attr] if own else ())
+                else:
+                    bound.update([n.attr] if own else ())
+    return read - bound, every
+
+
+def _changes_them(node, then, later, owner, used):
+    """whether a member or a function added beside start tests changes how
+    they run, though `_acts` holds nothing in it: it takes the place of what
+    they read off `self`, or pytest calls it around them and it reaches
+    outside the test it sets up (`_reaches`). `used` is the names they read
+    in the module."""
+    read, every = _on_self(then, owner) if owner else (used, used)
+    if owner and any(name in read or name == "__init__"
+                     for name, _ in _bound(node)):
+        return True
+    return isinstance(node, FUNCTIONS) and (
+        _hook(node.name) in HOOKS or owner is not None
+        and node.name in ("setUpTestData", "run")) \
+        and _reaches(node, later, owner, read, every, used)
+
+
+def _reaches(node, later, owner, read, every, used):
+    """whether the hook `node`, or a function of its file it calls, does more
+    than set up the test's own things: it patches or skips, sets an attribute
+    or a key of what it did not make, sets a global of `used`, or sets on
+    `self` what the start tests read there (`read`, `every`)."""
+    funcs = dict((n.name, n) for n in later.body
+                 if isinstance(n, FUNCTIONS))
+    methods = dict((n.name, n) for c in reversed(
+        _family(later).get((owner or "").split(".")[0], ()))
+        for n in c.body if isinstance(n, FUNCTIONS))
+    patch = set(name for top in later.body if isinstance(top, ast.ImportFrom)
+                for name, to in _bound(top) if to.endswith("mock import patch"))
+    seen, todo = set(), [node]
+    while todo:
+        f = todo.pop()
+        if f in seen:
+            continue
+        seen.add(f)
+        mine = _own_names(f) | set(
+            a.arg for a in ast.walk(f.args) if isinstance(a, ast.arg))
+        given = f.args.args[0].arg if f.args.args else ""
+        away = _not_made(f, mine)
+        for n in ast.walk(f):
+            if isinstance(n, ast.Global) and used & set(n.names) or isinstance(
+                    n, ast.Raise) and "Skip" in ast.dump(n):
+                return True
+            if isinstance(n, (ast.Attribute, ast.Subscript)) \
+                    and not isinstance(n.ctx, ast.Load):
+                top = getattr(n.value, "id", "") == given != ""
+                if _far(n.value, mine, away) or getattr(n, "attr", None) in (
+                        read if top else every):
+                    return True
+            if isinstance(n, ast.Call):
+                called = ast.unparse(n.func)
+                last = called.rpartition(".")[2]
+                if called in SWAPS or PATCHES.search(called) \
+                        or SHARED_STATE.search(called) \
+                        or called.split(".")[0] in patch:
+                    return True
+                on = getattr(getattr(n.func, "value", None), "id", "")
+                todo.extend(x for x in [
+                    methods.get(last) if on == given != "" else
+                    funcs.get(called)] if x is not None)
+    return False
+
+
+def _not_made(f, mine):
+    """-> what the function `f` binds, as text, to something it did not make:
+    a module it imports, or a name or an attribute from outside it."""
+    away = set()
+    for n in ast.walk(f):
+        if isinstance(n, (ast.Import, ast.ImportFrom)):
+            away.update(name for name, _ in _bound(n))
+    for _ in range(2):
+        for n in ast.walk(f):
+            if isinstance(n, ast.Assign) and _far(n.value, mine, away):
+                away.update(ast.unparse(t) for t in n.targets)
+    return away
+
+
+def _far(value, mine, away):
+    """whether an expression names something from outside the function: a name
+    it does not bind (`mine`) or a part of one, or what it bound to such
+    (`away`). what a call hands back is the function's own."""
+    while True:
+        if ast.unparse(value) in away:
+            return True
+        if isinstance(value, ast.Name):
+            return value.id not in mine
+        if isinstance(value, ast.Call):
+            return ast.unparse(value.func).rpartition(".")[2] in (
+                "import_module", "__import__", "type", "vars", "globals")
+        if not isinstance(value, (ast.Attribute, ast.Subscript)):
+            return False
+        value = value.value
+
+
 def _start_tests(tree):
     return [node for _, node in _named_tests(tree, "")]
 
@@ -210,7 +365,9 @@ def _start_tests(tree):
 def added_code(was, now):
     """whether code `now` gained beside the tests `was` held changes how
     those tests run: a new piece `_acts` holds, at the top or in a test
-    class the file had, any new piece in a class inside one, or a new name
+    class the file had, or one it is built on or that is built on it, a set up
+    that reaches past its own things (`_changes_them`), any new piece in a
+    class inside one, a name pytest reads that an import binds, or a new name
     a start test reads or takes as a fixture, which it found elsewhere
     before."""
     then, later = ast.parse(was), ast.parse(now)
@@ -218,14 +375,9 @@ def added_code(was, now):
     for test, _ in _named_tests(then, ""):
         named = test.split("::")[1:-1]
         classes.update(".".join(named[:n + 1]) for n in range(len(named)))
-    before = shared(was)
-    for key, node, owner in _pieces(later):
-        if owner is not None and owner not in classes:
-            continue
-        if before[key] > 0:
-            before[key] -= 1
-        elif _acts(node) or "." in (owner or ""):
-            return True
+    related = [set(c.name for c in family)
+               for family in _family(then).values()]
+    classes.update(*[names for names in related if names & classes])
     used = set()
     for test in _start_tests(then):
         own = _own_names(test)
@@ -238,9 +390,21 @@ def added_code(was, now):
                     used.add(n.id)
                 elif isinstance(n, ast.arg):
                     used.add(n.arg)
+    before = shared(was)
+    for key, node, owner in _pieces(later):
+        if owner is not None and owner not in classes:
+            continue
+        if before[key] > 0:
+            before[key] -= 1
+        elif _acts(node) or "." in (owner or "") \
+                or _changes_them(node, then, later, owner, used):
+            return True
     bound = last_bindings(was)
+    imported = [name for node in later.body if isinstance(
+        node, (ast.Import, ast.ImportFrom)) for name, _ in _bound(node)]
     return any(name in used and name not in bound
-               for name in last_bindings(now))
+               for name in last_bindings(now)) or any(
+        _taken(name) and name not in bound for name in imported)
 
 
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef,
@@ -376,7 +540,8 @@ def sharing(name, was, now):
     loose = (Counter(k for k, n, _ in _pieces(first) if not _bound(n))
              != Counter(k for k, n, _ in _pieces(last) if not _bound(n)))
     if loose or not names or any("." in n or n.startswith("pytest")
-                                 or n in autouse for n in names):
+                                 or by_pytest(n) or n in autouse
+                                 for n in names):
         return every
     graph = _graph(first, last)
     out = []

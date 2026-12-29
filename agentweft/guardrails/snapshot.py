@@ -145,17 +145,20 @@ def collected(node):
     pytest takes a unittest case under any name, so a class that holds tests
     on a base a project named as one of its own (`ApiTest`, `Case`,
     `TestBase`) is one too; a mixin is not."""
-    if node.name.startswith("Test"):
-        return True
-    for base in node.bases:
-        name = base_name(base)
-        if name.endswith("TestCase"):
-            return True
-        if CASE_BASE.search(name) and not name.endswith("Mixin") and any(
-                isinstance(n, FUNCTIONS) and n.name.startswith("test")
-                for n in node.body):
-            return True
-    return False
+    return surely(node) or has_tests(node) and any(
+        CASE_BASE.search(base_name(b)) for b in node.bases)
+
+
+def surely(node):
+    """whether pytest collects the class for its own name or for a base
+    named as unittest's."""
+    return node.name.startswith("Test") or any(
+        base_name(b).endswith("TestCase") for b in node.bases)
+
+
+def has_tests(node):
+    return any(isinstance(n, FUNCTIONS) and n.name.startswith("test")
+               for n in node.body)
 
 
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
@@ -181,6 +184,58 @@ def plain(source):
                and (all(base_name(b) in bare for b in n.bases)
                     or n.name in shared and not any(
                         base_name(b).endswith("TestCase") for b in n.bases)))
+
+
+def built_on(node, classes):
+    """-> [`node`, then each class of `classes`, {name: class}, it is built
+    on], nearest first."""
+    out, todo = [], [node]
+    while todo:
+        found = todo.pop(0)
+        if not any(found is c for c in out):
+            out.append(found)
+            todo[:0] = [classes[b.id] for b in found.bases
+                        if isinstance(b, ast.Name) and b.id in classes]
+    return out
+
+
+def inherited(source, rel):
+    """-> ({test id: a dump of its code} for the tests that a class at the
+    top of `source` holding none of its own takes from classes of the file,
+    whether one there may take its tests from another file). a class pytest
+    may leave alone gives no id."""
+    try:
+        body = ast.parse(source).body
+    except (SyntaxError, ValueError):
+        return {}, False
+    classes = dict((n.name, n) for n in body if isinstance(n, ast.ClassDef))
+    out, away = {}, False
+    for node in classes.values():
+        if not node.bases or has_tests(node):
+            continue
+        chain = built_on(node, classes)
+        case = any(base_name(b).endswith("TestCase")
+                   for c in chain for b in c.bases)
+        held = {}
+        for c in chain:
+            for m in c.body:
+                for name in [m.name] if hasattr(m, "name") else [
+                        getattr(t, "id", "")
+                        for t in getattr(m, "targets", ())]:
+                    held.setdefault(name, m)
+        off = getattr(held.get("__test__"), "value", None)
+        if isinstance(off, ast.Constant) and not off.value \
+                or not case and "__init__" in held:
+            continue
+        tests = dict((rel + "::" + node.name + "::" + name, code(m))
+                     for name, m in held.items()
+                     if name.startswith("test") and isinstance(m, FUNCTIONS))
+        if tests and (case or node.name.startswith("Test")):
+            out.update(tests)
+        elif any(base_name(b) not in classes and base_name(b) != "object"
+                 for c in chain for b in c.bases):
+            away = True
+    return out, away
 
 
 def _gained(was, now, rel, had):
@@ -511,7 +566,10 @@ class Snapshot(object):
         or its code is not what it was. a python test module whose tests are
         not read here (made at import, or not parsing) is one id of its own,
         and so is a file in another language named like a test file; a
-        support file (a fixture, a conftest) is a change and no id.
+        support file (a fixture, a conftest) is a change and no id, and a
+        class there that only its base's name makes a test class is one the
+        test modules share. a class that only inherits its tests gives the
+        ids it runs them under, or its file when they come from another one.
         """
         out = []
         for rel, now in (self.test_changes() if changes is None else changes):
@@ -521,15 +579,23 @@ class Snapshot(object):
                 if found is None:
                     out.append(name)
                     continue
-                if not found and TEST_MODULE.search(PurePosixPath(rel).name):
+                module = TEST_MODULE.search(PurePosixPath(rel).name)
+                alone = plain(now) if module else set(
+                    n.name for n in ast.parse(now).body
+                    if isinstance(n, ast.ClassDef) and not surely(n))
+                kin, away = inherited(now, name) if module else ({}, False)
+                asked = dict((i, code) for i, code in found.items()
+                             if i.split("::")[1] not in alone)
+                asked.update(kin)
+                if module and not asked and (away or not found):
                     out.append(name)
                     continue
                 was = self.before(rel)
                 had = test_ids(was, name) if was is not None else {}
-                alone, more = plain(now), _gained(was, now, name, had)
-                out.extend(i for i, code in found.items()
-                           if ((had or {}).get(i) != code or i in more)
-                           and i.split("::")[1] not in alone)
+                more = _gained(was, now, name, had)
+                had = dict(had or {}, **inherited(was or "", name)[0])
+                out.extend(i for i, code in asked.items()
+                           if had.get(i) != code or i in more)
             elif WHOLE_FILE.search(PurePosixPath(rel).name):
                 out.append(name)
         return out

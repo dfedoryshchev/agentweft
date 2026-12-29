@@ -577,6 +577,42 @@ def test_the_replay_imports_its_own_tree_not_an_installed_one(tmp_path,
     assert r.tests[0]["before"] == "red"
 
 
+ADDS = ("class AddCase(BaseCase):" + NL + "    def test_add(self):" + NL
+        + "        assert calc.add({0}) == self.want" + NL)
+PLAIN = ("import calc" + NL + NL + NL + "class BaseCase:" + NL
+         + "    want = None" + NL + NL + NL)
+RUNS = NL + NL + "class TestAdd(AddCase):" + NL + "    want = {0}" + NL
+
+
+def test_tests_a_class_inherits_prove_the_fix_and_are_named(tmp_path):
+    """one red without the fix, one green without it, which shows nothing."""
+    place = a_repo(tmp_path / "repo")
+    run = started(place)
+    write(place, "tests/test_calc.py", PLAIN + ADDS.format("1, 2")
+          + RUNS.format(3), "no commits", "")
+    write(place, "tests/test_zero.py", PLAIN + ADDS.format("0, 0")
+          + RUNS.format(0), "no commits", "")
+    write(place, "calc.py", FIXED, "no commits", "")
+    r = replayed(run)
+    assert r, r.detail
+    assert "1 of 2" in r.detail
+    assert "tests/test_zero.py::TestAdd::test_add" in r.detail
+
+
+def test_a_shared_class_in_a_support_file_is_not_replayed_as_a_test(tmp_path):
+    place = a_repo(tmp_path / "repo")
+    run = started(place)
+    write(place, "tests/shared.py", PLAIN, "no commits", "")
+    write(place, "tests/contract.py", "import calc" + NL
+          + "from shared import BaseCase" + NL + NL + NL + ADDS.format("1, 2"),
+          "no commits", "")
+    write(place, "tests/test_calc.py", "from contract import AddCase" + NL
+          + RUNS.format(3), "no commits", "")
+    write(place, "calc.py", FIXED, "no commits", "")
+    r = replayed(run)
+    assert r, r.detail
+
+
 def test_a_unittest_case_and_a_nested_class_are_new_tests(tmp_path):
     place = a_repo(tmp_path / "repo")
     run = started(place)

@@ -1094,6 +1094,185 @@ def test_tests_kept_in_a_plain_class_for_others_to_share_are_no_new_ids(
     assert start.new_test_ids() == ["tests/test_shared.py::TestOne::test_one"]
 
 
+def put(place, rel, text):
+    (place / rel).write_text(text, encoding="utf-8")
+
+
+def ids_of(tmp_path, files, was=None):
+    """-> the new test ids of a place that gained or changed `files`, {path:
+    text}, from what `was` had them hold."""
+    place = a_place(tmp_path / "repo")
+    for rel, text in (was or {}).items():
+        put(place, rel, text)
+    start = snapshot.take(place)
+    for rel, text in files.items():
+        put(place, rel, text)
+    return start.new_test_ids()
+
+
+IN = "tests/test_add.py"
+SHARED_CASE = ("class AddCase(BaseCase):" + NL + "    def test_add(self):" + NL
+               + "        assert self.want" + NL)
+PLAIN_CASE = "class BaseCase:" + NL + "    want = None" + NL + NL + NL \
+    + SHARED_CASE
+RUNS_IT = NL + NL + "class TestAdd(AddCase):" + NL + "    want = 3" + NL
+OWN = NL + NL + "def test_one():" + NL + "    assert 1" + NL
+
+
+def test_a_class_that_only_inherits_its_tests_gives_the_ids_it_runs(tmp_path):
+    ran = IN + "::TestAdd::test_add"
+    many = PLAIN_CASE.replace("    def test_add(self)", "    @pytest.mark."
+                              "parametrize('n', [1, 2])" + NL
+                              + "    def test_add(self, n)")
+    mixin = SHARED_CASE.replace("AddCase(BaseCase)", "AddMixin")
+    for n, (text, want) in enumerate((
+            (PLAIN_CASE + RUNS_IT, [ran]),
+            (PLAIN_CASE + RUNS_IT + OWN, [IN + "::test_one", ran]),
+            (many + RUNS_IT + OWN, [IN + "::test_one", ran]),
+            (mixin + RUNS_IT.replace("AddCase", "AddMixin, TestCase") + OWN,
+             [IN + "::test_one", ran]),
+            (mixin + RUNS_IT.replace("TestAdd(AddCase)", "Adds(AddMixin,"
+                                     " TestCase)") + OWN,
+             [IN + "::test_one", IN + "::Adds::test_add"]),
+            # one switched off, one that takes the test out, and a class with
+            # no test in it at all
+            (PLAIN_CASE + RUNS_IT + "    __test__ = False" + NL + OWN,
+             [IN + "::test_one"]),
+            (PLAIN_CASE + RUNS_IT + "    test_add = None" + NL + OWN,
+             [IN + "::test_one"]),
+            ("class TestSettings(Settings):" + NL + "    debug = True" + NL
+             + OWN, [IN + "::test_one"]))):
+        assert ids_of(tmp_path / str(n), {IN: text}) == want, text
+
+
+def test_a_file_whose_tests_come_from_another_is_asked_for_whole(tmp_path):
+    away = "from contract import AddCase" + NL + RUNS_IT
+    mixed = "from cases import ApiBase" + NL + NL + NL \
+        + PLAIN_CASE.replace("test_add", "test_far") + NL + NL \
+        + "class TestAdd(ApiBase):" + NL + "    want = 3" + NL
+    assert ids_of(tmp_path / "a", {IN: away}) == [IN]
+    assert ids_of(tmp_path / "b", {IN: mixed}) == [IN]
+
+
+def test_a_case_a_shared_class_gains_is_new_where_a_class_runs_it(tmp_path):
+    was = PLAIN_CASE + RUNS_IT
+    more = was.replace("    def test_add", "    def test_two(self):" + NL
+                       + "        assert self.want" + NL + NL
+                       + "    def test_add", 1)
+    assert ids_of(tmp_path, {IN: more}, {IN: was}) == [
+        IN + "::TestAdd::test_two"]
+
+
+def test_a_shared_class_in_a_support_file_is_no_test_of_its_own(tmp_path):
+    assert ids_of(tmp_path, {
+        "tests/contract.py": "from cases import BaseCase" + NL + NL + NL
+        + SHARED_CASE,
+        IN: "from contract import AddCase" + NL + RUNS_IT}) == [IN]
+
+
+BASES = ["ApiCase", "TestCase", "ApiTestBase"]
+LOGIN = ("import mymod" + NL + "from cases import {base}" + NL + NL + NL
+         + "def test_plain():" + NL + "    assert mymod.g() == 1" + NL + NL + NL
+         + "class {name}({base}):" + NL + "    def test_a(self):" + NL
+         + "        assert mymod.f(self.client.get('/')) == 1" + NL)
+
+
+def set_up(base, body, head="def setUp(self):", at="    "):
+    """-> what the check says of `head` and its `body` put beside the start
+    tests of a class on `base`."""
+    from agentweft.guardrails import testedits
+
+    was = LOGIN.format(base=base, name="TestLogin" if base == "object"
+                       else "Login")
+    lines = [head] + ["    " + line for line in body.split(NL)]
+    return testedits._python("tests/test_a.py", was, was + NL + (
+        "" if at else NL) + "".join(at + line + NL for line in lines)).items
+
+
+SHARED_THERE = [("tests/test_a.py", "the code its tests share changed")]
+
+
+@pytest.mark.parametrize("base", BASES + ["object"])
+@pytest.mark.parametrize("head", [
+    "def setUp(self):", "def setup_method(self, method):",
+    "@classmethod" + NL + "    def setUpClass(cls):", "def setup_class(cls):",
+    "async def asyncSetUp(self):", "def tearDown(self):"])
+def test_a_set_up_that_patches_the_product_put_beside_start_tests_is_a_change(
+        base, head):
+    assert set_up(base, "mymod.f = lambda n: 1", head) == SHARED_THERE
+
+
+@pytest.mark.parametrize("body", [
+    "setattr(mymod, 'f', len)", "mock.patch('mymod.f').start()",
+    "p = patch.object(mymod, 'f')" + NL + "p.start()",
+    "self.patcher = mock.patch('mymod.f')" + NL + "self.patcher.start()",
+    "import mymod as m" + NL + "m.f = len", "m = mymod" + NL + "m.f = len",
+    "self.mod = mymod" + NL + "self.mod.f = len",
+    "importlib.import_module('mymod').f = len", "mymod.ROUTES['/'] = len",
+    "os.environ.update(FAKE='1')", "sys.modules['mymod'] = object()",
+    "vars(mymod).update(f=len)", "self.skipTest('later')",
+    "raise SkipTest('later')", "self.client = Fake()",
+    "self.client.get = len", "del mymod.f",
+    "self.fake()" + NL + NL + "def fake(self):" + NL + "    mymod.f = len"])
+def test_each_way_a_set_up_reaches_the_start_tests_is_a_change(body):
+    assert set_up("ApiCase", body) == SHARED_THERE
+
+
+@pytest.mark.parametrize("base", BASES + ["object"])
+@pytest.mark.parametrize("body", [
+    "self.tmp = tempfile.mkdtemp()" + NL + "self.addCleanup(rmtree, self.tmp)",
+    "super().setUp()" + NL + "self.user = User(name='a')"
+    + NL + "self.user.age = 3" + NL + "self.user.save()",
+    "app = make_app()" + NL + "app.config['TESTING'] = True" + NL
+    + "self.app = app", "self.rows = {}" + NL + "self.rows['a'] = mymod.ROWS",
+    "if not mymod.READY:" + NL + "    raise RuntimeError('not ready')",
+    "mymod.cache.clear()" + NL + "self.assertTrue(os.environ.get('HOME'))",
+    "self.server = Server()" + NL + "self.server.start()"])
+def test_an_ordinary_set_up_put_beside_start_tests_is_no_change(base, body):
+    assert set_up(base, body) == []
+
+
+def test_a_set_up_of_the_module_is_read_as_one_of_a_class_is():
+    patches = "mymod.g = len"
+    for head in ("def setup_module(module):", "def setUpModule():",
+                 "def setup_function():", "def teardown_module():"):
+        assert set_up("TestCase", patches, head, "") == SHARED_THERE, head
+        assert set_up("TestCase", "global DB" + NL + "DB = connect()", head,
+                      "") == [], head
+    assert set_up("TestCase", "global mymod" + NL + "mymod = Fake()",
+                  "def setUpModule():", "") == SHARED_THERE
+    assert set_up("TestCase", patches, "def fake_g():", "") == []
+    assert set_up("TestCase", "return 1", "setup = build()" + NL + "def two():",
+                  "") == []
+
+
+@pytest.mark.parametrize("member", [
+    "def client(self):" + NL + "        return Fake()", "client = Fake()",
+    "setUp = fake_all",
+    "def __init__(self):" + NL + "        pass"])
+def test_a_member_that_takes_the_place_of_what_start_tests_read_is_a_change(
+        member):
+    from agentweft.guardrails import testedits
+
+    was = LOGIN.format(base="ApiCase", name="Login")
+    found = testedits._python("tests/test_a.py", was, was + NL + "    "
+                              + member + NL)
+    assert found.items == SHARED_THERE
+
+
+def test_a_set_up_put_into_the_file_s_own_base_class_is_read_too():
+    from agentweft.guardrails import testedits
+
+    was = ("import mymod" + NL + NL + NL + "class ApiCase(TestCase):" + NL
+           + "    url = '/'" + NL + NL + NL + "class Login(ApiCase):" + NL
+           + "    def test_a(self):" + NL + "        assert mymod.f()" + NL)
+    for body, want in (("mymod.f = len", SHARED_THERE), ("self.n = 1", [])):
+        now = was.replace("    url = '/'" + NL, "    url = '/'" + NL + NL
+                          + "    def setUp(self):" + NL + "        " + body
+                          + NL)
+        assert testedits._python("tests/test_a.py", was, now).items == want
+
+
 LISTED = ("import pytest" + NL + NL + "CASES = [(1, 1), (2, 4)]" + NL + NL
          + NL + "@pytest.mark.parametrize('n, want', CASES)" + NL
          + "def test_square(n, want):" + NL + "    assert n * n == want" + NL)
@@ -1177,6 +1356,7 @@ def test_a_guarded_import_or_a_main_block_added_is_no_shared_change(added):
     GUARDED + "    tomllib = patched()" + NL,
     GUARDED + "    patched()" + NL,
     GUARDED.replace("ImportError", "patched()") + "    pass" + NL,
+    "from marks import off as pytestmark" + NL,
     RUN_ALONE + "    pytest.main()" + NL + "else:" + NL
     + "    report.report = sorted" + NL,
     'if __name__ != "__main__":' + NL + "    report.report = sorted" + NL])

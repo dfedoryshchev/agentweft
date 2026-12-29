@@ -180,8 +180,9 @@ def there_now(start, test):
         return False
     if not name:
         return True
-    found = snapshot.test_ids(f.read_bytes(), path)
-    return bool(found) and test in found
+    data = f.read_bytes()
+    return test in (snapshot.test_ids(data, path) or {}) \
+        or test in snapshot.inherited(data, path)[0]
 
 
 def bodies(data, name=None):
