@@ -124,8 +124,11 @@ def test_a_fixture_that_does_not_fit_its_schema_fails_the_check(tmp_path):
                for c in report["checks"])
 
 
+# pytest puts a test's id in an environment variable, which windows refuses
+# past 32767 characters, so the deep one needs an id of its own
 @pytest.mark.parametrize("raw", [b"[1]", b'{"v": 1, "id": 5}',
-                                 b"[" * 200000, b"\xff\xfe{}", None])
+                                 pytest.param(b"[" * 200000, id="deep"),
+                                 b"\xff\xfe{}", None])
 def test_a_fixture_that_cannot_be_read_fails_the_check_by_its_file(tmp_path,
                                                                     raw):
     path = tmp_path / "odd.json"
