@@ -182,7 +182,7 @@ class Project(object):
 
     def gates(self):
         """-> the names of the gates it declares, sorted."""
-        return sorted(self.raw.get("gates") or {})
+        return sorted(self.raw.get("gates") or {}, key=str)
 
     def role(self, name):
         return dict(self._block("roles", name) or {})

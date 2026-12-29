@@ -318,3 +318,20 @@ def test_a_dot_env_beside_a_project_file_that_is_not_yaml_says_the_file(
     with pytest.raises(ValueError) as e:
         settings.declared(place)
     assert "project.yml" in str(e.value) and "\n" not in str(e.value)
+
+
+def test_gate_names_that_are_a_number_and_a_word_are_both_listed():
+    p = project.load({"project": {"name": "a"},
+                      "gates": {1: ["a"], "b": ["c"]}})
+    assert set(p.gates()) == {1, "b"}
+
+
+@pytest.mark.parametrize("said", ["zz", ""])
+def test_a_gate_the_file_has_not_is_said_beside_one_named_by_a_number(
+        tmp_path, said):
+    from agentweft.flow import spec
+
+    place = a_place(tmp_path, b"project: {name: a}\n"
+                              b"gates: {1: [a], b: [c]}\n")
+    assert "1, b" in spec.check_project_gate(said, place)[0]
+    assert spec.check_project_gate(1, place) == []

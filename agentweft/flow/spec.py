@@ -659,12 +659,13 @@ def check_project_gate(said, place=None, held=None):
         return [str(e)]
     except yaml.YAMLError as e:
         return ["project.yml: " + str(e)]
+    names = [str(n) for n in have]
     if not said:
         return ["gate project needs a name, one of: "
-                + (", ".join(have) or "none")]
+                + (", ".join(names) or "none")]
     if said not in have:
-        return ["project.yml has no gate " + str(said) + meant(said, have)
-                + ". there is: " + (", ".join(have) or "none")]
+        return ["project.yml has no gate " + str(said) + meant(said, names)
+                + ". there is: " + (", ".join(names) or "none")]
     return []
 
 
