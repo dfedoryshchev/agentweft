@@ -48,6 +48,7 @@ META_CLIENT = "io.modelcontextprotocol/clientInfo"
 META_SERVER = "io.modelcontextprotocol/serverInfo"
 
 INVALID = -32602
+INVALID_REQUEST = -32600
 NO_METHOD = -32601
 UNSUPPORTED = -32022
 MISSING_CAPABILITY = -32021
@@ -1389,7 +1390,7 @@ def asked(q, found, client=None):
 def tool_call(params, legacy):
     name = params.get("name")
     args = params.get("arguments") or {}
-    if name not in TOOLS:
+    if not isinstance(name, str) or name not in TOOLS:
         raise Refused(INVALID, "unknown tool: " + str(name))
     if not isinstance(args, dict):
         raise Refused(INVALID, "arguments is an object")
@@ -1489,6 +1490,8 @@ class Server(object):
         params = msg.get("params") or {}
         if not isinstance(params, dict):
             raise Refused(INVALID, "params is an object")
+        if method is not None and not isinstance(method, str):
+            raise Refused(INVALID_REQUEST, "method is a string")
         if method == "initialize":
             self.legacy = True
             asked = params.get("protocolVersion")
@@ -1539,6 +1542,8 @@ class Server(object):
             return {"resources": resources()}
         if method == "resources/read":
             uri = params.get("uri", "")
+            if not isinstance(uri, str):
+                raise Refused(INVALID, "uri is a string")
             try:
                 text = read_resource(uri)
             except ValueError as e:

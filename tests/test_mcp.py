@@ -168,6 +168,23 @@ def test_a_meta_or_capabilities_of_the_wrong_shape_are_read_as_none():
     assert "tools" in out[0]["result"]
 
 
+@pytest.mark.parametrize("msg, code", [
+    ({"method": 5}, -32600),
+    ({"method": ["ping"]}, -32600),
+    ({"method": "resources/read", "params": {"uri": None}}, -32602),
+    ({"method": "resources/read", "params": {"uri": ["flows://journal"]}},
+     -32602),
+    ({"method": "tools/call", "params": {"name": ["run_list"]}}, -32602),
+    ({"method": "tools/call", "params": {"name": {"a": 1}}}, -32602)],
+    ids=["method-a-number", "method-a-list", "uri-null", "uri-a-list",
+         "tool-name-a-list", "tool-name-an-object"])
+def test_a_field_of_the_wrong_type_is_refused_as_such(msg, code):
+    msg = dict(msg, jsonrpc="2.0", id=1)
+    msg["params"] = dict(msg.get("params") or {}, _meta=META)
+    [out] = rpc([msg])
+    assert out["error"]["code"] == code
+
+
 def test_the_flows_a_run_loads_are_never_the_server_folder_s(tmp_path,
                                                              monkeypatch):
     from pathlib import Path
