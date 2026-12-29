@@ -39,7 +39,7 @@ CALLS = {
     "harness": lambda p: harness.committed(p),
     "redfirst": lambda p: redfirst_gate.py_files(p),
     "shellwrite": lambda p: shellwrite.ignored(p, "a.txt"),
-    "shellwrite-many": lambda p: shellwrite.ignored_of(p, ["a.txt"]),
+    "shellwrite-many": lambda p: shellwrite.tracked_of(p, ["a.txt"]),
 }
 
 
@@ -165,7 +165,9 @@ def test_the_shell_write_check_reads_ignores_under_git_s_own_config_list(
     for name, value in GIT_LIST.items():
         monkeypatch.setenv(name, value)
     assert shellwrite.ignored(where, "a.txt") is True
-    assert shellwrite.ignored_of(where, ["a.txt", "b.txt"]) == {"a.txt"}
+    subprocess.run(["git", "-C", str(where), "add", "-A"], check=True)
+    assert shellwrite.tracked_of(where, ["a.txt", ".gitignore"]) \
+        == {".gitignore"}
 
 
 windows = pytest.mark.skipif(

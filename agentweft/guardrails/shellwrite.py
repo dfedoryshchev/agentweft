@@ -34,8 +34,9 @@ a call that writes nothing is read for a shell reader (`cat`, `head`,
 place, each simple command matched whole against its reader's shape. such a
 call is one json line in the run's `shell-reads.jsonl`, beside the denials
 file: let through and marked `observed`, or, handed `--deny-reads`, refused
-with a reason naming Read and Grep. a file git ignores, the run's tmp and a
-command's own output stay the shell's.
+with a reason naming Read and Grep. a file git does not track (one it ignores,
+one the run has just made), the run's tmp and a command's own output stay the
+shell's.
 
 a write into the system's temp folder (`/tmp`, which Git Bash maps onto
 the user's temp folder, `$TMPDIR`, `$TEMP`, or the folder by its path) is
@@ -211,8 +212,8 @@ DENY_READS = "--deny-reads"
 READ_SAID = ("refused: `{0}` reads `{1}`, a file of the place, from the shell."
              " open a file with the Read tool and search the place with Grep;"
              " change a file with Edit and create one with Write. a command's"
-             " own output, a file git ignores (a log) and the run's tmp stay"
-             " open to the shell.")
+             " own output, a file git does not track (a log, a file this run"
+             " made) and the run's tmp stay open to the shell.")
 UNPARSED_SAID = ("refused: `{0}` runs a reader on a file this check cannot"
                  " name (a variable, a substitution, a folder it cannot"
                  " follow), so it is not let through. open a file with the"
@@ -1322,23 +1323,40 @@ def _reads_any(words, ps):
     return name in READ_SHAPES or name == "findstr"
 
 
-def ignored_of(top, rels):
-    """-> the ones of `rels` git ignores under `top`. raises GitUnread when
-    git cannot say."""
-    if not rels:
-        return set()
+def tracked_of(top, rels):
+    """-> the ones of `rels` git tracks under `top`: a file in its index, a
+    folder with one below it, "." for `top` itself, and a path in a
+    submodule, which the index holds by its folder. where the disk folds case
+    a name spelt in another one is the same file. raises GitUnread when git
+    cannot say."""
     try:
-        done = subprocess.run(own_git("-C", str(top), "check-ignore", "-z",
-                                      "--stdin"),
-                              input="\0".join(rels).encode("utf-8"),
+        done = subprocess.run(own_git("-C", str(top), "ls-files", "-z"),
                               capture_output=True, timeout=30,
                               env=owngit().env())
     except (OSError, subprocess.SubprocessError) as e:
         raise GitUnread(type(e).__name__)
-    if done.returncode not in (0, 1):
+    if done.returncode:
         raise GitUnread("exit " + str(done.returncode))
-    return set(p.decode("utf-8", errors="replace").replace("\\", "/")
-               for p in done.stdout.split(b"\0") if p)
+    key = folded if PLATFORM in ("win32", "darwin") else str
+    files, folders = set(), set()
+    for raw in done.stdout.split(b"\0"):
+        name = key(raw.decode("utf-8", errors="replace"))
+        if not name:
+            continue
+        files.add(name)
+        folders.add(".")
+        while "/" in name:
+            name = name.rpartition("/")[0]
+            if name in folders:
+                break
+            folders.add(name)
+
+    def tracked(rel):
+        parts = key(rel).split("/")
+        return "/".join(parts) in folders or any(
+            "/".join(parts[:n]) in files for n in range(1, len(parts) + 1))
+
+    return set(rel for rel in rels if tracked(rel))
 
 
 def read_in_place(command, cwd, places, scratch, ps=False):
@@ -1346,8 +1364,9 @@ def read_in_place(command, cwd, places, scratch, ps=False):
     for powershell) on a file of the place, or on a folder of it for a
     searcher, [the paths below the place every reader reads, in order],
     whether a reader names a file the check cannot); (None, [], that) for
-    none. a file git ignores, one in `.git` or in the run's tmp (`scratch`)
-    is no file of the place; a place git cannot read keeps every file."""
+    none. a file git does not track (`tracked_of`), one in `.git` or in the
+    run's tmp (`scratch`) is no file of the place; a place git cannot read
+    keeps every file."""
     found, lost = shell_reads(command, cwd, ps)
     hits = []
     for words, paths in found:
@@ -1363,15 +1382,15 @@ def read_in_place(command, cwd, places, scratch, ps=False):
                     and os.path.isdir(path)):
                 continue
             hits.append((words, root, rel or "."))
-    skip = set()
+    ours = set()
     for root in dict.fromkeys(r for _, r, _ in hits):
+        rels = [rel for _, r, rel in hits if r == root]
         try:
-            skip.update((root, rel) for rel in ignored_of(
-                root, [rel for _, r, rel in hits if r == root and rel != "."]))
+            rels = tracked_of(root, rels)
         except (GitUnread, OSError):
             pass
-    kept = [(words, rel) for words, root, rel in hits
-            if (root, rel) not in skip]
+        ours.update((root, rel) for rel in rels)
+    kept = [(words, rel) for words, root, rel in hits if (root, rel) in ours]
     if not kept:
         return None, [], lost
     return kept[0][0], list(dict.fromkeys(rel for _, rel in kept)), lost

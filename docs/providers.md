@@ -1331,9 +1331,10 @@ cannot name (a variable, a substitution, a relative path after a `cd` it
 cannot follow) is never a pass: it is a line with `unparsed: true`, let run
 when observing and refused with `--deny-reads`. a file of the place is one inside the place (the
 folder the call runs in when the hook is handed no `--place`), outside its
-`.git` and the run's own `runs/<run-id>/tmp/`, that git does not ignore; a
-folder counts for `grep`, `rg` and `Select-String`. a log git ignores, a
-command's own output, `git show` / `git diff`, and a place git cannot read
+`.git` and the run's own `runs/<run-id>/tmp/`, that git tracks; a folder
+that holds one counts for `grep`, `rg` and `Select-String`. a file git does
+not track (a log it ignores, `decisions.md` or a test the run has just
+written), a command's own output, `git show` / `git diff`, and a place git cannot read
 (every file of it counts) are what the rule leaves to the shell. each such
 call is one json line in `runs/<run-id>/shell-reads.jsonl` with the session,
 the command, the reader, the first `path` and every one of them (`paths`).

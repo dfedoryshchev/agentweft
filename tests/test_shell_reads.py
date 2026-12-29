@@ -2,8 +2,8 @@
 shell-write check also reads a Bash call for a reader (`cat`, `head`,
 `sed -n`, `grep`, ...) on a file of the place, notes it in the run's
 shell-reads.jsonl, and with `--deny-reads` refuses it naming Read and Grep.
-a log git ignores, the run's tmp, a file outside the place and a command's
-own output stay open to the shell."""
+a file git does not track, the run's tmp, a file outside the place and a
+command's own output stay open to the shell."""
 import json
 import subprocess
 import sys
@@ -31,8 +31,9 @@ def a_place(tmp_path, name="place"):
                                  encoding="utf-8")
     (place / ".gitignore").write_text("*.log" + NL, encoding="utf-8")
     (place / "build.log").write_text("ok" + NL, encoding="utf-8")
-    subprocess.run(["git", "init", "-q", str(place)], check=True,
-                   capture_output=True, timeout=60)
+    for args in (["init", "-q"], ["add", "-A"]):
+        subprocess.run(["git", "-C", str(place)] + args, check=True,
+                       capture_output=True, timeout=60)
     run = tmp_path / "runs" / "r-1"
     run.mkdir(parents=True, exist_ok=True)
     return place, run / shellwrite.FILE
@@ -292,6 +293,98 @@ def test_with_no_place_handed_the_working_folder_is_the_place(tmp_path):
                              shellwrite.PLACE, str(other)],
                             bash("cat a.py", place))
     assert got == (0, "")
+
+
+def untracked(place):
+    """files a run writes in the place that git was never told of."""
+    for rel in ("decisions.md", "tests/test_new.py", "new/caf\xe9.py"):
+        (place / rel).parent.mkdir(parents=True, exist_ok=True)
+        (place / rel).write_text("x" + NL, encoding="utf-8")
+
+
+# the recorded lines' shapes: the run's own rulings, and a test it had just
+# written
+@pytest.mark.parametrize("command", [
+    "git show --stat HEAD && cat decisions.md && ls tests",
+    "git log --stat --oneline -3 && ls tests && cat decisions.md",
+    "git status --short && git diff && cat decisions.md"
+    " && python -m pytest -q -p no:cacheprovider 2>&1 | tail -5",
+    "cat -n tests/test_new.py",
+    "cd \"{0}\" && git diff -- pkg; cat tests/test_new.py | head -120",
+    "sed -n 1,40p tests\\\\test_new.py",
+    "grep -rn def new",
+    "cat 'new/caf\xe9.py'",
+])
+def test_a_path_git_does_not_track_is_not_an_observed_read(command, tmp_path):
+    place, denials = a_place(tmp_path)
+    untracked(place)
+    for flags in ([], [shellwrite.DENY_READS]):
+        got = shellwrite.decide([str(denials)] + flags,
+                                bash(command.format(place.as_posix()), place))
+        assert got == (0, ""), command
+    assert reads_of(denials) == [], command
+
+
+def test_a_tracked_file_beside_an_untracked_one_is_the_read_noted(tmp_path):
+    place, denials = a_place(tmp_path)
+    untracked(place)
+    assert shellwrite.decide(
+        [str(denials)], bash("cat decisions.md && cat -n a.py", place)) \
+        == (0, "")
+    [line] = reads_of(denials)
+    assert line["refused"] == "cat -n a.py" and line["paths"] == ["a.py"]
+
+
+# the two shapes a denial would cost the step most: the reader is one part of
+# a call whose other parts it needs, or it searches a folder
+@pytest.mark.parametrize("command,rel", [
+    ("git show HEAD --stat && grep -n def tests/test_a.py | head -60",
+     "tests/test_a.py"),
+    ("python -m pytest -q 2>&1 | tail -2; sed -n 59,200p pkg/repo.py",
+     "pkg/repo.py"),
+    ("grep -rn def pkg/", "pkg"),
+])
+def test_a_read_a_denial_would_hurt_is_noted_and_its_call_runs(command, rel,
+                                                               tmp_path):
+    place, denials = a_place(tmp_path)
+    untracked(place)
+    assert shellwrite.decide([str(denials)], bash(command, place)) == (0, "")
+    [line] = reads_of(denials)
+    assert line["paths"] == [rel] and line["observed"] is True
+
+
+def test_a_place_below_the_repo_s_top_reads_its_own_tracked_files(tmp_path):
+    place, denials = a_place(tmp_path)
+    untracked(place)
+    argv = [str(denials), shellwrite.PLACE, str(place / "tests")]
+    for name in ("test_new.py", "test_a.py"):
+        assert shellwrite.decide(argv, bash("cat " + name, place / "tests")) \
+            == (0, "")
+    assert [l["paths"] for l in reads_of(denials)] == [["test_a.py"]]
+
+
+def test_a_path_in_a_submodule_is_tracked_by_its_folder(tmp_path):
+    place, denials = a_place(tmp_path)
+    inner, _ = a_place(tmp_path, "inner")
+    said = ["git", "-c", "user.name=a", "-c", "user.email=a@example.com",
+            "-c", "protocol.file.allow=always"]
+    subprocess.run(said + ["-C", str(inner), "commit", "-qm", "one"],
+                   check=True, capture_output=True, timeout=60)
+    subprocess.run(said + ["-C", str(place), "submodule", "add", "-q",
+                           inner.as_posix(), "sub"],
+                   check=True, capture_output=True, timeout=60)
+    assert shellwrite.tracked_of(place, ["sub/a.py", "sub", "subs/a.py"]) \
+        == {"sub/a.py", "sub"}
+
+
+def test_a_tracked_name_in_another_case_is_the_same_file_where_the_disk_says_so(
+        tmp_path):
+    place, denials = a_place(tmp_path)
+    if not (place / "PKG" / "Repo.py").exists():
+        pytest.skip("this disk tells the two names apart")
+    assert shellwrite.decide([str(denials)],
+                             bash("cat PKG/Repo.py", place)) == (0, "")
+    assert [l["paths"] for l in reads_of(denials)] == [["PKG/Repo.py"]]
 
 
 def test_a_write_is_still_refused_as_a_write_first(tmp_path):

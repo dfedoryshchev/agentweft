@@ -457,7 +457,7 @@ KILLS = set()
 SHORT = {
     ("bench/history.py", "git"), ("guardrails/owngit.py", "hooks_off"),
     ("guardrails/shellwrite.py", "ignored"),
-    ("guardrails/shellwrite.py", "ignored_of"), ("mcp/client.py", "_session"),
+    ("guardrails/shellwrite.py", "tracked_of"), ("mcp/client.py", "_session"),
     ("runner/brief.py", "ignored"), ("runner/doctor.py", "pytest_said"),
     ("runner/doctor.py", "pytest_version"),
 }

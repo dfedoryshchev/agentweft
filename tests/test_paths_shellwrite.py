@@ -21,6 +21,8 @@ def place_of(tmp_path):
     where.mkdir()
     subprocess.run(["git", "init", "-q", str(where)], check=True)
     (where / "a.md").write_text("a\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(where), "add", "a.md"], check=True,
+                   capture_output=True)
     return where
 
 
