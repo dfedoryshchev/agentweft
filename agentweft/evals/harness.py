@@ -217,6 +217,8 @@ def run_flow_for(flow, case, record=False):
     # a dead key answers nothing worth replaying
     if recorder is not None and not out[2].startswith(FAILED):
         recorder.save(case["path"] / recording.FILE)
+    if replay is not None and replay.missed:
+        return Ran(out[0], out[1], replay.missed, took)
     if replay is not None and replay.unused():
         return Ran(out[0], out[1], (recording.PREFIX + "has answers the run "
                                     "never asked for: "

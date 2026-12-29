@@ -300,6 +300,9 @@ class Replay(Provider):
         self.sessions = set(c.get("session") for c in self.calls.values()
                             if c.get("kept") is not None) - {None}
         self.used = set()
+        # the first call it could not answer: a run goes on past a retro
+        # that failed, so the error alone does not reach the case
+        self.missed = ""
         self.goes = Goes()
         self.lock = threading.Lock()
         self.trail = None
@@ -324,14 +327,19 @@ class Replay(Provider):
         key = self.goes.next()
         call = self.calls.get(key)
         if call is None:
-            raise Mismatch(PREFIX + "has no answer for " + named(*key))
+            raise self.miss("has no answer for " + named(*key))
         if call["prompt"] != digest(prompt, self.where, self.trail):
-            raise Mismatch(PREFIX + "is stale: " + named(key[0], key[1])
-                           + " prompt changed")
+            raise self.miss("is stale: " + named(key[0], key[1])
+                            + " prompt changed")
         with self.lock:
             self.used.add(key)
         write_into(self.where, call.get("writes"))
         return reply_of(call)
+
+    def miss(self, why):
+        with self.lock:
+            self.missed = self.missed or PREFIX + why
+        return Mismatch(PREFIX + why)
 
     def unused(self):
         """-> the recorded calls this run never made, by name."""

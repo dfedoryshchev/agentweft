@@ -284,3 +284,29 @@ def test_the_shipped_recorded_case_replays_what_it_does_live(name,
     got = harness.score(spec, *now, steps=now.steps, expect=case["expect"])
     assert got["rows"] == want["rows"]
     assert (got["calls"], got["tokens"]) == (want["calls"], want["tokens"])
+
+
+@pytest.mark.parametrize("how, said", [
+    ("gone", "recording has no answer for retro.md go 1"),
+    ("stale", "recording is stale: retro.md prompt changed")])
+def test_a_retro_the_recording_cannot_answer_is_a_mismatch(
+        evals_root, monkeypatch, capsys, how, said):
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW, "--case", "two-files",
+                                      "--record"])
+    assert evals_main.main() == 0
+    baseline = harness.LAST.read_text(encoding="utf-8")
+    blob = entries(evals_root)
+    assert [c for c in blob["calls"] if c["step"] == "retro.md"]
+    if how == "gone":
+        blob["calls"] = [c for c in blob["calls"] if c["step"] != "retro.md"]
+    else:
+        for c in blob["calls"]:
+            if c["step"] == "retro.md":
+                c["prompt"] = "0" * 64
+    rewrite(evals_root, blob)
+    out = harness.run_flow_for(FLOW, harness.load_case(evals_root))
+    assert out[2] == said
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW])
+    assert evals_main.main() == 1
+    assert "not saved" in capsys.readouterr().out
+    assert harness.LAST.read_text(encoding="utf-8") == baseline
