@@ -98,6 +98,8 @@ ELIDED = re.compile(r"\s\.\.\.\s")
 # the least a piece of a saw cut with ` ... ` holds: shorter ones are found
 # in almost any output
 PIECE = 3
+# what the cli writes, as `norm` reads it, for a call that printed nothing
+SILENT_CALL = "(bash completed with no output)"
 # the tools that read or search, held as a call the way a Bash command is
 TOOLS = ("Read", "Grep", "Glob")
 WORD = re.compile(r"[^\s\"'`()]+")
@@ -764,12 +766,14 @@ def back(block, calls, workdir=None, start=None):
             item["why"] = "no such command in the step's transcript"
             continue
         item["by"] = min(kinds, key=BY.index)
-        if not item["saw"]:
+        if not norm(item["saw"]) and not (item["saw"] and any(
+                out.text in ("", SILENT_CALL) for out, _ in ran)):
             item["backed"], item["why"] = "ran", "nothing of its output quoted"
             continue
         missing = [e for e in item.get("excerpts") or excerpts(item["saw"])
-                   if not any(out.shows(e) and (files is None or in_file(
-                       e, files, workdir, start)) for out, files in ran)]
+                   if norm(e) and not any(
+                       out.shows(e) and (files is None or in_file(
+                           e, files, workdir, start)) for out, files in ran)]
         printed = [e for e in missing if any(out.shows(e) for out, _ in ran)]
         if not missing:
             item["backed"], item["why"] = "backed", ""

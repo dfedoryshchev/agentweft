@@ -2215,3 +2215,19 @@ def test_the_taught_block_says_a_read_or_search_call_backs_a_verified_line():
     assert "Read <file>" in taught and 'Grep "<pattern>" <path>' in taught
     assert handoff.by_tool("Read TASK.md", "Read\t/w/place/TASK.md")
     assert handoff.by_tool('Grep "def mul" calc.py', "Grep\tdef mul\tcalc.py")
+
+
+def held_to(saw, out):
+    found = handoff.parse("\n".join([
+        "HANDOFF", "VERIFIED:", "- the build is clean", "  cmd: make check",
+        "  saw: " + saw, "END HANDOFF"]))
+    return handoff.back(found, [("make check", out)])["verified"][0]
+
+
+@pytest.mark.parametrize("saw", ['""', "''", '" "'])
+def test_an_empty_quote_backs_only_a_command_that_printed_nothing(saw):
+    item = held_to(saw, "main.c:4: warning: unused variable\n")
+    assert (item["backed"], item["why"]) == (
+        "ran", "nothing of its output quoted")
+    for silent in ("", "\n", "(Bash completed with no output)"):
+        assert held_to(saw, silent)["backed"] == "backed", silent
