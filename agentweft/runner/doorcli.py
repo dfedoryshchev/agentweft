@@ -138,6 +138,10 @@ def cmd_answer():
         except OSError as e:
             print("--file " + str(value("--file")) + ": " + str(e))
             return 1
+        except UnicodeDecodeError:
+            print("--file " + str(value("--file")) + " is not UTF-8. save it"
+                  " as UTF-8 and run again")
+            return 1
     option = value("--option") or None
     if option is None and not text.strip():
         print("--option names one of the question's options; --text alone"

@@ -438,6 +438,16 @@ def test_a_leg_a_verb_starts_without_flows_finds_the_run_s_flow(
         assert door.status(got["run"])["status"] == "completed"
 
 
+def test_an_answer_file_that_is_not_utf_8_is_said_in_one_line(
+        tmp_path, monkeypatch, capsys):
+    bad = tmp_path / "answer.txt"
+    bad.write_bytes(b"caf\xe9\r\n")
+    monkeypatch.setattr(sys, "argv", ["agentweft", "answer", "r1", "--file",
+                                      str(bad)])
+    assert cli.entrypoint() == 1
+    assert str(bad) in capsys.readouterr().out
+
+
 def test_a_leg_finds_its_flow_where_it_is_now_when_the_kept_folder_is_gone(
         legs, monkeypatch, capsys):
     from agentweft.runner import prompts
