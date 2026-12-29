@@ -10,6 +10,7 @@ from .base import Gate, captured, fresh_python, not_found, register
 from .command_gate import no_test_ran, tail
 
 TEST = "TEST:"
+PINS = "pins current behaviour: "
 
 
 @register
@@ -39,6 +40,11 @@ class RedTestGate(Gate):
     changes are laid onto a temporary checkout of the start commit and it
     runs there, so code written since cannot turn it green; the pass names
     those uncommitted files (`start_said`).
+
+    a test that is green there fails, but for one: on the go a review routed
+    a case to, once the run holds a red proof, a test added since that proof
+    is a pin (`pinned`), as the red-first gate lists it. the pass opens with
+    PINS and never with red.
 
     without a command it is still only the marker, and the pass says so. an
     empty answer fails as one, not as a test that never failed.
@@ -133,7 +139,7 @@ class RedTestGate(Gate):
         through the flow's command: one run of them all is red when any one
         fails. a whole file that also holds tests the run started with is
         run as the tests the step added there, as one named alone is."""
-        ids, narrowed, last = [], False, None
+        ids, narrowed, last, pins, reds = [], False, None, [], []
         for one in items:
             run = self.added_in(one, place)
             narrowed = narrowed or run != one
@@ -144,9 +150,22 @@ class RedTestGate(Gate):
                 r.detail = one + ": " + r.detail
                 return r
             ids.extend(run.split())
-            last = r
+            if r.tests:
+                pins.append(r)
+            else:
+                last = r
+                reds.extend(run.split())
+        if last is None:
+            last = pins.pop()
         last.detail = last.detail + ", each of the " + str(len(items)) \
             + " tests named run alone: " + " ".join(items)
+        if pins:
+            # said first: the readers of a red proof key on a detail that
+            # opens with red, and a pin beside it is none
+            last.detail = "; ".join([r.detail for r in pins] + [last.detail])
+            last.tests = [t for r in pins for t in r.tests] + (
+                last.tests or [{"test": i, "before": "red", "kind": "",
+                                "after": "not run"} for i in reds])
         if narrowed:
             last.named = ids
             last.detail = last.detail + " (" + " ".join(ids) + ": the tests" \
@@ -302,6 +321,62 @@ class RedTestGate(Gate):
         r.would = [testread.never_ran(i, f) + COULD_NOT for i, f in missing]
         return r
 
+    def routed(self):
+        """-> the wrong version the newest review names in the line the runner
+        routes to the test writer (`wouldpass.read`), "" when it names none or
+        asks for a redo, and in a run that holds no red proof yet."""
+        from agentweft.runner import wouldpass
+        from agentweft.runner.config import verdict
+
+        if not getattr(self.order, "proof", None):
+            return ""
+        said = next((t for role, t in reversed(self.said_by)
+                     if role == "reviewer" and wouldpass.read(t or "")), "")
+        if not said or verdict(said, asked=True) == "redo":
+            return ""
+        return wouldpass.read(said)[0]
+
+    def pinned(self, ids):
+        """-> the pass for tests of a routed case that are green on the code
+        as the run found it, None for any other: the reviewer's version may be
+        wrong about a default the change leaves alone, and then every right
+        version passes the case, the start too. each has to be a test the run
+        added since its red was first shown, which the red-first gate lists as
+        a pin (`labelled`)."""
+        from agentweft.guardrails.redorder import norm
+
+        from .redfirst_gate import labelled
+
+        wrong = self.routed() if ids else ""
+        if not wrong or self.start is None or not self.start.start:
+            return None
+
+        def key(i):
+            path, _, name = i.partition("::")
+            return norm(path), name.split("[", 1)[0]
+
+        new = self.start.new_test_ids()
+        record, cases = [], {}
+        for i in ids:
+            found = [n for n in new if key(n) == key(i) or "::" not in i
+                     and key(n)[0] == key(i)[0]]
+            if not found:
+                return None
+            record.extend({"test": n, "before": "green", "kind": "",
+                           "after": "not run"} for n in found)
+            if "[" in i:
+                cases[found[0]] = i[i.index("["):]
+        labelled(record, self.order.first_ids() or (), self.said_by)
+        if any(t.get("counts") != "pin" for t in record):
+            return None
+        for t in record:
+            t["test"] += cases.get(t["test"], "")
+        r = self.ok(PINS + ", ".join(t["test"] for t in record) + ", green on"
+                    " the code as the run found it and red only against the"
+                    " version the reviewer named: " + wrong)
+        r.tests = record
+        return r
+
     def judged(self, argv, place, want_red, said, extra, unloaded=None,
                ids=()):
         try:
@@ -334,8 +409,10 @@ class RedTestGate(Gate):
             return self.observed("exit 0, but " + why) if why else out
         if want_red and code == 0:
             why = no_test_ran(argv, r.stderr + "\n" + r.stdout)
-            return self.fail("exit 0, but " + why if why
-                             else "the test passed before the patch")
+            if why:
+                return self.fail("exit 0, but " + why)
+            return self.pinned(ids) or self.fail(
+                "the test passed before the patch")
         label, why = unloaded(r.stdout + "\n" + r.stderr) if unloaded \
             else ("", "")
         if label:

@@ -112,6 +112,22 @@ def pin_ok(said_by):
     return found
 
 
+def labelled(record, first, said_by):
+    """mark in `record` each test that is not one of `first`, the ids there
+    were when the red was first shown: red without the fix it is coverage,
+    green there a pin. the red-first and the red-test gate both read a test
+    added after the red by it."""
+    allowed = pin_ok(said_by)
+    for t in record:
+        if t["test"] in first:
+            continue
+        t["added"] = "after green"
+        t["counts"] = "coverage" if t["before"] == "red" else "pin"
+        if t["before"] == "green" and allowed:
+            t["pin_ok"] = allowed
+    return record
+
+
 def added_after(record):
     """-> the gate's words on the tests added after green, "" for none."""
     late = [t for t in record if t.get("added")]
@@ -564,16 +580,8 @@ class RedFirstGate(Gate):
         the fix is coverage, green there pins current behaviour. a PIN OK:
         line from a step of a PIN_ROLES role allows the pins, and says why."""
         first = self.order.first_ids() if self.order is not None else None
-        if first is None:
-            return
-        allowed = pin_ok(self.said_by)
-        for t in record:
-            if t["test"] in first:
-                continue
-            t["added"] = "after green"
-            t["counts"] = "coverage" if t["before"] == "red" else "pin"
-            if t["before"] == "green" and allowed:
-                t["pin_ok"] = allowed
+        if first is not None:
+            labelled(record, first, self.said_by)
 
     def carried_green(self, cmd, carried, came, start, same=True):
         """the tests the red was shown on that the run did not write, carried

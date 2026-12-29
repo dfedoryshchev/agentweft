@@ -1242,9 +1242,39 @@ def on_review(passes, g):
         for x in p["gates"]:
             if x["gate"] == "red-test" and x["ok"] and not x.get("skipped") \
                     and ON_START in x["detail"]:
-                count += max(1, len(set(w for w in (x["command"] or "").split()
-                                        if "::" in w)))
+                count += sum(1 for t in x["tests"] if t["before"] == "red") \
+                    if x.get("tests") else max(1, len(set(
+                        w for w in (x["command"] or "").split()
+                        if "::" in w)))
     return count
+
+
+def routed_pins(passes):
+    """-> the tests a red-test gate listed as pins for a case a review routed
+    (`RedTestGate.pinned`), in the passes after the newest red-first replay,
+    which lists the ones before it itself."""
+    out = []
+    for p in passes:
+        for g in p["gates"]:
+            if g["gate"] == "red-first" and not g.get("skipped"):
+                out = []
+            elif g["gate"] == "red-test" and g["ok"]:
+                out.extend(t["test"] for t in g.get("tests") or ()
+                           if t.get("counts") == "pin"
+                           and t["test"] not in out)
+    return out
+
+
+def pins_said(passes):
+    """-> the red-first line's words on `routed_pins`, "" for none."""
+    pins = routed_pins(passes)
+    if not pins:
+        return ""
+    one = len(pins) == 1
+    return ("; " + str(len(pins)) + (" case" if one else " cases")
+            + " a review routed " + ("pins" if one else "pin") + " current"
+            " behaviour, red only against the version the reviewer named: "
+            + ", ".join(pins))
 
 
 ON_START = "on the start commit"
@@ -3127,6 +3157,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     now = leftred.red_now(left) if stopped else ""
     out.append("suite: " + checks + ("; " + now if now else "")
                + "; red first: " + red_first(every, held, proof)
+               + pins_said(every)
                + ("; " + order if order.startswith("tests skipped") else "")
                + "".join("; " + s for s in skipped) + ".")
     if changes.get("git"):
@@ -3474,7 +3505,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.extend("- " + stopped["at"] + ": " + ("PASS " if ok else "FAIL ")
                + name + " - " + found
                for name, ok, found in (stopped or {}).get("checked") or [])
-    out.append("- red first: " + red_first(every, held, proof))
+    out.append("- red first: " + red_first(every, held, proof)
+               + pins_said(every))
     out.extend("- " + s for s in sized)
     if order:
         out.append("- test order: " + order)

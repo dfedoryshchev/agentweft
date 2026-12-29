@@ -684,7 +684,17 @@ each gate keeps its own demand over the one reading:
   missing name the change does not add, or a file the run did not add or
   change; a syntax error says its error. exit 1 is read as before, a
   missing fixture included, and exit 5 still fails. a place with no start
-  commit runs it in the `workdir`. `red: false` (or
+  commit runs it in the `workdir`. a test that is green on the start commit
+  fails, `the test passed before the patch`, but for one: on the go a
+  reviewer's `WOULD PASS:` line sent back to the test writer, in a run that
+  holds a red proof, a test the run added since that proof is a pin, by the
+  rule the red-first gate labels it with. every right version passes the case
+  when the version the reviewer named is wrong about a default the change
+  leaves alone, so no go could show it red. the pass reads `pins current
+  behaviour: <test>, green on the code as the run found it and red only
+  against the version the reviewer named: <version>`, never `red`, its record
+  keeps the test with `counts: pin`, and the handoff's red-first line says how
+  many such cases there are and names them. `red: false` (or
   `"false"`, `no`, `0`) wants exit 0, in the `workdir`, and a step with no
   `TEST:` line of its own is held to the one the newest
   earlier step in the run named (red never borrows one: the step that says a
