@@ -575,8 +575,9 @@ class Run(object):
         return path
 
     def rulings(self):
-        """-> the decisions on record in the place, as lines."""
-        return [summary.stamp(d) for d in self.decided()]
+        """-> the decisions on record in the place, as the lines a step is
+        handed, each with the question it answers."""
+        return [summary.stamp_and_question(d) for d in self.decided()]
 
     def suite_baseline(self):
         """-> the state of the suite the run started from, read from the

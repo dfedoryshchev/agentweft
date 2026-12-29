@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-14T20:19:28",
+  "recorded": "2026-12-24T21:08:12",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -67,7 +67,7 @@
       "step": "reviewer-runs.md",
       "task": null,
       "go": 1,
-      "prompt": "096e4dd961ae9b12a2cc67b8de839d3e79482f9cf26c6c101b6bfb430c28d992",
+      "prompt": "2c96521968f67432dc81df516f2125eaa1906fa510b3ac036dd5e763223b6a89",
       "say": "VERDICT: ok\n\n- calc.py: div(a, b) added, None for b == 0\n",
       "detail": "",
       "retryable": null,
@@ -82,7 +82,7 @@
       "step": "reviewer.md",
       "task": null,
       "go": 1,
-      "prompt": "c23cc45afee1b11ef695817b11911c6b42333357b52f0692818bca0d1a78796f",
+      "prompt": "02a59dad2fa5335b6e54ea63ff3d832a5da09d1038faf4f41e898bf18b081332",
       "say": "VERDICT: ok\n\n- calc.py: div(a, b) added, None for b == 0\n",
       "detail": "",
       "retryable": null,

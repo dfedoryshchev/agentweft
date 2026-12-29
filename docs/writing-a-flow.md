@@ -453,7 +453,8 @@ CONFLICT line and a question that names a
 test the run started with never reach it. the lead also decides a ticket the retro
 marks critical (section 10). a `QUESTION:` the lead's own handoff asks is
 never left open: its `RECOMMEND:` is the lead's decision, on record in
-`decisions.md` as the lead's, handed to every later step, and listed first
+`decisions.md` as the lead's, handed to every later step with the question it
+answers (each ruling on record is, an earlier run's too), and listed first
 under the handoff's one decision as decided by the lead, for you to
 overrule. a line under it says what settles it, kept as the decision's
 reason and never its gate,

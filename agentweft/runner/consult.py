@@ -32,6 +32,7 @@ from agentweft.flow.spec import OFF_ROUTE
 
 from . import goal, lead, ruling, stops, trace
 from .brief import withheld
+from .handoff import RULED_ON
 
 ROLES = OFF_ROUTE
 GRANT = ["read", "grep"]
@@ -182,7 +183,8 @@ def brief(run, role, what, asked, rec, cites):
                else "")
             + "\n\nthe lead recommends: " + (rec or "none")
             + "\n\nrulings in force:\n" + ("\n".join(
-                "- " + r for r in rulings_now) or "- none")
+                ["- " + r for r in rulings_now] + [RULED_ON])
+                if rulings_now else "- none")
             + "\n\nyou decide nothing: say what you found, where, and whether"
             " it is one of the four risks. answer with these lines, each on"
             " its own:\n\n"

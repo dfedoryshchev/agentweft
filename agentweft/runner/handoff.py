@@ -1510,12 +1510,16 @@ def answers(block):
     return out, unread
 
 
+RULED_ON = ("a ruling answers the question it was asked, which may have been on"
+            " another task; the question and the why are in decisions.md.")
+
+
 def on_record(rulings):
     """-> the lines that hand a step the rulings on record, [] for none."""
     if not rulings:
         return []
     return ["", "rulings on record, in decisions.md:"] + [
-        "- " + r for r in rulings]
+        "- " + r for r in rulings] + [RULED_ON]
 
 
 def brief(h):

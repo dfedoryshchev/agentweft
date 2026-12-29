@@ -528,6 +528,23 @@ def stamp(d):
     return d.at.strftime(stops.STAMP) + " " + d.decided
 
 
+QUESTION_SAID = 160
+
+
+def stamp_and_question(d):
+    """-> `stamp` of a ruling with the question it was asked, on one line and
+    cut to QUESTION_SAID, or the run it was asked in when that says no
+    question; the stamp alone for an entry that answers none."""
+    found = ruling.settled(d)
+    if not found:
+        return stamp(d)
+    said = stops.flat(front.asked_point(found[1])["text"])
+    if len(said) > QUESTION_SAID:
+        said = said[:QUESTION_SAID].rstrip() + "..."
+    return stamp(d) + (" (asked: " + said + ")" if said
+                       else " (asked in " + found[0] + ")")
+
+
 def ruled_by(edits, decided):
     """-> [(test id or file, the entry of `decided`)] for each start test
     change the test-edits check's verdicts say a ruling covers, the entry
