@@ -29,7 +29,9 @@ TIERS = ("unit", "integration", "e2e")
 SKIP = {".git", "node_modules", "__pycache__", ".venv", "venv", "dist",
         "build", "facts"}
 TITLED = re.compile(r"""\b(?:it|test)\s*\(\s*(['"`])(.+?)\1""")
-NAMED = re.compile(r"[\w./\\-]+\.[A-Za-z]{1,5}\b")
+# held to the start of a word: from each letter of a long one it would walk to
+# the end again
+NAMED = re.compile(r"(?<![\w./\\-])[\w./\\-]+\.[A-Za-z]{1,5}\b")
 CODE = (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".cs")
 
 

@@ -212,3 +212,22 @@ def test_the_tests_line_counts_new_files_apart():
         "tests: wrote 1 in files the run started with, whether any it started"
         " with changed not read / added 2 in new files / in files"
         " tests/test_a.py, tests/test_b.py.")
+
+
+@pytest.mark.parametrize("text", ["word" * 20 + ".py", "a/b\\c.d-" * 10])
+def test_a_long_word_is_looked_at_from_its_start_only(text):
+    # each more place a match may start is one more walk to the word's end
+    starts = [i for i in range(len(text)) if testmap.NAMED.match(text, i)]
+    assert len(starts) == 1
+
+
+def test_the_files_a_text_names_are_read_out_of_the_words_around_them(
+        tmp_path):
+    for rel in ("a.py", "pkg/b.py", "pkg/c-d.js"):
+        path = tmp_path / rel
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(b"")
+    text = ("(a.py), `./pkg/b.py`; see a.py. pkg\\c-d.js:3 xa.py"
+            " ../pkg/b.py")
+    assert testmap.named(tmp_path, [text]) == ["a.py", "pkg/b.py",
+                                               "pkg/c-d.js"]
