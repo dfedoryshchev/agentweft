@@ -214,6 +214,40 @@ def test_a_new_file_of_another_runner_is_said_and_stops_nothing(web):
     assert "login" not in web.ran()
 
 
+def test_a_helper_a_wide_glob_names_is_said_and_stops_nothing(web):
+    web.suite.files = ["src/**/*.test.ts", "src/**/__tests__/**/*.ts"]
+    helper = "src/__tests__/helper.ts"
+    line = ("to read: " + helper + " was added, files: names it, and it is not"
+            " named as a test is and holds none, so nothing here runs it by"
+            " itself")
+    put(web.place, A, "count")
+    put(web.place, helper, "export const text = 1")
+    assert web.proves(said(A)).would == [line]
+    put(web.place, "src/util.ts", "export const count = 1")
+    r = first(web)
+    assert r.ok and [t["test"] for t in r.tests] == [A]
+    assert r.would == [line] and "helper" not in r.detail
+    # one that holds tests is judged by them, whatever its name is
+    put(web.place, "src/__tests__/b.test.more.ts", "!fail")
+    assert "b.test.more.ts does not pass with the change" in first(web).detail
+
+
+def test_a_helper_the_run_found_and_changed_is_judged_the_same(web):
+    helper = "src/__tests__/helper.ts"
+    web.suite.files = ["src/**/*.test.ts", "src/**/__tests__/**/*.ts"]
+    put(web.place, helper, "export const text = 1")
+    web.begin()
+    web.start.left_out = [helper]
+    coded(web)
+    put(web.place, helper, "export const text = 2")
+    r = first(web)
+    assert r.ok and helper + " was changed, files: names it" in r.would[0]
+    # its tests ran as the run started, and none of them does now
+    web.start.left_out = []
+    r = first(web)
+    assert not r.ok and helper + " does not pass with the change" in r.detail
+
+
 def test_a_supplied_test_is_red_then_green_with_no_new_test(web):
     put(web.place, A, "count")
     web.begin()

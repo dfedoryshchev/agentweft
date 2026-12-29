@@ -88,13 +88,15 @@ def one(suite, file, place, seconds=None, keep=None):
                                                    console), file, keep)
 
 
-def suite_run(suite, place, seconds, files, left=None, keep=None):
-    """-> the Ran of every test file, `files` the ones there are and `left`
-    the ones known to be left out (`suites.whole`)."""
+def suite_run(suite, place, seconds, files, left=None, keep=None, loose=()):
+    """-> the Ran of every test file, `files` the ones there are, `left` the
+    ones known to be left out and `loose` the ones that may hold no test
+    (`suites.whole`)."""
     return started(
         suite, place, seconds or suite.suite_timeout or EVERY_FILE,
         lambda exit, path, console: suites.whole(suite, exit, path, console,
-                                                 files, left), keep=keep)
+                                                 files, left, loose),
+        keep=keep)
 
 
 def failed(gate, ran, said):
@@ -286,6 +288,35 @@ def runs(suite, rel):
         or None in globs and bool(WHOLE_FILE.search(rel.rpartition("/")[2]))
 
 
+def named_as_test(suite, rel):
+    """whether `rel` has a test file's name: vitest's own (`.test.`,
+    `.spec.`), or that of a glob of the suite that asks for more of a name
+    than how it ends (`suites.any_name`)."""
+    return bool(WHOLE_FILE.search(rel.rpartition("/")[2])) or any(
+        g is not None and g.match(rel) and not suites.any_name(p)
+        for p, g in ((p, suites._glob(p)) for p in suite.files))
+
+
+def found(start):
+    """-> the files the run started with, from the place."""
+    return {start.from_place(rel) for held in (
+        start.tests, start.specs, start.product) for rel in held}
+
+
+def holds_none(suite, rel, outcome, start):
+    """-> a line for a file `written` gives that is a helper and no test, ""
+    for any other: it does not have a test's name, the results hold nothing
+    of it, and no test of it ran as the run started."""
+    there = rel in found(start)
+    if outcome.state != suites.NONE or outcome.cases != {} \
+            or named_as_test(suite, rel) \
+            or there and rel not in (start.left_out or ()):
+        return ""
+    return rel + " was " + ("changed" if there else "added") + ", files:" \
+        " names it, and it is not named as a test is and holds none, so" \
+        " nothing here runs it by itself"
+
+
 def files_of(suite, start):
     """-> the test files the place holds now that the suite's globs name, as
     paths from it."""
@@ -422,8 +453,9 @@ def red(gate, suite, files, place):
                 ", on the code as it is now" if state == suites.LOAD and code
                 else ""))
         else:
-            would.append(f + " was added, the " + LINE + " line does not name"
-                         " it, and it shows nothing: " + said)
+            would.append(holds_none(suite, f, ran.outcome, start)
+                         or f + " was added, the " + LINE + " line does not"
+                         " name it, and it shows nothing: " + said)
     if not proof and not shown:
         return gate.fail("the test passed before the patch: "
                          + ", ".join(files))
@@ -580,8 +612,11 @@ def every(gate, suite, why):
     place, start = place_of(gate), gate.start
     if start is None or not start.hashed:
         start = take(place)
-    ran = suite_run(suite, place, seconds_of(gate), files_of(suite, start),
-                    start.left_out or (), keeper(gate, "place"))
+    files, there = files_of(suite, start), found(start)
+    ran = suite_run(suite, place, seconds_of(gate), files,
+                    start.left_out or (), keeper(gate, "place"),
+                    [f for f in files if f not in there
+                     and not named_as_test(suite, f)])
     if ran.late:
         return gate.broke("the whole suite " + ran.outcome.said + why + ". the"
                           " step is not sent back for it: run `" + typed(suite)
@@ -623,6 +658,11 @@ def red_first(gate, suite):
     for f in there + [n for n in written(suite, start) if n not in proved]:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
+        helper = "" if f in proved else holds_none(suite, f, ran.outcome,
+                                                   start)
+        if helper:
+            would.append(helper)
+            continue
         files[f] = (state, ran.outcome.said)
         test = {"test": f, "before": NOT_SHOWN, "kind": "",
                 "after": "green" if state == suites.GREEN else said}

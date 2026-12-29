@@ -74,7 +74,7 @@ RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
     "red", "green", "load", "none", "stray", "broke", "refused")
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
-# that name did each. `at` is the files the failure of one that did not load
+# that name did each, {} when the results hold none of it. `at` is the files the failure of one that did not load
 # names, as it names them, or the test files a run of the whole suite left out
 Outcome = namedtuple("Outcome", "state said why cases at",
                      defaults=("", None, ()))
@@ -293,7 +293,7 @@ def outcome(suite, file, exit, results, console=""):
                         for c in root.iter("testcase")})
         return Outcome(NONE, ended + ", but no test of " + file + " is in the"
                        " results" + (", which hold " + _cut(", ".join(there))
-                                     if there else ""))
+                                     if there else ""), cases={})
     if dead:
         return Outcome(NONE, ended + ", but " + _died(file, dead))
     threw = _threw(file, setups[0]) if setups else ""
@@ -308,14 +308,16 @@ def outcome(suite, file, exit, results, console=""):
                    " ran passed: " + (threw or _outside(root, file)))
 
 
-def whole(suite, exit, results, console="", files=(), left=None):
+def whole(suite, exit, results, console="", files=(), left=None, loose=()):
     """-> the Outcome of a run of every file of `suite`, read as `outcome`
     reads one, `at` the ones of `files`, the suite's test files in the place,
     that no case in the results is of. with `left`, the files that were left
-    out as the run started, any other one left out is no GREEN. RED for a
-    test that failed in any file, LOAD for a file that did not load, REFUSED for one vitest does not take, NONE for a run in
-    which no test ran, or none of a file it names, STRAY for an exit no test
-    accounts for. GREEN needs a test that ran and the exit 0."""
+    out as the run started, any other one left out is no GREEN, but for the
+    ones of `loose`, which may hold no test. RED for a test that failed in
+    any file, LOAD for a file that did not load, REFUSED for one vitest does
+    not take, NONE for a run in which no test ran, or none of a file it names,
+    STRAY for an exit no test accounts for. GREEN needs a test that ran and
+    the exit 0."""
     ended = "exit " + str(exit)
     root, broke = _read(exit, results, console)
     if broke is not None:
@@ -361,7 +363,10 @@ def whole(suite, exit, results, console="", files=(), left=None):
             if skipped else "the results file holds none"))
     if exit == 0:
         known = {_key(f) for f in left or ()}
-        new = [f for f in absent if left is not None and _key(f) not in known]
+        beside = [f for f in absent if f in loose and _key(f) not in known]
+        new = [f for f in absent if left is not None and _key(f) not in known
+               and f not in beside]
+        old = [f for f in absent if f not in beside]
         said = _tests(ran) + " ran in " + str(n) + " file" + (
             "" if n == 1 else "s") + ", none failed" + (
             ", " + str(skipped) + " skipped" if skipped else "") + (
@@ -377,8 +382,10 @@ def whole(suite, exit, results, console="", files=(), left=None):
                            + ("it" if len(new) == 1 else "them") + " out does"
                            " that. the rest: " + said, at=absent)
         return Outcome(GREEN, ended + ": " + said + (
-            ". not run, as when the run started: " + _first(absent)
-            if absent and left is not None else ""), at=absent)
+            ". not run, as when the run started: " + _first(old)
+            if old and left is not None else "") + (
+            ". added, named by files: and not as a test is, with no test in the"
+            " results: " + _first(beside) if beside else ""), at=absent)
     return Outcome(STRAY, ended + ", but the " + _tests(ran) + " that ran"
                    " passed: " + (_first(threw) or _outside(root, "")))
 
@@ -675,6 +682,15 @@ def _glob(pattern):
         return None if open_ else re.compile(out + r"\Z")
     except re.error:
         return None
+
+
+def any_name(pattern):
+    """whether the last part of the glob `pattern` takes a file of any name,
+    as `*.ts` does and `*.check.ts` does not, so that a match says nothing of
+    what the file is."""
+    last = _glob(pattern.rpartition("/")[2])
+    return last is not None and any(last.match("q0q" + e) for e in (
+        "", ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs"))
 
 
 def _no_tests(pattern):

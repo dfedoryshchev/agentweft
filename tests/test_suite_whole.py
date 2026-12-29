@@ -177,6 +177,49 @@ def test_a_file_left_out_as_the_run_started_is_said_and_fails_nothing(web):
     assert "src/a.test.ts is a test file of this suite" in every(web).detail
 
 
+HELPER = "src/__tests__/helper.ts"
+
+
+def test_a_helper_a_wide_glob_names_is_said_and_fails_nothing(web):
+    web.suite.files = ["src/**/*.test.ts", "src/**/__tests__/**/*.ts"]
+    web.start.left_out = []
+    put(web.place, A, "!pass")
+    put(web.place, HELPER, "export const text = 1")
+    r = every(web)
+    assert r.ok and r.detail == (
+        "exit 0: 4 tests ran in 2 files, none failed. added, named by files:"
+        " and not as a test is, with no test in the results: " + HELPER)
+    # the name of a test says that it should have run
+    put(web.place, CONFIG, "exclude " + A)
+    r = every(web)
+    assert not r.ok and "src/a.test.ts is a test file of this suite" \
+        in r.detail and HELPER not in r.detail
+    # and so does having been there, with tests that ran as the run started
+    web.begin()
+    web.start.left_out = [A]
+    r = every(web)
+    assert not r.ok and HELPER + " is a test file of this suite" in r.detail
+
+
+@pytest.mark.parametrize("glob, file, named", [
+    ("tests/**/*.ts", "tests/helper.ts", False),
+    ("tests/**", "tests/helper.ts", False),
+    ("src/**/__tests__/**/*.[jt]s?(x)", "src/__tests__/render.tsx", False),
+    ("tests/**/*.{ts,js}", "tests/helper.js", False),
+    ("tests/**/*.ts", "tests/a.test.ts", True),
+    ("tests/**/*.ts", "tests/a.spec.tsx", True),
+    ("tests/**/*.check.ts", "tests/a.check.ts", True),
+    ("tests/**/*Test.ts", "tests/aTest.ts", True),
+    ("tests/**/*.check.ts", "tests/helper.ts", False),
+    ("tests/all.ts", "tests/all.ts", True)])
+def test_which_name_is_a_tests(glob, file, named):
+    from agentweft.guardrails import suitegates
+
+    suite = suites.Suite({"name": "u", "runner": "vitest", "files": [glob],
+                          "start": ["node", "v.mjs"]})
+    assert suitegates.named_as_test(suite, file) is named
+
+
 def test_a_deleted_file_and_one_the_globs_miss_are_not_asked_after(web):
     (web.place / OLD).unlink()
     put(web.place, A, "!pass")
