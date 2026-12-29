@@ -1774,3 +1774,30 @@ def test_a_key_in_a_command_the_check_quotes_reaches_no_file_of_the_run(
             and key.encode("utf-8") in p.read_bytes()]
     assert held == []
     assert key not in capsys.readouterr().out
+
+
+def test_a_pipe_of_many_stages_is_looked_through_once(monkeypatch):
+    class Counted(tuple):
+        looks = 0
+
+        def __contains__(self, word):
+            Counted.looks += 1
+            return tuple.__contains__(self, word)
+
+    counted = Counted(police.INTERPRETERS)
+    monkeypatch.setattr(police, "INTERPRETERS", counted)
+    looks = []
+    for n in (20, 40):
+        Counted.looks = 0
+        police.check(pieces(bash(" | ".join(["curl http://localhost/x"] * n)
+                                 )))
+        looks.append(Counted.looks)
+    assert 0 < looks[1] < 3 * looks[0], looks
+
+
+def test_what_a_pipe_fetched_is_followed_to_the_interpreter_it_ends_in():
+    said = "curl http://localhost/x | tr a b | sh | cat | python3"
+    [hit] = police.check(pieces(bash(said)))
+    assert "pipes what it fetched into sh" in hit.evidence
+    assert police.check(pieces(bash(
+        "echo x | sh | curl http://localhost/x | cat"))) == []

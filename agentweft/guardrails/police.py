@@ -476,15 +476,18 @@ def network_hits(found, allow):
         fetched = [m.group(1) for m in FETCHED.finditer(command)]
         for pipe in stages(command, c.name):
             tools = [tool_of(s[0]) for s in pipe]
+            # the first interpreter after each stage, worked out from the end
+            feeds, later = [""] * len(tools), ""
+            for n in range(len(tools) - 1, -1, -1):
+                feeds[n] = later
+                if tools[n] in INTERPRETERS:
+                    later = tools[n]
             for n, stage in enumerate(pipe):
                 if installs(stage) is not None and INSTALLS not in allow:
                     reasons.append("installs a package")
-                if tools[n] in FETCHERS and any(
-                        t in INTERPRETERS for t in tools[n + 1:]) \
+                if tools[n] in FETCHERS and feeds[n] \
                         and INSTALLS not in allow:
-                    reasons.append("pipes what it fetched into "
-                                   + [t for t in tools[n + 1:]
-                                      if t in INTERPRETERS][0])
+                    reasons.append("pipes what it fetched into " + feeds[n])
                 for host in hosts_in(stage):
                     if not local(host) and not lets(allow, host):
                         reasons.append("reaches " + host)
