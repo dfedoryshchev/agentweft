@@ -588,16 +588,32 @@ CHECKS = {"outcome": _outcome, "decision": _decision, "changed": _changed,
 
 def score_run(folder, correct=None):
     """-> the ladder of the run whose record is `folder`, None when it holds
-    no handoff.md."""
+    no handoff.md of a run that ended."""
     path = Path(folder) / FILE
-    if not path.is_file():
+    if not path.is_file() or cut_off(folder):
         return None
     got = score(path.read_text(encoding="utf-8", errors="replace"), correct)
     got["run"] = Path(folder).name
     return got
 
 
+def cut_off(folder):
+    """whether the handoff.md of the run folder `folder` is the head its last
+    finished step left (`runner/underway.py`): the run was cut off, or still
+    works, so there is no handoff of it to score."""
+    from agentweft.runner import underway
+
+    return underway.is_one((Path(folder) / FILE).read_text(
+        encoding="utf-8", errors="replace").split("\n"))
+
+
 def runs_in(folders):
+    """-> every folder at or under `folders` that holds the handoff.md of a
+    run that ended, once each."""
+    return [f for f in heads_in(folders) if not cut_off(f)]
+
+
+def heads_in(folders):
     """-> every folder at or under `folders` that holds a handoff.md, once
     each."""
     out = {}
@@ -705,9 +721,13 @@ def main(argv, valued=None, fake=None):
     hidden = valued(argv, "--hidden") if valued else None
     known = verdicts(hidden) if hidden is not None else {}
     found = runs_in(folders)
+    for f in heads_in(folders):
+        if f not in found:
+            print(Path(f).name + ": not scored, the run was cut off or still"
+                  " works, so it wrote no handoff of its end")
     if not found:
-        print("no handoff.md at or under " + ", ".join(folders)
-              + ": nothing to score")
+        print("no handoff.md of a run that ended at or under "
+              + ", ".join(folders) +": nothing to score")
         return 1
     print(table([score_run(f, known.get(Path(f).name)) for f in found]))
     return 0

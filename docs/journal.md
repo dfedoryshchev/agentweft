@@ -935,6 +935,28 @@ last thing it prints is the top of that file, its "needs the operator" section, 
 then `handoff: <path>`. sections are separated by blank lines and `## `
 headings, never by `|`.
 
+while the run works the file is there too, written over after every step that
+finishes, and what the run printed is flushed with it, so a run cut off from
+outside (a closed terminal, a reboot, a kill) leaves where it was:
+
+    # fix-with-test fix-with-test-2026-01-22-091402: under way when last written, after worker.md
+
+    written after each step that finishes; a run that ends writes its whole handoff over this one, so if nothing works on the run now it was cut off, and what ran after this is not told here.
+    last finished step: worker.md (ok)
+    last gates: on worker.md: red-test passed
+    the step after it: patcher.md
+    not run, or to run again: patcher.md
+    spent: 1 call, ~300 tokens estimated
+    each finished step's answer is in steps/ beside this file, its line in steps.jsonl.
+
+    to carry on
+      agentweft fix-with-test --resume fix-with-test-2026-01-22-091402
+
+a run that works is never said to have a head: its result object has `head`
+and `handoff.md` null until its process is gone, then this one, its state
+`failed` (`fault`) and its outcome naming the step it was cut off after. a
+head that cannot be written is one printed line, and the run goes on.
+
 a `handoff.md` another program holds against writing (Word, while it has the
 file open) ends no run: the text it could not take is kept whole beside it as
 `handoff.late.md`, and the end says so in one line with what the run cost,

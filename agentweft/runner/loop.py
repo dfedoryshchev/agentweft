@@ -23,8 +23,8 @@ from . import stops
 from . import summary
 from . import trace
 from . import worktrees
-from . import (acceptance, front, mutation, selection, undone, wouldpass,
-               wrongtest)
+from . import (acceptance, front, mutation, selection, underway, undone,
+               wouldpass, wrongtest)
 from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
                      asked_file, assumed_answer, cap_given,
                      cap_once, cap_pass, finding_pass,
@@ -550,6 +550,28 @@ def go(leg):
                  for name, cut, why in chosen])
         return True
 
+    told_at = []
+
+    def so_far():
+        """put the run's state on disk as the last finished step left it, its
+        handoff's head (`underway`) and what it printed, for a run cut off
+        from outside, which writes no end. a write that fails is said and the
+        run goes on."""
+        ran = underway.finished(trail)
+        now = [len(ran), step]
+        if ran and told_at != now:
+            told_at[:] = now
+            _, why = observed_or_why(lambda: [underway.write(
+                folder, underway.lines(
+                    fm["name"], origin or run_id, ran, record.data["steps"],
+                    step, run.budget.summary(),
+                    resume_command(flow, run_id, run.caps)))])
+            if why:
+                print("the head of the run so far was not written: " + why)
+        # a console that is a file is written a block at a time, so a killed
+        # run would leave it empty
+        observed_or_why(lambda: [sys.stdout.flush()])
+
     switched = False
     case_for = getattr(run, "case_for", None)
     apart_for = None
@@ -573,6 +595,7 @@ def go(leg):
                         stops.BY_REFUSED, "the lead's hand-back pick"))
     try:
         while step:
+            so_far()
             lap.to("sizing")
             sentback.keep(record, run, route, case_for)
             before.clear()
@@ -1350,6 +1373,7 @@ def go(leg):
                 out = handed_to(named)
             came_from = step
             step = nxt
+        so_far()
         lap.to("finish")
         broken, unfixed = sibling_unfixed(run)
         if broken is not None:

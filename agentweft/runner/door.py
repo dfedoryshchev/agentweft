@@ -940,6 +940,8 @@ def proved(found):
 
 CUT_END = ("every step passed, and the leg ended before its handoff,"
            " acceptance checks and retro were written; a resume writes them")
+CUT_AFTER = ("the leg was cut off after %s, before it wrote its end; a resume"
+             " carries it on")
 
 
 def said_stop(run):
@@ -994,9 +996,12 @@ def looked(run):
             found.update(status=state_, reason=reason,
                          exit=taskstate.exit_of(state_, reason))
             record = manifest.load(Path(state.RUNS) / str(found["leg"]))
+            after = result.cut_off(found)
             if found["outcome"] is None and record is not None and \
                     record.all_passed:
                 found["outcome"] = CUT_END
+            elif found["outcome"] is None and after:
+                found["outcome"] = CUT_AFTER % after
     return found
 
 

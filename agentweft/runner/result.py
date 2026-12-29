@@ -29,7 +29,7 @@ written: every field is read from a record the run already keeps.
 import json
 from pathlib import Path
 
-from . import events, manifest, question, state, stops, taskstate
+from . import events, manifest, question, state, stops, taskstate, underway
 
 V = 1
 TEXT_OR_NULL = {"type": ["string", "null"]}
@@ -290,9 +290,21 @@ def headed(head, said):
     return head + "\n\n" + "\n".join(lines)
 
 
-def of_run(run, runs=None):
+def cut_off(found):
+    """`found`, a result object read while its leg said it was working, for
+    a leg whose process is gone: it takes the head the leg's last finished
+    step left, which nobody is handed while the run works. -> the step that
+    head names, "" when the leg left none."""
+    now = of_run(found["leg"], gone=True)
+    found.update(head=now["head"], handoff=now["handoff"])
+    lines = (now["head"] or "").split("\n")
+    return underway.cut_after(lines) if underway.is_one(lines) else ""
+
+
+def of_run(run, runs=None, gone=False):
     """-> the result object of the run named `run` (its first leg's id or
-    any leg's), None for no such run."""
+    any leg's), None for no such run. a working run's head under way
+    (`underway`) is left out unless its process is `gone`."""
     folders = events.legs_of(run, runs)
     if not folders:
         return None
@@ -308,15 +320,19 @@ def of_run(run, runs=None):
     seen = all((f / events.FILE).is_file() for f in folders)
     spend = record.data.get("spend") or {}
     selection = newest / "selection.json"
+    head = head_of(newest)
+    held = status == taskstate.WORKING and not gone and underway.is_one(
+        (head or "").split("\n"))
     out = {"type": "result", "v": V, "run": record.origin,
             "leg": record.run, "flow": record.data.get("flow"),
             "status": status, "reason": reason,
             "exit": None if status == taskstate.WORKING
             else taskstate.exit_of(status, reason),
             "outcome": record.data.get("outcome"),
-            "head": headed(head_of(newest), said),
+            "head": headed(None if held else head, said),
             "handoff": {"md": str(newest / "handoff.md")
-                        if (newest / "handoff.md").is_file() else None,
+                        if (newest / "handoff.md").is_file() and not held
+                        else None,
                         "json": str(newest / "handoff.json")
                         if (newest / "handoff.json").is_file() else None},
             "questions": asked,

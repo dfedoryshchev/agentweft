@@ -196,5 +196,6 @@ def ended_as(leg, flow, code, kept):
         # the leg is this process, which is past its run: no one works on it
         found["status"], found["reason"] = taskstate.of_leg(
             found["status"], found["reason"], False)
+        result.cut_off(found)
         found["exit"] = taskstate.exit_of(found["status"], found["reason"])
     return found

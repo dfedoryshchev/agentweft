@@ -15,7 +15,8 @@ the spend - comes from git, the gate record and the budget, and never from a
 step's text. a claim a step made about a command is marked with whether its
 transcript shows it.
 
-this is the one writer of handoff.md. `orchestrate/park.py` contributes the
+this is the one writer of an ended run's handoff.md; while the run works,
+`underway` keeps a short head of its own there. `orchestrate/park.py` contributes the
 "needs the operator" section when the run is waiting for someone.
 """
 import codecs

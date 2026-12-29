@@ -248,7 +248,8 @@ a model:
     python -m agentweft.bench --ladder runs/ --hidden verdicts.json
 
 a folder is a run's record, or any folder above some; every `handoff.md` at
-or under it is scored. `--hidden` names a JSON file mapping a run folder's
+or under it is scored, but the one a run cut off before its end left, which is
+named and skipped. `--hidden` names a JSON file mapping a run folder's
 name to the hidden suite's verdict on its tree, `true` for green (a file
 that does not read that way stops the bench, nothing scored). the points, in
 order:
