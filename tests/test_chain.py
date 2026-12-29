@@ -228,3 +228,13 @@ def test_a_worker_that_rewrites_its_red_proof_is_named_by_verify(
     code, said = verify(monkeypatch, capsys, runs()[-1].name)
     assert code != 0
     assert "red-proof.json was changed" in said
+
+
+def test_a_line_nested_too_deep_for_json_is_named(tmp_path, monkeypatch,
+                                                  capsys):
+    first = stopped_run(tmp_path, monkeypatch)
+    lines = lines_of(first)
+    rewrite(first, lines[:1] + ["[" * 200000] + lines[2:])
+    code, said = verify(monkeypatch, capsys, first.name)
+    assert code == 1
+    assert "line 2" in said

@@ -112,7 +112,7 @@ def parsed(texts):
             line = json.loads(text)
             if not isinstance(line, dict):
                 raise ValueError(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             if i == len(texts) - 1:
                 # cut short by the process dying under it, the same line
                 # trace.last_seq reads past
