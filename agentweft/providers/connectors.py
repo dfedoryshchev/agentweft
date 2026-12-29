@@ -917,7 +917,7 @@ def key_refused(p):
                     " place, where every step's tools can read it: keep the"
                     " key file outside the place")
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except FileNotFoundError:
         return (who + " reads its key from " + str(path) + ", which is not"
                 " there: write the key into it, or pick another connector")
@@ -951,7 +951,8 @@ def key_of(p):
         key = plug_key(p)
     else:
         named, _ = key_file_of(p)
-        key = Path(named).expanduser().read_text(encoding="utf-8").strip()
+        key = Path(named).expanduser().read_text(
+            encoding="utf-8-sig").strip()
     redact.handed(key)
     return key
 

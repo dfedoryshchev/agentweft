@@ -755,3 +755,16 @@ def test_a_connector_with_no_credential_may_use_plain_http_anywhere():
 
     assert connectors.check_connector("gw", gateway_on(
         "http://gw.example/v1", {"kind": "none"})) == []
+
+
+def test_a_key_file_with_a_byte_order_mark_hands_the_key_without_it(
+        tmp_path, monkeypatch, fake_cli):
+    cli = fake_cli(answer("done\n"))
+    path = tmp_path / "keys" / "aw-key.txt"
+    path.parent.mkdir()
+    path.write_bytes(b"\xef\xbb\xbf" + KEY.encode("ascii") + b"\r\n")
+    p = providers.build(keyed(tmp_path, monkeypatch, path))
+    assert p.refuses() == ""
+    assert p.ask("go", timeout=5)
+    as_written = cli.calls[0]["kw"]["env"]["ANTHROPIC_API_KEY"] == KEY
+    assert as_written
