@@ -964,7 +964,7 @@ class Run(object):
         kept = self.claims_kept()
         for text in [output] + list((getattr(self, "produced", None) or {})
                                     .values()):
-            for said, why, spec in wrongtest.claims(text or ""):
+            for said, why, spec in wrongtest.claims(text or "", self.workdir):
                 claim = wrongtest.claimed(said, why, spec)
                 if claim in kept or not spec or not any(
                         wrongtest.same_test(said, t) for t in tests):
@@ -1053,9 +1053,8 @@ class Run(object):
         start = getattr(self, "start", None)
         out = set()
         for output in said or ():
-            for name, _, spec in wrongtest.claims(output or ""):
-                path = name.partition("::")[0].replace("\\", "/")
-                path = path[2:] if path.startswith("./") else path
+            for name, _, spec in wrongtest.claims(output or "", self.workdir):
+                path = name.partition("::")[0]
                 if spec and not path.endswith(".py") and ruling.ruled_quote(
                         spec, self.workdir, start,
                         self.spec_line_covered) is not None:
@@ -1194,7 +1193,8 @@ class Run(object):
             d, cite = self.wrong_ruled(test), ""
             if d is None:
                 for output in said:
-                    for name, _, spec in wrongtest.claims(output or ""):
+                    for name, _, spec in wrongtest.claims(output or "",
+                                                          self.workdir):
                         if d is None and spec and \
                                 wrongtest.same_test(name, test):
                             d = self.wrong_ruled(test, spec)

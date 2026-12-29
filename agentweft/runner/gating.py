@@ -419,7 +419,7 @@ def check_step(run, route, step, out, run_dir=None):
                          wrongtest.misquoted(
                              out.output, workdir, start, covered,
                              lambda spec: wrongtest.answer(run, spec)),
-                         loose) if w]
+                         wrongtest.away(out.output, workdir), loose) if w]
     if wrong:
         results.insert(0, timed(Result("quote", False, "; ".join(wrong)),
                                 began))

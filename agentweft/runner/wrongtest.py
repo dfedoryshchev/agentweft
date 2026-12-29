@@ -43,10 +43,13 @@ wrote, into the spec or the test, is read by none of the three. a claim
 that quotes a ruled line for a test pinning something else covers nothing,
 and the test-edits check asks about the change.
 """
+import os
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import retroedits, snapshot, testedits
+from agentweft.guardrails.gates.redtest_gate import other_share
+from agentweft.guardrails.redorder import norm
 
 from . import verbs
 from .ruling import (CONFLICT, FIRST_QUOTE, QUOTE_WORDS, cite_of, cited,
@@ -59,10 +62,57 @@ WHY = "WHY"
 SPEC = "SPEC"
 
 
-def claims(output):
+def from_place(test, place):
+    """-> `test`, a file or file::name as a step wrote it, with its path the
+    one from `place`: a whole path, either separator, a `./` and, where the
+    file system ignores case, any case name the same file. "" for one
+    outside the place, a share it is not on told by its words alone, since
+    windows asks the host it names as soon as it is resolved."""
+    path, cut, name = test.partition("::")
+    path = path.replace("\\", "/")
+    if other_share(path, place):
+        return ""
+    top = Path(place).resolve()
+    for root in (os.path.abspath(str(place)), str(top)):
+        whole = os.path.normpath(os.path.join(root, path))
+        try:
+            if os.path.normcase(os.path.commonpath([root, whole])) \
+                    == os.path.normcase(root):
+                rel = os.path.relpath(whole, root).replace("\\", "/")
+                return as_there(top, rel) + cut + name
+        except ValueError:
+            continue
+    try:
+        return (top / path).resolve().relative_to(top).as_posix() + cut + name
+    except (ValueError, OSError, RuntimeError):
+        return ""
+
+
+def as_there(top, rel):
+    """-> `rel` in the case the file system has it in, as it was when it
+    cannot be told or a link leads elsewhere."""
+    try:
+        found = (top / rel).resolve().relative_to(top).as_posix()
+    except (ValueError, OSError, RuntimeError):
+        return rel
+    return found if norm(found) == norm(rel) else rel
+
+
+def away(output, place):
+    """-> what is wrong with each claim on a test outside `place`, "" for
+    none."""
+    out = [test for test, _, _ in claims(output) if not from_place(test, place)]
+    return "" if not out else ", ".join(out) + (
+        " is" if len(out) == 1 else " are") + " outside the place this run" \
+        " works in, so no claim on it is taken. name the test as WRONG TEST:" \
+        " <file>::<name>, the file by its path from the place"
+
+
+def claims(output, place=None):
     """-> every (the test, why, the spec line) a WRONG TEST line opens, in
     the order given, one per test. `why` and `spec` are the first of each
-    after its WRONG TEST line and before the next, "" when absent."""
+    after its WRONG TEST line and before the next, "" when absent. with
+    `place`, each test is named by its path from there (`from_place`)."""
     out, seen = [], set()
     now = None
     for _, line in verbs.visible(output):
@@ -73,6 +123,8 @@ def claims(output):
         if name == WRONG:
             now = None
             test = rest.strip("`")
+            if place is not None:
+                test = from_place(test, place) or test
             if test and test not in seen:
                 seen.add(test)
                 now = [test, "", ""]
@@ -244,7 +296,7 @@ def unchecked(output, run):
     if past is None or not past():
         return ""
     out = []
-    for test, _, spec in claims(output):
+    for test, _, spec in claims(output, run.workdir):
         said = "" if not born(run.start, test) or answer(run, spec) \
             else loose(spec, run.workdir, run.start)
         if said:
@@ -277,12 +329,10 @@ def loose(spec, workdir, start=None):
 def same_test(said, test):
     """whether a claim's test, as a step wrote it, is `test`, a test id or a
     file the test-edits check reads whole: the claim names a test in it."""
-    said = said.replace("\\", "/")
-    said = said[2:] if said.startswith("./") else said
-    if "::" not in test:
-        return said.partition("::")[0] == test
     path, _, name = said.partition("::")
-    return path + "::" + name.split("[")[0] == test
+    held, cut, had = test.partition("::")
+    return norm(path) == norm(held) and (
+        not cut or name.split("[")[0] == had)
 
 
 def ruled_claim(outputs, test, workdir, start=None, ruled=None, tied=None):
@@ -299,7 +349,7 @@ def ruled_claim(outputs, test, workdir, start=None, ruled=None, tied=None):
         return None
     outputs = list(outputs)
     for output in outputs:
-        for said, _, spec in claims(output or ""):
+        for said, _, spec in claims(output or "", workdir):
             if not spec or not same_test(said, test):
                 continue
             d = ruled_quote(spec, workdir, start, ruled)
@@ -325,9 +375,10 @@ def judge(output, step, run, route):
     run started with ask once, naming every such test, as ("ask", the
     question, what the run's record keeps of it: `ruling.wrong_asked`).
 
-    None too for a claim that quotes wrong or rules nothing yet
-    (`misquoted`, `unchecked`): the step's gates fail it in those words and
-    send it back. one that cites no line at all asks once no go is left.
+    None too for a claim on a test outside the place, and for one that
+    quotes wrong or rules nothing yet (`away`, `misquoted`, `unchecked`):
+    the step's gates fail it in those words and send it back. one that cites
+    no line at all asks once no go is left.
 
     every claim of one answer is judged together: one claim that has to be
     a ruling parks the answer, so nothing goes back that a person is about
@@ -338,8 +389,8 @@ def judge(output, step, run, route):
     that an `override:` to the runner's own WRONG TEST question covers
     (`Run.wrong_ruled`), is no question: it is already ruled, and the
     test-edits check holds it."""
-    said = claims(output)
-    if not said:
+    said = claims(output, run.workdir)
+    if not said or away(output, run.workdir):
         return None
     start = getattr(run, "start", None)
     unruled = unchecked(output, run)

@@ -335,7 +335,8 @@ def routed(run, test):
     record, names `test`: it was replaced by a route, not dropped."""
     for said in (getattr(run, "produced", None) or {}).values():
         if any(wrongtest.same_test(name, test)
-               for name, _, _ in wrongtest.claims(said or "")):
+               for name, _, _ in wrongtest.claims(
+                   said or "", getattr(run, "workdir", None))):
             return True
     name = test.partition("::")[2].split("[")[0]
     decided = run.decided() if hasattr(run, "decided") else []
