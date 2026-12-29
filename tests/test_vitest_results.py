@@ -79,13 +79,38 @@ def read(results, exit=1, file=FILE, console=""):
      " Error: the file setup broke"),
     ("hookall-inner", "src/hookall-inner.test.js", 1, suites.STRAY,
      "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of"
-     " group threw: Error: the group setup broke"),
+     " group threw, or a test of that name failed: Error: the group setup"
+     " broke"),
     ("hookafter", "src/hookafter.test.js", 1, suites.STRAY,
      "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of"
-     " group threw: Error: the group teardown broke"),
+     " group threw, or a test of that name failed: Error: the group teardown"
+     " broke"),
     ("hookafter-file", "src/hookafter-file.test.js", 1, suites.STRAY,
      "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of the"
      " file threw: Error: the file teardown broke"),
+    # what vitest itself refuses is written as a test that failed
+    ("only", "src/only.test.js", 1, suites.REFUSED,
+     "src/only.test.js is refused by vitest: a test in it is marked .only, so"
+     " none of its tests counts. take .only out"),
+    ("empty-describe", "src/empty-describe.test.js", 1, suites.REFUSED,
+     "src/empty-describe.test.js is refused by vitest: the describe `nothing"
+     " here` holds no test. write one in it or take it out"),
+    ("empty-file", "src/empty-file.test.js", 1, suites.REFUSED,
+     "src/empty-file.test.js is refused by vitest: it holds no test. write one"
+     " in it or take the file out"),
+    # a worker that was killed: its tests are written as if they had run
+    ("killed", "src/killed.test.js", 1, suites.NONE,
+     "exit 1, but no test of src/killed.test.js ran: its process ended before"
+     " any did (3 tests are written, each with the time 0)"),
+    ("killed", "src/killed.test.js", 0, suites.NONE,
+     "exit 0, but no test of src/killed.test.js ran: its process ended before"
+     " any did (3 tests are written, each with the time 0)"),
+    ("killed", "src/ok.test.js", 0, suites.GREEN, "1 test ran, none failed"),
+    ("setup-throws", "src/setup-throws.test.js", 1, suites.LOAD,
+     "src/setup-throws.test.js did not load, so no test in it ran: Error: the"
+     " shared setup broke"),
+    ("skipif", "src/skipif.test.js", 0, suites.GREEN,
+     "1 test ran, none failed, 1 skipped"),
 ])
 def test_a_vitest_file_is_red_only_on_a_case_that_failed(name, file, exit,
                                                          state, words):
@@ -101,6 +126,60 @@ def test_a_runner_that_is_not_there_broke_and_its_own_words_are_said(tmp_path):
         "exit 1 and no results file, so what ran is not known. the runner"
         " said: Error: Cannot find module"
         " '/work/web/node_modules/vitest/vitest.mjs'")
+
+
+def test_a_results_file_the_projects_config_took_is_said_to_be_that(tmp_path):
+    console = (RECORDED / "junit-elsewhere.txt").read_text(encoding="utf-8")
+    for exit in (0, 1):
+        got = read(tmp_path / "results.xml", exit, console=console)
+        assert got.state == suites.BROKE
+        assert got.said == (
+            "exit " + str(exit) + " and no results file, so what ran is not"
+            " known. the likely cause: a junit reporter with an outputFile of"
+            " its own in the project's vitest config, which takes the results"
+            " there. take that outputFile out of the config, or give it to"
+            " agentweft in a config of its own (args: [--config, <file>])."
+            " the runner said: JUNIT report written to /work/web/own-junit"
+            ".xml")
+    assert "the likely cause: a junit reporter" in read(None, 0).said
+
+
+def test_an_only_on_a_describe_is_no_hook_that_threw(tmp_path):
+    only = "[Vitest] Unexpected .only modifier. Remove it or pass --allowOnly" \
+        " argument to bypass this error"
+    got = read(wrote(tmp_path, case("group > one", skipped=True),
+                     case("group", fails=only)))
+    assert got.state == suites.REFUSED and "beforeAll" not in got.said
+
+
+def test_a_test_that_failed_beside_what_vitest_refuses_is_not_red_yet(
+        tmp_path):
+    """the file can not go green while the empty describe is in it."""
+    got = read(wrote(tmp_path, case("adds", fails="AssertionError: 1"),
+                     case("later", fails="Error: No test found in suite"
+                                         " later")))
+    assert got.state == suites.REFUSED
+
+
+@pytest.mark.parametrize("said", [
+    "Error: No test found in suite later\n \u276f src/a.test.js:3:7",
+    "AssertionError: expected 'No test found in suite x' to be ''"])
+def test_a_tests_own_words_are_not_vitests_refusal(tmp_path, said):
+    assert read(wrote(tmp_path, case("adds", fails=said))).state == suites.RED
+
+
+def at_nought(tmp_path, *cases, suite="0"):
+    return wrote(tmp_path, raw="<testsuites><testsuite name='src/a.test.js'"
+                 " time='" + suite + "'>" + "".join(
+                     c.replace("<testcase ", "<testcase time='0' ")
+                     for c in cases) + "</testsuite></testsuites>")
+
+
+def test_a_killed_file_with_a_skipped_test_in_it_never_ran_either(tmp_path):
+    path = at_nought(tmp_path, case("adds"), case("off", skipped=True))
+    assert read(path, 0).state == suites.NONE
+    assert read(at_nought(tmp_path, case("adds"), suite="0.001"),
+                0).state == suites.GREEN
 
 
 @pytest.mark.parametrize("console, words", [

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="4" failures="0" errors="0" time="0.003">
+    <testsuite name="src/killed.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="3" failures="0" errors="0" skipped="0" time="0">
+        <testcase classname="src/killed.test.js" name="before" time="0">
+        </testcase>
+        <testcase classname="src/killed.test.js" name="kills its process" time="0">
+        </testcase>
+        <testcase classname="src/killed.test.js" name="after" time="0">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/ok.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="0" errors="0" skipped="0" time="0.003">
+        <testcase classname="src/ok.test.js" name="fine" time="0.001">
+        </testcase>
+    </testsuite>
+</testsuites>

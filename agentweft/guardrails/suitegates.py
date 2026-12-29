@@ -306,7 +306,7 @@ def red(gate, suite, files, place):
         elif state in (suites.RED, suites.LOAD) and not code:
             shown[f] = (state, ran.outcome.why)
             beside.append(red_said(f, ran.outcome, start))
-        elif f in files:
+        elif f in files or state == suites.REFUSED:
             return failed(gate, ran, "not red: " + said + (
                 ", on the code as it is now" if state == suites.LOAD else ""))
         else:

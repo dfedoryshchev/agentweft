@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="1" errors="0" time="0">
+    <testsuite name="src/empty-file.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="src/empty-file.test.js" name="src/empty-file.test.js" time="0">
+            <failure message="No test suite found in file /work/web/src/empty-file.test.js" type="Error">
+Error: No test suite found in file /work/web/src/empty-file.test.js
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

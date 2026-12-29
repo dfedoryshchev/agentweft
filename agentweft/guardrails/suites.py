@@ -62,8 +62,8 @@ ADAPTERS = {
 
 
 # what one test file did in a run (`outcome`)
-RED, GREEN, LOAD, NONE, STRAY, BROKE = ("red", "green", "load", "none",
-                                        "stray", "broke")
+RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
+    "red", "green", "load", "none", "stray", "broke", "refused")
 # `why` is what the failure itself said, "" for a state that has none
 Outcome = namedtuple("Outcome", "state said why", defaults=("",))
 # the suite vitest's newer junit reporter writes for an unhandled error
@@ -72,6 +72,26 @@ WITHIN = " > "
 LONGEST = 200
 PROLOG = re.compile(r"\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*", re.S)
 SPOKE = re.compile(r"\s*[\w.]*(?:Error|Exception)\b")
+NO_FILE = "no results file"
+REFUSES = " is refused by vitest: "
+ELSEWHERE = "JUNIT report written to "
+TAKEN = ("the likely cause: a junit reporter with an outputFile of its own in"
+         " the project's vitest config, which takes the results there. take"
+         " that outputFile out of the config, or give it to agentweft in a"
+         " config of its own (args: [--config, <file>])")
+# what vitest writes as a failing test when it does not take a file as it is
+# written, and what to do. it gives no place in the code, where an error of a
+# test's own always does
+REFUSALS = (
+    (re.compile(r"\[Vitest\] Unexpected \.only modifier"),
+     "a test in it is marked .only, so none of its tests counts. take .only"
+     " out"),
+    (re.compile(r"No test found in suite (.*)"),
+     "the describe `{}` holds no test. write one in it or take it out"),
+    (re.compile(r"No test suite found in file "),
+     "it holds no test. write one in it or take the file out"),
+)
+AT = "\u276f"
 
 
 class Suite(object):
@@ -195,13 +215,16 @@ def outcome(suite, file, exit, results, console=""):
     NONE    no test of it ran: none is there, or each was skipped
     STRAY   its tests passed and the run still failed
     BROKE   nothing readable says what ran
+    REFUSED vitest does not take the file as it is written (`REFUSALS`), and
+            writes that as a test that failed
 
     RED needs a test that failed, never an exit code alone. a beforeAll or
     afterAll that threw is no test that failed: vitest writes the describe
     itself as one more failing case, by its bare name, or the file when the
     hook is at its top. a beforeEach that threw reads as RED, since vitest
     writes it on the test as it writes a body that threw. a test that has
-    the title of a describe beside it is taken for the describe.
+    the title of a describe beside it reads the same as that describe's
+    hook, so the words name both.
 
     `results` has to be a path of this run's own: a file an earlier run left
     there reads like any other."""
@@ -210,8 +233,10 @@ def outcome(suite, file, exit, results, console=""):
     if broke is not None:
         return broke
     file = _rel(file)
-    held, unloaded, setups, tests, skipped = _sorted(
+    held, unloaded, setups, tests, skipped, refused, dead = _sorted(
         file, _by_file(root).get(file, []))
+    if refused:
+        return Outcome(REFUSED, file + REFUSES + refused)
     red = [c for c in tests if _failed(c)]
     if red:
         why = _why(red[0])
@@ -228,12 +253,15 @@ def outcome(suite, file, exit, results, console=""):
         return Outcome(NONE, ended + ", but no test of " + file + " is in the"
                        " results" + (", which hold " + _cut(", ".join(there))
                                      if there else ""))
+    if dead:
+        return Outcome(NONE, ended + ", but " + _died(file, dead))
     threw = _threw(file, setups[0]) if setups else ""
     if not tests:
         return Outcome(NONE, ended + ", but no test ran: " + (
             threw or file + " has " + str(skipped) + ", all skipped"))
     if exit == 0:
-        return Outcome(GREEN, _tests(len(tests)) + " ran, none failed")
+        return Outcome(GREEN, _tests(len(tests)) + " ran, none failed" + (
+            ", " + str(skipped) + " skipped" if skipped else ""))
     return Outcome(STRAY, ended + ", but the " + _tests(len(tests)) + " that"
                    " ran passed: " + (threw or _outside(root, file)))
 
@@ -241,17 +269,24 @@ def outcome(suite, file, exit, results, console=""):
 def whole(suite, exit, results, console=""):
     """-> the Outcome of a run of every file of `suite`, read as `outcome`
     reads one: RED for a test that failed in any file, LOAD for a file that
-    did not load, NONE for a run in which no test ran, STRAY for an exit no
-    test accounts for. GREEN needs a test that ran and the exit 0."""
+    did not load, REFUSED for one vitest does not take, NONE for a run in
+    which no test ran, or none of a file it names, STRAY for an exit no test
+    accounts for. GREEN needs a test that ran and the exit 0."""
     ended = "exit " + str(exit)
     root, broke = _read(exit, results, console)
     if broke is not None:
         return broke
     red, unread, threw, ran, skipped, files = [], [], [], 0, 0, 0
+    barred, lacking = [], []
     for file, parts in _by_file(root).items():
         if file == STRAYS:
             continue
-        _, unloaded, setups, tests, off = _sorted(file, parts)
+        held, unloaded, setups, tests, off, refused, dead = _sorted(file,
+                                                                    parts)
+        barred += [file + REFUSES + refused] if refused else []
+        lacking += [_died(file, dead)] if dead else [
+            "no test of " + file + " is in the results"] \
+            if not held and unloaded is None and not refused else []
         ran, skipped, files = ran + len(tests), skipped + off, \
             files + bool(tests)
         red += [(file, c) for c in tests if _failed(c)]
@@ -262,10 +297,17 @@ def whole(suite, exit, results, console=""):
         said = [f + ": " + _cut(c.get("name") or "") + ": " + _why(c)
                 for f, c in red]
         return Outcome(RED, ended + ": " + str(len(red)) + " of "
-                       + _tests(ran) + " failed. " + _first(said + lost),
+                       + _tests(ran) + " failed. " + _first(said + lost
+                                                            + barred),
                        _why(red[0][1]))
     if unread:
-        return Outcome(LOAD, ended + ": " + _first(lost), _why(unread[0][1]))
+        return Outcome(LOAD, ended + ": " + _first(lost + barred),
+                       _why(unread[0][1]))
+    if barred:
+        return Outcome(REFUSED, ended + ": " + _first(barred))
+    if lacking:
+        return Outcome(NONE, ended + ", but not every file ran: "
+                       + _first(lacking))
     if not ran:
         return Outcome(NONE, ended + ", but no test ran: " + (
             _first(threw) if threw else str(skipped) + ", all skipped"
@@ -288,8 +330,10 @@ def _read(exit, results, console):
                                     " results are not read")
     root, why = _junit(results)
     if root is None:
+        taken = why == NO_FILE and (exit == 0 or ELSEWHERE in (console or ""))
         return None, Outcome(BROKE, ended + " and " + why + ", so what ran is"
-                             " not known" + _spoken(console))
+                             " not known" + (". " + TAKEN if taken else "")
+                             + _spoken(console))
     if exit == 0 and root.find(".//failure") is not None:
         return None, Outcome(BROKE, ended + ", but the results file holds a"
                              " failure: the two are not of one run, or"
@@ -298,45 +342,95 @@ def _read(exit, results, console):
 
 
 def _by_file(root):
-    """-> {test file: [its cases in one testsuite, for each that has any]}."""
+    """-> {test file: [(its cases in one testsuite, whether they never ran)
+    for each that has any]}, [] for a file whose testsuite is empty."""
     out = {}
     for part in root.iter("testsuite"):
         own = {}
         for c in part.findall("testcase"):
             own.setdefault(_rel(c.get("classname") or ""), []).append(c)
+        if not own and part.get("name"):
+            out.setdefault(_rel(part.get("name")), [])
         for file, cases in own.items():
-            out.setdefault(file, []).append(cases)
+            out.setdefault(file, []).append((cases, _never_ran(part, cases)))
     return out
+
+
+def _never_ran(part, cases):
+    """whether the process of a testsuite was killed before a test of it
+    ended. vitest writes its tests then as it writes ones that passed, and
+    the time is all that tells: 0 for the suite and for each, where a test
+    that ran took more."""
+    ran = [c for c in cases if c.find("skipped") is None]
+    return bool(ran) and not any(_failed(c) for c in ran) \
+        and all(_nought(e.get("time")) for e in [part] + ran)
+
+
+def _nought(time):
+    try:
+        return float(time) == 0
+    except (TypeError, ValueError):
+        return False
+
+
+def _died(file, tests):
+    return ("no test of " + file + " ran: its process ended before any did ("
+            + _tests(tests) + (" is" if tests == 1 else " are") + " written,"
+            + ("" if tests == 1 else " each") + " with the time 0)")
 
 
 def _sorted(file, parts):
     """-> (the cases of `file`, the one that says it did not load or None,
     the failing ones that are a hook of a describe or of the file, the ones
-    that are a test that ran, how many were skipped)."""
-    held, unloaded = [], None
-    for own in parts:
+    that are a test that ran, how many were skipped, why vitest refuses the
+    file or "", how many are written of a testsuite that never ran)."""
+    held, killed, unloaded = [], [], None
+    for own, never in parts:
         if len(own) == 1 and _failed(own[0]) \
                 and _rel(own[0].get("name") or "") == file:
             unloaded = own[0]
+        elif never:
+            killed += [c for c in own if c.find("skipped") is None]
+            held += [c for c in own if c.find("skipped") is not None]
         else:
             held += own
     blocks = _describes(held)
-    setups, tests, skipped = [], [], 0
-    for c in held:
+    setups, tests, skipped, refused = [], [], 0, ""
+    for c in held + ([unloaded] if unloaded is not None else []):
         name = c.get("name") or ""
         if c.find("skipped") is not None:
             skipped += 1
+        elif _refusal(c):
+            refused = refused or _refusal(c)
+        elif c is unloaded:
+            continue
         elif _failed(c) and (name in blocks or _rel(name) == file):
             setups.append(c)
         else:
             tests.append(c)
-    return held, unloaded, setups, tests, skipped
+    return held + killed, None if refused else unloaded, setups, tests, \
+        skipped, refused, len(killed)
+
+
+def _refusal(case):
+    """-> what to do about a failure that is vitest refusing the file, ""
+    for any other."""
+    if not _failed(case) or AT in (case.find("failure").text or ""):
+        return ""
+    said = _why(case)
+    said = said[len("Error: "):] if said.startswith("Error: ") else said
+    for pattern, todo in REFUSALS:
+        m = pattern.match(said)
+        if m:
+            return todo.format(*m.groups())
+    return ""
 
 
 def _threw(file, case):
     name = case.get("name") or ""
-    return "a beforeAll or afterAll of " + (
-        "the file" if _rel(name) == file else _cut(name)) + " threw: " \
+    return ("a beforeAll or afterAll of the file threw: "
+            if _rel(name) == file else "a beforeAll or afterAll of "
+            + _cut(name) + " threw, or a test of that name failed: ") \
         + _why(case)
 
 
@@ -351,7 +445,7 @@ def _junit(path):
         with open(path, "rb") as f:
             raw = f.read()
     except (OSError, TypeError):
-        return None, "no results file"
+        return None, NO_FILE
     unread = "a results file that does not read as one"
     try:
         # decoded here: a declaration of another encoding would hide the

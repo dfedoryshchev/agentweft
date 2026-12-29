@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="1" errors="0" time="0">
+    <testsuite name="src/setup-throws.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="src/setup-throws.test.js" name="src/setup-throws.test.js" time="0">
+            <failure message="the shared setup broke" type="Error">
+Error: the shared setup broke
+ &#x276f; setup-throws.js:1:7
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

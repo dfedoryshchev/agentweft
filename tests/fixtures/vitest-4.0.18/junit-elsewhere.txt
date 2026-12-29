@@ -1,0 +1,1 @@
+JUNIT report written to /work/web/own-junit.xml

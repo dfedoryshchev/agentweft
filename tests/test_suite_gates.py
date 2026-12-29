@@ -102,6 +102,10 @@ def test_a_failing_test_is_red_and_becomes_the_runs_proof(web):
     ("!hookall", "a beforeAll or afterAll of the file threw: Error: the file"
      " setup broke", False),
     ("!hookafter", "a beforeAll or afterAll of group threw", False),
+    ("!only", "not red: src/a.test.ts is refused by vitest: a test in it is"
+     " marked .only", False),
+    ("!empty", "not red: src/a.test.ts is refused by vitest: the describe"
+     " `nothing here` holds no test. write one in it or take it out", False),
     ("!die", "exit 1 and no results file, so what ran is not known. the"
      " runner said: Error: the config does not load", True),
 ])
@@ -217,6 +221,17 @@ def test_an_added_file_that_passes_is_listed_as_a_pin(web):
                           " stands, so nothing showed it red")
     assert "src/c.test.ts was added, the TEST: line does not name it, and it" \
         " shows nothing: " in r.would[1]
+
+
+@pytest.mark.parametrize("how", ["!only", "!empty"])
+def test_an_added_file_vitest_refuses_goes_back_to_the_step_that_added_it(
+        web, how):
+    """the whole suite is red for as long as it is there."""
+    put(web.place, A, "count")
+    put(web.place, B, how)
+    r = web.red(said(A))
+    assert not r.ok and not r.broke and B + " is refused by vitest" \
+        in r.detail
 
 
 def test_a_file_the_filter_also_catches_does_not_make_the_asked_one_red(web):

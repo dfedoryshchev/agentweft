@@ -46,8 +46,22 @@ def whole(results, exit=1, console=""):
      " a beforeAll or afterAll of the file threw: Error: the file setup"
      " broke"),
     ("hookafter", 1, suites.STRAY, "exit 1, but the 1 test that ran passed:"
-     " src/hookafter.test.js: a beforeAll or afterAll of group threw: Error:"
-     " the group teardown broke"),
+     " src/hookafter.test.js: a beforeAll or afterAll of group threw, or a"
+     " test of that name failed: Error: the group teardown broke"),
+    ("only", 1, suites.REFUSED, "exit 1: src/only.test.js is refused by vitest:"
+     " a test in it is marked .only, so none of its tests counts. take .only"
+     " out"),
+    ("empty-file", 1, suites.REFUSED, "exit 1: src/empty-file.test.js is"
+     " refused by vitest: it holds no test. write one in it or take the file"
+     " out"),
+    ("killed", 0, suites.NONE, "exit 0, but not every file ran: no test of"
+     " src/killed.test.js ran: its process ended before any did (3 tests are"
+     " written, each with the time 0)"),
+    ("killed", 1, suites.NONE, "exit 1, but not every file ran: no test of"
+     " src/killed.test.js ran: its process ended before any did (3 tests are"
+     " written, each with the time 0)"),
+    ("skipif", 0, suites.GREEN, "exit 0: 1 test ran in 1 file, none failed, 1"
+     " skipped"),
 ])
 def test_a_whole_run_is_green_only_on_tests_that_ran(name, exit, state,
                                                      words):
@@ -60,6 +74,15 @@ def test_a_file_that_did_not_load_beside_passing_ones_is_not_green(tmp_path):
     path = wrote(tmp_path, case("adds"), case(other, other, fails="Error: x"),
                  files=(FILE, other))
     assert whole(path).state == suites.LOAD
+
+
+def test_a_file_whose_testsuite_is_empty_is_not_green(tmp_path):
+    raw = "<testsuites><testsuite name='src/a.test.js'>" + case("adds") \
+        + "</testsuite><testsuite name='src/b.test.js'/></testsuites>"
+    got = whole(wrote(tmp_path, raw=raw), 0)
+    assert (got.state, got.said) == (
+        suites.NONE, "exit 0, but not every file ran: no test of src/b.test.js"
+        " is in the results")
 
 
 def test_every_file_is_counted_and_the_first_failures_are_named(tmp_path):

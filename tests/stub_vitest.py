@@ -5,9 +5,10 @@ it picks its files as vitest does, every `*.test.*` file of the folder whose
 path holds the word asked for, and writes for each what vitest 4.0.18 was
 recorded writing (fixtures/vitest-4.0.18). a test file here is one word that
 src/util.ts has to hold for it to pass, or a line that says what it does:
-`!load <word>` does not load until the word is there, and `!skip`, `!stray`,
-`!hookall`, `!hookafter`, `!pass`, `!fail`, `!hang` and `!die` do that
-whatever the code holds.
+`!load <word>` does not load until the word is there, `!skipif <word>` fails
+until it is there and is skipped from then on, beside a test that passes, and
+`!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
+`!empty`, `!hang` and `!die` do that whatever the code holds.
 """
 import re
 import sys
@@ -20,7 +21,8 @@ SKIP = ("node_modules", ".git")
 # the state a file is in, the recording of it, and whether vitest exits 1
 AS = {"pass": ("ok", 0), "fail": ("red", 1), "load": ("load", 1),
       "skip": ("skip", 0), "stray": ("stray", 1), "hookall": ("hookall", 1),
-      "hookafter": ("hookafter", 1)}
+      "hookafter": ("hookafter", 1), "only": ("only", 1),
+      "empty": ("empty-describe", 1), "skipif": ("skipif", 0)}
 
 
 def state_of(text, code):
@@ -28,6 +30,8 @@ def state_of(text, code):
     if not said.startswith("!"):
         return "pass" if said in code else "fail"
     how, _, word = said[1:].partition(" ")
+    if how == "skipif" and word not in code:
+        return "fail"
     return "pass" if how == "load" and word in code else how
 
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="2" failures="1" errors="0" time="0.006">
+    <testsuite name="src/empty-describe.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="2" failures="1" errors="0" skipped="0" time="0.006">
+        <testcase classname="src/empty-describe.test.js" name="one" time="0.001">
+        </testcase>
+        <testcase classname="src/empty-describe.test.js" name="nothing here" time="0.002">
+            <failure message="No test found in suite nothing here" type="Error">
+Error: No test found in suite nothing here
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>
