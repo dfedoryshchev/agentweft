@@ -28,8 +28,9 @@ NL = chr(10)
 ROUTED = ("VERDICT: ok" + NL + NL + tl.WORKER + "WOULD PASS: mul that drops"
           " the sign" + NL + "CATCH: mul(-2, 3) is -6" + NL)
 CASE_ID = "tests/test_mul.py::test_mul_keeps_the_sign"
-GREEN_CASE = (NL + NL + "def test_mul_keeps_the_sign():" + NL
-              + "    assert True" + NL)
+SKIPPED_CASE = (NL + NL + "def test_mul_keeps_the_sign():" + NL
+                + "    import pytest" + NL + NL
+                + "    pytest.skip('later')" + NL)
 RED_CASE = (NL + NL + "def test_mul_signed():" + NL
             + "    from calc import mul" + NL + NL
             + "    assert mul(-2, 3) == -6" + NL)
@@ -39,7 +40,7 @@ REMOVED = ("tester.md removed the case reviewer.md sent for: " + CASE_ID)
 
 def routed(tmp_path, monkeypatch, second, said):
     """the reviewer routes a case; the tester's first go for it writes one
-    green on the start commit, which its red-test gate refuses; the second
+    that only skips, which its red-test gate refuses; the second
     leaves tests/test_mul.py as `second` and answers `said`."""
     sibling = tl.TEST
     answers = {"planner.md": [tl.PLAN], "tester.md": [tl.TESTER, CASE_SAID,
@@ -47,7 +48,7 @@ def routed(tmp_path, monkeypatch, second, said):
                "worker.md": [tl.WORKER], "reviewer.md": [ROUTED, tl.OK],
                "reviewer-runs.md": [tl.OK]}
     writes = {"tester.md": [("tests/test_mul.py", sibling),
-                            ("tests/test_mul.py", sibling + GREEN_CASE),
+                            ("tests/test_mul.py", sibling + SKIPPED_CASE),
                             ("tests/test_mul.py", second)],
               "worker.md": [("calc.py", tl.AFTER)]}
     asked, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch,
