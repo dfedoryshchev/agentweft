@@ -320,3 +320,20 @@ def test_a_fact_the_gold_names_false_kills_the_write_path():
     assert said["kill"] is True and said["holds"] is False
     assert "killed until fixed" in "\n".join(pairs.lines(
         {"pairs": 1, "k": 1, "probation": said}))
+
+
+def test_a_gold_of_one_word_is_held_to_the_word_and_not_its_letters(
+        a_set, tmp_path):
+    put(a_set / "errors" / "gold.yaml", yaml.safe_dump(
+        {"trail": [{"scope": "pkg/", "kind": "convention"}],
+         "false": [{"scope": "pkg/", "words": "ignored"}],
+         "convention": {"scope": "pkg/", "check": "python check.py"}}))
+    # every letter of `ignored` is in the claim, and the word is not
+    [claim] = [l for l in KEEP.split(NL) if "claim:" in l]
+    assert set("ignored") <= set(claim) and "ignored" not in claim
+    got = scored(a_set, tmp_path)
+    [row] = got["runs"]
+    assert row["first"]["trail_found"] == 1
+    assert row["first"]["false_facts"] == []
+    assert row["second"]["lane"]["convention"] == "contradicted"
+    assert got["summary"]["probation"]["kill"] is False

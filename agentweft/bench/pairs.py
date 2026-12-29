@@ -83,7 +83,7 @@ def load(folder):
         if d.name == "repo" or not (d / FIRST).is_file():
             continue
         repo = d / "repo" if (d / "repo").is_dir() else folder / "repo"
-        gold = runner.read_yaml(d / GOLD)
+        gold = in_lists(runner.read_yaml(d / GOLD))
         if not (d / SECOND).is_file():
             problems.append(d.name + ": no " + SECOND + ", the task run 2 is"
                             " given")
@@ -104,6 +104,23 @@ def load(folder):
         problems.append("no pair under " + str(folder) + ": a pair is a folder"
                         " with a " + FIRST + " in it")
     return conf, pairs, problems
+
+
+def in_lists(gold):
+    """-> `gold` with each one word given where a list goes as a list of
+    it: read as it stands, its letters would each be an item."""
+    out = dict(gold)
+    for key in ("trail", "false"):
+        out[key] = [dict(e, **dict((k, [e[k]]) for k in ("scope", "words")
+                                   if isinstance(e.get(k), str)))
+                    for e in gold.get(key) or []]
+    said = dict(gold.get("convention") or {})
+    if isinstance(said.get("scope"), str):
+        said["scope"] = [said["scope"]]
+    if isinstance(said.get("check"), str):
+        said["check"] = said["check"].split()
+    out["convention"] = said
+    return out
 
 
 def read(path):
