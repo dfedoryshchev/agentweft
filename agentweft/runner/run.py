@@ -1,5 +1,6 @@
 """everything a step needs for one run, and the step itself."""
 import json
+import re
 import threading
 import time
 from pathlib import Path
@@ -48,6 +49,15 @@ STALE = 24 * 3600
 # the step whose `fold:` line takes tickets into the run's plan
 PLANNER = "planner.md"
 CHILD_HOME = "child-home"
+# half of a surrogate pair, which json can spell and utf-8 cannot, and NUL,
+# which no path and no argument of a program can hold
+UNWRITABLE = re.compile("[\ud800-\udfff\0]")
+
+
+def writable(text):
+    """-> `text` with the replacement character for each character it could
+    not be saved, or handed to a program, with."""
+    return UNWRITABLE.sub("\ufffd", text)
 
 
 def spec_paths(workdir):
@@ -2085,6 +2095,7 @@ class Run(object):
         # there has to be the one asked
         from . import engine
 
+        prompt = writable(prompt)
         key = (used, prompt, used.going, (used.carry or {}).get("from"))
         if key in self.answers:
             print("step " + step + " came from the cache")
@@ -2101,6 +2112,11 @@ class Run(object):
                 pass
         answer = engine.call(prompt, timeout=self.timeout_for(step),
                              cap=self.retries, step=step, provider=used)
+        text = writable(answer[0] or "")
+        if text != (answer[0] or ""):
+            answer = engine.Answer(text, answer[1],
+                                   getattr(answer, "replies", ()),
+                                   getattr(answer, "retries", None))
         if answer[0]:
             self.answers[key] = answer[0]
         return answer

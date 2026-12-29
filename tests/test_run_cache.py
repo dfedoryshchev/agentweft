@@ -10,7 +10,7 @@ sys.path.insert(0, ".")
 from agentweft.evals import harness
 from agentweft.providers.base import Provider, Reply
 from agentweft.roles import resolver
-from agentweft.runner import engine, errors, prompts
+from agentweft.runner import engine, errors, prompts, state
 
 CLAUDE = "provider:\n  provider: cli\n  command: claude\n  model: m-small\n"
 FAKE = "provider:\n  provider: fake\n"
@@ -277,3 +277,34 @@ def test_an_api_call_that_never_got_an_answer_says_whether_to_go_again(
     monkeypatch.setattr(httpx, "post", fails)
     p = providers.build({"provider": "api", "url": "example.invalid"})
     assert p.ask("x").retryable is again
+
+
+# characters no file or program takes
+
+
+def test_half_a_character_in_an_answer_does_not_lose_the_answer(
+        tmp_path, monkeypatch, fake_cli):
+    a_flow(tmp_path, monkeypatch, "half", ["worker", "notes"], tail=CLAUDE)
+    cli = fake_cli(answer("found \ud800 here\n"), answer("noted\n"))
+    assert engine.main() == 0
+    [folder] = [p for p in state.RUNS.iterdir() if p.is_dir()]
+    assert (folder / "worker.md").read_text(encoding="utf-8") == \
+        "found \ufffd here\n"
+    assert "found \ufffd here" in cli.calls[1]["stdin"].decode("utf-8")
+
+
+def test_a_nul_in_an_answer_does_not_stop_the_step_after_it(
+        tmp_path, monkeypatch, fake_cli):
+    a_flow(tmp_path, monkeypatch, "nul", ["worker", "notes"],
+           tail=CLAUDE.replace("claude", "mytool"))
+    # one in the step's own file, or in a line a brief quotes, is no better
+    (tmp_path / "flows" / "nul" / "notes.md").write_text("note\0 it.\n",
+                                                         encoding="utf-8")
+    cli = fake_cli((0, b"found \0 here\n\nHANDOFF\nVERIFIED:\n"
+                    b"- a\0.py:1 \"the line\"\n  cmd: Read a.py\n  saw: x\n"
+                    b"END HANDOFF\n", b""), (0, b"noted\n", b""))
+    assert engine.main() == 0
+    # a command that is not claude is handed the prompt as an argument, and
+    # no system starts a program with a NUL in one
+    assert "found \ufffd here" in cli.calls[1]["argv"][2]
+    assert "\0" not in cli.calls[1]["argv"][2]
