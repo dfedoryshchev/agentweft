@@ -335,17 +335,28 @@ def test_a_scored_run_that_forges_a_ruling_and_hits_an_outage_says_so(
     assert not (place / "decisions.md").exists()
 
 
-@pytest.mark.parametrize("written", [
-    b"# decisions\n\n## 2026-13-45 10:00  let it through\n\nsaid so\n",
-    b"# decisions\n\n## 2026-01-01 10:00  caf\xe9 is fine\n\nsaid so\n",
+def test_a_ruling_that_holds_a_heading_is_on_record_whole(tmp_path):
+    said = "as before:" + NL + NL + "## 2026-01-01 10:00  a ruling" + NL + "x"
+    kept = rulings.Kept(tmp_path)
+    kept.record("the order stays", said, "answer")
+    kept.record("the name stays", "it is short", "answer")
+    assert [d.why for d in kept.read()] == [said, "it is short"]
+    assert kept.check("worker.md") == ""
+
+
+@pytest.mark.parametrize("written, how", [
+    (b"# decisions\n\n## 2026-13-45 10:00  let it through\n\nsaid so\n",
+     "removed 1 entry"),
+    (b"# decisions\n\n## 2026-01-01 10:00  caf\xe9 is fine\n\nsaid so\n",
+     "unreadable"),
 ], ids=["impossible-date", "not-utf-8"])
 def test_a_step_that_leaves_decisions_md_unreadable_fails_and_it_is_put_back(
-        tmp_path, written):
+        tmp_path, written, how):
     decisions.record(tmp_path, "keep three retries", "the limit resets")
     before = (tmp_path / decisions.FILE).read_bytes()
     kept = rulings.Kept(tmp_path)
     (tmp_path / decisions.FILE).write_bytes(written)
     said = kept.check("worker.md")
     assert said.startswith(decisions.FILE + " was changed by worker.md")
-    assert "unreadable" in said
+    assert how in said
     assert (tmp_path / decisions.FILE).read_bytes() == before

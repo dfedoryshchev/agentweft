@@ -24,7 +24,23 @@ from pathlib import Path
 FILE = "decisions.md"
 STAMP = "%Y-%m-%d %H:%M"
 
-ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2} \d{2}:\d{2})  (.+)$")
+HEADING = r"## (\d{4}-\d{2}-\d{2} \d{2}:\d{2})  (.+)$"
+ENTRY = re.compile("^" + HEADING)
+# a line of a why in a heading's form is written with one backslash more
+# than it has and read back with one less, so it never opens an entry
+SAID = re.compile(r"^\\*" + HEADING)
+ESCAPED = re.compile(r"^\\+" + HEADING)
+
+
+def heading(line):
+    """-> (when, what was decided) of an entry's heading, None for any other
+    line, one in its form whose date is no date included."""
+    m = ENTRY.match(line)
+    try:
+        return (datetime.datetime.strptime(m.group(1), STAMP),
+                m.group(2)) if m else None
+    except ValueError:
+        return None
 
 
 class Decision(object):
@@ -42,10 +58,11 @@ def lines(decided, why, at):
     """the entry as the lines it is written from.
 
     the decision is the heading, so the file reads as a list of them; the why
-    is the body under it, as many lines as it takes.
+    is the body under it, as many lines as it takes, none of them a heading
+    (`SAID`).
     """
-    decided = decided.strip()
-    why = why.strip()
+    decided = lf(decided).strip()
+    why = lf(why).strip()
     if not decided:
         raise ValueError("a decision needs to say what was decided")
     if "\n" in decided:
@@ -53,7 +70,14 @@ def lines(decided, why, at):
                          + decided.split("\n")[0])
     if not why:
         raise ValueError("no why for: " + decided)
-    return ["## " + at.strftime(STAMP) + "  " + decided, ""] + why.split("\n") + [""]
+    return ["## " + at.strftime(STAMP) + "  " + decided, ""] + [
+        "\\" + line if SAID.match(line) else line
+        for line in why.split("\n")] + [""]
+
+
+def lf(text):
+    """`text` with each CRLF and lone CR as LF, as the log is read."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def linked(root):
@@ -104,27 +128,18 @@ def read(root):
     except UnicodeDecodeError as e:
         raise ValueError(str(path) + ": not utf-8 text, byte "
                          + str(e.start) + " cannot be read")
-    try:
-        # as read_text read it: a CRLF or lone CR file reads like LF
-        return parse(text.replace("\r\n", "\n").replace("\r", "\n"))
-    except ValueError as e:
-        raise ValueError(str(path) + ": " + str(e))
+    return parse(lf(text))
 
 
 def parse(text):
     """-> every Decision in the text of a log, oldest first."""
     out = []
-    for n, line in enumerate(text.split("\n"), 1):
-        m = ENTRY.match(line)
-        if m:
-            try:
-                at = datetime.datetime.strptime(m.group(1), STAMP)
-            except ValueError:
-                raise ValueError("line " + str(n) + ": " + m.group(1)
-                                 + " is not a date and time")
-            out.append(Decision(m.group(2), [], at))
+    for line in text.split("\n"):
+        head = heading(line)
+        if head:
+            out.append(Decision(head[1], [], head[0]))
         elif out:
-            out[-1].why.append(line)
+            out[-1].why.append(line[1:] if ESCAPED.match(line) else line)
     for d in out:
         d.why = "\n".join(d.why).strip()
     return out

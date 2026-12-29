@@ -2196,7 +2196,10 @@ under it.
 it is a file in the codebase being worked on, not under `runs/`, so it goes
 through review and history like the code it explains. `record(root, decided,
 why)` appends to `<root>/decisions.md` and refuses an entry with no why;
-`read(root)` gives every entry back, oldest first. entries are never
+`read(root)` gives every entry back, oldest first. a line of a why that has
+the form of an entry's heading, a pasted entry say, is written with a
+backslash before it and read back without, and one whose date is no date is
+text. entries are never
 rewritten - a decision that turned out wrong gets a later one saying so.
 
 the runner writes one in a resumed run's own folder, when it carried on over

@@ -2451,7 +2451,7 @@ def answer_settled(run, said):
         return "", ""
     lines = text.split("\n")
     heads = [i for i, line in enumerate(lines, 1)
-             if decisions.ENTRY.match(line)]
+             if decisions.heading(line)]
     for first, last, quote in decisions_cites(said, lines, heads):
         if not quote or not 1 <= first <= last <= len(lines):
             continue
@@ -2551,7 +2551,7 @@ def handed_back(run):
         return None
     lines = text.split("\n")
     heads = [i for i, line in enumerate(lines, 1)
-             if decisions.ENTRY.match(line)]
+             if decisions.heading(line)]
     for begin, end in zip(heads, [h - 1 for h in heads[1:]] + [len(lines)]):
         entry = decisions.parse("\n".join(lines[begin - 1:end]))
         if len(entry) != 1 or rulings.digest(entry[0]) not in given \
