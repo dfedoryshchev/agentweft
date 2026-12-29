@@ -19,6 +19,9 @@ HANDED = set()
 # redacting it would blank a word out of every later line of the process: a
 # key file holding less is refused (`connectors.key_refused`)
 SHORTEST = 20
+# a line break an error or a wrapped line puts inside a key, with the indent
+# after it: as it is, or as the two letters a json text spells it with
+BREAK = r"(?:(?:\r?\n|(?:\\r)?\\n)[ \t]*)?"
 lock = threading.Lock()
 
 
@@ -31,13 +34,21 @@ def handed(value):
 
 
 def redact(text):
-    """-> text with every provider key in it replaced; anything that is not
-    text, or text with no key in it, is handed back as it came."""
+    """-> text with every provider key in it replaced, a handed one also
+    where line breaks cut it; anything that is not text, or text with no key
+    in it, is handed back as it came."""
     if not isinstance(text, str):
         return text
-    out = KEY.sub(SAID, text) if "sk-ant-" in text else text
     with lock:
         values = sorted(HANDED, key=len, reverse=True)
+    out = text
+    # before KEY, which would take the piece of a cut key up to its break and
+    # leave the rest of it unknown
+    if "\n" in out or "\\n" in out:
+        for value in values:
+            out = re.sub(BREAK.join(re.escape(c) for c in value),
+                         lambda m: value if m.group() == value else SAID, out)
+    out = KEY.sub(SAID, out) if "sk-ant-" in out else out
     for value in values:
         if value in out:
             out = out.replace(value, SAID)

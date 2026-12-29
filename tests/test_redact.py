@@ -108,3 +108,26 @@ def test_the_run_s_record_keeps_no_key(tmp_path, monkeypatch):
     assert "sk-ant-REDACTED" in seen
     for p in written:
         assert KEY not in p.read_text(encoding="utf-8"), p
+
+
+@pytest.mark.parametrize("brk", ["\n", "\r\n", "\n    ", "\r\n\t", "\\n",
+                                 "\\r\\n  "])
+def test_a_handed_key_broken_over_lines_at_any_place_is_redacted(
+        brk, monkeypatch):
+    for key in ("decoy-gateway-bearer-0002", KEY):
+        monkeypatch.setattr(redact, "HANDED", {key})
+        for at in range(1, len(key)):
+            text = "401 for " + key[:at] + brk + key[at:] + " today"
+            assert redact.redact(text) == \
+                "401 for sk-ant-REDACTED today", (key, at)
+        thrice = key[:4] + brk + key[4:12] + brk + key[12:]
+        assert redact.redact("a " + thrice + "\n") == "a sk-ant-REDACTED\n"
+
+
+def test_a_line_break_in_ordinary_text_is_left_beside_a_handed_key(
+        monkeypatch):
+    key = "decoy-gateway-bearer-0003"
+    monkeypatch.setattr(redact, "HANDED", {key})
+    for text in ("decoy-gateway\nbearer-0003", "decoy-gateway-\n\nthen",
+                 "decoy-gateway- bearer-0003", key[:-1] + "\n"):
+        assert redact.redact(text) is text
