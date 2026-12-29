@@ -845,7 +845,8 @@ changes while the retro runs stays as they left it. a call that could
 write on a run that may not edit has every change put back, said as `the
 retro was not granted edits on this run:` and why; under `retro_edits:
 observe` every edit still kept after the lead's page is put back, said as
-observed, and what the retro wrote heads `retro.patch` as proposed. the scripted provider the tests use, and a
+observed, and what the retro wrote heads `retro.patch` as proposed, but a
+test the retro added that the lead confirmed (the test gate, below). the scripted provider the tests use, and a
 command that is not `claude`, hold no grant, so the fence stands for them.
 
 the cli can take a tool away but cannot hold an edit to a path, so the
@@ -947,8 +948,9 @@ keeps it; `EDIT <n>: reject - <why>` puts it back from the bytes the fence
 kept, before any commit, with no ticket; `EDIT <n>: reject - later` puts it
 back as the nice-to-do it would have been; `EDIT <n>: push back - <what is
 wrong>` puts it back, the lead's words its ticket. a line that opens any
-other way, a confirm with any words after it (`confirm - only if ...` is not
-a confirm), a reject or push back with no words, and a number answered twice
+other way, a confirm its line goes on from (`confirm - only if ...` is not
+a confirm; `confirm.` with sentences after it is, unless one of them takes it
+back or hangs it on something: `But ...`, `only if`, `unless`), a reject or push back with no words, and a number answered twice
 decide nothing: the edit stays, `lead: not decided by the lead`. what the
 lead decided is one entry in decisions.md as the lead's; under `retro_edits:
 observe` a confirm there reads `confirmed, observed: put back and kept as
@@ -1013,6 +1015,14 @@ whether a re-proof would allow the change (`would: allow`: its tests pass
 on the tree and are red on the start commit's product code; else `would:
 refuse` with why). that reading is recorded only; the proof stays as the
 gate proved it.
+
+under `retro_edits: observe` a test edit that passed the gate stays only when
+the lead confirmed it and it only adds: a new python test module, or one more
+test in a module whose own statements all stand as above, the run's own
+modules included. a changed test, one the lead left undecided and one in a
+flow with no lead go back as observed. when another edit that stood during
+the gate's run has gone back since (a doc), the whole test command runs once
+more without it, and a red there puts the added tests back too.
 
 after the test gate the fence reads the place again: running the tests the
 retro left runs code it wrote, so a path that moved since the first read

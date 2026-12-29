@@ -558,7 +558,30 @@ EDIT_LINE = re.compile(r"^[\s*_`-]*EDIT\s+(\d+)[\s*_`]*:\s*"
                        r"(confirm|reject|push\s+back)(.*?)[\s*_`.]*$", re.I)
 REASON = re.compile(r"^\s+-\s+(\S.*)$")
 LATER_WORD = re.compile(r"^later(?:$|[\s:;,.-]+(.*)$)", re.I)
+REMARK = re.compile(r"^[*_`]*\.[*_`]*\s+(\S.*)$")
+SENTENCE = re.compile(r"(?<=[.;:!?])\s+")
+# a remark that opens a sentence so, or says so anywhere, takes the confirm
+# back or hangs it on something
+OPENS_BACK = re.compile(
+    r"^\W*(?:actually|after|although|assuming|but|except|first|however|if|"
+    r"instead|no|nope|not|once|only|push|provided|reject|though|unless|until|"
+    r"wait|when)\b", re.I)
+SAYS_BACK = re.compile(
+    r"\b(?:only|but|and)\s+(?:if|once|when|after|with)\b|\b(?:provided|unless|"
+    r"assuming|as\s+long\s+as|on\s+condition|subject\s+to|reject|push\s+back|"
+    r"(?:put|take)\s+(?:it|this)\s+back)\b", re.I)
 HUNK_LINES = 40
+
+
+def confirms(rest):
+    """whether what follows the word confirm on its line leaves it standing:
+    nothing, or a full stop and then sentences none of which takes it back
+    or puts a condition on it."""
+    if not rest.strip():
+        return True
+    m = REMARK.match(rest)
+    return bool(m) and not SAYS_BACK.search(m.group(1)) and not any(
+        OPENS_BACK.match(s) for s in SENTENCE.split(m.group(1)))
 
 
 def edits_page(entries, hunks):
@@ -593,7 +616,7 @@ def edits_page(entries, hunks):
 def edits_read(output, count):
     """-> {number: (verdict, the lead's words)} of each `EDIT <n>:` line of
     a lead's answer outside fences and quotes, numbers 1 to `count` only; a
-    confirm with any words after it (a conditional confirm), a reject or
+    confirm its line goes on from or takes back (`confirms`), a reject or
     push back with no words, and every answer to a number answered twice,
     decide nothing."""
     out, twice = {}, set()
@@ -611,7 +634,7 @@ def edits_read(output, count):
             continue
         said = REASON.match(rest)
         if verb == "confirm":
-            if rest.strip():
+            if not confirms(rest):
                 continue
             out[n] = (CONFIRMED, "")
         elif said is None:

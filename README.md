@@ -191,7 +191,7 @@ file for it.
   each edit names its why and its evidence, is held to a fence by its bytes,
   goes to the lead for a confirm or reject where the flow has one (else it
   is said as not reviewed by one), and is one commit or one patch to undo. `retro_edits: observe`, the default, puts every edit back and keeps
-  it as a proposal; `on` keeps what passed (`docs/guardrails.md`).
+  it as a proposal, but an added test the lead confirms that runs green; `on` keeps what passed (`docs/guardrails.md`).
 
 ## a repo you did not write
 

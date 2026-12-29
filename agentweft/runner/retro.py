@@ -813,7 +813,11 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
             retrofence.said_too(fenced, PAGE_UNREAD + type(e).__name__
                                 + ": " + str(e))
     if mode == OBSERVE:
-        observed(fenced, before)
+        gate = gate if writes else None
+        ran = gate.seconds if gate is not None else 0
+        observed(fenced, before, gate)
+        if gate is not None and hasattr(trail, "gate_seconds"):
+            trail.gate_seconds += gate.seconds - ran
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
@@ -1164,14 +1168,32 @@ def edits_said(not_granted, mode):
     return "yes"
 
 
-def observed(fenced, before):
+def adds_test(fenced, e):
+    """whether the edit `e` only adds tests to a test file, the one class
+    that stays under `retro_edits: observe` once the lead confirms it."""
+    return e["class"] == retrofence.TEST and not retrofence.adds_only(
+        fenced.was.get(e["path"]), fenced.has.get(e["path"]), e["path"])
+
+
+def observed(fenced, before, tests=None):
     """under `retro_edits: observe`, put back every edit still kept after
-    the gates and the lead's page, what the retro wrote kept as proposed in
-    retro.patch."""
+    the gates and the lead's page but a test the retro added and the lead
+    confirmed, what the retro wrote kept as proposed in retro.patch. such a
+    test stays only while the flow's tests, run by the test gate's `tests`,
+    are green with the others gone (`retrofence.run_again`)."""
     for e in fenced.kept():
+        if tests is not None and e.get("lead") == lead.CONFIRMED \
+                and adds_test(fenced, e):
+            continue
         if fenced.has.get(e["path"]) is not None:
             fenced.proposed[e["path"]] = fenced.has[e["path"]]
         retrofence.restore(fenced, before, e, OBSERVING)
+    try:
+        retrofence.run_again(fenced, before, tests)
+    except Exception as err:
+        for e in fenced.kept():
+            retrofence.restore(fenced, before, e, retrofence.FAULT
+                               + type(err).__name__ + ": " + str(err))
 
 
 NOT_REVIEWED = "not reviewed by a lead: the flow has none"
@@ -1223,7 +1245,8 @@ def reviewed(run, folder, fenced, before, run_id):
             continue
         said.append("EDIT " + str(n) + " " + e["path"] + ": " + verdict
                     + (", " + OBSERVED_NOTE if observing
-                       and verdict == lead.CONFIRMED else "")
+                       and verdict == lead.CONFIRMED
+                       and not adds_test(fenced, e) else "")
                     + (" - " + words if words else ""))
         if verdict == lead.REJECTED:
             retrofence.restore(fenced, before, e, lead.REJECTED_BY + words)

@@ -102,6 +102,8 @@ NO_COMMAND = "the flow has no test command to run the tests the retro left"
 NO_START_SHOT = ("there is no start snapshot to tell a test the run wrote"
                  " from one it started with")
 UNPARSED = "its tests could not be read"
+NOT_PYTHON = "its tests are not read here, so whether it only adds is not known"
+NO_NEW_TEST = "it adds no test"
 START_TEST = ("it changes a test the run started with ({}): a start test is"
               " the operator's")
 START_FILE = "a test file the run started with, whose tests are not read here"
@@ -519,11 +521,13 @@ def first_change(was, has):
 
 class Fenced(object):
     """what came of the retro's changes: an entry per changed path, the
-    bytes before and after each, what an instruction file was given, and
-    the spec lines put to the operator."""
+    bytes before and after each, what an instruction file was given, the
+    spec lines put to the operator, and the paths kept when the test gate
+    last ran the flow's tests (`ran`)."""
 
     def __init__(self):
         self.entries = []
+        self.ran = set()
         self.was = {}
         self.has = {}
         self.proposed = {}
@@ -1007,8 +1011,6 @@ def hold_tests(fenced, before, tests):
     a test the red proof stands on, a test added beside a defect the run
     left in place, or any test red, none run or no way to run them, puts
     the file back; a proven one says whether a re-proof would allow it."""
-    from agentweft.guardrails import starttests
-
     proven = []
     for entry in [e for e in fenced.entries
                   if e["class"] == TEST and e["gate"] == KEPT]:
@@ -1038,6 +1040,43 @@ def hold_tests(fenced, before, tests):
             continue
         if tests.defect and any(i not in pre for i in post):
             restore(fenced, before, entry, DEFECT.format(tests.defect))
+    run_left(fenced, before, tests, proven)
+
+
+def adds_only(was, has, rel):
+    """-> "" when a test file's change only adds tests: a new python module
+    that holds one, or one more in a module whose own statements all stand
+    (`only_added`); else why not."""
+    if not rel.endswith(".py"):
+        return NOT_PYTHON
+    pre, post = ids_of(was, rel), ids_of(has, rel)
+    if pre is None or post is None:
+        return UNPARSED
+    if all(i in pre for i in post):
+        return NO_NEW_TEST
+    return "" if was is None else only_added(was, has, rel)
+
+
+def run_again(fenced, before, tests):
+    """run the flow's tests once more when an edit that stood while the test
+    gate ran them (`Fenced.ran`) has gone back since: a test still kept was
+    green beside it, and is held to the tree without it."""
+    left = set(e["path"] for e in fenced.kept())
+    if left == fenced.ran or not any(e["class"] == TEST
+                                     for e in fenced.kept()):
+        return
+    moved = before.moved()
+    run_left(fenced, before, tests)
+    again(fenced, before, moved)
+
+
+def run_left(fenced, before, tests, proven=()):
+    """run the flow's whole test command on the tree as left, and put back
+    each test file still kept when a test of one is red or did not run, or
+    a test elsewhere went red; `proven` is [(entry, the tests of it the red
+    proof stands on)], each put back whatever the run says."""
+    from agentweft.guardrails import starttests
+
     kept = [e for e in fenced.entries if e["class"] == TEST
             and e["gate"] == KEPT]
     if not kept:
@@ -1051,6 +1090,7 @@ def hold_tests(fenced, before, tests):
             restore(fenced, before, entry, NO_COMMAND)
         return
     files = [e["path"] for e in kept]
+    fenced.ran = set(e["path"] for e in fenced.kept())
     began = time.monotonic()
     out, why = starttests.run_tests(starttests.base_of(tests.cmd), [],
                                     before.place,

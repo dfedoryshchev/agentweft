@@ -189,6 +189,29 @@ def test_a_confirm_with_words_after_it_decides_nothing():
             2: (lead.CONFIRMED, "")}, words
 
 
+# the recorded answer: the confirm ends its sentence and remarks follow it
+REMARKS = (". The test pins the shared-inputs-only choice for the two options"
+           " that would change the counted letters, and covers the `cannot"
+           " write <path>` rule at TASK.md:31. All 3 cases pass on the current"
+           " code. One small slip: the edit's evidence cites cli.py:66, but"
+           " `_inputs(p)` is on line 65.")
+
+
+def test_a_confirm_that_ends_its_sentence_is_read_whatever_it_remarks():
+    for form in ("EDIT 1: confirm" + REMARKS, "- **EDIT 1: confirm.** It holds.",
+                 "EDIT 1: Confirm. caf\xe9.py reads the same."):
+        assert lead.edits_read(form + NL, 1) == {1: (lead.CONFIRMED, "")}, form
+
+
+def test_a_confirm_whose_remark_takes_it_back_decides_nothing():
+    for words in ("But only once the operator agrees.", "No, reject it.",
+                  "Keep it only if the name stays.", "It holds. If it is red,"
+                  " put it back.", "Provided the suite is green.",
+                  "It holds as long as the README does."):
+        assert lead.edits_read("EDIT 1: confirm. " + words + NL, 1) == {}, \
+            words
+
+
 def test_reject_later_is_read_whatever_its_case():
     for word in ("later", "Later", "LATER"):
         assert lead.edits_read("EDIT 1: reject - " + word + ": after the"

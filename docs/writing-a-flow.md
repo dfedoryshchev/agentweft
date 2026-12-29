@@ -992,7 +992,8 @@ gate and the lead's page that hold each edit are in `docs/guardrails.md`,
 that names none gets and so what the shipped flows run, puts back every
 edit still kept after the gates and the lead's page, keeps what the retro
 wrote in `retro.patch` as proposed, and turns it into the nice-to-do it
-would have been. `retro_edits: off` keeps `read` on every run.
+would have been; a test the retro added stays when the lead confirms it and
+the flow's whole test run is green with it. `retro_edits: off` keeps `read` on every run.
 `AGENTWEFT_RETRO_EDITS` sets it for a flow that names none; yaml reads a
 bare `on` or `off` as true or false, which is the same answer.
 
