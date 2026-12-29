@@ -781,3 +781,32 @@ def test_code_the_place_is_installed_from_is_replayed_as_it_started(
     r = replayed(run)
     assert r, r.detail
     assert [t["before"] for t in r.tests] == ["red"]
+
+
+NEEDS_DOUBLE = ("def test_double():" + NL + "    from doubles import double"
+                + NL + NL + "    assert double(2) == 4" + NL)
+DOUBLE = "def double(n):" + NL + "    return n * 2" + NL
+
+
+@pytest.mark.parametrize("test, adds, kind, passes", [
+    (NEEDS_ADD_ALL, {"calc.py": WITH_ADD_ALL}, "ImportError", True),
+    (NEEDS_DOUBLE, {"doubles.py": DOUBLE}, "ModuleNotFoundError", True),
+    (MISSPELT, {"calc.py": FIXED}, "ImportError", False)],
+    ids=["a name", "a module", "misspelt"])
+def test_a_name_the_fix_adds_to_code_in_a_folder_of_its_own_is_red(
+        tmp_path, test, adds, kind, passes):
+    place = a_repo(tmp_path / "repo")
+    (place / "backend").mkdir()
+    git(place, "mv", "calc.py", "backend/calc.py")
+    (place / "pytest.ini").write_text("[pytest]" + NL + "pythonpath = backend"
+                                      + NL, encoding="utf-8")
+    git(place, "add", ".")
+    git(place, "commit", "-qm", "a folder of its own")
+    run = started(place)
+    (place / "tests" / "test_calc.py").write_text(test, encoding="utf-8")
+    for name, text in adds.items():
+        (place / "backend" / name).write_text(text, encoding="utf-8")
+    r = replayed(run)
+    assert bool(r) is passes, r.detail
+    assert [(t["before"], t["kind"]) for t in r.tests] == [
+        ("red" if passes else "error", kind)]

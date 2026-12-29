@@ -3,7 +3,7 @@ import os
 import re
 import subprocess
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import hostfault, testread, worktree
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
@@ -227,9 +227,35 @@ def fix_adds(output, start, now):
     what the fix adds, red without it. False when the name cannot be read,
     and a file that does not parse at the start counts as having it."""
     missing = missing_of(output)
-    if missing is None:
+    return missing is not None and brought(start, now, *missing)
+
+
+def brought(start, now, module, name):
+    """-> whether `module`, or `name` in it, is not in the start tree `start`
+    and is in the place `now`: under the top or its src/ or, for a module
+    found in neither, in the folder of the place that holds one so called
+    (`backend/`, a package of a monorepo)."""
+    if exists(start, module, name) is not False:
         return False
-    return exists(start, *missing) is False and exists(now, *missing) is True
+    if exists(now, module, name):
+        return True
+    if not module or module_file(now, module) is not None:
+        return False
+    return any(exists(Path(start) / at, module, name) is False
+               and exists(Path(now) / at, module, name) is True
+               for at in homes(now, module))
+
+
+def homes(root, module):
+    """-> the folders under `root` that `module` could be imported from."""
+    tail = module.split(".")
+    out = set()
+    for f in py_files(root):
+        parts = f.relative_to(root).with_suffix("").parts
+        parts = parts[:-1] if parts[-1] == "__init__" else parts
+        if list(parts[-len(tail):]) == tail:
+            out.add(PurePosixPath(*parts[:-len(tail)]))
+    return sorted(out)
 
 
 def named_anywhere(root, name):
@@ -267,8 +293,7 @@ def attribute_added(output, start, now):
         return False
     module, name = m.group(1), m.group(4)
     if module:
-        return exists(start, module, name) is False \
-            and exists(now, module, name) is True
+        return brought(start, now, module, name)
     return named_anywhere(start, name) is False \
         and named_anywhere(now, name) is True
 
