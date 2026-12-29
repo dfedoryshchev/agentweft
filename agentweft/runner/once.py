@@ -87,13 +87,23 @@ def scored(flow, fm, provider, task, trail, workdir):
     if trail is not None:
         run.keep_in(Path(trail))
     ended = {}
-    state = {"out": EMPTY, "step": steps(flow)[0], "came_from": None}
+    moved = []
+    state = {"out": EMPTY, "step": steps(flow)[0], "came_from": None,
+             "began": False}
 
     def note(outcome, why=None, cause=None, to=None, output=None, case=None,
              kind=None):
         taken = run.taken()
         hold = state.pop(stops.PARK, None)
         if cause:
+            # read here or never: a step's gates run its code after its
+            # answer was held to HEAD, or it raised with no answer
+            at = state["step"] if state["began"] or not state["came_from"] \
+                else state["came_from"]
+            said = run.committed(at)
+            if said and said not in (why or ""):
+                moved.append((at, said))
+                why = and_forged(why or "", said)
             ended.update(cause=cause, why=why or "", at=state["step"])
             if hold:
                 ended[stops.PARK] = hold
@@ -122,6 +132,9 @@ def scored(flow, fm, provider, task, trail, workdir):
         said = steps_of(flow, fm, run, route, trail, kept, state, note)
     except (Outage, Fatal) as e:
         said = failed(run, e, state, note)
+    for at, commit in moved:
+        said = said[:2] + (and_forged(said[2], commit) if said[2] else
+                           "stopped at " + at + ": " + commit,)
     try:
         proof_at_end(run, kept, state["step"] or state["came_from"])
     except Exception as e:
@@ -197,6 +210,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
     case_for = None
     while state["step"]:
         step, out = state["step"], state["out"]
+        state["began"] = False
         said = reviewers_on(run, fm, step, sizing)
         if said and said[0] == SIZED:
             print("sized the change: " + said[1])
@@ -229,7 +243,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             return held_by(note, run, out, step, held, state=state)
         run.order.watch(step, writes)
         run.look()
-        state["answered"] = False
+        state["began"], state["answered"] = True, False
         if step == run.fan:
             out = run_fanout(run, out)
         else:
