@@ -6,12 +6,14 @@ key and cost nothing.
 ## 1. install it and answer init
 
     python -m venv .venv
-    source .venv/bin/activate          (windows: .venv\Scripts\activate)
+    source .venv/bin/activate          (linux, macos)
+    source .venv/Scripts/activate      (windows, git bash)
+    .venv\Scripts\activate             (windows, cmd or powershell)
     pip install -e .
     agentweft init
 
-run these from the top of the clone. `-e` keeps the run records in `runs/`
-beside `run.py`, where `rollup.py` and the mcp server read them; a plain
+run these from the top of the clone, with only the activate line for the
+shell in use. `-e` keeps the run records in `runs/` beside `run.py`, where `rollup.py` and the mcp server read them; a plain
 `pip install .` writes them inside the installed package instead. the flows
 and the examples are read from the directory a command starts in.
 

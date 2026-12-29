@@ -35,17 +35,29 @@ it started as a pile of prompts i was pasting into a terminal twice a week.
 from the top of the clone, in a virtual environment of its own:
 
     python -m venv .venv
-    source .venv/bin/activate          (windows: .venv\Scripts\activate)
+    source .venv/bin/activate          (linux, macos)
+    source .venv/Scripts/activate      (windows, git bash)
+    .venv\Scripts\activate             (windows, cmd or powershell)
     pip install -e .
     agentweft list --flows examples
     agentweft minimal --force --flows examples
 
+type only the activate line for the shell in use.
 `pip install -e .` puts the `agentweft` command on the environment's path:
 every command a run prints names it, the carry-on line for a run waiting on
 a question included. the examples run on a fake provider, so that works with
 no key and no setup. `docs/quickstart.md` goes further.
 
-pointed at a task instead of a copy of the flow per task:
+before a run that calls a model:
+
+    agentweft init
+
+it asks how the models are reached (a program on this machine such as Claude
+Code or Codex, or an API) and how that signs in, writes the answers to
+agentweft's own config folder, checks the setup and prints the next command.
+`agentweft init --yes` asks nothing and takes Claude Code under its own login.
+
+then a flow is pointed at a task, instead of a copy of the flow per task:
 
     agentweft fix-with-test --workdir ../my-project --task "add(1, 2) returns -1"
     agentweft fix-with-test --workdir ../my-project --task-file bug.md
@@ -82,6 +94,30 @@ which model each role runs on is a switch on the run, not an edit to the flow:
 a tier per role with `--tier-for`, a model id with `--model-for`;
 `docs/providers.md` has the order they win in,
 and every step's line in `steps.jsonl` records what it was asked to run on.
+
+## from Claude Code
+
+a run can be started and answered from a Claude Code session too, through a
+plugin in the clone. with the environment above active, from the project's
+folder:
+
+    claude --plugin-dir "<clone>/agentweft/integrations/claude-code"
+
+`agentweft init` prints that line with the clone's folder filled in, when
+`claude` is on the path. then, in the session:
+
+    /agentweft:run fix-with-test add(1, 2) returns -1
+
+the first word is the flow and the rest is the task, as typed. or ask in plain
+words for an agentweft run: the session picks the flow, shows the task, and
+is told to start nothing until `start it` is picked. a question the run asks
+comes back into the session, and the answer goes to the run as given. the end
+comes back too, with the path of the handoff. while the run works or waits,
+the plugin's hook refuses the session's own edits in that folder.
+
+without an `mcp:` block in the operator's connectors file, a session may start
+five flows (`fix-with-test` and `build-feature` among them), in the folder it
+was started in or one under it. `docs/mcp.md` has how to change both.
 
 ## what a flow looks like
 
