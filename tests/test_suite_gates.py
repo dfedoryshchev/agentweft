@@ -89,9 +89,11 @@ def test_a_failing_test_is_red_and_becomes_the_runs_proof(web):
                         " equality")
     proof = web.order.proof
     assert list(proof["tests"]) == [A] and proof["source"] == "written"
-    # the green side asks after the tests that failed, by their names
+    # the green side asks after the tests that failed, by their names, and
+    # after what else they may have read
     assert proof["seen"][A] == ["red", "AssertionError: expected 3 to be 4 //"
-                                " Object.is equality", {"sums > is red": 1}]
+                                " Object.is equality", {"sums > is red": 1},
+                                {}]
     assert web.order.before("worker.md", "product") == ""
 
 

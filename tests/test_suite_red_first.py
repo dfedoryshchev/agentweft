@@ -12,6 +12,7 @@ from agentweft.guardrails.gates.base import machines
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
 from agentweft.runner import gating, leftred, summary, undone
 
+from test_commit_modes import git
 from test_suite_gates import A, B, NL, Bench, coded, put, said
 
 DONE = "- src/util.ts: count" + NL
@@ -72,7 +73,7 @@ def test_a_load_mended_in_the_test_itself_is_no_red_then_green(web):
         "to read: "
         "src/a.test.ts is not counted as red then green: it did not load"
         " before the code and the file has changed since, so what kept it from"
-        " loading may have been its own mistake"]
+        " loading may have been its own mistake", NOTHING]
 
 
 def test_with_no_replay_a_test_added_after_the_code_is_not_called_red(web):
@@ -118,6 +119,132 @@ def test_a_proved_file_whose_bytes_moved_is_named(web):
         " that failed is still in it by its name, so read that it still asks the same"]
 
 
+HELPER = "src/__tests__/helper.ts"
+UTIL = "src/util.ts"
+NOTHING = ("to read: no test of this run is shown red before the code and green"
+           " now, so nothing here shows that the change is what makes one pass")
+
+
+def not_counted(*moved):
+    return ("to read: " + A + " is not counted as red then green: " + ", ".join(
+        moved) + ", which it may use, " + ("has" if len(moved) == 1 else "have")
+        + " moved since it was red, so what failed then may have been in there")
+
+
+@pytest.mark.parametrize("how", ["count", "!load count"])
+@pytest.mark.parametrize("then", ["export const text = 1", None])
+def test_a_helper_mended_after_the_red_is_no_red_then_green(web, how, then):
+    """broken as the test was red, and mended or taken out beside the code:
+    the test would have passed on the old code."""
+    put(web.place, A, how)
+    put(web.place, HELPER, "throw new Error('not finished')")
+    web.proves(said(A))
+    put(web.place, UTIL, "export const count = 1")
+    if then is None:
+        (web.place / HELPER).unlink()
+    else:
+        put(web.place, HELPER, then)
+    r = first(web)
+    assert r.ok and r.tests == [{"test": A, "before": "not shown red",
+                                 "kind": "", "after": "green"}]
+    assert r.would == [not_counted(HELPER), NOTHING]
+    assert summary.red_counts({"tests": r.tests}, web.order.proof) == (
+        "0 written first and red; 1 more, not shown red (no coverage)")
+
+
+def test_a_helper_left_as_it_was_keeps_the_red(web):
+    put(web.place, HELPER, "export const text = 1")
+    web.begin()
+    coded(web)
+    put(web.place, B, "other")
+    put(web.place, "src/__tests__/new.ts", "for the new test alone")
+    put(web.place, "src/__snapshots__/a.test.ts.snap", "stored by the run")
+    put(web.place, "tools/test_x.py", "def test_x(): pass")
+    r = first(web)
+    assert r.ok and r.tests[0]["before"] == "red" and not r.would
+
+
+def test_a_start_helper_and_a_config_that_moved_are_named_too(web):
+    put(web.place, HELPER, "export const text = 1")
+    put(web.place, "init/dom.ts", "globalThis.x = 1")
+    put(web.place, "vitest.config.ts", "setupFiles: ['./init/dom.ts']")
+    web.begin()
+    coded(web)
+    for f in (HELPER, "init/dom.ts", "vitest.config.ts"):
+        put(web.place, f, read_of(web, f) + "// more")
+    r = first(web)
+    assert r.ok and r.would[0] == not_counted("init/dom.ts", HELPER,
+                                              "vitest.config.ts")
+
+
+def read_of(web, f):
+    return (web.place / f).read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("asks, beside, counted", [
+    # the file was not there as the test was red: missing, or a new one
+    ("'./__tests__/helper'", HELPER, False),
+    ("'./__tests__'", "src/__tests__/index.ts", False),
+    ("'./__tests__/rows.json'", "src/__tests__/rows.json", False),
+    ("'./__tests__/helpers'", HELPER, True),
+    ("nothing", HELPER, True),
+    # another test file is read by this one only when it names it
+    ("'./b.test'", B, False), ("'./b.test.ts'", B, False),
+    ("nothing", B, True)])
+@pytest.mark.parametrize("there", [False, True])
+def test_a_file_the_test_names_counts_from_the_moment_it_is_there(
+        web, asks, beside, counted, there):
+    if there:
+        put(web.place, beside, "!pass and as it was")
+        web.begin()
+    put(web.place, A, "count " + asks)
+    web.proves(said(A))
+    put(web.place, UTIL, "export const count = 1 // count " + asks)
+    put(web.place, beside, "!pass")
+    r = first(web)
+    # any helper that was there and moved may be one it uses
+    counted = counted and not (there and beside != B)
+    assert r.ok and (r.tests[0]["before"] == "red") is counted
+    assert (r.would[:1] == [not_counted(beside)]) is not counted
+
+
+def test_one_file_that_shows_red_first_is_enough_for_the_run(web):
+    put(web.place, A, "count './b'")
+    put(web.place, B, "count")
+    web.proves(said(A, B))
+    put(web.place, UTIL, "export const count = 1 // count './b'")
+    put(web.place, "src/__tests__/b.ts", "new, and named by the first alone")
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["not shown red", "red"]
+    assert len(r.would) == 1 and "not counted" in r.would[0]
+
+
+def test_a_proof_that_kept_nothing_of_the_helpers_is_not_counted(web):
+    """one written before they were kept, picked up now."""
+    coded(web)
+    web.order.proof["seen"][A] = web.order.proof["seen"][A][:3]
+    r = first(web)
+    assert r.ok and r.tests[0]["before"] == "not shown red"
+    assert r.would[0] == ("to read: " + A + " is not counted as red then green:"
+                          " what else the suite read as it failed was not kept")
+
+
+def test_a_carried_proof_holds_the_helpers_too(web):
+    put(web.place, HELPER, "export const text = 1")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "a helper")
+    put(web.place, A, "count")
+    web.begin()
+    proof, why = redorder.carry_commit(web.start, "HEAD", web.order.cmd)
+    assert list(proof["seen"][A][3]) == [HELPER], why
+    web.order.proof = proof
+    put(web.place, UTIL, "export const count = 1")
+    assert first(web).tests[0]["before"] == "red"
+    put(web.place, HELPER, "export const text = 2")
+    assert first(web).tests[0]["before"] == "not shown red"
+
+
 def test_a_test_that_failed_and_is_skipped_now_is_no_red_then_green(web):
     """nothing in the file moved: a condition in it reads the new code."""
     put(web.place, A, "!skipif count")
@@ -158,7 +285,7 @@ def test_a_renamed_test_in_a_moved_file_is_said_and_not_counted(web):
         "to read: "
         "src/a.test.ts is not counted as red then green: `sums > is red`,"
         " which failed before the code, is not in the results now: renamed or"
-        " taken out"]
+        " taken out", NOTHING]
     assert summary.red_counts({"tests": r.tests}, web.order.proof) == (
         "0 written first and red; 1 more, not shown red (no coverage)")
 
@@ -241,7 +368,8 @@ def test_a_helper_the_run_found_and_changed_is_judged_the_same(web):
     coded(web)
     put(web.place, helper, "export const text = 2")
     r = first(web)
-    assert r.ok and helper + " was changed, files: names it" in r.would[0]
+    assert r.ok and any(helper + " was changed, files: names it" in w
+                        for w in r.would)
     # its tests ran as the run started, and none of them does now
     web.start.left_out = []
     r = first(web)

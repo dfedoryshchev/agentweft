@@ -1448,7 +1448,7 @@ def carry_commit(start, rev, cmd):
     carried, kinds, seen = {}, {}, {}
     for rel in rels:
         f = start.from_place(rel)
-        said, kind = suitegates.carried(cmd.suite, f, start.place, seen) \
+        said, kind = suitegates.carried(cmd.suite, f, start, seen) \
             if suitegates.of(cmd) else gate.one(cmd, f, start.place)
         new = _git(start.root, "cat-file", "-e", rev + ":" + rel) is None
         # a test file that did not exist at `rev` failing to import is the

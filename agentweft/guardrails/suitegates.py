@@ -11,6 +11,7 @@ commit, which holds no node_modules. while no product file has moved the
 place is the start, and red is shown there. once one has, red against the
 start cannot be shown any more, and that is said in those words.
 """
+import re
 import subprocess
 import tempfile
 from collections import namedtuple
@@ -33,6 +34,7 @@ NOT_SHOWN = "not shown red"
 # starts each line of a result's `would` that stops no run and is for a
 # person to read (`summary.would_stop`)
 READ = "to read: "
+CODE_FILE = re.compile(r"\.[cm]?[jt]sx?$")
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
 Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
@@ -480,6 +482,9 @@ def red(gate, suite, files, place):
         + (["not shown red, listed as a pin: " + ", ".join(pins)]
            if pins else []))
     out.would = [READ + w for w in would]
+    if shown and start is not None and start.hashed:
+        now = others(suite, start)
+        shown = {f: s + (may_read(place, f, now),) for f, s in shown.items()}
     out.files = shown or None
     return naming(out, files)
 
@@ -540,7 +545,8 @@ def on_files(text, files):
 def proof_of(r):
     """-> what the red proof keeps of a red a suite showed, {} for any
     other: {file: [how it was red, what it said, {name of each test that
-    failed: how many of that name there were}]}."""
+    failed: how many of that name there were}, {what else it may have read:
+    sha256}]}."""
     files = getattr(r, "files", None)
     return {"seen": dict((f, list(s)) for f, s in files.items())} \
         if files else {}
@@ -549,9 +555,81 @@ def proof_of(r):
 def seen_red(outcome):
     """-> what is kept of a red: (how, what it said, the tests that failed).
     a file is red by the tests in it, so each of these has to run and pass
-    before the file is green."""
+    before the file is green. what else it may have read goes after these
+    (`may_read`)."""
     return outcome.state, testlog.hidden(outcome.why), dict(
         (name, sum(n)) for name, n in (outcome.cases or {}).items() if n[1])
+
+
+def others(suite, start):
+    """-> ({support file: sha256}, {test file: sha256}) of the place as it is
+    now, by path from it: what a test file may read beside the product code. a
+    support file is one of the tests that is no test itself, a config of the
+    runner, or a setup one names. a `.snap` is left out, since a run stores
+    into it as it goes, and so is python, which this runner does not read."""
+    tests, _, product = start.hashes()
+    setups = suites.setups_named(start.place)
+    support, named_tests = {}, {}
+    for rel, sha in tests.items():
+        f = start.from_place(rel)
+        if not f.endswith((".snap", ".py")):
+            (named_tests if named_as_test(suite, f) else support)[f] = sha
+    for rel, sha in product.items():
+        f = start.from_place(rel)
+        if suites.CONFIG.search(f) or any(
+                f == s or f.endswith("/" + s) for s in setups):
+            support[f] = sha
+    return support, named_tests
+
+
+def may_read(place, file, now):
+    """-> {path: sha256} of what the test file `file` may read of `now`
+    (`others`): every support file, since a setup, a mock or a file in
+    between may bring one in, and each other test file that it or one of
+    those names."""
+    support, tests = now
+    texts = [_text(place, f) for f in [file] + [
+        s for s in support if CODE_FILE.search(s)]]
+    return {**support, **{t: sha for t, sha in tests.items() if t != file
+                          and any(names(text, t) for text in texts)}}
+
+
+def _text(place, f):
+    try:
+        return (Path(place) / f).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def names(text, path):
+    """whether the code `text` holds a string that ends in the name of the
+    file `path`, with its extension or without, or in the name of its folder
+    for an index file: an import has to."""
+    name = path.rpartition("/")[2]
+    said = {name, CODE_FILE.sub("", name)}
+    if CODE_FILE.sub("", name) == "index":
+        said.add(path.rpartition("/")[0].rpartition("/")[2])
+    return any(s and s in text and re.search(
+        r"""["'`/]""" + re.escape(s) + r"""/?["'`]""", text) for s in said)
+
+
+def moved_beside(place, file, was, now, edited):
+    """-> why the green `file`, whose red was shown, is no sign that the
+    change mended it: something else it may read is not as it was then, `was`
+    ({path: sha256}, None for a proof that kept none). a file added since
+    counts when this one names it, but not when this one was `edited` since,
+    which may name it for a test of its own. "" for no such file."""
+    if was is None:
+        return "what else the suite read as it failed was not kept"
+    held = {**now[0], **now[1]}
+    gone = {f for f, sha in was.items() if held.get(f) != sha}
+    if not edited:
+        text = _text(place, file)
+        gone |= {f for f in held if f not in was and f != file
+                 and (suites.CONFIG.search(f) or names(text, f))}
+    return "" if not gone else short(sorted(gone)) + ", which it may use, " + (
+        "has" if len(gone) == 1 else "have") + " moved since it was red, so" \
+        " what failed then may have been in there"
 
 
 def seen_in(proof):
@@ -675,6 +753,7 @@ def red_first(gate, suite):
                          " gone from the place, so nothing shows the change"
                          " is tested")
     record, files, would, bad, uncounted = [], {}, [], None, []
+    now = others(suite, start)
     for f in there + [n for n in written(suite, start) if n not in proved]:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
@@ -690,7 +769,13 @@ def red_first(gate, suite):
         edited = f in proved and sha_now(place, f) != proved[f]
         lost = not_mended(seen, ran.outcome, edited) \
             if f in proved and state == suites.GREEN else ""
-        if lost:
+        beside = moved_beside(place, f, seen[3] if len(seen) > 3 else None,
+                              now, edited) \
+            if f in proved and state == suites.GREEN and not lost else ""
+        if beside:
+            uncounted.append(f + " (" + beside + ")")
+            would.append(f + " is not counted as red then green: " + beside)
+        elif lost:
             uncounted.append(f + " (" + lost + ")")
             if edited:
                 would.append(f + " is not counted as red then green: " + lost)
@@ -711,6 +796,10 @@ def red_first(gate, suite):
             bad = ran, f + " does not pass with the change: " + said
     red = [t["test"] for t in record if t["before"] == "red"]
     late = [t["test"] for t in record if t["test"] not in proved]
+    if not red and not bad:
+        would.append("no test of this run is shown red before the code and"
+                     " green now, so nothing here shows that the change is what"
+                     " makes one pass")
     out = failed(gate, *bad) if bad else gate.ok(
         (str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
          + " red before the code and green now: " + ", ".join(red) if red
@@ -746,16 +835,18 @@ def one_said(suite, file, place, seconds=None, keep=None):
     return as_kind(one(suite, file, place, seconds, keep).outcome)
 
 
-def carried(suite, file, place, seen):
+def carried(suite, file, start, seen):
     """-> `one_said` of a test file a run carries from a commit, with what
     was seen of its red put in `seen`."""
+    place = start.place
     o = one(suite, file, place).outcome
     why = no_load_proof(suite, file, o, place)[0] \
         if o.state == suites.LOAD else ""
     if why:
         return named_in(file, o) + ". " + why, ""
     if o.state in (suites.RED, suites.LOAD):
-        seen[file] = list(seen_red(o))
+        seen[file] = list(seen_red(o)) + [
+            may_read(place, file, others(suite, start))]
     return as_kind(o)
 
 
