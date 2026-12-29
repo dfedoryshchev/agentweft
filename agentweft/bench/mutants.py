@@ -42,8 +42,9 @@ MOST = 20
 # two different tests can kill the same few mutants by chance
 MINIMUM = 8
 SEED = 0
-# a mutant's run may take this many times the fixed run, and no less than
-# TIMEOUT seconds, before it counts as killed: a deleted `i += 1` never ends
+# a mutant's run, all its test files together, may take this many times the
+# fixed run, and no less than TIMEOUT seconds, before it counts as killed: a
+# deleted `i += 1` never ends
 SLOWER = 5
 TIMEOUT = 30
 UNPATCH = "unpatch"
@@ -286,11 +287,26 @@ def old_tests(start, place):
     return out
 
 
-def run(place, mutant, tests, limit=None):
+def shares(names, limit, took):
+    """-> {test file: its part of `limit` seconds}, split by the seconds each
+    of `names` `took` with the fix, evenly for none known: a mutant that
+    hangs them all then costs the limit once, and each file has the same
+    slack over its own time."""
+    known = [took[n] for n in names if took.get(n)]
+    even = sum(known) / len(known) if known else 1.0
+    weight = {n: took.get(n) or even for n in names}
+    return {n: round(limit * w / sum(weight.values()), 1)
+            for n, w in weight.items()}
+
+
+def run(place, mutant, tests, limit=None, took=None):
     """-> {case: passed} for `tests` on a copy of `place` with `mutant`'s
-    files laid over it. a file run past `limit` seconds has no case of its
-    own in it: every case there killed, the way a mutant that never ends is
-    caught, and the other files' cases read as they ran."""
+    files laid over it. `limit` is the seconds all the files have together
+    (`shares`); with none, what each file took is put in `took`. a file run
+    past its share has no case of its own in it: every case there killed, the
+    way a mutant that never ends is caught, and the other files' cases read
+    as they ran."""
+    took = {} if took is None else took
     with tempfile.TemporaryDirectory(prefix="bench-mutant-",
                                      ignore_cleanup_errors=True) as tmp:
         here = Path(tmp) / "repo"
@@ -308,13 +324,19 @@ def run(place, mutant, tests, limit=None):
         path = [str(here)] + ([os.environ["PYTHONPATH"]]
                               if os.environ.get("PYTHONPATH") else [])
         with fresh_python({"PYTHONPATH": os.pathsep.join(path)}) as env:
-            got = {}
-            for ids in by_file(tests):
+            got, files_ = {}, by_file(tests)
+            names = [ids[0].split("::")[0] for ids in files_]
+            share = shares(names, limit, took) if limit else {}
+            for name, ids in zip(names, files_):
+                began = time.monotonic()
                 # the file whole, never the ids: one id pytest does not
                 # collect ends the run with none of the others run
-                said = scorer.pytest(here, [ids[0].split("::")[0]], env=env,
-                                     timeout=limit or scorer.TIMEOUT,
+                said = scorer.pytest(here, [name], env=env,
+                                     timeout=share.get(name, scorer.TIMEOUT),
                                      project=True)
+                if not limit:
+                    took[name] = max(took.get(name, 0),
+                                     time.monotonic() - began)
                 got.update((c, ok) for c, ok in said.items()
                            if c.startswith("::") or asked_for(c, ids))
             return got
@@ -382,16 +404,16 @@ def score(start, place, seed=SEED, most=MOST, at=DUPLICATE_AT,
            "suite": 0, "suite_kills": [], "unique": {}, "unique_kills": 0}
     if not made or not tests:
         return out
-    began = time.time()
-    fixed = run(place, None, tests)
-    ran = run(place, None, suite) if suite else {}
+    began, took = time.time(), {}
+    fixed = run(place, None, tests, took=took)
+    ran = run(place, None, suite, took=took) if suite else {}
     limit = max(TIMEOUT, SLOWER * (time.time() - began))
     joined = sorted(c for c, ok in ran.items() if ok)
     green = sorted(c for c, ok in fixed.items() if ok)
     out["red_with_fix"] = sorted(c for c, ok in fixed.items() if not ok)
     if not green:
         return out
-    seen = dict((m["name"], run(place, m, tests + suite, limit))
+    seen = dict((m["name"], run(place, m, tests + suite, limit, took))
                 for m in made)
     kills = dict((c, [m["name"] for m in made if not seen[m["name"]].get(c)])
                  for c in green)

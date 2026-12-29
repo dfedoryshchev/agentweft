@@ -343,6 +343,58 @@ def test_a_mutant_that_never_ends_is_killed_by_the_file_it_hangs(
     assert not got.get("test_up::test_up"), got
 
 
+def test_a_mutant_that_hangs_every_file_is_given_the_limit_once(
+        tmp_path, monkeypatch):
+    from agentweft.bench import scorer
+
+    given = []
+
+    def hangs(where, targets, timeout=None, **k):
+        given.append((targets[0], timeout))
+        return {"::timed out after " + str(timeout) + "s": False}
+
+    monkeypatch.setattr(scorer, "pytest", hangs)
+    tests = ["test_" + n + ".py::test_x" for n in "abcd"]
+    got = mutants.run(tmp_path, None, tests, 40, {
+        "test_a.py": 10.0, "test_b.py": 2.0, "test_c.py": 2.0,
+        "test_d.py": 2.0})
+    assert got and not any(got.values())
+    # each file the same slack over what it took with the fix
+    assert given == [("test_a.py", 25.0), ("test_b.py", 5.0),
+                     ("test_c.py", 5.0), ("test_d.py", 5.0)]
+    del given[:]
+    mutants.run(tmp_path, None, tests, 40)
+    assert [t for _, t in given] == [10.0] * 4
+
+
+def test_each_mutant_shares_one_limit_over_the_files_by_what_they_took(
+        tmp_path, monkeypatch):
+    from agentweft.bench import scorer
+
+    old = "import calc\n\n\ndef test_old():\n    assert calc.two() > 0\n"
+    start, place = a_change(
+        tmp_path, {"calc.py": "def two():\n    return 1\n",
+                   "test_old.py": old},
+        {"calc.py": "def two():\n    return 2\n", "test_old.py": old},
+        {"test_new.py": "import calc\n\n\ndef test_new():\n"
+                        "    assert calc.two() == 2\n"})
+    given = []
+    real = scorer.pytest
+
+    def told(where, targets, timeout=None, **k):
+        given.append((targets[0], timeout))
+        return real(where, targets, timeout=timeout, **k)
+
+    monkeypatch.setattr(scorer, "pytest", told)
+    got = mutants.score(start, place)
+    assert got["tests"]["test_new::test_new"]
+    fixed, broken = given[:2], given[2:]
+    assert [t for _, t in fixed] == [scorer.TIMEOUT] * 2
+    assert len(broken) == 2 * len(got["mutants"])
+    assert mutants.TIMEOUT - 1 <= sum(t for _, t in broken[:2])
+    assert broken[0][1] != broken[1][1]
+
+
 def test_a_class_pytest_does_not_collect_leaves_the_files_tests_scored(
         tmp_path):
     start, place = tmp_path / "start", tmp_path / "place"

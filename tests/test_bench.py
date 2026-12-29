@@ -582,8 +582,41 @@ def test_a_red_gate_that_could_not_do_its_job_is_not_counted_as_proven(
     assert bench(example, "--live", "--out", out) == 0
     got = results(out)
     # the place is no git tree, so no run here had a start to replay
-    assert {r["red_first"] for r in got["runs"]} == {"no gate"}
-    assert got["summary"]["red_first"]["proven"] == 0
+    assert {r["red_first"] for r in got["runs"]} == {"could not run"}
+    assert got["summary"]["red_first"] == {
+        "proven": 0, "failed": 0, "could not run": len(got["runs"]),
+        "no gate": 0}
+
+
+@pytest.mark.parametrize("name, text, wanted", [
+    ("pytest.toml", "[pytest]\npythonpath = ['src']\n", True),
+    (".pytest.toml", "", True),
+    ("tox.ini", "[tox]\n", False)])
+def test_the_config_of_pytest_9_is_read_as_the_projects_where_pytest_reads_it(
+        tmp_path, monkeypatch, name, text, wanted):
+    (tmp_path / name).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(scorer.metadata, "version", lambda name: "9.0.2")
+    assert (scorer.config_in(tmp_path) is not None) == wanted
+    (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+    first = scorer.config_in(tmp_path).name
+    assert first == (name if wanted else "pytest.ini")
+    monkeypatch.setattr(scorer.metadata, "version", lambda name: "8.4.1")
+    assert scorer.config_in(tmp_path).name == "pytest.ini"
+
+
+def test_a_source_folder_named_in_pytest_toml_has_its_tests_scored(tmp_path):
+    if int(pytest.__version__.split(".")[0]) < 9:
+        pytest.skip("pytest reads a pytest.toml from 9 on")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "calc.py").write_text("ONE = 1\n", encoding="utf-8")
+    (tmp_path / "pytest.toml").write_text(
+        "[pytest]\npythonpath = ['src']\naddopts = ['-k', 'nothing']\n",
+        encoding="utf-8")
+    (tmp_path / "test_one.py").write_text(
+        "import calc\n\n\ndef test_one():\n    assert calc.ONE == 1\n",
+        encoding="utf-8")
+    assert scorer.pytest(tmp_path, ["test_one.py"], project=True) == {
+        "test_one::test_one": True}
 
 
 def test_a_red_gate_that_held_beside_one_that_could_not_is_proven():

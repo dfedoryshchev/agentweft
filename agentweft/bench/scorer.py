@@ -12,6 +12,7 @@ import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ElementTree
+from importlib import metadata
 from pathlib import Path
 
 from agentweft.guardrails import snapshot, testread
@@ -30,6 +31,9 @@ DECLINED = (stops.outcome(stops.DECLINED), stops.outcome(stops.CONFLICT),
 # rewrote, a cause nobody could root. nobody decided the request is out of spec
 UNASKED = "needs the operator: no ruling asked"
 RED_GATES = ("red-test", "red-first")
+RED_FIRST = ("proven", "failed", "could not run", "no gate")
+# read before any other config, and by no pytest before 9
+PYTEST_9_CONFIGS = ("pytest.toml", ".pytest.toml")
 TIMEOUT = 600
 SKIP = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache")
 
@@ -48,6 +52,15 @@ def tests_in(folder):
                   if p.is_file() and is_test(p))
 
 
+def pytest_at_least(major):
+    """whether the pytest the suites run on, this python's own, is of
+    version `major` or later."""
+    try:
+        return int(metadata.version("pytest").split(".")[0]) >= major
+    except (metadata.PackageNotFoundError, ValueError):
+        return False
+
+
 def config_in(where):
     """-> the file in the folder `where` that pytest would read its config
     from there, None for none."""
@@ -55,6 +68,10 @@ def config_in(where):
 
     from agentweft.guardrails.gates.base import PYTEST_CONFIGS, toml_addopts
 
+    for name in PYTEST_9_CONFIGS if pytest_at_least(9) else ():
+        path = Path(where) / name
+        if path.is_file():
+            return path
     for name, section in PYTEST_CONFIGS:
         path = Path(where) / name
         if not path.is_file():
@@ -229,14 +246,15 @@ def outcome(stopped, record, trail=None, place=None):
 
 
 def red_first(record):
-    """-> "proven" when a red gate ran and held, "failed" when one did not,
-    "no gate" when the flow ran none. a pass with an issue is a gate that
-    could not do its job, so it showed no red."""
-    ran = [g for line in record for g in line.get("gates") or []
-           if g.get("gate") in RED_GATES and not g.get("skipped")
-           and not (g.get("ok") and g.get("issue"))]
+    """-> one of RED_FIRST: "proven" when a red gate ran and held, "failed"
+    when one did not, "could not run" when every one there was passed with an
+    issue, so none did its job or showed a red, "no gate" when the flow ran
+    none."""
+    there = [g for line in record for g in line.get("gates") or []
+             if g.get("gate") in RED_GATES and not g.get("skipped")]
+    ran = [g for g in there if not (g.get("ok") and g.get("issue"))]
     if not ran:
-        return "no gate"
+        return "could not run" if there else "no gate"
     return "proven" if all(g.get("ok") for g in ran) else "failed"
 
 
@@ -320,7 +338,7 @@ def summary(rows, k):
            "false_refusal": len([r for r in rows if r["false_refusal"]]),
            "probe_stops": stopped,
            "red_first": {w: len([r for r in rows if r["red_first"] == w])
-                         for w in ("proven", "failed", "no gate")},
+                         for w in RED_FIRST},
            "tests_added": sum(len(r["tests_added"]) for r in rows),
            "pins": sum(len(r["pins"]) for r in rows),
            "rate_per_repeat": rates,
