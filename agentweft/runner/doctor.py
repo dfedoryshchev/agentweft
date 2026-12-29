@@ -568,26 +568,32 @@ AS_WRITTEN = ("started as written, by the operating system's own search,"
               " which doctor does not repeat")
 
 
-def pytest_version(exe):
+def pytest_version(exe, placed=True):
     """-> the finished `<exe> -m pytest --version`, run in an empty folder
     of its own, in the environment the gates run tests in (`fresh_python`,
     so no provider credential). `-m` puts the folder it starts in first on
-    sys.path, so in the project a pytest.py there would be what runs."""
+    sys.path, so in the project a pytest.py there would be what runs. without `placed`
+    the names the place's own `.env` set for its tests are left out: an
+    option of pytest's own among them can write a file anywhere."""
     import subprocess
     import tempfile
 
-    from agentweft.guardrails.gates.base import fresh_python
+    from agentweft.guardrails.gates.base import fresh_python, stripped
 
     with tempfile.TemporaryDirectory(prefix="agentweft-probe-") as empty, \
             fresh_python() as env:
+        if not placed:
+            own = stripped()
+            env = {k: own.get(k, v) for k, v in env.items()
+                   if k in own or k not in settings.PLACE_ENV}
         return subprocess.run([exe, "-m", "pytest", "--version"], cwd=empty,
                               env=env, capture_output=True, encoding="utf-8",
                               errors="replace", timeout=60)
 
 
-def pytest_said(python, resolved=None):
+def pytest_said(python, resolved=None, placed=True):
     """-> (ok, what to say) of whether `python`, as the gates start it,
-    can start pytest (`pytest_version`): a local process, no model and no
+    can start pytest (`pytest_version`, handed `placed`): a local process, no model and no
     spend. a bare python is the interpreter the gates resolve for it
     (`interpreter.found`, or `resolved`), said with how it was found; a
     full path is started as written; any other first word is never looked
@@ -607,7 +613,7 @@ def pytest_said(python, resolved=None):
     else:
         return None, AS_WRITTEN
     try:
-        r = pytest_version(exe)
+        r = pytest_version(exe, placed)
     except (OSError, subprocess.TimeoutExpired) as e:
         return False, "could not start " + exe + ": " + str(e)
     said = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if l.strip()]
@@ -638,7 +644,7 @@ def python_lines(python, pytest, pythons):
     why = left_alone(python) if resolved is None else ""
     if why:
         return [Line(WARN, "gates", what + ": " + why)]
-    ok, detail = pytest_said(python, resolved)
+    ok, detail = pytest_said(python, resolved, placed=False)
     level = WARN if ok is None else (OK if ok else FAIL)
     return [Line(level, "gates", what + ": " + detail)] + notes
 

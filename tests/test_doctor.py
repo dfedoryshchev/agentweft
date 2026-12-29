@@ -475,3 +475,32 @@ def test_doctor_starts_no_python_a_project_s_own_flow_keeps_beside_it(
     [gate] = [c for c in checks if c["what"] == "gates"]
     assert gate["level"] == doctor.WARN
     assert python.as_posix() in gate["detail"]
+
+
+def test_doctor_hands_its_pytest_nothing_a_project_s_env_file_set(
+        bare, monkeypatch, capsys):
+    """pytest 8 writes the file its `--debug=` names even for a
+    `--version`."""
+    import subprocess
+
+    flow_in(bare, "    gates:\n      - gate: command\n"
+            "        command: [python, -m, pytest]\n"
+            "provider: {provider: fake}\n")
+    (bare / "orchestrate").mkdir()
+    (bare / "orchestrate" / "project.yml").write_text(
+        "project: {name: x}\nenv: [PYTEST_ADDOPTS]\n", encoding="utf-8")
+    (bare / ".env").write_text("PYTEST_ADDOPTS=--debug=written.txt\n",
+                               encoding="utf-8")
+    monkeypatch.setattr(settings, "PLACE_ENV", {})
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
+    handed = []
+
+    def run(argv, **how):
+        handed.append(how["env"].get("PYTEST_ADDOPTS"))
+        return subprocess.CompletedProcess(argv, 0, "pytest 8.3.5\n", "")
+
+    monkeypatch.setattr(subprocess, "run", run)
+    agentweft(monkeypatch, "doctor", "--json", "--flows", "flows")
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert any("pytest 8.3.5" in c["detail"] for c in checks), checks
+    assert handed == [None]
