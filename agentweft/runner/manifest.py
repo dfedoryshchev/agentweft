@@ -534,6 +534,13 @@ class Manifest(object):
         if place is not None and state == PASSED:
             self.data["passed"] = {"step": name, "tree": tree(place, own)}
 
+    def again(self, name):
+        """a passed step goes again: a run killed in that go is carried on at
+        it, not at the step that sent the work back."""
+        s = self.step(name)
+        if s is not None and s["state"] == PASSED:
+            s["state"] = REDO
+
     def started_in(self, place, own=None):
         """the place's `tree` as the leg starts, which a run killed before
         its first passed step is compared with."""

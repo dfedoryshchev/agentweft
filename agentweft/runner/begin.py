@@ -21,7 +21,7 @@ from .prompts import flow_path
 from . import prompts
 from . import commits
 from . import (asking, chain, errors, events, fan, leftred, manifest, models,
-               resume, router, ruling, warm)
+               resume, router, ruling, sentback, warm)
 from . import selection
 from . import state
 from . import stops
@@ -1243,10 +1243,14 @@ def set_up(unrecorded):
             record.mark(name, manifest.PASSED, pick_up)
     if found:
         route.ups.update(found.data.get("raised") or {})
-        if undecided(found):
-            route.carry(found.data.get("went_back"))
+        sent = sentback.carry(run, route, found, start) \
+            if undecided(found) else None
+        if sent:
+            if start == run.fan:
+                run.plan = out
+            out, came_from = sent
     record.data["raised"] = route.ups
-    record.data["went_back"] = route.counts
+    sentback.keep(record, run, route, getattr(run, "case_for", None))
     # the id's stamp is local time, which a move to another zone puts back
     record.data["began"] = round(started.timestamp(), 3)
     record.data["brief"] = briefing.kept(run.briefed, run.handed)

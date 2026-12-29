@@ -1563,6 +1563,17 @@ says:
 - what the run has spent so far
 - how many times each step has been sent back, under `raised`, which a
   resume carries on counting from
+- `went_back`, the send-backs counted against the flow's caps (`sent_back`
+  the redos, `missed` the wrong implementations a reviewer named that were
+  sent on, `gate_tries` per step, `wrong_tries` per test), with the reason of
+  each still owed: `told`, the words at the end of the next prompt of a step
+  sent back, by step, and `case`, the case a reviewer sent the test writer for
+  that is not held yet (null for none). the three are written together as each
+  go starts, and a reviewer's redo is no fourth: its page is in the run's
+  folder. a resume of a run that stopped with nothing for a person to judge
+  takes all of them up
+- `began`, when the leg started, in seconds since the epoch, which puts the
+  runs of a flow in order
 - a digest of every file in the flow folder
 - the place's HEAD and the files git calls changed, a digest each
 - the task, the models chosen, the place, `origin` (the run the task started
@@ -2278,6 +2289,9 @@ on any other pass counts for nothing.
 
 a resumed run writes its own journal lines, so a task that stopped and was
 picked up shows once per leg; the `resumes` column is what ties them together.
-a step that stopped while it was being redone is handed the step before it in
-the flow on resume, not the review that sent it back, and the redo count
+
+a step stopped while it was being redone is told on resume why it goes again,
+the review that sent it back or what its gate said, when a provider's limit, a
+kill, the budget or a fault stopped it. after a gate, a park or an answer it is
+handed the step before it in the flow, not the review, and the redo count
 starts again.

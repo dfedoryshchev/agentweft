@@ -144,12 +144,16 @@ class Router(object):
     def next(self, step, handoff):
         """-> the next step, or None when there is nothing left."""
         if handoff.verdict == "redo" and self.sent_back < self.cap:
-            target = self.on_redo.get(step) or self._back_to(step)
+            target = self.sends_to(step)
             if target:
                 self.sent_back = self.sent_back + 1
                 return self.sent_to(target)
         i = self.order.index(step)
         return self.order[i + 1] if i + 1 < len(self.order) else None
+
+    def sends_to(self, step):
+        """-> the step a redo from `step` goes to, None for none."""
+        return self.on_redo.get(step) or self._back_to(step)
 
     def missed_to(self, step):
         """-> the step a WOULD PASS line from `step` goes to, None when `step`

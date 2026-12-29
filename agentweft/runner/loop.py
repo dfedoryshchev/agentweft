@@ -14,7 +14,7 @@ from agentweft.orchestrate import decisions, park
 from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (chain, consult, lead, leftred, manifest, resume, retro, ruling,
-               upkeep, warm)
+               sentback, upkeep, warm)
 from . import ending
 from .errors import disk_full
 from . import state
@@ -544,7 +544,7 @@ def go(leg):
         return True
 
     switched = False
-    case_for = None
+    case_for = getattr(run, "case_for", None)
     apart_for = None
     past_cap = []
     cap_extra = 0
@@ -567,6 +567,7 @@ def go(leg):
     try:
         while step:
             lap.to("sizing")
+            sentback.keep(record, run, route, case_for)
             before.clear()
             if step in run.cut:
                 step = route.next(step, EMPTY)
@@ -642,6 +643,11 @@ def go(leg):
             cleared = None
             run.order.watch(step, writes)
             print("started " + step)
+            record.again(step)
+            if run.gate_said:
+                # the save as the call goes out is left out for a step that
+                # was the last one asked too
+                record.save(run.budget)
             handed = out
             given[step] = handed
             lap.to("snapshot")
@@ -1222,7 +1228,7 @@ def go(leg):
                     route.cap += 1
                     cap_extra += 1
                     stuck = False
-                    target = route.on_redo.get(step) or route._back_to(step)
+                    target = route.sends_to(step)
                     past_cap[:] = [target, step] if target else []
                 elif how == CAP_THROUGH:
                     entry.would_let = {"by": run.lead,
@@ -1323,7 +1329,7 @@ def go(leg):
                 # same verdict twice it would be sent the same prompt
                 out = handed
             if already:
-                out = given.get(named, out)
+                out = handed_to(named)
             came_from = step
             step = nxt
         lap.to("finish")

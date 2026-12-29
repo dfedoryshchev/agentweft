@@ -536,6 +536,9 @@ def test_a_record_with_no_counts_or_counts_that_are_none_starts_at_none(
         path = first / "manifest.json"
         said = json.loads(path.read_text(encoding="utf-8"))
         said.pop("went_back", None)
+        # words told twice make the prompt of the go before, which the run
+        # answers from its cache
+        said.pop("told", None)
         if kept is not None:
             said["went_back"] = kept
         path.write_text(json.dumps(said), encoding="utf-8")
