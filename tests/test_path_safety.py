@@ -630,3 +630,31 @@ def test_a_leg_whose_words_do_not_fit_the_disk_holds_no_place(
     assert door.holder(place) is None
     legs = tmp_path / "runs" / ".legs"
     assert [p.name for p in legs.iterdir() if p.suffix != ".door"] == []
+
+
+@pytest.mark.parametrize("detached", [True, False])
+def test_a_start_whose_disk_fills_once_its_leg_runs_still_names_the_leg(
+        tmp_path, monkeypatch, detached):
+    from agentweft.runner import door
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(door, "LAUNCH", [sys.executable, "-S", "-c", "pass"])
+    monkeypatch.setattr(door, "flow_args", lambda: [])
+    place = tmp_path / "place"
+    place.mkdir()
+    real, started = subprocess.Popen, []
+    with monkeypatch.context() as m:
+
+        def popen(*a, **kw):
+            started.append(real(*a, **kw))
+            FullFor(m, "")
+            return started[0]
+
+        m.setattr(door.subprocess, "Popen", popen)
+        try:
+            said = door.start("f", place=place, detached=detached)
+        finally:
+            started[0].wait()
+    assert said == {"run": said["run"],
+                    **({"pid": started[0].pid} if detached else {"exit": 0})}
+    assert door.holder(place) == (said["run"] if detached else None)

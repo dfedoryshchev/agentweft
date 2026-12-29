@@ -674,11 +674,12 @@ def held_by(place, run_id, pid):
                     encoding="utf-8")).get("origin")
             except (OSError, ValueError, AttributeError, RecursionError):
                 origin = None
-            path.write_text(json.dumps({"run": run_id,
-                                        "origin": origin or run_id,
-                                        "pid": pid, "born": born,
-                                        "place": str(place)}),
-                            encoding="utf-8")
+            # on a disk that filled since, the hold stands as it was taken:
+            # the leg runs, and its own registration names it
+            with contextlib.suppress(OSError):
+                manifest.written_whole(path, json.dumps(
+                    {"run": run_id, "origin": origin or run_id, "pid": pid,
+                     "born": born, "place": str(place)}).encode("utf-8"))
 
 
 def let_go(leg):
@@ -719,7 +720,8 @@ def spawn(argv, run_id, env, detached):
         except BaseException:
             let_end(p, run_id, by)
             raise
-        output.write_text(said + told, encoding="utf-8")
+        with contextlib.suppress(OSError):
+            output.write_text(said + told, encoding="utf-8")
         return p.returncode
     out = open(output, "ab")
     kw = {"env": env, "stdin": subprocess.DEVNULL, "stdout": out,
@@ -747,8 +749,11 @@ def spawn(argv, run_id, env, detached):
     if sys.platform != "win32":
         with REAPING:
             STARTED.append(p)
-    write_leg(run_id, {"pid": p.pid, "born": tree.born(p.pid), "apart": apart,
-                       "argv": list(argv)})
+    # the leg runs from here on, so a disk that filled since may not make its
+    # start read as one that failed: what the leg registers names it as well
+    with contextlib.suppress(OSError):
+        write_leg(run_id, {"pid": p.pid, "born": tree.born(p.pid),
+                           "apart": apart, "argv": list(argv)})
     return p.pid
 
 
