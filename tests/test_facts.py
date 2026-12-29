@@ -193,3 +193,31 @@ def test_the_run_heals_the_store_before_its_first_step(tmp_path, monkeypatch,
     printed = capsys.readouterr().out
     assert "facts: F-0001 moved: pkg/a.py:4-6" in printed
     assert printed.index("facts: F-0001") < printed.index("started worker.md")
+
+
+def test_healing_a_store_file_keeps_bytes_it_does_not_rewrite(tmp_path):
+    put(tmp_path, "pkg/a.py", "\n".join(CODE))
+    at = anchor_on(tmp_path, "pkg/a.py", 3, 5)
+    store = tmp_path / "facts" / "pkg" / "a.py.md"
+    store.parent.mkdir(parents=True)
+    text = entry("F-0001", "pkg/a.py", "caf\u00e9 lines raise", at)
+    store.write_bytes(text.replace("\n", "\r\n").encode("latin-1"))
+    put(tmp_path, "pkg/a.py", "\n".join(["# a header"] + CODE))
+    [change] = facts.heal(tmp_path, today="2026-10-22")
+    assert change.how == "moved"
+    kept = store.read_bytes()
+    assert b"caf\xe9 lines raise\r\n" in kept
+    assert b"\n" not in kept.replace(b"\r\n", b"")
+
+
+def test_healing_a_store_file_of_mixed_line_ends_adds_no_return(tmp_path):
+    put(tmp_path, "pkg/a.py", "\n".join(CODE))
+    at = anchor_on(tmp_path, "pkg/a.py", 3, 5)
+    store = tmp_path / "facts" / "pkg" / "a.py.md"
+    store.parent.mkdir(parents=True)
+    text = entry("F-0001", "pkg/a.py", "it raises", at)
+    store.write_bytes(text.replace("\n", "\r\n", 1).encode("utf-8"))
+    put(tmp_path, "pkg/a.py", "\n".join(["# a header"] + CODE))
+    [change] = facts.heal(tmp_path, today="2026-10-22")
+    assert change.how == "moved"
+    assert b"\r" not in store.read_bytes()

@@ -455,11 +455,16 @@ def heal(root, today=None):
     today = today or datetime.date.today().isoformat()
     out = []
     for path in files(root):
-        text = path.read_text(encoding="utf-8", errors="replace")
+        raw = path.read_bytes()
+        # not read with replace: a file saved in another encoding would
+        # lose its letters for good when it is written back
+        text = raw.decode("utf-8", errors="surrogateescape")
         head, found = parse(text, file=path)
         made = [c for c in (heal_one(root, f, today) for f in found) if c]
         if made:
-            write(path, head, found)
+            crlf = raw.count(b"\r\n")
+            write(path, head, found, eol="\r\n" if crlf
+                  and crlf == raw.count(b"\n") else "\n")
             out.extend(made)
     return out
 
@@ -844,9 +849,10 @@ def index_lines(found):
     return out
 
 
-def write(path, head, found):
+def write(path, head, found, eol="\n"):
     """the one writer of a facts file: the runner's, never a step's."""
     from agentweft.runner.manifest import written_whole
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    written_whole(path, render(head, found).encode("utf-8"))
+    text = render(head, found).replace("\n", eol)
+    written_whole(path, text.encode("utf-8", errors="surrogateescape"))
