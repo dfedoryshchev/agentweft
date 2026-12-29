@@ -471,6 +471,23 @@ def take(place, run_id, pid=None, after=None, origin=None):
     raise ValueError(str(place) + " has a run in progress: a leg starting")
 
 
+def took_or_let_go(run_id, place, pid, **more):
+    """`take` for a leg id just picked; an id refused its place is let go,
+    since no leg ever has it."""
+    try:
+        take(place, run_id, pid, **more)
+    except BaseException:
+        unpicked(run_id)
+        raise
+
+
+def unpicked(run_id):
+    try:
+        Path(str(kept(run_id)) + ".json").unlink()
+    except OSError:
+        pass
+
+
 def holding(place):
     """-> (the hold's text as read, the run holding `place` or None): a
     hold read as stale still holds while the leg it names runs by what
@@ -799,7 +816,7 @@ def start(flow, task=None, place=None, task_by="operator:cli", args=(),
             raise ValueError(str(place) + " has a run in progress: " + busy)
     run_id = new_id(flow)
     if place is not None:
-        take(place, run_id, None if detached else os.getpid())
+        took_or_let_go(run_id, place, None if detached else os.getpid())
     argv = [flow] + (["--force"] if off_day(flow) else []) + flow_args()
     if place is not None:
         argv = argv + ["--workdir", str(place)]
@@ -1059,8 +1076,8 @@ def next_leg(run, found, more, env, detached):
     place = kept_.get("workdir")
     run_id = new_id(found["flow"])
     if place:
-        take(place, run_id, None if detached else os.getpid(),
-             after=folder.name, origin=found["run"])
+        took_or_let_go(run_id, place, None if detached else os.getpid(),
+                       after=folder.name, origin=found["run"])
     more = list(more)
     if "--answer" in more:
         # a pasted answer can exceed the command line's length limit, which

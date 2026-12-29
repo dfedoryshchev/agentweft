@@ -502,3 +502,28 @@ def test_a_settle_s_lock_made_before_the_clock_was_set_back_is_taken(
     os.utime(str(lock), (ahead, ahead))
     with door.settling("f-1") as mine:
         assert mine is True
+
+
+def a_waiting_run(tmp_path, place, run="f-1"):
+    """-> the result object of a run on record as waiting on a question."""
+    record = door.manifest.Manifest.new(
+        Path(door.state.RUNS) / run, run, "f", "f", ["a.md"], ("d", {}),
+        workdir=str(place))
+    record.data["state"] = door.manifest.STOPPED
+    record.data["stopped"] = {"step": "a.md", "cause": "parked", "why": "?"}
+    record.save()
+    return {"run": run, "leg": run, "flow": "f"}
+
+
+def test_a_start_or_an_answer_refused_its_place_leaves_no_id_behind(frozen):
+    tmp_path, spawned = frozen
+    place = a_place(tmp_path, "a")
+    found = a_waiting_run(tmp_path, place)
+    door.hold(place, "g-1", pid=os.getpid())
+    with pytest.raises(ValueError, match="in progress"):
+        door.start("f", place=place, detached=True)
+    with pytest.raises(ValueError, match="in progress"):
+        door.next_leg("f-1", found, [], {}, True)
+    assert spawned == []
+    legs = Path(door.state.RUNS) / door.LEGS
+    assert sorted(p.name for p in legs.glob("*.json")) == []
