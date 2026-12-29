@@ -1,0 +1,354 @@
+"""the gates on a declared suite (`suites.py`), judged by its results file.
+
+a gate whose command carries a suite hands over to here at its top. each run
+of the runner is told to write its results to a path of its own, so a file
+an earlier run left is never read, and `suites.outcome` says what happened.
+an exit code alone shows nothing here: red is a test that failed, green is
+one that ran and passed.
+
+a declared suite has no replay: nothing of it runs in a checkout of the start
+commit, which holds no node_modules. while no product file has moved the
+place is the start, and red is shown there. once one has, red against the
+start cannot be shown any more, and that is said in those words.
+"""
+import subprocess
+import tempfile
+from collections import namedtuple
+from pathlib import Path
+
+from . import suites
+from .gates.base import captured, fresh_python, not_found
+from .snapshot import WHOLE_FILE, _sha, changed
+
+LINE = "TEST:"
+ONE_FILE = 120
+NO_REPLAY = "this suite has no replay"
+# what a run of the runner showed: `needs` is a program that did not start,
+# `late` whether its time ran out
+Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
+
+
+def of(cmd):
+    """-> the Suite a gate's command carries, None for any other command."""
+    return getattr(cmd, "suite", None)
+
+
+def started(suite, place, seconds, read, file=None, keep=None):
+    """-> the Ran of one run of `suite` in `place`, on `file` or on every
+    file: `read(exit, results, console)` gives its outcome. `keep(console,
+    results)` keeps the run."""
+    argv = suite.command(file is not None, results=True)
+    # a runner that was ended may still hold its file on windows
+    with tempfile.TemporaryDirectory(prefix="agentweft-results-",
+                                     ignore_cleanup_errors=True) as tmp:
+        path = Path(tmp) / "results.xml"
+        argv = [file if w == suites.TEST
+                else w.replace(suites.RESULTS, str(path)) for w in argv]
+        try:
+            with fresh_python(where=place) as env:
+                r = captured(argv, subprocess.run, cwd=str(place), env=env,
+                             timeout=seconds)
+        except subprocess.TimeoutExpired:
+            return Ran(suites.Outcome(suites.BROKE, "timed out after "
+                                      + str(seconds) + "s, so its results are"
+                                      " not read"), late=True)
+        except OSError as e:
+            said = not_found(argv[0], e) if isinstance(e, FileNotFoundError) \
+                and Path(place).is_dir() else "cannot start " + argv[0] \
+                + ": " + (e.strerror or str(e))
+            return Ran(suites.Outcome(suites.BROKE, said), needs=argv[0])
+        console = r.stdout + "\n" + r.stderr
+        if keep is not None:
+            keep(console, path)
+        return Ran(read(r.returncode, path, console))
+
+
+def one(suite, file, place, seconds=None, keep=None):
+    """-> the Ran of the test file `file`, a path from `place`."""
+    return started(
+        suite, place, seconds or suite.timeout or ONE_FILE,
+        lambda exit, path, console: suites.outcome(suite, file, exit, path,
+                                                   console), file, keep)
+
+
+def failed(gate, ran, said):
+    """-> the fail of `gate` for a run that is not what it asks for. one that
+    could not run is the gate's own, and the step is not sent back for it; a
+    run out of time is sent back, since a test or code the step wrote can
+    hang."""
+    if ran.late:
+        return gate.could_not(False, said, "could not finish: "
+                              + ran.outcome.said)
+    if ran.outcome.state != suites.BROKE:
+        return gate.fail(said)
+    r = gate.broke(said)
+    r.needs = ran.needs
+    return r
+
+
+def place_of(gate):
+    return Path(gate.where) if gate.where else Path.cwd()
+
+
+def seconds_of(gate):
+    return int(gate.opts["timeout"]) if gate.opts.get("timeout") else None
+
+
+def keeper(gate, side):
+    return gate.kept.to(gate.name, side) if gate.kept is not None else None
+
+
+# --- which files
+
+
+def on_line(text):
+    """-> what the first `TEST:` line of `text` says, "" for none."""
+    for line in (text or "").splitlines():
+        if line.strip().startswith(LINE):
+            return line.strip()[len(LINE):].replace("`", "").strip()
+    return ""
+
+
+def named(text, place):
+    """-> (the test files the `TEST:` line of `text` names, as paths from
+    `place`, the words of it that are none). the file is what this runner
+    takes, so a title after `::` is left out, up to the next file."""
+    said = on_line(text)
+    if not said:
+        return [], []
+    files, other, title = [], [], False
+    for word in said.replace(",", " ").split():
+        head, cut, _ = word.partition("::")
+        found = _file(head, place)
+        if found:
+            files.append(found)
+            title = bool(cut)
+            continue
+        # `file - title` and `file (a remark)` name the file too
+        title = title or bool(files) and (word == "-" or word[0] == "(")
+        if not title:
+            other.append(word)
+    whole = _file(said.split("::")[0], place) if other else ""
+    # a path may hold a space
+    return ([whole], []) if whole else (list(dict.fromkeys(files)), other)
+
+
+def _file(said, place):
+    """-> `said` as a path from `place` when it is a file in it, else "". one
+    that starts with a dash would reach the runner as an option."""
+    from .gates.redtest_gate import other_share
+
+    said = said.strip().rstrip(".").strip()
+    if not said or said.startswith("-") or other_share(said, place):
+        return ""
+    try:
+        path = (Path(place) / said).resolve()
+        rel = path.relative_to(Path(place).resolve()).as_posix()
+        return rel if path.is_file() and not rel.startswith("-") else ""
+    except (OSError, ValueError):
+        return ""
+
+
+def runs(suite, rel):
+    """whether `rel`, a test file by its path from the place, is one to run
+    and not a helper or a snapshot: by its name, or by the suite's globs."""
+    if WHOLE_FILE.search(rel.rpartition("/")[2]):
+        return True
+    return any(g is not None and g.match(rel)
+               for g in (suites._glob(p) for p in suite.files))
+
+
+def written(suite, start):
+    """-> the test files to run that the run added or changed, from the
+    place."""
+    return [rel for rel in (start.from_place(r) for r, _ in
+                            start.test_changes()) if runs(suite, rel)]
+
+
+def moved(start):
+    """-> the product files, from the place, not as the run started."""
+    return sorted(start.from_place(rel) for rel in changed(
+        start.product, start.product_now()))
+
+
+def as_started(suite, start, files):
+    """whether each of `files` ({file: (state, why)}, tests the run started
+    with, red in the place) was red as the run started too: a test in it
+    failed, and since the start nothing moved but other test files."""
+    return all(state == suites.RED for state, _ in files.values()) \
+        and not moved(start) and all(
+            runs(suite, start.from_place(r)) for r, _ in start.test_changes())
+
+
+def held(order):
+    """-> {file: sha256} of the tests the run's red proof is on, {} for no
+    proof."""
+    proof = getattr(order, "proof", None) or {}
+    out = dict(proof.get("tests") or {})
+    out.update((proof.get("again") or {}).get("tests") or {})
+    return out
+
+
+# --- the red-test gate
+
+
+def red_test(gate, suite, text, want_red):
+    """-> what the red-test gate says of a suite's test files."""
+    from .gates.redtest_gate import says_no_test
+
+    place = place_of(gate)
+    if want_red and says_no_test(text):
+        return gate.fail("the " + LINE + " line says no test was written, so"
+                         " there is no test to run red")
+    files, other = named(text, place)
+    if not files and not other and not want_red:
+        files = sorted(f for f in held(gate.order) if _file(f, place))
+        for answer in reversed(gate.earlier):
+            if files:
+                break
+            files, other = named(answer, place)
+    if other:
+        return gate.fail(", ".join(other) + " on the " + LINE + " line is no"
+                         " file in " + str(place) + ". write the line as the"
+                         " test file, or several, apart by spaces or commas")
+    if not files:
+        return gate.could_not(False, "no " + LINE + " line, so there is no"
+                              " test to run", "could not run a test: no "
+                              + LINE + " line names one")
+    return red(gate, suite, files, place) if want_red \
+        else green(gate, suite, files, place)
+
+
+def green(gate, suite, files, place):
+    said = []
+    for f in files:
+        ran = one(suite, f, place, seconds_of(gate), keeper(gate, "place"))
+        if ran.outcome.state != suites.GREEN:
+            return failed(gate, ran, "not green: " + named_in(f, ran.outcome))
+        said.append(named_in(f, ran.outcome))
+    return naming(gate.ok("green: " + "; ".join(said)), files)
+
+
+def red(gate, suite, files, place):
+    """red shown in the place. it is the start while no product file moved;
+    after that a test sent back for passes once the run holds a red proof,
+    and what the pass says never calls it red."""
+    start = gate.start
+    proof = held(gate.order)
+    code = moved(start) if start is not None and start.hashed else []
+    if code and not proof:
+        return gate.broke("could not show red: product code is written ("
+                          + short(code) + ") and " + NO_REPLAY)
+    extra = [] if start is None or not start.hashed or code else [
+        f for f in written(suite, start) if f not in files
+        and f not in proof]
+    shown, pins, after, beside, would = {}, [], [], [], []
+    for f in files + extra:
+        ran = one(suite, f, place, seconds_of(gate), keeper(gate, "place"))
+        state, said = ran.outcome.state, named_in(f, ran.outcome)
+        if state == suites.GREEN:
+            if f in files and f in proof and not code:
+                return gate.fail(f + " passes before the patch, and the run"
+                                 " showed it red: " + said)
+            pins.append(f)
+            would.append(f + " is a pin: every test in it passes as the code"
+                         " stands, so nothing showed it red")
+        elif state == suites.RED and code:
+            after.append(said)
+        elif state in (suites.RED, suites.LOAD) and not code:
+            shown[f] = (state, ran.outcome.why)
+            beside.append(red_said(f, ran.outcome, start))
+        elif f in files:
+            return failed(gate, ran, "not red: " + said + (
+                ", on the code as it is now" if state == suites.LOAD else ""))
+        else:
+            would.append(f + " was added, the " + LINE + " line does not name"
+                         " it, and it shows nothing: " + said)
+    if not proof and not shown:
+        return gate.fail("the test passed before the patch: "
+                         + ", ".join(files))
+    out = gate.ok()
+    out.detail = "; ".join(
+        (["red, " + ", ".join(beside)] if beside else [])
+        + ["fails on the code as it is now, not shown red on the start (product"
+           " code is written and " + NO_REPLAY + "): " + s for s in after]
+        + (["not shown red, listed as a pin: " + ", ".join(pins)]
+           if pins else []))
+    out.would = would
+    out.files = shown or None
+    return naming(out, files)
+
+
+def red_said(file, outcome, start):
+    if outcome.state == suites.LOAD:
+        said = file + " did not load" + (": " + outcome.why if outcome.why
+                                         else "") \
+            + "; red only if the change adds it"
+    else:
+        said = named_in(file, outcome)
+    if start is not None and any(
+            rel in start.tests and start.from_place(rel) == file
+            for rel, _ in start.test_changes()):
+        said += " (the run found this file: read that the failing test is one" \
+            " the step wrote)"
+    return said
+
+
+def named_in(file, outcome):
+    """-> an outcome's words, which name the file or have it put before
+    them."""
+    return outcome.said if outcome.said.startswith(file) \
+        else file + ": " + outcome.said
+
+
+def naming(r, files):
+    r.named = list(files)
+    return r
+
+
+def short(names, most=3):
+    return ", ".join(names[:most]) + (
+        " and " + str(len(names) - most) + " more" if len(names) > most
+        else "")
+
+
+def on_files(text, files):
+    """-> `text` with its first `TEST:` line naming the files alone, for the
+    readers after the gate, as it was when it does already."""
+    now = LINE + " " + " ".join(files)
+    lines = (text or "").split("\n")
+    for i, line in enumerate(lines):
+        if line.strip().startswith(LINE):
+            if on_line(line) != " ".join(files):
+                lines[i] = now
+            break
+    return "\n".join(lines)
+
+
+def proof_of(r):
+    """-> what the red proof keeps of a red a suite showed, {} for any
+    other: {file: [how it was red, what it said]}."""
+    files = getattr(r, "files", None)
+    return {"seen": dict((f, list(s)) for f, s in files.items())} \
+        if files else {}
+
+
+def one_said(suite, file, place, seconds=None, keep=None):
+    """-> the (state, kind) `RedFirstGate.one` gives, read from the results
+    file. a file that did not load is an `error`, and a run that shows
+    neither red nor green is none of its words, so nothing reads it as
+    one."""
+    o = one(suite, file, place, seconds, keep).outcome
+    if o.state in (suites.RED, suites.GREEN):
+        return o.state, o.why
+    if o.state == suites.LOAD:
+        return "error", "did not load" + (": " + o.why if o.why else "")
+    return ("could not start: " if o.state == suites.BROKE else "") + o.said, \
+        ""
+
+
+def sha_now(place, f):
+    try:
+        return _sha((Path(place) / f).read_bytes())
+    except OSError:
+        return None

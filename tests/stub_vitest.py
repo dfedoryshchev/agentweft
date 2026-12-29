@@ -1,0 +1,72 @@
+"""stands in for vitest in the tests of a declared suite, so none of them
+needs node: `python stub_vitest.py <log> run [file] <options>`.
+
+it picks its files as vitest does, every `*.test.*` file of the folder whose
+path holds the word asked for, and writes for each what vitest 4.0.18 was
+recorded writing (fixtures/vitest-4.0.18). a test file here is one word that
+src/util.ts has to hold for it to pass, or a line that says what it does:
+`!load <word>` does not load until the word is there, and `!skip`, `!stray`,
+`!hookall`, `!hookafter`, `!pass`, `!fail`, `!hang` and `!die` do that
+whatever the code holds.
+"""
+import re
+import sys
+import time
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+RECORDED = Path(__file__).resolve().parent / "fixtures" / "vitest-4.0.18"
+SKIP = ("node_modules", ".git")
+# the state a file is in, the recording of it, and whether vitest exits 1
+AS = {"pass": ("ok", 0), "fail": ("red", 1), "load": ("load", 1),
+      "skip": ("skip", 0), "stray": ("stray", 1), "hookall": ("hookall", 1),
+      "hookafter": ("hookafter", 1)}
+
+
+def state_of(text, code):
+    said = text.strip()
+    if not said.startswith("!"):
+        return "pass" if said in code else "fail"
+    how, _, word = said[1:].partition(" ")
+    return "pass" if how == "load" and word in code else how
+
+
+def main(argv):
+    log, words = Path(argv[0]), argv[1:]
+    with log.open("a", encoding="utf-8") as f:
+        f.write(ascii(words) + "\n")
+    if words[:1] != ["run"]:
+        return 1
+    asked = [w for w in words[1:] if not w.startswith("-")]
+    code = Path("src/util.ts")
+    code = code.read_text(encoding="utf-8") if code.is_file() else ""
+    suites, exit = [], 0
+    for path in sorted(Path(".").rglob("*.test.*")):
+        file = path.as_posix()
+        if any(p in SKIP for p in path.parts) or path.suffix == ".snap" \
+                or asked and not any(a in file for a in asked):
+            continue
+        how = state_of(path.read_text(encoding="utf-8"), code)
+        if how == "hang":
+            time.sleep(60)
+        if how == "die":
+            print("Error: the config does not load", file=sys.stderr)
+            return 1
+        name, bad = AS[how]
+        text = (RECORDED / (name + ".xml")).read_text(encoding="utf-8")
+        suites.append(re.search(r"<testsuite .*</testsuite>", text, re.S)
+                      .group(0).replace("src/" + name + ".test.js",
+                                        escape(file, {'"': "&quot;"})))
+        exit = exit or bad
+    if not suites:
+        exit = 1
+    out = next((w.partition("=")[2] for w in words
+                if w.startswith("--outputFile=")), "")
+    if out:
+        Path(out).write_text("<testsuites>" + "".join(suites)
+                             + "</testsuites>", encoding="utf-8")
+    return exit
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

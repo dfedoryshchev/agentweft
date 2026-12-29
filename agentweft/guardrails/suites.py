@@ -13,9 +13,8 @@ once, as the run starts. the command is a list like any other that carries its
 suite, so whatever reads it from the flow has both. with no `tests:` the flow
 is handed back as it is.
 
-`outcome` reads what one test file did from the results file the runner wrote.
-no gate asks it yet: each reads the exit code, as it does for any command it
-has no reader for.
+`outcome` reads what one test file did from the results file the runner wrote,
+for the gates (`suitegates.py`).
 """
 import copy
 import posixpath
@@ -65,7 +64,8 @@ ADAPTERS = {
 # what one test file did in a run (`outcome`)
 RED, GREEN, LOAD, NONE, STRAY, BROKE = ("red", "green", "load", "none",
                                         "stray", "broke")
-Outcome = namedtuple("Outcome", "state said")
+# `why` is what the failure itself said, "" for a state that has none
+Outcome = namedtuple("Outcome", "state said why", defaults=("",))
 # the suite vitest's newer junit reporter writes for an unhandled error
 STRAYS = "vitest unhandled errors"
 WITHIN = " > "
@@ -242,11 +242,11 @@ def outcome(suite, file, exit, results, console=""):
         why = _why(red[0])
         return Outcome(RED, str(len(red)) + " of " + _tests(len(tests))
                        + " failed. " + _cut(red[0].get("name") or "")
-                       + (": " + why if why else ""))
+                       + (": " + why if why else ""), why)
     if unloaded is not None:
         why = _why(unloaded)
         return Outcome(LOAD, file + " did not load, so no test in it ran"
-                       + (": " + why if why else ""))
+                       + (": " + why if why else ""), why)
     if not held:
         there = sorted({_rel(c.get("classname") or "")
                         for c in root.iter("testcase")})

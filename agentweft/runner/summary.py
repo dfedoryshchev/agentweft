@@ -683,6 +683,7 @@ def authority(blocks, decided_in_run):
 def gate_commands(fm, step, output):
     """-> the command behind each gate the flow declares on `step`, in
     declaration order, "" for a gate that runs nothing."""
+    from agentweft.guardrails import suitegates
     from agentweft.guardrails.gates.redtest_gate import named_test
 
     for s in fm.steps:
@@ -695,7 +696,8 @@ def gate_commands(fm, step, output):
                 # it runs every new test, so no one name stands for it
                 cmd = " ".join(str(a) for a in cmd)
             elif isinstance(cmd, (list, tuple)):
-                named = named_test(output or "")
+                named = suitegates.on_line(output) if suitegates.of(cmd) \
+                    else named_test(output or "")
                 cmd = " ".join(named if a == "{test}" and named else str(a)
                                for a in cmd)
             out.append(cmd if isinstance(cmd, str) else "")

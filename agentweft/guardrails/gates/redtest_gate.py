@@ -3,7 +3,7 @@ import re
 import subprocess
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import testread, worktree
+from agentweft.guardrails import suitegates, testread, worktree
 from agentweft.guardrails.snapshot import changed
 
 from .base import Gate, captured, fresh_python, not_found, register
@@ -63,6 +63,8 @@ class RedTestGate(Gate):
             return self.fail(marker + " still there after the patch")
         said = "red" if want_red else "green"
         cmd = self.opts.get("command")
+        if suitegates.of(cmd):
+            return suitegates.red_test(self, cmd.suite, text, want_red)
         if not cmd:
             r = self.ok(said + ", as claimed - nothing was run")
             r.ran = False

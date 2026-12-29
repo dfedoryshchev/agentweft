@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
-from agentweft.guardrails import boundary, police, redact, rulings
+from agentweft.guardrails import boundary, police, redact, rulings, suitegates
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import OBSERVED, Result, observing
 from agentweft.guardrails.gates.redfirst_gate import said_of
@@ -29,7 +29,8 @@ def shown(step, results, output):
             continue
         if r.gate == "red-test" and r.detail.startswith("red") \
                 and "nothing was run" not in r.detail:
-            named = named_test(output or "")
+            named = ", ".join(getattr(r, "files", None) or ()) \
+                or named_test(output or "")
             out.append("- " + step + "'s red-test gate ran "
                        + (named or "the test") + " before any later step"
                        " started, and it failed (" + r.detail + ")")
@@ -471,7 +472,8 @@ def check_step(run, route, step, out, run_dir=None):
     out.meta["ungated"] = not results
     ids = [r.named for r in results if r.ok and r.named]
     if ids:
-        named = as_ids(out.output, ids[0])
+        named = suitegates.on_files(out.output, ids[0]) \
+            if getattr(run, "suites", None) else as_ids(out.output, ids[0])
         if run_dir is not None and named != out.output and \
                 (Path(run_dir) / step).is_file():
             # a later leg reads the step back from this file and holds it to

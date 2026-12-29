@@ -213,15 +213,7 @@ tests:
 
 # a run over the shipped fix-with-test, with a script standing in for the
 # runner: a file is red while the product lacks the word it asks for
-STUB = """import sys
-from pathlib import Path
-Path(LOG).open("a").write(ascii(sys.argv[1:]) + chr(10))
-files = [a for a in sys.argv[2:] if not a.startswith("-")]
-files = files or [str(p) for p in Path("src").rglob("*.test.ts")]
-said = Path("src/util.ts").read_text()
-sys.exit(1 if any(Path(f).read_text().strip() not in said for f in files)
-         else 0)
-"""
+STUB = Path(__file__).resolve().parent / "stub_vitest.py"
 WORKER_SAID = "FAILS: count is not there" + NL + "TEST: src/count.test.ts" + NL
 
 
@@ -236,12 +228,10 @@ def web(tmp_path):
     git(place, "add", ".")
     git(place, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm",
         "start")
-    stub = tmp_path / "stub.py"
-    stub.write_text(STUB.replace("LOG", repr(str(tmp_path / "log.txt"))),
-                    encoding="utf-8")
     named = tmp_path / "web.yml"
-    named.write_text(json.dumps(raw(start=[sys.executable, str(stub)])),
-                     encoding="utf-8")
+    named.write_text(json.dumps(raw(start=[
+        sys.executable, str(STUB), str(tmp_path / "log.txt")])),
+        encoding="utf-8")
     return place
 
 
@@ -286,7 +276,7 @@ def test_a_shipped_flow_runs_on_the_declared_runner(web, tmp_path,
         "count the words", "--project", tmp_path / "web.yml")
     assert code == stops.EXIT_OK, read(folder / "handoff.md")
     ran = read(tmp_path / "log.txt")
-    assert "['run', 'src/count.test.ts', '--allowOnly=false']" in ran
+    assert "['run', 'src/count.test.ts', '--reporter=junit'," in ran
     assert "['run', '--allowOnly=false']" in ran
     steps = [(s, p) for s, p in sent if s in ("worker.md", "patcher.md")]
     assert len(steps) == 2
@@ -435,7 +425,8 @@ def test_the_report_names_the_command_that_ran(web, tmp_path, monkeypatch):
     assert code == stops.EXIT_OK
     ran = [g["command"] for g in report.of_run(folder.name)["gates"]
            if g["command"]]
-    assert ran and all("stub.py run" in c for c in ran), ran
+    assert ran and all("stub_vitest.py" in c for c in ran), ran
+    assert any("run src/count.test.ts " in c for c in ran), ran
     # a kept file this version no longer takes costs the report nothing
     (folder / project.KEPT).write_text("project: {name: x}\nwas: 1\n",
                                        encoding="utf-8")

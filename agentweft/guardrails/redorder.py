@@ -57,7 +57,7 @@ import posixpath
 import time
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import testedits, testread, worktree
+from agentweft.guardrails import suitegates, testedits, testread, worktree
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.snapshot import _git, _sha, collected, is_test
 
@@ -262,7 +262,10 @@ class Order(object):
             if not r.ok:
                 continue
             files, named = [], ""
-            if r.gate == "red-test" and r.detail.startswith("red, exit"):
+            suite = getattr(r, "files", None) if r.gate == "red-test" else None
+            if suite:
+                files, named = list(suite), " ".join(suite)
+            elif r.gate == "red-test" and r.detail.startswith("red, exit"):
                 named = named_test(output or "")
                 files = [n.split("::")[0] for n in named.split()]
             elif r.gate == "red-first" and r.tests:
@@ -275,7 +278,7 @@ class Order(object):
                 there = self.supplied()
                 found = [there[k] for k in keys if k in there]
                 source = "supplied"
-                if found and not self.red_at_start(named.split()):
+                if found and not self.red_at_start(suite or named.split()):
                     found = []
             if found:
                 # a supplied red was there at the start, so every test the
@@ -292,7 +295,8 @@ class Order(object):
                         "ids": ids, "nodes": nodes,
                         "text": self.texts(nodes),
                         "shapes": self.shapes(nodes),
-                        "conftests": self.conftests(dict(found))}
+                        "conftests": self.conftests(dict(found)),
+                        **suitegates.proof_of(r)}
         return None
 
     def shown_again(self, step, writes, results, output):
@@ -515,7 +519,10 @@ class Order(object):
         """whether `test` fails on an assertion in a checkout of the start
         commit holding the place as it started: no conftest, helper or
         tooling a step wrote since. a setup or collection error, no start
-        commit, or no command to run it with is no."""
+        commit, or no command to run it with is no. a declared suite has no
+        such checkout: there `test` is what its gate saw (`Result.files`)."""
+        if suitegates.of(self.cmd):
+            return suitegates.as_started(self.cmd.suite, self.start, test)
         if not self.cmd or not self.start.start:
             return False
         gate = RedFirstGate(command=self.cmd)

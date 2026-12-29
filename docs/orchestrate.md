@@ -383,11 +383,39 @@ and goes on. the acceptance checks are written for pytest, so they make no call
 and say why.
 
 one suite, and vitest is the only runner there is. a project on pytest needs no
-`tests:`. the gates read this runner as they read any command they have no
-reader for, by its exit code: vitest exits 1 for a test that failed, for a file
-that did not load and for a filter that matched nothing, and node exits 1 when
-vitest is not installed, so red here means "exited 1" and no more. that holds
-for the red-first gate too, which runs in a checkout of the start commit: git
+`tests:`.
+
+vitest exits 1 for a test that failed, for a file that did not load and for a
+filter that matched nothing, and node exits 1 when vitest is not installed. so
+the red-test gate reads the junit file it tells the runner to write, a new one
+each run:
+
+| what the file says of the test file | red wanted | green wanted |
+|---|---|---|
+| a test ran and failed | red | fails |
+| tests ran, none failed, exit 0 | "the test passed before the patch" | green |
+| the file did not load | red, "only if the change adds it" | fails |
+| no test of it ran, or each was skipped | fails, never red | fails |
+| its tests passed and the run still exited 1 (an unhandled rejection) | fails, in those words | fails |
+| no results file that reads | the machine's fault: the run stops, the step is not sent back | the same |
+
+a run past its `timeout:` shows nothing, and the step is sent back, since a
+test it wrote can hang. a `TEST:` line may hold a title after `::`; the file is
+what runs. every other test file the step added is run too: a red one joins
+the run's red proof, one that passes is listed as a pin.
+
+red is shown in the place, which is the start for as long as no product file
+moved. nothing of a declared suite runs in a checkout of the start commit
+(`replay: off`, the only mode there is). so once product code is written, red
+against the start cannot be shown any more. a test sent back for then passes
+the gate, since the run holds its red proof already: one that is green is
+listed as a pin, one that fails is said to fail on the code as it is now, and
+neither is called red. a run with no red proof stops there with `could not
+show red: product code is written`.
+
+the red-first and command gates still read the exit code, so red there means
+"exited 1" and no more. the red-first gate runs in a checkout of the start
+commit: git
 does not hold `node_modules`, so a runner started from there exits 1 whatever
 the test says. a `beforeEach` that throws fails its tests before their bodies
 run, and vitest's junit file does not tell that from a body that threw. `control:` (a small test file known to be green) and

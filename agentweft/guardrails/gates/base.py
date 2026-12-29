@@ -303,12 +303,14 @@ class Result(object):
     that would have stopped the run and, observed only, did not change what
     it decided. `needs` is, on a broke result, the path the gate could not
     find or start (a command's program, a quote gate's source), None when it
-    names none (`machines`).
+    names none (`machines`). `files` is what a gate on a declared suite saw
+    of each test file, {file: (state, what it said)} (`suitegates.py`), None
+    for any other: on a red-test gate, the files it showed red.
     """
 
     __slots__ = ("gate", "ok", "_detail", "unproven", "tests", "skipped",
                  "broke", "issue", "seconds", "began", "named", "host",
-                 "ran", "failing", "would", "needs")
+                 "ran", "failing", "would", "needs", "files")
 
     @property
     def detail(self):
@@ -336,6 +338,7 @@ class Result(object):
         self.failing = None
         self.would = ()
         self.needs = None
+        self.files = None
 
     def __bool__(self):
         return self.ok
