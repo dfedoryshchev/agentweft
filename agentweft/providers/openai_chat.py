@@ -104,7 +104,7 @@ def error_of(text):
 
     try:
         data = json.loads(text)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None, None
     error = data.get("error") if isinstance(data, dict) else None
     if not isinstance(error, dict):
@@ -294,7 +294,7 @@ class OpenAIChat(Provider):
                          + (": " + first if first else ""), retryable=False)
         try:
             data = r.json()
-        except ValueError:
+        except (ValueError, RecursionError):
             data = None
         if not isinstance(data, dict):
             first = (r.text or "").strip()[:120]

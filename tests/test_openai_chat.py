@@ -389,3 +389,11 @@ def test_a_model_name_that_is_no_word_is_no_answering_model(
     b.charge("go", reply, provider="oa", model=p.asks_for())
     assert b.tokens == 25
     assert reply.text == "ok" and reply.model is None
+
+
+@pytest.mark.parametrize("code", [200, 429])
+def test_a_body_nested_too_deep_to_read_is_a_failed_go(tmp_path, monkeypatch,
+                                                       code):
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(code, "[" * 200000))
+    assert not reply and reply.detail.startswith(str(code))
+    assert reply.retryable is (code == 429)
