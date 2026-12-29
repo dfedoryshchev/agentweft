@@ -315,10 +315,10 @@ def test_with_no_control_the_run_says_so_and_goes_on(web, capsys):
 def test_what_the_control_writes_is_part_of_the_start(web, monkeypatch):
     real = suitegates.one
 
-    def one(suite, file, place, *args):
+    def one(suite, file, place, *args, **how):
         if file == CONTROL:
             put(web.place, "coverage.txt", "a report")
-        return real(suite, file, place, *args)
+        return real(suite, file, place, *args, **how)
 
     monkeypatch.setattr(suitegates, "one", one)
     code, _ = web.run("fix-with-test", {
@@ -503,6 +503,33 @@ def test_a_carried_run_goes_on_past_a_file_the_project_leaves_out(
     assert code == stops.EXIT_OK, read(web.folder() / "gates.md")
     assert "not run, as when the run started: src/slow.test.ts" \
         in read(web.folder() / "gates.md")
+
+
+@pytest.mark.parametrize("sep", ["/", "\\", "\\\\"])
+def test_the_checkouts_path_is_taken_out_of_what_a_runner_said(tmp_path, sep):
+    place = tmp_path / "a & b" / "run-1"
+    path = str(place).replace("\\", "/").replace("/", sep)
+    said = "Error: no '" + path + sep + "web" + sep + "v.mjs', in " + path
+    assert suitegates.bare(said, place) == "Error: no 'web" + sep \
+        + "v.mjs', in the checkout"
+    assert suitegates.bare(said.replace("&", "&amp;"), place) == \
+        "Error: no 'web" + sep + "v.mjs', in the checkout"
+    other = "Error: no '" + path + "0" + sep + "v.mjs'"
+    assert suitegates.bare(other, place) == other
+
+
+# what is quoted is cut at a length, which a long path to the checkout fills
+@pytest.mark.parametrize("longest", [200, 5000])
+def test_a_runner_missing_in_a_runs_own_checkout_is_named_from_its_top(
+        web, capsys, monkeypatch, longest):
+    monkeypatch.setattr(suites, "LONGEST", longest)
+    web.declare(start=[sys.executable, "node_modules/vitest/vitest.mjs"])
+    code, _ = web.run("fix-with-test", {}, {}, "--worktree")
+    line, = [l for l in capsys.readouterr().out.splitlines()
+             if l.startswith("refused before")]
+    assert code == 1 and "worktrees" not in line
+    assert "'node_modules/vitest/vitest.mjs'" in line.replace(
+        "\\\\", "/").replace("\\", "/")
 
 
 @pytest.mark.parametrize("broken", [True, False])

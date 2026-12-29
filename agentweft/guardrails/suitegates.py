@@ -11,11 +11,13 @@ commit, which holds no node_modules. while no product file has moved the
 place is the start, and red is shown there. once one has, red against the
 start cannot be shown any more, and that is said in those words.
 """
+import os
 import re
 import subprocess
 import tempfile
 from collections import namedtuple
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from . import suites, testlog
 from .gates.base import captured, fresh_python, not_found
@@ -34,6 +36,7 @@ NOT_SHOWN = "not shown red"
 # starts each line of a result's `would` that stops no run and is for a
 # person to read (`summary.would_stop`)
 READ = "to read: "
+QUOTES = {"'": "&apos;", '"': "&quot;"}
 CODE_FILE = re.compile(r"\.[cm]?[jt]sx?$")
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
@@ -50,10 +53,25 @@ def of(cmd):
     return getattr(cmd, "suite", None)
 
 
-def started(suite, place, seconds, read, file=None, keep=None):
+def bare(text, place):
+    """-> `text` with the paths in it that lie under `place` given from its
+    top, in whichever slashes, doubled as a quoted one has them, or escaped
+    as xml. `place` alone is `the checkout`."""
+    for path in dict.fromkeys((str(place), str(Path(place).resolve()))):
+        parts = [re.escape(w) if w == escape(w, QUOTES) else "(?:" + re.escape(
+            w) + "|" + re.escape(escape(w, QUOTES)) + ")"
+            for w in re.split(r"[\\/]", path)]
+        text = re.sub(r"[\\/]{1,2}".join(parts) + r"([\\/]{1,2}|(?![\w.-]))",
+                      lambda m: "" if m.group(1) else "the checkout", text,
+                      flags=re.I if os.name == "nt" else 0)
+    return text
+
+
+def started(suite, place, seconds, read, file=None, keep=None, own=False):
     """-> the Ran of one run of `suite` in `place`, on `file` or on every
     file: `read(exit, results, console)` gives its outcome. `keep(console,
-    results)` keeps the run."""
+    results)` keeps the run. with `own` the place is a checkout that is gone
+    once this is said, so what is read names no path to it (`bare`)."""
     argv = suite.command(file is not None, results=True)
     if file is not None:
         # the word is looked for anywhere in a path, and only a whole path
@@ -84,19 +102,25 @@ def started(suite, place, seconds, read, file=None, keep=None):
         console = r.stdout + "\n" + r.stderr
         if keep is not None:
             keep(console, path)
+        if own:
+            console = bare(console, place)
+            if path.is_file():
+                path.write_bytes(bare(path.read_bytes().decode(
+                    "utf-8", "surrogateescape"), place).encode(
+                        "utf-8", "surrogateescape"))
         return Ran(read(r.returncode, path, console))
 
 
-def one(suite, file, place, seconds=None, keep=None):
+def one(suite, file, place, seconds=None, keep=None, own=False):
     """-> the Ran of the test file `file`, a path from `place`."""
     return started(
         suite, place, seconds or suite.timeout or ONE_FILE,
         lambda exit, path, console: suites.outcome(suite, file, exit, path,
-                                                   console), file, keep)
+                                                   console), file, keep, own)
 
 
 def suite_run(suite, place, seconds, files, left=None, keep=None, loose=(),
-              idle=None):
+              idle=None, own=False):
     """-> the Ran of every test file, `files` the ones there are, `left` the
     ones known to be left out, `loose` the ones that may hold no test and
     `idle` the ones known to be skipped whole (`suites.whole`)."""
@@ -104,7 +128,7 @@ def suite_run(suite, place, seconds, files, left=None, keep=None, loose=(),
         suite, place, seconds or suite.suite_timeout or EVERY_FILE,
         lambda exit, path, console: suites.whole(suite, exit, path, console,
                                                  files, left, loose, idle),
-        keep=keep)
+        keep=keep, own=own)
 
 
 def failed(gate, ran, said):
@@ -157,7 +181,7 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     if not timed:
         return None
     files = files_of(suite, take(place))
-    ran = suite_run(suite, place, timed[0], files)
+    ran = suite_run(suite, place, timed[0], files, own=own)
     o = ran.outcome
     red = carrying and o.state in (suites.RED, suites.LOAD)
     if o.state == suites.GREEN or red:
@@ -211,7 +235,7 @@ def control_green(fm, suite, runs, place, resuming, own):
         return
     file = _file(suite.control, place)
     if file:
-        ran = one(suite, file, place)
+        ran = one(suite, file, place, own=own)
         o = ran.outcome
         if o.state == suites.GREEN:
             print("the control test " + file + " is green")
