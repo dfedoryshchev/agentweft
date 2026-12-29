@@ -716,9 +716,13 @@ def set_up(unrecorded):
     kind = ruling.kind_of(answer) if conflicted else None
     if kind == ruling.REQUEST:
         # Run sets the project's spec list only once it is made, after this
-        snapshot.project_globs = project.kept(
-            state.RUNS / pick_up, found.data.get("workdir")
-            or resume.workdir(pick_up)).spec()
+        try:
+            snapshot.project_globs = project.kept(
+                state.RUNS / pick_up, found.data.get("workdir")
+                or resume.workdir(pick_up)).spec()
+        except ValueError as e:
+            print(str(e))
+            return 1
     named = ruling.specs_named(answer, question) \
         if kind == ruling.REQUEST else []
     if named and not ruling.said_back(state.RUNS / pick_up, answer):
@@ -864,6 +868,12 @@ def set_up(unrecorded):
     if wrong:
         print(wrong)
         return 1
+    if held_project is None and tree_base is None:
+        try:
+            held_project = project.hold(where(fm, named))
+        except ValueError as e:
+            print(str(e))
+            return 1
     shape = manifest.flow_digest(flow_path(flow))
     notes = [overridden] if overridden else []
     start = investigate.held(fm, order)[0]
@@ -970,6 +980,7 @@ def set_up(unrecorded):
             inside, made = worktrees.make(fm, named, run_id, tree_base)
             unrecorded.append(made)
             named = str(inside)
+            held_project = held_project or project.hold(where(fm, named))
         from agentweft.guardrails import owngit, starttests
 
         unread = owngit.check(where(fm, started_in or named))

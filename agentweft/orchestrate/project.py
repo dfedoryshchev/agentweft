@@ -152,9 +152,30 @@ def _text(where):
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
+def _refused(where, e):
+    return str(where) + " cannot be read: " + (e.strerror or str(e))
+
+
+def _text_or_none(where):
+    """-> `_text`, None only when no file is there. raises Unreadable for one
+    that is there and cannot be read, a link that leads nowhere among them:
+    read as none, all it says would fall away without a word."""
+    try:
+        return _text(where)
+    except (FileNotFoundError, NotADirectoryError) as e:
+        if Path(where).is_symlink():
+            raise Unreadable(COMPLAINS + _refused(where, e))
+        return None
+    except OSError as e:
+        raise Unreadable(COMPLAINS + _refused(where, e))
+    except UnicodeDecodeError:
+        raise Unreadable(COMPLAINS + "not utf-8 text")
+
+
 def hold(place=None, file=None):
     """-> what project.yml in `place` says now, text None when there is none;
-    or what `file` says, a path the operator named, which has to be there."""
+    or what `file` says, a path the operator named, which has to be there.
+    raises ValueError naming a file that cannot be read."""
     if file is not None:
         try:
             where = Path(file).resolve()
@@ -164,14 +185,10 @@ def hold(place=None, file=None):
         except (OSError, ValueError) as e:
             raise ValueError(FLAG + ": " + (
                 str(file) + " is not UTF-8" if isinstance(e, UnicodeError)
+                else _refused(file, e) if isinstance(e, OSError)
                 else str(e)))
     where = path(place)
-    try:
-        return Held(where, _text(where))
-    except OSError:
-        return Held(where, None)
-    except UnicodeDecodeError:
-        raise Unreadable("project.yml: not utf-8 text")
+    return Held(where, _text_or_none(where))
 
 
 def keep(folder, held):
@@ -185,11 +202,9 @@ def kept(folder, place=None, file=None):
     started with none, and a project.yml a step made since is not read as the
     one the run started with. `file` is the path the run was given with
     --project, None for the place's own: that run held a text, so a copy
-    that is gone is refused, never read as none."""
-    try:
-        text = _text(Path(folder) / KEPT)
-    except OSError:
-        text = None
+    that is gone is refused, never read as none. one that cannot be read is
+    refused for either (`Unreadable`)."""
+    text = _text_or_none(Path(folder) / KEPT)
     if file is None:
         return Held(path(place), text)
     if text is None:

@@ -298,6 +298,10 @@ answer it for your own repo: a run reads `orchestrate/project.yml` in its
 `workdir`. it reads it once, when it starts, and keeps a copy in its folder; a
 `--resume` reads that copy, so a project.yml a step wrote is never what the
 checks hold the run to, and a run that started with none carries on with none.
+a project.yml that is there and cannot be read (another program holds it, or
+its permissions refuse it) is tried again for half a second and then refuses
+the run, or the `--resume`, by its path: read as no file, its `commits: never`,
+its suite and its fence would fall away without a word.
 
 a repo the run must leave as it is keeps its answers elsewhere:
 
