@@ -276,6 +276,17 @@ def test_a_named_operator_file_that_is_not_there_is_refused(tmp_path,
                             + ", which is not there")
 
 
+def test_a_named_operator_file_that_is_a_folder_is_said_to_be_one(
+        tmp_path, monkeypatch):
+    folder = tmp_path / "connectors.yml"
+    folder.mkdir()
+    monkeypatch.setenv("AGENTWEFT_CONNECTORS", str(folder))
+    with pytest.raises(ValueError) as e:
+        connectors.declared()
+    assert str(folder) in str(e.value)
+    assert "folder" in str(e.value) and "not there" not in str(e.value)
+
+
 def test_a_connectors_file_and_key_file_in_a_non_ascii_folder_with_a_space(
         tmp_path, monkeypatch):
     folder = tmp_path / ("caf" + chr(0xE9) + " files")

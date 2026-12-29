@@ -253,6 +253,9 @@ def operator_path():
 
     path = named_path()
     if path is not None:
+        if path.is_dir():
+            raise ValueError(ENV + " names " + str(path) + ", which is a"
+                             " folder: name the connectors file in it")
         if not path.is_file():
             raise ValueError(ENV + " names " + str(path) + ", which is not"
                              " there")
