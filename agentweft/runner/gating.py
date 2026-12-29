@@ -619,7 +619,7 @@ def reviewers_on(run, fm, step, sizing):
     return None
 
 
-HUNK_NEW = re.compile(r"^@@ -\S+ \+(\d+)")
+HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 def _header(line, side):
@@ -659,20 +659,26 @@ def added_since_start(run):
 def diffed(text):
     """-> {path: [[(line number, line)] added, how many taken out]} read
     off a `git diff --unified=0`."""
-    files, path, old, number = {}, None, None, 0
+    files, path, old, number, left = {}, None, None, 0, 0
     for line in (text or "").split("\n"):
-        if line.startswith("+++ "):
+        # inside a hunk no line is a header: a comment taken out of sql is
+        # `--- ...` there
+        body = left and line[:1] in ("+", "-")
+        left -= 1 if body else 0
+        if line.startswith("+++ ") and not body:
             # a deleted file's new side is /dev/null: its lines taken out
             # count under the path it had
             path = _header(line, "+++ b/") or old
             if path is not None:
                 files.setdefault(path, [[], 0])
-        elif line.startswith("--- "):
+        elif line.startswith("--- ") and not body:
             old = _header(line, "--- a/")
             continue
         elif line.startswith("@@"):
-            m = HUNK_NEW.match(line)
-            number = int(m.group(1)) if m else 0
+            m = HUNK.match(line)
+            took, number, gave = (int(n or 1) for n in m.groups()) if m \
+                else (0, 0, 0)
+            left = took + gave
         elif path is not None and line.startswith("+"):
             files[path][0].append((number, line[1:]))
             number += 1

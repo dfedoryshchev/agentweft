@@ -450,3 +450,19 @@ def test_small_reviewers_is_held_to_the_reviewers_the_flow_runs():
     for bad in (0, 3, "one", True):
         assert [b for b in flowspec.check(dict(base, small_reviewers=bad))
                 if "small_reviewers" in b], bad
+
+
+def test_a_line_of_the_change_that_reads_like_a_diff_header_is_counted(
+        tmp_path):
+    from agentweft.runner import sizing
+
+    # a line taken out of sql, lua or haskell is `--- ...` in the diff when
+    # it was a comment
+    gone = ["-- step " + str(i) for i in range(30)]
+    repo = a_repo(tmp_path, {"q.sql": NL.join(gone + ["select 1;"]) + NL})
+    _, size = sized_now(repo, COLD)
+    (repo / "q.sql").write_text(NL.join(["++ b/other.py", "select 1;"]) + NL,
+                                encoding="utf-8")
+    assert sizing.changed(repo) == [("q.sql", ["++ b/other.py"], 30)]
+    assert size()["logic_lines"] == 31
+    assert size()["size"] == preflight.NOT_SMALL
