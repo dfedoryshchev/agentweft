@@ -1123,3 +1123,18 @@ def test_a_skip_of_a_new_test_alone_leaves_the_proof_standing(tmp_path, more):
     place, order = proved(tmp_path, MORE)
     put(place, {BUG: MORE + more})
     assert order.stands() == []
+
+
+GIVEN = WANTED.replace("def test_add():", "def test_add(tmp_path):").replace(
+    "== WANT", '== WANT, ""')
+
+
+@pytest.mark.parametrize("mark, how", [
+    ('@pytest.fixture(name="tmp_path")', HOW_BESIDE),
+    ('@pytest.fixture(name="near")', "")],
+    ids=["one it takes", "one it does not take"])
+def test_a_fixture_is_read_by_the_name_it_is_given(tmp_path, mark, how):
+    place, order = proved(tmp_path, GIVEN)
+    put(place, {BUG: "import pytest" + NL + GIVEN + code(
+        "", "", mark, "def folder():", '    pytest.skip("later")')})
+    assert order.stands() == ([(PROVED, how)] if how else [])

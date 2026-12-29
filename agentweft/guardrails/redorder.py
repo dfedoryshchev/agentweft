@@ -1053,6 +1053,14 @@ def _quiet(node):
         testedits._docstring(node) or not testedits._acts(node)
 
 
+def _given(node):
+    """-> the name a fixture's own `name=` gives it, None for none."""
+    return next((k.value.value for d in getattr(node, "decorator_list", [])
+                 if isinstance(d, ast.Call) for k in d.keywords
+                 if k.arg == "name" and testedits._fixture(node)
+                 and isinstance(k.value, ast.Constant)), None)
+
+
 def _at_load(node):
     """-> each node of `node` python runs as it loads the file: no body of a
     function or a lambda."""
@@ -1114,6 +1122,7 @@ def reach(tree, tests, reads):
         for n, (bound, node, said, member) in enumerate(parts):
             if n in taken or not (
                     any(b in names or member and b in attrs for b in bound)
+                    or _given(node) in names
                     or not testedits._is_test_func(node)
                     and any(by_pytest(b) for b in bound)
                     or any(testedits._autouse(d) for d in getattr(
