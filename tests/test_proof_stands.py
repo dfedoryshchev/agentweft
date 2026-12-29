@@ -1080,3 +1080,46 @@ def test_a_base_class_pytest_collects_too_is_code_the_test_runs_with(
     put(place, {BUG: was.replace(old, new)})
     assert order.stands() == ([(BUG + "::TestAdd::test_add", how)]
                               if how else [])
+
+
+MORE = "import pytest" + NL + WANTED
+# a file one of these is added to is skipped whole where the import is missing
+# or the call is made, and its proved test with it
+SKIPS = {
+    "a name bound to it": MORE + code(
+        "", "", 'np = pytest.importorskip("np")'),
+    "imported by its own name": MORE + code(
+        "", "", "from pytest import importorskip", 'np = importorskip("np")'),
+    "in a mark on a new test": MORE + code(
+        "", "", '@pytest.mark.parametrize("n", pytest.importorskip("np").ALL)',
+        "def test_near(n):", "    assert n"),
+    "a default of a new test's helper": MORE + code(
+        "", "", 'def near(np=pytest.importorskip("np")):', "    return np"),
+    "in a class": MORE + code("", "", "class TestNear:",
+                              '    np = pytest.importorskip("np")'),
+    "a skip where a name is not set": MORE + code(
+        "", "", "import os", 'KEY = os.environ.get("NO_SUCH") or pytest.skip(',
+        '    "no key", allow_module_level=True)'),
+}
+
+
+@pytest.mark.parametrize("name", sorted(SKIPS))
+def test_a_line_that_may_skip_the_whole_file_may_reach_the_proved_test(
+        tmp_path, name):
+    place, order = proved(tmp_path, MORE)
+    put(place, {BUG: SKIPS[name]})
+    assert order.stands() == [(PROVED, HOW_LOADED)]
+
+
+@pytest.mark.parametrize("more", [
+    code("", "", '@pytest.mark.skip("later")', "def test_near():",
+         "    assert add(1, 1) == 2"),
+    code("", "", "def test_near():", '    np = pytest.importorskip("np")',
+         "    assert np"),
+    code("", "", "import unittest", "", "", '@unittest.skip("later")',
+         "def test_near():", "    pass")],
+    ids=["a mark", "in a new test", "a unittest skip"])
+def test_a_skip_of_a_new_test_alone_leaves_the_proof_standing(tmp_path, more):
+    place, order = proved(tmp_path, MORE)
+    put(place, {BUG: MORE + more})
+    assert order.stands() == []

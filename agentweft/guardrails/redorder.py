@@ -1037,9 +1037,12 @@ def _main_guard(node):
 def _quiet(node):
     """whether a statement does nothing as the file loads but bind the names
     it binds: a definition, an import of names, an assignment to plain names,
-    an `if` or a `try` of those, a main guard pytest never enters."""
+    an `if` or a `try` of those, a main guard pytest never enters. one that
+    may skip the file does something."""
     if _main_guard(node):
         return True
+    if any(_skips(n) for n in _at_load(node)):
+        return False
     if isinstance(node, (ast.If, ast.Try)):
         asks = getattr(node, "test", None) or ast.Pass()
         return not any(isinstance(n, ast.Call) for n in ast.walk(asks)) \
@@ -1048,6 +1051,30 @@ def _quiet(node):
         return all(a.name != "*" for a in node.names)
     return isinstance(node, (ast.Import, ast.Pass)) or \
         testedits._docstring(node) or not testedits._acts(node)
+
+
+def _at_load(node):
+    """-> each node of `node` python runs as it loads the file: no body of a
+    function or a lambda."""
+    todo = [node]
+    while todo:
+        n = todo.pop()
+        yield n
+        body = getattr(n, "body", None) if isinstance(n, (
+            ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)) else None
+        out = body if isinstance(body, list) else [body]
+        todo.extend(c for c in ast.iter_child_nodes(n)
+                    if not any(c is b for b in out))
+
+
+def _skips(node):
+    """whether `node` is a call that may skip the file it is made in as it
+    loads: an importorskip, or `pytest.skip`, not the mark of that name."""
+    if not isinstance(node, ast.Call):
+        return False
+    called = getattr(node.func, "attr", "") or getattr(node.func, "id", "")
+    return called == "importorskip" or called == "skip" and getattr(
+        getattr(node.func, "value", None), "id", "") == "pytest"
 
 
 def reach(tree, tests, reads):
