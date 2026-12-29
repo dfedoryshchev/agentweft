@@ -51,7 +51,14 @@ def given(argv):
 
 def read(name):
     path = Path(name)
-    if not path.is_file():
+    try:
+        there = path.is_file()
+    except PermissionError as e:
+        raise unread(name, e)
+    except OSError:
+        # a name longer than a disk holds: python before 3.14 raises for it
+        there = False
+    if not there:
         raise ValueError("--task-file " + name + ": no such file")
     try:
         # -sig: a file saved from Notepad starts with a BOM, and the model
@@ -60,6 +67,13 @@ def read(name):
     except UnicodeDecodeError:
         raise ValueError("--task-file " + name + " is not UTF-8. save it as "
                          "UTF-8 and run again")
+    except OSError as e:
+        raise unread(name, e)
+
+
+def unread(name, e):
+    return ValueError("--task-file " + name + " cannot be read: "
+                      + (e.strerror or type(e).__name__))
 
 
 def places(flow_dir, fm):

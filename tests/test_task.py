@@ -3,7 +3,9 @@
 `--task "<text>"` or `--task-file <path>` puts the text wherever the flow wrote
 {TASK}, records it beside the run, and a resume carries on with it.
 """
+import errno
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -404,3 +406,32 @@ def test_the_task_is_kept_whole_when_the_disk_fills(tmp_path, monkeypatch):
             task.save(folder, "another task")
     assert task.saved(folder) == FOREIGN
     assert sorted(p.name for p in folder.iterdir()) == [task.FILE]
+
+
+def test_a_task_file_whose_name_no_disk_holds_is_no_such_file(
+        tmp_path, monkeypatch, capsys):
+    a_flow(tmp_path, monkeypatch, "fix", {"worker.md": WORKER})
+    asked = asking(monkeypatch)
+    name = "n" * 300
+    assert run(monkeypatch, "fix", "--force", "--task-file", name) == 1
+    assert "--task-file " + name + ": no such file" in capsys.readouterr().out
+    assert asked == [] and folders(tmp_path) == []
+
+
+def test_a_task_file_that_may_not_be_read_is_named(tmp_path, monkeypatch,
+                                                   capsys):
+    a_flow(tmp_path, monkeypatch, "fix", {"worker.md": WORKER})
+    (tmp_path / "bug.md").write_text("a bug\n", encoding="utf-8")
+    real = Path.read_text
+
+    def refused(self, *args, **kwargs):
+        if self.name == "bug.md":
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES),
+                                  str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refused)
+    asked = asking(monkeypatch)
+    assert run(monkeypatch, "fix", "--force", "--task-file", "bug.md") == 1
+    assert "--task-file bug.md cannot be read" in capsys.readouterr().out
+    assert asked == [] and folders(tmp_path) == []
