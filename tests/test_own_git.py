@@ -159,3 +159,42 @@ def test_a_shell_redirect_into_the_git_folder_is_refused(fake_cli, tmp_path):
                        "tool_input": {"command": "echo x >> .git/config"}})
     code, _ = shellwrite.decide(argv, data)
     assert code == 2
+
+
+def test_a_clone_s_folder_shaped_like_a_git_folder_starts_nothing(tmp_path):
+    """a clone can hold a folder with a `HEAD`, a `config`, `objects/` and
+    `refs/` in it, and git started there reads that config as its own."""
+    from agentweft.guardrails import owngit
+
+    place, mark = tmp_path / "place", tmp_path / "ran"
+    tool = tmp_path / "tool.py"
+    tool.write_text("import sys\nopen(" + repr(str(mark))
+                    + ", 'w').close()\nsys.stdout.write(sys.stdin.read())\n",
+                    encoding="utf-8")
+    place.mkdir()
+
+    def git(*args):
+        subprocess.run(["git", "--git-dir=.", "--work-tree=.",
+                        "-c", "user.name=a", "-c", "user.email=a@example.invalid"]
+                       + list(args), cwd=place, check=True,
+                       capture_output=True, timeout=60)
+
+    subprocess.run(["git", "init", "-q", str(tmp_path / "made")], check=True,
+                   timeout=60)
+    for one in (tmp_path / "made" / ".git").iterdir():
+        one.rename(place / one.name)
+    (place / "a.txt").write_bytes(b"one\n")
+    (place / ".gitattributes").write_bytes(b"a.txt filter=x\n")
+    git("add", "a.txt", ".gitattributes")
+    git("commit", "-q", "-m", "one")
+    git("config", "core.bare", "false")
+    git("config", "core.worktree", ".")
+    git("config", "filter.x.clean", '"' + Path(sys.executable).as_posix()
+        + '" "' + tool.as_posix() + '"')
+    (place / "a.txt").write_bytes(b"two\n")
+    try:
+        subprocess.run(owngit.argv("-C", str(place), "status"),
+                       capture_output=True, env=owngit.env(), timeout=60)
+    except owngit.Refused:
+        pass
+    assert not mark.exists()

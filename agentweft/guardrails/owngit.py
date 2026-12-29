@@ -1,7 +1,9 @@
 """the start of every git command agentweft runs itself.
 
-a place's `.git/config` is the place's: `git clone` ships none, but a step can
-write one, and git runs a `core.fsmonitor` command on a status, the hooks
+a place's `.git/config` is the place's: `git clone` ships none, except as a
+folder that is itself shaped like a git folder (`safe.bareRepository` keeps
+git from taking it for one), but a step can write one, and git runs a
+`core.fsmonitor` command on a status, the hooks
 under `core.hooksPath` on a commit or a checkout, and from git 2.54 every hook
 the config declares (`hook.<name>.command` run on `hook.<name>.event`), on the
 person's side, with the run's whole environment. so agentweft's own git
@@ -24,7 +26,9 @@ import subprocess
 # an order file git cannot read ends every diff and status, so a file that
 # changed reads as one that did not. git knows /dev/null on windows too
 OFF = ("-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
-       "-c", "diff.orderFile=/dev/null")
+       "-c", "diff.orderFile=/dev/null",
+       # a clone can hold a folder shaped like a git folder, its config with it
+       "-c", "safe.bareRepository=explicit")
 
 TAKES_VALUE = ("-C", "-c", "--git-dir", "--work-tree", "--namespace")
 
