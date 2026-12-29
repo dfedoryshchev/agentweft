@@ -243,6 +243,19 @@ def test_a_step_whose_test_never_ran_is_sent_back_and_never_reaches_the_code(
     assert "all skipped" in web.sent[1]
 
 
+def test_a_new_file_of_todos_beside_the_red_one_is_the_step_s_that_wrote_it(
+        web):
+    later = "src/later.test.ts"
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [TESTER], "patcher.md": [WORKER],
+        "verify.md": ["VERDICT: ok" + NL]},
+        {"worker.md": [[(A, "count"), (later, "!skip")], [(later, "!pass")]],
+         "patcher.md": [[CODE]]})
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+    assert asked == ["worker.md", "worker.md", "patcher.md"]
+    assert later + " was added and every test in it is a todo" in web.sent[1]
+
+
 def test_a_runner_that_goes_missing_mid_run_stops_and_blames_no_step(web):
     code, asked = web.run("fix-with-test", {"worker.md": [said(A)]},
                           {"worker.md": [[(A, "!die")]]})
@@ -444,7 +457,7 @@ def test_a_start_file_the_change_turns_off_does_not_end_the_run_done(web):
         "worker.md": [said(A)], "patcher.md": [WORKER]},
         {"worker.md": [[(A, "count")]], "patcher.md": [[CODE]]})
     assert code == stops.EXIT_STOP and "verify.md" not in asked
-    assert "every test of src/legacy.test.ts is skipped, and it was not so as" \
+    assert "every test of src/legacy.test.ts is skipped, which is new since" \
         " the run started" in web.sent[-1]
 
 

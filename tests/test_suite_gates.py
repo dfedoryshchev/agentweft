@@ -122,6 +122,32 @@ def test_nothing_but_a_failed_test_is_red(web, how, words, own):
     assert not web.order.proven("tester.md", [r], said(A))
 
 
+@pytest.mark.parametrize("how, ok", [
+    # what no later step can mend goes back to the step that wrote it
+    ("!skip", False), ("!empty", False), ("!pass", True), ("!hookall", True)])
+def test_a_new_file_beside_the_red_one_that_holds_only_todos_goes_back(
+        web, how, ok):
+    put(web.place, A, "count")
+    put(web.place, B, how)
+    r = web.red(said(A))
+    assert r.ok is ok and not r.broke, r.detail
+    if how == "!skip":
+        assert r.detail == (
+            "src/b.test.ts was added and every test in it is a todo or"
+            " skipped, so it shows nothing and the whole suite fails on it."
+            " write a test in it that runs, or take the file out: exit 0, but"
+            " no test ran: src/b.test.ts has 1, all skipped")
+
+
+def test_a_file_that_was_there_with_only_todos_goes_back_to_no_step(web):
+    put(web.place, B, "!skip")
+    web.begin()
+    put(web.place, A, "count")
+    put(web.place, B, "!skip // one more to do")
+    r = web.red(said(A))
+    assert r.ok, r.detail
+
+
 def test_a_missing_runner_is_no_red_proof(web):
     put(web.place, A, "count")
     web.suite.start = [sys.executable, str(web.place / "gone.mjs")]

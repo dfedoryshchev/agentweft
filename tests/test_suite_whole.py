@@ -254,7 +254,7 @@ def test_a_start_file_that_is_skipped_whole_now_fails_the_suite(web):
     r = every(web)
     assert not r.ok and not r.broke and r.detail == (
         "exit 0, but not every file ran: every test of src/old.test.ts is"
-        " skipped, and it was not so as the run started. the rest: 2 tests ran"
+        " skipped, which is new since the run started. the rest: 2 tests ran"
         " in 1 file, none failed, 1 skipped")
     # skipped whole or left out then, so nothing that ran is lost now
     for began in (suitegates.Began([], idle=[OLD]),

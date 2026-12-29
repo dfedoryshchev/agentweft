@@ -524,6 +524,12 @@ def red(gate, suite, files, place):
             return failed(gate, ran, "not red: " + said + (
                 ", on the code as it is now" if state == suites.LOAD and code
                 else ""))
+        elif state == suites.NONE and ran.outcome.skipped \
+                and f not in found(start):
+            return failed(gate, ran, f + " was added and every test in it is a"
+                          " todo or skipped, so it shows nothing and the whole"
+                          " suite fails on it. write a test in it that runs,"
+                          " or take the file out: " + ran.outcome.said)
         else:
             would.append(holds_none(suite, f, ran.outcome, start)
                          or f + " was added, the " + LINE + " line does not"

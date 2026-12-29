@@ -301,7 +301,8 @@ def outcome(suite, file, exit, results, console=""):
     threw = _threw(file, setups[0]) if setups else ""
     if not tests:
         return Outcome(NONE, ended + ", but no test ran: " + (
-            threw or file + " has " + str(skipped) + ", all skipped"))
+            threw or file + " has " + str(skipped) + ", all skipped"),
+            skipped=0 if threw else skipped)
     if exit == 0:
         return Outcome(GREEN, _tests(len(tests)) + " ran, none failed" + (
             ", " + str(skipped) + " skipped" if skipped else ""),
@@ -382,8 +383,8 @@ def whole(suite, exit, results, console="", files=(), left=None, loose=(),
             if off_whole and not gone else "")
         if gone and not new:
             return Outcome(NONE, ended + ", but not every file ran: every test"
-                           " of " + _first(gone) + " is skipped, and it was not"
-                           " so as the run started. the rest: " + said, **kept)
+                           " of " + _first(gone) + " is skipped, which is new"
+                           " since the run started. the rest: " + said, **kept)
         if new:
             return Outcome(NONE, ended + ", but not every file ran: "
                            + _first(new) + (" is a test file"
