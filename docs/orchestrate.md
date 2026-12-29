@@ -465,8 +465,8 @@ called it wrong and by which line. it counts as not shown red. the step is told 
 code is written and that the test may pass now, and owes no `FAILS:` line for it. the claim stands in for
 the red there, so it counts only when its `spec:` line quotes, in double quotes and word
 for word, a line that is there: whole, or three words or more of it, as the run found it
-or as your ruling lets it be, in a file your `spec:` globs name, in a doc
-(`docs/api.md`, a ticket kept as text), or in your own answer in `decisions.md`. a quote of
+or as the operator's ruling lets it be, in a file the project's `spec:` globs name, in a doc
+(`docs/api.md`, a ticket kept as text), or in the operator's answer in `decisions.md`. a quote of
 code or of a test, no quote, or no line at all sends the step that made the claim back
 with one line on what is missing, within `send_backs`, and the red proof stays as it was.
 a claim that stays so ends the run, never as `done`.
