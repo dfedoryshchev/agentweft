@@ -298,9 +298,27 @@ def run(place, mutant, tests, limit=None):
         with fresh_python({"PYTHONPATH": os.pathsep.join(path)}) as env:
             got = {}
             for ids in by_file(tests):
-                got.update(scorer.pytest(here, ids, env=env,
-                                         timeout=limit or scorer.TIMEOUT))
+                # the file whole, never the ids: one id pytest does not
+                # collect ends the run with none of the others run
+                said = scorer.pytest(here, [ids[0].split("::")[0]], env=env,
+                                     timeout=limit or scorer.TIMEOUT)
+                got.update((c, ok) for c, ok in said.items()
+                           if c.startswith("::") or asked_for(c, ids))
             return got
+
+
+def asked_for(case, ids):
+    """whether the report's `case` is a test `ids` names, or in a file it
+    names whole."""
+    for t in ids:
+        rel, *names = t.split("::")
+        module = rel[:-len(".py")].replace("/", ".")
+        if not names:
+            return True
+        said = ".".join([module] + names[:-1]) + "::" + names[-1]
+        if case == said or case.startswith(said + "["):
+            return True
+    return False
 
 
 def by_file(tests):

@@ -341,3 +341,26 @@ def test_a_mutant_that_never_ends_is_killed_by_the_file_it_hangs(
     assert got.get("test_apart::test_apart") is True, got
     assert got.get("test_z::test_z") is True, got
     assert not got.get("test_up::test_up"), got
+
+
+def test_a_class_pytest_does_not_collect_leaves_the_files_tests_scored(
+        tmp_path):
+    start, place = tmp_path / "start", tmp_path / "place"
+    start.mkdir()
+    place.mkdir()
+    (start / "calc.py").write_text("def two():\n    return 1\n",
+                                   encoding="utf-8")
+    (place / "calc.py").write_text("def two():\n    return 2\n",
+                                   encoding="utf-8")
+    old = "import calc\n\n\ndef test_kept():\n    assert calc.two() > 0\n"
+    (start / "test_calc.py").write_text(old, encoding="utf-8")
+    (place / "test_calc.py").write_text(
+        old + "\n\nclass TestData:\n    def __init__(self, n):\n"
+        "        self.n = n\n\n    def test_n(self):\n"
+        "        return self.n\n\n\n"
+        "def test_two():\n    assert calc.two() == 2\n", encoding="utf-8")
+    got = mutants.score(start, place)
+    assert got["red_with_fix"] == []
+    assert list(got["tests"]) == ["test_calc::test_two"]
+    assert "unpatch" in got["tests"]["test_calc::test_two"]
+    assert got["suite"] == 1
