@@ -329,6 +329,28 @@ def prices_wrong():
     return ""
 
 
+# the counts a run reads as whole numbers before its first step
+COUNTS = ("max_calls", "max_tokens", "retries", "timeout")
+
+
+def counts_wrong(flow, fm):
+    """-> the line that names a count the run reads that int() cannot, ""
+    when it can read each."""
+    from . import settings
+
+    for key in COUNTS:
+        said = settings.get(key, flow=fm)
+        try:
+            int(said)
+            continue
+        except (TypeError, ValueError):
+            pass
+        where = (flow + "/flow.yaml " + key) if fm.get(key) is not None \
+            else settings.env_name(key)
+        return where + " should be a whole number, not " + repr(said)
+    return ""
+
+
 def begin(unrecorded):
     """-> the leg to run, or an exit code; the id it reserved is let go once
     the run's folder holds it or nothing will."""
@@ -773,6 +795,8 @@ def set_up(unrecorded):
             cut = ["not looked for: " + type(e).__name__ + ": " + str(e)]
         for line in cut:
             print("retro cut off: " + line)
+        if counts_wrong(flow, fm):
+            raise ValueError(counts_wrong(flow, fm))
         run = Run(flow, fm, by_role, workdir=started_in or named, task=asked,
                   chosen=chosen, efforts=efforts, routes=routes,
                   connector=run_default,

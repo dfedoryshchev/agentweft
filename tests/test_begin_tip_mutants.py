@@ -170,3 +170,15 @@ def test_a_cap_of_a_digit_that_is_no_number_names_its_flag(flag):
     with pytest.raises(ValueError) as e:
         begin.caps_given(["run.py", "f", flag, "\u00b2"])
     assert flag in str(e.value)
+
+
+@pytest.mark.parametrize("name", ["AGENTWEFT_MAX_CALLS", "AGENTWEFT_MAX_TOKENS",
+                                  "AGENTWEFT_RETRIES", "AGENTWEFT_TIMEOUT"])
+def test_a_count_setting_that_is_no_whole_number_is_said_by_its_name(
+        tmp_path, monkeypatch, capsys, name):
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch)
+    monkeypatch.setenv(name, "abc")
+    assert engine.main() == 1
+    assert name in capsys.readouterr().out
