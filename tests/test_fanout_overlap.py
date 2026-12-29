@@ -310,3 +310,19 @@ def test_the_audit_planner_caps_tasks_not_lines():
 def fan_repo():
     from pathlib import Path
     return Path(__file__).resolve().parent.parent
+
+
+def test_a_plan_in_star_bullets_and_bold_keys_still_names_its_files():
+    plan = ("**TASK: tidy src/**/a.py**" + NL + "**FILES:**" + NL
+            + "* src/**/a.py" + NL + NL
+            + "**TASK:** tidy b" + NL + "FILES:" + NL + "+ b.py" + NL
+            + "* tests/test_*.py" + NL)
+    got = fan.tasks(plan)
+    assert [t.files for t in got] == [("src/**/a.py",),
+                                      ("b.py", "tests/test_*.py")]
+    assert got[0].text.split(NL)[0] == "**TASK: tidy src/**/a.py**"
+
+
+def test_a_bold_line_under_a_files_list_is_no_file():
+    plan = "TASK: a" + NL + "FILES:" + NL + "* b.py" + NL + "**Note:** c" + NL
+    assert [t.files for t in fan.tasks(plan)] == [("b.py",)]

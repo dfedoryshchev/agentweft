@@ -62,13 +62,31 @@ def key(path):
     return path.lower() if FOLD else path
 
 
+BULLETS = ("- ", "* ", "+ ")
+
+
+def keyed(bare):
+    """-> `bare` with the bold a model puts round a TASK: or FILES: key
+    taken off, for reading only."""
+    if not bare.startswith("**"):
+        return bare
+    inner = bare[2:]
+    for k in (TASK, FILES):
+        if inner.startswith(k + "**"):
+            return k + inner[len(k) + 2:]
+        if inner.startswith(k) and inner.endswith("**"):
+            return inner[:-2].rstrip()
+    return bare
+
+
 def tasks(text):
     """-> every task in `text`, in plan order."""
     out = []
     lines, files, listing = None, [], False
     for line in (text or "").split("\n") + [""]:
         bare = line.strip()
-        if bare.startswith(TASK) or not bare:
+        key_line = keyed(bare)
+        if key_line.startswith(TASK) or not bare:
             if lines:
                 out.append(Task(len(out) + 1, "\n".join(lines), files))
             lines, files, listing = None, [], False
@@ -76,13 +94,13 @@ def tasks(text):
                 lines = [bare]
             continue
         if lines is None:
-            if bare != FILES or not out or out[-1].files:
+            if key_line != FILES or not out or out[-1].files:
                 continue
             lines = out.pop().text.split("\n")
         lines.append(bare)
-        if bare == FILES:
+        if key_line == FILES:
             listing = True
-        elif listing and bare.startswith("- "):
+        elif listing and bare.startswith(BULLETS):
             files.append(path_of(bare[2:]))
         else:
             listing = False
