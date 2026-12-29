@@ -21,7 +21,8 @@ passes to the next, machine to machine. this is what a run passes to a person.
 
 def lines(step, who, done, left, command, why=None, again=False, cause=None,
           handed=None, question=None, conflict=False, replayed=False,
-          worked=None, stopped_for=None, run_did=(), led=False, edits=False):
+          worked=None, stopped_for=None, run_did=(), led=False, edits=False,
+          textless=False):
     """the section as the lines it is written from.
 
     it answers four questions in the order a person asks them: what ran, where
@@ -50,7 +51,8 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
     that had done the work, whichever step did it. `led` says the flow
     names a lead, so an answer may hand the call back to it. `edits` is the
     test-edits check's park on tests the step changed, which an override or
-    putting them back decides and nothing else does.
+    putting them back decides and nothing else does. `textless` is that park
+    on files whose text at the start was not kept: only an override does.
     """
     who = named(who)
     if question is not None and conflict:
@@ -58,7 +60,7 @@ def lines(step, who, done, left, command, why=None, again=False, cause=None,
                             led)
     if question is not None:
         return ruling(step, who, done, left, command, question, worked,
-                      stopped_for, run_did, led, edits)
+                      stopped_for, run_did, led, edits, textless)
     if who is None:
         return stopped(step, cause, done, left, command, why, handed)
     out = ["waiting for    " + who]
@@ -144,7 +146,8 @@ YOU_DECIDE = ' --answer "you decide"'
 
 
 def ruling(step, who, done, left, command, question, worked=None,
-           stopped_for=None, run_did=(), led=False, edits=False):
+           stopped_for=None, run_did=(), led=False, edits=False,
+           textless=False):
     out = ["waiting for    " + who, "stopped at     " + step, ""]
     if stopped_for:
         out.append(step + " did the work, then the run stopped for a ruling:"
@@ -167,6 +170,14 @@ def ruling(step, who, done, left, command, question, worked=None,
     out.append("so the rest of it has not run.")
     out.append("")
     ran_and_left(out, done, left, step)
+    if edits and textless:
+        out.append("override lets the change stand when it names each file. any other")
+        out.append("answer decides nothing and the run stays parked. the question and")
+        out.append("the answer go into decisions.md.")
+        out.append("")
+        out.append("to carry on")
+        out.append("  " + command + STANDS)
+        return out
     if edits:
         out.append("override lets the change stand when it names each test or quotes")
         out.append("the spec line that decides it; put them back sends " + step)

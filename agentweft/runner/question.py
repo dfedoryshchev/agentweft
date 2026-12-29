@@ -134,7 +134,8 @@ def _of_stop(stopped, run, role, leads, question):
         return shaped(run, NEEDS, role, step, text, [CLOSE, OVERRIDE], None,
                       stands=NO_RED_STANDS)
     if cause == stops.PARKED and ruling.held_edits(stopped):
-        ids = [OVERRIDE, PUT_BACK] + ([YOU_DECIDE] if leads else [])
+        ids = [OVERRIDE] if ruling.textless_edits(stopped) else \
+            [OVERRIDE, PUT_BACK] + ([YOU_DECIDE] if leads else [])
         return shaped(run, NEEDS, role, step, text, ids,
                       recommended_of(text, ids), edits=True)
     if cause == stops.PARKED and question is not None and \

@@ -421,7 +421,7 @@ class Snapshot(object):
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
                  "loose", "own", "why", "hashed", "ingit", "runner",
-                 "left_out")
+                 "left_out", "passed")
 
     def __init__(self, place, own=None, why=""):
         self.place = Path(place).resolve()
@@ -432,6 +432,9 @@ class Snapshot(object):
         # started, by path from the place, None when that run was not seen
         # green (`suitegates.ready`)
         self.left_out = None
+        # {path from the top of the repo: the sha256 the test-edits check
+        # passed it at} of the test files a later leg cannot compare
+        self.passed = {}
         self.root = None
         self.start = None
         self.tests = {}
@@ -606,6 +609,10 @@ class Snapshot(object):
         if was is None:
             return None
         return was.sha if isinstance(was, Unkept) else _sha(was)
+
+    def sha_now(self, rel):
+        data = _read(self.root / rel)
+        return None if data is None else _sha(data)
 
     def as_loose(self, rel):
         """whether `rel` was uncommitted when the run started and is now as

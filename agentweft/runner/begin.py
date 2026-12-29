@@ -344,6 +344,8 @@ def answers_to(ended, again, leads):
     if ended.get("cause") == stops.CONFLICT:
         out = [park.OVERRIDE, park.REQUEST]
     elif ruling.held_edits(ended):
+        if ruling.textless_edits(ended):
+            return ["  " + again + park.STANDS]
         out = [park.STANDS, park.PUT_BACK]
     else:
         out = [park.ANSWER]
@@ -737,11 +739,12 @@ def set_up(unrecorded):
         return 1
     if answer is not None and found is not None and \
             ruling.held_edits(found.data.get("stopped")) and \
+            not ruling.textless_edits(found.data.get("stopped")) and \
             ruling.handed_back(answer):
         picking = asking.EDITS_PICK
     elif answer is not None and found is not None and \
             ruling.held_edits(found.data.get("stopped")) and \
-            not ruling.decides_edits(answer):
+            not ruling.decides_edits(answer, found.data.get("stopped")):
         print(pick_up + " parked on tests " + str(ended.get("step"))
               + " changed, and the answer neither lets the change stand nor"
               " puts them back, so it decides nothing and the run stays"

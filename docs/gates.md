@@ -1010,7 +1010,11 @@ line of the red-test or red-first gate. where that file is code the change
 itself touches, the replay reads the change and not the start. it does not run
 when the file is one the proof rests on, a test, a spec file or what pytest
 reads its config or hooks from. a changed spec file needs a ruling, and a test
-file is not put back.
+file is not put back. a test file the `test-edits` check compared and passed
+while the run had its text is passed by a later leg too, while its sha256 is
+the one it passed at (`tests_passed` in `rulings.json`). at any other content
+that leg cannot compare it and asks, and only an `override:` answers: the
+question offers neither to put the file back nor the flow's lead.
 
 a spec file is `TASK.md` or
 `SPEC*.md` at the top of the place, or any file under `docs/spec*` there,

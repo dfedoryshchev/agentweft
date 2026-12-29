@@ -1696,7 +1696,8 @@ def keep_state(run):
     (`run.found`), the questions a consult was asked on (`run.consulted`),
     the spec lines the lead found out of date (`run.stale`), the tests a
     step that writes tests added (`run.written_red`, `undone.written`), the
-    cases a reviewer sent for with each go of their writer (`run.cases`,
+    test files the test-edits check passed that no later leg can compare
+    (`Snapshot.passed`, `Run.keep_passed`), the cases a reviewer sent for with each go of their writer (`run.cases`,
     `wouldpass.case`), the product code as it was when a step left a part
     undone (`run.left_at`, `undone.followed`) and the files the operator
     changed since while the run waited (`run.waited`, `undone.waited`).
@@ -1723,6 +1724,9 @@ def keep_state(run):
         place = getattr(run, "workdir", None) or "."
         state["written_red"] = dict((i, undone.on_disk(place, w))
                                     for i, w in written.items())
+    passed = getattr(getattr(run, "start", None), "passed", None)
+    if passed:
+        state["tests_passed"] = dict(passed)
     cases = getattr(run, "cases", None)
     if cases:
         state["cases"] = [dict(c, goes=[dict(g) for g in c["goes"]])
@@ -1743,7 +1747,8 @@ def carry_state(run):
     `run.state_unread` saying so, and the run parks at its end rather than
     pass a mark it may have lost (`sibling_unfixed`); a `left_at` or a
     `waited` that cannot be read is only not known: the line on a part then
-    does not say what changed after it."""
+    does not say what changed after it. a `tests_passed` that cannot be read
+    passes no file."""
     from . import undone
 
     kept = getattr(run, "kept", None)
@@ -1803,6 +1808,10 @@ def carry_state(run):
     if cases:
         run.cases = [dict(c, goes=[dict(g) for g in c["goes"]])
                      for c in cases]
+    passed = state.get("tests_passed")
+    if hasattr(getattr(run, "start", None), "passed") and isinstance(
+            passed, dict) and all(isinstance(s, str) for s in passed.values()):
+        run.start.passed = dict(passed)
     left = state.get("left_at")
     if isinstance(left, dict) and all(
             isinstance(at, dict) and isinstance(at.get("code"), str)

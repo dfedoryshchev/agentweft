@@ -1293,12 +1293,14 @@ class Run(object):
 
     def as_left(self, output=""):
         """-> the start test files, as paths from the place, every change
-        of which a ruling covers (`edits_ruled`). a file that only gained
-        tests or lines has no change a ruling covers, so it is not one."""
+        of which a ruling covers (`edits_ruled`), and each an earlier leg
+        passed as it is, whose start text this one does not have. a file
+        that only gained tests or lines has no change a ruling covers, so it
+        is not one."""
         found = testedits.changes(getattr(self, "start", None))
         if not found:
             return set()
-        held, unruled = set(), set()
+        held, unruled = set(e.path for e in found if e.carried), set()
         for edit, _, _, d, _ in self.edits_ruled(found, output):
             (unruled if d is None else held).add(edit.path)
         return held - unruled
@@ -1335,6 +1337,7 @@ class Run(object):
                 ruled.append((test, summary.stamp(d), cite))
         if not left:
             self.keep_claims(output, [test for test, _, _ in ruled])
+            self.keep_passed(found)
             return testedits.passed(found, ruled), None
         from .asking import handed_back
         if not led and not handed_back(self) and self.claims_tests(decided):
@@ -1354,7 +1357,9 @@ class Run(object):
                 and self.forced(test) for test, _ in left)):
             return line, None
         tags, groups = self.evidence(left)
-        question = ruling.question_of_test_edits(step, left, tags, groups)
+        textless = testedits.textless(left)
+        question = ruling.question_of_test_edits(step, left, tags, groups,
+                                                 textless)
         picked = self.lead_lets(step, left, found, question) \
             if not led else ""
         if picked is True:
@@ -1362,8 +1367,29 @@ class Run(object):
         if picked:
             question += "\n\n" + picked
         return line, ("needs a ruling: " + line.detail, question,
-                      ruling.edits_asked((test for test, _ in left),
-                                         held=True))
+                      ruling.edits_asked(
+                          (test for test, _ in left), held=True,
+                          textless=len(textless) == len(left)))
+
+    def keep_passed(self, found):
+        """keep the sha256 each file of `found`, the edits the check just
+        passed, has now, when no later leg will have its start text: it may
+        hold a secret (`testedits.changes` reads what is kept)."""
+        from . import asking
+
+        start = self.start
+        kept = dict(start.passed)
+        for e in found:
+            was = start.loose.get(e.rel)
+            if e.unread or e.carried or not isinstance(was, bytes) \
+                    or not snapshot.may_hold_secret(start.root, e.rel, was):
+                continue
+            now = start.sha_now(e.rel)
+            if now is not None:
+                kept[e.rel] = now
+        if kept != start.passed:
+            start.passed = kept
+            asking.keep_state(self)
 
     def claims_tests(self, decided=None):
         """whether a start test a step changes is held to one park after the
@@ -1400,12 +1426,12 @@ class Run(object):
             return None
         found = testedits.changes(getattr(self, "start", None)) or []
         decided = self.spec_rulings()
-        cites = []
-        left = []
+        cites, left, textless = [], [], []
         for edit, test, how, d, _ in self.edits_ruled(found, "", decided):
             if d is not None:
                 continue
             left.append(test)
+            textless.extend(testedits.textless([(test, how)]))
             cites.append("- " + test + " - " + how + ", by "
                          + kept.get(test, "a step"))
             cites.extend("  " + l for l in
@@ -1422,12 +1448,12 @@ class Run(object):
              + " change?", "CITES:"] + cites
             + ["OPTIONS:",
                "- override: <why the change holds>. name each test above,"
-               " and the change to it stands",
-               "- put them back: the step runs again and puts each test back"
-               " as the run found it",
-               "- any other answer decides nothing, and the run stays parked"
+               " and the change to it stands"]
+            + ruling.put_back_option("the step", left, textless)
+            + ["- any other answer decides nothing, and the run stays parked"
                " on this question"])
-        asked = ruling.edits_asked(left, held=True)
+        asked = ruling.edits_asked(left, held=True,
+                                   textless=len(textless) == len(left))
         asked["closing"] = True
         return why, question, asked
 

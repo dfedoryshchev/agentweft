@@ -47,6 +47,8 @@ DELETED = "deleted with its file"
 SHARED = "the code its tests share changed"
 UNPARSED = "no longer parses"
 UNREAD = "changed, with no start commit to compare it against"
+NO_TEXT = "not compared, " + NOT_KEPT
+PASSED = "as an earlier leg of the run compared and passed it"
 CLAIMED_ON = "claimed on"
 NAMED_IN = "named in the override to the test-edits question"
 LET_BY_LEAD = "let stand by the flow's lead under the operator's you decide"
@@ -64,13 +66,15 @@ class Edit(object):
     the start cannot be read back; `shared_by` the tests of a python file
     that run against a change to the code they share (`sharing`); `was` and
     `now` the file's text as the run found it and as it is (None when gone
-    or not read)."""
+    or not read); `carried` that an earlier leg read and passed it as it
+    is."""
 
     __slots__ = ("path", "items", "added", "unread", "shared_by", "was",
-                 "now", "extended", "rel")
+                 "now", "extended", "rel", "carried")
 
     def __init__(self, path, items=(), added=0, unread=False, shared_by=(),
-                 extended=()):
+                 extended=(), carried=False):
+        self.carried = carried
         self.path = path
         self.items = list(items)
         self.added = added
@@ -769,7 +773,7 @@ def unread_for(start, rel):
     agentweft's own git now refuses to run in the place (a step changed the
     repo's config)."""
     if start.unkept(rel):
-        return "not compared, " + NOT_KEPT
+        return NO_TEXT
     refused = start.refused() if start.start else ""
     return "not compared, " + refused if refused else UNREAD
 
@@ -777,7 +781,9 @@ def unread_for(start, rel):
 def changes(start):
     """-> an Edit for each test file the run started with that is not as it
     was, in path order. files that are not test code (data under a test
-    folder) and files the run added are not read."""
+    folder) and files the run added are not read. one whose text at the start
+    was not kept is `carried` while it holds what an earlier leg, which had
+    that text, passed (`Snapshot.passed`), and unread at any other content."""
     if start is None or not start.hashed:
         return []
     now = start.hashes()[0]
@@ -791,7 +797,10 @@ def changes(start):
         name = start.from_place(rel)
         was = start.before(rel)
         if was is None:
-            found = Edit(name, [(name, unread_for(start, rel))], unread=True)
+            carried = rel in now and start.passed.get(rel) == now[rel] \
+                and start.unkept(rel)
+            found = Edit(name, carried=True) if carried else Edit(
+                name, [(name, unread_for(start, rel))], unread=True)
             found.rel = rel
             out.append(found)
             continue
@@ -980,7 +989,8 @@ def passed(found, ruled):
     stamp, the cite of the WRONG TEST claim it rests on or "")]."""
     said = [e.path + ": " + what(e.added, e) + " added" + "".join(
         ", " + t + " extends by " + str(n) + " case" + ("" if n == 1 else "s")
-        for t, n in e.extended) for e in found if not e.unread]
+        for t, n in e.extended) for e in found
+        if not e.unread and not e.carried]
     line = "; ".join(said)
     if ruled:
         line += (". " if line else "") + "changed, each covered by a" \
@@ -999,6 +1009,9 @@ def passed(found, ruled):
                     if how != UNREAD), "not compared, the run has no start"
                    " commit to read them from")
         line += ("; " if line else "") + why + ": " + ", ".join(unread)
+    carried = [e.path for e in found if e.carried]
+    if carried:
+        line += ("; " if line else "") + ", ".join(carried) + ": " + PASSED
     return Result(NAME, True, line)
 
 
@@ -1006,6 +1019,7 @@ GAINED = "gained"
 EXTENDED = "extended"
 RULED = "ruled"
 OWED = "owed"
+CARRIED = "carried"
 Row = namedtuple("Row", "path item how verdict by cite n rel",
                  defaults=("",))
 
@@ -1016,8 +1030,8 @@ def verdicts(found, ruled):
     tuples `Run.edits_ruled` gives the gate: RULED or OWED for each change
     by whether a ruling covers it, EXTENDED for a start test that only
     gained parametrize cases (`n` of them), GAINED for a file whose every
-    start test and shared code read as they were (`n` tests or lines added).
-    `rel` is the file's path from the top of the repo, as git names it.
+    start test and shared code read as they were (`n` tests or lines added),
+    CARRIED for one that is as an earlier leg of the run passed it. `rel` is the file's path from the top of the repo, as git names it.
     the head holds no reading of its own: these are the gate's."""
     by = {}
     for edit, test, how, d, cite in ruled:
@@ -1032,9 +1046,16 @@ def verdicts(found, ruled):
         out.extend(Row(e.path, t, "", EXTENDED, None, "", n, rel)
                    for t, n in e.extended if t not in named)
         if not items and not e.extended and not e.unread:
-            out.append(Row(e.path, e.path, "", GAINED, None, "", e.added,
-                           rel))
+            out.append(Row(e.path, e.path, "",
+                           CARRIED if e.carried else GAINED, None, "",
+                           e.added, rel))
     return out
+
+
+def textless(left):
+    """-> the files among `left`, [(test id or file, how it changed)], whose
+    text at the start was not kept: no step can put one back."""
+    return [t for t, how in left if how == NO_TEXT]
 
 
 def held(step, left, overridden=False):
@@ -1042,9 +1063,13 @@ def held(step, left, overridden=False):
     with. `left` is [(test id or file, how it changed)]; `overridden` that
     the run holds an override, under which a WRONG TEST line may cover
     one."""
-    return Result(NAME, False, step + " changed tests the run started with: "
-                  + ", ".join(t + " (" + how + ")" for t, how in left)
-                  + ". put each back as the run found it; a new test goes in"
+    changed = step + " changed tests the run started with: " + ", ".join(
+        t + " (" + how + ")" for t, how in left)
+    if len(textless(left)) == len(left):
+        return Result(NAME, False, changed + ". no text is left to put back:"
+                      " undo what this step changed there, else the run asks"
+                      " whether the change may stand")
+    return Result(NAME, False, changed + ". put each back as the run found it; a new test goes in"
                   " as a test of its own. a ruling in decisions.md that names"
                   " the test, or quotes the spec line that decides it, lets"
                   " the change stand" + (

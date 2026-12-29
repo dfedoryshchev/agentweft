@@ -2104,14 +2104,17 @@ EDITS_ASKED = " the run started with. may "
 TEST_EDITS = "test-edits"
 
 
-def edits_asked(tests, held=False):
+def edits_asked(tests, held=False, textless=False):
     """-> what the runner writes in a leg's record of its stop when it parks
     the leg on its own test-edit question: its id and the tests it named.
     `held` is a park of the test-edits check on tests a step changed, whose
-    answer has to decide it (`decides_edits`)."""
+    answer has to decide it (`decides_edits`), `textless` that the start
+    text of none of them was kept (`textless_edits`)."""
     out = {"id": TEST_EDITS, "tests": list(tests)}
     if held:
         out["held"] = True
+    if textless:
+        out["textless"] = True
     return out
 
 
@@ -2123,17 +2126,27 @@ def held_edits(stopped):
     return said.get("held") is True and bool(asked_edits(stopped))
 
 
+def textless_edits(stopped):
+    """whether that park is on files alone whose text at the start was not
+    kept: no step can put one back, and there is no diff to hand the flow's
+    lead, so an `override:` is the one answer that decides it."""
+    said = (stopped or {}).get("runner") or {}
+    return held_edits(stopped) and said.get("textless") is True
+
+
 PUT_BACK = re.compile(r"\b(?:put\b[^.;\n]{0,40}?\bback|restore|revert|undo)\b"
                       r"|\bas (?:they|it) (?:were|was)\b", re.I)
 
 
-def decides_edits(answer):
+def decides_edits(answer, stopped=None):
     """whether an answer to the test-edits check's park decides it: an
     `override:` lets the change stand, and one that says to put the tests
-    back sends the step again to do so. any other answer decides nothing:
-    the step would run again with the tests still changed and the check
-    would park on them once more."""
-    return kind_of(answer) == OVERRIDE or bool(PUT_BACK.search(answer or ""))
+    back sends the step again to do so, unless the park is one no step can
+    put back (`textless_edits` of `stopped`). any other answer decides
+    nothing: the step would run again with the tests still changed and the
+    check would park on them once more."""
+    return kind_of(answer) == OVERRIDE or not textless_edits(stopped) \
+        and bool(PUT_BACK.search(answer or ""))
 
 
 def asked_edits(stopped):
@@ -2244,12 +2257,13 @@ def edit_ruled(decided, test, workdir, start=None, asked=None, handed=None):
     return None
 
 
-def question_of_test_edits(step, left, found=None, groups=()):
+def question_of_test_edits(step, left, found=None, groups=(), textless=()):
     """-> the question a step that changes tests the run started with parks
     the run on (`Run.tests_held`). `left` is [(test id or file, how it
     changed)]; `found` the tags the run read for each, in that order, and
     `groups` [(how many, what they share)], shown after the question for
-    more than one: evidence for the person, deciding nothing."""
+    more than one: evidence for the person, deciding nothing. `textless` as
+    `put_back_option` takes it."""
     one = len(left) == 1
     needs = ("NEEDS: " + step + " changed "
              + ("a test" if one else str(len(left)) + " tests")
@@ -2265,12 +2279,23 @@ def question_of_test_edits(step, left, found=None, groups=()):
                for (test, how), tagged in zip(left, tags))
     out.extend(["OPTIONS:",
                 "- override: <why the change holds>. name each test above, or"
-                " quote the spec line that decides it, and the change stands",
-                "- put them back: " + step + " runs again and puts each test"
-                " back as the run found it",
-                "- any other answer decides nothing, and the run stays parked"
-                " on this question"])
+                " quote the spec line that decides it, and the change stands"]
+               + put_back_option(step, [test for test, _ in left], textless)
+               + ["- any other answer decides nothing, and the run stays"
+                  " parked on this question"])
     return "\n".join(out)
+
+
+def put_back_option(step, tests, textless=()):
+    """-> [the question's line that offers to put `tests` back], [] when the
+    start text of none of them was kept (`textless` names each such file):
+    no step could."""
+    if tests and len(textless) == len(tests):
+        return []
+    return ["- put them back: " + step + " runs again and puts each test back"
+            " as the run found it" + (
+                "" if not textless else ", but for " + ", ".join(textless)
+                + ", whose text then was not kept")]
 
 
 LEAD_LET_HEAD = "start tests the lead let stand for "
