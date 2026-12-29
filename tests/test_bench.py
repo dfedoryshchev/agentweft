@@ -552,3 +552,17 @@ def test_the_shells_pytest_options_do_not_cut_a_suite(tmp_path, monkeypatch):
     for said in ("-x", "-k test_one"):
         monkeypatch.setenv("PYTEST_ADDOPTS", said)
         assert scorer.pytest(tmp_path, ["test_two.py"], timeout=60) == want
+
+
+def test_what_a_run_installed_is_not_a_test_it_added(tmp_path):
+    start, place = tmp_path / "start", tmp_path / "place"
+    for name in ("tests/test_new.py", ".venv/lib/pkg/tests/test_pkg.py",
+                 "node_modules/tool/test_tool.py", "build/lib/test_new.py"):
+        (place / name).parent.mkdir(parents=True)
+        (place / name).write_text("def test_x():\n    assert True\n",
+                                  encoding="utf-8")
+    start.mkdir()
+    assert scorer.added(start, place) == ["tests/test_new.py"]
+    (start / "build" / "lib").mkdir(parents=True)
+    assert scorer.added(start, place) == ["build/lib/test_new.py",
+                                          "tests/test_new.py"]

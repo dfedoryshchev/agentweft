@@ -14,7 +14,7 @@ import tempfile
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-from agentweft.guardrails import testread
+from agentweft.guardrails import snapshot, testread
 from agentweft.runner import retro, ruling, stops, tree
 
 FEATURE = "feature"
@@ -124,9 +124,16 @@ def hidden(suite, repo):
 
 
 def added(start, place):
-    """-> the test files in `place` that the project did not start with."""
+    """-> the test files in `place` that the project did not start with, the
+    ones of a package the run installed or built left out."""
     was = set(tests_in(start))
-    return [t for t in tests_in(place) if t not in was]
+
+    def made(t):
+        # a tests/build/ the project came with is a folder of its own tests
+        return any(p.name in snapshot.SKIP_DIRS and not (
+            Path(start) / p).is_dir() for p in Path(t).parents)
+
+    return [t for t in tests_in(place) if t not in was and not made(t)]
 
 
 def pins(start, place, files):
