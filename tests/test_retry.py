@@ -1,5 +1,7 @@
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.runner import errors
@@ -62,3 +64,24 @@ def test_retry_gives_each_call_its_own_budget():
 
         runner.retry(never, cap=2, sleep=lambda s: None)
         assert len(tries) == 2
+
+
+@pytest.mark.parametrize("cap", [0, -1])
+def test_retry_with_no_retries_still_makes_the_call_once(cap):
+    # AGENTWEFT_RETRIES counts the tries of a failed call, so 0 still makes
+    # the first one
+    tries = []
+
+    def once():
+        tries.append(1)
+        return True, "done"
+
+    assert runner.retry(once, cap=cap, sleep=lambda s: None) == "done"
+    assert len(tries) == 1
+
+    def never():
+        tries.append(1)
+        return False, "no"
+
+    assert runner.retry(never, cap=cap, sleep=lambda s: None) == ""
+    assert len(tries) == 2

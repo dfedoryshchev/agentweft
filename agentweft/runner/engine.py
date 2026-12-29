@@ -109,6 +109,7 @@ def console():
 def retry(fn, cap=3, sleep=time.sleep):
     tries = 0
     wait = 2
+    cap = max(cap, 1)
     while tries < cap:
         ok, out = fn()
         if ok:
