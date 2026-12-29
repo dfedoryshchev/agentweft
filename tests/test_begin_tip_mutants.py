@@ -308,3 +308,90 @@ def test_a_runs_folder_that_takes_no_run_is_said_in_one_line(
         out = json.loads(line)["head"]
     assert out.strip().splitlines()[-1].startswith(
         "agentweft cannot write in " + str(state.RUNS)), out
+
+
+def three_steps(tmp_path, monkeypatch, how, tail="", flags=(), first="",
+                bad="checker.md"):
+    """a flow of worker, checker, closer whose `bad` file is `how`, set to
+    start; -> the steps the run asks, in order."""
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch, *flags)
+    d = tmp_path / "flows" / "f"
+    (d / "flow.yaml").write_text(
+        "name: f\nsteps:\n  - role: worker\n    prompt: worker.md\n" + first
+        + "  - role: checker\n    prompt: checker.md\n"
+        "  - role: closer\n    prompt: closer.md\n"
+        "journal: false\nprovider:\n  provider: fake\n" + tail,
+        encoding="utf-8")
+    for name in ("worker.md", "checker.md", "closer.md"):
+        (d / name).write_text("do it.\n", encoding="utf-8")
+    (d / bad).unlink()
+    if how == "a folder":
+        (d / bad).mkdir()
+    elif how == "not utf-8":
+        (d / bad).write_bytes(b"caf\xe9 au lait\n")
+    asked = []
+    real = engine.call
+
+    def call(prompt, *args, **kw):
+        asked.append(kw.get("step"))
+        return real(prompt, *args, **kw)
+
+    monkeypatch.setattr(engine, "call", call)
+    return asked
+
+
+@pytest.mark.parametrize("how", ["missing", "a folder", "not utf-8"])
+def test_a_step_whose_words_cannot_be_read_is_named_before_a_call_is_paid(
+        tmp_path, monkeypatch, capsys, how):
+    from agentweft.runner import engine
+
+    asked = three_steps(tmp_path, monkeypatch, how, bad="worker.md")
+    assert engine.main() == 1
+    assert "worker.md" in capsys.readouterr().out.strip().splitlines()[-1]
+    assert asked == []
+
+
+def test_a_run_that_ends_before_a_step_does_not_need_that_step_s_words(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import engine
+
+    asked = three_steps(tmp_path, monkeypatch, "missing", "  reply: 'REFUSED:"
+                        " SPEC.md:1 \"no new files\"'\n")
+    (tmp_path / "place" / "SPEC.md").write_text("no new files\n",
+                                                encoding="utf-8")
+    assert engine.main() == 0, capsys.readouterr().out
+    assert asked == ["worker.md"]
+
+
+@pytest.mark.parametrize("tail, first", [
+    ("", ""), ("sacrifice: [checker]\n", ""), ("", "    pause: user\n")],
+    ids=["a later step", "a step the budget may cut", "a step past a pause"])
+def test_a_step_the_run_may_never_reach_is_only_said_to_lack_its_words(
+        tmp_path, monkeypatch, capsys, tail, first):
+    from agentweft.runner import engine
+
+    asked = three_steps(tmp_path, monkeypatch, "missing", tail, first=first)
+    engine.main()
+    assert asked[:1] == ["worker.md"]
+    out = capsys.readouterr().out
+    said = [line for line in out[:out.index("started worker.md")].splitlines()
+            if "checker.md" in line and "if the run reaches it" in line]
+    assert len(said) == 1, out
+
+
+def test_a_resume_past_a_step_does_not_need_that_step_s_words(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import engine, resume
+
+    asked = three_steps(tmp_path, monkeypatch, "missing",
+                        first="    pause: user\n")
+    d = tmp_path / "flows" / "f"
+    (d / "checker.md").write_text("check it.\n", encoding="utf-8")
+    engine.main()
+    (d / "worker.md").unlink()
+    [first] = resume.runs_for("f")
+    monkeypatch.setattr(sys, "argv", sys.argv + ["--resume", first])
+    assert engine.main() == 0, capsys.readouterr().out
+    assert asked[:3] == ["worker.md", "checker.md", "closer.md"]

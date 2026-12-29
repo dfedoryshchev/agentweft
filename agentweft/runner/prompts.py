@@ -135,6 +135,23 @@ def read(flow, name, role=None):
         return text
     return text.rstrip("\n") + "\n\n" + shared
 
+
+def unread(flow, name, role=None):
+    """-> why the words of a step, or of `instructions.md`, cannot be read,
+    in a line that names the file; "" when they can."""
+    own = flow_path(flow, name)
+    try:
+        read(flow, name, role)
+    except UnicodeDecodeError:
+        return str(own) + " is not UTF-8 text: save it as UTF-8"
+    except FileNotFoundError:
+        return "there is no file " + str(own)
+    except OSError as e:
+        return str(own) + " can't be read (" \
+            + (e.strerror or type(e).__name__) + ")"
+    return ""
+
+
 # what a step that carries its own session on is sent ahead of what is new
 CARRIED_ON = ("this carries on your own session from earlier in this run. your"
               " instructions, the task and what you read there still hold;"

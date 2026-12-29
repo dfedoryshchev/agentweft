@@ -54,6 +54,37 @@ def first_reader(flow, fm, order, start):
     return start
 
 
+def mangled(flow, fm):
+    """-> why the first of the flow's own files that is there cannot be read,
+    "" when each can. every one is read as a run starts (`task.places`)."""
+    for name in ["instructions.md"] + [step_id(s) for s in fm.steps]:
+        if flow_path(flow, name).is_file():
+            why = prompts.unread(flow, name)
+            if why:
+                return why
+    return ""
+
+
+def wordless(flow, fm, todo):
+    """-> (why the run is refused, [what is only said]) for the steps whose
+    words cannot be read. the first of `todo` refuses it, unless the budget
+    may cut that step. any other is only said: a step before it can end the
+    run, as one that refuses the task does."""
+    cuts = [s for name in sacrifice.listed(fm)
+            for s in sacrifice.steps_of(fm, name)]
+    refused, said = "", []
+    for s in fm.steps:
+        name = step_id(s)
+        why = prompts.unread(flow, name, s["role"])
+        if why and name in todo[:1] and name not in cuts:
+            refused = why + ", which step " + name \
+                + " takes its words from, so no step runs"
+        elif why:
+            said.append(why + ": step " + name + " stops the run if the run"
+                        " reaches it")
+    return refused, said
+
+
 # the interpreters this process saw start pytest, so a process that runs
 # many legs probes each once
 PYTEST_STARTS = set()
@@ -618,6 +649,8 @@ def set_up(unrecorded):
             leads)))
         return stops.exit_code(stops.PARKED)
     try:
+        if mangled(flow, fm):
+            raise ValueError(mangled(flow, fm))
         asked = task.settle(flow, task.places(flow_path(flow), fm),
                             task.given(sys.argv),
                             (found.task if found else
@@ -755,11 +788,20 @@ def set_up(unrecorded):
     tests_skipped = skipped.get(skips.TESTS) or (
         redorder.load(state.RUNS / pick_up)[0] if pick_up else "")
     # a resume that runs no step again makes no call to price
-    priced = "" if end_cut or closing_over(found, start, answer) \
-        else prices_wrong()
+    asks = not (end_cut or closing_over(found, start, answer))
+    priced = prices_wrong() if asks else ""
     if priced:
         print(priced)
         return 1
+    if asks:
+        held_back = investigate.held(fm, order, found)
+        wrong, lacking = wordless(flow, fm, [
+            s for s in order[order.index(start):] if s in held_back])
+        if wrong:
+            print(wrong)
+            return 1
+        for line in lacking:
+            print(line)
     refused, pythons = gate_pythons(fm, gate_runs(held_skips, tests_skipped))
     if refused:
         print(refused)
