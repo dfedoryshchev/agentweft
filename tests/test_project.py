@@ -284,3 +284,37 @@ def test_two_of_those_three_do_not_exist_here_and_the_third_is_the_wrong_documen
     # the one that resolves is this repo's own layering, not the layering the
     # architect was written to rule on, and reading it fails silently
     assert pathlib.Path("docs/architecture.md").exists()
+
+
+def a_place(tmp_path, data):
+    where = tmp_path / workflow.ROOT[0]
+    where.mkdir()
+    (where / "project.yml").write_bytes(data)
+    return tmp_path
+
+
+@pytest.mark.parametrize("data", [b"gates: [1\n", b"gates: [1\r\n",
+                                  b"gates: 2026-13-45\n"])
+def test_a_project_file_that_is_not_yaml_is_one_line_that_names_it(tmp_path,
+                                                                   data):
+    held = project.hold(a_place(tmp_path, data))
+    with pytest.raises(ValueError) as e:
+        held.read()
+    said = str(e.value)
+    assert "project.yml" in said and "\n" not in said
+
+
+def test_a_project_file_that_is_not_utf8_is_one_line_that_names_it(tmp_path):
+    with pytest.raises(ValueError) as e:
+        project.hold(a_place(tmp_path, b"\xff\xfe gates: {}\n"))
+    assert "project.yml" in str(e.value) and "\n" not in str(e.value)
+
+
+def test_a_dot_env_beside_a_project_file_that_is_not_yaml_says_the_file(
+        tmp_path):
+    from agentweft.runner import settings
+
+    place = a_place(tmp_path, b"env: [A\n")
+    with pytest.raises(ValueError) as e:
+        settings.declared(place)
+    assert "project.yml" in str(e.value) and "\n" not in str(e.value)

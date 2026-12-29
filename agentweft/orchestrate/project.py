@@ -36,6 +36,8 @@ what `strong` means is how one repo ends up with two answers.
 import re
 from pathlib import Path
 
+import yaml
+
 from agentweft.flow import reader, spec
 
 from . import workflow
@@ -75,6 +77,10 @@ def path(place=None):
     return Path(place or ".") / workflow.ROOT[0] / "project.yml"
 
 
+class Unreadable(ValueError):
+    """a project.yml that cannot be read, said in one line that names it."""
+
+
 class Held(object):
     """project.yml as a run read it when it started. the gates, the fence and
     the name check read this, so a step that rewrites the file does not
@@ -87,7 +93,13 @@ class Held(object):
         self.text = text
 
     def read(self):
-        return load(reader.read(self.text) or {})
+        try:
+            data = reader.read(self.text)
+        except yaml.YAMLError as e:
+            raise Unreadable("project.yml: " + reader.said(e))
+        except ValueError as e:
+            raise Unreadable("project.yml: not yaml as written: " + str(e))
+        return load(data or {})
 
     def spec(self):
         """-> the spec globs the file names, None when there is no file or
@@ -102,6 +114,8 @@ def hold(place=None):
         return Held(where, where.read_text(encoding="utf-8"))
     except OSError:
         return Held(where, None)
+    except UnicodeDecodeError:
+        raise Unreadable("project.yml: not utf-8 text")
 
 
 def keep(folder, held):
