@@ -681,6 +681,8 @@ def gate_line(g):
         out["unproven"] = list(g.unproven)
     if getattr(g, "tests", None) is not None:
         out["tests"] = g.tests
+    if getattr(g, "ids", None):
+        out["ids"] = list(g.ids)
     if getattr(g, "skipped", False):
         out["skipped"] = True
     if getattr(g, "broke", False):

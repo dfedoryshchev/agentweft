@@ -16,6 +16,8 @@ from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, state, stops
 from agentweft.runner.prompts import flow_path
 
+from red_results import red_on
+
 NL = chr(10)
 RETRO = "retro.md"
 LEAD = "architect.md"
@@ -173,8 +175,7 @@ TWO = WORKER_TEST + NL + NL + "def test_one():" + NL + "    total([1])" + NL
                                   "TEST: test_calc.py::" + PROVED + NL])
 def test_a_proof_on_a_new_file_holds_its_tests_by_their_code(tmp_path, said):
     place, order = proved_whole(tmp_path, TWO)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("worker.md", red_on(said), said)
     nodes = order.proof["nodes"]["test_calc.py"]
     if "::" in said:
         assert list(nodes) == ["test_calc.py::" + PROVED]
@@ -193,8 +194,8 @@ def test_a_proof_on_a_new_file_holds_its_tests_by_their_code(tmp_path, said):
                 "module code", "deleted"])
 def test_a_whole_file_proof_still_drops_on_any_test_it_held(tmp_path, now):
     place, order = proved_whole(tmp_path, TWO)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        "TEST: test_calc.py" + NL)
+    said = "TEST: test_calc.py" + NL
+    assert order.proven("worker.md", red_on(said), said)
     if now is None:
         (place / "test_calc.py").unlink()
     else:
@@ -206,8 +207,8 @@ def test_a_whole_file_proof_still_drops_on_any_test_it_held(tmp_path, now):
 def test_a_whole_file_proof_on_a_file_that_does_not_parse_is_its_bytes(
         tmp_path):
     place, order = proved_whole(tmp_path, WORKER_TEST + "def broken(:" + NL)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        "TEST: test_calc.py" + NL)
+    said = "TEST: test_calc.py" + NL
+    assert order.proven("worker.md", red_on(said), said)
     assert order.proof["nodes"] == {}
     (place / "test_calc.py").write_text(WORKER_TEST + "def broken(:" + NL
                                         + "# x" + NL, encoding="utf-8")
@@ -231,8 +232,7 @@ def pinned_record(late="pin"):
 
 def proved_then(tmp_path, now, record):
     place, order = proved_whole(tmp_path, WORKER_TEST)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        WORKER_SAID)
+    assert order.proven("worker.md", red_on(WORKER_SAID), WORKER_SAID)
     (place / "test_calc.py").write_text(now, encoding="utf-8")
     kept = order.kept("patcher.md", [red_first(record)])
     return place, order, kept
@@ -376,8 +376,7 @@ def test_kept_reads_each_shape_of_a_proved_id(tmp_path, name, text, said,
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     path = place / name
     path.write_text(text, encoding="utf-8")
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("worker.md", red_on(said), said)
     assert order.proof["nodes"]
     pin = proved_id.split("::")[0] + "::test_pin"
     path.write_text("import os" + NL + text + NL + NL + "def test_pin():"
@@ -400,8 +399,7 @@ def test_kept_reads_each_shape_of_a_proved_id(tmp_path, name, text, said,
                                   WORKER_SAID])
 def test_a_kept_proof_still_holds_the_tests_as_proved(tmp_path, said):
     place, order = proved_whole(tmp_path, WORKER_TEST)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("worker.md", red_on(said), said)
     (place / "test_calc.py").write_text(PINNED_IMPORT, encoding="utf-8")
     assert order.kept("patcher.md", [red_first(pinned_record())])
     (place / "test_calc.py").write_text(PINNED, encoding="utf-8")
@@ -413,8 +411,7 @@ def test_a_supplied_whole_file_proof_stays_held_by_the_file(tmp_path,
     place, order = proved_whole(tmp_path, WORKER_TEST, commit=True)
     monkeypatch.setattr(redorder.Order, "red_at_start",
                         lambda self, test: True)
-    assert order.proven("worker.md", [Result("red-test", True, "red, exit 1")],
-                        WORKER_SAID)
+    assert order.proven("worker.md", red_on(WORKER_SAID), WORKER_SAID)
     assert order.proof["source"] == "supplied"
     assert order.proof["nodes"] == {}
 

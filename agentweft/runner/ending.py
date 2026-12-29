@@ -167,7 +167,7 @@ def passes(trail, run, fm):
             role = run.role_for(entry.step)
         except KeyError:
             role = entry.step
-        commands = summary.gate_commands(fm, entry.step, said)
+        commands = summary.gate_commands(fm, entry.step, said, entry.gates)
         out.append(summary.a_pass(entry.step, role,
                                   trace.seconds(entry.attempts), entry.handoff,
                                   summary._gates(entry.gates, commands,

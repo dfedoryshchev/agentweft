@@ -575,7 +575,10 @@ and `continued`
   "kind": "assertion", "after": "green", "red_on": "assertion"}`, `red_on`
   on a red test only, `missing name` when what it calls is not there yet
   (`docs/gates.md`); the other gates' entries have no
-  `tests` key. a test added after the red was first shown also carries
+  `tests` key, but for a red-test gate that listed a routed case as a pin. a
+  red-test gate that ran tests keeps them as `ids`, as the command was handed
+  them: the red proof and the handoff's command name those, never what the
+  answer says. a test added after the red was first shown also carries
   `"added": "after green"` and `"counts": "coverage"` or `"pin"`, and an
   allowed pin `"pin_ok": "<role>: <reason>"`.
 - each gate a step ran also has a line of its own in

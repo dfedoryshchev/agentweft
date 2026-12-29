@@ -6,9 +6,10 @@ from pathlib import Path
 
 sys.path.insert(0, ".")
 from agentweft import runner
-from agentweft.guardrails.gates.base import Result
 from agentweft.roles import resolver
 from agentweft.runner import engine, prompts, resume, state
+
+from red_results import red_on
 
 NL = chr(10)
 FLOWS = Path(__file__).resolve().parent.parent / "flows"
@@ -62,8 +63,7 @@ def started(place, flow):
 
 def red_shown(run, step):
     """the red step's red-test gate saw the first test fail."""
-    assert run.order.proven(step, [Result("red-test", True, "red, exit 1")],
-                            WORKER_SAID)
+    assert run.order.proven(step, red_on(WORKER_SAID), WORKER_SAID)
 
 
 def replayed(run, step, answer="patched it"):

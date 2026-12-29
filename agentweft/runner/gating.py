@@ -8,7 +8,7 @@ from agentweft.guardrails import boundary, police, redact, rulings, suitegates
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import OBSERVED, Result, observing
 from agentweft.guardrails.gates.redfirst_gate import said_of
-from agentweft.guardrails.gates.redtest_gate import as_ids, named_test
+from agentweft.guardrails.gates.redtest_gate import as_ids
 from agentweft.mcp import context, preflight
 
 from . import cachelife, commits, leftred, ruling, stops, undone, wrongtest
@@ -30,7 +30,7 @@ def shown(step, results, output):
         if r.gate == "red-test" and r.detail.startswith("red") \
                 and "nothing was run" not in r.detail:
             named = ", ".join(getattr(r, "files", None) or ()) \
-                or named_test(output or "")
+                or " ".join(r.ids)
             out.append("- " + step + "'s red-test gate ran "
                        + (named or "the test") + " before any later step"
                        " started, and it failed (" + r.detail + ")")

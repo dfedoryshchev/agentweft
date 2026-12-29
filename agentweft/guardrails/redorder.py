@@ -66,7 +66,6 @@ from agentweft.guardrails.snapshot import (_git, _sha, collected, is_test,
                                            may_hold_secret)
 
 from .gates.redfirst_gate import RedFirstGate, red_on
-from .gates.redtest_gate import named_test
 
 FILE = "red-proof.json"
 TEST_GATES = ("red-test", "red-first")
@@ -265,13 +264,15 @@ class Order(object):
         for r in results:
             if not r.ok:
                 continue
-            files, named = [], ""
+            files, named = [], []
             suite = getattr(r, "files", None) if r.gate == "red-test" else None
             if suite:
-                files, named = list(suite), " ".join(suite)
+                files = named = list(suite)
             elif r.gate == "red-test" and r.detail.startswith("red, exit"):
-                named = named_test(output or "")
-                files = [n.split("::")[0] for n in named.split()]
+                # never the answer's words: a second line of it may name a
+                # test the gate did not run
+                named = list(r.ids)
+                files = [n.split("::")[0] for n in named]
             elif r.gate == "red-first" and r.tests:
                 files = [t["test"].split("::")[0] for t in r.tests
                          if t["before"] == "red"]
@@ -282,21 +283,21 @@ class Order(object):
                 there = self.supplied()
                 found = [there[k] for k in keys if k in there]
                 source = "supplied"
-                if found and not self.red_at_start(suite or named.split()):
+                if found and not self.red_at_start(suite or named):
                     found = []
             if found:
                 # a supplied red was there at the start, so every test the
                 # run writes comes after it, even one this step wrote
                 ids = [] if source == "supplied" else (
                     self.start.new_test_ids() if self.start.start else None)
-                proved = named.split() if named else [
+                proved = list(named) if named else [
                     t["test"] for t in r.tests if t["before"] == "red"]
                 if source == "written":
                     proved = self.by_id(proved)
                 nodes = self.nodes(dict(found), proved)
                 return {"how": "gate", "step": step, "gate": r.gate,
                         "source": source, "tests": dict(found),
-                        "ids": ids, "nodes": nodes,
+                        "named": list(named), "ids": ids, "nodes": nodes,
                         "text": self.texts(nodes),
                         "shapes": self.shapes(nodes),
                         "conftests": self.conftests(dict(found)),

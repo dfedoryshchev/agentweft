@@ -14,6 +14,7 @@ from agentweft.guardrails.gates.base import Result
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, state, stops
 
+from red_results import red_on
 from test_path_safety import Full
 
 NL = chr(10)
@@ -351,8 +352,7 @@ def test_a_red_test_named_with_a_backslash_is_a_proof(tmp_path):
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     (place / "tests" / "test_calc.py").write_text(RED_TEST, encoding="utf-8")
     said = "TEST: .\\tests\\test_calc.py" + NL
-    assert order.proven("tester.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("tester.md", red_on(said), said)
 
 
 ACCENT = chr(0x41f) + chr(0x435) + chr(0x442) + chr(0x440) + chr(0x43e)
@@ -367,8 +367,7 @@ def proved_on(tmp_path, said):
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     path = place / "tests" / "test_calc.py"
     path.write_text(HELPED, encoding="utf-8")
-    assert order.proven("tester.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("tester.md", red_on(said), said)
     return order, path
 
 
@@ -450,8 +449,8 @@ def test_a_proof_drops_when_a_conftest_over_its_file_changes(tmp_path, now,
     (place / "conftest.py").write_text("X = 1" + NL, encoding="utf-8")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     (place / "tests" / "test_calc.py").write_text(HELPED, encoding="utf-8")
-    assert order.proven("tester.md", [Result("red-test", True, "red, exit 1")],
-                        "TEST: tests/test_calc.py::test_add" + NL)
+    said = "TEST: tests/test_calc.py::test_add" + NL
+    assert order.proven("tester.md", red_on(said), said)
     if now is None:
         (place / "conftest.py").unlink()
     else:
@@ -473,8 +472,7 @@ def test_a_proof_that_kept_no_conftests_reads_them_as_the_run_started(
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     (folder / "test_calc.py").write_text(HELPED, encoding="utf-8")
     said = "TEST: tests/caf" + chr(0xE9) + "/test_calc.py::test_add" + NL
-    assert order.proven("tester.md", [Result("red-test", True, "red, exit 1")],
-                        said)
+    assert order.proven("tester.md", red_on(said), said)
     del order.proof["conftests"]
     if added:
         (folder / "conftest.py").write_text(SKIPS_ALL, encoding="utf-8")
@@ -672,8 +670,8 @@ def test_a_supplied_red_test_outside_git_is_not_a_proof(tmp_path):
     (place / "tests").mkdir()
     (place / SUPPLIED).write_text(RED_TEST, encoding="utf-8")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
-    assert not order.proven("tester.md", [
-        Result("red-test", True, "red, exit 1")], NAMES_SUPPLIED)
+    assert not order.proven("tester.md", red_on(NAMES_SUPPLIED),
+                            NAMES_SUPPLIED)
     assert "no red test" in order.before("worker.md", "product")
 
 
@@ -739,8 +737,7 @@ def test_a_test_the_run_wrote_is_recorded_as_written(tmp_path):
     place = a_repo(tmp_path / "repo")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     (place / "tests" / "test_calc.py").write_text(RED_TEST, encoding="utf-8")
-    assert order.proven("tester.md", [Result("red-test", True, "red, exit 1")],
-                        TESTER_SAID)
+    assert order.proven("tester.md", red_on(TESTER_SAID), TESTER_SAID)
     assert order.proof["source"] == "written"
 
 

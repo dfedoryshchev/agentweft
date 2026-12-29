@@ -22,6 +22,8 @@ from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import (engine, front, once, prompts, resume, state,
                               stops, undone)
 
+from red_results import red_on
+
 NL = chr(10)
 FLOWS = Path(__file__).resolve().parents[1] / "flows"
 BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
@@ -469,15 +471,16 @@ HOW_LOADED = "loaded"
 HOW_MOVED = "moved"
 HOW_UNREAD = "unread"
 PYTEST = ["python", "-m", "pytest", "-q", "{test}"]
-RED = [Result("red-test", True, "red, exit 1")]
+SAYS = "TEST: " + PROVED + NL
+RED = red_on(SAYS)
 
 
 def proved(tmp_path, text=WANTED, name=BUG, said=None):
     place = a_place(tmp_path / "project")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {name: text})
-    assert order.proven("tester.md", RED, said or "TEST: " + name
-                        + "::test_add" + NL)
+    said = said or "TEST: " + name + "::test_add" + NL
+    assert order.proven("tester.md", red_on(said), said)
     assert order.stands() == []
     return place, order
 
@@ -551,7 +554,8 @@ def test_code_the_proved_test_does_not_read_leaves_the_proof_standing(
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {BUG: was})
     named = BUG + ("::TestAdd" if was is IN_CLASS else "") + "::test_add"
-    assert order.proven("tester.md", RED, "TEST: " + named + NL)
+    said = "TEST: " + named + NL
+    assert order.proven("tester.md", red_on(said), said)
     put(place, {BUG: now})
     assert order.stands() == []
 
@@ -591,7 +595,8 @@ def test_code_the_proved_test_reads_still_says_it_changed(tmp_path, was, now):
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {BUG: was})
     named = BUG + ("::TestAdd" if was is IN_CLASS else "") + "::test_add"
-    assert order.proven("tester.md", RED, "TEST: " + named + NL)
+    said = "TEST: " + named + NL
+    assert order.proven("tester.md", red_on(said), said)
     put(place, {BUG: now})
     assert order.stands() == [(named, HOW_BESIDE)]
 
@@ -767,7 +772,7 @@ def test_a_conftest_that_kept_it_out_at_the_start_moved_nothing(tmp_path):
     git(place, "commit", "-q", "-m", "kept out")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {BUG: WANTED})
-    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    assert order.proven("tester.md", RED, SAYS)
     put(place, {"conftest.py": kept + "MORE = 1" + NL})
     assert order.stands() == []
 
@@ -1016,11 +1021,12 @@ def test_a_test_writer_that_shows_its_new_test_red_moves_the_proof_to_it(
     renamed = WANTED.replace("test_add", "test_sum")
     put(place, {BUG: renamed})
     said = "TEST: " + BUG + "::test_sum" + NL
-    assert not order.shown_again("worker.md", "product", RED, said)
+    red = red_on(said)
+    assert not order.shown_again("worker.md", "product", red, said)
     assert order.stands() == [(PROVED, HOW_GONE)]
     assert not order.shown_again("tester.md", "tests", [
         Result("red-test", True, "red, as claimed - nothing was run")], said)
-    assert order.shown_again("tester.md", "tests", RED, said)
+    assert order.shown_again("tester.md", "tests", red, said)
     assert order.stands() == []
     assert list(order.proof["nodes"][BUG]) == [PROVED]
     put(place, {BUG: None})
@@ -1155,7 +1161,7 @@ def test_a_test_file_is_read_in_the_encoding_python_reads_it_in(
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     text = opens + WANTED.encode("utf-8")
     (place / BUG).write_bytes(text)
-    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    assert order.proven("tester.md", RED, SAYS)
     (place / BUG).write_bytes(text.replace(old, new))
     assert order.stands() == ([(PROVED, how)] if how else [])
     assert bool(order.recheck()) == bool(how)
@@ -1166,7 +1172,7 @@ def test_a_conftest_with_a_byte_order_mark_is_read_by_its_code(tmp_path):
     (place / "conftest.py").write_bytes(BOM + b"NEAR = 1\n")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {BUG: WANTED})
-    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    assert order.proven("tester.md", RED, SAYS)
     (place / "conftest.py").write_bytes(BOM + b"NEAR = 1  # near\n")
     assert (order.recheck(), order.would_drop) == ("", [])
     (place / "conftest.py").write_bytes(
@@ -1180,7 +1186,7 @@ def test_a_conftest_kept_by_its_bytes_and_as_it_was_moved_nothing(tmp_path):
     (place / "conftest.py").write_bytes(BOM + b"NEAR = 1\n")
     order = redorder.Order(snapshot.take(place), cmd=PYTEST)
     put(place, {BUG: WANTED})
-    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    assert order.proven("tester.md", RED, SAYS)
     order.proof["conftests"]["conftest.py"] = redorder.BYTES + snapshot._sha(
         BOM + b"NEAR = 1\n")
     assert (order.recheck(), order.would_drop) == ("", [])

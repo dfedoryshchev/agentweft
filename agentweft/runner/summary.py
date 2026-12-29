@@ -685,24 +685,39 @@ def authority(blocks, decided_in_run):
     return out
 
 
-def gate_commands(fm, step, output):
+def ids_of(results, gate, nth):
+    """-> the tests the `nth` result of `gate` in `results` ran
+    (`Result.ids`), [] for none and for a record kept before it held them."""
+    mine = [r for r in results or () if (
+        r.get("gate") if isinstance(r, dict) else r.gate) == gate]
+    if nth >= len(mine):
+        return []
+    r = mine[nth]
+    return list((r.get("ids") if isinstance(r, dict) else r.ids) or [])
+
+
+def gate_commands(fm, step, output, results=()):
     """-> the command behind each gate the flow declares on `step`, in
-    declaration order, "" for a gate that runs nothing."""
+    declaration order, "" for a gate that runs nothing. `results` is what
+    those gates gave: a red-test gate's names the tests that ran, and one
+    kept with none is read off the answer `output`."""
     from agentweft.guardrails import suitegates
     from agentweft.guardrails.gates.redtest_gate import named_test
 
     for s in fm.steps:
         if step_id(s) != step:
             continue
-        out = []
+        out, nth = [], {}
         for g in (s.get("gates") or []):
             cmd = g.get("command")
+            at = nth[g.get("gate")] = nth.get(g.get("gate"), -1) + 1
             if isinstance(cmd, (list, tuple)) and g.get("gate") == "red-first":
                 # it runs every new test, so no one name stands for it
                 cmd = " ".join(str(a) for a in cmd)
             elif isinstance(cmd, (list, tuple)):
-                named = suitegates.on_line(output) if suitegates.of(cmd) \
-                    else named_test(output or "")
+                named = " ".join(ids_of(results, g.get("gate"), at)) or (
+                    suitegates.on_line(output) if suitegates.of(cmd)
+                    else named_test(output or ""))
                 cmd = " ".join(named if a == "{test}" and named else str(a)
                                for a in cmd)
             out.append(cmd if isinstance(cmd, str) else "")
@@ -1050,7 +1065,10 @@ def line_pass(line, folder, roles, fm, root=None):
         said = text_of(folder / kept)
     return a_pass(step, roles.get(step, step), line.get("seconds") or 0,
                   line.get("handoff"),
-                  _gates(line.get("gates"), gate_commands(fm, step, said),
+                  _gates(line.get("gates"),
+                         gate_commands(fm, step, said, [
+                             g for g in line.get("gates") or []
+                             if isinstance(g, dict)]),
                          gate_names(fm, step)),
                   line.get("ungated"), line.get("outcome") or "", said,
                   facts=facts_of(line, root), writes=writes_of(fm, step),

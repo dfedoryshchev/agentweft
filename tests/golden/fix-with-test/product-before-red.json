@@ -210,7 +210,10 @@
         {
           "gate": "red-test",
           "ok": true,
-          "detail": "red, exit 1"
+          "detail": "red, exit 1",
+          "ids": [
+            "test_calc.py"
+          ]
         }
       ],
       "ungated": false,
@@ -351,7 +354,10 @@
         {
           "gate": "red-test",
           "ok": true,
-          "detail": "red, exit 1"
+          "detail": "red, exit 1",
+          "ids": [
+            "test_calc.py"
+          ]
         }
       ],
       "ungated": false,

@@ -70,7 +70,9 @@ class RedTestGate(Gate):
         said = "red" if want_red else "green"
         cmd = self.opts.get("command")
         if suitegates.of(cmd):
-            return suitegates.red_test(self, cmd.suite, text, want_red)
+            r = suitegates.red_test(self, cmd.suite, text, want_red)
+            r.ids = list(r.named or ())
+            return r
         if not cmd:
             r = self.ok(said + ", as claimed - nothing was run")
             r.ran = False
@@ -146,10 +148,11 @@ class RedTestGate(Gate):
             argv = [w for a in cmd for w in (run.split() if a == "{test}"
                                              else [a])]
             r = self.checked(argv, place, True, said, run.split())
+            ids.extend(run.split())
             if not r.ok:
                 r.detail = one + ": " + r.detail
+                r.ids = ids
                 return r
-            ids.extend(run.split())
             if r.tests:
                 pins.append(r)
             else:
@@ -166,6 +169,7 @@ class RedTestGate(Gate):
             last.tests = [t for r in pins for t in r.tests] + (
                 last.tests or [{"test": i, "before": "red", "kind": "",
                                 "after": "not run"} for i in reds])
+        last.ids = ids
         if narrowed:
             last.named = ids
             last.detail = last.detail + " (" + " ".join(ids) + ": the tests" \
@@ -174,9 +178,11 @@ class RedTestGate(Gate):
         return last
 
     def checked(self, argv, place, want_red, said, ids=()):
-        if want_red and self.product_moved():
-            return self.on_start(argv, said, ids)
-        return self.judged(argv, place, want_red, said, {}, ids=ids)
+        r = self.on_start(argv, said, ids) \
+            if want_red and self.product_moved() \
+            else self.judged(argv, place, want_red, said, {}, ids=ids)
+        r.ids = list(ids)
+        return r
 
     def added_in(self, named, place):
         """-> the ids of the tests the run added to, or changed in, a whole
