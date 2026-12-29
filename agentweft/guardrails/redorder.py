@@ -1303,8 +1303,8 @@ def late_reads(source, name, late):
         test = _slashed(t.get("test"))
         if norm(test.split("::")[0]) != norm(name):
             continue
-        parts = testedits._read_parts(tree, name, name + "::" + test.split(
-            "::", 1)[1].split("[", 1)[0])
+        parts = testedits._read_parts(tree, name, name + "::"
+                                      + test.partition("::")[2].split("[")[0])
         if not parts:
             return None
         node = parts[0]

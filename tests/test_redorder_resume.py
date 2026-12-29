@@ -417,3 +417,14 @@ def test_a_supplied_whole_file_proof_stays_held_by_the_file(tmp_path,
                         WORKER_SAID)
     assert order.proof["source"] == "supplied"
     assert order.proof["nodes"] == {}
+
+
+def test_a_late_test_named_by_its_file_alone_keeps_nothing(tmp_path):
+    made = ("from calc import total" + NL + NL + NL + "def made():" + NL
+            + "    return lambda: None" + NL + NL + NL + PROVED + " = made()"
+            + NL)
+    place, order, kept = proved_then(tmp_path, made, [
+        {"test": "test_calc.py", "before": "red", "after": "green",
+         "added": "after green"}])
+    assert not kept
+    assert order.recheck().endswith(": test_calc.py")
