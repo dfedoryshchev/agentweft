@@ -1421,3 +1421,13 @@ def test_a_dot_env_opening_with_a_byte_order_mark_is_read_past_it(place):
     (place / ".env").write_bytes(b"\xef\xbb\xbfAGENTWEFT_RETRIES=2\r\n")
     engine.load_env(place)
     assert os.environ["AGENTWEFT_RETRIES"] == "2"
+
+
+def test_the_run_init_calls_free_is_never_the_project_s_own_flow(place):
+    from agentweft.runner import init
+
+    own = place / "examples" / "minimal"
+    own.mkdir(parents=True)
+    (own / "flow.yaml").write_text("name: minimal\n", encoding="utf-8")
+    shipped = Path(init.__file__).resolve().parents[2] / "examples"
+    assert init.found("examples", "minimal") == str(shipped)

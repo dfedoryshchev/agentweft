@@ -796,14 +796,14 @@ def summary():
 
 
 def found(folder, flow):
-    """-> `folder` as a path to type when it holds `flow`, or "" when there
-    is none: `pip install .` does not carry it, a clone does."""
-    if (Path(folder) / flow / "flow.yaml").is_file():
-        return folder
+    """-> the `folder` beside this install as a path to type when it holds
+    `flow`, or "" when there is none: `pip install .` does not carry it, a
+    clone does. one of that name where init was started is another
+    project's, whose flow of that name need not cost nothing."""
     beside = Path(__file__).resolve().parents[2] / folder
-    if (beside / flow / "flow.yaml").is_file():
-        return str(beside)
-    return ""
+    if not (beside / flow / "flow.yaml").is_file():
+        return ""
+    return folder if Path(folder).resolve() == beside else str(beside)
 
 
 PLAIN = re.compile(r"^[A-Za-z0-9_./:@+-]+$")
