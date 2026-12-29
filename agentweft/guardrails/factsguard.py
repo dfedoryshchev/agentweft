@@ -204,8 +204,9 @@ DOC_EDIT = re.compile(r'^replace "[^\n]*" with "[^\n]*"$')
 # the fields a proposal may carry, in the order an entry is written
 FIELDS = ("scope", "kind", "label", "claim", "why", "source", "anchor",
           "check", "supersedes")
-BREACH = re.compile(r"^\W*CONVENTION:\s*(F-\d+)\b", re.M)
-REDO = re.compile(r"^\W*VERDICT:\s*redo\b", re.M | re.I)
+# not past a newline: from each of many blank lines it would walk to the last one
+BREACH = re.compile(r"^[^\w\n]*CONVENTION:\s*(F-\d+)\b", re.M)
+REDO = re.compile(r"^[^\w\n]*VERDICT:\s*redo\b", re.M | re.I)
 
 
 def breaches(line, folder):

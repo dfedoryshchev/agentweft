@@ -810,3 +810,14 @@ def test_the_line_for_a_store_file_saved_in_latin_1_names_its_facts(tmp_path):
     done.changed.append("F-0001")
     assert upkeep.files_changed(done, ["facts/pkg/a.py.md"], tmp_path) == [
         ("facts/pkg/a.py.md", "- facts/pkg/a.py.md: F-0001 live")]
+
+
+def test_blank_lines_in_an_answer_are_not_walked_through_from_each():
+    # each more place a match may start is one more walk to the text's end
+    for pattern, last in ((factsguard.REDO, "VERDICT: redo"),
+                          (factsguard.BREACH, "- CONVENTION: F-0001")):
+        text = "ok" + NL + (NL + " ") * 30 + NL + last
+        starts = [i for i in range(len(text)) if pattern.match(text, i)]
+        assert starts == [len(text) - len(last)]
+        assert pattern.search(text)
+        assert pattern.search("  **" + last)
