@@ -47,6 +47,20 @@ def short(text, most):
     return redact.redact(text or "").strip()[:most]
 
 
+def text_of(content):
+    """-> a message's text: a string as it is, or the text parts of a list of
+    parts joined, which some servers send beside the parts of a model's
+    thinking; None when it holds none."""
+    if isinstance(content, str):
+        return content
+    if not isinstance(content, list):
+        return None
+    parts = [p.get("text") for p in content
+             if isinstance(p, dict) and p.get("type") == "text"]
+    return "".join(parts) if parts and all(
+        isinstance(t, str) for t in parts) else None
+
+
 def said(role, text):
     return {"role": role, "content": text}
 
@@ -366,8 +380,8 @@ class OpenAIChat(Provider):
                 message.get("tool_calls"):
             return Reply("", detail=TOOLS_SAID.format(finish or "tool_calls"),
                          retryable=False, **got)
-        content = message.get("content")
-        if not isinstance(content, str):
+        content = text_of(message.get("content"))
+        if content is None:
             return Reply("", detail=str(status) + " with a content that is"
                          " not text", retryable=False, **got)
         if not content:

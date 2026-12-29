@@ -465,3 +465,22 @@ def test_a_body_with_no_choice_and_no_words_says_that(tmp_path, monkeypatch,
                                                       error):
     _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(200, {"error": error}))
     assert reply.detail == "200 with no choice holding a message"
+
+
+def test_an_answer_sent_in_parts_is_read_as_their_text(tmp_path, monkeypatch):
+    def parts(content):
+        return Wire(body=answer(choices=[{
+            "index": 0, "finish_reason": "stop",
+            "message": {"role": "assistant", "content": content}}]))
+
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, parts([
+        {"type": "thinking", "thinking": [{"type": "text", "text": "hm"}]},
+        {"type": "text", "text": "VERDICT: "}, {"type": "text",
+                                                "text": "ok"}]))
+    assert reply and reply.text == "VERDICT: ok"
+    assert reply.usage.output_tokens == 5
+    for content in ([], [{"type": "image_url", "image_url": {}}], [1], None,
+                    [{"type": "text", "text": 5}], {"text": "ok"}):
+        _, reply = ask(tmp_path, monkeypatch, OPENAI, parts(content))
+        assert not reply and reply.retryable is False, content
+        assert "content that is not text" in reply.detail
