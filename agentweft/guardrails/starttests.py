@@ -53,6 +53,7 @@ cannot read, or that writes none, could not run; a place that turns its
 junit plugin off is named as the cause.
 """
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -164,8 +165,17 @@ def pytest_ran(base, extra, files, there, timeout):
     return r, ""
 
 
+# pytest's own word on why it did not start (`ERROR: <why>`, or its option
+# parser's `<program>: error: <why>`), but for the parser's usage line
+ERROR_SAID = re.compile(r"^(?:ERROR: (?!usage:)|.{1,200}?: error: )")
+
+
 def exited(r, why=""):
-    tail = (r.stdout + r.stderr).strip().splitlines()[-1:] or [""]
+    lines = (r.stdout + "\n" + r.stderr).strip().splitlines()
+    # what a place's plugins print goes before the error or after it, and the
+    # option parser ends on the folder it ran in
+    tail = [line for line in lines if r.returncode == 4
+            and ERROR_SAID.match(line)][-1:] or lines[-1:] or [""]
     return "pytest exited " + str(r.returncode) + why + ": " + tail[0][:200]
 
 

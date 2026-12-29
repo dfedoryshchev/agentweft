@@ -321,3 +321,15 @@ def test_an_answer_naming_a_test_alone_lets_its_case_with_a_slash_change(
     assert ruling.edit_ruled([kept], case, tmp_path) is kept
     assert ruling.edit_ruled([kept], case.replace("cased", "other"),
                              tmp_path) is None
+
+
+def test_why_pytest_would_not_start_is_its_error_and_not_a_folder(tmp_path):
+    from agentweft.guardrails import starttests
+
+    there = a_place_of(tmp_path, {
+        "pytest.ini": "[pytest]" + NL + "addopts = --no-such-option" + NL,
+        "tests/test_a.py": "def test_ok():" + NL + "    assert True" + NL})
+    found, why = starttests.run_tests(starttests.base_of(None),
+                                      ["tests/test_a.py"], there, 120)
+    assert found is None
+    assert "--no-such-option" in why
