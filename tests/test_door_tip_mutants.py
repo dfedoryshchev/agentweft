@@ -4,6 +4,7 @@ mutant the door's own tests let through."""
 import os
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -122,3 +123,26 @@ def test_a_pid_this_user_may_not_signal_runs(monkeypatch):
 
     monkeypatch.setattr(door.os, "kill", refused)
     assert door.alive(4321) is True
+
+
+def test_of_two_that_find_a_settle_s_lock_stale_one_takes_it(
+        tmp_path, monkeypatch):
+    lock = tmp_path / "f-1.settling"
+    lock.write_text("writing", encoding="utf-8")
+    os.utime(lock, (0, 0))
+    real, took, other = door.Path.unlink, [], []
+
+    def unlink(self, *a, **kw):
+        # the first has found the lock stale: a second comes before it has
+        # removed it
+        if self == lock and not other:
+            other.append(threading.Thread(
+                target=lambda: took.append(door.took(lock))))
+            other[0].start()
+            other[0].join(1)
+        return real(self, *a, **kw)
+
+    monkeypatch.setattr(door.Path, "unlink", unlink)
+    took.append(door.took(lock))
+    other[0].join(60)
+    assert sorted(took) == [False, True]

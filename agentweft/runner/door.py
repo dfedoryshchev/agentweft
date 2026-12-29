@@ -1420,7 +1420,14 @@ def settling(origin):
 
 def took(lock):
     """-> whether this process now holds a settle's lock. a lock whose
-    writer has died, by its pid or its age, is removed and taken."""
+    writer has died, by its pid or its age, is removed and taken, by one
+    process at a time: of two that both found it so, the later would remove
+    the lock the other had just taken."""
+    with manifest.alone(lock.with_name(lock.name + ".taking"), SETTLE_STALE):
+        return _took(lock)
+
+
+def _took(lock):
     for _ in range(2):
         try:
             put_new(lock, str(os.getpid()))
