@@ -27,6 +27,7 @@ user.name or user.email there the run refuses before its first step.
 """
 import json
 import subprocess
+import time
 from pathlib import Path
 
 from agentweft.guardrails.snapshot import _read, is_spec, is_test, is_tooling
@@ -70,6 +71,21 @@ def _git(where, *args, given=None):
     except OSError as e:
         return 127, "", "git did not start: " + str(e)
     return r.returncode, r.stdout, r.stderr
+
+
+# how long the run's own git waits for another one in the place, an editor's
+# or a person's: git ends at once where the index is locked
+INDEX_WAIT = 10.0
+
+
+def _git_locking(where, *args, given=None):
+    """`_git` for a command that takes the index's lock."""
+    end = time.monotonic() + INDEX_WAIT
+    while True:
+        code, out, err = _git(where, *args, given=given)
+        if code == 0 or "index.lock" not in err or time.monotonic() >= end:
+            return code, out, err
+        time.sleep(0.1)
 
 
 def load(folder):
@@ -137,7 +153,7 @@ def back(folder, place):
                 + ", where a file the operator edited or added beside the"
                 " run may ride; take what is needed before switching off"
                 " or deleting the branch")
-    code, _, err = _git(place, "checkout", "-q", kept["was"])
+    code, _, err = _git_locking(place, "checkout", "-q", kept["was"])
     if code != 0:
         return left + ": " + err.strip()
     return "back on " + kept["was"]
@@ -251,7 +267,8 @@ class Committer(object):
         self.was = self.current()
         self.base = self.head()
         name = BRANCH + run_id
-        code, _, err = _git(self.start.root, "checkout", "-q", "-b", name)
+        code, _, err = _git_locking(self.start.root, "checkout", "-q", "-b",
+                                    name)
         if code != 0:
             raise ValueError("commits: " + self.how + " could not start the"
                              " run's branch " + name + ": " + err.strip())
@@ -289,9 +306,9 @@ class Committer(object):
 
     def _commit(self, paths, message):
         listed = "\0".join(paths) + "\0"
-        code, _, err = _git(self.start.root, "add", "-A",
-                            "--pathspec-from-file=-", "--pathspec-file-nul",
-                            given=listed)
+        code, _, err = _git_locking(self.start.root, "add", "-A",
+                                    "--pathspec-from-file=-",
+                                    "--pathspec-file-nul", given=listed)
         if code != 0:
             raise ValueError("commits: git add failed: " + err.strip())
         code, out, _ = _git(self.start.root, "diff", "--cached",
@@ -301,10 +318,11 @@ class Committer(object):
         # --only, so a change the person had staged before the run stays
         # staged and out of the run's commit; --no-verify, so a hook of the
         # repo's cannot fail a step whose gates passed
-        code, _, err = _git(self.start.root, "commit", "-q", "--no-verify",
-                            "--only", "--pathspec-from-file=-",
-                            "--pathspec-file-nul", "-m", message,
-                            given=listed)
+        code, _, err = _git_locking(self.start.root, "commit", "-q",
+                                    "--no-verify", "--only",
+                                    "--pathspec-from-file=-",
+                                    "--pathspec-file-nul", "-m", message,
+                                    given=listed)
         if code != 0:
             raise ValueError("commits: git commit failed: " + err.strip())
         return self.head()

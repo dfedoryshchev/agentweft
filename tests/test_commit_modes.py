@@ -516,3 +516,36 @@ def test_a_repo_git_will_not_open_is_named_as_that_not_as_no_repo(tmp_path):
     with pytest.raises(ValueError) as refused:
         commits.Committer(commits.WIP, snapshot.take(tmp_path / "bare"))
     assert str(refused.value).endswith("the place is not in one")
+
+
+@pytest.mark.parametrize("taken", ["begin", "add", "commit", "back"])
+def test_the_run_waits_for_another_git_that_has_the_index(
+        tmp_path, monkeypatch, taken):
+    from agentweft.guardrails import snapshot
+
+    place = a_place(tmp_path / "repo")
+    lock = place / ".git" / "index.lock"
+    real, seen = commits._git, []
+
+    def beside(where, *args, given=None):
+        # another git has the index as this one first asks for it, and is
+        # done with it by the second time
+        verb = {"begin": "checkout", "back": "checkout"}.get(taken, taken)
+        if verb in args:
+            seen.append(args)
+            if len(seen) == (2 if taken == "back" else 1):
+                lock.write_bytes(b"")
+            elif lock.exists():
+                lock.unlink()
+        return real(where, *args, given=given)
+
+    monkeypatch.setattr(commits, "_git", beside)
+    kept = commits.Committer(commits.WIP, snapshot.take(place))
+    kept.begin("f-1")
+    kept.keep_in(tmp_path / "f-1")
+    if taken in ("begin", "back"):
+        assert commits.back(tmp_path / "f-1", place) == "back on main"
+    else:
+        (place / "report.py").write_text(COUNTED, encoding="utf-8")
+        assert kept.step("worker.md", "build") == kept.head()
+    assert len(seen) >= 2
