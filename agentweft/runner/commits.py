@@ -26,7 +26,9 @@ and the committer are whoever git config names in the place, and with no
 user.name or user.email there the run refuses before its first step.
 """
 import json
+import re
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -226,57 +228,201 @@ def back(folder, place):
 
 GATE = "commits"
 TOLD = ("\n\nTHIS PROJECT TAKES NO COMMIT: never run `git commit`, or any other"
-        " git command that moves HEAD or a branch, whatever the words above"
-        " say about committing. leave every change in the work tree. the"
-        " runner reads HEAD after each step and stops the run when a step"
-        " moved it.\n")
+        " git command that moves HEAD, or makes, moves or deletes a branch or"
+        " a tag, whatever the words above say about committing. leave every"
+        " change in the work tree. the runner reads HEAD, the branches and"
+        " the tags after each step and stops the run when a step moved one.\n")
+HEADS, TAGS = "refs/heads/", "refs/tags/"
+FETCHED_TAG = re.compile(r"^([0-9a-f]+)\t[^\t]*\ttag '(.+)' of ", re.M)
+
+
+class Refs(object):
+    """what a repo's names point at: `on`, the branch HEAD is on ("" for
+    none), `head`, its commit ("" for none), and `refs`, the branches and the
+    tags as {name: (its object, the commit under it)}."""
+
+    __slots__ = ("on", "head", "refs")
+
+    def __init__(self, on="", head="", refs=None):
+        self.on = on
+        self.head = head
+        self.refs = refs or {}
+
+
+def called(name):
+    """-> the words for a ref's full name, or for HEAD on none."""
+    if name.startswith(TAGS):
+        return "tag " + name[len(TAGS):]
+    return "branch " + name[len(HEADS):] if name.startswith(HEADS) \
+        else name or "no branch"
+
+
+def few(said):
+    return ", ".join(said[:SHOWN]) + (
+        ", and " + str(len(said) - SHOWN) + " more"
+        if len(said) > SHOWN else "")
 
 
 class Unmoved(object):
-    """HEAD of the place as a leg of the run found it, for a project whose
-    project.yml says `commits: never`. what the operator does to HEAD before
-    the leg starts is never held against a step."""
+    """HEAD, the branches and the tags of the place as a leg of the run found
+    them, for a project whose project.yml says `commits: never`. what the
+    operator does to them before the leg starts is never held against a
+    step."""
 
     def __init__(self, place):
         self.place = place
-        self.head = self.now()
+        self.was = self.now()
+        if self.was is None:
+            print("commits: HEAD, the branches and the tags of "
+                  + str(self.place) + " could not be read as the run started,"
+                  " so what moves one before they can be is not seen",
+                  file=sys.stderr)
 
     def now(self):
-        """-> the commit HEAD is at, "" for none: outside git, in a repo with
-        no commit yet, or when git cannot say."""
+        """-> the Refs of the place, None when git cannot say, asked twice:
+        one git that did not start is no reason to stop a run."""
+        return self.read() or self.read()
+
+    def read(self):
+        code, on, _ = _git(self.place, "symbolic-ref", "-q", "HEAD")
+        if code not in (0, 1):
+            here = Path(self.place).absolute()
+            return None if any((p / ".git").exists()
+                               for p in (here, *here.parents)) else Refs()
+        on = on.strip()
+        code, out, _ = _git(self.place, "for-each-ref", "--format=%(objectname)"
+                            " %(*objectname) %(refname)", HEADS, TAGS)
+        if code != 0:
+            return None
+        refs = {}
+        for line in out.splitlines():
+            sha, under, name = line.split(" ", 2)
+            refs[name] = (sha, under or sha)
+        if on in refs:
+            return Refs(on, refs[on][0], refs)
         code, out, _ = _git(self.place, "rev-parse", "--verify", "-q", "HEAD")
-        return out.strip() if code == 0 else ""
+        return Refs(on, out.strip(), refs) if code in (0, 1) else None
+
+    def fetched(self, name, sha, under):
+        """whether a fetch brought the tag `name`: the last fetch of this
+        work tree or of the repo's first one lists it, or a remote's branch
+        holds its commit and no branch here does."""
+        code, out, _ = _git(self.place, "rev-parse", "--git-path",
+                            "FETCH_HEAD", "--git-common-dir")
+        asked = out.splitlines() if code == 0 else []
+        for file in asked[:1] + [p + "/FETCH_HEAD" for p in asked[1:]]:
+            try:
+                text = (Path(self.place) / file).read_text(
+                    encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+            if (sha, name[len(TAGS):]) in FETCHED_TAG.findall(text):
+                return True
+
+        def holds(where):
+            code, out, _ = _git(self.place, "for-each-ref", "--count=1",
+                                "--contains", under, where)
+            return code == 0 and bool(out.strip())
+
+        return holds("refs/remotes/") and not holds(HEADS)
+
+    def elsewhere(self):
+        """-> {branch: the work tree it is checked out in}, this one's too."""
+        out, at = {}, ""
+        for line in _git(self.place, "worktree", "list",
+                         "--porcelain")[1].splitlines():
+            word, _, said = line.partition(" ")
+            if word == "worktree":
+                at = said
+            elif word == "branch":
+                out[said] = at
+        return out
+
+    def moved(self, now, step):
+        """-> [(the words, the ref)] for each branch and tag that is not what
+        the leg found, but HEAD's own branch, which HEAD says. a tag a fetch
+        brought and a branch checked out in another work tree of the repo,
+        which is its own to commit on, are taken as found from here on."""
+        out = []
+        trees = None
+        for name in sorted(set(self.was.refs) | set(now.refs)):
+            old, new = self.was.refs.get(name), now.refs.get(name)
+            if old == new or name == now.on == self.was.on:
+                continue
+            said = called(name) + (
+                " is gone (it was at " + old[1][:12] + ")" if new is None
+                else " is new at " + new[1][:12] if old is None
+                else " moved from " + old[1][:12] + " to " + new[1][:12])
+            if new and name.startswith(TAGS) and self.fetched(name, *new):
+                self.was.refs[name] = new
+                continue
+            if new and name.startswith(HEADS) and name != now.on:
+                trees = self.elsewhere() if trees is None else trees
+                if name in trees:
+                    self.was.refs[name] = new
+                    print("commits: " + said + " in the work tree at "
+                          + trees[name] + ", so it is not held against "
+                          + step, file=sys.stderr)
+                    continue
+            out.append((said, name))
+        return out
+
+    def added(self, tips):
+        """-> the commits under `tips` that no ref held as the leg started,
+        oldest first; None when git cannot list them."""
+        held = [self.was.head] + [under for _, under in self.was.refs.values()]
+        code, out, _ = _git(
+            self.place, "rev-list", "--reverse", "--ignore-missing", "--stdin",
+            given="".join(sha + "\n" for sha in tips if sha)
+            + "".join("^" + sha + "\n" for sha in sorted(set(held)) if sha))
+        return [sha[:12] for sha in out.split()] if code == 0 else None
 
     def said(self, step):
-        """-> why `step` fails, naming the commits, "" while HEAD is where
-        the leg found it. nothing here changes the repo."""
+        """-> why `step` fails, naming what moved and the commits, "" while
+        HEAD, the branches and the tags are what the leg found. nothing here
+        changes the repo."""
         now = self.now()
-        if now == self.head:
+        if self.was is None:
+            self.was = now
             return ""
-        was = self.head[:12] or "no commit"
-        rule = (". this project takes no commit from a run (commits: never in"
-                " project.yml)")
-        if not now:
-            return ("HEAD was at " + was + " and cannot be read by the time "
-                    + step + " finished" + rule)
-        code, out, _ = _git(self.place, "rev-list", "--reverse",
-                            now, *(["^" + self.head] if self.head else []))
-        new = [sha[:12] for sha in out.split()] if code == 0 else []
-        named = ", ".join(new[:SHOWN]) + (
-            ", and " + str(len(new) - SHOWN) + " more"
-            if len(new) > SHOWN else "")
-        ahead = bool(new and self.head) and _git(
-            self.place, "merge-base", "--is-ancestor", self.head, now)[0] == 0
-        return ("HEAD moved from " + was + " to " + now[:12] + " by the time "
-                + step + " finished, "
-                + ("with " + str(len(new)) + " commit"
-                   + ("" if len(new) == 1 else "s") + " under it that "
-                   + ("was" if len(new) == 1 else "were") + " not there: "
-                   + named if new else "with no commit added") + rule
+        was = self.was
+        rule = (". this project takes no commit from a run, nor a branch or a"
+                " tag (commits: never in project.yml)")
+        if now is None or (was.head and not now.head and not now.on):
+            return ("HEAD was at " + (was.head[:12] or "no commit")
+                    + " and cannot be read by the time " + step + " finished"
+                    + rule)
+        moved = self.moved(now, step)
+        said = [words for words, _ in moved]
+        tips = [now.refs[name][1] for _, name in moved if name in now.refs]
+        if now.head != was.head:
+            said.insert(0, "HEAD moved from " + (was.head[:12] or "no commit")
+                        + " to " + (now.head[:12] or "no commit"))
+            tips.append(now.head)
+        if was.head and now.on != was.on:
+            said.insert(0, "HEAD was on " + called(was.on) + " and is on "
+                        + called(now.on))
+        if not said:
+            return ""
+        new = self.added(tips) if any(tips) else []
+        ahead = bool(new and was.head and now.head != was.head
+                     and now.on == was.on) and _git(
+            self.place, "merge-base", "--is-ancestor", was.head,
+            now.head)[0] == 0
+        one = new is not None and len(new) == 1
+        return (said[0] + " by the time " + step + " finished, "
+                + (few(said[1:]) + ", " if said[1:] else "")
+                + ("with commits git could not list" if new is None
+                   else "with " + str(len(new)) + " commit"
+                   + ("" if one else "s") + " under "
+                   + ("them" if said[1:] else "it") + " that "
+                   + ("was" if one else "were") + " not there: "
+                   + few(new) if new else "with no commit added") + rule
                 + ". the runner undid nothing"
-                + (": `git reset --soft " + was + "` takes "
-                   + ("it" if len(new) == 1 else "them") + " back and keeps"
-                   " every file" if ahead else ""))
+                + (": if " + ("it is" if one else "they are") + " the step's,"
+                   " `git reset --soft " + was.head[:12] + "` takes "
+                   + ("it" if one else "them") + " back and keeps every file"
+                   if ahead else ""))
 
 
 class Committer(object):

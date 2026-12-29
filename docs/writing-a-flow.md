@@ -233,17 +233,22 @@ from a step either says so in its project.yml (`docs/orchestrate.md`):
 
     commits: never    # in orchestrate/project.yml, the only word it takes
 
-every step is then told to commit nothing, HEAD is read after each step and
-once more at the end, and a step that moved it stops the run (`gate failed`,
-the `commits` check), the commits named. the step is not sent back and the
-runner undoes nothing: what becomes of the commit is the operator's to say.
-carrying on runs the step again from HEAD as it is then, so a commit the
-operator made, or left, between two legs is never held against a step. a
-commit a step made and took back is not seen, nor is one on a branch HEAD is
-not on. `agentweft step` reads HEAD the same way: it prints the answer, says
-the commit on stderr and exits 2. in a place outside git there is nothing to
-read. a flow that asks for
-`wip` or `squash` there is refused before its first step.
+every step is then told to commit nothing. HEAD, the branch it is on, every
+branch and every tag are read after each step and once more at the end, and
+one that moved, is new or is gone stops the run (`gate failed`, the `commits`
+check), named with its commits. the step is not sent back and the runner
+undoes nothing: what becomes of the commit is the operator's to say, and it
+may be the operator's own, made while the step worked. carrying on runs the
+step again from the repo as it is then, so a commit the operator made, or
+left, between two legs is never held against a step. a commit a step made and
+took back is not seen. a fetch stops nothing: it moves no branch here, and a
+tag it brought is known as fetched. a branch checked out in another work tree
+of the repo is that tree's own to commit on, so a move of it, or a new one, is
+said on the console and stops nothing either: a run with `--worktree` leaves
+the operator's tree free to commit in. `agentweft step` reads the repo the
+same way: it prints the answer, says the commit on stderr and exits 2. in a
+place outside git there is nothing to read. a flow that asks for `wip` or
+`squash` there is refused before its first step.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
 started it on, and nothing is ever pushed. a cancelled run, once closed, puts
