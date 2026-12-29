@@ -102,6 +102,17 @@ def from_evals(sha, dirty, flow, results):
     return out
 
 
+def cut_short(path):
+    """whether the last line of the file has no end, so a record added to it
+    would be lost with it."""
+    with Path(path).open("rb") as f:
+        f.seek(0, 2)
+        if not f.tell():
+            return False
+        f.seek(-1, 2)
+        return f.read(1) != b"\n"
+
+
 def keep(scores, records_at):
     """-> the line saying where the records went, or why they did not.
     `records_at(sha, dirty)` makes them."""
@@ -111,7 +122,7 @@ def keep(scores, records_at):
     lines = [json.dumps(r) + "\n" for r in records_at(sha, dirty)]
     Path(scores).parent.mkdir(parents=True, exist_ok=True)
     with Path(scores).open("a", encoding="utf-8") as f:
-        f.write("".join(lines))
+        f.write(("\n" if cut_short(scores) else "") + "".join(lines))
     return ("kept per commit: " + str(scores)
             + (", made with uncommitted changes, which compare does not count"
                if dirty else ""))

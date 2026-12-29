@@ -372,3 +372,19 @@ def test_the_base_of_one_flow_is_a_commit_with_records_of_it(tmp_path,
     out = capsys.readouterr().out
     assert "against " + BASE[:7] in out, out
     assert code == 0, out
+
+
+def test_a_record_kept_after_a_line_cut_short_is_read_back(tmp_path,
+                                                           monkeypatch):
+    monkeypatch.setattr(history, "commit", lambda scores=None: (HEAD, False))
+    scores = kept(tmp_path / "scores.jsonl", record(BASE, "a", "pass"))
+    whole = scores.read_bytes()
+    # the bench that wrote it was killed, or the disk was full
+    scores.write_bytes(whole + whole[:40])
+    history.keep(scores, lambda sha, dirty: [record(sha, "b", "pass")])
+    records, problems = history.read(scores)
+    assert [r["task"] for r in records] == ["a", "b"]
+    assert len(problems) == 1
+    history.keep(scores, lambda sha, dirty: [record(sha, "c", "pass")])
+    assert [r["task"] for r in history.read(scores)[0]] == ["a", "b", "c"]
+    assert b"\n\n" not in scores.read_bytes().replace(b"\r", b"")
