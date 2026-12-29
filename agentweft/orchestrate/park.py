@@ -109,7 +109,7 @@ def ran_and_left(out, done, left, step=None):
     runs again."""
     out.append("ran")
     for name, seconds in done:
-        out.append("  " + name.ljust(16) + str(seconds) + "s")
+        out.append("  " + (name + " ").ljust(16) + str(seconds) + "s")
     out.append("")
     out.append("left")
     ran = set(name for name, _ in done)
@@ -282,7 +282,7 @@ def refused(step, cite, done):
     out.append("")
     out.append("ran")
     for name, seconds in done:
-        out.append("  " + name.ljust(16) + str(seconds) + "s")
+        out.append("  " + (name + " ").ljust(16) + str(seconds) + "s")
     return out
 
 
@@ -299,7 +299,7 @@ def no_change(step, why, done):
     out.append("")
     out.append("ran")
     for name, seconds in done:
-        out.append("  " + name.ljust(16) + str(seconds) + "s")
+        out.append("  " + (name + " ").ljust(16) + str(seconds) + "s")
     return out
 
 

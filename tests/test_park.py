@@ -188,3 +188,15 @@ def test_a_question_asked_with_the_tree_unchanged_still_says_so(
         tmp_path, monkeypatch, capsys):
     text = needs_you("code-review", "ruling", tmp_path, monkeypatch, capsys)
     assert "worker.md asked for a ruling instead of doing the work:" in text
+
+
+def test_a_long_step_s_name_and_its_seconds_are_told_apart():
+    from agentweft.orchestrate import park
+
+    name = "reviewer-of-the-api.md"
+    done = [(name, 12), ("a.md", 3)]
+    for lines in (park.lines("a.md", "user", done, [], "again"),
+                  park.refused("a.md", "n.md:1", done),
+                  park.no_change("a.md", "nothing to do", done)):
+        ran = [line.split() for line in lines[lines.index("ran") + 1:][:2]]
+        assert ran == [[name, "12s"], ["a.md", "3s"]]
