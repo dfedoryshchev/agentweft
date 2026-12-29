@@ -527,3 +527,31 @@ def test_a_start_or_an_answer_refused_its_place_leaves_no_id_behind(frozen):
     assert spawned == []
     legs = Path(door.state.RUNS) / door.LEGS
     assert sorted(p.name for p in legs.glob("*.json")) == []
+
+
+def test_an_answer_to_a_question_another_answer_took_is_refused(frozen,
+                                                                monkeypatch):
+    tmp_path, spawned = frozen
+    place = a_place(tmp_path, "a")
+    found = a_waiting_run(tmp_path, place)
+    pick = door.new_id
+
+    def picked_late(flow):
+        # the other answer's leg starts and ends here, at a question of its
+        # own, between this one's read of the run and its start
+        later = door.manifest.Manifest.new(
+            Path(door.state.RUNS) / "f-2", "f-2", "f", "f", ["a.md"],
+            ("d", {}), workdir=str(place), origin="f-1", resumes="f-1")
+        later.data["state"] = door.manifest.STOPPED
+        later.data["stopped"] = {"step": "a.md", "cause": "parked",
+                                 "why": "another question"}
+        later.save()
+        return pick(flow)
+
+    monkeypatch.setattr(door, "new_id", picked_late)
+    with pytest.raises(ValueError, match="f-2"):
+        door.next_leg("f-1", found, ["--answer", "red"], {}, True)
+    assert spawned == []
+    assert door.holder(place) is None
+    legs = Path(door.state.RUNS) / door.LEGS
+    assert [p.name for p in legs.iterdir() if p.suffix != ".door"] == []

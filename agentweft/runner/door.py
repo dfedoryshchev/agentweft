@@ -1078,6 +1078,17 @@ def next_leg(run, found, more, env, detached):
     if place:
         took_or_let_go(run_id, place, None if detached else os.getpid(),
                        after=folder.name, origin=found["run"])
+    # read again now that no other leg of the run can start: what was asked
+    # for was asked of the run as `found` says it
+    by = newest(run)
+    if by is not None and by.name != (found.get("leg") or folder.name):
+        if place:
+            release(place, run_id)
+        unpicked(run_id)
+        raise ValueError(str(found["run"]) + " was carried on by " + by.name
+                         + " meanwhile, so this starts no leg: agentweft"
+                         " status " + str(found["run"]) + " says how it"
+                         " stands now")
     more = list(more)
     if "--answer" in more:
         # a pasted answer can exceed the command line's length limit, which
