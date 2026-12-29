@@ -1108,11 +1108,30 @@ def old_key(value):
             + "; a model id goes on the operator's connector")
 
 
+def fan_words(raw):
+    """-> `raw` with each step's `fanout:` that is a quoted yes or no word
+    read as that word (`truth`): every reader takes any value that is not
+    empty as a yes, so `"false"` would fan the step out."""
+    from agentweft.guardrails.gates.redtest_gate import truth
+
+    steps = raw.get("steps")
+    if not steps or not any(isinstance(s, dict) and isinstance(
+            s.get("fanout"), str) for s in steps):
+        return raw
+    out = []
+    for s in steps:
+        said = truth(s.get("fanout")) if isinstance(s, dict) and isinstance(
+            s.get("fanout"), str) else None
+        out.append(s if said is None else dict(s, fanout=said))
+    return dict(raw, steps=out)
+
+
 def load(raw):
     if not isinstance(raw, dict):
         raise ValueError("flow.yaml: should be a mapping")
     if not isinstance(raw.get("steps", []), list):
         raise ValueError("flow.yaml: steps should be a list")
+    raw = fan_words(raw)
     bad = check(raw)
     if bad:
         raise ValueError("flow.yaml: " + "; ".join(bad))

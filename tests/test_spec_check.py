@@ -82,3 +82,12 @@ def test_every_shipped_flow_passes_its_own_check():
     for flow in ["weekly-digest", "ops-check", "summarise-and-check",
                  "release-notes", "code-review", "fix-with-test"]:
         runner.config(flow)
+
+
+@pytest.mark.parametrize("said,fans", [("false", False), ("no", False),
+                                       ("Off", False), ("true", True),
+                                       ("yes", True)])
+def test_fanout_written_as_a_quoted_yes_or_no_reads_as_that_word(said, fans):
+    s = spec.load({"name": "x", "steps": [
+        {"role": "planner"}, {"role": "w", "fanout": said}]})
+    assert bool(s.steps[1].get("fanout")) is fans
