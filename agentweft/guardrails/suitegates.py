@@ -40,6 +40,7 @@ NOT_SHOWN = "not shown red"
 # person to read (`summary.would_stop`)
 READ = "to read: "
 QUOTES = {"'": "&apos;", '"': "&quot;"}
+SNAPPED = re.compile(r"Snapshot `[^`]*` mismatched")
 CODE_FILE = re.compile(r"\.[cm]?[jt]sx?$")
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
@@ -145,10 +146,27 @@ def failed(gate, ran, said):
                               + FILE_KEY, "could not finish: "
                               + ran.outcome.said)
     if ran.outcome.state != suites.BROKE:
-        return gate.fail(said)
+        return gate.fail(said + stored(gate.start, ran.outcome, said))
     r = gate.broke(said)
     r.needs = ran.needs
     return r
+
+
+def stored(start, outcome, said):
+    """-> what to do about a test that `said` names and that fails on a
+    snapshot a run of this very leg stored, "" for any other failure."""
+    if outcome.state != suites.RED or start is None or not start.hashed \
+            or not SNAPPED.search(outcome.said):
+        return ""
+    new = [start.from_place(rel) for rel, _ in start.test_changes()
+           if rel.endswith(".snap") and rel not in start.tests]
+    new = [s for s in new if s.replace("__snapshots__/", "")[
+        :-len(".snap")] in said]
+    return "" if not new else ". " + short(new) + (
+        " is" if len(new) == 1 else " are") + " new since the run started, so" \
+        " a run before the code stored the old output in " + (
+            "it" if len(new) == 1 else "them") + ": take the snapshot test" \
+        " out and that file with it"
 
 
 def ready(fm, runs, place, resuming=False, carrying=False, own=False):

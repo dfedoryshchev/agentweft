@@ -300,6 +300,29 @@ def test_the_vitest_config_is_the_runners_own_for_a_declared_suite(
     assert suites.configs([], web.place) is None
 
 
+@pytest.mark.parametrize("snap, why, told", [
+    ("a.test.ts.snap", "Error: Snapshot `stored 1` mismatched", True),
+    ("a.test.ts.snap", "AssertionError: expected 1 to be 2", False),
+    ("b.test.ts.snap", "Error: Snapshot `stored 1` mismatched", False),
+    ("old.test.ts.snap", "Error: Snapshot `stored 1` mismatched", False)])
+def test_a_snapshot_the_run_stored_before_the_code_is_named_as_the_cause(
+        web, snap, why, told):
+    from agentweft.guardrails import suitegates
+
+    put(web.place, "src/__snapshots__/old.test.ts.snap", "as it was")
+    web.begin()
+    put(web.place, "src/__snapshots__/" + snap, "stored")
+    file = OLD if snap.startswith("old") else A
+    ran = suitegates.Ran(suites.Outcome(suites.RED, file + ": 1 of 2 tests"
+                                        " failed. stored: " + why))
+    r = suitegates.failed(web.gate("command", one=False), ran,
+                          ran.outcome.said)
+    assert not r.ok and r.detail == ran.outcome.said + (
+        ". src/__snapshots__/a.test.ts.snap is new since the run started, so a"
+        " run before the code stored the old output in it: take the snapshot"
+        " test out and that file with it" if told else "")
+
+
 def test_an_empty_run_is_a_failure(web):
     (web.place / "src/old.test.ts").unlink()
     r = web.gate("command", one=False).run("done")
