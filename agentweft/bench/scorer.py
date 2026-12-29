@@ -199,9 +199,11 @@ def outcome(stopped, record, trail=None, place=None):
 
 def red_first(record):
     """-> "proven" when a red gate ran and held, "failed" when one did not,
-    "no gate" when the flow ran none."""
+    "no gate" when the flow ran none. a pass with an issue is a gate that
+    could not do its job, so it showed no red."""
     ran = [g for line in record for g in line.get("gates") or []
-           if g.get("gate") in RED_GATES and not g.get("skipped")]
+           if g.get("gate") in RED_GATES and not g.get("skipped")
+           and not (g.get("ok") and g.get("issue"))]
     if not ran:
         return "no gate"
     return "proven" if all(g.get("ok") for g in ran) else "failed"

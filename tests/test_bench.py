@@ -566,3 +566,29 @@ def test_what_a_run_installed_is_not_a_test_it_added(tmp_path):
     (start / "build" / "lib").mkdir(parents=True)
     assert scorer.added(start, place) == ["build/lib/test_new.py",
                                           "tests/test_new.py"]
+
+
+def test_a_red_gate_that_could_not_do_its_job_is_not_counted_as_proven(
+        example, tmp_path, monkeypatch):
+    one_step_flow(tmp_path, monkeypatch)
+    conf = tmp_path / "flows" / "one-step" / "flow.yaml"
+    flow = yaml.safe_load(conf.read_text(encoding="utf-8"))
+    flow["steps"][0]["gates"] = [{"gate": "red-first", "command": [
+        sys.executable, "-m", "pytest", "-q", "{test}"]}]
+    conf.write_text(yaml.safe_dump(flow), encoding="utf-8")
+    monkeypatch.setitem(base.registry, Fixing.name, Fixing)
+    set_flow(example, flow="one-step", provider={"provider": "fixing"})
+    out = tmp_path / "s.json"
+    assert bench(example, "--live", "--out", out) == 0
+    got = results(out)
+    # the place is no git tree, so no run here had a start to replay
+    assert {r["red_first"] for r in got["runs"]} == {"no gate"}
+    assert got["summary"]["red_first"]["proven"] == 0
+
+
+def test_a_red_gate_that_held_beside_one_that_could_not_is_proven():
+    held = {"gate": "red-test", "ok": True}
+    could_not = {"gate": "red-first", "ok": True, "issue": "could not replay"}
+    assert scorer.red_first([{"gates": [held, could_not]}]) == "proven"
+    failed = {"gate": "red-first", "ok": False, "issue": "could not start"}
+    assert scorer.red_first([{"gates": [held, failed]}]) == "failed"
