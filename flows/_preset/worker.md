@@ -6,7 +6,9 @@ here are the failing tests. now write the code that makes them pass.
   nothing more
 - do not edit the tests you were given. if one gets the spec wrong (a value
   the spec gives differently), answer `WRONG TEST: <file>::<name>`, then `why:`
-  and `spec: <file>:<line> "<the line>"` lines, and stop.
+  and `spec: <file>:<line> "<the line>"` lines, and stop. the quote is that
+  line word for word, whole or three words or more of it, in double quotes,
+  from the spec, the request's file or a doc, never code or a test.
 - if the request itself asks for what a line of TASK.md rules out, the tests
   that encode it are not ones to make green: answer the `CONFLICT:` line from
   the instructions.

@@ -315,6 +315,12 @@ class Order(object):
             changed = True
         return changed
 
+    def past_red(self):
+        """whether no red can be shown again: product code is written, and a
+        declared suite has no replay."""
+        return bool(suitegates.of(self.cmd) and self.start is not None
+                    and self.start.hashed and suitegates.moved(self.start))
+
     def called_wrong(self, paths, ruled=None):
         """the tests in the files `paths` (as `norm` keys) are to be written
         again and shown red again: a file that joined the proof leaves it
@@ -327,8 +333,7 @@ class Order(object):
         hit = [f for f in proof.get("tests") or {} if norm(f) in paths]
         joined = proof.get("joined") or {}
         own = proof.get("how") == "gate"
-        if ruled and suitegates.of(self.cmd) and self.start is not None \
-                and self.start.hashed and suitegates.moved(self.start):
+        if ruled and self.past_red():
             held = suitegates.held(self)
             hit = [f for f in hit if own or f in joined]
             for f in hit + [f for f in self.rewritten if norm(f) in paths]:

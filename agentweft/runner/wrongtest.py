@@ -46,11 +46,12 @@ and the test-edits check asks about the change.
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
-from agentweft.guardrails import testedits
+from agentweft.guardrails import retroedits, snapshot, testedits
 
 from . import verbs
-from .ruling import (CONFLICT, FIRST_QUOTE, cite_of, cited, claim_lines,
-                     misquote, quoted_as_found, ruled_quote, spanned,
+from .ruling import (CONFLICT, FIRST_QUOTE, QUOTE_WORDS, cite_of, cited,
+                     claim_lines, flat, misquote, quote_words,
+                     quoted_as_found, ruled_quote, spanned, under,
                      wrong_asked)
 
 WRONG = "WRONG TEST"
@@ -200,21 +201,77 @@ def back_to(writer, tests):
             " now are what " + writer + " handed over above.\n")
 
 
-def misquoted(output, workdir, start=None, ruled=None):
+def misquoted(output, workdir, start=None, ruled=None, answers=None):
     """-> what is wrong with the quote on each claim's `spec:` line, or "".
     a claim citing a line that is not there is a question, not this, and
     with `ruled` a quote of lines a ruling covers (`ruled_quote`) is right
-    as the ruled edit left them too."""
+    as the ruled edit left them too. `answers(spec)` says whether it quotes
+    the person's answer in this run (`answer`), which no start holds."""
     wrong = []
     for _, _, spec in claims(output):
         if not spec or cited(spec, [], workdir) is None:
             continue
         said = misquote(spec, workdir, start, "the WRONG TEST spec: line")
-        if said and ruled_quote(spec, workdir, start, ruled) is not None:
+        if said and (ruled_quote(spec, workdir, start, ruled) is not None
+                     or answers is not None and answers(spec)):
             continue
         if said and said not in wrong:
             wrong.append(said)
     return "; ".join(wrong)
+
+
+def answer(run, spec):
+    """whether a claim's `spec:` line quotes the person's own answer in this
+    run, in decisions.md, never the question a step wrote beside it."""
+    from .asking import answer_settles
+
+    return getattr(run, "kept", None) is not None and \
+        bool(answer_settles(run, spec))
+
+
+TAUGHT = ('. write it as spec: <file>:<line> "<the line>", three words or more'
+          " of that line in double quotes, from the spec, the request's file or"
+          " a doc. with no such line, answer NEEDS: <the question>")
+
+
+def unchecked(output, run):
+    """-> why a claim of `output` rules nothing yet, "" when each one does.
+    asked only of a test this run wrote, and only once its red cannot be
+    shown again (`Order.past_red`): the claim then stands in for the red, so
+    its spec: line has to quote one line that says what the code must do. a
+    quote that is not at its line is `misquoted`'s to say."""
+    past = getattr(getattr(run, "order", None), "past_red", None)
+    if past is None or not past():
+        return ""
+    out = []
+    for test, _, spec in claims(output):
+        said = "" if not born(run.start, test) or answer(run, spec) \
+            else loose(spec, run.workdir, run.start)
+        if said:
+            out.append("the WRONG TEST claim on " + test + " rules nothing"
+                       " yet: its spec: line " + said)
+    return "; ".join(out) + TAUGHT if out else ""
+
+
+def loose(spec, workdir, start=None):
+    """-> what keeps a claim's `spec:` line from being checked, "" for
+    nothing."""
+    if not spec or cited(spec, [], workdir) is None:
+        return "cites no line of a file that is there"
+    m = CONFLICT.match(spec.strip()) or FIRST_QUOTE.match(spec.strip())
+    quote = cite_of(m)[3] if m else ""
+    if not quote_words(quote):
+        return "quotes no line in double quotes"
+    rel = under(workdir, cite_of(m)[0]).relative_to(
+        Path(workdir).resolve()).as_posix()
+    if snapshot.is_test(rel) or not (snapshot.is_spec(rel)
+                                     or retroedits.is_doc(rel)):
+        return "cites " + rel + ", which is no spec and no doc"
+    lines = quoted_as_found(spec, workdir, start) or []
+    if quote_words(quote) < QUOTE_WORDS and quote not in [
+            flat(line) for line in lines]:
+        return "quotes too little of its line"
+    return ""
 
 
 def same_test(said, test):
@@ -268,6 +325,10 @@ def judge(output, step, run, route):
     run started with ask once, naming every such test, as ("ask", the
     question, what the run's record keeps of it: `ruling.wrong_asked`).
 
+    None too for a claim that quotes wrong or rules nothing yet
+    (`misquoted`, `unchecked`): the step's gates fail it in those words and
+    send it back. one that cites no line at all asks once no go is left.
+
     every claim of one answer is judged together: one claim that has to be
     a ruling parks the answer, so nothing goes back that a person is about
     to rule on. the claims whose writer is the first claim's go back in one
@@ -280,13 +341,17 @@ def judge(output, step, run, route):
     said = claims(output)
     if not said:
         return None
+    start = getattr(run, "start", None)
+    unruled = unchecked(output, run)
+    again = unruled and route.gate_tries.get(step, 0) < route.gate_cap(step)
     for test, why, spec in said:
-        if not spec or cited(spec, [], run.workdir) is None:
+        if (not spec or cited(spec, [], run.workdir) is None) \
+                and not (again and born(start, test)):
             return "ask", asked(step, test, why, spec,
                                 "no line of the spec that is there was cited")
-    start = getattr(run, "start", None)
     ruled = getattr(run, "spec_line_covered", None)
-    if misquoted(output, run.workdir, start, ruled):
+    if unruled or misquoted(output, run.workdir, start, ruled,
+                            lambda spec: answer(run, spec)):
         return None
     changed = [t for e in testedits.changes(start) for t, how in e.items
                if testedits.claimable(t, how)] if ruled is not None else []

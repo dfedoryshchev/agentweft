@@ -398,6 +398,9 @@ def check_step(run, route, step, out, run_dir=None):
     found = cited_past_end(run, out)
     if found:
         out.meta["past_end"] = found
+    # read as `wrongtest.judge` read it, before a gate runs code that may
+    # write into the place
+    loose = wrongtest.unchecked(out.output, run)
     held = getattr(run, "held", lambda g, s: g.run)
     results = [observing(g, as_found(run, cachelife.noted(run, g, clocked(
         held(g, step), without(out.output))))) for g in run.gates_for(step)]
@@ -413,8 +416,10 @@ def check_step(run, route, step, out, run_dir=None):
     covered = getattr(run, "spec_line_covered", None)
     began = time.monotonic()
     wrong = [w for w in (ruling.misquoted(out.output, workdir, start),
-                         wrongtest.misquoted(out.output, workdir, start,
-                                             covered)) if w]
+                         wrongtest.misquoted(
+                             out.output, workdir, start, covered,
+                             lambda spec: wrongtest.answer(run, spec)),
+                         loose) if w]
     if wrong:
         results.insert(0, timed(Result("quote", False, "; ".join(wrong)),
                                 began))

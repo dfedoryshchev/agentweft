@@ -461,7 +461,14 @@ show red: product code is written`. a test a step calls wrong once product code
 is written (`WRONG TEST:`, with the spec line that says so) does not end the run: the
 step that wrote it writes it again, that file leaves the red proof, and the head says
 first that it `was rewritten after the code was there and never seen red`, with who
-called it wrong and by which line. it counts as not shown red.
+called it wrong and by which line. it counts as not shown red. the claim stands in for
+the red there, so it counts only when its `spec:` line quotes, in double quotes and word
+for word, a line that is there: whole, or three words or more of it, as the run found it
+or as your ruling lets it be, in a file your `spec:` globs name, in a doc
+(`docs/api.md`, a ticket kept as text), or in your own answer in `decisions.md`. a quote of
+code or of a test, no quote, or no line at all sends the step that made the claim back
+with one line on what is missing, within `send_backs`, and the red proof stays as it was.
+a claim that stays so ends the run, never as `done`.
 
 the red-first gate runs each test file the run added or changed, and each its
 red proof is on, in the place with the change in, and every one has to pass. the

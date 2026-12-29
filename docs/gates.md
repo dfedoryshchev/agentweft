@@ -278,6 +278,9 @@ not, the refusal does not end the run and the claim goes to no one: a `quote`
 result goes in front of the step's gates and fails it, naming the quote and
 the line (`the WRONG TEST spec: line quotes "...", which is not at
 TASK.md:3 as the run found it`), and the step is sent back as for any gate.
+a claim may quote your own answer in this run too, at its line of `decisions.md`. on a
+declared suite once code is written the `quote` result also fails a claim with no quote
+of a line of a spec or a doc (`docs/orchestrate.md`).
 a quote of a line the run left as it was is also found at its number now,
 where lines the run added above it moved it: each line it reads at is mapped
 back to the line it was when the run started. a line the run rewrote or
