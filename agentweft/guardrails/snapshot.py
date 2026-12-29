@@ -421,7 +421,7 @@ class Snapshot(object):
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
                  "loose", "own", "why", "hashed", "ingit", "runner",
-                 "left_out", "passed")
+                 "left_out", "passed", "passed_on")
 
     def __init__(self, place, own=None, why=""):
         self.place = Path(place).resolve()
@@ -435,6 +435,10 @@ class Snapshot(object):
         # {path from the top of the repo: the sha256 the test-edits check
         # passed it at} of the test files a later leg cannot compare
         self.passed = {}
+        # {the same path: [(test id or file, how it changed, the stamp of the
+        # ruling that let it)]}, [] for a file passed with no ruling; one
+        # that is not here was kept with no word on it
+        self.passed_on = {}
         self.root = None
         self.start = None
         self.tests = {}

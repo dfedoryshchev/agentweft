@@ -1330,16 +1330,18 @@ class Run(object):
         if not found:
             return None, None
         decided = self.spec_rulings()
-        left, ruled = [], []
+        left, ruled, let = [], [], {}
         for edit, test, how, d, cite in self.edits_ruled(found, output,
                                                          decided):
             if d is None:
                 left.append((test, how))
             else:
                 ruled.append((test, summary.stamp(d), cite))
+                let.setdefault(edit.rel, []).append(
+                    (test, how, summary.stamp(d)))
         if not left:
             self.keep_claims(output, [test for test, _, _ in ruled])
-            self.keep_passed(found)
+            self.keep_passed(found, let)
             return testedits.passed(found, ruled), None
         from .asking import handed_back
         if not led and not handed_back(self) and self.claims_tests(decided):
@@ -1373,14 +1375,15 @@ class Run(object):
                           (test for test, _ in left), held=True,
                           textless=len(textless) == len(left)))
 
-    def keep_passed(self, found):
+    def keep_passed(self, found, let):
         """keep the sha256 each file of `found`, the edits the check just
-        passed, has now, when no later leg will have its start text: it may
-        hold a secret (`testedits.changes` reads what is kept)."""
+        passed, has now, and what a ruling let change in it (`let`, by its
+        `rel`), when no later leg will have its start text: it may hold a
+        secret (`testedits.changes` reads what is kept)."""
         from . import asking
 
         start = self.start
-        kept = dict(start.passed)
+        kept, on = dict(start.passed), dict(start.passed_on)
         for e in found:
             was = start.loose.get(e.rel)
             if e.unread or e.carried or not isinstance(was, bytes) \
@@ -1388,9 +1391,9 @@ class Run(object):
                 continue
             now = start.sha_now(e.rel)
             if now is not None:
-                kept[e.rel] = now
-        if kept != start.passed:
-            start.passed = kept
+                kept[e.rel], on[e.rel] = now, list(let.get(e.rel, ()))
+        if (kept, on) != (start.passed, start.passed_on):
+            start.passed, start.passed_on = kept, on
             asking.keep_state(self)
 
     def claims_tests(self, decided=None):

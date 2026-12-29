@@ -1697,7 +1697,9 @@ def keep_state(run):
     the spec lines the lead found out of date (`run.stale`), the tests a
     step that writes tests added (`run.written_red`, `undone.written`), the
     test files the test-edits check passed that no later leg can compare
-    (`Snapshot.passed`, `Run.keep_passed`), the cases a reviewer sent for with each go of their writer (`run.cases`,
+    and what a ruling let change in each (`Snapshot.passed`, `passed_on`,
+    `Run.keep_passed`), the cases a reviewer sent for with each go of their
+    writer (`run.cases`,
     `wouldpass.case`), the product code as it was when a step left a part
     undone (`run.left_at`, `undone.followed`) and the files the operator
     changed since while the run waited (`run.waited`, `undone.waited`).
@@ -1727,6 +1729,8 @@ def keep_state(run):
     passed = getattr(getattr(run, "start", None), "passed", None)
     if passed:
         state["tests_passed"] = dict(passed)
+        state["tests_let"] = dict((f, [list(i) for i in let]) for f, let
+                                  in run.start.passed_on.items())
     cases = getattr(run, "cases", None)
     if cases:
         state["cases"] = [dict(c, goes=[dict(g) for g in c["goes"]])
@@ -1748,7 +1752,8 @@ def carry_state(run):
     pass a mark it may have lost (`sibling_unfixed`); a `left_at` or a
     `waited` that cannot be read is only not known: the line on a part then
     does not say what changed after it. a `tests_passed` that cannot be read
-    passes no file."""
+    passes no file, and a `tests_let` that cannot leaves what let a passed
+    one change said as not kept."""
     from . import undone
 
     kept = getattr(run, "kept", None)
@@ -1812,6 +1817,13 @@ def carry_state(run):
     if hasattr(getattr(run, "start", None), "passed") and isinstance(
             passed, dict) and all(isinstance(s, str) for s in passed.values()):
         run.start.passed = dict(passed)
+        let = state.get("tests_let")
+        run.start.passed_on = dict(
+            (f, [tuple(i) for i in items]) for f, items in (
+                let if isinstance(let, dict) else {}).items()
+            if isinstance(items, list) and all(
+                isinstance(i, list) and len(i) == 3
+                and all(isinstance(s, str) for s in i) for i in items))
     left = state.get("left_at")
     if isinstance(left, dict) and all(
             isinstance(at, dict) and isinstance(at.get("code"), str)

@@ -594,7 +594,10 @@ def edit_line(row, counted=(), loose=()):
                 + " (" + testedits.NAME + "), no ruling needed")
     if row.verdict == testedits.CARRIED:
         return ("- start test " + row.path + ": " + testedits.PASSED + " ("
-                + testedits.NAME + "), no ruling needed")
+                + testedits.NAME + ")" + (
+                    testedits.let_said(row.let) if row.let
+                    else ", no ruling needed" if row.let is not None
+                    else "; whether a ruling let it change is not kept"))
     if row.verdict == testedits.EXTENDED:
         return ("- start test " + row.item + ": extended by " + str(row.n)
                 + " case" + ("" if row.n == 1 else "s") + ", every case it"

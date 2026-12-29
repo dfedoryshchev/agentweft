@@ -11,12 +11,14 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import rulings, snapshot, testedits
-from agentweft.orchestrate import park
-from agentweft.runner import manifest, question, stops
+from agentweft.orchestrate import decisions, park
+from agentweft.runner import manifest, question, stops, summary
+import test_test_edits as te
 from test_commit_modes import read
 from test_commits_never import code_written, leg
 from test_record_secrets import (LOGIN, REL, holders, place,  # noqa: F401
                                  red_written)
+from test_red_order import a_flow
 
 NL = chr(10)
 LOOSER = NL + NL + "def test_more():" + NL + "    assert True" + NL
@@ -62,6 +64,42 @@ def test_what_a_leg_passed_is_passed_in_the_one_that_picks_it_up(
     assert "- start test " + REL + ": " + testedits.PASSED in read(
         second / "handoff.md")
     assert holders(first) == holders(second) == []
+
+
+def test_a_ruling_that_let_a_start_test_change_is_named_by_each_later_leg(
+        tmp_path, monkeypatch):
+    where = te.a_place(tmp_path / "repo", baseline=te.WRONG)
+    rel = "tests/test_report.py"
+    (where / rel).write_text(LOGIN + NL + te.module(te.WRONG),
+                             encoding="utf-8")
+    decisions.record(where, "test_alphabetical asserted the input order",
+                     "the spec asks for sorted output")
+    [ruled] = decisions.read(where)
+    a_flow(tmp_path, "build", te.TESTER + te.WORKER)
+
+    def tester(p):
+        (p / rel).write_text(LOGIN + NL + te.module(te.RIGHT, te.COUNT),
+                             encoding="utf-8")
+        return te.TESTER_SAID
+    _, _, folder = leg(tmp_path, monkeypatch, where, {
+        "tester.md": tester, "worker.md": lambda p: ""})
+    for does in (lambda p: "", code_written):
+        code, _, folder = leg(tmp_path, monkeypatch, where, {
+            "worker.md": does}, "--resume", folder.name)
+        let = (testedits.PASSED + "{0}, changed there: " + te.ID + " ("
+               + testedits.CHANGED + ") <- ruling " + summary.stamp(ruled))
+        assert "- start test " + rel + ": " + let.format(
+            " (" + testedits.NAME + ")") in read(folder / "handoff.md")
+    assert code == 0
+    assert rel + ": " + let.format("") in read(folder / "gates.md")
+
+
+@pytest.mark.parametrize("let, said", [
+    ([], ", no ruling needed"),
+    (None, "; whether a ruling let it change is not kept")])
+def test_no_ruling_is_said_only_when_the_earlier_leg_kept_that(let, said):
+    row = testedits.Row(REL, REL, "", testedits.CARRIED, None, "", 0, REL, let)
+    assert summary.edit_line(row).endswith("(" + testedits.NAME + ")" + said)
 
 
 def test_another_change_to_it_still_asks_and_offers_no_put_back(

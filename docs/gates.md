@@ -1032,7 +1032,9 @@ when the file is one the proof rests on, a test, a spec file or what pytest
 reads its config or hooks from. a changed spec file needs a ruling, and a test
 file is not put back. a test file the `test-edits` check compared and passed
 while the run had its text is passed by a later leg too, while its sha256 is
-the one it passed at (`tests_passed` in `rulings.json`). at any other content
+the one it passed at (`tests_passed` in `rulings.json`), and that leg's
+handoff names each test a ruling let change there and the ruling
+(`tests_let`). at any other content
 that leg cannot compare it and asks, and only an `override:` answers: the
 question offers neither to put the file back nor the flow's lead.
 

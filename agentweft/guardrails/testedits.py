@@ -67,14 +67,16 @@ class Edit(object):
     that run against a change to the code they share (`sharing`); `was` and
     `now` the file's text as the run found it and as it is (None when gone
     or not read); `carried` that an earlier leg read and passed it as it
-    is."""
+    is, and `let` what a ruling let change there (`Snapshot.passed_on`), None
+    when that is not kept."""
 
     __slots__ = ("path", "items", "added", "unread", "shared_by", "was",
-                 "now", "extended", "rel", "carried")
+                 "now", "extended", "rel", "carried", "let")
 
     def __init__(self, path, items=(), added=0, unread=False, shared_by=(),
-                 extended=(), carried=False):
+                 extended=(), carried=False, let=None):
         self.carried = carried
+        self.let = let
         self.path = path
         self.items = list(items)
         self.added = added
@@ -799,8 +801,9 @@ def changes(start):
         if was is None:
             carried = rel in now and start.passed.get(rel) == now[rel] \
                 and start.unkept(rel)
-            found = Edit(name, carried=True) if carried else Edit(
-                name, [(name, unread_for(start, rel))], unread=True)
+            found = Edit(name, carried=True, let=start.passed_on.get(rel)) \
+                if carried else Edit(
+                    name, [(name, unread_for(start, rel))], unread=True)
             found.rel = rel
             out.append(found)
             continue
@@ -1009,10 +1012,19 @@ def passed(found, ruled):
                     if how != UNREAD), "not compared, the run has no start"
                    " commit to read them from")
         line += ("; " if line else "") + why + ": " + ", ".join(unread)
-    carried = [e.path for e in found if e.carried]
-    if carried:
-        line += ("; " if line else "") + ", ".join(carried) + ": " + PASSED
+    for e in found:
+        if e.carried:
+            line += ("; " if line else "") + e.path + ": " + PASSED \
+                + let_said(e.let)
     return Result(NAME, True, line)
+
+
+def let_said(let):
+    """-> how a line on a carried file names what a ruling let change there,
+    "" for nothing."""
+    return ", changed there: " + ", ".join(
+        t + " (" + how + ") <- ruling " + by for t, how, by in let) \
+        if let else ""
 
 
 GAINED = "gained"
@@ -1020,8 +1032,8 @@ EXTENDED = "extended"
 RULED = "ruled"
 OWED = "owed"
 CARRIED = "carried"
-Row = namedtuple("Row", "path item how verdict by cite n rel",
-                 defaults=("",))
+Row = namedtuple("Row", "path item how verdict by cite n rel let",
+                 defaults=("", None))
 
 
 def verdicts(found, ruled):
@@ -1031,7 +1043,9 @@ def verdicts(found, ruled):
     by whether a ruling covers it, EXTENDED for a start test that only
     gained parametrize cases (`n` of them), GAINED for a file whose every
     start test and shared code read as they were (`n` tests or lines added),
-    CARRIED for one that is as an earlier leg of the run passed it. `rel` is the file's path from the top of the repo, as git names it.
+    CARRIED for one that is as an earlier leg of the run passed it, with
+    what a ruling `let` change there. `rel` is the file's path from the top
+    of the repo, as git names it.
     the head holds no reading of its own: these are the gate's."""
     by = {}
     for edit, test, how, d, cite in ruled:
@@ -1048,7 +1062,7 @@ def verdicts(found, ruled):
         if not items and not e.extended and not e.unread:
             out.append(Row(e.path, e.path, "",
                            CARRIED if e.carried else GAINED, None, "",
-                           e.added, rel))
+                           e.added, rel, e.let))
     return out
 
 
