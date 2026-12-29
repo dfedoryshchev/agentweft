@@ -270,3 +270,41 @@ def test_two_long_flow_names_that_open_alike_keep_their_runs_apart():
     assert resume.runs_for(one) == [whole, first]
     assert resume.runs_for(two) == [second]
     assert not begin.no_name(first)
+
+
+def shut(tmp_path, how):
+    """leave no run folder to be made: a file where the runs folder would be,
+    or a runs folder this user may not write in."""
+    import os
+
+    if how == "a file":
+        state.RUNS.write_text("", encoding="utf-8")
+        return
+    if os.name == "nt" or os.geteuid() == 0:
+        pytest.skip("needs permissions that hold for this user")
+    state.RUNS.mkdir()
+    state.RUNS.chmod(0o500)
+
+
+@pytest.mark.parametrize("face", ["text", "json"])
+@pytest.mark.parametrize("how", ["a file", "read-only"])
+def test_a_runs_folder_that_takes_no_run_is_said_in_one_line(
+        tmp_path, monkeypatch, capsys, how, face):
+    import json
+
+    from agentweft.runner import cli
+
+    a_fake_flow(tmp_path, monkeypatch, "--output-format", face)
+    monkeypatch.delenv(begin.RUN_ID, raising=False)
+    shut(tmp_path, how)
+    try:
+        assert cli.entrypoint() == 1
+    finally:
+        if state.RUNS.is_dir():
+            state.RUNS.chmod(0o700)
+    out = capsys.readouterr().out
+    if face == "json":
+        [line] = out.splitlines()
+        out = json.loads(line)["head"]
+    assert out.strip().splitlines()[-1].startswith(
+        "agentweft cannot write in " + str(state.RUNS)), out

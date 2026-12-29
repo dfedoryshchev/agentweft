@@ -125,9 +125,14 @@ def run(fmt, main):
     if wrong or not flow:
         emit(out, result.refused(flow, wrong or "no flow named"))
         return 1
+    try:
+        leg = os.environ.get(RUN_ID) or new_run_id(flow,
+                                                   datetime.datetime.now())
+    except (OSError, ValueError) as e:
+        emit(out, result.refused(flow, str(e)))
+        return 1
     was = dict((k, os.environ.get(k)) for k in (events.ON, RUN_ID))
     os.environ[events.ON] = "1"
-    leg = os.environ.get(RUN_ID) or new_run_id(flow, datetime.datetime.now())
     os.environ[RUN_ID] = leg
     follow = Follow(state.RUNS / leg, out) if fmt == "stream-json" else None
     if follow is not None:

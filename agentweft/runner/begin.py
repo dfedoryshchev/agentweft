@@ -20,8 +20,8 @@ from . import investigate
 from .prompts import flow_path
 from . import prompts
 from . import commits
-from . import (asking, chain, events, fan, leftred, manifest, models, resume,
-               router, ruling, warm)
+from . import (asking, chain, errors, events, fan, leftred, manifest, models,
+               resume, router, ruling, warm)
 from . import selection
 from . import state
 from . import stops
@@ -274,7 +274,10 @@ def new_run_id(flow, started):
     shared a folder. `.legs/<id>.json` is created exclusively as the id is
     picked, so two runs picking at once step on to -2. a face that starts a
     leg picks the id first and names it in RUN_ID, taken while no manifest
-    is under it."""
+    is under it. raises ValueError, naming the folder, where none can be
+    made."""
+    from .door import unwritten
+
     given = os.environ.get(RUN_ID) or ""
     stem = resume.stem_of(flow)
     if given.startswith((flow + "-", stem + "-")) \
@@ -290,7 +293,11 @@ def new_run_id(flow, started):
             try:
                 made = [d for d in (state.RUNS, path.parent)
                         if not d.exists()]
-                path.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                except FileExistsError as e:
+                    # a file of that name, which no other id gets past
+                    raise ValueError(unwritten(path.parent, e))
                 MADE.extend(d for d in made if d not in MADE)
                 with open(path, "x", encoding="utf-8") as f:
                     f.write("{}")
@@ -301,6 +308,12 @@ def new_run_id(flow, started):
             except FileNotFoundError:
                 # another run let go of `.legs` as it was made: make it again
                 continue
+            except OSError as e:
+                if errors.disk_full(e):
+                    raise
+                # windows says this of a folder that has the name
+                if not os.path.lexists(str(path)):
+                    raise ValueError(unwritten(path.parent, e))
         n = n + 1
         run_id = base + "-" + str(n)
 
@@ -756,7 +769,11 @@ def set_up(unrecorded):
     started = datetime.datetime.now()
     ticks = time.monotonic()
     clock = ticks
-    run_id = new_run_id(flow, started)
+    try:
+        run_id = new_run_id(flow, started)
+    except ValueError as e:
+        print(str(e))
+        return 1
     from . import stopping, tree
 
     origin = found.origin if found else run_id
