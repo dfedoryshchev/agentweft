@@ -333,3 +333,21 @@ def test_why_pytest_would_not_start_is_its_error_and_not_a_folder(tmp_path):
                                       ["tests/test_a.py"], there, 120)
     assert found is None
     assert "--no-such-option" in why
+
+
+def test_a_file_that_does_not_load_leaves_the_other_ids_their_outcomes(
+        tmp_path):
+    from agentweft.guardrails import starttests
+
+    there = a_place_of(tmp_path, {
+        "tests/test_a.py": "import not_there" + NL + NL + NL
+        + "def test_gone():" + NL + "    assert True" + NL,
+        "tests/test_b.py": "def test_ok():" + NL + "    assert True" + NL
+        + NL + NL + "def test_red():" + NL + "    assert False" + NL})
+    found, why = starttests.run_tests(starttests.base_of(None), [
+        "tests/test_a.py::test_gone", "tests/test_b.py::test_ok",
+        "tests/test_b.py::test_red"], there, 120)
+    assert why == ""
+    assert dict((t, s) for t, (s, _) in found.items()) == {
+        "tests/test_a.py": "ERROR", "tests/test_b.py::test_ok": "PASSED",
+        "tests/test_b.py::test_red": "FAILED"}

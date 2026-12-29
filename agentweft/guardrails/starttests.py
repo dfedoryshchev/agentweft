@@ -53,6 +53,7 @@ cannot read, or that writes none, could not run; a place that turns its
 junit plugin off is named as the cause.
 """
 import os
+import posixpath
 import re
 import subprocess
 import tempfile
@@ -195,13 +196,26 @@ def junit_off(there):
             + "): take that out of its pytest options to run here")
 
 
+def left_unrun(files, found):
+    """-> the ids and files of `files` pytest never got to: with an id of a
+    file that does not load, it ends having run nothing. those of the files
+    `found` says did not load are left out, so [] when none is."""
+    broken = set(t for t, c in found.items() if (c.state, c.phase) == (
+        testread.ERROR, testread.COLLECTION))
+    rest = [f for f in files if posixpath.normpath(
+        f.partition("::")[0].replace("\\", "/")) not in broken]
+    return rest if len(rest) < len(files) else []
+
+
 def run_tests(base, files, there, timeout, keep=None):
     """-> ({test id or file: (state, what it said)}, "") for one pytest run
     of `files` in `there`, read from the junit file it is told to write
     (`testread.read`), or (None, why it could not run): it could not start,
     it ended with an exit other than 0 or 1, or it wrote a results file that
-    does not parse, one that holds no test, or none. `keep(console, results
-    file)` keeps the run with the run's record, when given."""
+    does not parse, one that holds no test, or none. a file that does not
+    load keeps its error, and the ids of the others run without it.
+    `keep(console, results file)` keeps the run with the run's record, when
+    given."""
     with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
         path = Path(tmp) / "results.xml"
         r, why = pytest_ran(base, ["--junitxml=" + str(path)], files, there,
@@ -219,7 +233,11 @@ def run_tests(base, files, there, timeout, keep=None):
     if r.returncode not in (0, 1) and not unloaded:
         return None, exited(r)
     if found:
-        return dict((t, (c.state, c.said)) for t, c in found.items()), ""
+        out = dict((t, (c.state, c.said)) for t, c in found.items())
+        rest = left_unrun(files, found) if r.returncode == 4 else []
+        if rest:
+            out.update(run_tests(base, rest, there, timeout, keep)[0] or {})
+        return out, ""
     if written:
         return None, exited(r, " and its results file could not be read")
     return None, exited(r, " and left no results file") + junit_off(there)
