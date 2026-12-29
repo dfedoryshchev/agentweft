@@ -683,6 +683,8 @@ def gate_line(g):
         out["tests"] = g.tests
     if getattr(g, "ids", None):
         out["ids"] = list(g.ids)
+    if getattr(g, "reads", None):
+        out["reads"] = dict(g.reads)
     if getattr(g, "skipped", False):
         out["skipped"] = True
     if getattr(g, "broke", False):

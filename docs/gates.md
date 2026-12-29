@@ -694,7 +694,11 @@ each gate keeps its own demand over the one reading:
   behaviour: <test>, green on the code as the run found it and red only
   against the version the reviewer named: <version>`, never `red`, its record
   keeps the test with `counts: pin`, and the handoff's red-first line says how
-  many such cases there are and names them. `red: false` (or
+  many such cases there are and names them. a second reader of the `TEST:`
+  line (`runner/testline.py`) runs beside the gate's own and decides nothing:
+  where the two read one answer apart, as on `<test> (a remark)`, the gate's
+  entry in `steps.jsonl` keeps both, `"reads": {"now": "unreadable", "one":
+  ["<test>"]}`. `red: false` (or
   `"false"`, `no`, `0`) wants exit 0, in the `workdir`, and a step with no
   `TEST:` line of its own is held to the one the newest
   earlier step in the run named (red never borrows one: the step that says a

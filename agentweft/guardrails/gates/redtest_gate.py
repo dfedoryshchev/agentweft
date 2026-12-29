@@ -77,7 +77,10 @@ class RedTestGate(Gate):
             r = self.ok(said + ", as claimed - nothing was run")
             r.ran = False
             return r
-        return self.ran(cmd, text, want_red, said)
+        r = self.ran(cmd, text, want_red, said)
+        if "{test}" in list(cmd):
+            r.reads = both_reads(text)
+        return r
 
     def ran(self, cmd, text, want_red, said):
         place = Path(self.where) if self.where else Path.cwd()
@@ -545,6 +548,20 @@ def says_no_test(text):
     from agentweft.runner import ruling
 
     return ruling.unnamed(text, TEST.rstrip(":"), missing=False)
+
+
+def both_reads(text):
+    """-> what the gate read off `text` and what `testline.read` does, None
+    when they agree. a reader that raises is kept as `not read`: observing
+    never ends a step."""
+    from agentweft.runner import testline
+
+    named, _, why = read_test(text)
+    try:
+        return testline.differs(testline.read(text), named, why,
+                                says_no_test(text))
+    except Exception:
+        return {"now": named.split(), "one": "not read"}
 
 
 def as_ids(text, ids):

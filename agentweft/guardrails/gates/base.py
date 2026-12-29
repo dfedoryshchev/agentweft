@@ -309,11 +309,14 @@ class Result(object):
     tests a red-test gate ran, one entry each as the command was handed them,
     borrowed from an earlier step or named by this one, [] when it ran none:
     what the red proof, the steps after it and the handoff's command name.
+    `reads` is, on a red-test gate, how it read the answer's TEST line and
+    how the one reader does (`testline.differs`), None when they agree: kept
+    beside the result, which is the first reading's.
     """
 
     __slots__ = ("gate", "ok", "_detail", "unproven", "tests", "skipped",
                  "broke", "issue", "seconds", "began", "named", "host",
-                 "ran", "failing", "would", "needs", "files", "ids")
+                 "ran", "failing", "would", "needs", "files", "ids", "reads")
 
     @property
     def detail(self):
@@ -343,6 +346,7 @@ class Result(object):
         self.needs = None
         self.files = None
         self.ids = []
+        self.reads = None
 
     def __bool__(self):
         return self.ok
