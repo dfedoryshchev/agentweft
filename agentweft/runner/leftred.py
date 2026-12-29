@@ -68,7 +68,8 @@ def named_in(start, text):
 
 def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
     """-> what the stop leaves: {"ids": the tests the run added or changed,
-    "red": [(id, what it did)] for each not green, "named": the same for
+    "red": [(id, what it did)] for each not green, "skipped": the ones that
+    only skipped or are xfail, "named": the same as "red" for
     each test in `named` (start tests the stop's question names) not
     green, "command": whether there was one to run them with, "unrun":
     true when they were not run because the leg was asked to stop (`run`
@@ -82,13 +83,16 @@ def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
         return None
     ids = new_ids(start, changes) if changes else []
     cmd = redorder.test_command(fm)
-    red, named_red = [], []
+    red, named_red, skipped = [], [], []
     if cmd and run:
         runner = RedFirstGate(command=cmd, timeout=timeout)
         for i in ids:
-            did, kind = runner.one(cmd, i, start.place)
+            runner.would = []
+            did, kind = runner.one(cmd, i, start.place, skips=(i,))
             if did != "green":
                 red.append((i, did + (" (" + kind + ")" if kind else "")))
+            elif runner.would:
+                skipped.append(i)
         for i in named:
             if i in ids:
                 continue
@@ -96,7 +100,8 @@ def check(start, fm, choice=KEEP, timeout=120, named=(), run=True):
             if did != "green":
                 named_red.append((i, did + (" (" + kind + ")" if kind
                                             else "")))
-    out = {"ids": ids, "red": red, "named": named_red, "command": bool(cmd),
+    out = {"ids": ids, "red": red, "named": named_red, "skipped": skipped,
+           "command": bool(cmd),
            "unrun": bool(cmd) and not run, "reverted": [], "kept": []}
     if choice == REVERT:
         out["reverted"], out["kept"] = revert(start, changes)
@@ -180,12 +185,14 @@ def red_now(left):
 
 NAMED_RED = "red now, tests the run started with that the stop names"
 LEFT_RED = "left red when the run stopped"
+SKIPPED = ("added or changed by the run, and only skipped or xfail when run"
+           " once after the stop, so nothing shows they pass: ")
 
 
 def lines(left):
     """-> the lines the "needs the operator" section gets, [] when there is
     nothing
-    to say: no test changed, or every new one is green and nothing was put
+    to say: no test changed, or every new one ran green and nothing was put
     back."""
     if not left:
         return []
@@ -207,6 +214,8 @@ def lines(left):
                    + " and the flow names no command that runs one, so"
                    " whether they pass is not known: "
                    + ", ".join(left["ids"]))
+    if left.get("skipped"):
+        out.append(SKIPPED + ", ".join(left["skipped"]))
     if left["reverted"] or left["kept"]:
         if left["reverted"]:
             out.append(KEY + ": " + REVERT + " put the test files back to"

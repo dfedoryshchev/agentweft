@@ -309,3 +309,34 @@ def test_a_start_test_a_question_names_is_read_whole(tmp_path, named):
     assert leftred.named_in(start, said) == [named]
     other = "tests/test_p.py::test_q[1]"
     assert leftred.named_in(start, named + " and " + other) == [named, other]
+
+
+def test_a_test_the_run_added_that_only_skips_is_named_and_not_as_red(
+        tmp_path):
+    import types
+
+    from agentweft.guardrails import snapshot
+    from agentweft.runner import leftred
+
+    place = tmp_path / "place"
+    a_place(place, {"test_old.py": "def test_old():" + NL
+                    + "    assert True" + NL})
+    start = snapshot.take(place)
+    # joined, or the suite's own look for the mark finds it here
+    expected = "@pytest.mark." + "xfail"
+    (place / "test_new.py").write_text(
+        "import pytest" + NL + NL + NL + "def test_needs():" + NL
+        + "    pytest.importorskip('a_module_the_run_never_wrote')" + NL
+        + NL + NL + expected + NL + "def test_hoped():" + NL
+        + "    assert False" + NL + NL + NL + "def test_red():" + NL
+        + "    assert False" + NL + NL + NL + "def test_green():" + NL
+        + "    assert True" + NL, encoding="utf-8")
+    cmd = [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", "{test}"]
+    fm = types.SimpleNamespace(
+        steps=[{"gates": [{"gate": "red-first", "command": cmd}]}],
+        get=lambda key, default=None: default)
+    left = leftred.check(start, fm)
+    assert [i for i, _ in left["red"]] == ["test_new.py::test_red"]
+    named = [l for l in leftred.lines(left) if "test_needs" in l]
+    assert len(named) == 1 and "test_hoped" in named[0]
+    assert "test_green" not in named[0] and "test_red" not in named[0]
