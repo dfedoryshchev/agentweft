@@ -95,6 +95,15 @@ def test_a_rollup_that_did_not_run_says_so(monkeypatch):
     assert ran == [server.door.launched(own, own / "rollup.py")]
 
 
+def test_a_call_answered_apart_with_no_id_is_done_and_gets_no_reply():
+    done = []
+    stdout = io.StringIO()
+    server.transport.loop(lambda msg: done.append(msg["method"]) or {},
+                          io.StringIO('{"method": "tools/call"}\n'), stdout,
+                          apart=lambda msg: True)
+    assert done == ["tools/call"] and stdout.getvalue() == ""
+
+
 def test_a_line_that_is_not_json_gets_a_parse_error_and_the_server_goes_on():
     stdin = io.StringIO("{nope\n" + json.dumps(
         {"jsonrpc": "2.0", "id": 7, "method": "ping",

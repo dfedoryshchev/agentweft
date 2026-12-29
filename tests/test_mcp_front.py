@@ -709,6 +709,47 @@ def test_a_call_that_waits_never_holds_the_others_and_ends_when_cancelled(
         sleeper.wait(20)
 
 
+def test_a_call_that_waits_sent_with_no_id_holds_no_other_request(home):
+    import queue
+    import threading
+
+    from agentweft.runner import door
+
+    tmp_path, _, open_ = home
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    sleeper = subprocess.Popen([sys.executable, "-c",
+                                "import sys; sys.stdin.read()"],
+                               stdin=subprocess.PIPE, creationflags=flags)
+    try:
+        door.kept("f-waits").parent.mkdir(parents=True, exist_ok=True)
+        Path(str(door.kept("f-waits")) + ".json").write_text(json.dumps(
+            {"pid": sleeper.pid, "apart": "group", "argv": ["f"]}),
+            encoding="utf-8")
+        c = open_(tasks=False)
+        lines = queue.Queue()
+
+        def read():
+            for line in iter(c.proc.stdout.readline, b""):
+                lines.put(json.loads(line.decode("utf-8")))
+
+        threading.Thread(target=read, daemon=True).start()
+
+        def send(msg):
+            msg = dict(msg, jsonrpc="2.0")
+            msg.setdefault("params", {})["_meta"] = c.meta()
+            c.proc.stdin.write((json.dumps(msg) + "\n").encode("utf-8"))
+            c.proc.stdin.flush()
+
+        send({"method": "tools/call", "params": {
+            "name": "run_wait", "arguments": {"run": "f-waits"}}})
+        send({"id": 2, "method": "tools/list"})
+        assert lines.get(timeout=20)["id"] == 2
+    finally:
+        sleeper.kill()
+        sleeper.wait(20)
+        sleeper.stdin.close()
+
+
 def test_a_leg_outlives_its_server(home):
     tmp_path, _, open_ = home
     c = open_()

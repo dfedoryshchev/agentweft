@@ -101,7 +101,9 @@ def loop(handle, stdin=None, stdout=None, apart=None):
             put({"jsonrpc": "2.0", "id": None,
                  "error": {"code": -32600, "message": "invalid request"}})
             continue
-        if apart is not None and msg.get("id") is not None and apart(msg):
+        # a request a client sent with no id waits as long as one with an id,
+        # and gets no reply either way
+        if apart is not None and apart(msg):
             t = threading.Thread(target=answer, args=(msg,), daemon=True)
             t.start()
             running = [r for r in running if r.is_alive()] + [t]
