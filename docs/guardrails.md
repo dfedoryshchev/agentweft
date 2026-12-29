@@ -1008,7 +1008,9 @@ first statement that moved (a non-python one the run started with is put
 back whole). a test file is also put back when its tests cannot be read,
 when it changes a test the red proof stands on, or when it adds a test
 while the retro's own FACTS block files a defect the run left in place (a
-test that passes on the tree as left holds the defect, not its fix). when a
+test that passes on the tree as left holds the defect, not its fix). a test
+in another language is not read one by one: its file goes back when the red
+proof stands on it, and any edit of it does beside such a defect. when a
 test edit is still kept, the flow's whole test command then runs once (the
 first red-test or red-first gate command, no file list, the operator's
 suite with the retro's files in it), its seconds on the gate clock: any

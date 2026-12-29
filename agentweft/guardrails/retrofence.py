@@ -122,6 +122,8 @@ WOULD = "; would allow: red on the start commit's product code and green on" \
 WOULD_NOT = "; would not allow: "
 DEFECT = ("it adds a test while the run left a defect in place ({}): a test"
           " that passes on the tree as left holds the defect, not its fix")
+DEFECT_UNREAD = ("its tests are not read here, so whether it adds one is not"
+                 " known, and the run left a defect in place ({})")
 UNEXPLAINED = "edited, not explained: no EDITS entry names it"
 NOT_CHANGED = "the retro did not change it"
 NO_EVIDENCE = "its evidence does not hold: "
@@ -1013,7 +1015,8 @@ def hold_tests(fenced, before, tests):
     """the test gate over the test files still kept: a start test touched,
     a test the red proof stands on, a test added beside a defect the run
     left in place, or any test red, none run or no way to run them, puts
-    the file back; a proven one says whether a re-proof would allow it."""
+    the file back; a proven one says whether a re-proof would allow it. a
+    file whose tests are not read here goes back whole for each of these."""
     proven = []
     for entry in [e for e in fenced.entries
                   if e["class"] == TEST and e["gate"] == KEPT]:
@@ -1030,6 +1033,11 @@ def hold_tests(fenced, before, tests):
             restore(fenced, before, entry, why)
             continue
         if not rel.endswith(".py"):
+            why = PROVEN.format(rel) if rel in tests.proven else (
+                DEFECT if was is None else DEFECT_UNREAD).format(
+                    tests.defect) if tests.defect else ""
+            if why:
+                restore(fenced, before, entry, why)
             continue
         pre, post = ids_of(was, rel), ids_of(has, rel)
         if pre is None or post is None:

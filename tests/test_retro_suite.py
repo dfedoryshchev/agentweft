@@ -6,12 +6,21 @@ from types import SimpleNamespace
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import retrofence, starttests
+from agentweft.guardrails import retrofence, starttests, suitegates
 from agentweft.runner import retro
 
-from test_suite_gates import B, Bench, put
+from test_suite_gates import A, B, Bench, put, said as answer
 
-LOST = "src/lost.test.ts"
+LOST, C, UTIL = "src/lost.test.ts", "src/c.test.ts", "src/util.ts"
+CODED = "export const count = 1 // more"
+
+
+def joined(web):
+    """A shown red on the tests step's first go, C on its second."""
+    for f, how in ((A, "count"), (C, "more")):
+        put(web.place, f, how)
+        r = web.red(answer(f))
+        assert web.order.proven("tester.md", [r], answer(f)), r.detail
 
 
 @pytest.fixture
@@ -75,6 +84,32 @@ def test_a_token_a_test_printed_is_hidden_in_what_the_retro_is_told(
     """the words go into the handoff, the retro's record and a ticket."""
     gate, why = held(web, files, **run_wrote)[LOST]
     assert gate == "restored" and HID in why and TOKEN not in why
+
+
+def test_a_test_the_red_proof_stands_on_goes_back_whatever_its_language(web):
+    """its tests are not read one by one here, so its whole file is held. one
+    that joined the proof on a later go is in it as the first is."""
+    joined(web)
+    put(web.place, UTIL, CODED)
+    got = held(web, {A: "!pass", C: "!pass", LOST: "!pass"})
+    assert {f: gate for f, (gate, _) in got.items()} == {
+        A: "restored", C: "restored", LOST: "kept"}
+    for f in (A, C):
+        assert got[f][1] == retrofence.PROVEN.format(f)
+    assert web.order.proof["tests"][A] == suitegates.sha_now(web.place, A)
+
+
+def test_a_test_added_beside_a_defect_goes_back_whatever_its_language(
+        web, monkeypatch):
+    """one the run wrote may have been given a test more: nothing here
+    reads whether it was."""
+    monkeypatch.setattr(retro, "defect_of", lambda said: "the defect fact")
+    got = held(web, {LOST: "!pass", B: "!pass, twice"}, **{B: "!pass"})
+    assert got == {
+        LOST: ("restored", retrofence.DEFECT.format("the defect fact")),
+        B: ("restored", "its tests are not read here, so whether it adds one"
+            " is not known, and the run left a defect in place (the defect"
+            " fact)")}
 
 
 def test_a_test_of_another_runner_goes_back(web):

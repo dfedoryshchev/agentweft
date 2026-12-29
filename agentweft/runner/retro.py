@@ -1092,11 +1092,12 @@ def test_gate(run, said):
     """-> what the fence's test gate reads for this run: its start
     snapshot, the flow's test command, the ids its red proof stands on, and
     the defect fact the answer files, if any."""
-    from agentweft.guardrails import redorder
+    from agentweft.guardrails import redorder, suitegates
 
     fm = getattr(run, "fm", None)
     proof = getattr(getattr(run, "order", None), "proof", None) or {}
-    ids = proof.get("ids") or list(proof.get("tests") or {})
+    ids = suitegates.held(run.order) if proof.get("seen") else \
+        proof.get("ids") or list(proof.get("tests") or {})
     return retrofence.Tests(
         start=getattr(run, "start", None),
         cmd=redorder.test_command(fm) if hasattr(fm, "steps") else None,
