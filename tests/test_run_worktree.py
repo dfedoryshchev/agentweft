@@ -307,3 +307,26 @@ def test_a_repo_git_will_not_open_is_refused_with_git_s_reason(
     (tmp_path / "bare").mkdir()
     assert go(monkeypatch, "--workdir", "bare", "--worktree") == 1
     assert "bare is not in one" in capsys.readouterr().out
+
+
+def test_a_worktree_a_run_works_in_is_not_removed_under_it(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import worktrees
+
+    a_repo(tmp_path)
+    a_flow(tmp_path, monkeypatch)
+    codes = []
+
+    def ask(self, prompt, timeout=None):
+        # beside the run, before its step has changed a file
+        run_id = kept(tmp_path)["run"]
+        codes.append(worktrees.cmd(["run.py", "worktree", "remove", run_id]))
+        assert Path(self.where).is_dir()
+        return Reply(REPLY)
+
+    monkeypatch.setattr(fake_provider.FakeProvider, "ask", ask)
+    assert go(monkeypatch, "--workdir", "project", "--worktree") == 0
+    assert set(codes) == {1}
+    run_id = kept(tmp_path)["run"]
+    assert "is where " + run_id + " works now" in capsys.readouterr().out
+    assert command(monkeypatch, "worktree", "remove", run_id) == 0

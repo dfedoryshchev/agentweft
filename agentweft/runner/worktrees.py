@@ -11,8 +11,9 @@ over: the run starts from a commit, so what it found is something git holds.
 the checkout is left where it is at the end, for the person to read and to
 bring back. the handoff names it and the commands for both. a resume carries
 on in the same one. `agentweft worktree` lists them, and
-`agentweft worktree remove <run id>` removes one, refusing while it holds
-work nothing else has: a file not committed, or a commit no branch holds.
+`agentweft worktree remove <run id>` removes one, refusing while a run works
+in it and while it holds work nothing else has: a file not committed, or a
+commit no branch holds.
 """
 import json
 import os
@@ -132,6 +133,19 @@ def find(run_id):
     return None
 
 
+def worked_in(path):
+    """-> the id of a run working now in the checkout at `path`, None when
+    none is: one that has changed nothing yet leaves it as clean as one that
+    is done with it."""
+    from . import door
+
+    top = Path(path).resolve()
+    for at, run in door.working().items():
+        if top == at or top in at.parents:
+            return run
+    return None
+
+
 def cmd(argv=None):
     """agentweft worktree [remove <run id> [--force]]"""
     argv = list(sys.argv if argv is None else argv)
@@ -152,6 +166,12 @@ def cmd(argv=None):
     made = find(run_id)
     if made is None:
         print("no worktree kept for " + run_id)
+        return 1
+    busy = worked_in(made["path"])
+    if busy and "--force" not in rest:
+        print(made["path"] + " is where " + busy + " works now, so it is"
+              " kept: agentweft cancel " + busy + " ends that run, and"
+              " --force removes it anyway")
         return 1
     try:
         left = worktree.drop(made["repo"], made["path"], made["base"],
