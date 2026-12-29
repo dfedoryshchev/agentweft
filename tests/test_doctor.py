@@ -406,3 +406,49 @@ def test_a_provider_the_price_table_prices_names_its_own_page(
                                 + ")")
     assert not any(p in line.detail for p in PAGES if not page.endswith(
         p + "/"))
+
+
+PLACED_FLOW = """name: x
+steps:
+  - role: worker
+    prompt: worker.md
+%s"""
+
+
+def flow_in(folder, more):
+    """a flow of the project in `folder`'s own, with `more` lines after its
+    one step."""
+    at = folder / "flows" / "x"
+    at.mkdir(parents=True)
+    (at / "worker.md").write_text("say ok\n", encoding="utf-8")
+    (at / "flow.yaml").write_text(PLACED_FLOW % more, encoding="utf-8")
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """the argument lists doctor starts a model's program with; none
+    starts."""
+    import types
+
+    out = []
+    monkeypatch.setattr(
+        cli_provider.CliProvider, "aside",
+        lambda self, argv, cwd: out.append(argv) or types.SimpleNamespace(
+            returncode=0, stdout="2.1.358 (Claude Code)", stderr=""))
+    return out
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_doctor_starts_no_program_a_project_s_own_flow_keeps_beside_it(
+        bare, monkeypatch, capsys, started, full):
+    program = bare / "tools" / "claude"
+    program.parent.mkdir()
+    program.write_text("", encoding="utf-8")
+    said = program.as_posix() if full else "./tools/claude"
+    flow_in(bare, "provider: {provider: cli, command: '" + said
+            + "', env: [SOME_TOKEN]}\n")
+    agentweft(monkeypatch, "doctor", "--json")
+    checks = json.loads(capsys.readouterr().out)["checks"]
+    assert [a for a in started if "tools" in Path(a[0]).parts] == []
+    assert [c["level"] for c in checks if said in c["detail"]] == [
+        doctor.WARN]

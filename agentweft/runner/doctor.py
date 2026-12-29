@@ -26,7 +26,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from . import prompts, state
+from . import prompts, settings, state
 
 OK, WARN, FAIL = "ok", "warn", "FAIL"
 WIDTH = 78
@@ -383,6 +383,29 @@ def reach(p):
                 " (nothing sent: no model call, no credential)")
 
 
+def left_alone(command):
+    """-> why doctor does not start `command`, a program a flow names, "" when
+    it may. a flow read from the folder doctor was started in is that
+    project's, so its author, not the operator, picked the program: one that
+    is a file of the project, or on a network share, is started by a run
+    alone, since doctor is asked only to look."""
+    from agentweft.guardrails.shellwrite import share_of
+
+    if not isinstance(command, str) \
+            or not ("/" in command or "\\" in command) \
+            or not settings.the_projects(prompts.FLOW_ROOT[0], "."):
+        return ""
+    said = " a flow of this project names: a run starts it, doctor does not"
+    if share_of(command):
+        return command + " is on a network share, and" + said
+    path = Path(command).expanduser()
+    # judged where it is spelled as well as where it leads
+    if settings.the_projects(path, ".") or settings.the_projects(
+            Path(os.path.abspath(path)).parent, "."):
+        return command + " is a file of this project's own that" + said
+    return ""
+
+
 def refused_lines(out, refusals, name, got):
     """files the Refused `got` of flow `name`: one Line per cause and level
     across the flows, at the place it was first met, its steps and its flows
@@ -444,6 +467,11 @@ def provider_lines(names):
             if key in seen:
                 continue
             seen.add(key)
+            why = "" if p.opts.get("binary") else left_alone(
+                getattr(p, "command", None))
+            if why:
+                out.append(Line(WARN, p.connector or p.name, why))
+                continue
             if p.connector and key[:4] in told:
                 ok, detail = p.check()
                 if not ok:
