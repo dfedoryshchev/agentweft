@@ -151,6 +151,17 @@ class Reply(object):
         return self.usage is not None
 
 
+def unserved(reply):
+    """whether `reply` is a go the provider failed. a model's own empty
+    answer is none: it comes with no reason, or with the tokens it took."""
+    if reply:
+        return False
+    if reply.outage or reply.retryable:
+        return True
+    return bool(reply.detail) and not (reply.usage is not None
+                                       and reply.usage.output_tokens)
+
+
 def unsent(detail):
     """-> the reply of a go refused before any request was made: it cost
     nothing, and the budget charges it no tokens (`budget.UNSENT`)."""

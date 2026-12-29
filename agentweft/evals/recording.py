@@ -20,7 +20,7 @@ import threading
 from pathlib import Path
 
 from agentweft.guardrails.redact import redacted
-from agentweft.providers.base import Provider, Reply, Usage
+from agentweft.providers.base import Provider, Reply, Usage, unserved
 from agentweft.providers.fake_provider import write_into
 
 FILE = "recording.json"
@@ -188,6 +188,7 @@ class Recorder(Provider):
         self.key_file = inner.key_file
         self.goes = Goes()
         self.calls = []
+        self.last = {}
         self.lock = threading.Lock()
         self.began = datetime.datetime.now().replace(microsecond=0)
         self.trail = None
@@ -271,7 +272,15 @@ class Recorder(Provider):
         call.update(kept(reply))
         with self.lock:
             self.calls.append(call)
+            self.last[(step, task)] = unserved(reply)
         return reply
+
+    def lost(self):
+        """-> the steps whose last go the provider failed, by name. a run
+        goes on past a retro, a consult or an acceptance check that failed,
+        so what it stopped on does not say."""
+        return [named(*k) for k in sorted(self.last, key=lambda k: (
+            k[0], k[1] or 0)) if self.last[k]]
 
     def blob(self):
         return {"recorded": self.began.isoformat(), "provider": self.inner.name,

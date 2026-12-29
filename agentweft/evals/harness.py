@@ -167,12 +167,25 @@ def gone(folder):
 
 class Ran(tuple):
     """(output, budget, why it stopped short or ""), plus `steps`: the lines
-    of the run's steps.jsonl."""
+    of the run's steps.jsonl, and `failed`: the steps its provider never
+    answered, [""] when `stopped` names the one, [] when it answered."""
 
     def __new__(cls, out, budget, stopped, record=()):
+        from agentweft.runner.once import PROVIDER_ENDED
+
         self = tuple.__new__(cls, (out, budget, stopped))
         self.steps = list(record)
+        self.failed = [""] if stopped.startswith(PROVIDER_ENDED) else []
         return self
+
+
+def unanswered(stopped, record, expect):
+    """-> the step a run ended at with no go answered, in a list. a case that
+    expects that end is there to show it, so it is no failure there."""
+    at = steps.unanswered(record)
+    if not at or (expect or {}).get("outcome") == steps.ended(record, stopped):
+        return []
+    return [at]
 
 
 def run_flow_for(flow, case, record=False):
@@ -186,7 +199,8 @@ def run_flow_for(flow, case, record=False):
 
     a case with a recording beside it is answered from that and calls
     nothing. `record` runs the case's provider and writes what it answered
-    there, over whatever was recorded before.
+    there, over whatever was recorded before; a run with a step it never
+    answered writes nothing.
 
     a case with a `place` runs in a copy of it, made fresh for the run, so
     what its steps write and its gates run never reach the case's own
@@ -198,7 +212,6 @@ def run_flow_for(flow, case, record=False):
     from agentweft import providers
     from agentweft.runner import engine, task
     from agentweft.runner.config import config
-    from agentweft.runner.once import FAILED
     from agentweft.runner.prompts import flow_path
 
     # the same refusal run.py gives, as the reason the run did not finish:
@@ -268,8 +281,12 @@ def run_flow_for(flow, case, record=False):
             else:
                 os.environ[k] = v
         gone(folder)
-    # a dead key answers nothing worth replaying
-    if recorder is not None and not out[2].startswith(FAILED):
+    ran = Ran(out[0], out[1], out[2], took)
+    if not ran.failed:
+        ran.failed = (recorder.lost() if recorder is not None else []) \
+            or unanswered(out[2], took, case.get("expect"))
+    # a call nobody answered is nothing worth replaying
+    if recorder is not None and not ran.failed:
         recorder.save(case["path"] / recording.FILE)
     if replay is not None and replay.missed:
         return Ran(out[0], out[1], replay.missed, took)
@@ -277,7 +294,7 @@ def run_flow_for(flow, case, record=False):
         return Ran(out[0], out[1], (recording.PREFIX + "has answers the run "
                                     "never asked for: "
                                     + ", ".join(replay.unused())), took)
-    return Ran(out[0], out[1], out[2], took)
+    return ran
 
 
 def score(spec, output, budget=None, stopped="", seconds=None, steps=(),

@@ -108,6 +108,18 @@ def ended(record, stopped):
     return "stopped" if stopped else stops.DONE
 
 
+def unanswered(record):
+    """-> the step the run ended at with every go it was given failed, ""
+    when it ended on anything else."""
+    from agentweft.runner import stops
+
+    last = next((l for l in reversed(record) if l.get("cause")), None)
+    if last is None or last["cause"] != stops.NO_ANSWER \
+            or not last.get("retries"):
+        return ""
+    return last["step"]
+
+
 def rows(expect, record, calls):
     """-> the score rows for what a case expects of the run's steps and its
     number of calls, none when it expects neither."""

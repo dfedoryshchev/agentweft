@@ -5,7 +5,6 @@ from agentweft.bench import history
 from agentweft.bench.__main__ import valued
 from agentweft.runner.config import config
 from agentweft.runner.engine import console
-from agentweft.runner.once import FAILED
 
 from . import harness, recording
 
@@ -57,6 +56,7 @@ def main():
     results = []
     unmatched = []
     unrecorded = []
+    failed = []
     for path in cases:
         case = harness.load_case(path)
         mine = record and (named or case["recording"] is not None)
@@ -71,7 +71,8 @@ def main():
                                time.time() - started, steps=ran.steps,
                                expect=case["expect"])
         scored["replayed"] = bool(case["recording"]) and not mine
-        scored["stopped"] = stopped
+        if ran.failed:
+            failed.append((case["name"], ran.failed))
         scored["key"] = harness.produced_by(flow, spec, case, ran.steps)
         results.append((case["name"], scored))
     print(harness.table(flow, results))
@@ -84,11 +85,13 @@ def main():
               " so these scores are not saved. python -m agentweft.evals "
               + flow + " --record makes a new one")
         return 1
-    dead = [name for name, s in results if s["stopped"].startswith(FAILED)]
-    if dead:
+    if failed:
         print("")
-        print(", ".join(dead) + ": the provider failed, so these scores are"
-              " not saved")
+        for name, at in failed:
+            print(name + ": the provider failed"
+                  + (" at " + ", ".join(at) if any(at) else "")
+                  + (", so nothing was recorded" if record else ""))
+        print("so these scores are not saved")
         return 1
     if "--no-save" not in sys.argv:
         print(history.keep(scores, lambda sha, dirty: history.from_evals(

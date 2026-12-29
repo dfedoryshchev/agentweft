@@ -133,8 +133,11 @@ def scored(flow, fm, provider, task, trail, workdir):
     return said
 
 
-# how a run the provider ended opens what it says it stopped on
+# how a run the provider ended opens what it says it stopped on: a call it
+# failed, and one the account's own limit refused
 FAILED = "failed at "
+LIMITED = "provider outage at "
+PROVIDER_ENDED = (FAILED, LIMITED)
 
 
 def failed(run, e, state, note):
@@ -149,8 +152,7 @@ def failed(run, e, state, note):
     if isinstance(e, Outage):
         why = and_forged(outage_why(e), forged)
         note("parked", why, stops.OUTAGE, output=output)
-        return (out.output, run.budget, "provider outage at " + step + ": "
-                + why)
+        return out.output, run.budget, LIMITED + step + ": " + why
     if isinstance(e, Blocked):
         why = and_forged(BLOCKED_WHY + str(e), forged)
         note("blocked", why, stops.BLOCKED, output=output)
