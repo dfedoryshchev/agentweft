@@ -14,6 +14,8 @@ no process left to warm anything, so this only covers waits inside one run.
 import threading
 import time
 
+from agentweft.guardrails import redact
+
 from .errors import kind_of
 
 FLAG = "--keep-warm"
@@ -144,8 +146,15 @@ class Warmer(object):
             if self.stopped.is_set() or run.budget.ahead(1):
                 return
             used = run.provider_for(step)
-            reply = used.warm(carry_of(kept), timeout=TIMEOUT,
-                              stop=self.stopped)
+            try:
+                reply = used.warm(carry_of(kept), timeout=TIMEOUT,
+                                  stop=self.stopped)
+            except Exception as e:
+                # an adapter someone installed: its session is let lapse, and
+                # the thread goes on for the others
+                print("the session of " + step + " is not kept warm: "
+                      + type(e).__name__ + ": " + redact.redact(str(e)))
+                reply = None
             if reply is not None:
                 error = None if reply else kind_of(reply).__name__.lower()
                 from agentweft.providers.connectors import label

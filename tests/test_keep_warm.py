@@ -392,3 +392,44 @@ def test_a_kept_session_knows_its_cache_lifetime_from_its_usage(
     replay(ANSWERS)
     kept = test_continue.last_manifest()["sessions"]["worker.md"]
     assert kept["lifetime"] == warm.LIFETIME
+
+
+def test_an_installed_adapter_whose_warm_call_raises_ends_no_other_warming(
+        tmp_path, monkeypatch, capsys):
+    """a package on the path declares the adapter, as pip leaves one."""
+    from agentweft.providers import connectors
+
+    name = "raises-warm"
+    (tmp_path / "raises_warm.py").write_text(
+        "from agentweft.providers.base import Provider\n\n\n"
+        "class RaisesWarm(Provider):\n"
+        "    name = adapter = '" + name + "'\n\n"
+        "    def warm(self, carry, timeout=None, stop=None):\n"
+        "        raise ConnectionError('no route to host with ' + '"
+        # in pieces, so no whole key sits in the source
+        + "sk" + "-ant-" + "fake-" + "x" * 20 + "')\n",
+        encoding="utf-8")
+    info = tmp_path / "raises_warm-1.0.dist-info"
+    info.mkdir()
+    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: raises-warm\n"
+                                   "Version: 1.0\n", encoding="utf-8")
+    (info / "entry_points.txt").write_text(
+        "[" + connectors.ADAPTER_GROUP + "]\n" + name
+        + " = raises_warm:RaisesWarm\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    run, p, w = waiting()
+    broken = connectors.installed_adapter(name)()
+    for kept in (providers.base.registry, providers.base.adapters):
+        del kept[name]
+    run.sessions = {"first.md": dict(run.sessions["worker.md"], id="s-0"),
+                    "worker.md": run.sessions["worker.md"]}
+    monkeypatch.setattr(run, "provider_for",
+                        lambda step: broken if step == "first.md" else p)
+    w.tick(now=DUE)
+    assert p.asked == ["s-1"]
+    out = capsys.readouterr().out
+    assert "first.md" in out and "no route to host" in out
+    assert "sk-ant-fake" not in out
+    # it is let lapse: asked once, not once a minute
+    w.tick(now=DUE)
+    assert capsys.readouterr().out == ""
