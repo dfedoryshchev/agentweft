@@ -1,5 +1,8 @@
+import errno
 import json
+import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -802,3 +805,47 @@ def test_a_record_line_that_is_not_a_table_is_read_past(tmp_path):
         encoding="utf-8").count("\n") == 1
     assert [l.get("step") for l, _ in retro.recorded(
         trace.Trail(tmp_path), tmp_path)] == ["a.md"]
+
+
+def test_a_step_line_the_disk_cut_off_is_written_whole_once_there_is_room(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import chain
+
+    a_flow(tmp_path, monkeypatch, "f", ["worker", "reviewer"], tail=FAKE)
+    goes = []
+
+    class Filling(object):
+        """the second line meets a disk with room for half of it."""
+
+        def __init__(self, f):
+            self.f = f
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.f.close()
+
+        def write(self, data):
+            goes.append(data)
+            if len(goes) != 2:
+                return self.f.write(data)
+            self.f.write(data[:len(data) // 2])
+            self.f.flush()
+            raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC))
+
+        def __getattr__(self, name):
+            return getattr(self.f, name)
+
+    def opened(path, mode="r", *args, **kwargs):
+        f = open(path, mode, *args, **kwargs)
+        return Filling(f) if Path(path).name == trace.FILE else f
+
+    monkeypatch.setattr(trace, "open", opened, raising=False)
+    assert engine.main() == 2
+    assert "the disk is full" in capsys.readouterr().out
+    [folder] = folders(tmp_path)
+    assert [(l["step"], l["outcome"]) for l in lines(folder)] == [
+        ("worker.md", "ok"), ("reviewer.md", "ok"),
+        ("reviewer.md", "crashed")]
+    assert chain.verify(folder).broken is None

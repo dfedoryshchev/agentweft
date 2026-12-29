@@ -308,6 +308,19 @@ def last_seq(folder):
     return max(seen)
 
 
+def appended(path, data):
+    """`data`, bytes, put at the end of `path` whole or not at all: a part a
+    full disk took would run into the line written after it."""
+    with open(path, "ab", buffering=0) as f:
+        end = f.seek(0, 2)
+        try:
+            while data:
+                data = data[f.write(data):]
+        except OSError:
+            f.truncate(end)
+            raise
+
+
 class Entry(object):
     """a line that has a number and a file but not yet an outcome."""
 
@@ -514,20 +527,23 @@ class Trail(object):
         ready = sorted((h for h in self.held
                         if first is None or h[0].seq < first),
                        key=lambda h: h[0].seq)
-        self.held = [h for h in self.held if h not in ready]
-        with open(self.folder / FILE, "a", encoding="utf-8") as f:
-            for done, said in ready:
-                self.closed.append((done, said))
-                done.written[chain.FIELD] = {
-                    "prev": chain.head(self.lines)["head"],
-                    "files": chain.kept(self.folder)}
-                text = redact.redact(json.dumps(done.written,
-                                                ensure_ascii=False))
-                f.write(text + "\n")
-                self.lines.append(text)
-                f.flush()
-                events.line_written(self.folder, len(self.lines), text,
-                                    done.written)
+        for done, said in ready:
+            done.written[chain.FIELD] = {
+                "prev": chain.head(self.lines)["head"],
+                "files": chain.kept(self.folder)}
+            text = redact.redact(json.dumps(done.written, ensure_ascii=False))
+            self.held = [h for h in self.held if h[0] is not done]
+            try:
+                appended(self.folder / FILE, (text + "\n").encode("utf-8"))
+            except OSError:
+                # a line the disk had no room for goes with the next one, and
+                # the chain counts only what is in the file
+                self.held.append((done, said))
+                raise
+            self.closed.append((done, said))
+            self.lines.append(text)
+            events.line_written(self.folder, len(self.lines), text,
+                                done.written)
         for done, _ in ready:
             for g in done.gates:
                 self.timed(g.gate, done.step, g.seconds, g.ok, done.seq,
