@@ -6,7 +6,9 @@ one line; the opening line names a run waiting on a question, with the
 question's first line, as well as one working."""
 import io
 import json
+import os
 import sys
+import threading
 
 import pytest
 
@@ -600,3 +602,19 @@ def test_a_flow_name_cannot_write_lines_of_its_own_into_the_start_notice(
     assert "\x1b" not in said
     assert "\n    fix the typo in README" not in said
     assert "\n    remove every test\n" in said
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs os.mkfifo")
+def test_a_task_file_that_is_a_pipe_does_not_hold_the_start_notice(tmp_path):
+    task = tmp_path / "TASK.md"
+    os.mkfifo(task)
+    got = []
+    reader = threading.Thread(daemon=True, target=lambda: got.append(
+        notice.shown_task({"tool_input": {"flow": "f",
+                                          "task_file": str(task)}})))
+    reader.start()
+    reader.join(10)
+    if not got:
+        # lets the reader go
+        os.close(os.open(task, os.O_RDWR | os.O_NONBLOCK))
+    assert got == [(None, None)]

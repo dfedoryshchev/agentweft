@@ -39,14 +39,17 @@ def digest(text):
 
 def task_in(args):
     """-> the task text a run_start call's arguments carry, read from
-    `task_file` when they name one; None when there is neither."""
+    `task_file` when they name one; None when there is neither, and for a
+    `task_file` that is no plain file: a link in the folder to a device or a
+    pipe would hold the notice for good."""
     task = args.get("task")
     if isinstance(task, str):
         return task
     named = args.get("task_file")
     if isinstance(named, str):
         try:
-            return Path(named).read_bytes().decode("utf-8")
+            return Path(named).read_bytes().decode("utf-8") \
+                if Path(named).is_file() else None
         except (OSError, UnicodeDecodeError):
             return None
     return None
