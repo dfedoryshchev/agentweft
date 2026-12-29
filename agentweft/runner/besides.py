@@ -1,9 +1,10 @@
 """what a run found beside the request and left as it is.
 
 a run changes what the request needs and nothing else, so a defect a step
-finds on the way is never routed, asked or fixed: it is said on the head,
-once, with its line and the spec line it breaks. here two steps' words on
-one defect are joined by the line they were placed on, and each is read for
+finds off the request's own path (`ownpath`) is never routed, asked or fixed:
+it is said on the head, once, with its line and the spec line it breaks. here
+two steps' words on one defect are joined by the line they were placed on,
+none of them lost, and each is read for
 whether it lies on the request's own user flow: in a file the request names
 or the change touches, or one a changed file calls. that is a program's
 reading of names in files, and the head says so. a product file the run
@@ -78,7 +79,7 @@ def ruled_on(beside, passes):
 
 
 STILL = "it was sent back to be put right, and a later step still names it"
-NO_STEP = ("the lead calls for a fix, and no step of this flow is held to a red"
+NO_STEP = ("the lead calls for a fix, and no step of this run is held to a red"
            " test, so none was sent out for it")
 LEFT = "the lead leaves it to the operator: "
 NOT_RULED = "; nobody ruled on it"
@@ -120,55 +121,110 @@ def own_said(found, roles):
              " path through it changed too" for at, _ in later
              if at in found["sent"]]
     return "; ".join([found["defect"]] + (said or [
-        "the run's own tests say how it stands now"]))+ " (" + ", ".join(roles) + ")"
+        "the run's own tests say how it stands now"])) \
+        + " (" + ", ".join(roles) + ")"
 
 
 def starts(found):
     return frozenset(s for _, s in found.get("placed") or ())
 
 
-def merged(left, fixed):
+def same(one, other):
+    """whether two defects are taken as one: placed on the same lines of the
+    start commit, and breaking the same spec line, or, when one of them names
+    none, said in words that read alike (`alike`). two spec lines, or one line
+    with two faults the words tell apart, are two."""
+    if not starts(one) or starts(one) != starts(other):
+        return False
+    a, b = (set(f.get("rules") or ()) for f in (one, other))
+    return a == b if a and b else alike(one["defect"], other["defect"])
+
+
+def merged(left):
     """-> [(defect, roles)] of `left`, the defects not fixed, each defect
-    once: two placed on the same lines of the start commit are one when
-    they break the same spec line or one of them names none, and the one
-    that names it keeps its words. one a step of `fixed` says it fixed, on
-    those same lines, is left out only when the runner also saw its line
-    changed after it was written (`later`)."""
+    once (`same`): the first that names a spec line keeps its place, and
+    every other wording is kept with it (`also`, [(the words, the roles)])."""
     out = []
     for f, roles in left:
-        at, rules = starts(f), set(f.get("rules") or ())
-        if at and f.get("later") and any(
-                starts(g) == at and _alike(rules, g) for g, _ in fixed):
-            continue
-        home = next((n for n, (g, _) in enumerate(out)
-                     if at and starts(g) == at and _alike(rules, g)), None)
+        home = next((n for n, (g, _) in enumerate(out) if same(f, g)), None)
         if home is None:
-            out.append((f, list(roles)))
+            out.append((dict(f), list(roles)))
             continue
-        kept, named = out[home]
-        both = [kept, f]
-        if rules and not kept.get("rules"):
-            kept = dict(f, ids=list(kept.get("ids") or ())
-                        + list(f.get("ids") or ()))
-        kept = joined(kept, both)
-        out[home] = (kept, named + [r for r in roles if r not in named])
+        kept, said = out[home]
+        first, rest = (f, kept) if f.get("rules") and not kept.get("rules") \
+            else (kept, f)
+        by = roles if rest is f else said
+        out[home] = (joined(first, rest, by),
+                     said + [r for r in roles if r not in said])
     return out
 
 
-def joined(kept, both):
-    """-> `kept` on the request's own path when one of `both` is, unless the
-    lead ruled one of them beside it."""
+def joined(first, rest, roles):
+    """-> `first` with the words of `rest`, which `roles` said, and its ids;
+    on the request's own path when one of the two is, unless the lead ruled
+    one of them beside it."""
     from .asking import BESIDE_IT
 
+    both = [first, rest]
     beside = any(f.get("ruled") == BESIDE_IT for f in both)
     said = dict((key, next((f[key] for f in both if f.get(key)), ""))
                 for key in ("own", "ruling") if any(key in f for f in both))
-    return dict(kept, **(dict.fromkeys(said, "") if beside else said))
+    also = list(first.get("also") or ())
+    for words_, by in [(rest["defect"], list(roles))] + list(
+            rest.get("also") or ()):
+        if flat(words_) not in [flat(first["defect"])] + [
+                flat(a) for a, _ in also]:
+            also.append((words_, by))
+    return dict(first, also=also, ids=list(first.get("ids") or ()) + list(
+        rest.get("ids") or ()), **(dict.fromkeys(said, "") if beside
+                                   else said))
 
 
-def _alike(rules, other):
-    had = set(other.get("rules") or ())
-    return not rules or not had or rules == had
+def put_right(left, fixed):
+    """-> (`left` without the defects a step says it fixed, `fixed`, each
+    with the words of the ones it takes): only when both name the same spec
+    line on the same lines and the runner saw that line change after the
+    defect was written (`later`)."""
+    out, fixed = [], [(dict(f), list(r)) for f, r in fixed]
+    for f, roles in left:
+        n = next((n for n, (g, _) in enumerate(fixed)
+                  if f.get("later") and f.get("rules") and same(f, g)
+                  and g.get("rules")), None)
+        if n is None:
+            out.append((f, roles))
+            continue
+        kept, said = fixed[n]
+        fixed[n] = (joined(kept, f, roles),
+                    said + [r for r in roles if r not in said])
+    return out, fixed
+
+
+MOST_SAID = 5
+IN_TICKET = "a step says it in other words too, kept in the ticket"
+
+
+def first_few(lines):
+    """-> the head's lines of `lines`, [(defect, its line)]: the first
+    MOST_SAID in full, and one line with the numbers of the tickets that hold
+    the rest. one with no ticket, or that nobody ruled on, is always said in
+    full."""
+    out, rest = [], []
+    for n, (f, line) in enumerate(lines):
+        if n < MOST_SAID or not f.get("ticket") or f.get("ruling"):
+            out.append(line)
+        else:
+            rest.append(f["ticket"])
+    if rest:
+        out.append(str(len(rest)) + " more, each in its ticket: "
+                   + ", ".join(rest))
+    return out
+
+
+def also_said(found):
+    """-> each other wording joined under a defect, one after the other, ""
+    for none."""
+    return "; ".join("also said by " + ", ".join(by) + ": " + said
+                     for said, by in found.get("also") or ())
 
 
 def named(rel, text, stem=True):
@@ -223,6 +279,13 @@ def changed_files(changes, start):
         if product(rel, start) and rel not in out:
             out.append(rel)
     return out
+
+
+def run_files(start):
+    """-> the product files the run changed, as paths from the place, read by
+    their content, so outside git too."""
+    return [f for f in start.product_changed() if product(f, start)] \
+        if hasattr(start, "product_changed") else []
 
 
 def lines(found, request, files, workdir):

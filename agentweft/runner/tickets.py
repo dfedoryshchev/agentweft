@@ -4,8 +4,9 @@ the runner writes it itself once a run got through, from what a step found
 and what the tree holds, so it is there whether or not a retro runs. it lives
 in the project's facts store under a kind of its own: held to no length and
 to no one file, counted under a cap of its own, and handed to no step by the
-files it names. a run takes one up only when it is started on it: a task that
-is a ticket's number alone is that ticket's text.
+files it names. a run takes one up only when the request names it: a task that
+is a ticket's number alone is that ticket's text. it is closed only by such a
+run, and only when that run changed the product where the ticket is.
 """
 import hashlib
 import re
@@ -16,16 +17,15 @@ from agentweft.orchestrate import facts
 
 from . import besides
 
-MOST = 5
 REACH = 6
 BIGGEST = 200000
-ALONE = re.compile(r"^\s*(?:ticket\s+)?F-(\d{1,9})\s*\.?\s*$", re.I)
-OPENS = re.compile(r"^ticket (F-\d+): ")
+ALONE = re.compile(r"^\s*(?:ticket\s+)?F(?:-(?=\d{1,9}\b)|(?=\d{4,9}\b))(\d+)"
+                   r"\s*\.?\s*$", re.I)
 STANDS, WROTE = "its ticket already stands", "ticket"
-OVER = ("no ticket: a run writes " + str(MOST) + " at most, and this one is"
-        " past them")
 WHEN_DONE = "its ticket is written when the run gets through"
 OFF = "no ticket: this flow keeps no facts"
+NO_FLOW = ("no flow of this run's flows folder takes a task; start one that"
+           " does with --task ")
 
 
 def flat(text):
@@ -62,14 +62,19 @@ def key_of(found, root):
     return mark(code), mark(rules) if rules else ""
 
 
-def standing(store, key):
-    """-> the live ticket for the same lines and the same spec line, one of
-    the two naming no spec line included, else None."""
+def standing(store, key, found):
+    """-> the live ticket for the same lines and the same spec line, or, when
+    one of the two names no spec line, in words that read alike; else None:
+    another fault on the line is another ticket."""
     for f in store.read():
-        if f.kind == facts.TICKET and f.status == facts.LIVE \
-                and f.get("lines") == key[0] \
-                and (f.get("rules") == key[1] or not f.get("rules")
-                     or not key[1]):
+        if f.kind != facts.TICKET or f.status != facts.LIVE \
+                or f.get("lines") != key[0]:
+            continue
+        if f.get("rules") and key[1]:
+            if f.get("rules") == key[1]:
+                return f
+        elif any(besides.alike(said, found["defect"])
+                 for said in [f.claim] + f.all("also")):
             return f
     return None
 
@@ -99,6 +104,43 @@ def some(items):
         else "")
 
 
+def quoted_line(root, cite):
+    """-> `cite` with its line quoted, or with why it is not: a line that
+    holds what no fact may hold is named and never copied."""
+    from agentweft.guardrails import briefing, factsguard
+
+    from . import brief
+
+    said = line_at(root, cite)
+    if not said:
+        return cite
+    held = factsguard.secret_in(said) or (
+        "a path on the machine" if factsguard.machine_path(said) else "") or (
+        "a token" if briefing.holds_token(said)
+        or briefing.holds_connection(said) else "") or (
+        "what its file may keep secret"
+        if brief.withheld(root, cite.rpartition(":")[0]) else "")
+    return cite + (" (the line is not quoted: it holds " + held + ")" if held
+                   else ' "' + said + '"')
+
+
+def clean(text):
+    from agentweft.guardrails import factsguard
+
+    return factsguard.left_out(flat(text))
+
+
+def fresh(found, had):
+    """-> the wordings of a defect that read as none of `had`, one line each:
+    what a ticket must take in so that nothing a step said of it is lost."""
+    out = []
+    for said in [found["defect"]] + [w for w, _ in found.get("also") or ()]:
+        said = clean(said)
+        if not any(besides.alike(said, h) for h in list(had) + out):
+            out.append(said)
+    return out
+
+
 def fields_of(found, roles, root, run_id, own=None):
     """-> the ticket's fields, each one line, in the order it is read."""
     cites = [a for a, _ in found.get("placed") or ()] + [
@@ -109,15 +151,15 @@ def fields_of(found, roles, root, run_id, own=None):
             files.append(c.rpartition(":")[0])
     rules = list(found.get("rules") or ())
     product, tests = reach(root, files, own)
-    where = "; ".join(c + (' "' + line_at(root, c) + '"' if line_at(root, c)
-                           else "") for c in cites)
-    said = "; ".join(r + ' "' + line_at(root, r) + '"' for r in rules)
+    where = "; ".join(quoted_line(root, c) for c in cites)
+    said = "; ".join(quoted_line(root, r) for r in rules)
     key = key_of(found, root)
     out = [("scope", f) for f in files[:1] or [
         r.rpartition(":")[0] for r in rules[:1]] or [facts.PROJECT]]
-    out += [("kind", facts.TICKET),
-            ("claim", flat(found["defect"])),
-            ("where", where or "no code line was cited: find it by the words"
+    claim = clean(found["defect"])
+    out += [("kind", facts.TICKET), ("claim", claim)]
+    out += [("also", words) for words in fresh(found, [claim])]
+    out += [("where", where or "no code line was cited: find it by the words"
              " above"),
             ("breaks", said or "no spec line was cited"),
             ("right", ("the spec holds there too: " + said) if rules else
@@ -132,13 +174,16 @@ def fields_of(found, roles, root, run_id, own=None):
             ("lines", key[0])]
     if key[1]:
         out.append(("rules", key[1]))
+    out += [("line", said) for said in (line_mark(root, c) for c in cites)
+            if said]
     return out
 
 
 def task_of(fact):
     """-> the ticket as a task: what a run started on it works from."""
     return "\n".join([
-        "ticket " + fact.id + ": " + fact.claim, "",
+        "ticket " + fact.id + ": " + fact.claim] + [
+        "also said of it: " + said for said in fact.all("also")] + ["",
         "a small change of its own: put this right and nothing else.",
         "where: " + fact.get("where"),
         "the spec line it breaks: " + fact.get("breaks"),
@@ -170,37 +215,45 @@ def taken(text, root):
         " (facts/INDEX.md lists them)"))
 
 
-def command(fid, argv, flows=()):
-    """-> the line that starts a run on ticket `fid`: the flow that fixes a
-    bug when the flows folder of the run has one, else the run's own."""
-    flow = "fix-with-test" if "fix-with-test" in flows else argv[1]
-    out = ["agentweft", flow, "--task", fid]
-    for flag in ("--flows", "--workdir", "--project"):
-        if flag in argv[:-1]:
-            value = argv[argv.index(flag) + 1]
-            out += [flag, '"' + value + '"' if " " in value else value]
-    return " ".join(out)
+def quoted(value):
+    """-> the path `value` as a shell takes it: as `init.quoted` writes it, in
+    single quotes when it holds what bash or powershell reads inside double
+    ones."""
+    from .init import quoted as in_double
+
+    value = value.replace("\\", "/")
+    if any(c in value for c in "$`!"):
+        return "'" + value + "'"
+    return in_double(value)
 
 
-def write(store, found, root, run_id, start_on, own=None):
+def command(fid, flow, flags):
+    """-> the line that starts a run of `flow` on ticket `fid`; `flags` is
+    [(flag, its value or "")]: the run's own workdir, flows folder and
+    project file."""
+    return " ".join(["agentweft", flow, "--task", fid] + [
+        word for flag, value in flags if value
+        for word in (flag, quoted(str(value)))])
+
+
+def write(store, found, root, run_id, own=None):
     """write a ticket for each of `found`, [(defect, roles)], in order: none
-    for one whose ticket stands, none past MOST. -> [the words the head's
-    line ends on], one for each; `start_on` gives the command for an id."""
-    out, wrote = [], 0
+    for one whose ticket stands, whose own words are added to it when it does
+    not hold them. -> [(its number, "" for none; the words the head's line
+    ends on; whether every wording is in the ticket)], one for each."""
+    out = []
     for f, roles in found:
-        stands = standing(store, key_of(f, root))
+        stands = standing(store, key_of(f, root), f)
         if stands is not None:
-            out.append(STANDS + ", " + stands.id + ": " + start_on(stands.id))
-            continue
-        if wrote >= MOST:
-            out.append(OVER)
+            more = fresh(f, [stands.claim] + stands.all("also"))
+            kept = all([store.say_also(stands.id, said) for said in more])
+            out.append((stands.id, STANDS + ", " + stands.id + (
+                ", and these words are added to it" if more and kept
+                else ""), kept))
             continue
         fact, why = store.ticket(fields_of(f, roles, root, run_id, own))
-        if fact is None:
-            out.append("no ticket: " + why)
-            continue
-        wrote += 1
-        out.append(WROTE + " " + fact.id + ": " + start_on(fact.id))
+        out.append((fact.id, WROTE + " " + fact.id, True)
+                   if fact is not None else ("", "no ticket: " + why, False))
     return out
 
 
@@ -218,13 +271,114 @@ def carried(store, cite):
     return None
 
 
-def done(store, task, run_id, today):
-    """retire the ticket a run that got through was started on. -> its id,
-    "" for a run started on none."""
-    m = OPENS.match(task or "")
-    if m and any(f.id == m.group(1) and f.kind == facts.TICKET
-                 and f.status == facts.LIVE for f in store.read()):
-        store.status(m.group(1), facts.RETIRED, "retired",
-                     today + " done in run " + run_id)
-        return m.group(1)
-    return ""
+def line_mark(root, cite):
+    """-> the ticket's own record of the line `cite`, `<file>:<line> <what it
+    reads by>`, "" when there is no such line."""
+    said = line_at(root, cite)
+    return cite + " " + mark([said]) if said else ""
+
+
+def changed_at(run, ticket):
+    """-> (whether this run changed every code line the ticket is at, how):
+    the line itself, found in the file as the run found it by what it reads,
+    or, in a run that holds a red proof, a line of the one function it sits
+    in, where a guard before it goes. None when that cannot be told."""
+    from . import asking, ownpath, ruling
+
+    start, said = getattr(run, "start", None), []
+    for one in ticket.all("line"):
+        cite, _, sha = one.rpartition(" ")
+        rel, _, n = cite.rpartition(":")
+        was = ruling.as_found(run.workdir, rel, start)
+        now = ruling.as_found(run.workdir, rel, None)
+        if was is None:
+            return None, "the runner holds no copy of " + rel \
+                + " as the run found it"
+        if now is None:
+            said.append(rel + " is gone")
+            continue
+        was, now = was.split("\n"), now.split("\n")
+        at = [i for i, line in enumerate(was, 1) if mark([flat(line)]) == sha]
+        if not at or not n.isdigit():
+            return None, cite + " no longer read as the ticket has it when" \
+                " the run started"
+        s = min(at, key=lambda i: abs(i - int(n)))
+        to = asking.changed_to(was, now, s)
+        seen = asking.seen_of(was[s - 1])
+        if to is None and asking.moved_whole(was, now, seen):
+            to = next(i for i, line in enumerate(now, 1)
+                      if asking.seen_of(line) == seen)
+        if to is None or mark([flat(now[to - 1])]) != sha:
+            said.append(cite + " was changed")
+            continue
+        held = ownpath.inner(now, to) \
+            if getattr(getattr(run, "order", None), "proof", None) else None
+        if held is None or not any(
+                now[k - 1].strip() and ownpath.inner(now, k) == held
+                for k in ownpath.fresh(was, now)):
+            return False, "not " + cite + ", where it is"
+        said.append("`" + held[1][0] + "`, which holds " + cite
+                    + ", was changed, and a test red before is green")
+    return (True, "; ".join(said)) if said else (
+        None, "it cites no code line, so the runner cannot tell whether it is"
+        " done")
+
+
+def folds(passes, planner="planner.md"):
+    """-> the ids the plan's own `fold:` line took in, None for a run whose
+    planner wrote none."""
+    held = [(p.get("facts") or {}).get("folded") for p in passes
+            if p.get("step") == planner]
+    held = [f for f in held if isinstance(f, list)]
+    return held[-1] if held else None
+
+
+def request_of(run):
+    """-> the request with the words of each ticket it names, which say what
+    it asks for and where."""
+    from .brief import named_tickets
+
+    text = run.task_text or ""
+    named = named_tickets(text) if not run.facts.off else []
+    return "\n".join([text] + ([
+        f.claim + " " + f.get("where") for f in run.facts.read()
+        if f.id in named and f.kind == facts.TICKET] if named else []))
+
+
+def close(run, passes, run_id, today, part=()):
+    """close each live ticket the request names that this run did, once it
+    got through: the plan did not leave it out, and the run changed the
+    product where the ticket is (`changed_at`). any other named one stays
+    live and is said, with the files that did change, since a fix may
+    rightly sit elsewhere and only the operator can tell. a ticket the
+    request does not name is never closed, whatever a step says of it.
+    -> ([a line for each closed], [a line for each that stays])."""
+    from .brief import IS_TICKET, named_tickets
+
+    closed, stay = [], []
+    named = named_tickets(run.task_text)
+    if not named or run.facts.off:
+        return closed, stay
+    took = None if IS_TICKET.match(run.task_text) else folds(passes)
+    files = besides.run_files(getattr(run, "start", None))
+    for f in sorted((f for f in run.facts.read() if f.id in named
+                     and f.kind == facts.TICKET and f.status == facts.LIVE),
+                    key=lambda f: f.id):
+        if part:
+            why = "the run left part of the request undone"
+        elif took is not None and f.id not in took:
+            why = "the plan did not take it in"
+        elif not files:
+            why = "this run changed no product file"
+        else:
+            whole, how = changed_at(run, f)
+            if whole:
+                run.facts.status(f.id, facts.RETIRED, "retired", today
+                                 + " done in run " + run_id + ": " + how)
+                closed.append(f.id + ": " + how)
+                continue
+            why = "this run changed " + some(files) + (
+                " and " if whole is False else "; ") + how
+        stay.append(f.id + ": " + why + "; it is in " + facts.FOLDER + "/"
+                    + facts.file_for(f.scopes[0]))
+    return closed, stay

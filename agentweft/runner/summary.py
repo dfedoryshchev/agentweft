@@ -3134,17 +3134,20 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
-          on_path=None):
+          on_path=None, named=((), ())):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
     `beside_lines` takes the defects left beside the request, each once
     ([(defect, roles)]), and gives them back in the order the head says them,
-    each with the words that follow it (`besides.lines`); `beyond` is a line
+    each with the words that follow it (`besides.lines`), and the command that
+    starts a run on a ticket, "" for none; `beyond` is a line
     for each product file changed that nothing asked for (`besides.beyond`).
     `on_path` reads whether one of those defects and its roles lie on the
     request's own path as the run leaves the tree (`ownpath.at_end`), for one
-    the lead did not rule on.
+    the lead did not rule on. `named` is a line for each ticket the request
+    names that the run closed, and one for each that stays live with why
+    (`tickets.close`).
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3349,32 +3352,40 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
              already_broken(every) + found_beside(blocks, [
                  (p.get("facts") or {}).get("found")
                  for p in every]), end), every, end)], every)
+    left_beside, put_right = besides.put_right(besides.merged(
+        [(besides.on_path(f, r, on_path), r) for f, r in beside_it
+         if not f["fixed"] and "sent" not in f]),
+        [(f, r) for f, r in beside_it if f["fixed"]])
     why.append((front.ALSO_FIXED,
                 [f["defect"] + (front.claim("fix, beside, its test")
                                 + f["test"] if f["test"]
                                 else ", no test names it")
+                 + ("; " + besides.also_said(f) if f.get("also") else "")
                  + " (" + ", ".join(roles) + ")"
-                 for f, roles in beside_it if f["fixed"]]))
+                 for f, roles in put_right]))
+    why.append((front.CLOSED, list(named[0])))
     why.append((besides.BEYOND, list(beyond)))
     why.append((besides.OWN, [besides.own_said(f, r) for f, r in beside_it
                               if "sent" in f and not f["fixed"]]))
-    left_beside = besides.merged([(besides.on_path(f, r, on_path), r)
-                                  for f, r in beside_it
-                                  if not f["fixed"] and "sent" not in f],
-                                 [(f, r) for f, r in beside_it if f["fixed"]])
-    placed_beside = beside_lines(left_beside) if beside_lines else [
-        (f, r, "") for f, r in left_beside]
+    placed_beside, take_up = beside_lines(left_beside) if beside_lines \
+        else ([(f, r, "") for f, r in left_beside], "")
 
-    def left_lines(own):
-        return [f["defect"] + ("" if f["fixed"] is False
+    def left_line(f, roles, words):
+        return (f["defect"] + ("" if f["fixed"] is False
                                else ", " + red_said(f) if red_said(f)
                                else ", fixed or not, not said")
                 + "".join("; " + said for said in (
                     f.get("own"), in_part(f), marked(f), later_said(f),
-                    f.get("ruling"), words) if said)
-                + " (" + ", ".join(roles) + ")"
-                for f, roles, words in placed_beside
-                if bool(f.get("own")) is own]
+                    f.get("ruling"), besides.also_said(f)
+                    if not f.get("ticket") else besides.IN_TICKET
+                    if f.get("also") else "", words) if said)
+                + " (" + ", ".join(roles) + ")")
+
+    own_left = [left_line(*x) for x in placed_beside if x[0].get("own")]
+    beside_left = besides.first_few(
+        [(x[0], left_line(*x)) for x in placed_beside if not x[0].get("own")])
+    if take_up:
+        (beside_left or own_left).append(front.TAKE_UP + take_up)
     settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
@@ -3442,8 +3453,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                   for text, who in front.doubts(every, taken)]
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
                     for l in investigate.listed(dug, "RELATED")]),
-                (front.OWN_LEFT, left_lines(True)),
-                (front.BESIDE_LEFT, left_lines(False)),
+                (front.STAY, list(named[1])),
+                (front.OWN_LEFT, own_left),
+                (front.BESIDE_LEFT, beside_left),
                 ("a fact's check broken at the end of the run:",
                  check_left(every)),
                 ("cut for the budget, not run:", cut_lines(skipped)),

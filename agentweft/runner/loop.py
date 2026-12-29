@@ -18,11 +18,13 @@ from . import (besides, chain, commits, consult, lead, leftred, manifest,
                ownpath, prompts, resume, retro, ruling, sentback, tickets,
                upkeep, warm)
 from . import ending
+from .config import config
 from .errors import disk_full
 from . import state
 from . import stopping
 from . import stops
 from . import summary
+from . import task
 from . import trace
 from . import worktrees
 from . import (acceptance, front, mutation, selection, underway, undone,
@@ -93,31 +95,68 @@ def path_reader(run):
     return read
 
 
-def beside_lines(run, found, changes, run_id, stopped):
-    """-> `found` in the head's order with each one's words
-    (`besides.lines`); as they came, with why nothing more is said, when that
-    cannot be read. each ends on its ticket and the command that takes it up
-    (`tickets.write`), written now for a run that got through."""
+def takes_up(run):
+    """-> the flow that takes a ticket up, "" for none: `fix-with-test` when
+    the run's flows folder has it, else the run's own, else the first of the
+    folder, of those that take a task and write the product."""
+    root = Path(prompts.FLOW_ROOT[0])
+    names = sorted(p.name for p in root.iterdir()
+                   if (p / "flow.yaml").is_file())
+    for name in ["fix-with-test", getattr(run, "flow", "")] + names:
+        if name not in names:
+            continue
+        spec, why = observed_or_why(lambda: [config(name)])
+        if not why and task.places(prompts.flow_path(name), spec[0]) \
+                and any(isinstance(s, dict) and s.get("writes") == "product"
+                        for s in spec[0].steps):
+            return name
+    return ""
+
+
+def take_up(run, fid):
+    """-> the command that starts a run on ticket `fid` from any folder: the
+    run's own place, flows folder and project file, whatever its command line
+    named (`tickets.command`)."""
+    flow = takes_up(run)
+    if not flow:
+        return tickets.NO_FLOW + fid
+    held = getattr(run, "project", None)
+    return tickets.command(fid, flow, [
+        ("--flows", Path(prompts.FLOW_ROOT[0]).resolve()),
+        ("--workdir", Path(run.workdir).resolve()),
+        ("--project", Path(held.path).resolve()
+         if getattr(held, "named", False) else "")])
+
+
+def beside_lines(run, found, run_id, stopped):
+    """-> (`found` in the head's order with each one's words
+    (`besides.lines`), as they came, with why nothing more is said, when that
+    cannot be read; the command that takes a ticket up, "" with none). each
+    ends on its ticket (`tickets.write`), written now for a run that got
+    through, and carries its number (`ticket`) when the ticket holds every
+    word of it."""
     said, why = observed_or_why(lambda: besides.lines(
-        found, run.task_text, besides.changed_files(changes, run.start),
-        run.workdir))
+        found, run.task_text, besides.run_files(run.start), run.workdir))
     if why:
         said = [(f, roles, "whether it is on the same user flow could not be"
                  " read: " + why) for f, roles in found]
     if stopped:
-        ends = [tickets.WHEN_DONE] * len(said)
+        ends = [("", tickets.WHEN_DONE, False)] * len(said)
     elif run.facts.off:
-        ends = [tickets.OFF] * len(said)
+        ends = [("", tickets.OFF, False)] * len(said)
     else:
         ends, why = observed_or_why(lambda: tickets.write(
             run.facts, [(f, roles) for f, roles, _ in said], run.workdir,
-            run_id, lambda fid: tickets.command(
-                fid, sys.argv, [p.name for p in Path(
-                    prompts.FLOW_ROOT[0]).iterdir()]), state.RUNS))
+            run_id, state.RUNS))
         if why:
-            ends = ["its ticket could not be written: " + why] * len(said)
-    return [(f, roles, words + "; " + end)
-            for (f, roles, words), end in zip(said, ends)]
+            ends = [("", "its ticket could not be written: " + why,
+                     False)] * len(said)
+    first = next((fid for fid, _, _ in ends if fid), "")
+    how, why = observed_or_why(lambda: [take_up(run, first)]) if first \
+        else ([""], "")
+    return [(dict(f, ticket=fid if whole else ""), roles, words + "; " + end)
+            for (f, roles, words), (fid, end, whole) in zip(said, ends)], (
+                how[0] if how else "the command could not be read: " + why)
 
 
 def observed_or_why(reader):
@@ -353,16 +392,19 @@ def go(leg):
                 "could not compute " + CHANGED_AFTER + ": " + why,
                 front.NOT_READ))
         changes = run.tree.changes()
-        if not stopped and not part:
+        named = [(), ()]
+        if not stopped:
             # before the head's own tickets: one found again is a new ticket
-            took, _ = observed_or_why(lambda: [tickets.done(
-                run.facts, run.task_text, run_id,
-                time.strftime("%Y-%m-%d"))])
-            if took and took[0]:
-                print("facts: retired " + took[0] + ", the ticket this run"
-                      " was started on")
+            named, why_named = observed_or_why(lambda: tickets.close(
+                run, list(earlier) + ran, run_id, time.strftime("%Y-%m-%d"),
+                part))
+            if why_named:
+                named = [(), ["whether this run did a ticket the request"
+                              " names could not be read: " + why_named]]
+            for line in named[0]:
+                print("facts: closed " + line)
         past_plan, why_past = observed_or_why(lambda: besides.beyond(
-            run.task_text, besides.plan_of(run), changes,
+            tickets.request_of(run), besides.plan_of(run), changes,
             [(p["role"], p["block"])
              for p in list(earlier) + list(ran)], run.start))
         if why_past:
@@ -417,8 +459,8 @@ def go(leg):
                               + unread,
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
-                                  run, found, changes, run_id, stopped),
-                              on_path=path_reader(run))
+                                  run, found, run_id, stopped),
+                              on_path=path_reader(run), named=named)
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
@@ -1278,7 +1320,7 @@ def go(leg):
                 entry.ruled = getattr(run, "found_ruled", None) or None
                 if how == "fix" and not writer:
                     print(run.lead + " marks what " + step + " found on the"
-                          " request's own path, and no step of this flow is"
+                          " request's own path, and no step of this run is"
                           " held to a red test: it is left as it is")
                 if writer:
                     print(run.lead + " marks what " + step + " found on the"

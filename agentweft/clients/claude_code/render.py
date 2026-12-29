@@ -224,7 +224,8 @@ def known(parts, first=()):
     defect found beside the change, a test
     left red, a spec line or a check the run did not wait on; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
-    own counts of what it left out added in. only a doubt or a defect is ever
+    own counts of what it left out added in, and the command that takes a
+    ticket up last. only a doubt or a defect is ever
     taken for a line about the protocol: the work left undone holds the
     request's words, and a test left red the project's."""
     from agentweft.runner import leftred, summary
@@ -232,9 +233,13 @@ def known(parts, first=()):
     noted = grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
                                                       front.BESIDE_LEFT,
                                                       front.BESIDE_EARLIER))
+    own = grouped(parts.get(front.OPEN[1]) or [], (front.OWN_LEFT,
+                                                    front.STAY))
+    take_up = [l for l in own + noted if l.startswith("- " + front.TAKE_UP)]
+    own, noted = ([l for l in lines if l not in take_up]
+                  for lines in (own, noted))
     said = [l for l in noted if PROTOCOL.search(l) and not COUNTED.match(l)]
-    out = list(first)
-    out += grouped(parts.get(front.OPEN[1]) or [], (front.OWN_LEFT,))
+    out = list(first) + own
     out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]
     out += [l for l in noted if l not in said]
     out += grouped(parts.get(summary.NEEDS) or [], (leftred.LEFT_RED,
@@ -249,7 +254,8 @@ def known(parts, first=()):
     if len(out) > NOTES_MOST:
         more += len(out) - NOTES_MOST
         out = out[:NOTES_MOST]
-    return out + (["- and %d %s" % (more, IN_HANDOFF)] if more else [])
+    return out + (["- and %d %s" % (more, IN_HANDOFF)] if more else []) \
+        + take_up
 
 
 LEFT_THERE = "- left in the place, changed or new: "

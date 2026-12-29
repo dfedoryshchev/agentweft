@@ -549,7 +549,8 @@ a run changes what the request needs and nothing else. what a step finds
 beside it (an ADJACENT item, that mark) and off the request's own path (which
 items the lead rules on is below) goes to nobody and stops nothing:
 the head lists each defect once under `found beside the request, not
-changed:`, two steps' words on one placed line joined, with whether it lies
+changed:`, two steps' words for one defect joined with none of them lost
+(`guardrails.md`, "a ticket"), with whether it lies
 on the same user flow, those first. that is a program's reading: its file is
 one the request names or the run changed, or a file the run changed names
 it. a product file the run changed that neither the request nor the plan
@@ -718,7 +719,8 @@ with it. a fault that breaks no line of the spec, a crash say, is marked
 at <file>:<line> "<the line>"` under it. a breach on that path nobody put
 right is under not done, first, as `on the request's own path, and not
 fixed:`, with why: its finder marks it so, it cites a line this run wrote,
-the lead calls for a fix and no step of the flow is held to a red test, or a
+the lead calls for a fix and no step of the run is held to a red test (a flow
+with no such step, or a run with its tests skipped), or a
 later step still names it after it was sent back. it stops nothing and gets
 its ticket like any other. a decision goes
 on record as the lead's; one on a disputed decision that names, or whose why

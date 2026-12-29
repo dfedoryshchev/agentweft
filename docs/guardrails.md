@@ -1162,21 +1162,44 @@ what the step said and what the tree holds: what is wrong, `where` with the
 line quoted, the spec line it `breaks`, what `right` looks like, how to show
 it `red`, the files a fix may `reach` (the ones that name its file), and the
 run and the steps that `found` it. it is held to none of a nice-to-do's
-limits but the words no fact may hold, and no step may propose one. a run
-writes five at most and says on the head which it left out; a defect whose
-ticket stands writes none, known by the words of its code line and its spec
-line, so a line that moved is known again. a number is never given twice:
+limits, and no step may propose one. what no fact may hold is left out of it
+and said by its kind, never the ticket with it: a code line that holds a
+token, a path on the machine or what a credential file keeps is cited and not
+quoted, and such a word in the defect's own sentence becomes `(a token, left
+out)`. every defect gets one. two steps' words are one defect when they were
+placed on the same lines and break the same spec line, or, where one of them
+names no spec line, when they read alike; every other wording goes in the
+ticket on an `also:` line, and on the head when there is no ticket to hold
+it. a defect whose ticket stands, known by the words of its code line and its
+spec line, so a line that moved is known again, writes none and adds its own
+words to that ticket when it says something new; another fault on that line
+is another ticket. a number is never given twice:
 facts/INDEX.md ends on the last one given, so the number of one the operator
 deleted stays its own. the retro's own nice-to-do at a
-line a ticket names is refused. the head's line ends on the number and the
-command, `agentweft fix-with-test --task F-0007` (the run's own flow when the
-flows folder has no `fix-with-test`): a task that is a ticket's number alone
-is that ticket's text. the run that does it retires it.
+line a ticket names is refused. each of the head's lines ends on the number,
+the first five in full and one line with the numbers of the rest, and the
+last line gives the command once, `agentweft fix-with-test --task F-0007`
+with the run's own flows folder, place and project file, quoted (the run's
+own flow, else the first in the folder, that takes a task and writes the
+product, when there is no `fix-with-test`): a task that is a ticket's number
+alone is that ticket's text.
 
 a ticket is the operator's: the look-back may not retire, supersede or anchor
 one, and no word of a step closes one. a request names it by its number
 (`do F-0007`, `f-7`, `F0007`; not `leave F-0007 alone`, nor `#7`, which is
-another tracker's).
+another tracker's). the runner closes it, `retired: <day>
+done in run <id>: <what changed>`, once a run got through whose request names
+it, unless the plan's `fold:` line
+left it out or the run left a part of the request undone, and only when the
+run changed the product at every line the ticket has. the line is found by
+what it read when the ticket was written, so one that only moved is not
+changed; in a run that holds a red proof a change to the function that holds
+the line counts too, where a guard put before it goes. any other ticket the
+request names stays live, and the head says so under `tickets the request
+names, still live:` with the files the run did change: a fix may rightly sit
+in another file, and then only the operator can tell that the ticket is done.
+outside git the runner keeps no copy of a changed file, so there it always
+stays live. a closed one is under `tickets the request names, closed:`.
 
 ### a fact's check
 

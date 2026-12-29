@@ -808,6 +808,10 @@ def in_request(run, step, out, seq=None, goes=()):
     nobody."""
     from . import ownpath
 
+    # a leg that carries a run on placed none of what the leg before it found
+    for _, _, found in goes:
+        note_placed(run, [f for f in found or () if isinstance(f, dict)
+                          and isinstance(f.get("id"), str)])
     return ownpath.to_ask(run, step, goes) + against_lead(run, step, out, seq)
 
 
@@ -827,11 +831,14 @@ def own_fixes(run, sent=True):
             del held[mark]
             marks.append(as_placed(mark, h))
             fixed |= set(h.get("ids") or ())
+    from .ownpath import now_at
+
     placed = getattr(run, "placed", None) or {}
     for i in sorted(fixed):
+        at = [(c["as"], now_at(run, c)) for c in (placed.get(i) or {}).get(
+            "cites") or ()]
         rule_found(run, i, SENT if sent else NOWHERE, shared=[
-            c["as"] for c in (placed.get(i) or {}).get("cites") or ()
-            if not own_line(run, c["as"])] if sent else ())
+            as_ for as_, a in at if a and not a[2]] if sent else ())
     keep_state(run)
     return marks
 

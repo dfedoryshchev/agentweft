@@ -779,7 +779,11 @@ def gaps(found, spec_changed=(), lead=True):
 LEFT = "## left undone"
 
 
+CLOSED = "tickets the request names, closed:"
+STAY = "tickets the request names, still live:"
 OWN_LEFT = "on the request's own path, and not fixed:"
+# the last line under what was left: no item, the command for one
+TAKE_UP = "to take one up, by its own number: "
 BESIDE_LEFT = "found beside the request, not changed:"
 # no run writes this one now; the end view reads a head written before by it
 BESIDE_EARLIER = "found beside the change, not fixed:"
@@ -811,8 +815,9 @@ AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
 PARTS_LEFT = "## parts a step left"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, OWN_LEFT, BESIDE_LEFT, LOST_SEEN, WOULD_STOP, STOPPED_SEEN, NOT_READ,
-         TO_READ, WOULD_HOLD, WOULD_LET, BY_EFFECT) + AS_LEFT
+WHOLE = (None, STAY, OWN_LEFT, BESIDE_LEFT, LOST_SEEN, WOULD_STOP,
+         STOPPED_SEEN, NOT_READ, TO_READ, WOULD_HOLD, WOULD_LET,
+         BY_EFFECT) + AS_LEFT
 
 
 # the tokens the parts a step left may take on the head whatever else is on it
@@ -967,10 +972,11 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
                              broken, answers, fates))
         out.append("")
         out.extend(_section("why", why, most, width,
-                            entire=(ALSO_FIXED, besides.OWN, besides.BEYOND)))
+                            entire=(ALSO_FIXED, CLOSED, besides.OWN,
+                                    besides.BEYOND)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=AS_LEFT + (OWN_LEFT, BESIDE_LEFT)))
+                            entire=AS_LEFT + (STAY, OWN_LEFT, BESIDE_LEFT)))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))
@@ -1012,7 +1018,8 @@ def open_items(lines):
         if line.startswith("## "):
             at = line
         elif at in OPEN and line.startswith("- ") \
-                and not line.startswith(SETTLED + ("- (+",)) \
+                and not line.startswith(SETTLED + (
+                    "- (+", "- " + TAKE_UP)) \
                 and line.rstrip() != "- none":
             out.append(line)
     return out

@@ -54,24 +54,32 @@ def head_of(folder):
         NL + "## full record")[0]
 
 
-def left(folder):
+def lines(folder):
     """-> the head's lines under the heading for what was found beside."""
-    lines = head_of(folder).split(NL)
-    assert front.BESIDE_LEFT in lines, NL.join(lines)
+    said = head_of(folder).split(NL)
+    assert front.BESIDE_LEFT in said, NL.join(said)
     out = []
-    for line in lines[lines.index(front.BESIDE_LEFT) + 1:]:
+    for line in said[said.index(front.BESIDE_LEFT) + 1:]:
         if not line.startswith("- "):
             break
         out.append(line)
     return out
 
 
+def left(folder):
+    """-> those lines, the one on how to take a ticket up left out."""
+    return [l for l in lines(folder) if not l.startswith("- "
+                                                         + front.TAKE_UP)]
+
+
 def feature(tmp_path, monkeypatch, plan=None, worker=None, built=BUILT,
-            reviewer=None, writes=()):
+            reviewer=None, writes=(), lead=None):
     monkeypatch.setattr(tl, "BEFORE", ab.FIXED.split(ab.MUL)[0])
-    answers = {"planner.md": [plan or page(tl.PLAN, RAW)],
+    answers = {"planner.md": [plan or page(tl.PLAN, RAW)]
+               + ([lead] if lead else []),
                "tester.md": [page(tl.TESTER, AGAIN)],
-               "worker.md": [worker or page(tl.WORKER, UNSORTED)],
+               "worker.md": [worker or page(tl.WORKER, UNSORTED)]
+               + ([tl.WORKER] if lead else []),
                "reviewer.md": [reviewer or page(tl.OK, UNSORTED)],
                "reviewer-runs.md": [tl.OK]}
 
@@ -261,17 +269,36 @@ def test_with_nothing_to_read_beyond_says_nothing(changes):
     assert besides.beyond("a request", "", changes, [], None) == []
 
 
-def test_one_defect_two_steps_worded_apart_is_one_line_by_its_line():
-    def f(words, at, spec=("TASK.md:3",), **kw):
-        return (dict({"defect": words, "fixed": False, "test": "",
-                      "placed": [(at, at)] if at else [], "unplaced": [],
-                      "rules": list(spec)}, **kw), [words[0]])
-    one = besides.merged([f("a no spec", "x.py:2", ()), f("b", "x.py:2"),
-                          f("c", "y.py:2"), f("d", "x.py:2", ("TASK.md:4",)),
-                          f("e", None), f("g", None)], [])
-    assert [(d["defect"], r) for d, r in one] == [
-        ("b", ["a", "b"]), ("c", ["c"]), ("d", ["d"]), ("e", ["e"]),
-        ("g", ["g"])]
+def one(words, at, spec=("TASK.md:3",), **kw):
+    return (dict({"defect": words, "fixed": False, "test": "",
+                  "placed": [(at, at)] if at else [], "unplaced": [],
+                  "rules": list(spec)}, **kw), [words[0]])
+
+
+def test_one_defect_two_steps_worded_apart_is_one_line_with_both_wordings():
+    got = besides.merged([
+        one("a list goes by raw title", "x.py:2", ()),
+        one("by raw title goes the list", "x.py:2"),
+        one("c", "y.py:2"), one("d", "x.py:2", ("TASK.md:4",)),
+        one("e", None), one("g", None), one("h is out of order", "x.py:2"),
+        one("it dies on None", "x.py:2", ())])
+    assert [(d["defect"], r, d.get("also", [])) for d, r in got] == [
+        ("by raw title goes the list", ["a", "b", "h"],
+         [("a list goes by raw title", ["a"]), ("h is out of order", ["h"])]),
+        ("c", ["c"], []), ("d", ["d"], []), ("e", ["e"], []),
+        ("g", ["g"], []), ("it dies on None", ["i"], [])]
+
+
+def test_no_wording_a_step_wrote_is_lost_by_joining():
+    said = ["listing goes by raw title", "the order is wrong", "sold is shown",
+            "it dies on None", "it dies on none", "listing is slow"]
+    found = [one(w, "x.py:2", spec) for w in said
+             for spec in (("TASK.md:3",), (), ("TASK.md:4",))]
+    got = besides.merged(found)
+    kept = [w for f, _ in got for w in [f["defect"]] + [
+        a for a, _ in f.get("also") or ()]]
+    assert set(besides.flat(w) for w in said) <= set(
+        besides.flat(w) for w in kept)
 
 
 @pytest.mark.parametrize("text, stem, holds", [
@@ -289,10 +316,19 @@ def test_a_text_names_a_file_by_its_whole_name(text, stem, holds):
     assert besides.named("", text, stem=stem) is False
 
 
-def test_one_a_later_step_says_it_fixed_leaves_only_when_its_line_changed():
-    old = {"defect": "a", "fixed": False, "test": "", "rules": ["TASK.md:3"],
-           "placed": [("x.py:2", "x.py:2")], "unplaced": []}
-    fixed = dict(old, fixed=True)
-    assert besides.merged([(old, ["w"])], [(fixed, ["p"])]) == [(old, ["w"])]
-    changed = dict(old, later=[("x.py:2", "patcher.md")])
-    assert besides.merged([(changed, ["w"])], [(fixed, ["p"])]) == []
+@pytest.mark.parametrize("words, spec, later, taken", [
+    ("w sorts", ("TASK.md:3",), True, True),
+    ("w sorts", ("TASK.md:3",), False, False),
+    ("w sorts", (), True, False), ("w sorts", ("TASK.md:4",), True, False)],
+    ids=["its line changed", "its line stands", "it names no spec line",
+         "it names another spec line"])
+def test_a_fix_takes_only_the_defect_of_its_own_spec_line_and_keeps_its_words(
+        words, spec, later, taken):
+    old = one(words, "x.py:2", spec,
+              **({"later": [("x.py:2", "patcher.md")]} if later else {}))
+    left_, fixed = besides.put_right([old], [one("p", "x.py:2", fixed=True)])
+    assert left_ == ([] if taken else [old])
+    assert (fixed[0][0].get("also") or []) == (
+        [(words, ["w"])] if taken else [])
+    assert ("also said by w: " + words in besides.also_said(fixed[0][0])) \
+        is taken
