@@ -12,8 +12,9 @@ from .config import config, steps
 from .handoff import EMPTY
 from .errors import Blocked, Fatal, Outage
 from .prompts import flow_path
-from . import (acceptance, investigate, mutation, retro, router, ruling,
-               selection, stops, summary, trace, upkeep, wouldpass, wrongtest)
+from . import (acceptance, commits, investigate, mutation, retro, router,
+               ruling, selection, stops, summary, trace, upkeep, wouldpass,
+               wrongtest)
 from .asking import lead_pass, rides, to_lead, worked_then_asked
 from .fanout import run_fanout
 from .gating import (LEFT_OUT, SIZED, and_forged, boundary_note, check_step,
@@ -496,6 +497,12 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             state["out"] = given.get(named, out)
         state["came_from"] = step
         state["step"] = nxt
+    moved = run.committed(state["came_from"])
+    if moved:
+        state["step"] = state["came_from"]
+        note("gate failed", commits.GATE + ": " + moved, stops.GATE)
+        return (state["out"].output, run.budget, "stopped at "
+                + state["came_from"] + ": " + moved)
     closing = run.closing_claim() if hasattr(run, "closing_claim") else None
     if closing:
         state["step"] = state["came_from"]

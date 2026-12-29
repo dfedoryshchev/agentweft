@@ -5,14 +5,16 @@ stops the run, the commits named, and the runner undoes nothing. every step
 is told so at the end of its rules, and no shipped prompt file changes for it.
 """
 import json
+import os
 import sys
 
 import pytest
 
 sys.path.insert(0, ".")
+from agentweft.guardrails import redorder
 from agentweft.orchestrate import project
-from agentweft.runner import commits, engine, once, prompts, resume, state
-from agentweft.runner import stops
+from agentweft.runner import (cli, commits, engine, errors, once, prompts,
+                              resume, state, stops)
 
 from test_commit_modes import (COUNT, COUNT_SAID, COUNTED, TESTER, WORKER,
                                WORKER_SAID, a_place, git, head, read)
@@ -293,6 +295,84 @@ def test_a_scored_run_is_held_the_same(place, tmp_path, monkeypatch):
     last = json.loads((tmp_path / "trail" / "steps.jsonl").read_text(
         encoding="utf-8").splitlines()[-1])
     assert last["step"] == "tester.md" and last["outcome"] == "gate failed"
+
+
+def test_a_scored_run_is_read_after_its_last_gate_too(place, tmp_path,
+                                                      monkeypatch):
+    acts = {"tester.md": new_test, "worker.md": code_written}
+
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        return acts[step](place), False
+
+    made = []
+    passed = redorder.Order.passed
+
+    def at_the_end(self, step):
+        if step == "worker.md":
+            made.append(commit(place))
+        return passed(self, step)
+
+    monkeypatch.setattr(redorder.Order, "passed", at_the_end)
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+    _, _, why = once.run_once("build", workdir=str(place),
+                              trail=tmp_path / "trail")
+    assert made[0][:12] in why
+    last = json.loads((tmp_path / "trail" / "steps.jsonl").read_text(
+        encoding="utf-8").splitlines()[-1])
+    assert last["step"] == "worker.md" and last["outcome"] == "gate failed"
+
+
+def one_step(tmp_path, monkeypatch, place, act):
+    """`agentweft step build tester`, the step doing `act(place)`.
+    -> its exit code."""
+    def fake_call(prompt, timeout=None, cap=3, step="?", provider=None):
+        return act(place), False
+
+    monkeypatch.setattr(engine, "call", fake_call)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(os, "isatty", lambda fd: True)
+    monkeypatch.setattr(sys, "argv", [
+        "agentweft", "step", "build", "tester", "--workdir", str(place)])
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "flows")])
+    return cli.cmd_step()
+
+
+def answers(where):
+    commit(where)
+    return "done"
+
+
+def test_one_step_that_commits_is_said_and_exits_as_a_stop(
+        place, tmp_path, monkeypatch, capsys):
+    code = one_step(tmp_path, monkeypatch, place, answers)
+    said = capsys.readouterr()
+    assert code == stops.EXIT_STOP
+    assert said.out == "done" + NL, "the answer is still handed over whole"
+    assert head(place)[:12] in said.err and "commits: never" in said.err
+
+
+def test_one_step_that_commits_nothing_reads_as_before(place, tmp_path,
+                                                       monkeypatch, capsys):
+    assert one_step(tmp_path, monkeypatch, place, lambda w: "done") == 0
+    assert capsys.readouterr() == ("done" + NL, "")
+    project_yml(place, SILENT)
+    assert one_step(tmp_path, monkeypatch, place, answers) == 0
+    assert capsys.readouterr() == ("done" + NL, "")
+
+
+@pytest.mark.parametrize("raised, code", [
+    (errors.Outage("noon"), 2), (errors.Fatal("the cli died"), 1)])
+def test_one_step_that_fails_after_its_commit_says_both(
+        place, tmp_path, monkeypatch, capsys, raised, code):
+    def dies(where):
+        commit(where)
+        raise raised
+
+    assert one_step(tmp_path, monkeypatch, place, dies) == code
+    said = capsys.readouterr()
+    assert said.out and head(place)[:12] in said.err
 
 
 @pytest.mark.parametrize("mode", ["wip", "squash"])

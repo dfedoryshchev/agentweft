@@ -240,7 +240,9 @@ runner undoes nothing: what becomes of the commit is the operator's to say.
 carrying on runs the step again from HEAD as it is then, so a commit the
 operator made, or left, between two legs is never held against a step. a
 commit a step made and took back is not seen, nor is one on a branch HEAD is
-not on. in a place outside git there is nothing to read. a flow that asks for
+not on. `agentweft step` reads HEAD the same way: it prints the answer, says
+the commit on stderr and exits 2. in a place outside git there is nothing to
+read. a flow that asks for
 `wip` or `squash` there is refused before its first step.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you

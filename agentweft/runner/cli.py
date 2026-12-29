@@ -334,7 +334,9 @@ def cmd_help():
                    [--model-for <role>=<model>,...]
                    [--effort-for <role>=<level>,...]
                                   one step, nothing written down; who
-                                  serves it is said on stderr
+                                  serves it is said on stderr, and so is a
+                                  commit it made in a project that takes
+                                  none (exit 2)
   agentweft workflow              the phase list, and where it stops
   agentweft vocab                 flow words against phase words, counted
   agentweft verify <run-id>       does that run's record still hold
@@ -488,7 +490,7 @@ def cmd_step():
     from agentweft.flow.spec import step_id, steps_named
     from agentweft.roles import resolver
 
-    from . import models, prompts, selection
+    from . import models, prompts, selection, stops
     from .config import config
     from .engine import Run, given_project, load_env
     from .handoff import Handoff
@@ -580,8 +582,12 @@ def cmd_step():
     except Fatal as e:
         print(str(e))
         return 1
+    finally:
+        moved = run.committed(step)
+        if moved:
+            print("stopped at " + step + ": " + moved, file=sys.stderr)
     print(out.output)
-    return 0
+    return stops.exit_code(stops.GATE) if moved else 0
 
 
 def cmd_workflow():
