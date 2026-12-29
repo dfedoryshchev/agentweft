@@ -870,6 +870,20 @@ def test_the_words_of_a_limit_are_an_outage(said, resets):
     assert errors.resets(said) == resets
 
 
+@pytest.mark.parametrize("said", [
+    '{"type": "error", "error": {"type": "rate_limit_error", "message":'
+    ' "This request would exceed your usage limit. Your limit resets at'
+    ' 2031-05-06 5:00 a.m. UTC."}}',
+    "Usage limit reached, resets 2031-05-06 5:00 a.m. UTC.\nsee the console",
+    "Usage limit reached, resets 2031-05-06 5:00 a.m. UTC.\r\nsee the console",
+    "connection reset by peer\nUsage limit reached, resets 2031-05-06 5:00 a.m."
+    " UTC",
+    'Usage limit reached, resets at "2031-05-06 5:00 a.m. UTC"',
+])
+def test_a_reset_is_read_up_to_where_its_words_end(said):
+    assert errors.resets(said) == "2031-05-06 5:00 a.m. UTC"
+
+
 @pytest.mark.parametrize("said", ["rate limit", "429 Too Many Requests",
                                   "timed out after 30s", "the context limit"])
 def test_a_throttle_is_not_an_outage(said):

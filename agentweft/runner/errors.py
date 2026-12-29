@@ -131,7 +131,9 @@ def when(epoch):
         return None
 
 
-RESETS = re.compile(r"\bresets?\s+(?:at\s+)?(.+)$", re.IGNORECASE)
+# a quote ends it: an error body quotes the provider's own message
+RESETS = re.compile(r"\bresets?\s+(?:at\s+)?\"?([^\"\r\n]+)[^\r\n]*",
+                    re.IGNORECASE)
 # an older claude cli put the reset after a bar, as an epoch
 EPOCH = re.compile(r"limit reached\|(\d{9,})", re.IGNORECASE)
 
@@ -144,9 +146,10 @@ def resets(text):
     said = EPOCH.search(text)
     if said and when(int(said.group(1))):
         return when(int(said.group(1)))
-    said = RESETS.search(text)
+    # the last line that has one: a "connection reset by peer" can come first
+    said = RESETS.findall(text)
     if said:
-        out = said.group(1).strip().rstrip(".")
+        out = said[-1].strip().rstrip(".")
         # the cli appends "(exit 1)" to a failed call's words
         out = re.sub(r"\s*\(exit -?\d+\)$", "", out).strip()
         if out:
