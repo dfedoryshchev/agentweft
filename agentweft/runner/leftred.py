@@ -146,10 +146,12 @@ def revert(start, changes):
 
 def at_start(start, rel):
     """-> the bytes `rel` had at the start, None when it was not there, False
-    when they cannot be known: outside git, or no copy whose hash is the one
-    the start recorded."""
+    when they cannot be known: outside git, no copy whose hash is the one
+    the start recorded, or a file kept by its hash alone (`unkept`)."""
+    if start.unkept(rel):
+        return False
     if rel in start.loose:
-        return start.loose[rel]
+        return start.before(rel)
     if not start.start:
         return False
     if rel not in start.tests:

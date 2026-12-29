@@ -30,7 +30,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from agentweft.guardrails.snapshot import _read, is_spec, is_test, is_tooling
+from agentweft.guardrails.snapshot import is_spec, is_test, is_tooling
 
 from . import settings
 from .manifest import written_whole
@@ -360,8 +360,7 @@ class Committer(object):
         and still has the bytes it had."""
         out = []
         for rel in self.start._dirty():
-            if rel in self.start.loose and \
-                    _read(self.start.root / rel) == self.start.loose[rel]:
+            if self.start.as_loose(rel):
                 continue
             if self.start.runners_write(rel):
                 continue

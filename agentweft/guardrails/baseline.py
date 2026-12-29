@@ -34,7 +34,7 @@ import sys
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import starttests, testlog, testread, worktree
-from agentweft.guardrails.snapshot import _sha
+from agentweft.guardrails.snapshot import NOT_KEPT, _read, _sha
 
 FILE = "baseline.json"
 AUTO, ON, OFF = "auto", "on", "off"
@@ -61,11 +61,19 @@ def mode(fm):
 
 def dirty_id(start):
     """-> a hash of the files that were loose when the run started, "" when
-    none were."""
+    none were. one whose text was not kept (`Snapshot.unkept`) is laid out as
+    it is now, so what it holds now is in the hash too: no record of the
+    whole start is taken for that one, or one of another text for it."""
     if not start.loose:
         return ""
-    parts = [rel + "\0" + ("gone" if data is None else _sha(data))
-             for rel, data in sorted(start.loose.items())]
+    parts = []
+    for rel in sorted(start.loose):
+        said = start.sha_at_start(rel) or "gone"
+        if start.unkept(rel):
+            now = _read(start.root / rel)
+            said = "not kept " + said + ", now " + (
+                "gone" if now is None else _sha(now))
+        parts.append(rel + "\0" + said)
     return _sha("\n".join(parts).encode("utf-8"))
 
 
@@ -164,6 +172,8 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
               "passed": sorted(t for t, s in states.items() if s == "PASSED"),
               "red": dict((t, w) for t, w in sorted(said.items())
                           if t not in flaky)}
+    if start.stood_in():
+        record["as_now"] = start.stood_in()
     from agentweft.runner.manifest import written_whole
 
     Path(root).mkdir(parents=True, exist_ok=True)
@@ -225,4 +235,6 @@ def lines(record):
     if not out:
         out.append("- the suite was green when the run started ("
                    + str(len(record.get("passed") or [])) + " passed)")
+    out.extend("- the suite at the start was read with " + rel + " as it is"
+               " now: it " + NOT_KEPT for rel in record.get("as_now") or [])
     return out

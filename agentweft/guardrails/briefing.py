@@ -218,6 +218,51 @@ def holds_token(said):
                for m in factsguard.TOKEN.finditer(said))
 
 
+# a login in a connection string: `Server=db;Password=...` on one line, or the
+# user part of a database's or a queue's URL
+LOGIN = re.compile(r"(?<![\w.$@-])(?:password|pwd|accountkey|sharedaccesskey)"
+                   r"([ \t]{0,3})=(?!=)([ \t]{0,3})", re.I)
+LOGIN_URL = re.compile(
+    r"(?<![a-z0-9])(?:postgres(?:ql)?|mysql|mariadb|mongodb|rediss?|amqps?|mssql"
+    r"|sqlserver)(?:\+\w{1,20})?://[^\s:@/\"'`<>]{0,100}:([^\s@/\"'`]{1,200})@",
+    re.I)
+VALUE = re.compile(r"(?:(['\"])(?![\s+])([^'\"\n]{1,200})\1|([^;\"'\r\n]{0,200}))"
+                   r"(;\s{0,3}[a-z][\w .]{0,40}=(?!=))?", re.I)
+# what a template writes where the password goes
+FILLED_IN = re.compile(r"(?:\{.*|\$[({].*|\$[A-Z_][A-Z0-9_]*|%[A-Za-z_]+%|%[sdr]"
+                       r"|#\{.*|<.*|&lt.*|\[.*\]|\*+|x{3,}|\.{3,})\\?")
+NEAR = 300
+
+
+def holds_connection(said):
+    """whether text holds a connection string with its password written out,
+    and not a name or a gap where the password goes. a statement of code that
+    sets a variable called password is none: where spaces stand around the
+    `=`, the pair has to be inside a quoted string."""
+    # a file of many megabytes is read here too, and the patterns are slow
+    low = said.lower()
+    if "://" in low and any(not FILLED_IN.fullmatch(m.group(1))
+                            for m in LOGIN_URL.finditer(said)):
+        return True
+    if not any(w in low for w in ("password", "pwd", "accountkey",
+                                  "sharedaccesskey")):
+        return False
+    for m in LOGIN.finditer(said):
+        before = said[max(0, m.start() - NEAR):m.start()].rsplit("\n", 1)[-1]
+        if (m.group(1) or m.group(2)) and not (
+                before.count('"') % 2 or before.count("'") % 2):
+            continue
+        v = VALUE.match(said, m.end(), m.end() + NEAR)
+        value = (v.group(2) or v.group(3) or "").strip()
+        if not value or FILLED_IN.fullmatch(value):
+            continue
+        pair = before.rstrip()
+        if v.group(4) or "jdbc:" in before.lower() or (
+                pair.endswith(";") and "=" in pair[:-1].rsplit(";", 1)[-1]):
+            return True
+    return False
+
+
 def read_of(path, most=None):
     """-> (sha256 of the file, its text or its first `most` characters,
     whether that is all of it), (None, "", True) for one not read. a device

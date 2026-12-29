@@ -47,7 +47,6 @@ from pathlib import Path
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import testedits
-from agentweft.guardrails.snapshot import test_ids
 
 from . import verbs
 from .ruling import (CONFLICT, FIRST_QUOTE, cite_of, cited, claim_lines,
@@ -111,10 +110,7 @@ def born(start, test):
         return True
     if not name or not start.start:
         return False
-    was = start.before(rel)
-    if was is None:
-        return False
-    had = test_ids(was, start.from_place(rel))
+    had = start.ids_before(rel)
     return had is not None and \
         start.from_place(rel) + "::" + name not in had
 

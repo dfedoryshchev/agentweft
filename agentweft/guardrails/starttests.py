@@ -309,10 +309,10 @@ def lay_out_now(start, tree, as_left=()):
     product file as it is now, and none of the product files gone since;
     then each start test file named in `as_left` (paths from the place) as
     it is now."""
-    start.lay_out(tree, [])
     now = start.product_now()
     left = sorted(rel for rel in start.tests
                   if start.from_place(rel) in as_left)
+    start.lay_out(tree, [], over=list(now) + list(start.product) + left)
     for rel in list(now) + left:
         data = _read(start.root / rel)
         if data is None:

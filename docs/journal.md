@@ -1632,7 +1632,8 @@ without them resume could tell you where it died and nothing more.
   proof and the skips (`start-snapshot.json`, `red-proof.json`,
   `skips.json`) are carried
   into the new run's folder, so the order and the red-first replay compare
-  against the place as the first run found it (`docs/gates.md`).
+  against the place as the first run found it (`docs/gates.md`). the snapshot
+  holds a file that may hold a secret by its sha256 and not its text.
 - a place whose HEAD or changed files are not what they were at the stop is
   named before anything runs. it is not refused: the operator carrying on may
   have changed it on purpose.

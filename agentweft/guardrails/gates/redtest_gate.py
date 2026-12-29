@@ -4,7 +4,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 from agentweft.guardrails import testread, worktree
-from agentweft.guardrails.snapshot import changed, test_ids
+from agentweft.guardrails.snapshot import changed
 
 from .base import Gate, captured, fresh_python, not_found, register
 from .command_gate import no_test_ran, tail
@@ -170,8 +170,7 @@ class RedTestGate(Gate):
                 Path(s.root).resolve()).as_posix()
         except ValueError:
             return named
-        was = s.before(rel)
-        if was is None or not test_ids(was, rel):
+        if not s.ids_before(rel):
             return named
         try:
             ids = s.new_test_ids([(rel, (place / named).read_bytes())])
@@ -359,7 +358,7 @@ def start_said(s):
             " when the run started laid over it: "
             + ", ".join(loose[:NAMED_MOST])
             + (" and " + str(more) + " more" if more > 0 else "")
-            + "; without the product code written since")
+            + "; without the product code written since" + s.stood_in_said())
 
 
 def other_share(path, place):

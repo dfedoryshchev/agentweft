@@ -36,8 +36,8 @@ from pathlib import PurePosixPath
 
 from agentweft.guardrails import specfiles
 from agentweft.guardrails.gates.base import Result
-from agentweft.guardrails.snapshot import FUNCTIONS, WHOLE_FILE, _read, \
-    built_on, collected, test_ids
+from agentweft.guardrails.snapshot import FUNCTIONS, NOT_KEPT, WHOLE_FILE, \
+    _read, built_on, collected, test_ids
 
 NAME = "test-edits"
 CHANGED = "changed"
@@ -607,11 +607,21 @@ def grown(was, now):
     test file that only gained cases in `now` and that nothing but the
     `parametrize` of a test reads: a case added there is a case of each test
     that takes its cases from it, as one added in the decorator is."""
-    then, later = _listed(was), _listed(now)
+    return gained(cases_of(was), cases_of(now))
+
+
+def cases_of(source):
+    """-> {name: a dump of each case} for the lists of `_listed`."""
+    return dict((name, [ast.dump(e) for e in node.value.elts])
+                for name, node in _listed(source).items())
+
+
+def gained(then, later):
+    """-> what `grown` says of two `cases_of`, or of two in which each case
+    is a hash of it."""
     out = {}
     for name in set(then) & set(later):
-        had, has = (Counter(ast.dump(e) for e in found[name].value.elts)
-                    for found in (then, later))
+        had, has = Counter(then[name]), Counter(later[name])
         if not had - has and has - had:
             out[name] = sum((has - had).values())
     return out
@@ -750,10 +760,13 @@ def reads(rel):
         WHOLE_FILE.search(PurePosixPath(rel).name))
 
 
-def unread_for(start):
-    """-> why what a start test file held cannot be read back: the run has
-    no start commit, or it has one and agentweft's own git now refuses to
-    run in the place (a step changed the repo's config)."""
+def unread_for(start, rel):
+    """-> why what the start test file `rel` held cannot be read back: its
+    text was not kept, the run has no start commit, or it has one and
+    agentweft's own git now refuses to run in the place (a step changed the
+    repo's config)."""
+    if start.unkept(rel):
+        return "not compared, " + NOT_KEPT
     refused = start.refused() if start.start else ""
     return "not compared, " + refused if refused else UNREAD
 
@@ -775,7 +788,7 @@ def changes(start):
         name = start.from_place(rel)
         was = start.before(rel)
         if was is None:
-            found = Edit(name, [(name, unread_for(start))], unread=True)
+            found = Edit(name, [(name, unread_for(start, rel))], unread=True)
             found.rel = rel
             out.append(found)
             continue

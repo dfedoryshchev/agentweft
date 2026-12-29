@@ -287,8 +287,7 @@ class Tree(object):
         for path in self.dirty:
             self.was[path] = (
                 runner[path] if path in runner else NOT_DIRTY
-                if path not in loose else None if loose[path] is None
-                else hashlib.sha256(loose[path]).hexdigest())
+                if path not in loose else shot.sha_at_start(path))
 
     def edited(self, path):
         """-> True when a file dirty at the run's start holds other bytes

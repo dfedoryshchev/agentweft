@@ -24,7 +24,7 @@ import difflib
 import re
 
 from agentweft.guardrails.gates.base import Result
-from agentweft.guardrails.snapshot import _read, changed
+from agentweft.guardrails.snapshot import NOT_KEPT, _read, changed
 
 NAME = "spec-files"
 READ_ONLY = "read-only"
@@ -36,6 +36,14 @@ def _text(data):
     return "" if data is None else data.decode("utf-8", "replace")
 
 
+def _was(start, rel):
+    """-> the text spec file `rel` had at the start. one that was not kept
+    is a line saying so, which no change leaves standing: read as "", a line
+    taken out of it would pass as lines added."""
+    return "(" + NOT_KEPT + ")" if start.unkept(rel) \
+        else _text(start.before(rel))
+
+
 def changes(start):
     """-> [(path from the place, its text at the start, its text now)] for
     each spec file that is not as the run found it. a file that was not
@@ -45,8 +53,8 @@ def changes(start):
     now = start.hashes()[1]
     out = []
     for rel in changed(start.specs, now):
-        was = start.before(rel) if rel in start.specs else None
-        out.append((start.from_place(rel), _text(was),
+        was = _was(start, rel) if rel in start.specs else ""
+        out.append((start.from_place(rel), was,
                     _text(_read(start.root / rel)) if rel in now else ""))
     return out
 
@@ -162,7 +170,7 @@ def at_start(start):
     out = []
     for rel in sorted(start.specs):
         out.append("--- " + start.from_place(rel) + "\n"
-                   + _text(start.before(rel)).rstrip("\n"))
+                   + _was(start, rel).rstrip("\n"))
     if not out:
         return "(the place had no spec file when the run started)"
     return "\n\n".join(out)

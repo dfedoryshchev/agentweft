@@ -982,7 +982,32 @@ none`. a flow with a `tests` or `product` step takes a start snapshot as the
 run starts and keeps it as `runs/<run-id>/start-snapshot.json`: the start
 commit, a sha256 of every spec file, of every test file and of every other
 file (the product), plus the bytes of the files that already differed from
-the start commit. content, never mtimes. a spec file is `TASK.md` or
+the start commit. content, never mtimes. of those files, one that may hold a
+secret is written there as its sha256 alone, never its bytes: `{"sha256":
+"..."}`, with the ids of its tests and a sha256 of each one's code for a python
+test file. two things say so:
+- its name, one `docs/flows.md` lists for the brief, judged by where a link
+  leads
+- its text, whatever its name: a token of a known shape, or a connection
+  string with the password written out (`Server=db;Password=...` on one line,
+  `postgres://user:...@host`). a file that only speaks of a password, sets a
+  variable called one or builds the string from names is kept whole, and so is
+  a secret of any other shape, a bare `DB_PASSWORD=...` line in a file of a
+  plain name among them
+
+the run that took the snapshot still has the bytes in memory. a run
+picked up later reads them from the place while the file is as it was; once it
+has changed, the change is still seen, and what needs the old text says it
+`changed since the run started, and its text then was not kept: it may hold a
+secret`. a replay on the start then runs with the file as it is now, and says
+which one: as the run is picked up, on `decisions.md`, and at the end of the
+line of the red-test or red-first gate. where that file is code the change
+itself touches, the replay reads the change and not the start. it does not run
+when the file is one the proof rests on, a test, a spec file or what pytest
+reads its config or hooks from. a changed spec file needs a ruling, and a test
+file is not put back.
+
+a spec file is `TASK.md` or
 `SPEC*.md` at the top of the place, or any file under `docs/spec*` there,
 read from the place and not the top of the repo, and a `*` never crosses a
 `/` (the handoff's rulings use the same definition). a project names its own

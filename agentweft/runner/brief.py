@@ -103,16 +103,24 @@ FILE_NAMED = re.compile(r"^(?:\.envrc|(?!(?:.*\.)?(?:" + SAFE + r")\.env$).*\.en
                         r"|\.htpasswd|\.dockercfg|\.my\.cnf|\.s3cfg|\.boto"
                         r"|\.vault-token|\.vault_pass(?:word)?"
                         r"|\.?credentials(?:\.(?:json|toml|ya?ml))?"
-                        r"|.*\.(?:p12|pfx|ppk|jks|keystore|kdbx|tfstate))$",
+                        r"|.*\.(?:p12|pfx|ppk|jks|keystore|kdbx|tfstate)"
+                        r"|appsettings(?!(?:[.-].*)?\.(?:" + SAFE + r")\.json$)"
+                        r"(?:[.-].*)?\.json|launchsettings\.json"
+                        r"|(?:local\.settings|secrets|auth|api-token)\.json"
+                        r"|(?:web|app)(?!(?:\..*)?\.(?:" + SAFE + r")\.config$)"
+                        r"(?:\..*)?\.config|(?:nuget|connectionstrings)\.config"
+                        r"|.*\.pubxml)$",
                         re.IGNORECASE)
-# a copy kept of a file under its name
-BACKUP = re.compile(r"(?:~|\.(?:old|bak|backup|orig|save|copy|txt|\d+))+$",
-                    re.IGNORECASE)
+# a copy kept of a file under its name, or a person's own settings beside it
+BACKUP = re.compile(r"(?:~|\.(?:old|bak|backup|orig|save|copy|txt|user"
+                    r"|disabled|\d+))+$", re.IGNORECASE)
 # names shaped like one of the list that are not on it: the text decides
 LIKE_ONE = re.compile(r"^(?:\.env\..*|.*\.env(?:\..*)?|id_.*|.*\.key)$",
                       re.IGNORECASE)
 LANGUAGE_KEY = re.compile(r"^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*\.key$",
                           re.IGNORECASE)
+# the names of the list that a folder of translations gives its texts too
+SCREEN_TEXT = ("auth.json", "secrets.json")
 NOT_QUOTED = "(not quoted: it may hold a secret)"
 
 WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d{1,9})"
@@ -253,8 +261,8 @@ def names_secret(path):
     credential, in any case: CREDENTIAL or FILE_NAMED by its last name or by
     the one it is a backup of, what the police call a secret
     (`police.secret`), or a file of git's own, whose config may hold a
-    remote's login. a `.key` named for a language in a folder of
-    translations is none."""
+    remote's login. in a folder of translations a `.key` named for a
+    language and a SCREEN_TEXT name are none."""
     from agentweft.guardrails import police
     from agentweft.mcp.preflight import LOCALE_DIRS
 
@@ -263,8 +271,8 @@ def names_secret(path):
     if ".git" in parts or police.secret(said) or (
             parts[-1] == "config" and any(p.endswith(".git") for p in parts)):
         return True
-    if LANGUAGE_KEY.match(parts[-1]) and any(p in LOCALE_DIRS
-                                             for p in parts[:-1]):
+    if (LANGUAGE_KEY.match(parts[-1]) or parts[-1] in SCREEN_TEXT) \
+            and any(p in LOCALE_DIRS for p in parts[:-1]):
         return False
     return any(names.match(name) for names in (CREDENTIAL, FILE_NAMED)
                for name in (parts[-1], BACKUP.sub("", parts[-1])))

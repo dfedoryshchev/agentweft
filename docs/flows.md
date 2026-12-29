@@ -159,13 +159,18 @@ a quote in doubt:
   `.netrc`, `.pgpass`, `.pypirc`, `.npmrc`, `.git-credentials`,
   `.htpasswd`, `.dockercfg`, `.my.cnf`, `.s3cfg`, `.boto`, `.vault-token`,
   `.vault_pass`, `credentials` (alone, `.json`, `.toml`, `.yml`, `.yaml`),
-  `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.ppk`, `*.jks`, `*.keystore`,
-  `*.kdbx`, `*.tfstate`, an ssh key, `id_rsa`, and a backup of any of them, `id_rsa.old`), one in an ssh or
+  `auth.json`, `api-token.json`, `secrets.json`, `local.settings.json`,
+  `appsettings.json`, `appsettings.*.json`, `launchSettings.json`,
+  `web.config`, `app.config`, `web.*.config`, `connectionStrings.config`,
+  `nuget.config`, `*.pubxml`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.ppk`,
+  `*.jks`, `*.keystore`, `*.kdbx`, `*.tfstate`, an ssh key, `id_rsa`, and a
+  backup of any of them, `id_rsa.old`), one in an ssh or
   cloud credentials folder, and anything under `.git/`, judged by where a
   link leads. a `.env.example` (`.sample`, `.template`, `.dist`,
   `.defaults`), another `id_` name and a `.key` named for a language in a
   folder of translations are quoted, unless the file holds a token of a known
-  shape. the line that names
+  shape; so are an `appsettings.example.json` and the `auth.json` or
+  `secrets.json` of a folder of translations. the line that names
   it stays, with `(not quoted: it may hold a secret)` under it, and so for
   every line of a file agentweft puts in a prompt: a fact's anchored lines,
   what a fact's check found, a cited line handed to a consult and a line of

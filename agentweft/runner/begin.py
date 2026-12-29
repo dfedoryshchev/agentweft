@@ -939,6 +939,16 @@ def set_up(unrecorded):
             if run.start is not None:
                 run.start.kept_out(applied)
             run.tree.seed(run.start)
+            if run.start is not None and run.start.hashed:
+                stood_in = run.start.stood_in()
+                if stood_in:
+                    notes.append((
+                        "the start of " + pick_up + " is read with "
+                        + ", ".join(stood_in) + " as the place holds "
+                        + ("it" if len(stood_in) == 1 else "them") + " now",
+                        "each " + snapshot.NOT_KEPT + ". a check on the start"
+                        " state runs with what is there now."))
+                    print(notes[-1][0] + ": " + notes[-1][1])
             if run.fence is not None:
                 run.fence.kept_out(applied)
         if pick_up and fm.get("conformance") == "fail":

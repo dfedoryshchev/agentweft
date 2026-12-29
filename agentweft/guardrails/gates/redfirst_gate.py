@@ -465,6 +465,9 @@ class RedFirstGate(Gate):
     would = None
     # {id: its case ids the results file named red without the fix}
     red_cases = None
+    # the files the start was set out with as they are now
+    # (`Snapshot.stood_in_said`)
+    stood_in = ""
 
     def run(self, text):
         """the gate's result, with `would` set to each test red without the
@@ -473,7 +476,10 @@ class RedFirstGate(Gate):
         the result is what it would be without it."""
         self.would = []
         self.red_cases = {}
+        self.stood_in = ""
         r = self.proves(text)
+        if self.stood_in:
+            r.detail = r.detail + self.stood_in
         if self.would:
             r.would = list(dict.fromkeys(self.would))
         return r
@@ -513,6 +519,7 @@ class RedFirstGate(Gate):
         try:
             with worktree.temporary(start.root, start.start) as tree:
                 start.lay_out(tree, changes)
+                self.stood_in = start.stood_in_said()
                 there = start.place_in(tree)
                 def adds(out):
                     return fix_adds(out, there, start.place)

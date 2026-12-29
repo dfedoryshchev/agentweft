@@ -13,7 +13,8 @@ touches without changing a byte, and an editor can save a file unchanged.
 it also hashes the spec files and every other file (the product), keeps the
 spec files' bytes when there is no commit to read them back from, and the
 run keeps it as runs/<id>/start-snapshot.json, so a run picked up later
-compares against the place as it first started and not as it was left.
+compares against the place as it first started and not as it was left. there
+a file that may hold a secret is its sha256 and never its bytes.
 """
 import ast
 import base64
@@ -238,13 +239,27 @@ def inherited(source, rel):
     return out, away
 
 
-def _gained(was, now, rel, had):
-    """-> the ids of the tests in `now` whose cases come from a list of the
-    file that gained some since `was` (`testedits.grown`): their own code is
-    as it was."""
+def listed_cases(source):
+    """-> {name: a sha256 of each case, in order} for the lists of cases
+    `testedits.grown` reads in `source`, {} when it does not parse."""
     from agentweft.guardrails import testedits
 
-    more = testedits.grown(was, now) if had else {}
+    try:
+        lists = testedits.cases_of(source)
+    except (SyntaxError, ValueError):
+        return {}
+    return dict((name, sorted(_sha(c.encode("utf-8", "replace"))
+                              for c in cases))
+                for name, cases in lists.items())
+
+
+def _gained(was, now, rel):
+    """-> the ids of the tests in `now` whose cases come from a list of the
+    file that gained some since the start, which had `was` (`listed_cases`):
+    their own code is as it was."""
+    from agentweft.guardrails import testedits
+
+    more = testedits.gained(was, listed_cases(now))
     return set(t for t, node in testedits._named_tests(ast.parse(now), rel)
                if testedits.takes(node, more)) if more else set()
 
@@ -319,6 +334,75 @@ def is_tooling(path):
     name = parts[-1]
     return (name in TOOLING_NAMES or name.startswith(".coverage")
             or any(p in TOOLING_DIRS for p in parts[:-1]))
+
+
+NOT_KEPT = ("changed since the run started, and its text then was not kept:"
+            " it may hold a secret")
+
+
+class Unkept(object):
+    """a loose file whose start is known by its sha256 alone, with, for a
+    python test file, `tests`: {test id: sha256 of its code}, and `cases`,
+    what `listed_cases` read. it is no bytes and not None, so what takes it
+    for either breaks instead of writing or deleting the person's file."""
+
+    __slots__ = ("sha", "tests", "cases")
+
+    def __init__(self, sha, tests=None, cases=None):
+        self.sha = sha
+        self.tests = tests
+        self.cases = cases
+
+    def to_json(self):
+        out = {"sha256": self.sha}
+        if self.tests is not None:
+            out["tests"] = self.tests
+        if self.cases:
+            out["cases"] = self.cases
+        return out
+
+
+def _hashed(found):
+    return dict((i, _sha(code.encode("utf-8", "replace")))
+                for i, code in found.items())
+
+
+def coded(source, rel):
+    """-> {test id: sha256 of its code} for the tests of `source`, the ones
+    a class of it inherits among them (`inherited`), None when `test_ids`
+    reads none."""
+    found = test_ids(source, rel)
+    return None if found is None else _hashed(
+        dict(found, **inherited(source, rel)[0]))
+
+
+def text_of(data):
+    """-> the bytes of a file as text. PowerShell writes a settings file as
+    UTF-16, where a login read as UTF-8 has a NUL between its letters."""
+    if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return data.decode("utf-16", "replace")
+    return data.decode("utf-8", "replace")
+
+
+def may_hold_secret(root, rel, data):
+    """whether the file `rel` under `root`, holding `data`, may hold a secret:
+    by its name or the one of the file a link leads to
+    (`brief.names_secret`), or, whatever its name, by a token or a connection
+    string with its password in its text."""
+    from agentweft.guardrails import briefing
+    from agentweft.runner import brief
+
+    root = os.path.realpath(str(root))
+    real = os.path.realpath(os.path.join(root, rel))
+    try:
+        inside = os.path.relpath(real, root)
+        real = real if inside.startswith("..") else inside
+    except ValueError:
+        pass
+    if any(brief.names_secret(n) for n in (rel, real.replace("\\", "/"))):
+        return True
+    said = text_of(data)
+    return briefing.holds_token(said) or briefing.holds_connection(said)
 
 
 class Snapshot(object):
@@ -457,9 +541,85 @@ class Snapshot(object):
                 "start": self.start, "own": self.own, "why": self.why,
                 "hashed": self.hashed, "ingit": self.ingit, "tests": self.tests,
                 "specs": self.specs, "product": self.product,
-                "loose": dict((rel, None if data is None
-                               else base64.b64encode(data).decode("ascii"))
+                "loose": dict((rel, self._on_disk(rel, data))
                               for rel, data in self.loose.items())}
+
+    def _on_disk(self, rel, data):
+        """-> what the run's folder keeps of a loose file: its bytes, its
+        hash without them when it may hold a secret (`Unkept`), None when it
+        was not there."""
+        if data is None:
+            return None
+        if isinstance(data, Unkept):
+            return data.to_json()
+        if may_hold_secret(self.root, rel, data):
+            read = (coded(data, self.from_place(rel)), listed_cases(data)) \
+                if rel.endswith(".py") and is_test(rel) else ()
+            return Unkept(_sha(data), *read).to_json()
+        return base64.b64encode(data).decode("ascii")
+
+    def _from_disk(self, rel, said):
+        """-> the bytes `_on_disk` was given; for a hash, those of the file
+        now when they are still the ones hashed, else an Unkept."""
+        if said is None:
+            return None
+        if isinstance(said, dict):
+            return self._as_hashed(rel, Unkept(
+                said["sha256"], said.get("tests"), said.get("cases")))
+        return base64.b64decode(said)
+
+    def _as_hashed(self, rel, unkept):
+        from agentweft.runner import manifest
+
+        try:
+            # one another process holds for a moment has not changed
+            now = manifest.read_again(self.root / rel) if self.root else None
+        except OSError:
+            now = None
+        return now if now is not None and _sha(now) == unkept.sha else unkept
+
+    def unkept(self, rel):
+        """whether `rel` was there, uncommitted, when the run started and its
+        text then cannot be told."""
+        was = self.loose.get(rel)
+        return isinstance(was, Unkept) and self._as_hashed(rel, was) is was
+
+    def sha_at_start(self, rel):
+        """-> the sha256 a file of `loose` had when the run started, whether
+        its bytes were kept or not; None when it was not there."""
+        was = self.loose.get(rel)
+        if was is None:
+            return None
+        return was.sha if isinstance(was, Unkept) else _sha(was)
+
+    def as_loose(self, rel):
+        """whether `rel` was uncommitted when the run started and is now as
+        it was then."""
+        if rel not in self.loose:
+            return False
+        now = _read(self.root / rel)
+        return self.sha_at_start(rel) == (None if now is None else _sha(now))
+
+    def proves(self, rel):
+        """whether `rel` is a file a proof rests on: a test, a spec file, or
+        what the test runner reads its config or hooks from."""
+        return is_test(rel) or is_runner_config(rel) \
+            or is_spec(self.from_place(rel))
+
+    def stood_in(self):
+        """-> the files, as paths from the place, that `lay_out` sets out as
+        they are now for want of their start text."""
+        return [self.from_place(rel) for rel in sorted(self.loose)
+                if self.unkept(rel) and not self.proves(rel)]
+
+    def stood_in_said(self):
+        """-> what a result on the start says of those files, "" for none."""
+        names = self.stood_in()
+        if not names:
+            return ""
+        return "; not wholly as the run started: " + ", ".join(names) \
+            + (" is laid out as it is now, since it " if len(names) == 1 else
+               " are laid out as they are now, since each ") + NOT_KEPT
 
     def save(self, folder):
         from agentweft.runner.manifest import written_whole
@@ -489,9 +649,13 @@ class Snapshot(object):
 
     def before(self, rel):
         """-> the bytes `rel` had when the run started, None when it was not
-        there or there is no start commit that kept them."""
+        there, there is no start commit that kept them, or only their hash
+        was kept and the file has changed (`unkept` tells that one apart)."""
         if rel in self.loose:
-            return self.loose[rel]
+            was = self.loose[rel]
+            if isinstance(was, Unkept):
+                was = self._as_hashed(rel, was)
+            return None if isinstance(was, Unkept) else was
         if not self.start:
             return None
         return _git(self.root, "show", self.start + ":" + rel, text=False)
@@ -508,6 +672,23 @@ class Snapshot(object):
         except OSError:
             pass
         return ""
+
+    def ids_before(self, rel):
+        """-> {test id: sha256 of its code} for the python test file `rel` as
+        the run started, None when that cannot be read. an `Unkept` file
+        still has them."""
+        if self.unkept(rel):
+            return self.loose[rel].tests
+        was = self.before(rel)
+        return None if was is None else coded(was, self.from_place(rel))
+
+    def cases_before(self, rel):
+        """-> what `listed_cases` read off the python test file `rel` as the
+        run started, {} when that cannot be read."""
+        if self.unkept(rel):
+            return self.loose[rel].cases or {}
+        was = self.before(rel)
+        return {} if was is None else listed_cases(was)
 
     def test_changes(self):
         """-> [(path from the top of the repo, its bytes now)] for every test
@@ -586,25 +767,35 @@ class Snapshot(object):
                 kin, away = inherited(now, name) if module else ({}, False)
                 asked = dict((i, code) for i, code in found.items()
                              if i.split("::")[1] not in alone)
-                asked.update(kin)
+                asked = _hashed(dict(asked, **kin))
                 if module and not asked and (away or not found):
                     out.append(name)
                     continue
-                was = self.before(rel)
-                had = test_ids(was, name) if was is not None else {}
-                more = _gained(was, now, name, had)
-                had = dict(had or {}, **inherited(was or "", name)[0])
+                had = self.ids_before(rel) or {}
+                more = _gained(self.cases_before(rel), now, name) if had \
+                    else ()
                 out.extend(i for i, code in asked.items()
                            if had.get(i) != code or i in more)
             elif WHOLE_FILE.search(PurePosixPath(rel).name):
                 out.append(name)
         return out
 
-    def lay_out(self, tree, changes):
+    def lay_out(self, tree, changes, over=()):
         """write the place's start state and the run's test changes into a
-        checkout of the start commit at `tree`, and nothing else."""
+        checkout of the start commit at `tree`, and nothing else. a file whose
+        start text was not kept is laid out as it is now, which the caller
+        says (`stood_in_said`); ValueError for one a proof rests on
+        (`proves`), unless `changes` holds it or the caller settles it after
+        (`over`)."""
         tree = Path(tree)
-        for rel, data in self.loose.items():
+        settled = set(over) | set(rel for rel, _ in changes)
+        for rel in self.loose:
+            if rel not in settled and self.unkept(rel) and self.proves(rel):
+                raise ValueError("the start cannot be set out whole: "
+                                 + self.from_place(rel) + " " + NOT_KEPT)
+        for rel in self.loose:
+            data = _read(self.root / rel) if self.unkept(rel) \
+                else self.before(rel)
             target = tree / rel
             if data is None:
                 if target.is_file():
@@ -696,9 +887,8 @@ def load(folder):
         shot.product = dict((rel, sha) for rel, sha
                             in (data.get("product") or {}).items()
                             if not shot.runners(rel))
-        shot.loose = dict((rel, None if text is None
-                           else base64.b64decode(text))
-                          for rel, text in (data.get("loose") or {}).items())
+        shot.loose = dict((rel, shot._from_disk(rel, said))
+                          for rel, said in (data.get("loose") or {}).items())
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     return shot

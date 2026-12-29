@@ -1211,8 +1211,9 @@ def lines_of(workdir, rel, first, last, start=None):
 def unfound_why(workdir, rel, start=None):
     """-> why `as_found` has no text of `rel`: it is outside the place, it is
     a folder or will not open where the file now is all the run has, it
-    changed in a place outside git, which keeps only its hash, or it was not
-    there when the run started."""
+    changed in a place outside git, which keeps only its hash, it may hold a
+    secret and changed before the run was picked up, or it was not there when
+    the run started."""
     path = under(workdir, rel)
     if path is None:
         return "is outside the place"
@@ -1231,6 +1232,8 @@ def unfound_why(workdir, rel, start=None):
         key = path.relative_to(start.root).as_posix()
     except (TypeError, ValueError):
         key = None
+    if key is not None and start.unkept(key):
+        return now_read(workdir, rel)[1] or specfiles.NOT_KEPT
     if key is not None and not start.start and key not in start.loose \
             and any(key in held for held in (start.tests, start.specs,
                                              start.product)):

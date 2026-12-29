@@ -839,6 +839,8 @@ def started_with(tests, before, rel, was, has):
         return NO_START_SHOT
     found = repo_rel(start, before, rel)
     then = start.before(found) if found else None
+    if found and start.unkept(found):
+        return START_FILE
     if then is None:
         return ""
     if not rel.endswith(".py"):
@@ -958,7 +960,7 @@ def support_why(tests, before, rel):
     start = tests.start
     found = repo_rel(start, before, rel) if start is not None else None
     if found is None or not getattr(start, "hashed", False) \
-            or start.before(found) is not None:
+            or start.unkept(found) or start.before(found) is not None:
         return SUPPORT, ""
     top = found.rsplit("/", 1)[0] + "/" if "/" in found else ""
     if any(t.startswith(top) for t in getattr(start, "tests", None) or ()):

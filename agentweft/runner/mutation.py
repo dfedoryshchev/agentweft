@@ -28,6 +28,7 @@ import tempfile
 from pathlib import Path
 
 from agentweft.guardrails.gates.base import Result
+from agentweft.guardrails.snapshot import _read
 
 KEY = "mutants"
 GATE = "mutants"
@@ -117,7 +118,12 @@ def start_copy(start, place, folder):
             whole = (place / rel).resolve().relative_to(start.root)
         except ValueError:
             continue
-        data = start.before(whole.as_posix())
+        whole = whole.as_posix()
+        data = start.before(whole)
+        if start.unkept(whole) and not start.proves(whole):
+            # left out, each line of the person's file would read as the
+            # run's change, and be broken
+            data = _read(start.root / whole)
         if data is None:
             continue
         target = Path(folder) / rel
