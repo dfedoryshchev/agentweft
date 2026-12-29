@@ -60,6 +60,18 @@ def writable(text):
     return UNWRITABLE.sub("\ufffd", text)
 
 
+def mend(said):
+    """make what `said`, a reply or the error a call ended on, gives as text
+    `writable`: the stop, the handoff and the step line all quote it."""
+    for field in ("text", "detail", "outage", "resets"):
+        text = getattr(said, field, None)
+        if isinstance(text, str) and UNWRITABLE.search(text):
+            setattr(said, field, writable(text))
+    if isinstance(said, Exception):
+        said.args = tuple(writable(a) if isinstance(a, str) else a
+                          for a in said.args)
+
+
 def spec_paths(workdir):
     """-> the spec files in the place, by path from it."""
     root = Path(workdir)
@@ -2110,8 +2122,15 @@ class Run(object):
                 record.save(self.budget, secs=0)
             except (OSError, RuntimeError):
                 pass
-        answer = engine.call(prompt, timeout=self.timeout_for(step),
-                             cap=self.retries, step=step, provider=used)
+        try:
+            answer = engine.call(prompt, timeout=self.timeout_for(step),
+                                 cap=self.retries, step=step, provider=used)
+        except (Outage, Fatal) as e:
+            for said in [e] + e.replies:
+                mend(said)
+            raise
+        for reply in getattr(answer, "replies", ()):
+            mend(reply)
         text = writable(answer[0] or "")
         if text != (answer[0] or ""):
             answer = engine.Answer(text, answer[1],

@@ -308,3 +308,20 @@ def test_a_nul_in_an_answer_does_not_stop_the_step_after_it(
     # no system starts a program with a NUL in one
     assert "found \ufffd here" in cli.calls[1]["argv"][2]
     assert "\0" not in cli.calls[1]["argv"][2]
+
+
+@pytest.mark.parametrize("words", ["invalid api key \ud83d",
+                                   "session limit reached, resets \ud83d"],
+                         ids=["fatal", "outage"])
+def test_half_a_character_in_why_a_call_failed_still_ends_with_a_handoff(
+        tmp_path, monkeypatch, fake_cli, words):
+    a_flow(tmp_path, monkeypatch, "cut", ["worker"], tail=CLAUDE)
+    fake_cli((1, json.dumps({"type": "result", "is_error": True,
+                             "result": words, "session_id": "s-1"})
+              .encode("utf-8"), b""))
+    assert engine.main() == 2
+    [folder] = [p for p in state.RUNS.iterdir() if p.is_dir()]
+    said = words.replace("\ud83d", "\ufffd")
+    assert said in (folder / "handoff.md").read_text(encoding="utf-8")
+    assert json.loads((folder / "manifest.json").read_text(
+        encoding="utf-8"))["state"] == "stopped"
