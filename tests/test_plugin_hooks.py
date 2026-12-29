@@ -5,7 +5,9 @@ one whose files cannot be read counts, and so does one the operator's own
 settings enable with no record. every plugins root here is a fake one under
 tmp, named through `CLAUDE_CODE_PLUGIN_CACHE_DIR` or `CLAUDE_CONFIG_DIR`."""
 import json
+import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -260,3 +262,29 @@ def test_a_folder_s_settings_are_read_the_way_claude_code_reads_them(
     held.parent.mkdir(parents=True)
     held.write_bytes(raw)
     assert hooked.in_folder(tmp_path / "place") == [str(held)]
+
+
+def test_a_folder_s_settings_nested_too_deep_to_read_count(root, tmp_path):
+    held = project(tmp_path / "place", '{"x": ' + "[" * 200000
+                   + "]" * 200000 + ", " + json.dumps(ANY)[1:])
+    assert hooked.in_folder(tmp_path / "place") == [str(held)]
+
+
+@pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs os.mkfifo")
+def test_a_folder_s_settings_that_are_a_pipe_hold_nobody(root, tmp_path):
+    held = tmp_path / "place" / ".claude" / "settings.json"
+    held.parent.mkdir(parents=True)
+    os.mkfifo(held)
+    got = []
+    reader = threading.Thread(daemon=True, target=lambda: got.append(
+        hooked.in_folder(tmp_path / "place")))
+    reader.start()
+    reader.join(10)
+    if not got:
+        # lets the reader go
+        os.close(os.open(held, os.O_RDWR | os.O_NONBLOCK))
+    assert got == [[str(held)]]
+    # a link to the null device is how a file is switched off: it holds none
+    held.unlink()
+    held.symlink_to(os.devnull)
+    assert hooked.in_folder(tmp_path / "place") == []

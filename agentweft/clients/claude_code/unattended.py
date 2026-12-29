@@ -3,6 +3,7 @@ no person: read from the settings Claude Code would run hooks from, the
 operator's own and the ones a folder carries, and from the plugins they
 enable that are installed."""
 import json
+import os
 import re
 from pathlib import Path
 
@@ -45,22 +46,33 @@ def in_folder(place, managed=None):
     under `place`) holding a hook, or enabling a plugin, that could answer a
     run's dialog; [] for none. a repository ships these files, so its author,
     not the operator, would be answering. the local file wins over the
-    project's."""
+    project's. one that is there and cannot be read here counts: a link to a
+    device or a pipe, which would hold the reader for good, or a file nested
+    deeper than python reads, which Claude Code still does."""
     from agentweft.providers import cli_provider
 
-    read = []
+    read, unread = [], []
     for rel in cli_provider.FOLDER_SETTINGS:
         path = Path(place) / rel
         try:
+            if not path.is_file():
+                if path.exists() and not path.is_dir() \
+                        and not path.samefile(os.devnull):
+                    unread.append(str(path))
+                continue
             data = as_client_reads(path.read_bytes())
+        except RecursionError:
+            unread.append(str(path))
+            continue
         except (OSError, ValueError, TypeError):
             continue
         if isinstance(data, dict):
             read.append((path, data))
     merged = enabled(*(data for _, data in read), managed=managed)
-    return [str(path) for path, data in read
-            if elicit_hook(data) or any(name in merged and counts(name)
-                                        for name in enabled(data))]
+    return unread + [str(path) for path, data in read
+                     if elicit_hook(data) or any(
+                         name in merged and counts(name)
+                         for name in enabled(data))]
 
 
 def dialog_hooked(data=None, managed=None):
