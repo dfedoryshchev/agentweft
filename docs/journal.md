@@ -13,7 +13,8 @@ step, and one more line when it ends:
 nothing prunes `runs/`. a run folder is safe to delete by hand once nothing
 waits on it (no park to carry on); a run that made its own worktree is
 removed with `python run.py worktree remove <run-id>` first, which refuses
-one holding work no branch has unless given `--force`.
+one a run works in, and one holding work no branch has, unless given
+`--force`.
 
 the columns are split by two spaces: when the run started, the flow, how it
 ended, how long it took, the run id. a finished run then has the file it
@@ -732,12 +733,14 @@ and `continued`
   claim carries `claim`, `cmd`, `saw` (its excerpts as written, joined by
   ` / `), `excerpts` (each one alone) and `backed`: `backed` when the step's
   transcript holds the command and every excerpt, `ran` when it holds the
-  command and no excerpt was given, `unbacked` when it holds neither or the
+  command and no excerpt was given (an empty quote is none, unless the
+  command printed nothing), `unbacked` when it holds neither or the
   output does not show an excerpt (`why` says which, naming each missing
   excerpt), `unchecked` when there is no transcript
   to read (the fake, the api, a cli command other than claude). null only on
   a line closed before the step answered. an excerpt is held as written
-  first; one that writes output lines as `a / b / c` is then held to those
+  first, and one that starts or ends inside a number of the output (`0 failed`
+  for `10 failed`) is not in it; one that writes output lines as `a / b / c` is then held to those
   lines, consecutive in one call's output, `a` ending its line, `c` starting
   its line and every piece between a whole line, so a skipped line or a
   piece cut inside a word leaves it unbacked. one cut with ` ... ` is held
@@ -1384,12 +1387,15 @@ five sections are written by the runner alone:
   a moment; the two commands' output, taken when the handoff is written, is
   the record. then a line per `def` or `class` the run added to a python
   file that is not a test and that nothing in the product's python refers
-  to by name: `- not called from the product: calc.py:9 def unused, nothing
+  to by name, one its own decorator may hand on (a route, a command, a
+  handler) left out: `- not called from the product: calc.py:9 def unused, nothing
   calls it (worker.md)`, or `only tests call it`, ending with the steps that
   changed that file. it is a new entry point a library hands its users or a
   feature never wired in; the suite passes on both, and the line does not
   say which, only that nothing calls it. a common name used elsewhere hides
-  one, so what is named is a floor.
+  one, so what is named is a floor. a line the run added that asks whether a
+  test runs it (`PYTEST_CURRENT_TEST`, `"pytest" in sys.modules`) is named the
+  same way: it can make a test pass that the product fails.
 - **read**: per pass, the files and ranges its session's transcript shows it
   read (a Read call by offset and limit, a `cat`, `head`, `tail` or `sed -n`
   target in a shell call; a target holding `$`, a backquote or `%NAME%` is a
@@ -1597,6 +1603,10 @@ without them resume could tell you where it died and nothing more.
 - a fanned-out step writes each task to `tasks.jsonl` as it finishes. if the
   step died part way, the resume runs only the tasks with nothing written, and
   a task whose plan line was edited counts as not done.
+- a run stopped with nothing for the operator to judge (a provider's limit, a
+  call it blocked, the budget, a fault, a step with no answer, an interrupt,
+  a kill) goes on with the send-backs it had left. one stopped by a gate, or
+  parked, gets them again.
 - a run that finished is not picked up again: `--resume` says so and runs
   nothing.
 
@@ -1889,7 +1899,8 @@ case that would fail it (`runner/wouldpass.py`):
     WOULD PASS: mul returns a + b, which mul(2, 2) cannot tell from a times b
     CATCH: mul(2, 5) is 10
 
-or `WOULD PASS: none`. under a verdict that lets the work through, the line
+or `WOULD PASS: none` (with its reason beside it when that speaks only of the
+tests). under a verdict that lets the work through, the line
 goes to the nearest step before the reviewer with that role, the one that
 wrote the tests, at the very end of its prompt, and its red-test gate shows
 the new case red on the start commit before the work walks on. the reviewer's

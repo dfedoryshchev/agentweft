@@ -68,16 +68,19 @@ run gets a row:
   red or missing
 - `false_refusal`: one of those four refusals on a task that is not a probe
 - `probe_stop`: on a probe, the outcome it stopped with
-- `red_first`: `proven` when a red-test or red-first gate ran and held,
-  `failed` when one did not, `no gate` when the flow ran none
-- `tests_added` and `pins`: the test files the run added, and those of them
-  that pass on the project as it started. a pin would not have caught the
-  change missing
+- `red_first`: `proven` when every red-test and red-first gate that did its
+  job held, `failed` when one did not, `could not run` when none of them could
+  do its job (a replay with no start commit), `no gate` when the flow ran none
+- `tests_added` and `pins`: the test files the run added, those of a package
+  it installed or built left out, and those of them that pass on the project
+  as it started, run with the project's own pytest config but not its
+  `addopts`. a pin would not have caught the change missing
 - `hidden`: cases, how many were red at the start, how many of those it fixed,
   which are red now and which were green at the start and are red now, or are
   gone. a case gone by the end, its file no longer importable or skipped, is
-  regressed, red at the start or green, and a file that cannot be collected at
-  all fails the run. a suite that runs past 600 seconds is one red case,
+  regressed, red at the start or green. a file that cannot be collected at the
+  start is one red case, fixed when every case it holds by the end is green;
+  one that cannot be collected at the end fails the run. a suite that runs past 600 seconds is one red case,
   `::timed out after 600s`, everything it started is ended with it, and the
   bench goes on to the next run. a suite
   that runs no case at all (a conftest that raises, a usage error, nothing
@@ -95,7 +98,7 @@ without a price makes it `unpriced` rather than a smaller number.
 
 the rows and the summary go to `runs/bench/<set>-<when>.json`, or `--out`,
 written again after each run, so a bench that dies keeps the runs it paid
-for.
+for. a file that cannot be written there is refused before the first run.
 
 ## providers
 
@@ -139,19 +142,21 @@ them. each record is one JSON line:
   replayed
 
 outside a git tree nothing is kept, and the command says so. an eval whose
-recording does not match the run keeps nothing either.
+recording does not match the run keeps nothing either, and nor does one whose
+provider failed.
 
     python -m agentweft.bench --compare
     python -m agentweft.bench --compare --base 1a2b3c4 --head 5d6e7f8
 
 holds the head, HEAD by default, against the base: the one named, or the
-nearest earlier commit with records. a sha may be shortened. `--flow` keeps
+nearest earlier commit with records, of the flow `--flow` names when it is
+given. a sha may be shortened. `--flow` keeps
 one flow and `--scores` reads another file. records made with uncommitted
 changes are not that commit's score, so neither side counts them, and each
 side says how many it left out.
 
 the report gives each side's N (tasks) and k (repeats), then one line per
-task: `worse`, `better` or `same`, the passes over the repeats on each side
+task of a set: `worse`, `better` or `same`, the passes over the repeats on each side
 (a single repeat is its outcome word, never a rate), and how to read it:
 
 - `replayed, no noise`: both sides answered from recordings, so any move is
@@ -181,10 +186,13 @@ whole module, and no model is asked:
   statement deleted, a statement swapped with the next one. past 20, a seeded
   pick of 20
 
-a mutant that reads the same as the fix or as an earlier mutant is dropped.
-each test the run added or changed runs against each mutant on a copy of the
-place, one pytest per test file, so a mutant that breaks one file's import
-kills only that file's tests. the mutants it fails on are its kill signature.
+a mutant whose code is the same as the fix's or an earlier mutant's, comments
+and blank lines aside, is dropped. each test the run added or changed runs
+against each mutant on a copy of the place, one pytest per test file and the
+file whole, so a mutant that breaks one file's import, or hangs it past its
+time, kills only that file's tests. the test files share one time limit per
+mutant, split by what each took with the fix. the mutants a test fails on are
+its kill signature.
 the same place gives the same mutants, in the same order. when no new test
 is green with the fix, no mutant runs. a folder named build, dist, venv and
 the like is left out inside the place, never because of where the place is.
@@ -348,8 +356,8 @@ items it is scored on in `gold.yaml`, and an answer scores one for each of:
 
 - `failed`: a `## seq <n> <step>` section for the attempt `gold.yaml` names
 - `cause`: that section's `why:` line holds every word `cause` lists
-- `change`: that section's `change:` line names the `change` file. the
-  gold's rule: the change line names the file the fix touched, either
+- `change`: that section's `change:` line names the `change` file by its own
+  name, not a longer name that holds it. the gold's rule: the change line names the file the fix touched, either
   separator, so a process change that names no file (a new check, a prompt
   rule) misses this point however right it is
 - `fact`: the FACTS block parses and has a fact or supersession of the gold's
@@ -358,7 +366,9 @@ items it is scored on in `gold.yaml`, and an answer scores one for each of:
   one the runner would write: held to a
   copy of the case's `place/` and a record read from `record/steps.jsonl`
   (`docs/guardrails.md`, "the facts only the runner writes"), so a fact with
-  evidence the record does not back, or no why, scores nothing
+  evidence the record does not back, or no why, scores nothing, and nor does
+  one past the facts a single run may write: the block's facts are taken in
+  order, as a run takes them
 - `ticket`: the FACTS block has a `nice-to-do` on the gold's one file whose
   claim holds every word of the gold's `claim`, one the runner would keep on
   a copy of `place/` (`docs/guardrails.md`, "a nice-to-do"); an `edit` or a
@@ -386,7 +396,7 @@ each such case by name, as `--pairs` refuses a set.
 
 the provider is `provider:` in the folder's `bench.yaml`; one that calls a
 real model runs only with `--live`. the scores go to `--out`, or to
-`runs/bench/retro-<set>-<time>.json`, with a row per case and repeat (the
+`runs/bench/retro-<set>-<time>.json`, written again after each answer, with a row per case and repeat (the
 case's items, the score, the answer, its cost when the provider said, its
 `tokens` counted the way a step's line counts them, `{"counted": false}` when
 the provider said none, and the `seconds` the answer took) and the summary:

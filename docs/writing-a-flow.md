@@ -229,9 +229,9 @@ the run started with.
 
 `wip` and `squash` start the run on `agentweft/<run id>`, never the branch you
 started it on, and nothing is ever pushed. a cancelled run, once closed, puts
-a place still on its branch back on the branch it started from, unless a
-tracked file there has changes or the run committed anything that branch
-lacks (its commits can hold your own files whole, as below): then it is
+a place still on its branch back on the branch it started from, unless
+another run works there by then, a tracked file there has changes or the run
+committed anything that branch lacks (its commits can hold your own files whole, as below): then it is
 left, and the head says so, naming what those commits hold; the result
 object says it in `place`, so a run that wrote no head says it too. a leg that
 is gone and whose list of processes cannot be read does not hold the cancel
@@ -796,11 +796,13 @@ own, never a step of the route: its model is handed the flow's
 the brief or what a step wrote or ran, and writes `ITEM: "<the request's
 words>"` with a fenced test file under it per item. the runner counts the
 items itself (each ITEM whose quote, three words or more, is in the request,
-plus each numbered or bulleted request line no ITEM quotes, said as not
-claimed), then runs each check with the flow's red-test command in two
+plus each numbered or bulleted request line no ITEM claims, said as not
+claimed (a quote claims the lines inside it, else the shortest line that
+holds it and is not claimed yet)), then runs each check with the flow's red-test command in two
 checkouts no step saw: the start commit, where it has to fail (exit 1, or
 exit 2 for a check that cannot import a name the request adds), and the
-place as it is now, where it has to pass (exit 0). where the run started over
+place as it is now, where it has to pass (exit 0, with at least one test
+run: a check that skips every test could not run). where the run started over
 uncommitted work, a check that flips so is run once more on the place as the
 run found it (that work laid over the start commit); green there, it is said
 as `already held at the run's start`, never met. an item is met only so, and

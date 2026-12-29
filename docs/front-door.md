@@ -115,7 +115,8 @@ from a clone, `python run.py` takes the same words.
 
 a run is named by its first leg's id, or any leg's. a leg's id is reserved
 as it is picked (`runs/.legs/<id>.json`, created exclusively), so two starts
-in one second take two ids, and the place a started leg works in is held
+in one second take two ids, and an id whose start or answer is refused is let
+go. the place a started leg works in is held
 (`runs/.legs/place-<hash>.lock`) until that leg ends, which lets it go: a
 start, an answer or a resume there is refused meanwhile, for as long as the
 leg it names runs by what that leg registered, its pid named on the hold or
@@ -125,7 +126,10 @@ run, and nothing carries a cancelled run on. `resume` never stands in for an
 answer: a run paused for the operator's go is carried on by
 `agentweft answer <run> --option go`, and a run waiting at its cap by
 `agentweft answer <run> --option raise --text <the new cap>`; `resume`
-refuses both, whatever flags it is given, and starts no leg.
+refuses both, whatever flags it is given, and starts no leg. a run whose
+answer was taken by a leg killed before it began still waits on its question,
+and `answer` takes it again; an answer or a resume that comes second says
+which leg carried the run on meanwhile.
 
 every leg owns its process tree from its first moment, before it starts
 anything: on Windows a job object that ends every process in it when the
@@ -136,7 +140,9 @@ gone. `cancel` asks the run to stop (`runs/.legs/<run>.stop`, which every
 leg of the run listens for; SIGTERM asks a leg too on POSIX). from then on
 no leg of the run starts, `answer` and `resume` included, and a leg in
 progress ends every process call it is in, in any thread, with everything
-each started (a call to an API ends at its own timeout), saves its stop,
+each started, each asked to go first where the system has a way to ask
+(SIGTERM) and killed half a second later if it still runs, so a git leaves no
+`index.lock` (a call to an API ends at its own timeout), saves its stop,
 ends whatever is left in its tree and writes its end
 (`runs/.legs/<leg id>.end`), which proves the tree empty only when the leg
 could show that. a leg still up 30 seconds after the ask ends its own tree;

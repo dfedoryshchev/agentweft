@@ -854,8 +854,13 @@ bug. no step's `FAILS:` line changes either verdict. each then runs in the
 place, with the fix, and has to pass; one that does not is failed with the
 end of what it printed under it in `gates.md`, so the step sent back and the
 person reading see why. both runs put the folder they run in,
-and its `src/`, at the front of `PYTHONPATH`, so a project installed in
-editable mode imports the tree being run and not the operator's fixed one.
+and its `src/`, at the front of `PYTHONPATH`, and the run on the start commit
+also its own copy of each folder of the repo the environment installs from or
+`PYTHONPATH` names, so a project installed in editable mode, one package of a
+monorepo too, imports the tree being run and not the operator's fixed one.
+where the project's pytest options measure coverage, a run of named tests is
+given `--cov-fail-under=0`: a floor for the whole suite says nothing of one
+test. a command gate, the flow's own command, keeps the floor.
 
 without `results`, "on its own" is literal: one process per new test, once
 without the fix and once with it, so 2N processes for N new tests. a command
@@ -1042,7 +1047,11 @@ step start, and it only counts tests the run wrote.) the proof is kept as
   writes to `decisions.md` in between (the lead's decision on the step's
   question) is not the step's edit: the step is held to the file as the
   runner left it, and a change it makes there itself still fails, here and
-  at the rulings check.
+  at the rulings check. a file that is not python and that a run of the
+  project's tests writes again (a report, a results file) is not the step's
+  change: it is let through when it stands as such a run leaves it, or when
+  two such runs leave it different. the suite is run for this only when a
+  step would fail.
 - anything unknown refuses: no start snapshot (a resume whose folder lost it
   stops with `no start snapshot`), no proof record, or a red-test gate that
   ran nothing.
@@ -1234,7 +1243,8 @@ records it as a `start-tests` line in `gates.md`:
   message (for an error, without the `failed on setup with` pytest puts in
   front). a pytest exit other than 0 or 1, a results file that does not
   parse or holds no test, or no file, is a run that could not happen: the
-  line fails like a gate, never passes, and never names a test as gone. a
+  line fails like a gate, never passes, and never names a test as gone. on
+  pytest's exit 4 the line quotes the error pytest gave (`ERROR: ...`). a
   place that turns its junit plugin off (`-p no:junitxml`) writes no file,
   so it could not run here, and the line ends `the place turns its junit
   plugin off (-p no:junitxml): take that out of its pytest options to run
@@ -1290,13 +1300,18 @@ in `gates.md`:
   using it now runs against the new binding though its own code is as it
   was (`the code its tests share changed`). so does code added that changes
   how those tests run: a `pytestmark` or `pytest_plugins`, a fixture with
-  `autouse`, a statement that is not a definition or an assignment to plain
-  names (a call, a module patched as the file loads), or a new name a test it
-  started with reads or takes as a fixture. formatting and comments do not,
-  and neither do other additions: a new name, on an import line of its own or
-  added to one the file had, a constant or helper for the new tests, and a
-  new test method in a test class the file had. a test the run started with
-  whose only change is cases added to its `parametrize` list (the same
+  `autouse`, a statement (a call, a module patched as the file loads) that is
+  not a definition, an assignment to plain names, an
+  `if __name__ == "__main__"` block, or a `try` or a check of the python
+  version, the platform or `TYPE_CHECKING` that only imports or gives names
+  plain values, or a new name a test it started with reads or takes as a
+  fixture. formatting,
+  comments, a test's docstring and its return annotation do not, and neither
+  do other additions: a new name, on an import line of its own or added to one
+  the file had, a constant or helper for the new tests, and a new test method
+  in a test class the file had, or in a class inside one. a test the run
+  started with whose only change is cases added to its `parametrize` list, or
+  to a list at the top of the file that only `parametrize` reads (the same
   argnames, keywords, arguments and body, every case it had still there; an
   `ids=` list may grow with the cases, one id per case, every case keeping
   its id) extends it and does not count either: it passes as `<file>: 0

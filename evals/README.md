@@ -11,7 +11,9 @@ agentweft.bench --compare` can hold it against an earlier commit
 
 a case is a folder under `evals/<flow>/cases/`: an `inbox/` of files and a
 `case.yaml` saying what has to hold. there is no expected output. the output is
-not deterministic and a golden file would be wrong by wednesday.
+not deterministic and a golden file would be wrong by wednesday. a folder with
+nothing of a case in it is left out and named, and a case that cannot be read
+or run is said before any case runs.
 
 a case for a flow that takes a task (`{TASK}` in its words) gives it as
 `task: <text>` in case.yaml or, for anything longer, a UTF-8 `task.md` in the
@@ -88,7 +90,8 @@ one of the four trajectory match modes of agentevals, `strict` when not given:
 - `strict`: these passes in this order and no others
 - `unordered`: these passes and no others, in any order
 - `superset`: every one of these ran, and others may have too. a case that
-  passes only if the gate ran says it this way
+  passes only if the gate ran says it this way. one that names no path is
+  skipped, as every run would hold it
 - `subset`: nothing ran that is not one of these, so a run that stopped
   never went on past the step that stopped it
 
@@ -203,7 +206,9 @@ written there.
 
     python -m agentweft.evals weekly-digest --case quiet-week --record
 
-runs the case's own provider and writes what it answered, over the old one.
+runs the case's own provider and writes what it answered, over the old one. a
+run its provider failed, an account limit or a step it never answered, the
+retro's call too, writes nothing.
 without `--case` every case of the flow that has a recording is recorded
 again; a case with none runs as it would and is not recorded, with a line
 under the table saying so, since a first recording is one somebody asks for
@@ -232,13 +237,18 @@ when:
   prompt changed`. record it again once the change is meant
 - the run makes a call the recording has no answer for
 - the recording holds an answer the run never asked for
+- the recording does not read
+
+a call of the retro counts too, though a run goes on past a retro that failed.
+the scores of a run its provider failed are not saved either, but for a case
+whose `outcome` is the end with no answer.
 
 a replayed case says `replayed` on its line of the table.
 
 ## the comparison
 
 the last scores are kept in `evals/.last.json` and every run prints what
-changed:
+changed; a scores file that does not read stops the command before any case runs:
 
     since the last scored run:
       quiet-week          same   (2/2 -> 2/2)

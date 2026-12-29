@@ -383,8 +383,8 @@ raw source for what reads runs later, never the record: the transcript's
 text is never read into the run, and the pointer stays in the local
 `manifest.json` and `events.jsonl`, never on the head, `handoff.md` or
 `decisions.md`; a key in it is redacted as in every run record. `agentweft client claude-code hello`,
-on `SessionStart`, names the run that holds the session's folder by the id
-`run_start` returned: one working, or one waiting on a question, with the
+on `SessionStart`, names the run that holds the session's folder, or a folder
+above it, by the id `run_start` returned: one working, or one waiting on a question, with the
 question's first line (a run stopped at its spend cap is named as waiting on
 a raise of its spend cap, as the guard's refusal names it). with no run
 there it shows the operator `agentweft ready`, so a new session can tell the
@@ -420,7 +420,10 @@ or a plugin that could answer, enabled in the folder's own
 winning) is the repository's, so for a run in that folder the server takes
 no answer from a session at all: `tasks/update` and `run_answer` are
 refused, the question's dialog says so, and the operator answers with
-`agentweft answer <run>`. managed settings are not read. `agentweft doctor`
+`agentweft answer <run>`. a settings file there that is a pipe or a
+device, or is nested too deep to read, counts as one that could: what it
+holds is not known. managed
+settings are not read. `agentweft doctor`
 and the opening line say the same.
 
 the four hooks were spelled `agentweft mcp guard|ready|hello|starting` before

@@ -157,8 +157,10 @@ a quote in doubt:
   disk. a file that may hold a credential is never quoted, whether git tracks
   it or not: one named like one (`.env`, `.env.*`, `*.env`, `.envrc`,
   `.netrc`, `.pgpass`, `.pypirc`, `.npmrc`, `.git-credentials`,
-  `credentials.json`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, an ssh key,
-  `id_rsa`, and a backup of any of them, `id_rsa.old`), one in an ssh or
+  `.htpasswd`, `.dockercfg`, `.my.cnf`, `.s3cfg`, `.boto`, `.vault-token`,
+  `.vault_pass`, `credentials` (alone, `.json`, `.toml`, `.yml`, `.yaml`),
+  `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.ppk`, `*.jks`, `*.keystore`,
+  `*.kdbx`, `*.tfstate`, an ssh key, `id_rsa`, and a backup of any of them, `id_rsa.old`), one in an ssh or
   cloud credentials folder, and anything under `.git/`, judged by where a
   link leads. a `.env.example` (`.sample`, `.template`, `.dist`,
   `.defaults`), another `id_` name and a `.key` named for a language in a
@@ -167,7 +169,9 @@ a quote in doubt:
   it stays, with `(not quoted: it may hold a secret)` under it, and so for
   every line of a file agentweft puts in a prompt: a fact's anchored lines,
   what a fact's check found, a cited line handed to a consult and a line of
-  the project's docs
+  the project's docs; in a file of any other name the brief leaves out only
+  the lines that hold a token of a known shape or are part of a private key,
+  each marked the same way
 
 a step gets what the steps before it in the flow's order found, so a step
 asked again with nothing new above it still gets the same prompt and the
@@ -599,9 +603,9 @@ on the run's branch, and the handoff merges that one). a run that ends before
 its record is written removes the worktree it made. a resume carries on in the same worktree; `--worktree`
 on a resume of a run that did not start in one is refused. the worktree is
 left for you to read: `python run.py worktree` lists them, and
-`python run.py worktree remove <run-id>` removes one, refusing while it holds
-a file not committed or a commit no branch holds (`--force` removes it
-anyway). without the key or the flag a run works in the place, as above.
+`python run.py worktree remove <run-id>` removes one, refusing while a run
+works in it, and while it holds a file not committed or a commit no branch
+holds (`--force` removes it anyway). without the key or the flag a run works in the place, as above.
 
 ## what each role is for
 

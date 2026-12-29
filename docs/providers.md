@@ -814,7 +814,7 @@ on an api key:
   `sk-ant-REDACTED` before the run reads it, and in every recording and
   record file (`journal.md`, "what gets written"); so is the exact value a
   key file handed in this process, whatever its shape (a gateway's bearer
-  token, a proxy's key). a key file holding fewer than 20 characters is
+  token, a proxy's key), one that line breaks cut in pieces too. a key file holding fewer than 20 characters is
   refused before the step's call: every key shape known here is far longer,
   and a value that short is a word often enough that redacting it would blank
   it out of every later line of the process, while leaving it unredacted
@@ -1681,12 +1681,16 @@ names the file the gates start and how it was found, by the rule in
 `docs/quickstart.md` (`AGENTWEFT_PYTHON`, the active `VIRTUAL_ENV`, else the
 first full `PATH` folder's), and for a `-m pytest` gate whether it can start
 pytest, from `<python> -m pytest --version`, a local process and no spend,
-run in an empty folder of its own without the provider credentials: a
+run in an empty folder of its own without the provider credentials and
+without the names the project's `.env` sets for its tests: a
 virtual environment with no pytest in it is a red gate on every paid run,
 and this says so first. a first word given as a full path is checked as
-written; any other first word that is no bare python (`py`, a relative
-path) is the operating system's to find when the gate starts it, so doctor
-neither looks it up nor starts it and says so in a `warn` line. a note the
+written, unless the flow is the project's own and the file is too, or is on a
+network share: that program, like a model's program such a flow names, is
+named in a `warn` line and not started, since a run starts it and doctor is
+asked only to look. any other first word that is no bare python (`py`, a
+relative path) is the operating system's to find when the gate starts it, so
+doctor neither looks it up nor starts it and says so in a `warn` line. a note the
 rule kept (an active environment that holds no interpreter, `PATH` entries
 passed over as not full paths, another file first on `PATH`, agentweft
 running in an environment that is not active) is a `warn` line. it answers

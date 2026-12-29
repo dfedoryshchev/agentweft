@@ -325,7 +325,7 @@ the model that answered is priced, not the one asked for, which can be an
 alias. input, cache reads, five-minute cache writes, one-hour cache writes and
 output each have their own rate; reasoning is part of output and paid once.
 `over` and `above` price a model whose rate depends on how long a request's
-prompt is, and web searches are priced per search.
+prompt is, a band above a band too, and web searches are priced per search.
 
 another endpoint kind's prices sit under `endpoints:`, each kind with its own
 `source` and `checked`, and `agentweft doctor` names, on each connector's line,
@@ -371,6 +371,7 @@ a call is left unpriced, with the reason, never priced at zero:
 - a tiered model whose usage is a sum of requests past the threshold: the
   `claude` cli reports one block per session, and the threshold is per request
 - two models in one answer with no usage per model
+- a price, or a count of tokens, too large to count with
 
 the journal line carries the money after the tokens:
 
