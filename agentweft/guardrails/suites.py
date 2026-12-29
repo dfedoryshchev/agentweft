@@ -74,10 +74,10 @@ RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
     "red", "green", "load", "none", "stray", "broke", "refused")
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
-# that name did each, {} when the results hold none of it. `at` is the files the failure of one that did not load
-# names, as it names them, or the test files a run of the whole suite left out.
-# `idle` is the files each test of was skipped in such a run, and `skipped` how
-# many tests were in all
+# that name did each, {} when the results hold none of it. `at` is the files the
+# failure of one that did not load names, as it names them, or the test files a
+# run of the whole suite left out. `idle` is the files whose every test was
+# skipped in such a run, and `skipped` how many tests were in all
 Outcome = namedtuple("Outcome", "state said why cases at idle skipped",
                      defaults=("", None, (), (), 0))
 # the suite vitest's newer junit reporter writes for an unhandled error

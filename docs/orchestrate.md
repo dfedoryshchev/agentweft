@@ -387,7 +387,8 @@ before a first run on a project that matters, read this list:
   stored for as the test runs, in a `.snap` file or, for `toMatchInlineSnapshot()`,
   in the test file itself, and 4.0.18 has no option that only turns that off. one
   stored before the change holds the old output, so the right change then fails on
-  it: do not have new behaviour tested by one. a change that has to alter a stored
+  it, and the stop names the `.snap` file: do not have new behaviour tested by one. a
+  change that has to alter a stored
   snapshot stops and asks you.
 - `red then green` is by the names of the tests that failed: each has to run and
   pass. that a test asks for the right thing is yours to read, in the test and in
@@ -459,7 +460,14 @@ the file holds what it held, the gate fails. when the file has changed since, it
 not counted and the head says why: a test may have been renamed, which nothing here
 guesses. a file that did not load holds no names, so it counts only while its bytes
 are the same: with a wrong import mended in the test itself it would have passed on
-the old code. any other file is `not shown red`: said, and never counted as coverage.
+the old code. the proof keeps the hash of what else the test may have read too: each
+helper, fixture and mock of the tests, the vitest config and the setups it names, and
+each other test file that it or a helper names in a string. when one of them has
+moved since, or one the test names was added since, the file is not counted: a helper
+that threw as the test was red, and was mended beside the code, makes it pass on the
+old code. the head names the file that moved, and says so when no other test shows red
+first. it stops nothing, since a helper may rightly grow. a helper that lies where
+product code does, or that is reached by a path made as the test runs, is not seen. any other file is `not shown red`: said, and never counted as coverage.
 a proved file whose bytes moved since is named, on a resume too, where the proof is
 kept once product code is written. a run with no red proof stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
@@ -470,12 +478,18 @@ passes on tests that ran, none of which failed, with the exit 0. a run in which
 no test ran, or each was skipped, fails, and so does an error outside the
 tests, in its own words. so does a test file of the place that `files:` names and
 the results hold no test of, as when a config leaves it out. one the project left
-out before the run is said as the run starts and fails nothing. a glob with `!(...)`,
+out before the run is said as the run starts and fails nothing, on a run started with
+`--continue` too. so does a file whose every test is skipped now and was not as the run
+started. one test skipped among others stops nothing: the head says so when more are
+skipped than there were. a new file that a wide glob (`tests/**/*.ts`) names, that is
+not called `.test.` or `.spec.` (or as the glob itself asks) and that holds no test, is
+a helper: said, and it fails nothing. a glob with `!(...)`,
 a bare group or a range in braces is not read here, so a file it names is not missed.
 vitest's `--dangerouslyIgnoreUnhandledErrors` is taken in `suite_args:`, and what it
 hides is this: with it an error nobody handled ends in exit 0, and so does a test
-process that was killed. that one is still told, by the time 0 of its tests; the
-error is not. mend the stray error rather than give the flag. where a flow
+process that was killed. that one is still told, by the time 0 of its file, whether or
+not a test of it had ended; the error is not. `--retry` is taken too, and a test that
+fails now and then passes with it. mend the stray error rather than give the flag. where a flow
 narrows its own pytest command (`pytest tests/unit`, or a `cold:` one), the
 whole suite runs, since the words it narrows by are pytest's. with no
 `suite_timeout:` and none in the flow it has 300 seconds. a whole suite that runs
@@ -495,8 +509,9 @@ file does not load: a control that is not green then, or a failure in a setup fi
 the tests share, is no red. with no `control:` a file that does not load is never a
 red test. after the control the whole suite is run once, and a run is refused when
 that is not green, since each step would be sent back for what was red before it. a
-bug's own failing test is given on a run started with `--continue <commit>`, or left
-out until the tests step writes it. a checkout made with
+bug's own failing test is given on a run started with `--continue HEAD` while it is not
+committed, with `--continue <the commit before it>` once it is, or left out until the
+tests step writes it. a checkout made with
 `--worktree` holds no `node_modules`, so it is refused there too. a resumed run
 finds the place as a step left it: there only a runner that does not run
 refuses, and a control that is not green is printed. with no `control:` the run
