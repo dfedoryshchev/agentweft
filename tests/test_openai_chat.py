@@ -441,3 +441,27 @@ def test_a_key_no_header_can_carry_is_refused_and_not_quoted(
     assert KEY[:8] not in reply.detail
     assert not reply and reply.retryable is False
     assert "key" in reply.detail and reply.metered == budget.UNSENT
+
+
+@pytest.mark.parametrize("error,said", [
+    ({"message": "upstream model is overloaded", "code": 502},
+     "upstream model is overloaded"),
+    ("no such deployment", "no such deployment"),
+    ({"message": "no key " + KEY}, "no key ")])
+def test_an_error_sent_with_a_200_says_what_the_server_said(
+        tmp_path, monkeypatch, error, said):
+    from agentweft.guardrails import redact
+
+    monkeypatch.setattr(redact, "HANDED", set())
+    for body in ({"error": error}, answer(choices=[], error=error)):
+        _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(200, body))
+        assert not reply and reply.retryable is False
+        assert said in reply.detail
+        assert KEY[:8] not in reply.detail
+
+
+@pytest.mark.parametrize("error", [None, [], 5, {}, {"message": None}])
+def test_a_body_with_no_choice_and_no_words_says_that(tmp_path, monkeypatch,
+                                                      error):
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(200, {"error": error}))
+    assert reply.detail == "200 with no choice holding a message"

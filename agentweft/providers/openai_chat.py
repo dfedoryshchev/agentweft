@@ -343,8 +343,13 @@ class OpenAIChat(Provider):
         choice = choices[0] if isinstance(choices, list) and choices else None
         message = choice.get("message") if isinstance(choice, dict) else None
         if not isinstance(message, dict):
+            # a gateway that has begun its answer can only say it failed here
+            error = data.get("error")
+            why = error.get("message") if isinstance(error, dict) else error
+            why = short(why, 120) if isinstance(why, str) else ""
             return Reply("", detail=str(status) + " with no choice holding a"
-                         " message", retryable=False, **got)
+                         " message" + (": " + why if why else ""),
+                         retryable=False, **got)
         refusal = message.get("refusal")
         if isinstance(refusal, str) and refusal.strip():
             return Reply("", detail=DECLINED + " (message refusal): "
