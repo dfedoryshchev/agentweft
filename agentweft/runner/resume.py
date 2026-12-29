@@ -90,8 +90,9 @@ def step_output(run_id, step):
 
 def text_of(p):
     """-> the text of a file the runner wrote, read the way read_text reads
-    it, but past a last letter a stop cut short: replaced, not a traceback."""
-    text = p.read_bytes().decode("utf-8", "replace")
+    it, but past a last letter a stop cut short: replaced, not a traceback.
+    one another process holds for a moment is waited for (`read_again`)."""
+    text = manifest.read_again(p).decode("utf-8", "replace")
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
 

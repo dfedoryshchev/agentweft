@@ -78,21 +78,28 @@ def test_the_place_s_file_gone_is_said_as_the_file(tmp_path, capsys):
     assert "the copy or" not in said
 
 
-def locked(monkeypatch, name, how):
+def locked(monkeypatch, name):
     import pathlib
-    real = getattr(pathlib.Path, how)
 
-    def refused(self, *a, **k):
-        if self.name == name:
-            raise PermissionError(13, "locked")
-        return real(self, *a, **k)
+    from agentweft.runner import manifest
 
-    monkeypatch.setattr(pathlib.Path, how, refused)
+    def refusing(real):
+        def read(path, *a, **k):
+            if pathlib.Path(path).name == name:
+                raise PermissionError(13, "locked")
+            return real(path, *a, **k)
+        return read
+
+    for owner, how in ((manifest, "opened_shared"),
+                       (pathlib.Path, "read_text"),
+                       (pathlib.Path, "read_bytes")):
+        monkeypatch.setattr(owner, how, refusing(getattr(owner, how)))
+    monkeypatch.setattr(manifest, "READ_WAIT", 0.05)
 
 
 def test_a_read_error_is_never_said_as_the_file_gone(tmp_path, monkeypatch):
     run = a_run(tmp_path, monkeypatch, "calc.py", START, START)
-    locked(monkeypatch, "calc.py", "read_text")
+    locked(monkeypatch, "calc.py")
     assert (tmp_path / "calc.py").is_file()
     assert asking.place_cite(run, "calc.py", 2) == (
         None, "could not be read: PermissionError")
@@ -126,7 +133,7 @@ def test_a_cited_file_that_cannot_be_read_is_no_change(tmp_path, monkeypatch):
     seen = asking.seen_of("    return a - b")
     entry = [{"id": "1.1", "spec": [], "cites": [
         {"as": "calc.py:2", "start": "calc.py:2", "why": "", "seen": seen}]}]
-    locked(monkeypatch, "calc.py", "read_text")
+    locked(monkeypatch, "calc.py")
     assert asking.touched_cites(run, [entry]) == []
 
 

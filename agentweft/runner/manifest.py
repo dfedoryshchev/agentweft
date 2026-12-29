@@ -983,6 +983,27 @@ def opened_shared(path):
         raise
 
 
+READ_WAIT = 0.5
+
+
+def read_again(path, secs=None):
+    """-> the bytes of `path`. on Windows a file another process is swapping
+    in or holds open is refused for a moment, so a refusal is tried again
+    until `secs` (READ_WAIT) are over and only then raised: it never says the
+    file is not there. a folder, refused the same way, is raised at once."""
+    import time
+
+    end = time.monotonic() + (READ_WAIT if secs is None else secs)
+    while True:
+        try:
+            with opened_shared(path) as f:
+                return f.read()
+        except PermissionError:
+            if time.monotonic() >= end or Path(path).is_dir():
+                raise
+            time.sleep(0.02)
+
+
 def load(folder):
     """-> the Manifest in a run folder, or None for a run that has none."""
     import time

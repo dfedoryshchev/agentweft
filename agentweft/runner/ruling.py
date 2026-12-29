@@ -58,7 +58,7 @@ from agentweft.guardrails import specfiles
 from agentweft.guardrails.shellwrite import share_of
 from agentweft.orchestrate.decisions import FILE as RULINGS_FILE
 
-from . import lead, verbs
+from . import lead, manifest, verbs
 from .config import SPEC_CHANGE, verdict
 from .handoff import CITE as CITED_LINE
 from .handoff import KEYS, KNOWN, NONE_WORDS, bounds, without
@@ -642,7 +642,7 @@ def as_found(workdir, rel, start=None):
         return None
     if start is None or not getattr(start, "hashed", False):
         try:
-            return path.read_text(encoding="utf-8", errors="replace")
+            return text_now(path)
         except OSError:
             return None
     try:
@@ -653,7 +653,7 @@ def as_found(workdir, rel, start=None):
         data = start.before(key)
     else:
         try:
-            data = path.read_bytes()
+            data = manifest.read_again(path)
         except OSError:
             return None
         known = (start.tests.get(key) or start.specs.get(key)
@@ -1220,11 +1220,13 @@ def unfound_why(workdir, rel, start=None):
         try:
             if path.is_dir():
                 return "is a folder, not a file"
-            if path.exists():
-                path.read_bytes()
+            # a file that is there and gave `as_found` no text was refused,
+            # though it may have been let go by now
+            return now_read(workdir, rel)[1] or (
+                "could not be read" if path.exists()
+                else "was not there when the run started")
         except OSError as e:
             return "could not be read: " + type(e).__name__
-        return "was not there when the run started"
     try:
         key = path.relative_to(start.root).as_posix()
     except (TypeError, ValueError):
@@ -1232,8 +1234,9 @@ def unfound_why(workdir, rel, start=None):
     if key is not None and not start.start and key not in start.loose \
             and any(key in held for held in (start.tests, start.specs,
                                              start.product)):
-        return ("changed since the run started, and outside git the run"
-                " keeps no copy of it as it was")
+        return now_read(workdir, rel)[1] or (
+            "changed since the run started, and outside git the run"
+            " keeps no copy of it as it was")
     return "was not there when the run started"
 
 
@@ -1280,7 +1283,10 @@ def misquote(said, workdir, start=None, who="the answer"):
     lines, why = lines_of(workdir, rel, first, last, start)
     if lines is not None and runs_to(lines, first, last, quote) is not None:
         return ""
-    if moved_to(workdir, rel, first, last, quote, start) is not None:
+    now, held = now_read(workdir, rel)
+    if held:
+        why, lines = rel + " " + held, None
+    elif moved_to(workdir, rel, first, last, quote, start, now) is not None:
         return ""
     if lines is None:
         return who + ' quotes "' + quote + '" from ' + cite + ", and " + why
@@ -1288,24 +1294,41 @@ def misquote(said, workdir, start=None, who="the answer"):
             + " as the run found it")
 
 
-def now_of(workdir, rel):
-    """-> the text of `rel`, a path from `workdir`, as it is now, or None."""
+def text_now(path):
+    """-> the text of the file at `path`, one another process holds for a
+    moment waited for (`manifest.read_again`)."""
+    text = manifest.read_again(path).decode("utf-8", "replace")
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def now_read(workdir, rel):
+    """-> (the text of `rel`, a path from `workdir`, as it is now, "") or
+    (None, why it could not be read), the why "" for one that is not there."""
     path = under(workdir, rel)
     if path is None:
-        return None
+        return None, ""
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return text_now(path), ""
+    except PermissionError as e:
+        return None, "" if os.path.isdir(path) else \
+            "could not be read: " + type(e).__name__
     except (ValueError, OSError):
-        return None
+        return None, ""
 
 
-def moved_to(workdir, rel, first, last, quote, start=None):
+def now_of(workdir, rel):
+    """-> the text of `rel`, a path from `workdir`, as it is now, or None."""
+    return now_read(workdir, rel)[0]
+
+
+def moved_to(workdir, rel, first, last, quote, start=None, now=None):
     """-> (first, last), the lines as the run found them that `quote` reads
-    at lines `first` to `last` of `rel` as it is now, when each line it
-    reads at is one the run left as it was and lines the run added moved
-    (`specfiles.stayed`); else None. a line the run rewrote or added is
-    never one."""
-    was, now = as_found(workdir, rel, start), now_of(workdir, rel)
+    at lines `first` to `last` of `rel` as it is now (`now`, read here when
+    None), when each line it reads at is one the run left as it was and
+    lines the run added moved (`specfiles.stayed`); else None. a line the run
+    rewrote or added is never one."""
+    was = as_found(workdir, rel, start)
+    now = now_of(workdir, rel) if now is None else now
     if was is None or now is None:
         return None
     new = now.split("\n")

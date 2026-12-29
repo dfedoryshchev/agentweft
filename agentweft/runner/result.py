@@ -254,7 +254,10 @@ def head_of(folder):
         return None
     from .resume import text_of
 
-    lines = text_of(path).split("\n")
+    try:
+        lines = text_of(path).split("\n")
+    except OSError as e:
+        return path.name + " could not be read: " + type(e).__name__
     return "\n".join(summary.top(lines))
 
 
