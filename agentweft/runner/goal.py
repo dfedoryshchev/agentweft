@@ -37,7 +37,12 @@ def given(argv):
     text = argv[i + 1]
     if flag == "--goal-file":
         path = Path(text)
-        if not path.is_file():
+        try:
+            there = path.is_file()
+        except OSError as e:
+            raise ValueError("--goal-file " + text + ": "
+                             + (e.strerror or type(e).__name__))
+        if not there:
             raise ValueError("--goal-file " + text + ": no such file")
         try:
             text = path.read_text(encoding="utf-8-sig")

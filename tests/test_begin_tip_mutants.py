@@ -182,3 +182,23 @@ def test_a_count_setting_that_is_no_whole_number_is_said_by_its_name(
     monkeypatch.setenv(name, "abc")
     assert engine.main() == 1
     assert name in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flag", ["--continue", "--goal-file", "verify"])
+def test_a_word_too_long_for_a_file_name_is_said_in_one_line(
+        tmp_path, monkeypatch, capsys, flag):
+    import sys
+
+    from agentweft.runner import cli, engine
+
+    word = "a" * 300
+    a_fake_flow(tmp_path, monkeypatch, flag, word)
+    state.RUNS.mkdir(parents=True, exist_ok=True)
+    if flag == "verify":
+        monkeypatch.setattr(sys, "argv", ["agentweft", "verify", word])
+        assert cli.entrypoint() == 1
+    else:
+        assert engine.main() == 1
+    out = capsys.readouterr().out
+    assert word in out
+    assert "Traceback" not in out

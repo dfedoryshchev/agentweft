@@ -653,7 +653,11 @@ def cmd_verify():
 
     run_id = sys.argv[2]
     folder = state.RUNS / run_id
-    if not folder.is_dir():
+    try:
+        a_run = folder.is_dir()
+    except OSError:
+        a_run = False
+    if not a_run:
         print("no run called " + run_id + " in " + str(state.RUNS))
         return 1
     found = chain.verify(folder)

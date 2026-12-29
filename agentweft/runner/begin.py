@@ -171,7 +171,11 @@ def carried(name, run, fm):
     a name that is a run of this place carries that run's proof, anything
     else is read as a commit the start commit's tests were added after."""
     folder = state.RUNS / name
-    if folder.is_dir():
+    try:
+        a_run = folder.is_dir()
+    except OSError:
+        a_run = False
+    if a_run:
         was = resume.text_of(folder / "workdir").strip() \
             if (folder / "workdir").is_file() else ""
         if not was or Path(was).resolve() != Path(run.workdir).resolve():
