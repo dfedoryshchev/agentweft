@@ -1,6 +1,8 @@
 import datetime
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.runner import engine, resume, stops
@@ -304,3 +306,64 @@ def test_a_continue_naming_a_run_whose_workdir_file_is_cut_says_so(tmp_path):
     run = types.SimpleNamespace(workdir=str(tmp_path), start=None)
     assert begin.carried(folder.name, run, {}) == (
         None, folder.name + " did not work in " + str(tmp_path))
+
+
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="TZ sets the zone only on a POSIX libc")
+def test_resume_with_no_id_takes_the_run_started_last_in_whichever_zone(
+        tmp_path):
+    import os
+    import subprocess
+
+    flow = tmp_path / "flows" / "f"
+    flow.mkdir(parents=True)
+    (flow / "flow.yaml").write_text(
+        "name: f\nsteps:\n  - role: a\n    pause: user\n  - role: b\n"
+        "provider:\n  provider: fake\n  reply: done\n", encoding="utf-8")
+    for name in ("a.md", "b.md"):
+        (flow / name).write_text("say it\n", encoding="utf-8")
+    boot = tmp_path / "boot.py"
+    boot.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "from agentweft.runner import state\n"
+        "state.RUNS = Path('runs').resolve()\n"
+        "from agentweft.runner.cli import entrypoint\n"
+        "sys.exit(entrypoint())\n", encoding="utf-8")
+
+    def said(zone, *flags):
+        env = dict(os.environ, PYTHONPATH=os.getcwd(), TZ=zone)
+        env.pop("AGENTWEFT_RUN_ID", None)
+        got = subprocess.run(
+            [sys.executable, str(boot), "f", "--force"] + list(flags),
+            cwd=str(tmp_path), env=env, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        return got.stdout.decode("utf-8", "replace")
+
+    def made():
+        return set(p.parent.name for p in
+                   (tmp_path / "runs").glob("*/manifest.json"))
+
+    said("UTC0")
+    first = made()
+    # five hours behind: the later run's id has the earlier stamp
+    said("WST5")
+    [last] = made() - first
+    assert "newest run of f: " + last in said("WST5", "--resume")
+
+
+def test_runs_whose_records_say_no_start_keep_the_order_of_their_ids(
+        tmp_path, monkeypatch):
+    import json
+
+    from agentweft.runner import state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path)
+    ids = ["f-2026-08-29-9", "f-2026-08-29-090000", "f-2026-08-30-080000",
+           "f-2026-08-30-080000-2", "f-2026-08-30-080000-10",
+           "f-2026-99-30-080000"]
+    for name in ids:
+        (tmp_path / name).mkdir()
+    (tmp_path / ids[2] / "manifest.json").write_text(json.dumps(
+        {"run": ids[2], "steps": [], "began": "soon"}), encoding="utf-8")
+    assert sorted(resume.runs_for("f")) == sorted(ids)
+    assert [n for n in resume.runs_for("f") if n in ids[1:5]] == ids[1:5]

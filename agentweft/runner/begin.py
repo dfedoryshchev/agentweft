@@ -1194,6 +1194,8 @@ def set_up(unrecorded):
     if found:
         route.ups.update(found.data.get("raised") or {})
     record.data["raised"] = route.ups
+    # the id's stamp is local time, which a move to another zone puts back
+    record.data["began"] = round(started.timestamp(), 3)
     record.data["brief"] = briefing.kept(run.briefed, run.handed)
     record.data["flows"] = str(Path(prompts.FLOW_ROOT[0]).resolve())
     if held:

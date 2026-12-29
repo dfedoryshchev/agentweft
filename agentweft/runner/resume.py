@@ -9,6 +9,7 @@ when the manifest keeps the step as not run and the resume starts at it.
 where a run stopped is read from its own `manifest.json` (see `manifest`); the
 journal is only asked about a run from before there was one.
 """
+import datetime
 import hashlib
 import re
 
@@ -130,7 +131,25 @@ def runs_for(flow):
     named = re.compile("(?:" + re.escape(flow) + "|" + re.escape(stem_of(flow))
                        + r")-\d{4}-\d{2}-\d{2}-\d+(-\d+)?$")
     found = [p.name for p in runs.iterdir() if p.is_dir() and named.match(p.name)]
-    return sorted(found, key=order_of)
+    return sorted(found, key=lambda name: (began(name), order_of(name)))
+
+
+def began(run_id):
+    """-> when the run started, in seconds since the epoch: its record's
+    word, else the local time in its id. an id alone puts a run started
+    after a move to a zone further west before the ones already there."""
+    kept = manifest.load(state.RUNS / run_id)
+    said = kept.data.get("began") if kept is not None else None
+    if isinstance(said, (int, float)) and not isinstance(said, bool):
+        return float(said)
+    m = re.search(r"-(\d{4}-\d{2}-\d{2})-(\d+)(?:-\d+)?$", run_id)
+    for text, stamp in ((m.group(1) + m.group(2), "%Y-%m-%d%H%M%S"),
+                        (m.group(1), "%Y-%m-%d")) if m else ():
+        try:
+            return datetime.datetime.strptime(text, stamp).timestamp()
+        except (ValueError, OverflowError, OSError):
+            pass
+    return 0.0
 
 
 def order_of(run_id):
