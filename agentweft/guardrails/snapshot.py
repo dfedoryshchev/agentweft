@@ -103,10 +103,26 @@ def _read(path):
         return None
 
 
+def code(node):
+    """-> a dump of what the test function `node` runs: its docstring and
+    what it says it returns are words about the test, so neither is in it,
+    but for a call in the second, which runs as the file loads."""
+    body = node.body
+    runs = [ast.dump(n) for n in ast.walk(node.returns or ast.Pass())
+            if isinstance(n, (ast.Call, ast.NamedExpr))]
+    if isinstance(body[0], ast.Expr) and isinstance(
+            body[0].value, ast.Constant) and isinstance(body[0].value.value,
+                                                        str):
+        body = body[1:]
+    return "\n".join([type(node).__name__, node.name, ast.dump(node.args)]
+                     + [ast.dump(n) for n in node.decorator_list] + runs
+                     + ["body"] + [ast.dump(n) for n in body])
+
+
 def test_ids(source, rel):
-    """-> {test id: a dump of its code} for the pytest tests in `source`, or
-    None when it does not parse. an id is `rel::name` or `rel::Class::name`,
-    the form `pytest` takes on its command line."""
+    """-> {test id: a dump of its code (`code`)} for the pytest tests in
+    `source`, or None when it does not parse. an id is `rel::name` or
+    `rel::Class::name`, the form `pytest` takes on its command line."""
     try:
         tree = ast.parse(source)
     except (SyntaxError, ValueError):
@@ -116,7 +132,7 @@ def test_ids(source, rel):
     def walk(body, prefix):
         for node in body:
             if isinstance(node, FUNCTIONS) and node.name.startswith("test"):
-                out[prefix + "::" + node.name] = ast.dump(node)
+                out[prefix + "::" + node.name] = code(node)
             elif isinstance(node, ast.ClassDef) and collected(node):
                 walk(node.body, prefix + "::" + node.name)
 

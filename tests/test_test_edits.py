@@ -1131,3 +1131,17 @@ def test_a_case_added_to_the_list_a_start_test_takes_its_cases_from_extends_it(
         + "    assert len(CASES) == 2" + NL
     assert testedits._python(FILE, read, read.replace(
         "(2, 4)]", "(2, 4), (3, 9)]")).items == SHARED_ITEM
+
+
+def test_a_docstring_or_a_return_annotation_on_a_start_test_is_no_change(
+        tmp_path):
+    first = RIGHT.split(NL)[0]
+    doc = first + NL + '    """students by name."""'
+    for n, head in enumerate((doc, first.replace("():", "() -> None:"))):
+        now = module(RIGHT.replace(first, head))
+        [found] = edits_from(tmp_path / str(n), module(RIGHT), module(now))
+        assert found.items == [], head
+    for n, now in (("emptied", doc + NL), ("run", RIGHT.replace(
+            "():", "() -> setattr(report, 'report', sorted):", 1))):
+        [found] = edits_from(tmp_path / n, module(RIGHT), module(module(now)))
+        assert found.items == [(ID, "changed")]
