@@ -131,6 +131,51 @@ def test_the_first_saved_run_of_a_day_is_1(tmp_path, monkeypatch, capsys):
     assert (state.RUNS / ("once-" + day + "-2.md")).exists()
 
 
+def test_a_run_ending_beside_another_keeps_both_saved_answers(
+        tmp_path, monkeypatch):
+    from agentweft.runner import ending
+
+    a_flow(tmp_path, monkeypatch, "once", ["worker"], tail=FAKE)
+    real, taken = ending.next_run_path, []
+
+    def raced(flow):
+        path = real(flow)
+        if not taken:
+            taken.append(path)
+            path.write_bytes(b"the other run's answer\n")
+        return path
+
+    monkeypatch.setattr("agentweft.runner.ending.next_run_path", raced)
+    assert engine.main() == 0
+    assert taken[0].read_bytes() == b"the other run's answer\n"
+    assert taken[0].with_name(
+        taken[0].name.replace("-1.md", "-2.md")).is_file()
+
+
+def test_a_saved_answer_steps_past_every_name_that_is_taken(tmp_path,
+                                                             monkeypatch):
+    from agentweft.runner import ending
+
+    a_flow(tmp_path, monkeypatch, "once", ["worker"], tail=FAKE)
+    asked = []
+
+    # a disk blind to case holds the name under a spelling the count of
+    # saved runs does not know, so the same number is handed out each time
+    def blind(flow):
+        asked.append(flow)
+        assert len(asked) < 5
+        return state.RUNS / (flow + "-2020-01-01-1.md")
+
+    monkeypatch.setattr("agentweft.runner.ending.next_run_path", blind)
+    state.RUNS.mkdir(parents=True, exist_ok=True)
+    held = [state.RUNS / ("once-2020-01-01-%d.md" % n) for n in (1, 2)]
+    for path in held:
+        path.write_bytes(b"another's")
+    assert engine.main() == 0
+    assert [path.read_bytes() for path in held] == [b"another's"] * 2
+    assert (state.RUNS / "once-2020-01-01-3.md").is_file()
+
+
 def wall_set_back(monkeypatch, secs=5):
     """the wall clock the run's end reads is `secs` behind the one its start
     read: the system clock was set back while the run was going."""

@@ -260,7 +260,16 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     if aside:
         shown = shown.rstrip("\n") + "\n\n" + aside + "\n"
     path = next_run_path(flow)
-    f = open(path, "w", encoding="utf-8")
+    while True:
+        try:
+            f = open(path, "x", encoding="utf-8")
+        except FileExistsError:
+            # another run of the flow ending now took the number, or a disk
+            # blind to case holds it under another spelling: step on by one
+            stem, n = path.stem.rsplit("-", 1)
+            path = path.with_name(stem + "-" + str(int(n) + 1) + ".md")
+            continue
+        break
     f.write(shown)
     f.close()
     print("saved " + str(path) + " (run " + (origin or run_id) + ")")
