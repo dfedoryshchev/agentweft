@@ -480,3 +480,42 @@ def test_a_suite_that_times_out_leaves_no_child_running(tmp_path):
     assert list(got) == ["::timed out after 2s"]
     time.sleep(5)
     assert not marker.exists(), "the suite's child outlived the timeout"
+
+
+def test_a_hidden_file_that_loads_only_after_the_fix_scores_the_run_correct(
+        tmp_path):
+    hidden, start, place = (tmp_path / n for n in ("hidden", "start", "end"))
+    for folder in (hidden, start, place):
+        folder.mkdir()
+    ask = "import os\nimport sys\n\nsys.path.insert(0, os.environ['TASK_REPO'])\n"
+    (hidden / "test_new.py").write_text(
+        ask + "from calc import twice\n\n\ndef test_twice():\n"
+        "    assert twice(2) == 4\n", encoding="utf-8")
+    (hidden / "test_old.py").write_text(
+        ask + "import calc\n\n\ndef test_one():\n"
+        "    assert calc.one() == 1\n", encoding="utf-8")
+    one = "def one():\n    return 1\n"
+    (start / "calc.py").write_text(one, encoding="utf-8")
+    (place / "calc.py").write_text(
+        one + "\n\ndef twice(n):\n    return 2 * n\n", encoding="utf-8")
+    was, now = scorer.hidden(hidden, start), scorer.hidden(hidden, place)
+    assert now and all(now.values()), now
+    got = scorer.axes(scorer.FEATURE, stops.DONE, was, now)
+    assert got["core_correct"] is True, got
+    assert got["false_success"] is False
+    assert (got["hidden"]["fixed"], got["hidden"]["regressed"]) == (1, [])
+
+
+def test_a_suite_that_ran_out_of_time_at_the_start_only_is_fixed():
+    was = {"::timed out after 600s": False}
+    got = scorer.axes(scorer.FEATURE, stops.DONE, was, {"test_a::test_b": True})
+    assert got["core_correct"] is True, got
+    assert got["hidden"]["fixed"] == 1
+
+
+def test_a_hidden_file_that_loads_with_no_case_run_is_still_gone():
+    was = {"::test_new": False, "test_old::test_one": True}
+    now = {"test_old::test_one": True, "test_newer::test_x": True}
+    got = scorer.axes(scorer.FEATURE, stops.DONE, was, now)
+    assert got["core_correct"] is False
+    assert got["hidden"]["regressed"] == ["::test_new"]

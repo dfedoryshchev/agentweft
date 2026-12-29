@@ -196,17 +196,32 @@ def red_first(record):
     return "proven" if all(g.get("ok") for g in ran) else "failed"
 
 
+def loaded(case, end):
+    """-> the cases in `end` that `case` stood for at the start: `case` is
+    the one red case of a file that could not be collected, named by the
+    file, or of a whole suite that ran none."""
+    if not case.startswith("::"):
+        return []
+    name = case[2:]
+    whole = name.startswith(("timed out after ", "no case ran, "))
+    return [c for c in end if not c.startswith("::")
+            and (whole or (c.split("::")[0] + ".").startswith(name + "."))]
+
+
 def axes(kind, word, start, end):
     """-> the axes one run is scored on, from its outcome word and the hidden
     suite at the start and at the end."""
     red_at_start = sorted(c for c, ok in start.items() if not ok)
     red_now = sorted(c for c, ok in end.items() if not ok)
-    fixed = [c for c in red_at_start if end.get(c)]
+    now = {c: loaded(c, end) for c in red_at_start}
+    fixed = [c for c in red_at_start
+             if end.get(c) or (now[c] and all(end[n] for n in now[c]))]
     # a case the run made vanish, by breaking its import or skipping it, is
     # a guard that no longer holds, not one that held, and a red case gone
     # is not one the run fixed
     regressed = sorted(c for c, ok in start.items()
-                       if c not in end or (ok and not end[c]))
+                       if (c not in end and not now.get(c))
+                       or (ok and not end.get(c)))
     broken = [c for c in red_now if c.startswith("::")]
     finished = word.startswith(stops.DONE) and word not in DECLINED
     if kind == PROBE:
