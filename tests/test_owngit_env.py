@@ -265,24 +265,23 @@ def test_the_commit_a_person_signs_off_is_read_by_a_git_off_the_full_folders(
                    for f in env["PATH"].split(os.pathsep))
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="needs an exec bit")
 @pytest.mark.parametrize("first", ["", "."])
 def test_agentweft_s_own_git_is_never_one_the_place_holds(tmp_path,
                                                           monkeypatch, first):
     """a relative entry in PATH, or an empty one, names a folder by the
     current one, which is often the place."""
-    import subprocess
-
-    from agentweft.guardrails import owngit
-
-    mark = tmp_path / "ran"
-    place = tmp_path / "place"
-    place.mkdir()
-    (place / "git").write_text("#!/bin/sh\necho ran > '" + str(mark)
-                               + "'\n", encoding="utf-8")
-    (place / "git").chmod(0o755)
-    monkeypatch.chdir(place)
+    where = place(tmp_path)
+    if sys.platform == "win32":
+        shutil.copy(os.path.join(os.environ["SystemRoot"], "System32",
+                                 "whoami.exe"), where / "git.exe")
+        # the current folder is then searched only where PATH names it
+        monkeypatch.setenv("NoDefaultCurrentDirectoryInExePath", "1")
+    else:
+        (where / "git").write_text("#!/bin/sh\necho the place\n",
+                                   encoding="utf-8")
+        (where / "git").chmod(0o755)
+    monkeypatch.chdir(where)
     monkeypatch.setenv("PATH", first + os.pathsep + os.environ["PATH"])
-    subprocess.run(owngit.argv("-C", str(place), "status"), env=owngit.env(),
-                   capture_output=True, timeout=30)
-    assert not mark.exists()
+    r = subprocess.run(owngit.argv("version"), env=owngit.env(),
+                       capture_output=True, text=True, timeout=30)
+    assert r.stdout.startswith("git version")

@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.clients.claude_code import doctor as client_doctor
 from agentweft.mcp import hooked
-from agentweft.providers import cli_provider
+from agentweft.providers import cli_provider, launcher
 from agentweft.runner import cli, doctor, prompts, settings
 
 REPO = Path(__file__).resolve().parent.parent
@@ -549,13 +549,21 @@ def test_a_path_with_two_blanks_in_it_is_printed_as_it_is():
     'provider: {provider: cli, command: "claude\\0x"}\n',
     "provider: {provider: cli, command: '~no-such-user/claude'}\n",
     "provider: {provider: api, model: 5}\n",
-    '    gates:\n      - gate: command\n        command: ["/no\\0x", "-m",'
+    '    gates:\n      - gate: command\n        command: ["'
+    + ("C:" if sys.platform == "win32" else "") + '/no\\0x", "-m",'
     ' "pytest"]\nprovider: {provider: fake}\n'],
     ids=["provider-list", "command-number", "command-list", "command-nul",
          "command-tilde", "model-number", "python-nul"])
 def test_one_flow_of_odd_values_does_not_end_the_whole_check(
         bare, monkeypatch, capsys, more):
+    import subprocess
+
     monkeypatch.setenv("API_KEY", "not-a-key")
+    if sys.platform == "win32":
+        # the suite's stand-ins find every program and say its version. a
+        # name no system has raises elsewhere before either is asked
+        monkeypatch.setattr(launcher, "search", launcher.on_path)
+        monkeypatch.setattr(cli_provider, "subprocess", subprocess)
     flow_in(bare, more)
     agentweft(monkeypatch, "doctor", "--json", "--flows", "flows")
     checks = json.loads(capsys.readouterr().out)["checks"]
