@@ -53,7 +53,10 @@ it, observed only.
 a declared suite has no replay, so a red a later go shows before any product
 code is written joins the proof there and then (`joins`): `joined` in the
 record is {its file: the step that showed it}, and what the proof held before
-stands without it.
+stands without it. a test there that a step calls wrong once product code is
+written can never be shown red again: with the ruling that called it wrong
+kept beside the proof (`rewritten`), the run goes on without its red
+(`called_wrong`), and the head says so first (`unseen`).
 """
 import ast
 import copy
@@ -171,6 +174,7 @@ class Order(object):
         self.dropped = None
         self.would_drop = []
         self.left = []
+        self.rewritten = {}
         self.watching = {}
 
     def before(self, step, writes):
@@ -185,7 +189,7 @@ class Order(object):
                     " there: no start snapshot, so no red test can be shown")
         if self.lost:
             return step + " writes product code, and " + self.lost
-        if not self.proof and step in self.own:
+        if not self.proof and (step in self.own or self.rewritten):
             return ""
         if not self.proof:
             return (step + " writes product code, and the run holds no red"
@@ -260,6 +264,8 @@ class Order(object):
             return False
         self.proof = proof
         self.lost, self.dropped = "", None
+        for f in proof["tests"]:
+            self.rewritten.pop(f, None)
         return True
 
     def joins(self, step, results):
@@ -305,21 +311,54 @@ class Order(object):
                 at.setdefault("seen", {})[f] = saw
             base.setdefault("joined", {})[f] = step
             self.left = [g for g in self.left if g != f]
+            self.rewritten.pop(f, None)
             changed = True
         return changed
 
-    def called_wrong(self, paths):
+    def called_wrong(self, paths, ruled=None):
         """the tests in the files `paths` (as `norm` keys) are to be written
         again and shown red again: a file that joined the proof leaves it
         alone, one the proof began with takes a proof of this run's own with
-        it."""
+        it. a declared suite cannot show that red once product code is
+        written, so there each file `ruled` ({key: the ruling that calls its
+        test wrong}) names is put in `rewritten` and leaves alone: the run
+        goes on, and the file is never counted as red."""
         proof = self.proof or {}
         hit = [f for f in proof.get("tests") or {} if norm(f) in paths]
         joined = proof.get("joined") or {}
-        if proof.get("how") == "gate" and any(f not in joined for f in hit):
+        own = proof.get("how") == "gate"
+        if ruled and suitegates.of(self.cmd) and self.start is not None \
+                and self.start.hashed and suitegates.moved(self.start):
+            held = suitegates.held(self)
+            hit = [f for f in hit if own or f in joined]
+            for f in hit + [f for f in self.rewritten if norm(f) in paths]:
+                if norm(f) in ruled:
+                    was = held.get(f) or self.rewritten[f]["was"]
+                    self.rewritten[f] = {"ruling": ruled[norm(f)], "was": was}
+            self._leave(hit)
+            if own and not proof["tests"]:
+                self.proof = None
+            elif own and all(f in joined for f in proof["tests"]):
+                proof["step"] = sorted(joined.values())[0]
+                proof["named"] = sorted(proof["tests"])
+                del proof["joined"]
+        elif own and any(f not in joined for f in hit):
             self.proof = None
         else:
             self._leave([f for f in hit if f in joined])
+
+    def unseen(self):
+        """-> a line for each test file of `rewritten`, with the ruling."""
+        out = []
+        for f, held in sorted(self.rewritten.items()):
+            now = self._sha_now(f)
+            if now is not None:
+                out.append(f + (
+                    " was called wrong after the code was there and is as it"
+                    " was, so its red is not counted: " if now == held["was"]
+                    else " was rewritten after the code was there and never"
+                    " seen red: ") + held["ruling"])
+        return out
 
     def _leave(self, files):
         """take `files`, which joined the proof, out of it again."""
@@ -927,6 +966,8 @@ class Order(object):
         held = {"skip": self.skip, "proof": self._on_disk(self.proof)}
         if self.dropped and not self.proof:
             held["dropped"] = self._on_disk(self.dropped)
+        if self.rewritten:
+            held["rewritten"] = self.rewritten
         written_whole(Path(folder) / FILE, json.dumps(
             held, indent=1, sort_keys=True).encode("utf-8"))
 
@@ -1483,6 +1524,11 @@ def load(folder):
     """-> (skip, proof) a run saved in `folder`; ("", None) for none."""
     data = _kept_in(folder)
     return data.get("skip") or "", data.get("proof") or None
+
+
+def rewritten(folder):
+    """-> `Order.rewritten` as a run saved it in `folder`, {} for none."""
+    return _kept_in(folder).get("rewritten") or {}
 
 
 def _kept_in(folder):

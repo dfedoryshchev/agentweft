@@ -1083,6 +1083,7 @@ def set_up(unrecorded):
     uncut = []
     if pick_up:
         run.order.skip, run.order.proof = redorder.load(state.RUNS / pick_up)
+        run.order.rewritten = redorder.rewritten(state.RUNS / pick_up)
         run.skipped, uncut = sacrifice.uncut(
             fm, skips.load(state.RUNS / pick_up))
         lost = run.order.recheck()

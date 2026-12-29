@@ -454,7 +454,9 @@ def red_test(gate, suite, text, want_red):
                          " there is no test to run red")
     files, other = named(text, place)
     if not files and not other and not want_red:
-        files = sorted(f for f in held(gate.order) if _file(f, place))
+        files = sorted(f for f in {
+            **held(gate.order), **(getattr(gate.order, "rewritten", None)
+                                   or {})} if _file(f, place))
         for answer in reversed(gate.earlier):
             if files:
                 break
@@ -483,12 +485,14 @@ def green(gate, suite, files, place):
 
 def red(gate, suite, files, place):
     """red shown in the place. it is the start while no product file moved;
-    after that a test sent back for passes once the run holds a red proof,
-    and what the pass says never calls it red."""
+    after that a test sent back for passes once the run holds a red proof, or
+    the ruling that called it wrong (`Order.rewritten`), and what the pass
+    says never calls it red."""
     start = gate.start
     proof = held(gate.order)
     code = moved(start) if start is not None and start.hashed else []
-    if code and not proof:
+    ruled = getattr(gate.order, "rewritten", None) or {}
+    if code and not proof and not ruled:
         return gate.broke("could not show red: product code is written ("
                           + short(code) + ") and " + NO_REPLAY)
     asked, extra = list(files), []
@@ -538,7 +542,7 @@ def red(gate, suite, files, place):
             would.append(holds_none(suite, f, ran.outcome, start)
                          or f + " was added, the " + LINE + " line does not"
                          " name it, and it shows nothing: " + said)
-    if not proof and not shown:
+    if not proof and not shown and not code:
         return gate.fail("the test passed before the patch: "
                          + ", ".join(files))
     out = gate.ok()
@@ -843,19 +847,20 @@ def red_first(gate, suite):
                              or "the run took no start snapshot"))
     proof = getattr(order, "proof", None) or {}
     proved = held(order)
-    if not proved:
+    ruled = getattr(order, "rewritten", None) or {}
+    if not proved and not ruled:
         return gate.broke("could not show red: no red-test gate saw a test"
                           " fail before the code, and " + NO_REPLAY)
     place = place_of(gate)
-    there = [f for f in sorted(proved) if _file(f, place)]
-    gone = [f for f in sorted(proved) if f not in there]
+    there = [f for f in sorted({**proved, **ruled}) if _file(f, place)]
+    gone = [f for f in sorted({**proved, **ruled}) if f not in there]
     if not there:
         return gate.fail(", ".join(gone) + ", shown red before the code, is"
                          " gone from the place, so nothing shows the change"
                          " is tested")
     record, files, would, bad, uncounted = [], {}, [], None, []
     now = others(suite, start)
-    for f in there + [n for n in written(suite, start) if n not in proved]:
+    for f in there + [n for n in written(suite, start) if n not in there]:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
         helper = "" if f in proved else holds_none(suite, f, ran.outcome,

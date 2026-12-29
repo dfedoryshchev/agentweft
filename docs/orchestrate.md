@@ -456,7 +456,11 @@ against the start cannot be shown any more. a test sent back for then passes
 the gate, since the run holds its red proof already: one that is green is
 listed as a pin, one that fails is said to fail on the code as it is now, and
 neither is called red. a run with no red proof stops there with `could not
-show red: product code is written`.
+show red: product code is written`. a test a step calls wrong once product code
+is written (`WRONG TEST:`, with the spec line that says so) does not end the run: the
+step that wrote it writes it again, that file leaves the red proof, and the head says
+first that it `was rewritten after the code was there and never seen red`, with who
+called it wrong and by which line. it counts as not shown red.
 
 the red-first gate runs each test file the run added or changed, and each its
 red proof is on, in the place with the change in, and every one has to pass. the
@@ -477,7 +481,8 @@ first. it stops nothing, since a helper may rightly grow. a helper that lies whe
 product code does, or that is added since and reached by a path or an alias that does
 not hold its name from a test that did load, is not seen. any other file is `not shown red`: said, and never counted as coverage.
 a proved file whose bytes moved since is named, on a resume too, where the proof is
-kept once product code is written. a run with no red proof stops there. a flow with
+kept once product code is written. a run with no red proof and no test ruled wrong as
+above stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
 declared suite.
 

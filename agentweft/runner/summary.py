@@ -1205,6 +1205,9 @@ def red_counts(g, proof, passes=None):
     no red proof shown by a gate or `g` kept no tests."""
     tests = [t for t in g.get("tests") or []
              if isinstance(t, dict) and t.get("test")]
+    if not proof and tests and all(t["before"] == NOT_SHOWN for t in tests):
+        return "0 written first and red; " + str(len(tests)) + " more, " \
+            + NOT_SHOWN + " (no coverage)"
     if not proof or proof.get("how") != "gate" or not tests:
         return ""
     ids = set(i for i in proof.get("ids") or [] if isinstance(i, str))
@@ -3102,7 +3105,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
-          project_file=""):
+          project_file="", unseen=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3135,6 +3138,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     the run ends (`undone.unproved`), first of what would stop the run, and
     `proof_gone` its files and tests no longer in the place (`Order.gone`),
     `proof_idle` its tests switched off inside their file (`Order.idle`).
+    `unseen` is a line for each test written again once the code was there and
+    never seen red (`Order.unseen`), the first of the head.
     `shadowed` is every tripwire hit of a run with `police: shadow`, a line
     each, and `police` that run's police section (`police.handoff_lines`),
     empty in any other mode. `told` is a line per passage addressed to an
@@ -3168,6 +3173,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     if not stopped and title(changes, every):
         out[0] = out[0] + " - " + title(changes, every)
     out.append("")
+    out.extend(unseen)
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
                                     else "") for p in passes)
@@ -3552,6 +3558,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     out.extend("- " + s for s in sized)
     if order:
         out.append("- test order: " + order)
+    out.extend("- " + line for line in unseen)
     if kept:
         out.append("- commits: " + kept)
     out.extend(suite)

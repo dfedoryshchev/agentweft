@@ -326,6 +326,7 @@ def go(leg):
                               held=not redorder.ordered(fm)
                               or bool(run.order.skip or run.order.proof),
                               proof=run.order.proof,
+                              unseen=run.order.unseen(),
                               unproved=unproved,
                               proof_gone=observed_or_why(run.order.gone)[0],
                               proof_idle=observed_or_why(run.order.idle)[0],
@@ -833,7 +834,7 @@ def go(leg):
                 run.wrong_back(step, writer, tests, told)
                 # with none left the kept one stays: it holds while its test
                 # is as it was, for a leg cut off before the writer went
-                if run.order.proof:
+                if run.order.proof or run.order.rewritten:
                     keep_proof()
                 out = handed_to(writer)
                 came_from = step

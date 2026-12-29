@@ -804,6 +804,105 @@ def test_a_joined_test_called_wrong_leaves_the_proof_alone(web, wrong, left):
     assert B not in web.order.said()
 
 
+RULED = 'worker.md called it wrong by docs/spec.md:3 "in order."'
+
+
+def ruled_wrong(web, *files):
+    keys = {redorder.norm(f) for f in files}
+    web.order.called_wrong(keys, {k: RULED for k in keys})
+
+
+def test_a_test_ruled_wrong_once_code_is_there_does_not_end_the_run(
+        web, tmp_path):
+    coded(web)
+    ruled_wrong(web, A)
+    assert web.order.proof is None
+    put(web.place, A, "other")
+    r = web.red(said(A))
+    assert r.ok and "not shown red" in r.detail and not r.files
+    order = picked_up(web, tmp_path / "run")
+    order.rewritten = redorder.rewritten(tmp_path / "run")
+    assert order.before("worker.md", "product") == ""
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["not shown red"]
+    assert summary.red_counts({"tests": r.tests}, order.proof) == (
+        "0 written first and red; 1 more, not shown red (no coverage)")
+    assert order.unseen() == [A + " was rewritten after the code was there and"
+                              " never seen red: " + RULED]
+    # a case a reviewer asks for after it is no end of the run either
+    put(web.place, B, "more")
+    assert web.red(said(B)).ok
+    (web.place / A).unlink()
+    (web.place / B).unlink()
+    assert not first(web).ok and order.unseen() == []
+
+
+def test_a_test_ruled_wrong_that_fails_now_goes_on_to_the_code(web):
+    coded(web)
+    ruled_wrong(web, A)
+    put(web.place, A, "more")
+    r = web.red(said(A))
+    assert r.ok and "fails on the code as it is now" in r.detail
+    assert not first(web).ok
+    put(web.place, UTIL, "export const more = 1")
+    assert first(web).ok
+
+
+def test_a_test_ruled_wrong_and_left_as_it_was_is_not_said_to_be_rewritten(
+        web):
+    coded(web)
+    ruled_wrong(web, A)
+    assert web.order.unseen() == [
+        A + " was called wrong after the code was there and is as it was, so"
+        " its red is not counted: " + RULED]
+
+
+@pytest.mark.parametrize("code", [True, False])
+def test_with_no_ruling_or_no_code_a_wrong_test_is_shown_red_again(web, code):
+    if code:
+        coded(web)
+        web.order.called_wrong({redorder.norm(A)})
+    else:
+        put(web.place, A, "count")
+        web.proves(said(A))
+        ruled_wrong(web, A)
+    assert web.order.proof is None and web.order.unseen() == []
+    assert "holds no red test yet" in web.order.before("w.md", "product")
+    put(web.place, A, "more")
+    r = web.red(said(A))
+    assert r.ok is not code and r.broke is code
+
+
+@pytest.mark.parametrize("wrong, left", [(A, B), (B, A)])
+def test_a_true_red_beside_a_test_ruled_wrong_stays_counted(
+        web, tmp_path, wrong, left):
+    joined(web)
+    put(web.place, UTIL, CODED)
+    ruled_wrong(web, wrong)
+    put(web.place, wrong, "!pass")
+    assert web.red(said(wrong)).ok
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and list(suitegates.held(order)) == [left]
+    assert order.said() == ("red before any product code: red-test on tester.md"
+                            " (" + left + ", written)")
+    r = first(web)
+    assert r.ok and {t["test"]: t["before"] for t in r.tests} == {
+        left: "red", wrong: "not shown red"}
+    assert summary.red_counts({"tests": r.tests}, order.proof) == (
+        "1 written first and red; 1 more, not shown red (no coverage)")
+
+
+def test_a_test_ruled_wrong_that_is_seen_red_after_all_is_counted(web):
+    """the code was taken out again, so the place is the start."""
+    coded(web)
+    ruled_wrong(web, A)
+    assert web.order.unseen()
+    git(web.place, "checkout", "--", UTIL)
+    put(web.place, A, "more")
+    web.proves(said(A))
+    assert web.order.unseen() == []
+
+
 # --- the other readers of one test
 
 

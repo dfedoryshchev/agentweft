@@ -537,13 +537,21 @@ class Run(object):
         """send the tests `step` called wrong back to `writer`: the claims at
         the end of its prompt, and the red proof they gave dropped
         (`Order.called_wrong`), so the corrected tests have to be shown red
-        again before product code."""
+        again before product code. each claim goes with its test: it is the
+        ruling a test whose red cannot be shown again is rewritten under."""
         self.gate_said[writer] = told
         self.ups[writer] = self.ups.get(writer, 0) + 1
         if writer != step:
             self.gate_said[step] = wrongtest.back_to(writer, tests)
+        ruled = {}
+        for test, why, spec in wrongtest.claims(told):
+            ruled.setdefault(redorder.norm(test.partition("::")[0]),
+                             testlog.hidden(step + " called it wrong by "
+                                            + spec
+                                            + (" (" + why + ")" if why
+                                               else "")))
         self.order.called_wrong(set(
-            redorder.norm(t.partition("::")[0]) for t in tests))
+            redorder.norm(t.partition("::")[0]) for t in tests), ruled)
 
     def keep_in(self, folder, origin=None):
         """every provider of this run notes a refused shell write in folder,

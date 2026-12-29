@@ -265,6 +265,41 @@ def test_a_joined_test_called_wrong_is_off_the_proof_on_a_resume_too(web):
     assert ": 1 written first and red; 1 more, not shown red" in head_of(web)
 
 
+def unseen(f):
+    return (f + " was rewritten after the code was there and never seen red:"
+            " patcher.md called it wrong by " + SPEC + ':3 "every list is in'
+            ' order." (it pins another order)')
+
+
+@pytest.mark.parametrize("f", [A, C])
+def test_a_test_called_wrong_once_code_is_there_does_not_end_the_run(web, f):
+    """a coder that finds a wrong test while it codes is ordinary work."""
+    code, asked = called_wrong(web, f, WORKER)
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert asked[-3:] == ["patcher.md", "worker.md", "patcher.md"]
+    assert page.split(NL)[2] == unseen(f)
+    assert page.count(unseen(f)) == 2
+    assert ": 1 written first and red; 1 more, not shown red" in head_of(web)
+
+
+def test_the_ruling_is_there_on_the_next_leg_too(web):
+    """the only test of the run, cut off after it was written again."""
+    put(web.place, SPEC, "# lists" + NL + NL + "every list is in order.")
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [TESTER], "patcher.md": [
+            CLAIM.format(A), errors.Outage("hit your limit", "7pm")]}, {
+        "worker.md": [[(A, "count")], [(A, "other")]],
+        "patcher.md": [[CODED]]})
+    assert code == stops.EXIT_STOP and asked[-1] == "patcher.md"
+    code, _ = web.run("fix-with-test", {"patcher.md": [WORKER]}, {},
+                      "--resume", web.folder().name, again=True)
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK, page
+    assert page.split(NL)[2] == unseen(A)
+    assert ": 0 written first and red; 1 more, not shown red" in head_of(web)
+
+
 def test_a_run_cut_off_as_its_only_test_is_written_again_carries_on(web):
     """no code is written yet and the test is as it was shown red: the next
     leg starts at the step that called it wrong."""
