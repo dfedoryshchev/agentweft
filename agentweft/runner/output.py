@@ -112,7 +112,7 @@ def resumed_of(argv):
 def run(fmt, main):
     """-> the exit code of a run on a JSON face; `main` runs the leg."""
     from .begin import RUN_ID, given_wrong, let_go_ids, new_run_id
-    from .engine import console
+    from .engine import console, cut_short
 
     console()
     out = sys.stdout
@@ -162,7 +162,7 @@ def run(fmt, main):
         try:
             found = ended_as(leg, flow, code, kept)
             emit(out, found)
-            return found["exit"]
+            return found["exit"] or int(cut_short())
         except KeyboardInterrupt:
             continue
     return stops.EXIT_INTERRUPT

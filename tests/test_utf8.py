@@ -6,6 +6,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import gates
 from agentweft.runner import cli, engine, prompts, resume
@@ -362,3 +364,73 @@ def test_a_piped_run_on_an_ascii_locale_prints_utf8():
          " engine.console(); print(" + ascii(SAID) + ")"],
         capture_output=True, env=env, cwd=os.getcwd()).stdout
     assert out.replace(b"\r\n", b"\n") == (SAID + "\n").encode("utf-8")
+
+
+def a_run_printing_to(tmp_path, stdout, *flags, argv=("f", "--force")):
+    """start a two-step run on the fake provider in a process of its own,
+    its runs in tmp_path/runs. -> the process, its stderr in tmp_path/err."""
+    import subprocess
+
+    flow = tmp_path / "flows" / "f"
+    flow.mkdir(parents=True)
+    (flow / "flow.yaml").write_text(
+        "name: f\nsteps:\n  - role: worker\n  - role: closer\n"
+        "provider:\n  provider: fake\n  reply: done\n", encoding="utf-8")
+    for step in ("worker.md", "closer.md"):
+        (flow / step).write_text("do the thing.\n", encoding="utf-8")
+    boot = tmp_path / "boot.py"
+    boot.write_text(
+        "import sys\nfrom pathlib import Path\n"
+        "from agentweft.runner import state\n"
+        "state.RUNS = Path('runs').resolve()\n"
+        "from agentweft.runner.cli import entrypoint\n"
+        "sys.exit(entrypoint())\n", encoding="utf-8")
+    env = dict(os.environ, PYTHONPATH=os.getcwd())
+    env.pop("AGENTWEFT_RUN_ID", None)
+    with open(tmp_path / "err", "wb") as err:
+        return subprocess.Popen(
+            [sys.executable, str(boot)] + list(argv) + list(flags),
+            cwd=str(tmp_path), env=env, stdin=subprocess.DEVNULL,
+            stdout=stdout, stderr=err)
+
+
+def went_to_its_end(tmp_path, proc):
+    code = proc.wait(timeout=300)
+    err = (tmp_path / "err").read_bytes().decode("utf-8", "replace")
+    assert "Traceback" not in err and "Exception ignored" not in err, err
+    assert code == 0, err
+    [made] = (tmp_path / "runs").glob("*/handoff.md")
+    assert ": done" in made.read_text(encoding="utf-8").splitlines()[0]
+
+
+@pytest.mark.parametrize("flags", [
+    (), ("--output-format", "json"), ("--output-format", "stream-json")],
+    ids=["text", "json", "stream-json"])
+def test_a_run_whose_reader_went_away_goes_on_to_its_end(tmp_path, flags):
+    import subprocess
+
+    proc = a_run_printing_to(tmp_path, subprocess.PIPE, *flags)
+    # what `| head -1` does, before the first line
+    proc.stdout.close()
+    went_to_its_end(tmp_path, proc)
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"),
+                    reason="needs a device that is always full")
+def test_a_run_whose_log_is_on_a_full_disk_goes_on_to_its_end(tmp_path):
+    with open("/dev/full", "wb") as full:
+        proc = a_run_printing_to(tmp_path, full)
+    went_to_its_end(tmp_path, proc)
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"),
+                    reason="needs a device that is always full")
+@pytest.mark.parametrize("argv", [["f", "--force", "--output-format", "json"],
+                                  ["list", "--json"]], ids=["run", "list"])
+def test_an_answer_a_full_disk_cut_short_is_no_success(tmp_path, argv):
+    with open("/dev/full", "wb") as full:
+        proc = a_run_printing_to(tmp_path, full, argv=argv)
+    assert proc.wait(timeout=300) == 1
+    err = (tmp_path / "err").read_text(encoding="utf-8")
+    assert "Traceback" not in err
+    assert "the disk is full" in err.splitlines()[-1]

@@ -685,16 +685,18 @@ def cmd_worktree():
 def command(name):
     """-> the exit code of one of COMMANDS. `--flows` is read here, so it
     names the folder for every command and not only for a run."""
-    from .engine import console
+    from .engine import console, cut_short
 
-    console()
+    # these three end when nobody reads them; the others do their work first
+    console(keep=name not in ("events", "mcp", "client"))
     if "--flows" in sys.argv:
         i = sys.argv.index("--flows")
         if len(sys.argv) <= i + 1:
             print("--flows needs a directory")
             return 1
         FLOW_ROOT[0] = sys.argv[i + 1]
-    return COMMANDS[name]()
+    code = COMMANDS[name]()
+    return 1 if cut_short() and not code else code
 
 
 HELP = ("--help", "-h")

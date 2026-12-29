@@ -95,9 +95,73 @@ def given_place(argv):
     return "."
 
 
-def console():
+class Quiet(object):
+    """a stream that is let go of once nothing takes what is written to it:
+    a reader that went away (`| head -1`), a full disk under a log. the run
+    was paid for and is written in its own folder, so it goes on in silence.
+    `gone` says it was, and `full` why when the disk had no room."""
+
+    def __init__(self, stream):
+        self.stream = stream
+        self.gone = False
+        self.full = ""
+
+    def __getattr__(self, name):
+        return getattr(self.stream, name)
+
+    def let_go(self, e):
+        # the stream still holds the text it could not hand on and writes it
+        # again as the process ends, so its file is what has to change
+        self.gone = True
+        self.full = self.full or errors.disk_full(e)
+        nowhere = os.open(os.devnull, os.O_WRONLY)
+        try:
+            os.dup2(nowhere, self.stream.fileno())
+        finally:
+            os.close(nowhere)
+
+    def write(self, text):
+        try:
+            return self.stream.write(text)
+        except OSError as e:
+            self.let_go(e)
+            return len(text)
+
+    def flush(self):
+        try:
+            self.stream.flush()
+        except OSError as e:
+            self.let_go(e)
+
+
+def quiet(stream):
+    """-> `stream` as Quiet, or itself where it is a terminal, has no file
+    under it or is Quiet already."""
+    try:
+        if isinstance(stream, Quiet) or stream.isatty():
+            return stream
+        stream.fileno()
+    except (AttributeError, OSError, ValueError):
+        return stream
+    return Quiet(stream)
+
+
+def cut_short():
+    """whether a full disk took part of what a command printed, said on
+    stderr: whoever reads that file must not take it for the whole answer."""
+    if not isinstance(sys.stdout, Quiet):
+        return False
+    sys.stdout.flush()
+    if sys.stdout.full:
+        print(sys.stdout.full + ", so what was printed is cut short",
+              file=sys.stderr)
+    return bool(sys.stdout.full)
+
+
+def console(keep=True):
     """output piped to a file or a program is UTF-8; on a terminal a
-    character the console has no byte for is printed as `?`.
+    character the console has no byte for is printed as `?`. with `keep` the
+    command outlives the reader of its output (`Quiet`).
 
     a model answers in any script and a Windows console is often cp1252, so
     printing an answer raised after the run's work was done and written down.
@@ -111,6 +175,8 @@ def console():
                 stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
+    if keep:
+        sys.stdout, sys.stderr = quiet(sys.stdout), quiet(sys.stderr)
 
 
 def retry(fn, cap=3, sleep=time.sleep):
