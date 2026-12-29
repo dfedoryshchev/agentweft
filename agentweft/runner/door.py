@@ -116,7 +116,7 @@ def leg_of(folder):
     path = Path(str(kept(Path(folder).name)) + ".json")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return {}
     return data if isinstance(data, dict) else {}
 
@@ -238,7 +238,7 @@ def started_legs():
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             continue
         argv = argv_of(data)
         if not argv:
@@ -394,7 +394,7 @@ def holder_run(place):
         return "", ""
     try:
         data = json.loads(hold_path(place).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         data = None
     origin = data.get("origin") if isinstance(data, dict) and \
         data.get("run") == leg else None
@@ -416,7 +416,7 @@ def holder(place):
         return None
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("run"), str):
         return "" if age < HOLD_FRESH else None
@@ -481,7 +481,7 @@ def hold_of(seen):
     """-> the leg id a hold's text names, None when it names none."""
     try:
         data = json.loads(seen or "")
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     run = data.get("run") if isinstance(data, dict) else None
     return run if isinstance(run, str) and run else None
@@ -567,7 +567,7 @@ def held_for(path, run_id):
     """whether the hold at `path` reads as taken for `run_id`."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return False
     return isinstance(data, dict) and data.get("run") == run_id
 
@@ -579,7 +579,7 @@ def not_for(path, run_id):
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return True
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return False
     run = data.get("run") if isinstance(data, dict) else None
     return isinstance(run, str) and run != run_id
@@ -609,7 +609,7 @@ def held_by(place, run_id, pid):
             try:
                 origin = json.loads(path.read_text(
                     encoding="utf-8")).get("origin")
-            except (OSError, ValueError, AttributeError):
+            except (OSError, ValueError, AttributeError, RecursionError):
                 origin = None
             path.write_text(json.dumps({"run": run_id,
                                         "origin": origin or run_id,

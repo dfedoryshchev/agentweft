@@ -187,7 +187,7 @@ def held(run):
         stamp = time.time()
     try:
         data = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict):
         data = {}

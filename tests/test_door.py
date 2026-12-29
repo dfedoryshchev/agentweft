@@ -11,7 +11,7 @@ import pytest
 
 sys.path.insert(0, ".")
 from agentweft.orchestrate import decisions
-from agentweft.runner import cli, door, events, report
+from agentweft.runner import cli, door, events, report, stopping
 from test_budget_pause import a_flow
 
 pytestmark = pytest.mark.usefixtures("operator_home_for_legs")
@@ -457,3 +457,32 @@ def test_a_leg_finds_its_flow_where_it_is_now_when_the_kept_folder_is_gone(
     assert "no flow called f" not in capsys.readouterr().out
     assert code == 0
     assert door.status(got["run"])["status"] == "completed"
+
+
+def test_a_leg_s_files_nested_too_deep_still_let_status_and_cancel_answer(
+        legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["NEEDS: which colour?"]}))
+    got = door.start("f", place=a_place(legs))
+    for path in (legs / "runs" / door.LEGS).iterdir():
+        if path.suffix in (".json", ".end"):
+            path.write_bytes(b"[" * 200000)
+    assert door.status(got["run"])["status"] == "input_required"
+    assert door.cancel(got["run"])["status"] == "cancelled"
+    stopping.run_path(got["run"]).write_bytes(b"[" * 200000)
+    assert door.status(got["run"])["status"] == "cancelled"
+
+
+def test_a_place_hold_nested_too_deep_is_no_hold_a_start_reads(legs,
+                                                               monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["done a"], "b.md": ["done b"]}))
+    place = a_place(legs)
+    hold = door.hold_path(place)
+    hold.parent.mkdir(parents=True, exist_ok=True)
+    hold.write_bytes(b"[" * 200000)
+    assert door.hold_of("[" * 200000) is None
+    assert door.held_for(hold, "f-1") is False
+    assert door.not_for(hold, "f-1") is False
+    os.utime(hold, (0, 0))
+    assert door.start("f", place=place)["exit"] == 0

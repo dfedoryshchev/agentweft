@@ -524,7 +524,7 @@ def registered(leg):
     """-> what the leg said it owns, None when it said nothing readable."""
     try:
         data = json.loads(registration(leg).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     if not isinstance(data, dict) or data.get("kind") not in (
             JOB, SESSION, LEDGER, NONE) or not isinstance(data.get("pid"),
@@ -537,7 +537,7 @@ def ended(leg):
     """-> the end the leg wrote as its last act, None when it wrote none."""
     try:
         data = json.loads(end_path(leg).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
     return data if isinstance(data, dict) else None
 
