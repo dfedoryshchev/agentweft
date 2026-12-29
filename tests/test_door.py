@@ -486,3 +486,43 @@ def test_a_place_hold_nested_too_deep_is_no_hold_a_start_reads(legs,
     assert door.not_for(hold, "f-1") is False
     os.utime(hold, (0, 0))
     assert door.start("f", place=place)["exit"] == 0
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0,
+                    reason="a folder's mode keeps out only a user who is not"
+                    " root, and only on posix")
+def test_a_runs_folder_with_no_legs_yet_that_cannot_be_written_refuses_a_start(
+        legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])])
+    runs = legs / "runs"
+    runs.mkdir(exist_ok=True)
+    assert not (runs / door.LEGS).exists()
+    runs.chmod(0o555)
+    try:
+        with pytest.raises(ValueError) as refused:
+            door.start("f", place=None)
+    finally:
+        runs.chmod(0o755)
+    assert str(runs / door.LEGS) in str(refused.value)
+
+
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0,
+                    reason="a folder's mode keeps out only a user who is not"
+                    " root, and only on posix")
+def test_a_legs_folder_that_cannot_be_written_refuses_cancel_and_answer(
+        legs, monkeypatch):
+    a_flow(legs, monkeypatch, "f", [("a", []), ("b", [])],
+           tail=fake({"a.md": ["NEEDS: which colour?"]}))
+    got = door.start("f", place=a_place(legs))
+    folder = legs / "runs" / door.LEGS
+    folder.chmod(0o555)
+    try:
+        with pytest.raises(ValueError) as cancelled:
+            door.cancel(got["run"])
+        with pytest.raises(ValueError) as answered:
+            door.answer(got["run"], "answer", "blue")
+    finally:
+        folder.chmod(0o755)
+    assert str(folder) in str(cancelled.value)
+    assert str(folder) in str(answered.value)
+    assert door.status(got["run"])["status"] == "input_required"

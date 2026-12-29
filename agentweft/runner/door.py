@@ -329,7 +329,10 @@ def new_id(flow):
     one process or two, step on to -2, -3."""
     base = flow + "-" + now().strftime("%Y-%m-%d-%H%M%S")
     folder = Path(state.RUNS) / LEGS
-    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise ValueError(unwritten(folder, e))
     run_id, n = base, 1
     while True:
         if not os.path.lexists(str(Path(state.RUNS) / run_id)):
@@ -338,8 +341,16 @@ def new_id(flow):
                 return run_id
             except FileExistsError:
                 pass
+            except OSError as e:
+                raise ValueError(unwritten(folder, e))
         n = n + 1
         run_id = base + "-" + str(n)
+
+
+def unwritten(folder, e):
+    """-> the one line for a verb that cannot write in `folder`."""
+    return ("agentweft cannot write in " + str(folder) + ": "
+            + (e.strerror or str(e)))
 
 
 def put_new(path, text):
@@ -1792,7 +1803,10 @@ def cancel(run, by="operator:cli", wait=None):
     if finishing(found):
         raise Ended(FINISHING % run)
     origin = found["run"]
-    asked, made = stopping.ask_run(origin, by)
+    try:
+        asked, made = stopping.ask_run(origin, by)
+    except OSError as e:
+        raise ValueError(unwritten(stopping.run_path(origin).parent, e))
     begun = time.monotonic()
     hard = None
     while True:
