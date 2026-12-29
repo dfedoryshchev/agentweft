@@ -22,11 +22,10 @@ NL = chr(10)
 NEW = "tests/test_added.py"
 ADDED = LETTER.replace("test_letter", "test_added")
 README = "report sorts the names." + NL
-# the recorded form: the answer ends its sentence, and what it says of the
-# test follows
-CONFIRMS = ("EDIT 1: confirm. The test pins the order the task asks for, and it"
-            " passes on the current code. One small slip: its evidence cites"
-            " report.py:1, the rule is on line 2." + NL)
+REASON = ("The test pins the order the task asks for, and it passes on the"
+          " current code. One small slip: its evidence cites report.py:1, the"
+          " rule is on line 2.")
+CONFIRMS = "EDIT 1: confirm" + NL + REASON + NL
 
 
 def ran(tmp_path, monkeypatch, writes, says=CONFIRMS, mode="", with_lead=True):
@@ -66,6 +65,7 @@ def test_an_added_test_the_lead_confirms_is_kept_and_said_on_the_head(
     assert "; lead: " + lead.CONFIRMED in handoff()
     ruled = decisions.read(place)[-1]
     assert "EDIT 1 " + NEW + ": " + lead.CONFIRMED in ruled.decided
+    assert REASON in ruled.decided
     assert retro.OBSERVED_NOTE not in ruled.decided
     patch = (folders()[-1] / retrofence.PATCH).read_text(encoding="utf-8")
     assert "+++ b/" + NEW in patch and "# proposed" not in patch
@@ -113,6 +113,8 @@ def test_what_is_no_green_added_test_is_put_back(tmp_path, monkeypatch, rel,
 @pytest.mark.parametrize("says", [
     "looks fine to me" + NL, "EDIT 1: confirm - only if it is needed" + NL,
     "EDIT 1: confirm. But only once the operator agrees." + NL,
+    "EDIT 1: confirm. This test is wrong: the spec asks for the input order."
+    + NL, "EDIT 1: confirm. " + REASON + NL,
     "EDIT 1: reject - the order is tested already" + NL])
 def test_an_added_test_the_lead_did_not_confirm_is_put_back(
         tmp_path, monkeypatch, says):

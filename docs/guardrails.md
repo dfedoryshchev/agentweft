@@ -948,11 +948,12 @@ keeps it; `EDIT <n>: reject - <why>` puts it back from the bytes the fence
 kept, before any commit, with no ticket; `EDIT <n>: reject - later` puts it
 back as the nice-to-do it would have been; `EDIT <n>: push back - <what is
 wrong>` puts it back, the lead's words its ticket. a line that opens any
-other way, a confirm its line goes on from (`confirm - only if ...` is not
-a confirm; `confirm.` with sentences after it is, unless one of them takes it
-back or hangs it on something: `But ...`, `only if`, `unless`), a reject or push back with no words, and a number answered twice
-decide nothing: the edit stays, `lead: not decided by the lead`. what the
-lead decided is one entry in decisions.md as the lead's; under `retro_edits:
+other way, a confirm with anything but a full stop after the word on its line
+(`confirm - only if ...` and `confirm. It asserts nothing.` alike), a reject
+or push back with no words, and a number answered twice decide nothing: the
+edit is `lead: not decided by the lead`, and stays but under `retro_edits:
+observe`. a confirm's reason is the line right under it. what the lead
+decided, that reason beside it, is one entry in decisions.md as the lead's; under `retro_edits:
 observe` a confirm there reads `confirmed, observed: put back and kept as
 proposed`. `later` is read in any case. the page is one
 call of the call cap the run keeps for it, beside the retro's; a lead that

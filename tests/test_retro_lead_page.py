@@ -189,7 +189,7 @@ def test_a_confirm_with_words_after_it_decides_nothing():
             2: (lead.CONFIRMED, "")}, words
 
 
-# the recorded answer: the confirm ends its sentence and remarks follow it
+# an answer a lead gave: the confirm ends its sentence and remarks follow it
 REMARKS = (". The test pins the shared-inputs-only choice for the two options"
            " that would change the counted letters, and covers the `cannot"
            " write <path>` rule at TASK.md:31. All 3 cases pass on the current"
@@ -197,19 +197,53 @@ REMARKS = (". The test pins the shared-inputs-only choice for the two options"
            " `_inputs(p)` is on line 65.")
 
 
-def test_a_confirm_that_ends_its_sentence_is_read_whatever_it_remarks():
-    for form in ("EDIT 1: confirm" + REMARKS, "- **EDIT 1: confirm.** It holds.",
-                 "EDIT 1: Confirm. caf\xe9.py reads the same."):
+def test_a_confirm_is_the_word_alone_and_whatever_follows_it_decides_nothing():
+    for form in ("EDIT 1: confirm", "EDIT 1: Confirm.", "- **EDIT 1: confirm.**",
+                 "  EDIT 1: `confirm`  "):
         assert lead.edits_read(form + NL, 1) == {1: (lead.CONFIRMED, "")}, form
+    for form in ("EDIT 1: confirm" + REMARKS,
+                 "- **EDIT 1: confirm.** It holds.",
+                 "EDIT 1: Confirm. caf\xe9.py reads the same.",
+                 "EDIT 1: confirm. This test is wrong: the spec says 4.",
+                 "EDIT 1: confirm. It asserts nothing.",
+                 "EDIT 1: confirm. Remove it, another test pins the order.",
+                 "EDIT 1: confirm. Only once the operator agrees.",
+                 "EDIT 1: confirm?", "EDIT 1: confirm, mostly"):
+        assert lead.edits_read(form + NL, 1) == {}, form
 
 
-def test_a_confirm_whose_remark_takes_it_back_decides_nothing():
-    for words in ("But only once the operator agrees.", "No, reject it.",
-                  "Keep it only if the name stays.", "It holds. If it is red,"
-                  " put it back.", "Provided the suite is green.",
-                  "It holds as long as the README does."):
-        assert lead.edits_read("EDIT 1: confirm. " + words + NL, 1) == {}, \
-            words
+def test_marks_around_the_word_of_an_answer_change_no_answer():
+    for mark in ("`", "**", "_"):
+        said = NL.join("EDIT " + str(n) + ": " + mark + verb + mark + rest
+                       for n, (verb, rest) in enumerate((
+                           ("confirm", ""), ("reject", " - no"),
+                           ("push back", " - x"), ("confirm", " it")), 1))
+        assert lead.edits_read(said + NL, 4) == {
+            1: (lead.CONFIRMED, ""), 2: (lead.REJECTED, "no"),
+            3: (lead.PUSHED, "x")}, mark
+
+
+def test_the_line_under_a_confirm_is_its_reason():
+    reason = "The test pins the order the task asks for."
+    for under in (reason, "- " + reason, "  " + reason):
+        assert lead.edits_read("EDIT 1: confirm." + NL + under + NL
+                               + "EDIT 2: confirm" + NL, 2) == {
+            1: (lead.CONFIRMED, reason), 2: (lead.CONFIRMED, "")}, under
+    for under in ("", NL + "The page is read.", "EDIT 2 is fine",
+                  "HANDOFF" + NL + "DID:" + NL + "- read" + NL + "END HANDOFF",
+                  "```" + NL + "The page is read." + NL + "```"):
+        assert lead.edits_read("EDIT 1: confirm" + NL + under + NL, 1) == {
+            1: (lead.CONFIRMED, "")}, under
+
+
+def test_a_confirms_reason_is_recorded_beside_the_verdict(tmp_path,
+                                                          monkeypatch):
+    _, place = led(tmp_path, monkeypatch, "EDIT 1: confirm" + NL
+                   + "The flag is spelled so in the code." + NL)
+    assert (place / "README.md").read_text(encoding="utf-8") == EDITED
+    [ruled] = decisions.read(place)
+    assert "EDIT 1 README.md: " + lead.CONFIRMED + " - The flag is spelled so" \
+        " in the code." in ruled.decided
 
 
 def test_reject_later_is_read_whatever_its_case():

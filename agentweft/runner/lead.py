@@ -554,34 +554,27 @@ UNDECIDED, NO_LEAD = "not decided by the lead", "none"
 REJECTED_BY = "rejected by the lead: "
 LATER_BY = "rejected by the lead for later: "
 PUSHED_BY = "pushed back by the lead: "
-EDIT_LINE = re.compile(r"^[\s*_`-]*EDIT\s+(\d+)[\s*_`]*:\s*"
-                       r"(confirm|reject|push\s+back)(.*?)[\s*_`.]*$", re.I)
+EDIT_LINE = re.compile(r"^[\s*_`-]*EDIT\s+(\d+)[\s*_`]*:[\s*_`]*"
+                       r"(confirm|reject|push\s+back)[*_`]*(.*?)[\s*_`.]*$",
+                       re.I)
 REASON = re.compile(r"^\s+-\s+(\S.*)$")
 LATER_WORD = re.compile(r"^later(?:$|[\s:;,.-]+(.*)$)", re.I)
-REMARK = re.compile(r"^[*_`]*\.[*_`]*\s+(\S.*)$")
-SENTENCE = re.compile(r"(?<=[.;:!?])\s+")
-# a remark that opens a sentence so, or says so anywhere, takes the confirm
-# back or hangs it on something
-OPENS_BACK = re.compile(
-    r"^\W*(?:actually|after|although|assuming|but|except|first|however|if|"
-    r"instead|no|nope|not|once|only|push|provided|reject|though|unless|until|"
-    r"wait|when)\b", re.I)
-SAYS_BACK = re.compile(
-    r"\b(?:only|but|and)\s+(?:if|once|when|after|with)\b|\b(?:provided|unless|"
-    r"assuming|as\s+long\s+as|on\s+condition|subject\s+to|reject|push\s+back|"
-    r"(?:put|take)\s+(?:it|this)\s+back)\b", re.I)
+ANSWERS_EDIT = re.compile(r"^[\s*_`-]*EDIT\s+\d+\b", re.I)
 HUNK_LINES = 40
 
 
-def confirms(rest):
-    """whether what follows the word confirm on its line leaves it standing:
-    nothing, or a full stop and then sentences none of which takes it back
-    or puts a condition on it."""
-    if not rest.strip():
-        return True
-    m = REMARK.match(rest)
-    return bool(m) and not SAYS_BACK.search(m.group(1)) and not any(
-        OPENS_BACK.match(s) for s in SENTENCE.split(m.group(1)))
+def reason_under(lines, i):
+    """-> the line right under line `i` of an answer's visible `lines`
+    ([(its number, its text)]), "" when it is blank, answers an edit or opens
+    the handoff block, or when a fence or a quote stands between."""
+    from .handoff import OPEN
+
+    if i + 1 == len(lines) or lines[i + 1][0] != lines[i][0] + 1:
+        return ""
+    under = lines[i + 1][1].strip()
+    if ANSWERS_EDIT.match(under) or OPEN.match(under):
+        return ""
+    return re.sub(r"^[-*+]\s+", "", under)
 
 
 def edits_page(entries, hunks):
@@ -615,12 +608,14 @@ def edits_page(entries, hunks):
 
 def edits_read(output, count):
     """-> {number: (verdict, the lead's words)} of each `EDIT <n>:` line of
-    a lead's answer outside fences and quotes, numbers 1 to `count` only; a
-    confirm its line goes on from or takes back (`confirms`), a reject or
-    push back with no words, and every answer to a number answered twice,
-    decide nothing."""
+    a lead's answer outside fences and quotes, numbers 1 to `count` only. a
+    confirm is the word alone, a full stop at most after it, its words the
+    line under it (`reason_under`): no reading of a remark on its own line
+    tells one that takes it back. such a confirm, a reject or push back with
+    no words, and every answer to a number answered twice, decide nothing."""
     out, twice = {}, set()
-    for _, line in verbs.visible(output or ""):
+    lines = verbs.visible(output or "")
+    for i, (_, line) in enumerate(lines):
         m = EDIT_LINE.match(line.rstrip())
         if not m:
             continue
@@ -634,9 +629,9 @@ def edits_read(output, count):
             continue
         said = REASON.match(rest)
         if verb == "confirm":
-            if not confirms(rest):
+            if rest.strip():
                 continue
-            out[n] = (CONFIRMED, "")
+            out[n] = (CONFIRMED, reason_under(lines, i))
         elif said is None:
             continue
         elif verb == "push back":
