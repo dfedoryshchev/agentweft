@@ -76,7 +76,7 @@ def load(folder):
     """-> what a run kept of its commits in `folder`, or None."""
     try:
         return json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 

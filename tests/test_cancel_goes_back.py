@@ -150,3 +150,12 @@ def test_a_place_with_changes_is_left_and_the_head_says_so(tmp_path,
     said = manifest.load(at.run(front1205.BUILD)).data["cancelled"]["place"]
     assert said.startswith("left on " + kept["branch"])
     assert any(said in l for l in head_of(at))
+
+
+def test_a_commits_record_nested_too_deep_leaves_the_close_whole(
+        tmp_path, monkeypatch):
+    at, kept = a_cancelled_place(tmp_path, monkeypatch)
+    (at.run(front1205.BUILD) / commits.FILE).write_bytes(b"[" * 200000)
+    door.closed_on(at.run(front1205.BUILD), dict(CLOSED))
+    assert on(at.place) == kept["branch"]
+    assert "cancelled" in manifest.load(at.run(front1205.BUILD)).data
