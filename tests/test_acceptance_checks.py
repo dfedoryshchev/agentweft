@@ -386,3 +386,13 @@ def test_a_file_git_was_told_to_skip_is_not_read_as_removed(place):
         acceptance.lay_now(place.workdir, there)
         assert (there / "calc.py").is_file()
         assert (there / "TASK.md").is_file()
+
+
+def test_a_check_that_skips_every_test_now_meets_no_item(place):
+    skipped = ("import pytest" + NL + "from calc import mul" + NL + NL
+               + "def test_mul():" + NL
+               + "    pytest.skip('no such module here')" + NL
+               + "    assert mul(2, 3) == 6" + NL)
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6", skipped))
+    assert r.detail.startswith("0 of 2 requested items met"), r.detail
+    assert "now could not run" in r.detail

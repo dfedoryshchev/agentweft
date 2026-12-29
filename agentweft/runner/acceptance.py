@@ -159,7 +159,10 @@ def outcome(cmd, name, where, timeout):
         # cannot collect; it counts only beside a pass on the place now
         return COLLECT
     if r.returncode == 0:
-        return "green"
+        from agentweft.guardrails.gates.command_gate import no_test_ran
+
+        why = no_test_ran(argv, (r.stdout or "") + "\n" + (r.stderr or ""))
+        return "could not run (exit 0, " + why + ")" if why else "green"
     return "could not run (exit " + str(r.returncode) + ")"
 
 
