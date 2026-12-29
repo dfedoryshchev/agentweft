@@ -952,3 +952,38 @@ def test_what_a_killed_leg_left_running_takes_its_lock_away_first(tmp_path):
         done = tree.kill("f-1", said=said)
     assert done is True
     assert not lock.exists()
+
+
+def test_a_killed_leg_s_session_number_used_again_is_not_its_tree(
+        tmp_path, listed, monkeypatch):
+    from agentweft.runner import door, reaper, state
+
+    procs, sent = listed
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(tree, "zombie", lambda pid: False)
+    leg = "f-2026-12-03-200000"
+    said = {"pid": 1000, "born": "b1000", "sid": 1000, "kind": tree.SESSION}
+    register(leg, **said)
+    procs[1500] = (1500, 1000, "b1500")
+    monkeypatch.setattr(reaper.os, "read", lambda fd, n: b"")
+    assert reaper.main([leg, str(tmp_path / "runs"), json.dumps(said)]) == 0
+    assert procs == {}
+    # days later another session has the number, its leader gone as well
+    procs[2001] = (2001, 1000, "b2001")
+    assert door.swept(leg) is True
+    assert door.judged(leg) == (True, tree.SESSION)
+    assert set(procs) == {2001}
+
+
+def test_a_reaper_calls_no_later_leg_of_the_id_empty(
+        tmp_path, listed, monkeypatch):
+    from agentweft.runner import reaper, state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    leg = "f-2026-12-03-200000"
+    register(leg, pid=3000, born="b3000", sid=3000, kind=tree.SESSION)
+    monkeypatch.setattr(reaper.os, "read", lambda fd, n: b"")
+    reaper.main([leg, str(tmp_path / "runs"), json.dumps(
+        {"pid": 1000, "born": "b1000", "sid": 1000, "kind": tree.SESSION})])
+    listed[0][3000] = (3000, 3000, "b3000")
+    assert tree.members(leg) == [3000]

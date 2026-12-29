@@ -754,6 +754,9 @@ def members(leg, said=None):
     said = said or registered(leg)
     if said is None or said["kind"] == NONE:
         return None
+    if said.get("emptied") is True:
+        # its reaper ended it: what has its number now is not of this leg
+        return []
     if said["kind"] == JOB:
         if sys.platform != "win32":
             return None
