@@ -55,7 +55,9 @@ def check(text, invariants):
 
 
 def _red_test(g, red):
-    return g.get("gate") == "red-test" and bool(g.get("red", True)) == red
+    from .gates.redtest_gate import truth
+
+    return g.get("gate") == "red-test" and truth(g.get("red", True)) is red
 
 
 # what a gate shows when it passes, in the words a promise says it with. a

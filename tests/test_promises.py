@@ -1,5 +1,7 @@
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import promises
 
@@ -88,3 +90,16 @@ def test_a_run_whose_promises_were_all_checked_says_nothing_extra(
     line = a_finished_run(tmp_path, monkeypatch, ["every line names a file"])
     assert "not checked" not in line
     assert "  ok  " in line
+
+
+@pytest.mark.parametrize("red,shows", [("false", "passes with the patch"),
+                                       ("no", "passes with the patch"),
+                                       ("true", "fails on the unpatched code")])
+def test_a_red_test_gate_given_red_as_a_quoted_word_shows_what_it_checks(
+        red, shows):
+    steps = [{"prompt": "t.md", "gates": [
+        {"gate": "red-test", "red": red, "command": ["python", "-m", "pytest"]}]}]
+    promised = ["the test fails on the unpatched code",
+                "the test passes with the patch"]
+    by = dict(promises.shown_by(steps, promised))
+    assert [p for p in promised if by[p]] == ["the test " + shows]
