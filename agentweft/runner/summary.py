@@ -3590,13 +3590,24 @@ def carry_on(needs, command):
 def settled(decided, passes, run_id):
     """-> the questions a ruling on record answered in this run or a leg
     before it, as points. a ruling another run was given settles nothing
-    here."""
+    here. an answer that hands the question back (`ruling.handed_back`)
+    settles it for the passes up to the end of the leg that asked, the place
+    of the last under `until`: a later pass that asks again opens it, and
+    what the lead then decides has its own entry."""
     runs = set([run_id] + [p["run"] for p in passes if p.get("run")])
     out = []
     for d in decided or []:
         found = ruling.settled(d)
-        if found and found[0] in runs:
-            out.append(front.asked_point(found[1]))
+        if not found or found[0] not in runs:
+            continue
+        p = front.asked_point(found[1])
+        if ruling.handed_back(ruling.answered(d)):
+            asked = [n for n, q in enumerate(passes)
+                     if q.get("run") == found[0]]
+            if not asked:
+                continue
+            p["until"] = asked[-1]
+        out.append(p)
     return out
 
 

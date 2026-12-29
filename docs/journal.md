@@ -1073,13 +1073,16 @@ it answers, in order:
   `--answer` settled is under
   the rulings, not here, so a finished run needs nothing: the same question
   in any step's block or doubts, on the leg it was asked in or a later one,
-  is settled with it. a ruling given to another run settles nothing here, and
-  a question the run stops on again is still shown. a question a later step
-  answered is not open either, so the one decision is picked from what is
-  still open: a later step's `led to:` the record holds, or a later step's
-  VERIFIED claim its transcript backs, names a test the question names by its
-  exact id (`test_x`, or `tests/a.py::test_x`). only that link answers: a
-  question that names no test, or a test name that only shares words with
+  is settled with it. a `you decide` settles the question for the passes
+  before it alone: one a later pass leaves in its block or doubts again, with
+  no lead's decision on record, waits on the operator here (the outcome and
+  the exit do not change for it). a ruling given to another run settles
+  nothing here, and a question the run stops on again is still shown. a
+  question a later step answered is not open either, so the one decision is
+  picked from what is still open: a later step's `led to:` the record holds,
+  or a later step's VERIFIED claim its transcript backs, names a test the
+  question names by its exact id (`test_x`, or `tests/a.py::test_x`). only
+  that link answers: a question that names no test, or a test name that only shares words with
   it, stays open. the answered one is in the full record under `## answered
   in the run`, with what answered it (`answered by tester.md, pass 4 of the
   run: led to tests/a.py::test_x`). `- none: nothing

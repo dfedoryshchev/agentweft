@@ -348,16 +348,18 @@ def questions(passes, extra=(), asking=None, settled=()):
     `asking` is the passes whose NEEDS / CONFLICT nobody has answered yet;
     None takes them from every pass. `settled` is the questions a ruling on
     record answered, as points: one of them asked again is not open, and a
-    doubt that asks it is not a doubt either. each point a pass raised keeps
-    the pass's place in `passes` under `at`; an `extra` point has none. a
-    question of the flow's lead's own block, open here, has its
+    doubt that asks it is not a doubt either; one with an `until` is
+    answered for the passes up to that place alone. each point a pass raised
+    keeps the pass's place in `passes` under `at`; an `extra` point has none.
+    a question of the flow's lead's own block, open here, has its
     recommendation said as the lead's on a question the run did not record
     as decided (UNRECORDED), whatever the recommendation says of itself."""
     out, taken = [], set()
     here = [None]
 
     def add(p):
-        if not any(same(p, q) for q in settled):
+        if not any(same(p, q) and here[0] <= q.get("until", here[0])
+                   for q in settled):
             p["at"] = here[0]
             out.append(p)
 
