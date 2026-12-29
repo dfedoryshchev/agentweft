@@ -313,7 +313,7 @@ def go(leg):
                               headline=worktrees.headline(made),
                               project_file=" ".join(filter(None, (
                                   run.project.said(),
-                                  suites.said(run.suites)))),
+                                  suites.said(run.suites, run.start)))),
                               signed=signed,
                               spec_files=fm.get("spec_files"),
                               off=getattr(fm, "off", ()),

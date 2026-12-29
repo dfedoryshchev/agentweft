@@ -74,6 +74,8 @@ TIMEOUT = 300
 CONFIGS = ("pytest.ini", ".pytest.ini", "pyproject.toml", "tox.ini",
            "setup.cfg")
 JUNIT_OFF = "no:junitxml"
+NO_PYTEST = "the project's tests are on a declared suite, so no pytest is" \
+    " started"
 
 
 class Replay(object):
@@ -117,7 +119,11 @@ def pytest_at(cmd):
 
 def base_of(cmd):
     """-> the flow's own way of starting pytest, up to `pytest`, from a test
-    command, or `python -m pytest`."""
+    command, or `python -m pytest`; [] for the command of a declared suite
+    (`suites.Command`): that project never said it has a pytest, so none is
+    started for the python tests beside it."""
+    if getattr(cmd, "suite", None) is not None:
+        return []
     at = pytest_at(cmd)
     return list(PYTEST) if at is None else list(cmd)[:at + 1]
 
@@ -277,6 +283,8 @@ def run_tests(base, files, there, timeout, keep=None):
     load keeps its error, and the ids of the others run without it.
     `keep(console, results file)` keeps the run with the run's record, when
     given."""
+    if not base:
+        return None, NO_PYTEST
     with tempfile.TemporaryDirectory(prefix="agentweft-results-") as tmp:
         path = Path(tmp) / "results.xml"
         r, why = pytest_ran(base, ["--junitxml=" + str(path)], files, there,
@@ -329,6 +337,8 @@ def tests_in(start, files, base, timeout, now, as_left=(), keep=None):
     """-> (outcomes, "") of `files` on the start state, with the product and
     the start test files in `as_left` as they are now when `now`, or (None,
     why). `keep` is the run's `testlog.Kept`, None to keep nothing."""
+    if not base:
+        return None, NO_PYTEST
     try:
         with worktree.temporary(start.root, start.start) as tree:
             if now:
@@ -425,7 +435,7 @@ def replay(start, cmd=None, timeout=TIMEOUT, green=None, known=None,
     returns (outcomes, "") or (None, why), the run's suite baseline.
     `as_left` names the start test files every change of which a ruling
     covers; they are laid out as they are now (`lay_out_now`)."""
-    if start is None or not start.hashed:
+    if start is None or not start.hashed or not base_of(cmd):
         return Replay()
     files = modules(start)
     if not files or not changed(start.product, start.product_now()):

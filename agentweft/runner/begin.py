@@ -1363,7 +1363,7 @@ def set_up(unrecorded):
         record.data["project"] = str(run.project.path)
         print(run.project.said())
     if run.suites:
-        print(suites.said(run.suites))
+        print(suites.said(run.suites, run.start))
         none = suites.unmatched(run.suites, [
             run.start.from_place(rel) for rel in run.start.tests]) \
             if run.start is not None and run.start.hashed else []

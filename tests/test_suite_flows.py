@@ -302,6 +302,38 @@ def test_what_the_control_writes_is_part_of_the_start(web, monkeypatch):
 CONFIG = "vitest.config.ts"
 
 
+def test_python_tests_beside_the_suite_are_said_and_start_no_pytest(
+        web, monkeypatch, capsys):
+    """a web repo with one python script's test, on a machine whose python
+    holds no pytest: nothing of it can end the run."""
+    from agentweft.guardrails import starttests
+
+    ran = []
+    monkeypatch.setattr(starttests, "pytest_ran",
+                        lambda *a: ran.append(a) or (None, "no pytest"))
+    put(web.place, "tools/test_x.py", "def test_x(): pass")
+    git(web.place, "add", ".")
+    git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+        "-qm", "tools")
+    code, _ = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "count")]], "worker.md": [[CODE]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_OK and ran == [], page
+    said_so = "tests: unit on vitest. the 1 python test file beside it (tools" \
+        "/test_x.py) is not run again after a change."
+    assert said_so in capsys.readouterr().out
+    assert page.count(said_so) == 1
+    cmd = suites.Suite({"name": "u", "runner": "vitest", "files": ["*"],
+                        "start": ["node", "v.mjs"]}).command(True)
+    assert starttests.base_of(cmd) == []
+    assert starttests.run_tests([], ["tools/test_x.py"], web.place, 9) == (
+        None, "the project's tests are on a declared suite, so no pytest is"
+        " started")
+    assert ran == []
+
+
 def test_a_worker_that_narrows_the_suite_does_not_end_the_run_done(web):
     code, asked = web.run("build-feature", {
         "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],

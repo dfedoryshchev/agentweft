@@ -157,6 +157,8 @@ def ensure(start, cmd, root, timeout=starttests.TIMEOUT):
     if not files:
         return None, "no python test module when the run started"
     base = starttests.base_of(cmd)
+    if not base:
+        return None, starttests.NO_PYTEST
     key = key_of(start, base)
     path = Path(root) / (CACHE + key + ".json")
     found = cached(path)

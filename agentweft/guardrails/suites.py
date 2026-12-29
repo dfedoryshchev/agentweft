@@ -182,10 +182,18 @@ def _pytests(cmd):
         and starttests.pytest_at(cmd) is not None
 
 
-def said(found):
-    """-> the head's words on the declared suites, "" for none."""
-    return "; ".join("tests: " + s.name + " on " + s.runner
-                     for s in found) + "." if found else ""
+def said(found, start=None):
+    """-> the head's words on the declared suites, "" for none, and on the
+    python test files `start` found beside them, which nothing runs."""
+    if not found:
+        return ""
+    beside = starttests.modules(start) \
+        if start is not None and start.hashed else []
+    return "; ".join("tests: " + s.name + " on " + s.runner for s in found) \
+        + "." + (" the " + str(len(beside)) + " python test file"
+                 + ("" if len(beside) == 1 else "s") + " beside it ("
+                 + _first(beside) + (") is" if len(beside) == 1 else ") are")
+                 + " not run again after a change." if beside else "")
 
 
 def told(found):
