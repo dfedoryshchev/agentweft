@@ -87,8 +87,9 @@ def test_a_failing_test_is_red_and_becomes_the_runs_proof(web):
                         " equality")
     proof = web.order.proof
     assert list(proof["tests"]) == [A] and proof["source"] == "written"
+    # the green side asks after the tests that failed, by their names
     assert proof["seen"][A] == ["red", "AssertionError: expected 3 to be 4 //"
-                                " Object.is equality"]
+                                " Object.is equality", {"sums > is red": 1}]
     assert web.order.before("worker.md", "product") == ""
 
 
@@ -342,6 +343,8 @@ def test_a_red_in_a_file_the_run_found_says_to_read_which_test_it_was(web):
     r = web.proves(said("src/old.test.ts"))
     assert r.detail.endswith("(the run found this file: read that the failing"
                              " test is one the step wrote)")
+    assert r.would == ["src/old.test.ts was there before the run: read that"
+                       " the test that failed in it is one the step wrote"]
 
 
 # --- the green side

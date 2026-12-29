@@ -64,8 +64,10 @@ ADAPTERS = {
 # what one test file did in a run (`outcome`)
 RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
     "red", "green", "load", "none", "stray", "broke", "refused")
-# `why` is what the failure itself said, "" for a state that has none
-Outcome = namedtuple("Outcome", "state said why", defaults=("",))
+# `why` is what the failure itself said, "" for a state that has none, and
+# `cases` is {name: [passed, failed, neither]}, how many cases of the file by
+# that name did each
+Outcome = namedtuple("Outcome", "state said why cases", defaults=("", None))
 # the suite vitest's newer junit reporter writes for an unhandled error
 STRAYS = "vitest unhandled errors"
 WITHIN = " > "
@@ -242,7 +244,7 @@ def outcome(suite, file, exit, results, console=""):
         why = _why(red[0])
         return Outcome(RED, str(len(red)) + " of " + _tests(len(tests))
                        + " failed. " + _cut(red[0].get("name") or "")
-                       + (": " + why if why else ""), why)
+                       + (": " + why if why else ""), why, _counted(held))
     if unloaded is not None:
         why = _why(unloaded)
         return Outcome(LOAD, file + " did not load, so no test in it ran"
@@ -261,7 +263,8 @@ def outcome(suite, file, exit, results, console=""):
             threw or file + " has " + str(skipped) + ", all skipped"))
     if exit == 0:
         return Outcome(GREEN, _tests(len(tests)) + " ran, none failed" + (
-            ", " + str(skipped) + " skipped" if skipped else ""))
+            ", " + str(skipped) + " skipped" if skipped else ""),
+            cases=_counted(held))
     return Outcome(STRAY, ended + ", but the " + _tests(len(tests)) + " that"
                    " ran passed: " + (threw or _outside(root, file)))
 
@@ -410,6 +413,14 @@ def _sorted(file, parts):
             tests.append(c)
     return held + killed, None if refused else unloaded, setups, tests, \
         skipped, refused, len(killed)
+
+
+def _counted(cases):
+    out = {}
+    for c in cases:
+        n = out.setdefault(c.get("name") or "", [0, 0, 0])
+        n[2 if c.find("skipped") is not None else 1 if _failed(c) else 0] += 1
+    return out
 
 
 def _refusal(case):

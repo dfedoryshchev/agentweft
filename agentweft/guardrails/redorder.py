@@ -325,7 +325,7 @@ class Order(object):
                 if not new and f in (held.get("text") or {}):
                     shown["text"][f] = held["text"][f]
         base["again"] = dict((k, shown[k]) for k in (
-            "step", "gate", "tests", "nodes", "text"))
+            "step", "gate", "tests", "nodes", "text", "seen") if k in shown)
         base.pop("since", None)
         return True
 
@@ -1380,7 +1380,7 @@ def carry_run(folder, run_id, start):
         return None, ("the tests " + run_id + " proved red are not as they"
                       " were: " + ", ".join(moved))
     return {"how": "carried", "from": "run " + run_id,
-            "tests": dict(proof["tests"])}, ""
+            "tests": dict(proof["tests"]), **suitegates.seen_in(proof)}, ""
 
 
 def carry_commit(start, rev, cmd):
@@ -1409,10 +1409,11 @@ def carry_commit(start, rev, cmd):
         return None, ("no test file changed between " + rev + " and the place"
                       " as it starts")
     gate = RedFirstGate(command=cmd)
-    carried, kinds = {}, {}
+    carried, kinds, seen = {}, {}, {}
     for rel in rels:
         f = start.from_place(rel)
-        said, kind = gate.one(cmd, f, start.place)
+        said, kind = suitegates.carried(cmd.suite, f, start.place, seen) \
+            if suitegates.of(cmd) else gate.one(cmd, f, start.place)
         new = _git(start.root, "cat-file", "-e", rev + ":" + rel) is None
         # a test file that did not exist at `rev` failing to import is the
         # usual red of a feature not written yet: the name it imports is
@@ -1425,4 +1426,4 @@ def carry_commit(start, rev, cmd):
         carried[f] = start.tests[rel]
         kinds[f] = kind or "assertion"
     return {"how": "carried", "from": rev[:12], "tests": carried,
-            "kinds": kinds}, ""
+            "kinds": kinds, **suitegates.seen_in({"seen": seen})}, ""

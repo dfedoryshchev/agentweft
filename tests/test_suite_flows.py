@@ -122,6 +122,15 @@ def test_build_feature_runs_whole_on_vitest(web, capsys):
         .split(NL)[0]
 
 
+def test_a_run_whose_proved_test_is_skipped_now_is_not_done(web):
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "!skipif count")]], "worker.md": [[CODE]]})
+    assert code == stops.EXIT_STOP and "reviewer.md" not in asked
+    assert "nothing shows the change mends it" in web.sent[-1]
+
+
 def test_a_guard_the_reviewer_asks_for_does_not_end_the_run(web):
     """the case is green on the code, as it was on the start: a pin, and the
     run goes on from the reviewer after."""

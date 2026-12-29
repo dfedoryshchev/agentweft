@@ -6,7 +6,8 @@ import sys
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import redorder, snapshot, testlog
+from agentweft.guardrails import (redorder, snapshot, suitegates, suites,
+                                  testlog)
 from agentweft.guardrails.gates.base import machines
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
 from agentweft.runner import gating, leftred, summary, undone
@@ -98,8 +99,65 @@ def test_a_proved_file_whose_bytes_moved_is_named(web):
     put(web.place, A, "other")
     r = first(web)
     assert r.ok and r.would == [
-        A + " is not as it was when it was shown red: read that the test that"
-        " failed is still in it"]
+        A + " is not as it was when it was shown red: the test that failed is"
+        " still in it by its name, so read that it still asks the same"]
+
+
+def test_a_test_that_failed_and_is_skipped_now_is_no_red_then_green(web):
+    """nothing in the file moved: a condition in it reads the new code."""
+    put(web.place, A, "!skipif count")
+    web.proves(said(A))
+    put(web.place, "src/util.ts", "export const count = 1")
+    r = first(web)
+    assert not r.ok and not r.broke
+    assert r.detail == (
+        "src/a.test.ts holds what it held when it was shown red, and `sums >"
+        " is red`, which failed before the code, is skipped now."
+        " nothing shows the change mends it until that test runs and passes")
+    assert r.tests == [{"test": A, "before": "not shown red", "kind": "",
+                        "after": "green"}]
+
+
+@pytest.mark.parametrize("cases, words", [
+    ({"sums > is red": [0, 0, 1]}, "is skipped now"),
+    ({}, "is not in the results now"),
+    ({"sums > is red": [1, 0, 1]}, "is skipped now"),
+    ({"sums > is red": [1, 0, 0]}, "ran 2 times then and 1 now"),
+    ({"sums > is red": [2, 0, 0], "more": [0, 0, 1]}, "")])
+def test_each_test_that_failed_has_to_run_and_pass(cases, words):
+    seen = ["red", "AssertionError: 1", {"sums > is red": 2}]
+    green = suites.Outcome(suites.GREEN, "", "", cases)
+    got = suitegates.not_mended(seen, green, False)
+    assert got == (words and "`sums > is red`, which failed before the code, "
+                   + words)
+
+
+def test_a_renamed_test_in_a_moved_file_is_said_and_not_counted(web):
+    coded(web)
+    put(web.place, A, "!pass and the red one has another name")
+    r = first(web)
+    assert r.ok and r.detail.startswith(
+        "no test file is shown red before the code and green now; not counted"
+        " as red then green: src/a.test.ts (`sums > is red`, which failed")
+    assert r.would == [
+        "src/a.test.ts is not counted as red then green: `sums > is red`,"
+        " which failed before the code, is not in the results now: renamed or"
+        " taken out"]
+    assert summary.red_counts({"tests": r.tests}, web.order.proof) == (
+        "0 written first and red; 1 more, not shown red (no coverage)")
+
+
+def test_a_second_red_of_the_same_file_is_the_one_asked_after(web):
+    """a tests step that goes again before any code shows its rewrite red."""
+    put(web.place, A, "count")
+    web.proves(said(A))
+    web.order.proof["seen"][A][2] = {"an older name": 1}
+    put(web.place, A, "other")
+    r = web.red(said(A))
+    assert web.order.shown_again("tester.md", "tests", [r], said(A))
+    put(web.place, "src/util.ts", "export const other = 1")
+    r = first(web)
+    assert r.ok and not r.would and r.tests[0]["before"] == "red"
 
 
 def test_a_proved_file_that_is_gone_is_named_and_never_the_only_proof(web):
@@ -221,6 +279,14 @@ def test_tests_carried_from_a_commit_have_to_be_red_by_their_results(web):
         proof, why = redorder.carry_commit(snapshot.take(web.place), "HEAD",
                                            cmd)
         assert bool(proof) is held, why
+        if how == "count":
+            carried = proof
+    assert carried["seen"][A][2] == {"sums > is red": 1}
+    web.order.proof = carried
+    put(web.place, A, "count")
+    web.order.save(web.log.parent / "run")
+    assert redorder.carry_run(web.log.parent / "run", "one", snapshot.take(
+        web.place))[0]["seen"] == carried["seen"]
 
 
 def test_a_lost_test_is_not_run_in_a_checkout(web):

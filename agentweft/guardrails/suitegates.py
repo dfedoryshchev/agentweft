@@ -220,10 +220,10 @@ def moved(start):
 
 
 def as_started(suite, start, files):
-    """whether each of `files` ({file: (state, why)}, tests the run started
-    with, red in the place) was red as the run started too: a test in it
-    failed, and since the start nothing moved but other test files."""
-    return all(state == suites.RED for state, _ in files.values()) \
+    """whether each of `files` ({file: `seen_red` of it}, tests the run
+    started with, red in the place) was red as the run started too: a test in
+    it failed, and since the start nothing moved but other test files."""
+    return all(seen[0] == suites.RED for seen in files.values()) \
         and not moved(start) and all(
             runs(suite, start.from_place(r)) for r, _ in start.test_changes())
 
@@ -304,8 +304,11 @@ def red(gate, suite, files, place):
         elif state == suites.RED and code:
             after.append(said)
         elif state in (suites.RED, suites.LOAD) and not code:
-            shown[f] = (state, ran.outcome.why)
+            shown[f] = seen_red(ran.outcome)
             beside.append(red_said(f, ran.outcome, start))
+            if found_there(f, start):
+                would.append(f + " was there before the run: read that the"
+                             " test that failed in it is one the step wrote")
         elif f in files or state == suites.REFUSED:
             return failed(gate, ran, "not red: " + said + (
                 ", on the code as it is now" if state == suites.LOAD else ""))
@@ -334,12 +337,17 @@ def red_said(file, outcome, start):
             + "; red only if the change adds it"
     else:
         said = named_in(file, outcome)
-    if start is not None and any(
-            rel in start.tests and start.from_place(rel) == file
-            for rel, _ in start.test_changes()):
+    if found_there(file, start):
         said += " (the run found this file: read that the failing test is one" \
             " the step wrote)"
     return said
+
+
+def found_there(file, start):
+    """whether `file` was there as the run started and the run changed it."""
+    return start is not None and any(
+        rel in start.tests and start.from_place(rel) == file
+        for rel, _ in start.test_changes())
 
 
 def named_in(file, outcome):
@@ -375,10 +383,47 @@ def on_files(text, files):
 
 def proof_of(r):
     """-> what the red proof keeps of a red a suite showed, {} for any
-    other: {file: [how it was red, what it said]}."""
+    other: {file: [how it was red, what it said, {name of each test that
+    failed: how many of that name there were}]}."""
     files = getattr(r, "files", None)
     return {"seen": dict((f, list(s)) for f, s in files.items())} \
         if files else {}
+
+
+def seen_red(outcome):
+    """-> what is kept of a red: (how, what it said, the tests that failed).
+    a file is red by the tests in it, so each of these has to run and pass
+    before the file is green."""
+    return outcome.state, outcome.why, dict(
+        (name, sum(n)) for name, n in (outcome.cases or {}).items() if n[1])
+
+
+def seen_in(proof):
+    """-> {"seen": what the red `proof` keeps of each file of a declared
+    suite} for a run that carries it, {} for a proof that keeps none."""
+    seen = dict(proof.get("seen") or {})
+    seen.update((proof.get("again") or {}).get("seen") or {})
+    return {"seen": seen} if seen else {}
+
+
+def not_mended(seen, outcome, edited):
+    """-> why the green `outcome` of a file does not show that what was
+    `seen` red in it passes now, "" when it does. `edited` is whether the
+    file holds other bytes than when it was red."""
+    how, _, names = (list(seen) + ["", "", {}])[:3]
+    if how == suites.RED and names:
+        for name, was in sorted(names.items()):
+            passed, _, off = (outcome.cases or {}).get(name) or (0, 0, 0)
+            if passed >= was and not off:
+                continue
+            return "`" + suites._cut(name) + "`, which failed before the" \
+                " code, " + ("is skipped now" if off else "is not in the"
+                             " results now" + (": renamed or taken out"
+                                               if edited else "")
+                             if not passed else "ran " + str(was) + " times"
+                             " then and " + str(passed) + " now")
+    return "" if how else "which test in it failed before the code was not" \
+        " kept"
 
 
 # --- the command gate
@@ -424,7 +469,7 @@ def red_first(gate, suite):
         return gate.fail(", ".join(gone) + ", shown red before the code, is"
                          " gone from the place, so nothing shows the change"
                          " is tested")
-    record, files, would, bad = [], {}, [], None
+    record, files, would, bad, uncounted = [], {}, [], None, []
     for f in there + [n for n in written(suite, start) if n not in proved]:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
@@ -435,8 +480,20 @@ def red_first(gate, suite):
         files[f] = (state, ran.outcome.said)
         test = {"test": f, "before": NOT_SHOWN, "kind": "",
                 "after": "green" if state == suites.GREEN else said}
-        if f in proved:
-            how, why = (proof.get("seen") or {}).get(f) or (
+        seen = (seen_in(proof).get("seen") or {}).get(f) or []
+        edited = f in proved and sha_now(place, f) != proved[f]
+        lost = not_mended(seen, ran.outcome, edited) \
+            if f in proved and state == suites.GREEN else ""
+        if lost:
+            uncounted.append(f + " (" + lost + ")")
+            if edited:
+                would.append(f + " is not counted as red then green: " + lost)
+            elif bad is None:
+                bad = ran, f + " holds what it held when it was shown red," \
+                    " and " + lost + ". nothing shows the change mends it" \
+                    " until that test runs and passes"
+        elif f in proved:
+            how, why = seen[:2] if seen else (
                 "", (proof.get("kinds") or {}).get(f, ""))
             if how == suites.LOAD:
                 why = "did not load" + (": " + why if why else "")
@@ -447,17 +504,20 @@ def red_first(gate, suite):
         if state != suites.GREEN and bad is None:
             bad = ran, f + " does not pass with the change: " + said
     red = [t["test"] for t in record if t["before"] == "red"]
-    late = [t["test"] for t in record if t["before"] != "red"]
+    late = [t["test"] for t in record if t["test"] not in proved]
     out = failed(gate, *bad) if bad else gate.ok(
-        str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
-        + " red before the code and green now: " + ", ".join(red)
+        (str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
+         + " red before the code and green now: " + ", ".join(red) if red
+         else "no test file is shown red before the code and green now")
+        + ("; not counted as red then green: " + "; ".join(uncounted)
+           if uncounted else "")
         + ("; not shown red, so not counted as coverage (" + NO_REPLAY + "): "
            + ", ".join(late) if late else ""))
     out.tests, out.files = record, files
     out.would = would + [
-        f + " is not as it was when it was shown red: read that the test that"
-        " failed is still in it" for f in there
-        if sha_now(place, f) != proved[f]] + [
+        f + " is not as it was when it was shown red: the test that failed is"
+        " still in it by its name, so read that it still asks the same"
+        for f in red if f in proved and sha_now(place, f) != proved[f]] + [
         f + ", shown red before the code, is gone from the place"
         for f in gone]
     return out
@@ -484,7 +544,19 @@ def one_said(suite, file, place, seconds=None, keep=None):
     file. a file that did not load is an `error`, and a run that shows
     neither red nor green is none of its words, so nothing reads it as
     one."""
-    o = one(suite, file, place, seconds, keep).outcome
+    return as_kind(one(suite, file, place, seconds, keep).outcome)
+
+
+def carried(suite, file, place, seen):
+    """-> `one_said` of a test file a run carries from a commit, with what
+    was seen of its red put in `seen`."""
+    o = one(suite, file, place).outcome
+    if o.state in (suites.RED, suites.LOAD):
+        seen[file] = list(seen_red(o))
+    return as_kind(o)
+
+
+def as_kind(o):
     if o.state in (suites.RED, suites.GREEN):
         return o.state, o.why
     if o.state == suites.LOAD:

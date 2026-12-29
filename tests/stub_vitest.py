@@ -22,13 +22,14 @@ SKIP = ("node_modules", ".git")
 AS = {"pass": ("ok", 0), "fail": ("red", 1), "load": ("load", 1),
       "skip": ("skip", 0), "stray": ("stray", 1), "hookall": ("hookall", 1),
       "hookafter": ("hookafter", 1), "only": ("only", 1),
-      "empty": ("empty-describe", 1), "skipif": ("skipif", 0)}
+      "empty": ("empty-describe", 1), "skipif": ("red", 0),
+      "mended": ("red", 0)}
 
 
 def state_of(text, code):
     said = text.strip()
     if not said.startswith("!"):
-        return "pass" if said in code else "fail"
+        return "mended" if said in code else "fail"
     how, _, word = said[1:].partition(" ")
     if how == "skipif" and word not in code:
         return "fail"
@@ -58,6 +59,9 @@ def main(argv):
             return 1
         name, bad = AS[how]
         text = (RECORDED / (name + ".xml")).read_text(encoding="utf-8")
+        if how in ("skipif", "mended"):
+            text = re.sub(r"<failure.*?</failure>", "<skipped/>"
+                          if how == "skipif" else "", text, flags=re.S)
         suites.append(re.search(r"<testsuite .*</testsuite>", text, re.S)
                       .group(0).replace("src/" + name + ".test.js",
                                         escape(file, {'"': "&quot;"})))
