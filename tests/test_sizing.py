@@ -478,8 +478,6 @@ def test_a_lock_file_git_is_told_not_to_diff_is_still_a_manifest_change(
     (repo / "package-lock.json").write_text('{"a": 2}' + NL, encoding="utf-8")
     assert sizing.changed(repo) == [("package-lock.json", ['{"a": 2}'], 1)]
     assert (size()["size"], size()["blast"]) == (preflight.NOT_SMALL, "high")
-
-
 def test_a_binary_file_beside_a_small_change_leaves_it_small(tmp_path):
     from agentweft.runner import sizing
 
@@ -492,3 +490,18 @@ def test_a_binary_file_beside_a_small_change_leaves_it_small(tmp_path):
     (repo / "calc.py").write_text("y = 2" + NL, encoding="utf-8")
     assert sizing.changed(repo) == [("calc.py", ["y = 2"], 1)]
     assert size()["size"] == preflight.SMALL
+
+
+@pytest.mark.skipif(sys.platform == "win32",
+                    reason="Windows has no file name with a quote, a"
+                    " backslash or a tab")
+@pytest.mark.parametrize("name", ['src/q"t.py', "src/tab" + chr(9) + "d.py",
+                                  "src/back" + chr(92) + "n.py"])
+def test_a_changed_file_whose_name_git_quotes_is_sized(tmp_path, name):
+    from agentweft.runner import sizing
+
+    repo = a_repo(tmp_path, {name: "x = 1" + NL, "src/gone.py": "y = 1" + NL})
+    _, size = sized_now(repo, "core/engine.py 0.9")
+    (repo / name).write_text("x = 2" + NL + "y = 3" + NL, encoding="utf-8")
+    assert sizing.changed(repo) == [(name, ["x = 2", "y = 3"], 1)]
+    assert size()["logic_lines"] == 3

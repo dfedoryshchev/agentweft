@@ -622,8 +622,23 @@ def reviewers_on(run, fm, step, sizing):
 HUNK = re.compile(r"^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
+QUOTED = re.compile(r"\\([0-7]{3}|.)")
+ESCAPED = {"a": "\a", "b": "\b", "t": "\t", "n": "\n", "v": "\v", "f": "\f",
+           "r": "\r"}
+
+
+def _unquoted(m):
+    c = m.group(1)
+    return chr(int(c, 8)) if len(c) == 3 else ESCAPED.get(c, c)
+
+
 def _header(line, side):
     """-> the path on a `---` / `+++` line of `side`, None for another."""
+    if line[4:5] == '"':
+        # git puts a name with a quote, a backslash or a control character
+        # in quotes, whatever core.quotepath says
+        line = line[:4] + QUOTED.sub(_unquoted, line[5:].rstrip("\t")[:-1])
+        return line[len(side):] if line.startswith(side) else None
     if not line.startswith(side):
         return None
     # git ends the header with a tab when the path holds a space
