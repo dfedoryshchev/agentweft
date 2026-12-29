@@ -8,7 +8,8 @@ a task is a block of the plan, one item per line:
     - <another>
 
 it runs to the next TASK: line or the first blank line; a FILES list after a
-blank line still belongs to the task above it when that task has none. the
+blank line still belongs to the task above it when that task has none. a file
+may carry a note after it, and the files may stand on the FILES line. the
 worker is handed the block as it is. a task that touches no file has an empty
 FILES list. a path is compared as the place would spell it: `src/../a.py` is
 `a.py`, and on windows and macos `A.py` is `a.py`.
@@ -23,6 +24,7 @@ import hashlib
 import json
 import os
 import posixpath
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -54,6 +56,30 @@ class Task(object):
 def path_of(said):
     path = said.strip().strip("`").replace(chr(92), "/")
     return posixpath.normpath(path) if path else path
+
+
+TICKED = re.compile(r"`([^`]+)`")
+# where a note after a listed file begins
+NOTED = re.compile(r"^(.+?)(?:\s+[(\u2013\u2014]|\s+--?\s|:\s)")
+
+
+def paths_of(said):
+    """-> the paths one listed file may name: the ones in backquotes, else
+    the item as it stands and, with a note after it, without the note. []
+    for `none`, a note after it or not."""
+    noted = NOTED.match(said)
+    if (noted.group(1) if noted else said).strip(" .`").lower() == "none":
+        return []
+    ticked = TICKED.findall(said)
+    if ticked:
+        return [path_of(t) for t in ticked]
+    return [path_of(said)] + ([path_of(noted.group(1))] if noted else [])
+
+
+def on_line(said):
+    """-> the paths the rest of a `FILES:` line names, [] for `none`."""
+    return [p for one in said.split(",") if one.strip()
+            for p in paths_of(one.strip())]
 
 
 def key(path):
@@ -94,14 +120,15 @@ def tasks(text):
                 lines = [bare]
             continue
         if lines is None:
-            if key_line != FILES or not out or out[-1].files:
+            if not key_line.startswith(FILES) or not out or out[-1].files:
                 continue
             lines = out.pop().text.split("\n")
         lines.append(bare)
-        if key_line == FILES:
+        if key_line.startswith(FILES):
             listing = True
+            files.extend(on_line(key_line[len(FILES):]))
         elif listing and bare.startswith(BULLETS):
-            files.append(path_of(bare[2:]))
+            files.extend(paths_of(bare[2:]))
         else:
             listing = False
     return out

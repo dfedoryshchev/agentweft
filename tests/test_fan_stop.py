@@ -232,3 +232,28 @@ def test_where_a_fan_started_in_a_shape_never_written_is_no_start(tmp_path,
                                                                   held):
     (tmp_path / fan.FILE).write_text(held, encoding="utf-8")
     assert fan.load(tmp_path) is None
+
+
+def test_a_file_listed_with_a_note_or_on_one_line_is_named_by_its_task():
+    [one, two, three] = fan.tasks("\n".join([
+        "TASK: add the case", "FILES:", "- src/a.py (the parser)",
+        "- `src/b c.py`: a new test", "- src/d.py - new",
+        "- docs/e (1).md", "", "TASK: rename it",
+        "FILES: src/a.py, `src/f.py` and nothing else", "",
+        "TASK: only look", "FILES: none"]))
+    for path in ("src/a.py", "src/b c.py", "src/d.py", "docs/e (1).md"):
+        assert one.names(path), path
+    assert two.names("src/a.py") and two.names("src/f.py")
+    assert not one.names("src/f.py") and not three.names("src/a.py")
+    # the two that share a file go one after another
+    assert [[t.n for t in r] for r in fan.turns([one, two, three])] == [
+        [1, 2], [3]]
+
+
+def test_a_task_that_lists_none_with_a_note_shares_a_run_with_no_other():
+    found = fan.tasks("\n".join([
+        "TASK: read the parser", "FILES:", "- none (read only)", "",
+        "TASK: read the docs", "FILES: none (docs)", "",
+        "TASK: say what is new", "FILES:", "- None"]))
+    assert [t.files for t in found] == [(), (), ()]
+    assert [[t.n for t in r] for r in fan.turns(found)] == [[1], [2], [3]]
