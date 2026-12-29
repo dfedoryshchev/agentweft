@@ -14,6 +14,7 @@ from agentweft.runner import (engine, errors, once, prompts, resume, state,
                               stops)
 from agentweft.runner.config import config
 
+from test_already_broken import old_route
 from test_commit_modes import git, read
 from test_suite_gates import A, B, NL, STUB, put, said
 from test_wrong_test import PLAN
@@ -202,7 +203,10 @@ MARKS = ("FIX 1: " + SPEC + ":3 for the search results" + NL + "spec: breaks "
 
 def finds_a_second_place(web):
     """a spec line the search breaks too, and a test file of the search that
-    is green as the run starts."""
+    is green as the run starts. a run leaves a breach beside the request, so
+    the route that held one to a test stands in for a second go of the step
+    that writes tests."""
+    old_route(web.patch)
     put(web.place, SPEC, "# lists" + NL + NL + "every list is in order.")
     put(web.place, FOUND, "export const found = 1")
     put(web.place, B, "other")
