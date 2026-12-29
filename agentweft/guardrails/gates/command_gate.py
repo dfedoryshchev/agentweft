@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from agentweft.guardrails import hostfault
+from agentweft.guardrails import hostfault, suitegates
 from agentweft.guardrails.testread import (COLOUR, COUNTED, closing,
                                            closing_tally)
 from agentweft.mcp import preflight
@@ -112,6 +112,10 @@ class CommandGate(Gate):
         cmd, why = self.pick(text)
         if cmd is None:
             return self.broke(why)
+        want = int(self.opts.get("expect", 0))
+        if suitegates.of(cmd) and want == 0:
+            return suitegates.every(self, cmd.suite,
+                                    " (" + why + ")" if why else "")
         if isinstance(cmd, list):
             # yaml reads a bare 4 as a number. a 3.10 it reads as 3.1, so one
             # with a point is refused and not guessed at
@@ -119,7 +123,6 @@ class CommandGate(Gate):
         if isinstance(cmd, list) and not all(isinstance(a, str) for a in cmd):
             return self.broke("command: " + repr(cmd)
                               + " should be a list of words")
-        want = int(self.opts.get("expect", 0))
 
         from agentweft.runner import tree
 

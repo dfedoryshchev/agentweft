@@ -21,7 +21,7 @@ from .gates.base import captured, fresh_python, not_found
 from .snapshot import WHOLE_FILE, _sha, changed
 
 LINE = "TEST:"
-ONE_FILE = 120
+ONE_FILE, EVERY_FILE = 120, 300
 NO_REPLAY = "this suite has no replay"
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
@@ -333,6 +333,22 @@ def proof_of(r):
     files = getattr(r, "files", None)
     return {"seen": dict((f, list(s)) for f, s in files.items())} \
         if files else {}
+
+
+# --- the command gate
+
+
+def every(gate, suite, why):
+    """-> what the command gate says of a run of every file of the suite.
+    `why` is the gate's words on which command it picked."""
+    ran = started(suite, place_of(gate), seconds_of(gate)
+                  or suite.suite_timeout or EVERY_FILE,
+                  lambda exit, path, console: suites.whole(suite, exit, path,
+                                                           console),
+                  keep=keeper(gate, "place"))
+    said = ran.outcome.said + why
+    return gate.ok(said) if ran.outcome.state == suites.GREEN \
+        else failed(gate, ran, said)
 
 
 # --- the red-first gate

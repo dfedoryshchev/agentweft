@@ -1,0 +1,153 @@
+"""the command gate on a declared suite: a run of every test file, read from
+the results file it wrote.
+"""
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import suites, testlog
+from agentweft.guardrails.gates import build
+from agentweft.guardrails.gates.base import machines
+
+from test_suite_gates import A, B, NL, Bench, put
+from test_vitest_results import FILE, RECORDED, SUITE, case, wrote
+
+C = "src/c.test.ts"
+
+
+@pytest.fixture
+def web(tmp_path):
+    return Bench(tmp_path / "my [web] (app)", tmp_path / "log.txt")
+
+
+def whole(results, exit=1, console=""):
+    return suites.whole(SUITE, exit, results, console)
+
+
+@pytest.mark.parametrize("name, exit, state, words", [
+    ("ok", 0, suites.GREEN, "exit 0: 2 tests ran in 1 file, none failed"),
+    ("red", 1, suites.RED, "exit 1: 1 of 2 tests failed. src/red.test.js:"
+     " sums > is red: AssertionError: expected 3 to be 4 // Object.is"
+     " equality"),
+    ("load", 1, suites.LOAD, "exit 1: src/load.test.js did not load: Error:"
+     ' Failed to resolve import "./nope.js" from "src/load.test.js". Does the'
+     " file exist?"),
+    ("none", 1, suites.NONE, "exit 1, but no test ran: the results file holds"
+     " none"),
+    ("none", 0, suites.NONE, "exit 0, but no test ran: the results file holds"
+     " none"),
+    ("no-such-name", 0, suites.NONE, "exit 0, but no test ran: 2, all"
+     " skipped"),
+    ("stray", 1, suites.STRAY, "exit 1, but the 1 test that ran passed: an"
+     " error outside the tests, as a promise nobody waited for gives, or a"
+     " setting of the project"),
+    ("hookall", 1, suites.NONE, "exit 1, but no test ran: src/hookall.test.js:"
+     " a beforeAll or afterAll of the file threw: Error: the file setup"
+     " broke"),
+    ("hookafter", 1, suites.STRAY, "exit 1, but the 1 test that ran passed:"
+     " src/hookafter.test.js: a beforeAll or afterAll of group threw: Error:"
+     " the group teardown broke"),
+])
+def test_a_whole_run_is_green_only_on_tests_that_ran(name, exit, state,
+                                                     words):
+    got = whole(RECORDED / (name + ".xml"), exit)
+    assert (got.state, got.said) == (state, words)
+
+
+def test_a_file_that_did_not_load_beside_passing_ones_is_not_green(tmp_path):
+    other = "src/b.test.js"
+    path = wrote(tmp_path, case("adds"), case(other, other, fails="Error: x"),
+                 files=(FILE, other))
+    assert whole(path).state == suites.LOAD
+
+
+def test_every_file_is_counted_and_the_first_failures_are_named(tmp_path):
+    files = ["src/%d.test.js" % i for i in range(5)]
+    found = [case("adds", f, fails="Error: " + f) for f in files]
+    found += [case("takes", files[0]), case("off", files[0], skipped=True)]
+    got = whole(wrote(tmp_path, *found, files=files))
+    assert got.state == suites.RED
+    assert got.said == (
+        "exit 1: 5 of 6 tests failed. src/0.test.js: adds: Error: src/0.test"
+        ".js; src/1.test.js: adds: Error: src/1.test.js; src/2.test.js: adds:"
+        " Error: src/2.test.js; and 2 more")
+
+
+def test_a_skipped_test_beside_passing_ones_is_said(tmp_path):
+    got = whole(wrote(tmp_path, case("adds"), case("off", skipped=True)), 0)
+    assert got.said == "exit 0: 1 test ran in 1 file, none failed, 1 skipped"
+
+
+def test_an_unhandled_errors_suite_is_no_test_that_ran(tmp_path):
+    raw = ("<testsuites><testsuite name='vitest unhandled errors'><testcase"
+           " classname='vitest unhandled errors' name='Error: stray'><error"
+           " message='stray'/></testcase></testsuite></testsuites>")
+    assert whole(wrote(tmp_path, raw=raw)).state == suites.NONE
+
+
+@pytest.mark.parametrize("exit, raw", [
+    (None, "<testsuites/>"), (0, ""), (1, "<html/>"),
+    (0, "<testsuites><testsuite>" + case("a", fails="x")
+     + "</testsuite></testsuites>")])
+def test_what_does_not_read_as_this_runs_file_proves_nothing(tmp_path, exit,
+                                                             raw):
+    assert whole(wrote(tmp_path, raw=raw), exit).state == suites.BROKE
+
+
+# --- the gate
+
+
+@pytest.mark.parametrize("files, ok, words, own", [
+    ({A: "!pass", B: "!pass"}, True, "exit 0: 6 tests ran in 3 files", False),
+    ({A: "count"}, False, "exit 1: 1 of 4 tests failed. src/a.test.ts: sums",
+     False),
+    ({A: "!load count"}, False, "exit 1: src/a.test.ts did not load", False),
+    ({A: "!stray"}, False, "an error outside the tests", False),
+    ({A: "!die"}, False, "exit 1 and no results file", True)])
+def test_the_suite_gate_reads_the_results_of_every_file(web, files, ok, words,
+                                                        own):
+    for f, how in files.items():
+        put(web.place, f, how)
+    kept = testlog.Kept(web.log.parent / "run")
+    r = web.gate("command", one=False, kept=kept, expect=0).run("done")
+    assert r.ok is ok and words in r.detail, r.detail
+    assert machines(r, str(web.place)) is own and not r.would
+    assert (kept.folder / "results" / "001-command-place.txt").is_file()
+
+
+def test_an_empty_run_is_a_failure(web):
+    (web.place / "src/old.test.ts").unlink()
+    r = web.gate("command", one=False).run("done")
+    assert not r.ok and "no test ran: the results file holds none" in r.detail
+    put(web.place, A, "!skip")
+    r = web.gate("command", one=False).run("done")
+    assert not r.ok and "no test ran: 1, all skipped" in r.detail
+
+
+def test_a_suite_past_its_time_is_sent_back_and_shows_nothing(web):
+    put(web.place, A, "!hang")
+    r = web.gate("command", one=False, timeout=1).run("done")
+    assert not r.ok and "timed out after 1s" in r.detail
+    assert r.issue.startswith("could not finish: ")
+
+
+def test_the_short_command_of_a_flow_runs_the_whole_suite_too(web):
+    """what a flow narrows on its own pytest command are pytest's words, so
+    both commands are the suite's, and each is read the same way."""
+    put(web.place, A, "count")
+    cmd = web.suite.command(False)
+    r = build({"gate": "command", "command": cmd, "cold": {"command": cmd}},
+              where=str(web.place)).run("nothing named")
+    assert not r.ok and "1 of 4 tests failed" in r.detail
+    assert r.detail.endswith("(no risk map, so the long command)")
+
+
+def test_a_command_with_no_suite_is_read_by_its_exit_code(web):
+    r = build({"gate": "command", "command": [sys.executable, "-c", "pass"]},
+              where=str(web.place)).run("x")
+    assert r.ok and r.detail == "exit 0" and r.files is None
+    r = build({"gate": "command", "command": [
+        sys.executable, "-c", "import sys; print('no'); sys.exit(3)"]},
+        where=str(web.place)).run("x")
+    assert r.detail == "exit 3: no" + NL.strip()

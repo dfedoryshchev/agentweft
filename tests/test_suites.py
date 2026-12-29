@@ -277,7 +277,7 @@ def test_a_shipped_flow_runs_on_the_declared_runner(web, tmp_path,
     assert code == stops.EXIT_OK, read(folder / "handoff.md")
     ran = read(tmp_path / "log.txt")
     assert "['run', 'src/count.test.ts', '--reporter=junit'," in ran
-    assert "['run', '--allowOnly=false']" in ran
+    assert "['run', '--reporter=junit'," in ran
     steps = [(s, p) for s, p in sent if s in ("worker.md", "patcher.md")]
     assert len(steps) == 2
     assert all("THIS PROJECT'S TESTS: vitest" in p for _, p in steps)

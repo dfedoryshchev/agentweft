@@ -206,37 +206,12 @@ def outcome(suite, file, exit, results, console=""):
     `results` has to be a path of this run's own: a file an earlier run left
     there reads like any other."""
     ended = "exit " + str(exit)
-    if exit is None:
-        return Outcome(BROKE, "the run did not end by itself, so its results"
-                              " are not read")
-    root, why = _junit(results)
-    if root is None:
-        return Outcome(BROKE, ended + " and " + why + ", so what ran is not"
-                       " known" + _spoken(console))
-    if exit == 0 and root.find(".//failure") is not None:
-        return Outcome(BROKE, ended + ", but the results file holds a"
-                       " failure: the two are not of one run, or something"
-                       " changed the exit")
+    root, broke = _read(exit, results, console)
+    if broke is not None:
+        return broke
     file = _rel(file)
-    held, unloaded = [], None
-    for part in root.iter("testsuite"):
-        own = [c for c in part.findall("testcase")
-               if _rel(c.get("classname") or "") == file]
-        if len(own) == 1 and _failed(own[0]) \
-                and _rel(own[0].get("name") or "") == file:
-            unloaded = own[0]
-        else:
-            held += own
-    blocks = _describes(held)
-    setups, tests, skipped = [], [], 0
-    for c in held:
-        name = c.get("name") or ""
-        if c.find("skipped") is not None:
-            skipped += 1
-        elif _failed(c) and (name in blocks or _rel(name) == file):
-            setups.append(c)
-        else:
-            tests.append(c)
+    held, unloaded, setups, tests, skipped = _sorted(
+        file, _by_file(root).get(file, []))
     red = [c for c in tests if _failed(c)]
     if red:
         why = _why(red[0])
@@ -253,10 +228,7 @@ def outcome(suite, file, exit, results, console=""):
         return Outcome(NONE, ended + ", but no test of " + file + " is in the"
                        " results" + (", which hold " + _cut(", ".join(there))
                                      if there else ""))
-    threw = "a beforeAll or afterAll of " + (
-        "the file" if _rel(setups[0].get("name") or "") == file
-        else _cut(setups[0].get("name") or "")) + " threw: " \
-        + _why(setups[0]) if setups else ""
+    threw = _threw(file, setups[0]) if setups else ""
     if not tests:
         return Outcome(NONE, ended + ", but no test ran: " + (
             threw or file + " has " + str(skipped) + ", all skipped"))
@@ -264,6 +236,113 @@ def outcome(suite, file, exit, results, console=""):
         return Outcome(GREEN, _tests(len(tests)) + " ran, none failed")
     return Outcome(STRAY, ended + ", but the " + _tests(len(tests)) + " that"
                    " ran passed: " + (threw or _outside(root, file)))
+
+
+def whole(suite, exit, results, console=""):
+    """-> the Outcome of a run of every file of `suite`, read as `outcome`
+    reads one: RED for a test that failed in any file, LOAD for a file that
+    did not load, NONE for a run in which no test ran, STRAY for an exit no
+    test accounts for. GREEN needs a test that ran and the exit 0."""
+    ended = "exit " + str(exit)
+    root, broke = _read(exit, results, console)
+    if broke is not None:
+        return broke
+    red, unread, threw, ran, skipped, files = [], [], [], 0, 0, 0
+    for file, parts in _by_file(root).items():
+        if file == STRAYS:
+            continue
+        _, unloaded, setups, tests, off = _sorted(file, parts)
+        ran, skipped, files = ran + len(tests), skipped + off, \
+            files + bool(tests)
+        red += [(file, c) for c in tests if _failed(c)]
+        unread += [(file, unloaded)] if unloaded is not None else []
+        threw += [file + ": " + _threw(file, c) for c in setups]
+    lost = [f + " did not load: " + _why(c) for f, c in unread]
+    if red:
+        said = [f + ": " + _cut(c.get("name") or "") + ": " + _why(c)
+                for f, c in red]
+        return Outcome(RED, ended + ": " + str(len(red)) + " of "
+                       + _tests(ran) + " failed. " + _first(said + lost),
+                       _why(red[0][1]))
+    if unread:
+        return Outcome(LOAD, ended + ": " + _first(lost), _why(unread[0][1]))
+    if not ran:
+        return Outcome(NONE, ended + ", but no test ran: " + (
+            _first(threw) if threw else str(skipped) + ", all skipped"
+            if skipped else "the results file holds none"))
+    if exit == 0:
+        return Outcome(GREEN, ended + ": " + _tests(ran) + " ran in "
+                       + str(files) + " file" + ("" if files == 1 else "s")
+                       + ", none failed" + (", " + str(skipped) + " skipped"
+                                            if skipped else ""))
+    return Outcome(STRAY, ended + ", but the " + _tests(ran) + " that ran"
+                   " passed: " + (_first(threw) or _outside(root, "")))
+
+
+def _read(exit, results, console):
+    """-> (the root of the results file, None), or (None, BROKE and why)
+    when nothing readable says what ran."""
+    ended = "exit " + str(exit)
+    if exit is None:
+        return None, Outcome(BROKE, "the run did not end by itself, so its"
+                                    " results are not read")
+    root, why = _junit(results)
+    if root is None:
+        return None, Outcome(BROKE, ended + " and " + why + ", so what ran is"
+                             " not known" + _spoken(console))
+    if exit == 0 and root.find(".//failure") is not None:
+        return None, Outcome(BROKE, ended + ", but the results file holds a"
+                             " failure: the two are not of one run, or"
+                             " something changed the exit")
+    return root, None
+
+
+def _by_file(root):
+    """-> {test file: [its cases in one testsuite, for each that has any]}."""
+    out = {}
+    for part in root.iter("testsuite"):
+        own = {}
+        for c in part.findall("testcase"):
+            own.setdefault(_rel(c.get("classname") or ""), []).append(c)
+        for file, cases in own.items():
+            out.setdefault(file, []).append(cases)
+    return out
+
+
+def _sorted(file, parts):
+    """-> (the cases of `file`, the one that says it did not load or None,
+    the failing ones that are a hook of a describe or of the file, the ones
+    that are a test that ran, how many were skipped)."""
+    held, unloaded = [], None
+    for own in parts:
+        if len(own) == 1 and _failed(own[0]) \
+                and _rel(own[0].get("name") or "") == file:
+            unloaded = own[0]
+        else:
+            held += own
+    blocks = _describes(held)
+    setups, tests, skipped = [], [], 0
+    for c in held:
+        name = c.get("name") or ""
+        if c.find("skipped") is not None:
+            skipped += 1
+        elif _failed(c) and (name in blocks or _rel(name) == file):
+            setups.append(c)
+        else:
+            tests.append(c)
+    return held, unloaded, setups, tests, skipped
+
+
+def _threw(file, case):
+    name = case.get("name") or ""
+    return "a beforeAll or afterAll of " + (
+        "the file" if _rel(name) == file else _cut(name)) + " threw: " \
+        + _why(case)
+
+
+def _first(said, most=3):
+    return "; ".join(said[:most]) + (
+        "; and " + str(len(said) - most) + " more" if len(said) > most else "")
 
 
 def _junit(path):

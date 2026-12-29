@@ -423,7 +423,18 @@ by the file, so which test in it failed is for a person to read. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
 declared suite.
 
-the command gate still reads the exit code. a `beforeEach` that throws fails
+the command gate runs every file and reads the same table for all of them: it
+passes on tests that ran, none of which failed, with the exit 0. a run in which
+no test ran, or each was skipped, fails, and so does an error outside the
+tests, in its own words. a project whose suite always has one puts vitest's
+`--dangerouslyIgnoreUnhandledErrors` in `suite_args:`. a test red before the
+run started fails it too: nothing here tells an inherited red yet. where a flow
+narrows its own pytest command (`pytest tests/unit`, or a `cold:` one), the
+whole suite runs, since the words it narrows by are pytest's. with no
+`suite_timeout:` and none in the flow it has 300 seconds.
+
+what a runner printed and each results file are kept in the run's folder,
+under `results/`. a `beforeEach` that throws fails
 its tests before their bodies run, and vitest's junit file does not tell that
 from a body that threw. `control:` (a small test file known to be green) is
 checked and read by nothing yet.
