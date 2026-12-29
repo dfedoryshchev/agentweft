@@ -71,7 +71,7 @@ def parsed(stdout):
     for raw in (stdout or "").splitlines():
         try:
             data = json.loads(raw)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(data, dict) and isinstance(data.get("type"), str):
             out.append(data)

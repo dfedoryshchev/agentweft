@@ -494,3 +494,10 @@ def test_a_failed_turn_of_any_shape_is_a_failed_go(tmp_path, monkeypatch,
     out = line(type="turn.failed", error=error) + "\n"
     _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(exit=1, stdout=out))
     assert not reply and said in reply.detail
+
+
+def test_a_line_nested_too_deep_to_read_is_left_out(tmp_path, monkeypatch):
+    out = "[" * 200000 + "\n" + events(text="read past it")
+    _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(stdout=out))
+    assert reply.text == "read past it"
+    assert codex_cli.ended(out)
