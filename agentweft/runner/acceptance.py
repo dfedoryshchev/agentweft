@@ -115,12 +115,13 @@ def count(page, request):
                   if any(l in q for q in quotes))
     # a quote that is part of a line claims the shortest line holding it that
     # no quote holds whole: a longer one that repeats those words and asks
-    # for more is not met by the check of the shorter
-    for q in quotes:
-        if not any(l in q for l in lines):
-            claimed.update(sorted((i for i, l in enumerate(lines)
-                                   if q in l and i not in claimed),
-                                  key=lambda i: len(lines[i]))[:1])
+    # for more is not met by the check of the shorter. the quote the fewest
+    # lines hold goes first, so the order of the ITEM lines says nothing
+    holding = [(q, [i for i, l in enumerate(lines) if q in l])
+               for q in quotes if not any(l in q for l in lines)]
+    for q, held in sorted(holding, key=lambda h: (len(h[1]), h[0])):
+        claimed.update(sorted((i for i in held if i not in claimed),
+                              key=lambda i: len(lines[i]))[:1])
     left = [l for i, l in enumerate(listed(request)) if i not in claimed]
     return taken, left, refused
 

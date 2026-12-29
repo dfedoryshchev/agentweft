@@ -12,6 +12,7 @@ import re
 from agentweft.flow.spec import INVESTIGATOR, investigating, step_id
 from agentweft.roles import resolver
 
+from .fan import BULLETS
 from .manifest import NOT_RUN
 
 STEP = INVESTIGATOR + ".md"
@@ -93,8 +94,8 @@ def sections(text):
 
     a label in bold, code or a heading is read as the plain one, unless that
     one is there already. a label's lines are the one it is on and the `- `
-    lines under it; an indented line right under a `- ` line goes on that
-    item. anything else ends it, which is how a code block under the answer
+    lines under it, a `* ` or `+ ` read as one; an indented line right under
+    a `- ` line goes on that item. anything else ends it, which is how a code block under the answer
     is left out.
     """
     out = {}
@@ -109,8 +110,8 @@ def sections(text):
         if hit:
             at = hit.group(1)
             out[at] = [line.strip()]
-        elif at and line.strip().startswith("- "):
-            out[at].append(line.strip())
+        elif at and line.strip().startswith(BULLETS):
+            out[at].append("- " + line.strip()[2:])
             item = not is_none(line.strip())
         elif runs_on:
             out[at][-1] = out[at][-1] + " " + line.strip()

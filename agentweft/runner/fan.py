@@ -65,15 +65,15 @@ NOTED = re.compile(r"^(.+?)(?:\s+[(\u2013\u2014]|\s+--?\s|:\s)")
 
 def paths_of(said):
     """-> the paths one listed file may name: the ones in backquotes, else
-    the item as it stands and, with a note after it, without the note. []
-    for `none`, a note after it or not."""
+    the item as it stands, and with a note after it the item without the
+    note. [] for `none`, a note after it or not."""
     noted = NOTED.match(said)
     if (noted.group(1) if noted else said).strip(" .`").lower() == "none":
         return []
     ticked = TICKED.findall(said)
-    if ticked:
-        return [path_of(t) for t in ticked]
-    return [path_of(said)] + ([path_of(noted.group(1))] if noted else [])
+    bare = [path_of(noted.group(1))] \
+        if noted and not (ticked and "`" in noted.group(1)) else []
+    return [path_of(t) for t in ticked or [said]] + bare
 
 
 def on_line(said):

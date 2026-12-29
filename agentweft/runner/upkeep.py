@@ -204,7 +204,11 @@ def parse(text):
     start = opens[-1]
     end = next((n for n in closes if n > start), None)
     if end is None:
-        return None, "no END FACTS line"
+        # in marks, with no end and no item under it, it is a heading over
+        # prose, no block
+        heading = MARKED.search(lines[start]) and not any(
+            HEAD.match(l) for l in lines[start + 1:])
+        return None, "" if heading else "no END FACTS line"
     items = []
     for raw in lines[start + 1:end]:
         code = CODE.match(raw) if items else None
