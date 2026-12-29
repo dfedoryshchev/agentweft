@@ -261,6 +261,18 @@ RUN_LINE = "agentweft: run "
 READY = "agentweft ready"
 
 
+def held_at(place, holding):
+    """-> (run, state) of the run `holding` names for `place` or a folder
+    above it, as the guard finds it; None when none holds them."""
+    if not place:
+        return None
+    here = Path(place).resolve()
+    for p in [here] + list(here.parents):
+        if p in holding:
+            return holding[p]
+    return None
+
+
 def held_lines(place):
     """-> (the lines a session opening in `place` is told of the run that
     holds it: working, or waiting on a question, named with the question's
@@ -270,8 +282,7 @@ def held_lines(place):
     from .guard import waits_on
 
     lines = []
-    run, held_as = (door.holds().get(Path(place).resolve()) if place
-                    else None) or (None, None)
+    run, held_as = held_at(place, door.holds()) or (None, None)
     if run and held_as == taskstate.INPUT:
         found = door.status(run) or {}
         asks = found.get("questions") or [{}]
