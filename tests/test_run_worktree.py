@@ -277,3 +277,18 @@ def test_after_a_resume_the_handoff_names_the_first_legs_branch(
     assert kept(tmp_path)["run"] != first
     assert "switch -c agentweft/" + first + "\n" in handoff
     assert "git merge agentweft/" + first + "\n" in handoff
+
+
+def test_a_run_folder_whose_manifest_is_nested_too_deep_is_passed_over(
+        tmp_path, monkeypatch, capsys):
+    a_repo(tmp_path)
+    a_flow(tmp_path, monkeypatch)
+    go(monkeypatch, "--workdir", "project", "--worktree")
+    run_id = kept(tmp_path)["run"]
+    broken = tmp_path / "runs" / "placed-0000-00-00-000000"
+    broken.mkdir()
+    (broken / "manifest.json").write_bytes(b"[" * 200000)
+    capsys.readouterr()
+    assert command(monkeypatch, "worktree") == 0
+    assert run_id in capsys.readouterr().out
+    assert command(monkeypatch, "worktree", "remove", run_id, "--force") == 0

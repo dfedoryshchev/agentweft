@@ -115,7 +115,7 @@ def kept():
         try:
             data = json.loads((folder / "manifest.json").read_text(
                 encoding="utf-8"))
-        except (OSError, ValueError):
+        except (OSError, ValueError, RecursionError):
             continue
         made = data.get("worktree") if isinstance(data, dict) else None
         if made and made.get("path"):
