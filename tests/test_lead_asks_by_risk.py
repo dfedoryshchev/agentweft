@@ -221,17 +221,24 @@ def a_sibling_page(plain):
 
 def test_an_old_breach_is_left_and_the_page_s_question_decided_never_asked(
         tmp_path):
-    for plain in (False, True):
-        place = a_place(tmp_path / str(plain))
-        run, ruled = a_run(place)
-        out = Handoff("planner", a_sibling_page(plain))
-        said = asking.lead_escalates(run, LEAD, out)
-        assert said == "", said
-        assert not getattr(run, "adjacent", None)
-        asking.lead_decides(run, LEAD, out, "the-run")
-        assert [d.split(": ", 1)[1] for d, _, _ in ruled] == [
-            "Write each LF as `\\n` in every echoed option value, in one"
-            " helper"]
+    run, ruled = a_run(a_place(tmp_path))
+    out = Handoff("planner", a_sibling_page(False))
+    said = asking.lead_escalates(run, LEAD, out)
+    assert said == "", said
+    assert not getattr(run, "adjacent", None)
+    asking.lead_decides(run, LEAD, out, "the-run")
+    assert [d.split(": ", 1)[1] for d, _, _ in ruled] == [
+        "Write each LF as `\\n` in every echoed option value, in one"
+        " helper"]
+
+
+def test_a_plain_break_beside_the_old_breach_of_its_line_is_asked(tmp_path):
+    run, ruled = a_run(a_place(tmp_path))
+    said = asking.lead_escalates(run, LEAD, Handoff("planner",
+                                                    a_sibling_page(True)))
+    assert said.startswith("NEEDS: How should a value holding LF be written")
+    assert "- spec: breaks docs/api.md:2" in said.split(NL)
+    assert "already at" not in said and ruled == []
 
 
 def test_unruled_marks_on_two_lines_park_in_one_stop(tmp_path):

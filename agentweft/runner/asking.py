@@ -1726,9 +1726,9 @@ def marked(run, step, out, answered=()):
     same kind in a question of `answered` (`answered_here`) that already
     put every cited line to the person, however the mark is worded around
     its cite. a line the code broke before the run (`beside_mark`) is said
-    on the head and never asked about, and a plain `breaks` of that same
-    line on the same page is the new path's, which is built so that the line
-    holds. a `breaks` typed kept (`kept_mark`) is the lead's own
+    on the head and never asked about; a plain `breaks` of that same line on
+    the same page says the request breaks it, so it is asked like any other.
+    a `breaks` typed kept (`kept_mark`) is the lead's own
     decision only on a page whose QUESTION cites that same line, whose
     decision the run records; on a page that asks none, or asks about
     another line, it is a plain `breaks`. [] for any
@@ -1748,19 +1748,14 @@ def marked(run, step, out, answered=()):
                          getattr(run, "spec_line_restated", None))
              if r is not None]
     put = answered_marks(answered)
-    every = ruling.broken(out.output)
-    before = set(b for b in (beside_mark(run, m) for m in every) if b)
     found = []
-    for m in every:
+    for m in ruling.broken(out.output):
         cited = ruling.mark_lines(m)
         if cited and cited <= put:
             continue
         if beside_mark(run, m) or (
                 kept_mark(run, m) and cited
                 and set((f, n) for _, f, n in cited) <= asked):
-            continue
-        if cited and ruling.BREAKS.match(m) and not ruling.ALREADY.match(m) \
-                and set(f + ":" + str(n) for _, f, n in cited) <= before:
             continue
         if any(ruling.mark_ruled(m, run.workdir, start, r) for r in ruled):
             continue

@@ -5,10 +5,9 @@ exactly one line.
 a planner that counts lines over several files at once names a line past the
 file's end, or a line that is some other line of it, while its quote is the
 code line it means, word for word. the runner then holds the mark at the one
-line of the file as the run found it that holds the quote, and the sibling
-proof checks the test writer's test reaches that line before any code is
-written. a quote on no line, or on more than one, is not placed and
-parks as before; so does a quote in a test, spec or runner's file.
+line of the file as the run found it that holds the quote, and the head says
+it at that line. a quote on no line, or on more than one, is not placed;
+neither is a quote in a test, spec or runner's file.
 """
 import subprocess
 import sys
@@ -136,34 +135,33 @@ PAGE = NL.join([
 ])
 
 
-def test_the_two_marks_of_a_plan_are_one_fix_held_at_the_placed_line(
-        tmp_path):
+@pytest.mark.parametrize("fix", ["fix: TASK.md:3 for --scale",
+                                 "--scale stays"],
+                         ids=["a fix planned", "none planned"])
+def test_the_marks_of_a_plan_are_never_asked_and_are_found_at_the_placed_line(
+        tmp_path, fix):
     root, start = place(tmp_path, {"calc.py": CODE, "TASK.md": SPEC,
                                    "helper.py": HELPER})
     run = types.SimpleNamespace(lead="planner.md", workdir=str(root),
                                 start=start, kept=None)
-    out = handoff.Handoff("planner.md", PAGE)
+    out = handoff.Handoff("planner.md", PAGE.replace(
+        "fix: TASK.md:3 for --scale", fix))
     assert asking.marked(run, "planner.md", out) == []
-    assert run.adjacent == {mark("calc.py:73"): {
-        "spec": "TASK.md:3", "at": "calc.py:3", "test": None}}
+    assert not getattr(run, "adjacent", None)
     said, _ = asking.lead_parks(run, "planner.md", out)
     assert mark("calc.py:73") not in said
-
-
-def test_with_no_fix_planned_the_placed_mark_still_parks(tmp_path):
-    root, start = place(tmp_path, {"calc.py": CODE, "TASK.md": SPEC})
-    run = types.SimpleNamespace(lead="planner.md", workdir=str(root),
-                                start=start, kept=None)
-    page = PAGE.replace("fix: TASK.md:3 for --scale", "--scale stays")
-    out = handoff.Handoff("planner.md", page)
-    assert asking.marked(run, "planner.md", out) == [mark("calc.py:73")] * 3
+    assert set((f["spec"][0], c["as"], c["start"]) for f in
+               asking.planned_breaches(run, "planner.md", out, 1)
+               for c in f["cites"]) == {("TASK.md:3", "calc.py:73",
+                                         "calc.py:3")}
 
 
 def test_a_shipped_run_whose_plan_counts_over_two_files_fixes_test_first(
         tmp_path, monkeypatch):
     """the planner names calc.py:72, its count over helper.py (70 lines)
     and calc.py; the quote is calc.py:2. the run builds, and the sibling
-    test proves the mark there."""
+    test proves the mark there, on the route an older run is carried on by."""
+    ab.old_route(monkeypatch)
     wrong = 'spec: breaks TASK.md:3, already at calc.py:72 "return a - b"'
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"planner.md": [ab.plan_of(wrong)],

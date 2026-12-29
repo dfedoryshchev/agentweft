@@ -130,6 +130,28 @@ def test_a_plan_that_marks_an_old_breach_is_not_asked_and_routes_nothing(
     assert "sibling" not in head_of(folder)
 
 
+@pytest.mark.parametrize("quote", ["return a - b", "nowhere"],
+                         ids=["on its line", "on no line"])
+@pytest.mark.parametrize("first", [True, False],
+                         ids=["the break first", "the old breach first"])
+def test_a_plain_break_is_asked_whatever_old_breach_stands_beside_it(
+        tmp_path, monkeypatch, quote, first):
+    """`already at` says the code broke the line before; the plain mark says
+    the request breaks it, and only that one is put to the person."""
+    marks = ["  spec: breaks TASK.md:3",
+             "  " + ab.MARK.replace("return a - b", quote)]
+    plan = NL.join(["- behaviour: mul(2, 3) is 7", "  file: calc.py"]
+                   + (marks if first else marks[::-1]) + [""])
+    asked, _, code, folder, _ = ab.run(
+        tmp_path, monkeypatch, plan=plan, tester=tl.TESTER, tests=tl.TEST,
+        fixed=ab.BROKEN + ab.MUL, old=False)
+    assert asked == ["planner.md"]
+    assert code == stops.EXIT_STOP
+    question = (folder / "question.md").read_text(encoding="utf-8")
+    assert "- spec: breaks TASK.md:3" + NL in question
+    assert "already at" not in question.split("CITES:")[1].split(NL + NL)[0]
+
+
 def test_the_steps_after_a_plan_that_plans_an_old_breach_are_told_to_leave_it(
         tmp_path, monkeypatch):
     _, prompts, _, _, _ = ab.run(

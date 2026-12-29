@@ -542,8 +542,8 @@ that line before the run, so it is beside the request, asks nothing and
 parks nothing, whether or not its quote is on a line of that file. the head
 says it, and the steps after the plan are told to leave it as it is, a
 behaviour `fix: <file>:<line> for <the path>` for it included. a plain
-`spec: breaks` of the same spec line on the same page is the new path's,
-which is built so that the line holds.
+`spec: breaks` of the same spec line on the same page says the request
+breaks it too, and is asked like any other.
 
 a run changes what the request needs and nothing else. what a step finds
 beside it (an ADJACENT item, that mark) goes to nobody and stops nothing:
