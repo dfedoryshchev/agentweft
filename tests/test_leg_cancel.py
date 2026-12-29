@@ -250,3 +250,42 @@ def test_a_run_that_completed_cannot_be_cancelled(runs):
     record = a_leg(runs, state=manifest.FINISHED, outcome=stops.DONE)
     with pytest.raises(ValueError, match="already ended"):
         door.cancel(record.run)
+
+
+def test_an_ask_made_before_the_clock_was_set_back_still_comes_due(
+        tmp_path, monkeypatch):
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    ended = []
+    monkeypatch.setattr(door, "read_legs", lambda run: ({}, {run: [4242]}))
+    monkeypatch.setattr(door, "ended_from_outside", ended.append)
+    stopping.stop_run("f-1", "operator:cli")
+    ahead = json.loads(stopping.run_path("f-1").read_text(encoding="utf-8"))
+    ahead["at"] = ahead["at"] + 7200
+    stopping.run_path("f-1").write_text(json.dumps(ahead), encoding="utf-8")
+    monkeypatch.setattr(stopping, "ASKED_WAIT", 3600)
+    assert door.settle("f-1") is None and ended == []
+    asked = stopping.held("f-1")
+    assert asked["at"] <= time.time() and asked["by"] == "operator:cli"
+    monkeypatch.setattr(stopping, "ASKED_WAIT", 0)
+    assert door.settle("f-1") is None
+    assert ended == [{"f-1": [4242]}]
+
+
+def test_a_leg_s_own_deadline_is_never_past_its_wait(monkeypatch):
+    waits = []
+
+    class Timer(object):
+        def __init__(self, secs, fn):
+            waits.append(secs)
+
+        def start(self):
+            pass
+
+        def cancel(self):
+            pass
+
+    monkeypatch.setattr(stopping.threading, "Timer", Timer)
+    monkeypatch.setattr(stopping, "TIMER", [])
+    monkeypatch.setattr(stopping, "ASKED_WAIT", 30)
+    stopping.arm(time.time() + 7200)
+    assert waits == [30]

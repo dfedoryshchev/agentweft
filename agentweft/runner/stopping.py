@@ -150,6 +150,21 @@ def ask_run(run, by):
     return held(run), made
 
 
+def restamped(run, asked):
+    """-> the ask `asked` standing for `run`, stamped again now when its
+    stamp is ahead of the clock: it was made before the clock was set back,
+    and its deadline would not come until the clock was past it again."""
+    now = time.time()
+    if asked is None or asked["at"] <= now:
+        return asked
+    asked = dict(asked, at=now)
+    try:
+        rewritten(run, asked)
+    except OSError:
+        pass
+    return asked
+
+
 def withdrawn(run):
     """take back the ask standing for `run`: for an ask its maker was told
     was not taken, so it holds no next leg off."""
@@ -203,15 +218,18 @@ def closed(run, said):
     """record on the standing ask of `run` that the run was closed on it:
     for a run whose first leg never wrote a record to say so."""
     asked = held(run)
-    if asked is None:
-        return
+    if asked is not None:
+        rewritten(run, {"by": asked["by"], "at": asked["at"],
+                        "cancelled": said})
+
+
+def rewritten(run, asked):
     from .manifest import replaced, writer_tmp
 
     p = run_path(run)
     fresh = writer_tmp(p)
     try:
-        fresh.write_text(json.dumps({"by": asked["by"], "at": asked["at"],
-                                     "cancelled": said}), encoding="utf-8")
+        fresh.write_text(json.dumps(asked), encoding="utf-8")
         replaced(fresh, p)
     finally:
         if fresh.exists():
@@ -237,7 +255,9 @@ def arm(at):
     kills its own tree, with no canceller needed for it."""
     while TIMER:
         TIMER.pop().cancel()
-    t = threading.Timer(max(0.0, at + ASKED_WAIT - time.time()), escalate)
+    # an ask made before the clock was set back is stamped ahead of it
+    left = min(at + ASKED_WAIT - time.time(), ASKED_WAIT)
+    t = threading.Timer(max(0.0, left), escalate)
     t.daemon = True
     TIMER.append(t)
     t.start()

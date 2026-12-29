@@ -1277,6 +1277,7 @@ def settle(run):
             up(found["leg"]) is not False:
         return None
     stopped, rest = read_legs(origin)
+    asked = stopping.restamped(origin, asked)
     unread = []
     if rest and time.time() >= asked["at"] + stopping.ASKED_WAIT:
         ended_from_outside(rest)
@@ -1825,6 +1826,7 @@ def cancel(run, by="operator:cli", wait=None):
             return proved(now)
         if now is not None and now["status"] == taskstate.COMPLETED:
             raise Ended(str(run) + " ended before it stopped: completed", now)
+        asked = stopping.held(origin) or asked
         if hard is None and time.time() >= asked["at"] + stopping.ASKED_WAIT:
             hard = time.monotonic()
         if hard is not None and time.monotonic() >= \
