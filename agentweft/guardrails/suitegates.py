@@ -676,12 +676,14 @@ def names(text, path):
         r"""["'`/]""" + re.escape(s) + r"""/?["'`]""", text) for s in said)
 
 
-def moved_beside(place, file, was, now, edited):
+def moved_beside(place, file, was, now, edited, loaded=True):
     """-> why the green `file`, whose red was shown, is no sign that the
     change mended it: something else it may read is not as it was then, `was`
     ({path: sha256}, None for a proof that kept none). a file added since
     counts when this one names it, but not when this one was `edited` since,
-    which may name it for a test of its own. "" for no such file."""
+    which may name it for a test of its own. for a red that did not load, not
+    `loaded`, any helper added since counts: it may be what was missing, under
+    an alias that spells nothing of its name. "" for no such file."""
     if was is None:
         return "what else the suite read as it failed was not kept"
     held = {**now[0], **now[1]}
@@ -689,7 +691,8 @@ def moved_beside(place, file, was, now, edited):
     if not edited:
         text = _text(place, file)
         gone |= {f for f in held if f not in was and f != file
-                 and (suites.CONFIG.search(f) or names(text, f))}
+                 and (suites.CONFIG.search(f) or names(text, f)
+                      or not loaded and f in now[0])}
     return "" if not gone else short(sorted(gone)) + ", which it may use, " + (
         "has" if len(gone) == 1 else "have") + " moved since it was red, so" \
         " what failed then may have been in there"
@@ -836,7 +839,7 @@ def red_first(gate, suite):
         lost = not_mended(seen, ran.outcome, edited) \
             if f in proved and state == suites.GREEN else ""
         beside = moved_beside(place, f, seen[3] if len(seen) > 3 else None,
-                              now, edited) \
+                              now, edited, seen[:1] != [suites.LOAD]) \
             if f in proved and state == suites.GREEN and not lost else ""
         if beside:
             uncounted.append(f + " (" + beside + ")")

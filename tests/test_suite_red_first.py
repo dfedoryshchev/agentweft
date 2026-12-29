@@ -209,6 +209,23 @@ def test_a_file_the_test_names_counts_from_the_moment_it_is_there(
     assert (r.would[:1] == [not_counted(beside)]) is not counted
 
 
+@pytest.mark.parametrize("how, beside, counted", [
+    # what it lacked may be the helper, under an alias of any name
+    ("!load count from '@kit'", HELPER, False),
+    ("!load count from '@kit'", "src/kit.ts", True),
+    ("!load count from '@kit'", B, True),
+    ("count from '@kit'", HELPER, True)])
+def test_a_helper_added_since_a_red_that_did_not_load_may_be_what_it_lacked(
+        web, how, beside, counted):
+    put(web.place, A, how)
+    web.proves(said(A))
+    put(web.place, UTIL, "export const count = 1 // " + how)
+    put(web.place, beside, "!pass")
+    r = first(web)
+    assert r.ok and (r.tests[0]["before"] == "red") is counted
+    assert (r.would[:1] == [not_counted(beside)]) is not counted
+
+
 def test_one_file_that_shows_red_first_is_enough_for_the_run(web):
     put(web.place, A, "count './b'")
     put(web.place, B, "count")

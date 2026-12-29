@@ -467,11 +467,13 @@ are the same: with a wrong import mended in the test itself it would have passed
 the old code. the proof keeps the hash of what else the test may have read too: each
 helper, fixture and mock of the tests, the vitest config and the setups it names, and
 each other test file that it or a helper names in a string. when one of them has
-moved since, or one the test names was added since, the file is not counted: a helper
+moved since, or one the test names was added since (any helper, for a test file that did
+not load: an alias may name it otherwise), the file is not counted: a helper
 that threw as the test was red, and was mended beside the code, makes it pass on the
 old code. the head names the file that moved, and says so when no other test shows red
 first. it stops nothing, since a helper may rightly grow. a helper that lies where
-product code does, or that is reached by a path made as the test runs, is not seen. any other file is `not shown red`: said, and never counted as coverage.
+product code does, or that is added since and reached by a path or an alias that does
+not hold its name from a test that did load, is not seen. any other file is `not shown red`: said, and never counted as coverage.
 a proved file whose bytes moved since is named, on a resume too, where the proof is
 kept once product code is written. a run with no red proof stops there. a flow with
 `red_proof: own-step` shows its red by a replay alone, and cannot run on a
