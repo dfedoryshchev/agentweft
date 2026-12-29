@@ -63,7 +63,7 @@ STANDING = re.compile(
     r"|(?:the )?standard library only"
     r"|no (?:new|external|third[- ]party) (?:dependenc(?:y|ies)|packages?"
     r"|librar(?:y|ies))"
-    r"|[\w.-]+ for (?:the )?tests", re.I)
+    r"|(?:pytest|unittest) for (?:the )?tests", re.I)
 STANDS = "a standing line of the task, not a requested item"
 NO_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)")
 FILE = "test_acceptance_item_{}.py"
@@ -105,15 +105,19 @@ def claims(page):
 def listed(request):
     """-> the numbered or bulleted lines of the request that ask for
     something, as written: never a standing line of the task (`stands`) nor
-    a bullet that only opens the numbered list right under it."""
-    rows = [l for l in (request or "").split("\n") if l.strip()]
-    out = []
-    for row, under in zip(rows, rows[1:] + [""]):
-        m = LISTED.match(row)
-        if m and not stands(m.group(1)) and not (
-                NUMBERED.match(under) and not NUMBERED.match(row)):
-            out.append(m.group(1))
-    return out
+    a bullet that only opens the numbered list under it (`opens`)."""
+    rows = (request or "").split("\n")
+    return [m.group(1) for i, m in enumerate(map(LISTED.match, rows))
+            if m and not stands(m.group(1)) and not opens(rows, i)]
+
+
+def opens(rows, i):
+    """whether the bullet `rows[i]` only opens a numbered list: a numbered
+    line is right under it, or is the next one written and the bullet ends
+    in a colon. a bullet of its own above a list is an item."""
+    under = next((l for l in rows[i + 1:] if l.strip()), "")
+    return bool(NUMBERED.match(under)) and not NUMBERED.match(rows[i]) and (
+        under is rows[i + 1] or rows[i].rstrip(" *_`").endswith(":"))
 
 
 def stands(line):

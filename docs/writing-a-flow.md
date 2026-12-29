@@ -872,7 +872,8 @@ as `already held at the run's start`, never met. an item is met only so, and
 the call's own line in `steps.jsonl` says `<n> of <m> requested items met`.
 a standing line of the task (`the spec is TASK.md`, `standard library only`,
 `pytest for tests`) and a bullet that only opens the numbered list under it
-are not items. a check green at the start and red now says its item is not
+(right under it, or past a blank line when the bullet ends in `:`) are not
+items. a check green at the start and red now says its item is not
 met; one that reads the same on both, or could not run (it does not reach a
 module the project has, say), leaves its item `not shown`, never not met. it
 is observed: the count is in the handoff's full record and not on its head,

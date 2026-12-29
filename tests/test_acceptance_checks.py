@@ -173,6 +173,10 @@ TASK = ("# instructions" + NL + NL
     ("- the request: 2 features are open; build both." + NL
      + "1. calc gets mul(a, b)" + NL + "2. calc gets sub(a, b)" + NL,
      ["calc gets mul(a, b)", "calc gets sub(a, b)"]),
+    ("- calc gets both of these:" + NL + NL + "1. mul(a, b)" + NL
+     + "2. sub(a, b)" + NL, ["mul(a, b)", "sub(a, b)"]),
+    ("- calc gets mul(a, b)" + NL + NL + "1. calc gets sub(a, b)" + NL,
+     ["calc gets mul(a, b)", "calc gets sub(a, b)"]),
     ("- no new dependencies" + NL + "- calc for the tests of the shop is"
      " kept" + NL, ["calc for the tests of the shop is kept"])])
 def test_the_standing_lines_of_a_task_are_not_requested_items(rest, asks):
@@ -193,7 +197,7 @@ def test_an_item_that_quotes_a_standing_line_is_not_taken(place):
 @pytest.mark.parametrize("line", [
     "the spec is wrong", "calc uses the standard library only for sums",
     "add no new dependencies page", "standard library only; mul(a, b) too",
-    ""])
+    "CI for tests", "fixtures for the tests", "README.md for the tests", ""])
 def test_a_line_that_asks_for_something_is_no_standing_line(line):
     assert not acceptance.stands(line)
 
