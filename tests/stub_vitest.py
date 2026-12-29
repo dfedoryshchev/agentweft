@@ -9,7 +9,8 @@ src/util.ts has to hold for it to pass, or a line that says what it does:
 until it is there and is skipped from then on, beside a test that passes, and
 `!skip`, `!stray`, `!hookall`, `!hookafter`, `!pass`, `!fail`, `!only`,
 `!empty`, `!hang` and `!die` do that whatever the code holds. while
-src/__tests__/setup.ts holds `throw` no file loads.
+src/__tests__/setup.ts holds `throw` no file loads, and a line `exclude <file>`
+in vitest.config.ts leaves that file out.
 """
 import re
 import sys
@@ -49,10 +50,14 @@ def main(argv):
     code = code.read_text(encoding="utf-8") if code.is_file() else ""
     setup = Path("src/__tests__/setup.ts")
     thrown = setup.is_file() and "throw" in setup.read_text(encoding="utf-8")
+    config = Path("vitest.config.ts")
+    config = config.read_text(encoding="utf-8").splitlines() \
+        if config.is_file() else []
     suites, exit = [], 0
     for path in sorted(Path(".").rglob("*.test.*")):
         file = path.as_posix()
         if any(p in SKIP for p in path.parts) or path.suffix == ".snap" \
+                or "exclude " + file in config \
                 or asked and not any(a in file for a in asked):
             continue
         how = "setup" if thrown else state_of(

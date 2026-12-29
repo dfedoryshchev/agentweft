@@ -322,10 +322,17 @@ def is_runners(path):
     return path == decisions.FILE or facts.is_store(path)
 
 
+# whether a path is a file the runner of a declared suite reads its config or
+# a setup from (`suites.configs`), None for a run on no such suite
+suite_config = None
+
+
 def is_runner_config(path):
     """whether a file is one the test runner reads its config or hooks from
-    (`RUNNER_CONFIG`), at any depth, either separator."""
-    return path.replace("\\", "/").rpartition("/")[2] in RUNNER_CONFIG
+    (`RUNNER_CONFIG`), at any depth, either separator, or one a declared
+    suite's does."""
+    return path.replace("\\", "/").rpartition("/")[2] in RUNNER_CONFIG \
+        or suite_config is not None and suite_config(path)
 
 
 def is_tooling(path):
@@ -413,13 +420,17 @@ class Snapshot(object):
     git still is: an order check needs content, not history."""
 
     __slots__ = ("place", "root", "start", "tests", "specs", "product",
-                 "loose", "own", "why", "hashed", "ingit", "runner")
+                 "loose", "own", "why", "hashed", "ingit", "runner",
+                 "left_out")
 
     def __init__(self, place, own=None, why=""):
         self.place = Path(place).resolve()
         # {path from the top of the repo: sha256} of the files the runner
         # changed for a retro in a leg before this one (`kept_out`)
         self.runner = {}
+        # the test files a run of a declared suite left out as the run
+        # started, by path from the place (`suitegates.ready`)
+        self.left_out = []
         self.root = None
         self.start = None
         self.tests = {}
@@ -542,6 +553,7 @@ class Snapshot(object):
                 "start": self.start, "own": self.own, "why": self.why,
                 "hashed": self.hashed, "ingit": self.ingit, "tests": self.tests,
                 "specs": self.specs, "product": self.product,
+                **({"left_out": self.left_out} if self.left_out else {}),
                 "loose": dict((rel, self._on_disk(rel, data))
                               for rel, data in self.loose.items())}
 
@@ -885,6 +897,7 @@ def load(folder):
         shot.ingit = bool(data.get("ingit"))
         shot.tests = dict(data.get("tests") or {})
         shot.specs = dict(data.get("specs") or {})
+        shot.left_out = list(data.get("left_out") or [])
         shot.product = dict((rel, sha) for rel, sha
                             in (data.get("product") or {}).items()
                             if not shot.runners(rel))

@@ -299,6 +299,64 @@ def test_what_the_control_writes_is_part_of_the_start(web, monkeypatch):
     assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
 
 
+CONFIG = "vitest.config.ts"
+
+
+def test_a_worker_that_narrows_the_suite_does_not_end_the_run_done(web):
+    code, asked = web.run("build-feature", {
+        "planner.md": [PLAN], "tester.md": [TESTER], "worker.md": [WORKER],
+        "reviewer.md": [OK], "reviewer-runs.md": [OK]},
+        {"tester.md": [[(A, "count")]],
+         "worker.md": [[CODE, (CONFIG, "exclude " + CONTROL)]]})
+    page = read(web.folder() / "handoff.md")
+    assert code == stops.EXIT_STOP and "reviewer.md" not in asked
+    assert "src/old.test.ts is a test file of this suite" in page
+    assert "tooling: the run changed vitest.config.ts" in page
+
+
+def test_a_file_the_project_leaves_out_already_is_said_and_stops_nothing(
+        web, capsys):
+    put(web.place, "src/slow.test.ts", "!fail")
+    put(web.place, CONFIG, "exclude src/slow.test.ts")
+    answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
+               "verify.md": ["VERDICT: ok" + NL]}
+    code, _ = web.run("fix-with-test", answers, {
+        "worker.md": [[(A, "count")]], "patcher.md": [[CODE, (A, "more")]]})
+    assert code == stops.EXIT_STOP
+    assert "left out by the project, so no gate runs it: src/slow.test.ts" \
+        in capsys.readouterr().out
+    code, _ = web.run("fix-with-test", answers, {
+        "patcher.md": [[(CODE[0], CODE[1] + "; const more = 3")]]},
+        "--resume", web.folder().name, again=True)
+    assert code == stops.EXIT_OK, read(web.folder() / "handoff.md")
+    assert "not run, as when the run started: src/slow.test.ts" \
+        in read(web.folder() / "gates.md")
+
+
+def test_a_suite_red_before_the_run_refuses_it(web, capsys):
+    """no step is paid to mend what was red before it."""
+    put(web.place, "src/broken.test.ts", "!fail")
+    code, asked = web.run("build-feature", {}, {})
+    assert code == 1 and asked == []
+    line, = [l for l in capsys.readouterr().out.splitlines()
+             if l.startswith("refused before")]
+    assert ("the whole suite is not green as it is: exit 1: 1 of 4 tests"
+            " failed. src/broken.test.ts: sums > is red: ") in line
+    assert "each step would be sent back for what was there before it. make" \
+        in line and "or take out what fails, then start it again" in line
+
+
+def test_a_run_that_carries_red_tests_starts_on_them(web, capsys):
+    put(web.place, A, "count")
+    code, asked = web.run("fix-with-test", {
+        "worker.md": [said(A)], "patcher.md": [WORKER],
+        "verify.md": ["VERDICT: ok" + NL]}, {"patcher.md": [[CODE]]},
+        "--continue", "HEAD")
+    assert "red as the run starts, and carried: exit 1: 1 of 4" \
+        in capsys.readouterr().out
+    assert "patcher.md" in asked
+
+
 def ready(web, flow, runs=lambda s, g: True, raw=None, **how):
     fm = config(flow)
     fm.raw.update(raw or {})

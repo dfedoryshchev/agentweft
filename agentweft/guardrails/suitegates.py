@@ -18,11 +18,12 @@ from pathlib import Path
 
 from . import suites
 from .gates.base import captured, fresh_python, not_found
-from .snapshot import WHOLE_FILE, _sha, changed
+from .snapshot import WHOLE_FILE, _sha, changed, take
 
 LINE = "TEST:"
 ONE_FILE, EVERY_FILE = 120, 300
 NO_REPLAY = "this suite has no replay"
+REFUSED = "refused before any step, nothing is spent: "
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
 # what a run of the runner showed: `needs` is a program that did not start,
@@ -73,6 +74,15 @@ def one(suite, file, place, seconds=None, keep=None):
                                                    console), file, keep)
 
 
+def suite_run(suite, place, seconds, files, left=None, keep=None):
+    """-> the Ran of every test file, `files` the ones there are and `left`
+    the ones known to be left out (`suites.whole`)."""
+    return started(
+        suite, place, seconds or suite.suite_timeout or EVERY_FILE,
+        lambda exit, path, console: suites.whole(suite, exit, path, console,
+                                                 files, left), keep=keep)
+
+
 def failed(gate, ran, said):
     """-> the fail of `gate` for a run that is not what it asks for. one that
     could not run is the gate's own, and the step is not sent back for it; a
@@ -88,38 +98,72 @@ def failed(gate, ran, said):
     return r
 
 
-def ready(fm, runs, place, resuming=False):
-    """raises ValueError, before a step is paid for, when the suite `fm` is
-    on cannot show red in `place`: its control test, a file known to be
-    green, is not. a broken install fails every test the way a missing
-    module does, and only this tells the two apart. `runs(step, gate)` says
-    whether the leg can start a gate; with none of them on a suite nothing
-    is run. a resumed leg finds the place as a step left it, so there only a
-    runner that cannot run refuses, and a control that is not green is
-    printed."""
+def ready(fm, runs, place, resuming=False, carrying=False):
+    """-> the test files the project leaves out of a run of its whole suite,
+    [] when none is or none was run. raises ValueError, before a step is paid
+    for, when the suite `fm` is on cannot show red in `place`: its control
+    test, a file known to be green, is not. a broken install fails every test
+    the way a missing module does, and only this tells the two apart. the
+    whole suite has to be green then too, when a gate of the leg runs it: a
+    step would be sent back for each red that was there before it. `runs(step,
+    gate)` says whether the leg can start a gate; with none of them on a suite
+    nothing is run. a resumed leg finds the place as a step left it, so there
+    only a runner that cannot run refuses, a control that is not green is
+    printed and the whole suite is not run. a run that is `carrying` tests
+    of an earlier one starts on red ones, so there a red is printed."""
+    suite, place = control_green(fm, runs, place, resuming), Path(place)
+    timed = [g.get("timeout") for s in fm.steps for g in s.get("gates") or []
+             if of(g.get("command")) and g.get("gate") == "command"
+             and runs(s, g)]
+    if suite is None or resuming or not timed:
+        return []
+    files = files_of(suite, take(place))
+    o = suite_run(suite, place, timed[0], files).outcome
+    if o.state == suites.GREEN:
+        print("the whole suite is green as the run starts: " + o.said)
+        if o.at:
+            print("left out by the project, so no gate runs "
+                  + ("it" if len(o.at) == 1 else "them") + ": "
+                  + ", ".join(o.at))
+        return list(o.at)
+    if o.state == suites.NONE and not files and not o.at:
+        print("the whole suite holds no test yet: " + o.said)
+        return []
+    if carrying and o.state in (suites.RED, suites.LOAD):
+        print("red as the run starts, and carried: " + o.said)
+        return []
+    raise ValueError(
+        REFUSED + "the whole suite is not green as it is: " + o.said
+        + ". each step would be sent back for what was there before it. make"
+        " `" + subprocess.list2cmdline(suite.command(False)) + "` pass in "
+        + str(place) + ", or take out what fails, then start it again")
+
+
+def control_green(fm, runs, place, resuming):
+    """-> the suite `fm` is on, None for none, once its control test is seen
+    green (`ready`)."""
     from agentweft.flow.spec import own_steps
 
     suite = next((of(g.get("command")) for s in fm.steps
                   for g in s.get("gates") or []
                   if of(g.get("command")) and runs(s, g)), None)
     if suite is None:
-        return
-    refused = "refused before any step, nothing is spent: "
+        return None
     if own_steps(fm.raw) and any(
             g.get("gate") == "red-first" and runs(s, g)
             for s in fm.steps for g in s.get("gates") or []):
-        raise ValueError(refused + "red_proof: own-step shows its red by a"
+        raise ValueError(REFUSED + "red_proof: own-step shows its red by a"
                          " replay, and " + NO_REPLAY)
     if suite.control is None:
         print("tests: " + suite.name + " names no control:, so nothing shows"
               " before the first step that its runner works here")
-        return
+        return suite
     file = _file(suite.control, place)
     if file:
         o = one(suite, file, place).outcome
         if o.state == suites.GREEN:
             print("the control test " + file + " is green")
-            return
+            return suite
         said = "the control test " + named_in(file, o)
         todo = ". make `" + subprocess.list2cmdline([
             file if w == suites.TEST else w for w in suite.command(True)]) \
@@ -130,8 +174,8 @@ def ready(fm, runs, place, resuming=False):
         todo = ". name a small test file that passes there as control:"
     if resuming and (not file or o.state != suites.BROKE):
         print(said + ", as the run left the place")
-        return
-    raise ValueError(refused + said + todo)
+        return suite
+    raise ValueError(REFUSED + said + todo)
 
 
 def place_of(gate):
@@ -198,12 +242,21 @@ def _file(said, place):
 
 
 def runs(suite, rel):
-    """whether `rel`, a test file by its path from the place, is one to run
-    and not a helper or a snapshot: by its name, or by the suite's globs."""
-    if WHOLE_FILE.search(rel.rpartition("/")[2]):
-        return True
-    return any(g is not None and g.match(rel)
-               for g in (suites._glob(p) for p in suite.files))
+    """whether `rel`, a test file by its path from the place, is one of the
+    suite: by its globs, and by its name too when one of them is not read
+    here."""
+    globs = [suites._glob(p) for p in suite.files]
+    return any(g is not None and g.match(rel) for g in globs) \
+        or None in globs and bool(WHOLE_FILE.search(rel.rpartition("/")[2]))
+
+
+def files_of(suite, start):
+    """-> the test files the place holds now that the suite's globs name, as
+    paths from it."""
+    globs = [g for g in map(suites._glob, suite.files) if g is not None]
+    return [rel for rel in map(start.from_place, start.files())
+            if any(g.match(rel) for g in globs)
+            and (start.place / rel).is_file()]
 
 
 def written(suite, start):
@@ -211,6 +264,17 @@ def written(suite, start):
     place."""
     return [rel for rel in (start.from_place(r) for r, _ in
                             start.test_changes()) if runs(suite, rel)]
+
+
+def elsewhere(suite, start):
+    """-> a line for each file the run added or changed that is named as a
+    test is and that the suite does not take in: another runner's, or one its
+    globs miss."""
+    return [rel + " was added and this suite does not run it, so nothing"
+            " shows it passes" for rel in (start.from_place(r) for r, _ in
+                                           start.test_changes())
+            if WHOLE_FILE.search(rel.rpartition("/")[2])
+            and not runs(suite, rel)]
 
 
 def moved(start):
@@ -473,12 +537,14 @@ def no_load_proof(suite, file, outcome, place, seconds=None):
 
 def every(gate, suite, why):
     """-> what the command gate says of a run of every file of the suite.
-    `why` is the gate's words on which command it picked."""
-    ran = started(suite, place_of(gate), seconds_of(gate)
-                  or suite.suite_timeout or EVERY_FILE,
-                  lambda exit, path, console: suites.whole(suite, exit, path,
-                                                           console),
-                  keep=keeper(gate, "place"))
+    `why` is the gate's words on which command it picked. each test file of
+    the place has to be in its results, but the ones left out as the run
+    started."""
+    place, start = place_of(gate), gate.start
+    if start is None or not start.hashed:
+        start = take(place)
+    ran = suite_run(suite, place, seconds_of(gate), files_of(suite, start),
+                    start.left_out, keeper(gate, "place"))
     said = ran.outcome.said + why
     return gate.ok(said) if ran.outcome.state == suites.GREEN \
         else failed(gate, ran, said)
@@ -515,10 +581,6 @@ def red_first(gate, suite):
     for f in there + [n for n in written(suite, start) if n not in proved]:
         ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
         state, said = ran.outcome.state, named_in(f, ran.outcome)
-        if state == suites.NONE and f not in proved and others(suite, f):
-            would.append(f + " was added and this suite does not run it, so"
-                         " nothing shows it passes")
-            continue
         files[f] = (state, ran.outcome.said)
         test = {"test": f, "before": NOT_SHOWN, "kind": "",
                 "after": "green" if state == suites.GREEN else said}
@@ -556,20 +618,13 @@ def red_first(gate, suite):
         + ("; not shown red, so not counted as coverage (" + NO_REPLAY + "): "
            + ", ".join(late) if late else ""))
     out.tests, out.files = record, files
-    out.would = would + [
+    out.would = would + elsewhere(suite, start) + [
         f + " is not as it was when it was shown red: the test that failed is"
         " still in it by its name, so read that it still asks the same"
         for f in red if f in proved and sha_now(place, f) != proved[f]] + [
         f + ", shown red before the code, is gone from the place"
         for f in gone]
     return out
-
-
-def others(suite, rel):
-    """whether the suite's globs, each of them one read here, all leave
-    `rel` out."""
-    globs = [suites._glob(p) for p in suite.files]
-    return None not in globs and not any(g.match(rel) for g in globs)
 
 
 def stands(order, f):

@@ -139,6 +139,76 @@ def test_the_suite_gate_reads_the_results_of_every_file(web, files, ok, words,
     assert (kept.folder / "results" / "001-command-place.txt").is_file()
 
 
+CONFIG = "vitest.config.ts"
+OLD = "src/old.test.ts"
+
+
+def every(web, **opts):
+    return web.gate("command", one=False, **opts).run("done")
+
+
+def test_a_test_file_the_run_no_longer_takes_in_fails_the_suite(web):
+    put(web.place, A, "!pass")
+    put(web.place, CONFIG, "exclude " + OLD)
+    r = every(web)
+    assert not r.ok and not r.broke and r.detail == (
+        "exit 0, but not every file ran: src/old.test.ts is a test file of"
+        " this suite (files:) and no test of it is in the results. a vitest"
+        " or vite config that leaves it out does that. the rest: 2 tests ran"
+        " in 1 file, none failed")
+
+
+def test_a_file_left_out_as_the_run_started_is_said_and_fails_nothing(web):
+    from agentweft.guardrails import snapshot
+
+    put(web.place, A, "!pass")
+    put(web.place, CONFIG, "exclude " + OLD)
+    web.start.left_out = [OLD]
+    r = every(web)
+    assert r.ok and r.detail.endswith(
+        "none failed. not run, as when the run started: src/old.test.ts")
+    web.start.save(web.log.parent / "run")
+    assert snapshot.load(web.log.parent / "run").left_out == [OLD]
+    put(web.place, CONFIG, "exclude " + OLD + NL + "exclude " + A)
+    put(web.place, B, "!pass")
+    assert "src/a.test.ts is a test file of this suite" in every(web).detail
+
+
+def test_a_deleted_file_and_one_the_globs_miss_are_not_asked_after(web):
+    (web.place / OLD).unlink()
+    put(web.place, A, "!pass")
+    put(web.place, "e2e/login.spec.ts", "a test of another runner")
+    assert every(web).ok
+    web.start = None
+    assert every(web).ok
+
+
+def test_a_file_whose_every_test_is_skipped_is_named(tmp_path):
+    other = "src/b.test.js"
+    path = wrote(tmp_path, case("adds"), case("off", other, skipped=True),
+                 files=(FILE, other))
+    got = suites.whole(SUITE, 0, path, "", (FILE, other), ())
+    assert got.said == ("exit 0: 1 test ran in 1 file, none failed, 1 skipped"
+                        " (every test of src/b.test.js)")
+
+
+def test_the_vitest_config_is_the_runners_own_for_a_declared_suite(
+        web, monkeypatch):
+    """with no suite declared the line on tooling is what it was."""
+    from agentweft.guardrails import snapshot
+
+    names = ["vitest.config.ts", "web/vite.config.mjs", "vitest.workspace.ts",
+             "vitest.workspace.json", "src/__tests__/setup.ts",
+             "test/init-dom.ts"]
+    assert not any(snapshot.is_runner_config(n) for n in names)
+    put(web.place, CONFIG, "test: { setupFiles: ['./test/init-dom.ts'] }")
+    monkeypatch.setattr(snapshot, "suite_config",
+                        suites.configs([web.suite], web.place))
+    assert all(snapshot.is_runner_config(n) for n in names)
+    assert not snapshot.is_runner_config("src/vite.ts")
+    assert suites.configs([], web.place) is None
+
+
 def test_an_empty_run_is_a_failure(web):
     (web.place / "src/old.test.ts").unlink()
     r = web.gate("command", one=False).run("done")

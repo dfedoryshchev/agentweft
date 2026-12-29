@@ -366,8 +366,12 @@ def test_a_pytest_suite_declared_by_hand_is_told_it_needs_none():
     ("**/*.{test,spec}.ts", "a.spec.ts", True),
     ("**/*.{test,spec}.ts", "a.check.ts", False),
     ("src", "src/a.test.ts", False),
-    # a class or a group is the runner's own to read: nothing is said of it
-    ("**/*.test.[jt]s", "lib/a.check.ts", True),
+    ("**/*.test.[jt]s", "lib/a.check.ts", False),
+    ("**/*.{test,spec}.?(c|m)[jt]s?(x)", "lib/a.spec.mtsx", True),
+    ("**/*.{test,spec}.?(c|m)[jt]s?(x)", "lib/a.testx.ts", False),
+    ("src/@(a|b)/*.test.ts", "src/b/x.test.ts", True),
+    # not read here, so nothing is said of it
+    ("src/!(old)/*.test.ts", "lib/a.check.ts", True),
 ])
 def test_globs_that_match_no_file_are_named(glob, path, there):
     found = suites.declared(held(files=[glob]))

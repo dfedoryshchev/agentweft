@@ -17,6 +17,7 @@ is handed back as it is.
 for the gates (`suitegates.py`).
 """
 import copy
+import os
 import posixpath
 import re
 import subprocess
@@ -67,7 +68,7 @@ RED, GREEN, LOAD, NONE, STRAY, BROKE, REFUSED = (
 # `why` is what the failure itself said, "" for a state that has none, and
 # `cases` is {name: [passed, failed, neither]}, how many cases of the file by
 # that name did each. `at` is the files the failure of one that did not load
-# names, as it names them
+# names, as it names them, or the test files a run of the whole suite left out
 Outcome = namedtuple("Outcome", "state said why cases at",
                      defaults=("", None, ()))
 # the suite vitest's newer junit reporter writes for an unhandled error
@@ -96,6 +97,7 @@ REFUSALS = (
      "it holds no test. write one in it or take the file out"),
 )
 AT = "\u276f"
+GLOB = re.compile(r"\*\*/|[?@+*!]\(|\*+|\[[^\]/]+\]|\.\.|.", re.S)
 # a js or ts file a failure names: a place in one, or one it was imported from
 NAMED = re.compile(r"""([^\s"'()]+\.[cm]?[jt]sx?)(?=:\d|" ?\.)""")
 # the files vitest and vite read their settings from, at the top of a project
@@ -210,8 +212,8 @@ def told(found):
 
 def unmatched(found, paths):
     """-> the globs of the declared suites when none of a suite's own names
-    any of `paths`, test files from the place. a glob with a class or a group
-    in it is the runner's own to read, so its suite is never named here."""
+    any of `paths`, test files from the place. a suite with a glob that is
+    not read here (`_glob`) is never named."""
     out = []
     for s in found:
         read = [_glob(g) for g in s.files]
@@ -286,19 +288,24 @@ def outcome(suite, file, exit, results, console=""):
                    " ran passed: " + (threw or _outside(root, file)))
 
 
-def whole(suite, exit, results, console=""):
+def whole(suite, exit, results, console="", files=(), left=None):
     """-> the Outcome of a run of every file of `suite`, read as `outcome`
-    reads one: RED for a test that failed in any file, LOAD for a file that
-    did not load, REFUSED for one vitest does not take, NONE for a run in
+    reads one, `at` the ones of `files`, the suite's test files in the place,
+    that no case in the results is of. with `left`, the files that were left
+    out as the run started, any other one left out is no GREEN. RED for a
+    test that failed in any file, LOAD for a file that did not load, REFUSED for one vitest does not take, NONE for a run in
     which no test ran, or none of a file it names, STRAY for an exit no test
     accounts for. GREEN needs a test that ran and the exit 0."""
     ended = "exit " + str(exit)
     root, broke = _read(exit, results, console)
     if broke is not None:
         return broke
-    red, unread, threw, ran, skipped, files = [], [], [], 0, 0, 0
-    barred, lacking = [], []
-    for file, parts in _by_file(root).items():
+    red, unread, threw, ran, skipped, n = [], [], [], 0, 0, 0
+    barred, lacking, idle = [], [], []
+    found = _by_file(root)
+    there = {_key(f) for f, parts in found.items() if parts}
+    absent = tuple(f for f in files if _key(f) not in there)
+    for file, parts in found.items():
         if file == STRAYS:
             continue
         held, unloaded, setups, tests, off, refused, dead = _sorted(file,
@@ -307,8 +314,8 @@ def whole(suite, exit, results, console=""):
         lacking += [_died(file, dead)] if dead else [
             "no test of " + file + " is in the results"] \
             if not held and unloaded is None and not refused else []
-        ran, skipped, files = ran + len(tests), skipped + off, \
-            files + bool(tests)
+        ran, skipped, n = ran + len(tests), skipped + off, n + bool(tests)
+        idle += [file] if off and not tests else []
         red += [(file, c) for c in tests if _failed(c)]
         unread += [(file, unloaded)] if unloaded is not None else []
         threw += [file + ": " + _threw(file, c) for c in setups]
@@ -333,10 +340,25 @@ def whole(suite, exit, results, console=""):
             _first(threw) if threw else str(skipped) + ", all skipped"
             if skipped else "the results file holds none"))
     if exit == 0:
-        return Outcome(GREEN, ended + ": " + _tests(ran) + " ran in "
-                       + str(files) + " file" + ("" if files == 1 else "s")
-                       + ", none failed" + (", " + str(skipped) + " skipped"
-                                            if skipped else ""))
+        known = {_key(f) for f in left or ()}
+        new = [f for f in absent if left is not None and _key(f) not in known]
+        said = _tests(ran) + " ran in " + str(n) + " file" + (
+            "" if n == 1 else "s") + ", none failed" + (
+            ", " + str(skipped) + " skipped" if skipped else "") + (
+            " (every test of " + _first(idle) + ")" if idle else "")
+        if new:
+            return Outcome(NONE, ended + ", but not every file ran: "
+                           + _first(new) + (" is a test file"
+                                            if len(new) == 1 else
+                                            " are test files")
+                           + " of this suite (files:) and no test of "
+                           + ("it" if len(new) == 1 else "them") + " is in the"
+                           " results. a vitest or vite config that leaves "
+                           + ("it" if len(new) == 1 else "them") + " out does"
+                           " that. the rest: " + said, at=absent)
+        return Outcome(GREEN, ended + ": " + said + (
+            ". not run, as when the run started: " + _first(absent)
+            if absent and left is not None else ""), at=absent)
     return Outcome(STRAY, ended + ", but the " + _tests(ran) + " that ran"
                    " passed: " + (_first(threw) or _outside(root, "")))
 
@@ -432,6 +454,13 @@ def _sorted(file, parts):
         skipped, refused, len(killed)
 
 
+def configs(found, place):
+    """-> whether a path is a config or a setup file of the declared suites'
+    runner, None for no suite."""
+    return (lambda path: bool(CONFIG.search(_rel(path)))
+            or is_setup(path, place)) if found else None
+
+
 def is_setup(path, place):
     """whether `path` is a file run before every test file: one named as a
     setup is, or one a config at the top of `place` names as one."""
@@ -519,6 +548,12 @@ def _rel(path):
     return posixpath.normpath(path.replace("\\", "/"))
 
 
+def _key(path):
+    """a path as the file system reads it: any case names the file on
+    Windows."""
+    return _rel(path).casefold() if os.name == "nt" else _rel(path)
+
+
 def _failed(case):
     return case.find("failure") is not None
 
@@ -581,23 +616,42 @@ def _cut(text):
 
 def _glob(pattern):
     """-> `pattern` as a regex: `**/` any folders or none, `*` and `?` not a
-    `/`, `{a,b}` either word; None for one with a class or a group in it."""
-    if re.search(r"[\[(]", pattern):
-        return None
-    out = ""
-    for part in re.split(r"(\*\*/|\*+|\?|\{[^{}]*\})", pattern):
+    `/`, `{a,b}` either word, `[ab]` either letter, and `?(a|b)`, `@(a|b)`,
+    `+(a|b)` and `*(a|b)` the words so many times; None for one that is not
+    read here (`!(a)`, a bare group, a range in braces, one never closed)."""
+    out, open_ = "", []
+    for m in GLOB.finditer(pattern):
+        part = m.group()
         if part == "**/":
             out += "(?:.*/)?"
+        elif part in ("?(", "@(", "+(", "*("):
+            out += "(?:"
+            open_.append(")" + part[0].replace("@", ""))
+        elif part == "{":
+            out += "(?:"
+            open_.append("}")
+        elif part == "," and open_ and open_[-1] == "}" \
+                or part == "|" and open_ and open_[-1] != "}":
+            out += "|"
+        elif part in ")}" and open_ and open_[-1][0] == part:
+            out += ")" + open_.pop()[1:]
+        elif part in ("!(", "(", ")", "}", "[", "..") and (
+                part != ".." or open_):
+            return None
+        elif part.startswith("["):
+            inner = part[1:-1].replace("\\", "\\\\").replace("[", r"\[")
+            out += "(?!/)[" + ("^" + inner[1:] if inner[0] in "!^"
+                               else inner) + "]"
         elif part.startswith("*"):
             out += ".*" if len(part) > 1 else "[^/]*"
         elif part == "?":
             out += "[^/]"
-        elif part.startswith("{") and part.endswith("}"):
-            out += "(?:" + "|".join(re.escape(w) for w
-                                    in part[1:-1].split(",")) + ")"
         else:
             out += re.escape(part)
-    return re.compile(out + r"\Z")
+    try:
+        return None if open_ else re.compile(out + r"\Z")
+    except re.error:
+        return None
 
 
 def check(block):

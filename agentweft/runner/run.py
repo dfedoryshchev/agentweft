@@ -178,6 +178,7 @@ class Run(object):
             raise ValueError(flow + "/flow.yaml is wrong: " + "; ".join(bad))
         self.fence = fence.at(self.workdir, own=state.RUNS, held=self.project)
         snapshot.project_globs = self.project.spec()
+        snapshot.suite_config = suites.configs(self.suites, self.workdir)
         self.start = None
         self.suite = baseline.mode(fm)
         self.baseline = None
