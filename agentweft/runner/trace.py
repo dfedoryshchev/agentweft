@@ -53,13 +53,17 @@ class Attempt(object):
 
     __slots__ = ("task", "began", "started", "seconds", "cached", "replies",
                  "retries", "effort", "verbosity", "continued", "lapsed",
-                 "advice", "facts", "docs", "folded", "fold_why", "coverage")
+                 "advice", "facts", "docs", "folded", "fold_why", "coverage",
+                 "by_name")
 
     def __init__(self, task=None):
         self.task = task
         self.effort = None
         # the ids of the project's facts this go was handed in its brief
         self.facts = None
+        # the tickets among them the planner was handed only because a spec
+        # names their file
+        self.by_name = None
         # the project's docs this go was handed in its brief, by path
         self.docs = None
         # the tickets its `fold:` line took in, and the why of a `none`
@@ -1207,6 +1211,12 @@ def line(entry, outcome, why=None, to=None, cause=None, task_file=None,
                       if i not in handed)
     if handed:
         out["facts_attached"] = handed
+    by_name = []
+    for a in attempts:
+        by_name.extend(i for i in getattr(a, "by_name", None) or []
+                       if i not in by_name)
+    if by_name:
+        out["tickets_named"] = by_name
     for key, said in (("shell_reads", shell_reads_seen(attempts, folder)),
                       ("facts_unhanded", facts_unhanded(attempts, folder))):
         if said:

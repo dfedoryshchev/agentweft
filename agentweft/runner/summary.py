@@ -878,6 +878,8 @@ def facts_of(line, root=None):
         out["touched"] = line["touched"]
     if isinstance(line.get("changed"), bool):
         out["changed"] = line["changed"]
+    if isinstance(line.get("folded"), list):
+        out["folded"] = line["folded"]
     if line.get("served"):
         out["served"] = line["served"]
     out["checked"] = line.get("checked")

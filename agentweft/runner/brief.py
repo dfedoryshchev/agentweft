@@ -41,6 +41,10 @@ RESERVE = 400
 # place, and more of them than this reads as an overview
 FACTS_CAP = 2000
 PROJECT_HANDED = 2
+# the tickets a step is handed by name, with a cap of their own: they come
+# after the facts for its files and never take a rule's room
+TICKETS_BY_NAME = 3
+TICKETS_CAP = 2000
 FACTS_HEAD = ("facts for the files you are handed, kept by the runner across"
               " runs: what this project decided about them and why. hold to"
               " them; a change that departs from one says so and why on a"
@@ -74,6 +78,7 @@ FOLDED = "(folded into this run's plan)"
 CHANGED = "changed"
 UNRULED = "unruled"
 NOBODY = "nobody ruled it"
+BY_NAME = "by-name"
 FOLD = re.compile(r"^\s*fold\s*:\s*(.*?)\s*$", re.I)
 TICKET_ID = re.compile(r"\bF-(\d{1,9})\b", re.I)
 COVERAGE = re.compile(r"^\s*coverage\s*:\s*(\S+?)\s*(?:\s-\s|:\s)\s*(.+?)\s*$",
@@ -517,11 +522,12 @@ class Brief(object):
     def fit(self, handed):
         """-> ([(fact, its text)] that fit under FACTS_CAP, [the facts that
         do not], [the project-wide facts past PROJECT_HANDED]), each header
-        counted once it is used."""
+        counted once it is used. a ticket handed BY_NAME is held to
+        TICKETS_CAP instead."""
         from agentweft.orchestrate import facts
 
         shown, left, project, size, heads = [], [], [], 0, set()
-        wide = 0
+        wide = named = 0
         for fact in handed or ():
             if facts.project_wide(fact):
                 wide = wide + 1
@@ -531,12 +537,17 @@ class Brief(object):
             piece = self.fact_chunk(fact)
             head = head_of(fact)
             extra = len(piece) + 1 + (0 if head in heads else len(head) + 2)
-            if size + extra > FACTS_CAP:
+            by_name = bool(fact.get(BY_NAME))
+            if (named + extra > TICKETS_CAP) if by_name \
+                    else (size + extra > FACTS_CAP):
                 left.append(fact)
                 continue
             shown.append((fact, piece))
             heads.add(head)
-            size = size + extra
+            if by_name:
+                named = named + extra
+            else:
+                size = size + extra
         return shown, left, project
 
     def facts_file(self, fact):

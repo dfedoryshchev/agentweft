@@ -1127,7 +1127,8 @@ with every test it held still there, so a test added for the ticket does
 it and a file emptied or deleted does not; or its check no longer holds.
 each other one it was handed gains one on `untaken: <n>`, and at 5 it is
 marked stale, `stale: <day> not taken in 5 runs it was handed to`, for the
-retro to argue again or retire.
+retro to argue again or retire. one only the planner was handed, since a spec
+names its file, is not counted: no step went to that file.
 
 ### a fact's check
 

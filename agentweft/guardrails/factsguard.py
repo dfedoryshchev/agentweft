@@ -1192,11 +1192,14 @@ class Store(object):
         for evidence cited elsewhere); on a test file, it gained a test, or
         those lines moved with every test it held still there; or its check
         no longer holds. count on each other one handed a run it was not
-        taken in (`untaken`), and at DECAY mark it stale. -> (the ids
-        retired, the ids gone stale)."""
-        handed, did = set(), set()
+        taken in (`untaken`), and at DECAY mark it stale; one a line holds
+        only as `tickets_named`, on a file no step went to, is not counted.
+        -> (the ids retired, the ids gone stale)."""
+        handed, met, did = set(), set(), set()
         for line in lines if not self.off else ():
-            handed.update((line or {}).get("facts_attached") or [])
+            given = set((line or {}).get("facts_attached") or [])
+            handed |= given
+            met |= given - set((line or {}).get("tickets_named") or [])
             for item in ((line or {}).get("handoff") or {}).get("did") or []:
                 for n in re.findall(r"\bF-(\d+)\b", str(item)):
                     if not undone(item, "F-%04d" % int(n)):
@@ -1226,6 +1229,8 @@ class Store(object):
                     self.status(f.id, facts.RETIRED, "retired",
                                 stamp + " done in run " + run_id)
                     retired.append(f.id)
+                    continue
+                if f.id not in met:
                     continue
                 n = int(f.get("untaken") or 0) + 1
                 self.change(f.id, lambda g, n=n: g.put("untaken", str(n)))

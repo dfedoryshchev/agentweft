@@ -1953,12 +1953,49 @@ class Run(object):
             found = store.read()
             if not found:
                 return []
-            return self.unruled(self.changed_in_run(facts.handed(
-                store.root, self.files_handed(step, task, extra), found)))
+            handed = facts.handed(
+                store.root, self.files_handed(step, task, extra), found)
+            return self.unruled(self.changed_in_run(handed)) \
+                + self.tickets_by_name(step, found, handed)
         except (OSError, ValueError) as e:
             print("facts: not handed to " + step + ": " + type(e).__name__
                   + ": " + str(e))
             return []
+
+    def tickets_by_name(self, step, found, handed):
+        """-> the live tickets of `found`, not in `handed`, that reach `step`
+        by name, marked so (`brief.BY_NAME`): for the planner, which touches
+        no file, the first TICKETS_BY_NAME on a file the text of a spec
+        names; for a step after it, the ones the plan folded."""
+        from agentweft.mcp.preflight import files_mentioned
+
+        # by the entry, as `facts.handed` takes them: two can share an id
+        have = set(id(f) for f in handed)
+        tickets = [f for f in found if f.kind == facts.NICE
+                   and f.status == facts.LIVE and id(f) not in have]
+        if step != PLANNER:
+            tickets = [f for f in tickets if f.id in self.brief.folded]
+        elif tickets:
+            root = Path(self.workdir)
+            named = set()
+            for rel in spec_paths(root):
+                named |= files_mentioned((snapshot._read(root / rel)
+                                          or b"").decode("utf-8", "replace"))
+            tickets = facts.handed(root, sorted(named),
+                                   tickets)[:kept.TICKETS_BY_NAME]
+        return [facts.Fact(f.id, f.status, f.fields + [(kept.BY_NAME, "yes")],
+                           f.file) for f in tickets]
+
+    def fold_kept(self, plan, earlier):
+        """take the tickets the `fold:` line of `plan`, an earlier leg's,
+        named into this leg's brief: of those, the ones a planner's pass of
+        `earlier` folded, which are only ones it was handed (`folded`)."""
+        fold = kept.fold_of(plan)
+        if getattr(self, "facts", None) is None or not fold:
+            return
+        taken = [i for p in earlier if p["step"] == PLANNER
+                 for i in p["facts"].get("folded") or ()]
+        self.brief.fold(i for i in fold[0] if i in taken)
 
     def unruled(self, handed):
         """-> `handed` with each decision nobody on record made marked so
@@ -2326,6 +2363,8 @@ class Run(object):
             fitted = [f for f, _ in notes.fit(handed)[0]]
             tried.facts = [f.id for f in fitted]
             tickets = [f.id for f in fitted if f.kind == facts.NICE]
+            if step == PLANNER:
+                tried.by_name = [f.id for f in fitted if f.get(kept.BY_NAME)]
         if docs_named:
             tried.docs = docs_named
         self.attempts.append(tried)

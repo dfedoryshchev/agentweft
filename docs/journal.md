@@ -506,6 +506,8 @@ and `continued`
   the ones shown in full, in the order shown, then the ones the on-read hook
   handed when the step opened a file (`providers.md`), from
   `runs/<run-id>/facts-read.jsonl` by the step's sessions.
+- `tickets_named` is only on `planner.md`'s line: the nice-to-do tickets among
+  `facts_attached` it was handed only because a spec names their file.
 - `docs_handed` is only on the line of a step whose brief handed it some of
   the project's docs: the `read_first` files of its role, then the docs that
   name a file it was handed, by path, in the order shown.

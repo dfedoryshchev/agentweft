@@ -207,6 +207,10 @@ files (a fact labelled `investigation`, an open question no ruling settled, or
 and never as a rule, known trouble (a defect left as it was, a gate that
 could not do its job), and the runway: nice-to-do tickets, a few lines of
 one file each (`guardrails.md`, "a nice-to-do"), each in that order. the
+planner touches no file, so it is also handed the live tickets on a file the
+text of a spec file names, the three first at most and 2000 characters of
+them, a cap of their own past the facts'; a later step is handed that way only
+the ones the plan folded. the
 planner, `planner.md`, names the tickets the run takes in on one line (no
 other step's is read), `fold: F-0003` or `fold: none - <why>`; the line goes
 in `steps.jsonl` as `folded` (only tickets it was handed) and `fold_why`, and

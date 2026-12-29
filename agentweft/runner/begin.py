@@ -31,7 +31,7 @@ from . import task
 from . import worktrees
 from .ending import CAPS, FLAG_OF, cap_of, resume_command
 from .gating import NEWLINE
-from .run import Run
+from .run import PLANNER, Run
 
 END_MOVED = "the place has changed since every step passed: "
 
@@ -1154,6 +1154,10 @@ def set_up(unrecorded):
             entry = found.step(planner) if found else None
             run.plan_kept = resume.step_output(
                 (entry or {}).get("in") or pick_up, planner)
+        if PLANNER in before:
+            entry = found.step(PLANNER) if found else None
+            run.fold_kept(resume.step_output(
+                (entry or {}).get("in") or pick_up, PLANNER), earlier)
         closing = end_cut or closing_over(found, start, answer)
         if closing and not unmoved and not end_cut:
             closing = False
