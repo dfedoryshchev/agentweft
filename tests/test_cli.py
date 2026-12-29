@@ -222,3 +222,22 @@ def test_the_vocabulary_is_counted_past_a_prompt_that_cannot_be_read(
         path.write_bytes(b"caf\xe9\n")
     assert run(["run.py", "vocab", "--flows", str(two_flows)]) == 0
     assert "names a path in its prose" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv", [["odd", "--force"], ["show", "odd"],
+                                  ["step", "odd", "worker"]], ids=str)
+@pytest.mark.parametrize("how", ["the flow is a file",
+                                 "flow.yaml is a folder"])
+def test_a_flow_whose_file_cannot_be_opened_is_said_in_one_line(
+        two_flows, capsys, monkeypatch, argv, how):
+    if how == "the flow is a file":
+        (two_flows / "odd").write_text("notes\n", encoding="utf-8")
+    else:
+        (two_flows / "odd" / "flow.yaml").mkdir(parents=True)
+    monkeypatch.chdir(two_flows)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    monkeypatch.setattr(sys, "argv", ["agentweft"] + argv
+                        + ["--flows", str(two_flows)])
+    assert cli.entrypoint() == 1
+    out = capsys.readouterr().out
+    assert "odd" in out and len(out.splitlines()) == 1, out

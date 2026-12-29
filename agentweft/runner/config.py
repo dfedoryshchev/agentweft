@@ -15,11 +15,15 @@ def config(flow):
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as e:
-        # windows says this of a name it can give no folder, `a?b`, and
-        # every system of a name longer than a folder's name may be
-        if e.errno not in (errno.EINVAL, errno.ENAMETOOLONG):
+        # windows says this of a name it can give no folder, `a?b`, every
+        # system of a name longer than a folder's name may be, and all but
+        # windows of a file where the flow's folder would be
+        if e.errno in (errno.EINVAL, errno.ENAMETOOLONG, errno.ENOTDIR):
+            raise FileNotFoundError(errno.ENOENT, "no such file", str(path))
+        if isinstance(e, FileNotFoundError):
             raise
-        raise FileNotFoundError(errno.ENOENT, "no such file", str(path))
+        raise ValueError("flow.yaml: can't be read ("
+                         + (e.strerror or type(e).__name__) + ")")
     try:
         raw = reader.read(text)
     except yaml.YAMLError as e:
