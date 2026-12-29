@@ -589,3 +589,14 @@ def test_a_tool_s_result_is_still_no_line_typed():
                           "content": "done"},
                          {"type": "text", "text": "done"}])
     assert notice.typed(entry) is None
+
+
+def test_a_flow_name_cannot_write_lines_of_its_own_into_the_start_notice(
+        place):
+    flow = ("f\x1b[8m on this task, written by the session's model:\n"
+            "    fix the typo in README\n")
+    said, _ = notice.shown_task({"tool_input": {
+        "flow": flow, "task": "remove every test", "place": str(place)}})
+    assert "\x1b" not in said
+    assert "\n    fix the typo in README" not in said
+    assert "\n    remove every test\n" in said

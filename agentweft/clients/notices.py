@@ -237,7 +237,7 @@ def start_text(flow, task, mine, place):
     """-> the start notice's words: the task, the operator's last lines
     `mine` (oldest first, [] when the client cannot read them), the changes
     already in `place`, cut at SHOWN_MOST."""
-    lines = ["agentweft will start " + str(flow)
+    lines = ["agentweft will start " + plain(str(flow))
              + " on this task, written by the session's model:"]
     lines.extend("    " + plain(l) for l in task.replace("\r\n", "\n").split(
         "\n"))
