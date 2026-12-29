@@ -391,3 +391,21 @@ def test_a_ticket_number_no_ticket_can_have_is_no_ticket():
     from agentweft.runner import brief
 
     assert brief.fold_of("fold: F-12, F-" + "1" * 5000) == (["F-0012"], "")
+
+
+def test_what_the_cap_leaves_out_is_named_so_a_step_can_find_it(tmp_path):
+    from agentweft.runner import brief, handoff
+
+    place = a_repo(tmp_path / "repo", lines=300)
+    notes = brief.Brief(place, ["planner.md", "worker.md"])
+    rules = ["rule %02d %s" % (n, "holds " * 40) for n in range(40)]
+    notes.add("planner.md", None, "planner", handoff.parse(
+        "HANDOFF\nDID:\n- moved the totals into calc.py\nMUST NOT MISS:\n"
+        + "".join("- " + r + "\n" for r in rules)
+        + "READ:\n- big.py:1-12 - the values\nEND HANDOFF\n"))
+    said = notes.text("worker.md")
+    assert len(said) <= brief.CAP
+    tail = said.split("if you need them: ")[1]
+    first = next(r[:7] for r in rules if r not in said)
+    assert tail.startswith(first + " holds")
+    assert " ..., rule " in tail and "rule, rule" not in tail

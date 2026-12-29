@@ -35,6 +35,7 @@ FILE = "brief.md"
 CAP = 8000
 QUOTE_LINES = 12
 LINE_WIDTH = 200
+SHORT = 60
 RESERVE = 400
 # about 500 tokens of the brief's cap: a fact is the non-obvious way of one
 # place, and more of them than this reads as an overview
@@ -117,6 +118,15 @@ def where_of(item):
 
 
 HEADS = (FACTS_HEAD, OPEN_HEAD, TROUBLE_HEAD, TICKETS_HEAD)
+
+
+def shortly(item):
+    """-> what names `item` where it is left out: the lines it names, or how
+    it starts."""
+    if where_of(item):
+        return item.split(" ")[0]
+    return item if len(item) <= SHORT else item[:SHORT].rsplit(
+        " ", 1)[0] + " ..."
 
 
 def head_of(fact):
@@ -581,7 +591,7 @@ class Brief(object):
                 piece = self.chunk(role, item)
                 extra = len(piece) + 1 + (len(title) + 2 if not shown else 0)
                 if size + extra > CAP - RESERVE:
-                    left.append(item.split(" ")[0])
+                    left.append(shortly(item))
                     continue
                 shown.append(piece)
                 size = size + extra
