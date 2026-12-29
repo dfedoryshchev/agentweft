@@ -1,6 +1,7 @@
 """the task reaching a run from everywhere a run is started: the verdict
 contract, the mcp tool, cron and the eval harness."""
 import importlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -282,3 +283,33 @@ def test_a_case_task_for_a_flow_with_no_place_scores_as_not_finished(
                            {"inbox": tmp_path, "provider": {"provider": "fake"},
                             "task": "fix it"})
     assert sent == [] and "has no place for a task" in stopped
+
+
+def cron_apart(folder):
+    """-> (exit code, output) of cron.py started in `folder`, its output on
+    one pipe as a mail of cron's holds it."""
+    env = dict(os.environ, PYTHONPATH=str(REPO))
+    env.pop("PYTHONUNBUFFERED", None)
+    got = subprocess.run([sys.executable, str(REPO / "cron.py")],
+                         cwd=str(folder), env=env, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                         timeout=300)
+    return got.returncode, got.stdout.decode("utf-8", "replace")
+
+
+def test_cron_prints_each_flow_s_name_over_what_its_run_said(tmp_path):
+    for name in ("one", "two"):
+        a_flow(tmp_path / "flows", name, "# worker\n\nsay hi.\n")
+    (tmp_path / "flows" / "README.md").write_text("notes\n",
+                                                  encoding="utf-8")
+    (tmp_path / "run.py").write_text(
+        "import sys\nprint('ran ' + sys.argv[1])\n", encoding="utf-8")
+    code, out = cron_apart(tmp_path)
+    assert code == 0
+    assert out.splitlines() == ["== one", "ran one", "== two", "ran two"]
+
+
+def test_cron_started_where_no_flows_are_says_where_it_looks(tmp_path):
+    code, out = cron_apart(tmp_path)
+    assert code == 1
+    assert len(out.splitlines()) == 1 and str(tmp_path.resolve()) in out, out

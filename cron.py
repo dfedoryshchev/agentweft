@@ -26,15 +26,23 @@ def needs_task(flow):
 
 
 def main():
-    for flow in sorted(p.name for p in Path("flows").iterdir()
-                       if not p.name.startswith("_")):
-        print("== " + flow)
+    root = Path("flows")
+    if not root.is_dir():
+        print("no flows folder in " + str(Path(".").resolve()) + ": start"
+              " cron.py from the top of a clone of agentweft")
+        return 1
+    for flow in sorted(p.name for p in root.iterdir()
+                       if p.is_dir() and not p.name.startswith("_")):
+        # the run prints to the same pipe from a process of its own, past
+        # what is still held here
+        print("== " + flow, flush=True)
         if needs_task(flow):
             print(flow + " takes a task, so cron does not start it. run it "
-                  "with --task when there is one")
+                  "with --task when there is one", flush=True)
             continue
         subprocess.run([sys.executable, "run.py", flow])
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
