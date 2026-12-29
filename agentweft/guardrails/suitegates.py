@@ -26,6 +26,8 @@ FILE_KEY = "timeout: of the suite in the project file"
 SUITE_KEY = "suite_timeout: of the suite in the project file"
 NO_REPLAY = "this suite has no replay"
 REFUSED = "refused before any step, nothing is spent: "
+GONE_AGAIN = ". a checkout made with --worktree holds no installed packages" \
+    " and is gone again: start it without --worktree, in a clone that has them"
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
 # starts each line of a result's `would` that stops no run and is for a
@@ -112,7 +114,7 @@ def failed(gate, ran, said):
     return r
 
 
-def ready(fm, runs, place, resuming=False, carrying=False):
+def ready(fm, runs, place, resuming=False, carrying=False, own=False):
     """-> the test files the project leaves out of a run of its whole suite,
     None when that was not seen green. raises ValueError, before a step is paid
     for, when the suite `fm` is on cannot show red in `place`: its control
@@ -125,7 +127,8 @@ def ready(fm, runs, place, resuming=False, carrying=False):
     only a runner that cannot run refuses, a control that is not green is
     printed and the whole suite is not run. a run that is `carrying` tests
     of an earlier one starts on red ones, so there a red is printed. what is
-    run is said before it is: it is the project's own code."""
+    run is said before it is: it is the project's own code. `own` is whether
+    the place is a checkout made for this run, which a refusal takes away."""
     gates = [g for s in fm.steps for g in s.get("gates") or []
              if of(g.get("command")) and runs(s, g)]
     if not gates:
@@ -140,7 +143,7 @@ def ready(fm, runs, place, resuming=False, carrying=False):
               + "` and then `".join(commands) + "`. this runs the project's"
               " own vitest config, setup files and tests, and whatever they"
               " reach (a database, a service, what a .env names)", flush=True)
-    control_green(fm, suite, runs, place, resuming)
+    control_green(fm, suite, runs, place, resuming, own)
     if not timed:
         return None
     files = files_of(suite, take(place))
@@ -161,10 +164,11 @@ def ready(fm, runs, place, resuming=False, carrying=False):
         return None
     raise ValueError(
         REFUSED + "the whole suite is not green as it is: " + o.said
-        + ". each step would be sent back for what was there before it. make"
-        " `" + typed(suite) + "` pass in " + str(place) + (
-            ", or raise " + SUITE_KEY if ran.late else
-            ", or take out what fails") + ", then start it again")
+        + ". each step would be sent back for what was there before it" + (
+            GONE_AGAIN if own else ". make `" + typed(suite) + "` pass in "
+            + str(place) + (", or raise " + SUITE_KEY if ran.late else
+                            ", or take out what fails")
+            + ", then start it again"))
 
 
 def typed(suite, file=None):
@@ -173,7 +177,7 @@ def typed(suite, file=None):
         file if w == suites.TEST else w for w in suite.command(bool(file))])
 
 
-def control_green(fm, suite, runs, place, resuming):
+def control_green(fm, suite, runs, place, resuming, own):
     """raises ValueError when the control test of `suite` is not green in
     `place` (`ready`)."""
     from agentweft.flow.spec import own_steps
@@ -199,9 +203,10 @@ def control_green(fm, suite, runs, place, resuming):
         todo = ". make `" + typed(suite, file) + "` pass in " + str(place) \
             + (", or raise " + FILE_KEY if ran.late else "") \
             + ", then start it again"
+        todo = GONE_AGAIN if own else todo
     else:
         said = "the control test " + suite.control + " is no file in " \
-            + str(place)
+            + ("the commit --worktree checked out" if own else str(place))
         todo = ". name a small test file that passes there as control:"
     if resuming and (not file or o.state != suites.BROKE):
         print(said + ", as the run left the place")

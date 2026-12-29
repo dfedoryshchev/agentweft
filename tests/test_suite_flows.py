@@ -416,6 +416,28 @@ def test_a_run_that_carries_red_tests_starts_on_them(web, capsys):
     assert "patcher.md" in asked
 
 
+@pytest.mark.parametrize("broken", [True, False])
+def test_a_refusal_in_a_runs_own_checkout_names_no_folder_that_is_gone(
+        web, capsys, broken):
+    """the checkout --worktree made is taken away with the refusal, and the
+    next start makes another."""
+    if broken:
+        web.declare(start=[sys.executable, "node_modules/vitest/vitest.mjs"])
+    else:
+        put(web.place, "src/broken.test.ts", "!fail")
+        git(web.place, "add", ".")
+        git(web.place, "-c", "user.email=t@t", "-c", "user.name=t", "commit",
+            "-qm", "broken")
+    code, asked = web.run("fix-with-test", {}, {}, "--worktree")
+    line, = [l for l in capsys.readouterr().out.splitlines()
+             if l.startswith("refused before")]
+    assert code == 1 and asked == []
+    assert " pass in " not in line and "worktrees" not in line
+    assert line.endswith(". a checkout made with --worktree holds no installed"
+                         " packages and is gone again: start it without"
+                         " --worktree, in a clone that has them")
+
+
 def test_the_projects_ceiling_is_no_word_on_how_long_the_suite_takes(web):
     """an hour's cache costs more to write: only a measured wait buys it."""
     from agentweft.runner import cachelife

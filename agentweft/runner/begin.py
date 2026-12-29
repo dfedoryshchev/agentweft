@@ -979,7 +979,8 @@ def set_up(unrecorded):
         left_out = suitegates.ready(
             on_suites(fm, held_project, started_in or named),
             gate_runs(held_skips, tests_skipped),
-            where(fm, started_in or named), bool(pick_up), bool(carry))
+            where(fm, started_in or named), bool(pick_up), bool(carry),
+            bool(tree_base))
         if pick_up:
             from .asking import restore_kept
 
