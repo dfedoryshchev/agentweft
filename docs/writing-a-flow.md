@@ -233,8 +233,9 @@ from a step either says so in its project.yml (`docs/orchestrate.md`):
 
     commits: never    # in orchestrate/project.yml, the only word it takes
 
-every step is then told to commit nothing and to stage nothing. HEAD, the branch it is on, every
-branch and every tag are read after each step and once more at the end, and
+every step is then told to commit nothing and to stage nothing. HEAD, the
+branch it is on, every branch and every tag are read after each step, at any
+stop and at the end, and
 one that moved, is new or is gone stops the run (`gate failed`, the `commits`
 check), named with its commits. the step is not sent back and the runner
 undoes nothing: what becomes of the commit is the operator's to say, and it

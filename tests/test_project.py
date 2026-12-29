@@ -29,6 +29,13 @@ def test_this_repo_has_no_project_file_of_its_own():
     assert project.example().exists()
 
 
+def test_the_example_says_all_that_stops_a_run_that_takes_no_commit():
+    said = project.example().read_text(encoding="utf-8")
+    on_commits = said[:said.index("# commits: never")].rsplit("\n\n", 1)[1]
+    for word in ("HEAD", "branch", "tag", "repo under"):
+        assert word in on_commits, word
+
+
 def test_the_pre_work_is_per_role_and_a_role_it_says_nothing_about_gets_nothing():
     p = example()
     assert p.read_first("architect") == ["docs/architecture.md", "docs/patterns.md"]
