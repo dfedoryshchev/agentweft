@@ -167,6 +167,18 @@ def test_an_old_spelling_in_the_operator_s_file_names_the_new_one(
     assert said in str(e.value)
 
 
+@pytest.mark.parametrize("was", [["cli"], {"kind": "cli"}])
+def test_an_old_provider_key_of_any_shape_names_the_file(tmp_path,
+                                                         monkeypatch, was):
+    path = operator_file(tmp_path, monkeypatch, {"connectors": {"gw": {
+        "adapter": "claude-cli", "auth": {"kind": "login"},
+        "provider": was}}})
+    with pytest.raises(ValueError) as e:
+        providers.build("gw")
+    assert str(e.value).startswith(str(path) + ": connectors: gw: ")
+    assert "provider: is not a connector key" in str(e.value)
+
+
 @pytest.mark.parametrize("block, said", [
     ({"provider": "cli", "auth": "subscription"}, "auth"),
     ({"provider": "cli", "key_file": "/k"}, "key_file"),

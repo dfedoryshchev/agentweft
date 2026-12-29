@@ -498,7 +498,8 @@ def old_spellings(block):
     if "provider" in block:
         was = block["provider"]
         out.append("provider: is not a connector key; name the adapter: "
-                   + ("`adapter: " + OLD_KINDS[was] + "`" if was in OLD_KINDS
+                   + ("`adapter: " + OLD_KINDS[was] + "`"
+                      if isinstance(was, str) and was in OLD_KINDS
                       else "one of " + ", ".join(sorted(ADAPTER_NAMES))))
     auth = block.get("auth")
     if isinstance(auth, str):
