@@ -112,11 +112,10 @@ def test_ids(source, rel):
     except (SyntaxError, ValueError):
         return None
     out = {}
-    funcs = (ast.FunctionDef, ast.AsyncFunctionDef)
 
     def walk(body, prefix):
         for node in body:
-            if isinstance(node, funcs) and node.name.startswith("test"):
+            if isinstance(node, FUNCTIONS) and node.name.startswith("test"):
                 out[prefix + "::" + node.name] = ast.dump(node)
             elif isinstance(node, ast.ClassDef) and collected(node):
                 walk(node.body, prefix + "::" + node.name)
@@ -126,15 +125,46 @@ def test_ids(source, rel):
 
 
 def collected(node):
-    """whether pytest collects the class: named Test*, or a unittest case."""
+    """whether pytest collects the class: named Test*, or a unittest case.
+    pytest takes a unittest case under any name, so a class that holds tests
+    on a base a project named as one of its own (`ApiTest`, `Case`,
+    `TestBase`) is one too; a mixin is not."""
     if node.name.startswith("Test"):
         return True
     for base in node.bases:
-        name = base.attr if isinstance(base, ast.Attribute) else \
-            getattr(base, "id", "")
+        name = base_name(base)
         if name.endswith("TestCase"):
             return True
+        if CASE_BASE.search(name) and not name.endswith("Mixin") and any(
+                isinstance(n, FUNCTIONS) and n.name.startswith("test")
+                for n in node.body):
+            return True
     return False
+
+
+FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+CASE_BASE = re.compile(r"(?:Tests?|Case)(?:Base|Class)?$")
+
+
+def base_name(base):
+    return base.attr if isinstance(base, ast.Attribute) else \
+        getattr(base, "id", "")
+
+
+def plain(source):
+    """-> the names of the classes in `source` that pytest leaves alone, or
+    may, whatever their base is called: not named Test*, and on bases that
+    are all classes of the same file with no base of their own, or a base of
+    another class of the file themselves, whose tests that one runs."""
+    classes = [n for n in ast.parse(source).body if isinstance(n,
+                                                               ast.ClassDef)]
+    bare = set(n.name for n in classes if not n.bases)
+    shared = set(base_name(b) for n in classes for b in n.bases)
+    return set(n.name for n in classes if n.bases
+               and not n.name.startswith("Test")
+               and (all(base_name(b) in bare for b in n.bases)
+                    or n.name in shared and not any(
+                        base_name(b).endswith("TestCase") for b in n.bases)))
 
 
 def _glob(pattern):
@@ -469,8 +499,10 @@ class Snapshot(object):
                     continue
                 was = self.before(rel)
                 had = test_ids(was, name) if was is not None else {}
+                alone = plain(now)
                 out.extend(i for i, code in found.items()
-                           if (had or {}).get(i) != code)
+                           if (had or {}).get(i) != code
+                           and i.split("::")[1] not in alone)
             elif WHOLE_FILE.search(PurePosixPath(rel).name):
                 out.append(name)
         return out

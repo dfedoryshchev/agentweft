@@ -1045,3 +1045,50 @@ def test_a_git_that_refuses_mid_run_is_said_and_not_a_missing_start(tmp_path):
     said = testedits.passed([edit], []).detail
     assert "no start commit" not in said
     assert "hook.a=b" in said
+
+
+OWN_BASE = ("from cases import {base}" + NL + NL + NL
+            + "class {name}({base}):" + NL + "    def test_two(self):" + NL
+            + "        self.assertEqual(1 + 1, 2)" + NL)
+
+
+@pytest.mark.parametrize("name, base", [
+    ("ReportCheck", "Case"), ("ReportTest", "ApiTest"),
+    ("ReportTests", "TestBase"), ("Report", "ApiTestCaseBase")])
+def test_a_test_added_to_a_class_on_the_projects_own_base_is_no_shared_change(
+        name, base):
+    from agentweft.guardrails import testedits
+
+    was = OWN_BASE.format(name=name, base=base)
+    more = was + NL + "    def test_three(self):" + NL \
+        + "        self.assertEqual(1 + 2, 3)" + NL
+    assert testedits._python("tests/test_r.py", was, more).items == []
+    new = "tests/test_r.py::" + name + "::test_three"
+    assert new in snapshot.test_ids(more, "tests/test_r.py")
+    weak = was.replace("1 + 1, 2", "2, 2")
+    assert testedits._python("tests/test_r.py", was, weak).items == [
+        ("tests/test_r.py::" + name + "::test_two", testedits.CHANGED)]
+
+
+def test_tests_kept_in_a_plain_class_for_others_to_share_are_no_new_ids(
+        tmp_path):
+    place = a_place(tmp_path / "repo")
+    start = snapshot.take(place)
+    (place / "tests" / "test_shared.py").write_text(
+        "class TestBase:" + NL + "    size = 1" + NL + NL + NL
+        + "class Shared(TestBase):" + NL + "    def test_size(self):" + NL
+        + "        assert self.size" + NL + NL + NL
+        + "class TestOne(Shared):" + NL + "    def test_one(self):" + NL
+        + "        assert self.size == 1" + NL, encoding="utf-8")
+    assert start.new_test_ids() == ["tests/test_shared.py::TestOne::test_one"]
+    # the same on a plain base from another file, and a client's own method
+    (place / "tests" / "test_shared.py").write_text(
+        "from base import BaseTest, TestClient" + NL + NL + NL
+        + "class Shared(BaseTest):" + NL + "    def test_size(self):" + NL
+        + "        assert self.size" + NL + NL + NL
+        + "class TestOne(Shared):" + NL + "    size = 1" + NL + NL
+        + "    def test_one(self):" + NL + "        assert self.size == 1" + NL
+        + NL + NL + "class Client(TestClient):" + NL
+        + "    def test_mode(self):" + NL + "        return 1" + NL,
+        encoding="utf-8")
+    assert start.new_test_ids() == ["tests/test_shared.py::TestOne::test_one"]
