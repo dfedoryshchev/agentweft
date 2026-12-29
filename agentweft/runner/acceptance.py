@@ -23,9 +23,14 @@ on the place as the run found it (that work laid over the start commit): a
 check green there is said as already held at the run's start, never met, so
 the run is not credited with what was there before it.
 
-it is observed, as the retro is apart: its own line in steps.jsonl carries the
-count, and a run with an item not met says on its head only what it would
-have ended as; the outcome and the exit code are never changed for it. a
+a standing line of the task (where the spec is, what may be used) asks for
+nothing and is not counted. an item is not met by a check green at the start
+and red now; one that reads the same on both, or that could not run, shows
+nothing of its item, which is said as not shown, never as not met.
+
+it is observed, as the retro is apart: its own line in steps.jsonl and the
+handoff's full record carry the count, the head does not, and the outcome
+and the exit code are never changed for it. a
 count that could not be made (no start commit, no test command, a project
 whose `tests:` name another runner than pytest, the call cap reached, a failed
 call, an empty answer, no item counted, an error) is said on that line alone
@@ -51,9 +56,20 @@ NOT_RUN = "did not run: "
 ITEM = re.compile(r"""^[\s*_`>-]*ITEM[\s*_`]*:[\s*_`]*"(.*)"[\s*_`]*$""")
 FENCE = re.compile(r"^\s*```")
 LISTED = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(\S.*?)\s*$")
+NUMBERED = re.compile(r"^\s*\d+[.)]\s+\S")
+STANDING = re.compile(
+    r"the (?:spec|specification|task) is (?:in )?[\w./\\-]+\.\w+"
+    r"(?: in the directory you are working in)?"
+    r"|(?:the )?standard library only"
+    r"|no (?:new|external|third[- ]party) (?:dependenc(?:y|ies)|packages?"
+    r"|librar(?:y|ies))"
+    r"|[\w.-]+ for (?:the )?tests", re.I)
+STANDS = "a standing line of the task, not a requested item"
+NO_MODULE = re.compile(r"No module named '?([A-Za-z_][\w.]*)")
 FILE = "test_acceptance_item_{}.py"
 DONE_IN_PART = "would end the run done in part: "
 COLLECT = "red, did not collect (exit 2)"
+UNRUN = "could not run"
 HELD = "already held at the run's start"
 REQUEST_HEAD = "the request, as the run was given it:"
 
@@ -87,9 +103,41 @@ def claims(page):
 
 
 def listed(request):
-    """-> the numbered or bulleted lines of the request, as written."""
+    """-> the numbered or bulleted lines of the request that ask for
+    something, as written: never a standing line of the task (`stands`) nor
+    a bullet that only opens the numbered list right under it."""
+    rows = [l for l in (request or "").split("\n") if l.strip()]
+    out = []
+    for row, under in zip(rows, rows[1:] + [""]):
+        m = LISTED.match(row)
+        if m and not stands(m.group(1)) and not (
+                NUMBERED.match(under) and not NUMBERED.match(row)):
+            out.append(m.group(1))
+    return out
+
+
+def stands(line):
+    """whether `line` is a standing line of a task, true of the project
+    before the run and after it (where the spec is, what may be used): every
+    part of it between `;` is one of STANDING, whole."""
+    parts = [p.strip(" .\t") for p in (line or "").split(";")]
+    parts = [p for p in parts if p]
+    return bool(parts) and all(STANDING.fullmatch(p) for p in parts)
+
+
+def standing(request):
     return [m.group(1) for m in (LISTED.match(l) for l in
-                                 (request or "").split("\n")) if m]
+                                 (request or "").split("\n"))
+            if m and stands(m.group(1))]
+
+
+def in_standing(said, request):
+    """whether the quote `said` (`ruling.flat`) is of a standing line of the
+    request, and of no other line of it."""
+    lines = (request or "").split("\n")
+    held = [l for l in lines if said in ruling.flat(l)]
+    return bool(held) and all(
+        m and stands(m.group(1)) for m in map(LISTED.match, held))
 
 
 def count(page, request):
@@ -104,6 +152,8 @@ def count(page, request):
                             + " words"))
         elif said not in flat:
             refused.append((quote, "not in the request"))
+        elif in_standing(said, request):
+            refused.append((quote, STANDS))
         elif body is None:
             refused.append((quote, "no check under it"))
         elif said in [ruling.flat(q) for q, _ in taken]:
@@ -173,7 +223,9 @@ def outcome(cmd, name, where, timeout):
     except OSError as e:
         return "could not run (" + type(e).__name__ + ")"
     if r.returncode == 1:
-        return "red"
+        missed = unreached(where, (r.stdout or "") + "\n" + (r.stderr or ""))
+        return "could not run (exit 1, it does not reach " + missed + ", which" \
+            " the project has)" if missed else "red"
     if r.returncode == 2:
         # on the start commit a check that imports the name the request adds
         # cannot collect; it counts only beside a pass on the place now
@@ -184,6 +236,20 @@ def outcome(cmd, name, where, timeout):
         why = no_test_ran(argv, (r.stdout or "") + "\n" + (r.stderr or ""))
         return "could not run (exit 0, " + why + ")" if why else "green"
     return "could not run (exit " + str(r.returncode) + ")"
+
+
+def unreached(where, printed):
+    """-> the first module a check's output says is missing though `where`
+    has it, "" for none: a check that looks for the project from the wrong
+    folder says nothing of the project. one `where` does not have is the
+    product's to add, and the check that misses it is red."""
+    for name in NO_MODULE.findall(printed):
+        rel = Path(*name.strip(".").split("."))
+        for root in (Path(where), Path(where) / "src"):
+            if (root / rel).is_dir() or (root / rel).with_suffix(
+                    ".py").is_file():
+                return name.strip(".")
+    return ""
 
 
 def names(taken, where):
@@ -251,7 +317,7 @@ def check(run, fm, page, timeout=120):
     if not total:
         return not_run("no requested item counted: no ITEM quoted the request"
                        " with a check, and it has no numbered or bulleted"
-                       " line")
+                       " line that asks for one")
     why = unready(run, fm)
     if why:
         return not_run(why)
@@ -266,15 +332,28 @@ def check(run, fm, page, timeout=120):
             else [None] * len(taken)
     except Exception as e:
         return not_run(type(e).__name__ + ": " + str(e).split("\n")[0])
-    met, held, missed = [], [], []
-    for (quote, _), b, a, f, up in zip(taken, before, after_, found,
-                                       flipped):
-        if up and f == "green":
-            held.append(quote)
-        elif up:
-            met.append(quote)
+    return counted(taken, left, refused, before, after_, found, request)
+
+
+def counted(taken, left, refused, before, after_, found, request=""):
+    """-> the Result of the items `taken`, each check's outcome on the start
+    commit, now, and on the place as the run found it given in order. an item
+    is met by a check red at the start and green now and not met by one green
+    at the start and red now; any other check shows nothing of its item,
+    which is said as not shown and is no reason to end the run otherwise."""
+    total = len(taken) + len(left)
+    met, held, missed, unshown = [], [], [], []
+    for (quote, _), b, a, f in zip(taken, before, after_, found):
+        said = '"' + quote + '" (start ' + b + ", now " + a + ")"
+        if b in ("red", COLLECT) and a == "green":
+            (held if f == "green" else met).append(quote)
+        elif b == "green" and a == "red":
+            missed.append(said)
+        elif a.startswith(UNRUN) or b.startswith(UNRUN):
+            unshown.append(said + " the check could not run")
         else:
-            missed.append('"' + quote + '" (start ' + b + ", now " + a + ")")
+            unshown.append(said + " the check did not separate the start from"
+                           " the end")
     said = (str(len(met)) + " of " + str(total) + " requested items met by a"
             " check red on the start commit and green now")
     parts = [said]
@@ -285,13 +364,20 @@ def check(run, fm, page, timeout=120):
                      + " (green on the place as the run found it)")
     if missed:
         parts.append("not met: " + "; ".join(missed))
+    if unshown:
+        parts.append("not shown: " + "; ".join(unshown))
     if left:
         parts.append("not claimed: " + "; ".join(left))
+    if standing(request):
+        parts.append("standing lines, not counted: "
+                     + "; ".join(standing(request)))
     if refused:
         parts.append("ITEM lines not taken: " + "; ".join(
             '"' + q + '" (' + why + ")" for q, why in refused))
-    out = Result(GATE, True, ". ".join(parts))
-    if len(met) + len(held) < total:
+    out = Result(GATE, True, ". ".join(parts), issue=(
+        "could not show " + str(len(unshown)) + " of " + str(total)
+        + " requested items" if unshown else ""))
+    if missed or left:
         out.would = [GATE + ": " + DONE_IN_PART + str(len(met)) + " of "
                      + str(total) + " requested items met"]
     return out
@@ -381,14 +467,10 @@ def asked(run, trail, fm):
     return found
 
 
-def observed(found):
-    """-> the head's observed lines for the Result `found`: an item not met
-    as what the run would have ended as. a count not made is on the call's
-    own line only."""
-    from . import front
-
+def on_record(found):
+    """-> the lines of the full record for the Result `found`, the count
+    observed only; [] for one not made, whose why is on the call's own line.
+    the head says nothing of either."""
     if found is None or found.skipped:
         return []
-    if found.would:
-        return [front.Observed(GATE + ": " + found.detail, front.LOST_SEEN)]
-    return []
+    return ["- " + STEP + ": observed only - " + found.detail]

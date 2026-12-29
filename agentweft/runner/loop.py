@@ -241,9 +241,8 @@ def go(leg):
         seen_lost = undone.once(seen_lost, unproved)
         outcome = summary.outcome(stopped, summary.unproven(
             list(earlier) + ran), part)
-        if not stopped and acceptance.on(fm):
-            seen_lost = list(seen_lost) + acceptance.observed(
-                acceptance.after(run, trail, fm))
+        judged = acceptance.after(run, trail, fm) \
+            if not stopped and acceptance.on(fm) else None
         record.data[chain.FIELD] = trail.head()
         record.save(run.budget)
         began = time.monotonic()
@@ -343,6 +342,7 @@ def go(leg):
                                   for s in getattr(run, "sibling_seen", ())]
                               + list(getattr(run, "end_moved", ()))
                               + unread)
+        summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
             went = len(trail.closed)

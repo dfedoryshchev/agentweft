@@ -118,6 +118,86 @@ def test_only_red_then_green_meets_an_item(place, body, why):
     assert why in r.detail
 
 
+@pytest.mark.parametrize("body, why", [
+    ("def test_x():" + NL + "    assert True" + NL,
+     "(start green, now green) the check did not separate the start from"
+     " the end"),
+    ("def test_x():" + NL + "    assert False" + NL,
+     "(start red, now red) the check did not separate the start from the"
+     " end"),
+    ("x = 1" + NL, "the check could not run"),
+], ids=["green on both", "red on both", "no test in it"])
+def test_a_check_that_shows_nothing_is_not_shown_never_not_met(
+        place, body, why):
+    place.task_text = "- mul(2, 3) returns 6"
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6", body))
+    assert 'not shown: "mul(2, 3) returns 6" ' in r.detail
+    assert why in r.detail
+    assert "not met" not in r.detail
+    assert not r.would
+    assert r.issue
+
+
+def test_a_check_green_at_the_start_and_red_now_is_not_met(place):
+    place.task_text = "- mul(2, 3) returns 6"
+    broke = ("import calc" + NL + NL + "def test_x():" + NL
+             + "    assert not hasattr(calc, 'mul')" + NL)
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6", broke))
+    assert "not met: " in r.detail and "(start green, now red)" in r.detail
+    assert r.would == ["acceptance: " + acceptance.DONE_IN_PART
+                       + "0 of 1 requested items met"]
+
+
+@pytest.mark.parametrize("module, said", [
+    ("calc", "could not run (exit 1, it does not reach calc, which the"
+     " project has)"),
+    ("calc.extra", "red"), ("other", "red")])
+def test_a_check_that_does_not_reach_a_module_the_project_has_could_not_run(
+        tmp_path, module, said):
+    (tmp_path / "calc.py").write_text("x = 1" + NL, encoding="utf-8")
+    (tmp_path / "test_it.py").write_text(
+        "def test_it():" + NL + "    raise AssertionError(\"No module named "
+        + module + "\\n\")" + NL, encoding="utf-8")
+    cmd = FLOW.steps[0]["gates"][0]["command"]
+    assert acceptance.outcome(cmd, "test_it.py", tmp_path, 120) == said
+
+
+TASK = ("# instructions" + NL + NL
+        + "- the spec is TASK.md in the directory you are working in." + NL
+        + "- standard library only; pytest for tests." + NL)
+
+
+@pytest.mark.parametrize("rest, asks", [
+    ("- the request: calc gets mul(a, b), and mul(2, 3) returns 6." + NL,
+     ["the request: calc gets mul(a, b), and mul(2, 3) returns 6."]),
+    ("- the request: 2 features are open; build both." + NL
+     + "1. calc gets mul(a, b)" + NL + "2. calc gets sub(a, b)" + NL,
+     ["calc gets mul(a, b)", "calc gets sub(a, b)"]),
+    ("- no new dependencies" + NL + "- calc for the tests of the shop is"
+     " kept" + NL, ["calc for the tests of the shop is kept"])])
+def test_the_standing_lines_of_a_task_are_not_requested_items(rest, asks):
+    _, left, _ = acceptance.count("", TASK + rest)
+    assert left == asks
+
+
+def test_an_item_that_quotes_a_standing_line_is_not_taken(place):
+    place.task_text = TASK + "- mul(2, 3) returns 6" + NL
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6")
+                         + item("standard library only; pytest for tests."))
+    assert r.detail.startswith("1 of 1 requested items met"), r.detail
+    assert acceptance.STANDS in r.detail
+    assert "standing lines, not counted: the spec is TASK.md" in r.detail
+    assert not r.would and not r.issue
+
+
+@pytest.mark.parametrize("line", [
+    "the spec is wrong", "calc uses the standard library only for sums",
+    "add no new dependencies page", "standard library only; mul(a, b) too",
+    ""])
+def test_a_line_that_asks_for_something_is_no_standing_line(line):
+    assert not acceptance.stands(line)
+
+
 GUARDED = tl.AFTER.replace("    return a * b", "    if a is None:" + NL
                            + "        raise TypeError" + NL
                            + "    return a * b")
@@ -215,7 +295,9 @@ def test_a_check_never_sees_a_provider_credential(tmp_path, monkeypatch,
       "would": ["acceptance: " + acceptance.DONE_IN_PART + "1 of 2"]}, "found"),
     ({"detail": acceptance.NOT_RUN + "no start commit", "skipped": True},
      "none"),
-], ids=["every item met", "an item not met", "not run"])
+    ({"detail": "1 of 2 requested items met",
+      "issue": "could not show 1 of 2 requested items"}, "none"),
+], ids=["every item met", "an item not met", "not run", "an item not shown"])
 def test_the_line_s_won_label_reads_the_count(gate, label):
     from agentweft.runner import trace
     line = dict({"gate": acceptance.GATE, "ok": True, "skipped": False}, **gate)
@@ -317,9 +399,13 @@ def test_the_shipped_flow_counts_its_items_after_the_last_step(
     line = own_line(folder)
     assert line["outcome"] == "ok"
     assert "1 of 2 requested items met" in json.dumps(line)
-    head = (folder / "handoff.md").read_text(encoding="utf-8")
-    assert front.LOST_SEEN in head
-    assert "acceptance: 1 of 2 requested items met" in head
+    head, record = (folder / "handoff.md").read_text(
+        encoding="utf-8").split(NL + "## full record" + NL)
+    assert "requested items met" not in head
+    assert front.LOST_SEEN not in head
+    checks = record.split("## tests and checks" + NL)[1].split(NL + "## ")[0]
+    assert "- acceptance.md: observed only - 1 of 2 requested items met" \
+        in checks
 
 
 @pytest.mark.parametrize("said, raises, why", [

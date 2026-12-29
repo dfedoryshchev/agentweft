@@ -2841,6 +2841,14 @@ def section(lines, heading):
     return first, end
 
 
+def under(lines, heading, more):
+    """add the lines `more` at the end of `## heading` in the handoff's
+    `lines`, in place."""
+    found = section(lines, heading)
+    if found:
+        lines[found[1]:found[1]] = more
+
+
 def after_retro(path, every, spend, police=None, added=1, ticketed=()):
     """the handoff the retro read, once the retro has run: the retro's pass
     in the retro section with the sums taken again over every pass, the

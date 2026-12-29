@@ -962,7 +962,8 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
     handoff its transcript backed, so nothing but its own word checked it.
     none is a pass the record shows no effect of. the runner's acceptance
     call reads its count: every requested item met is held, one not met is
-    found; a count not made is none, its why on the line.
+    found; a count not made, and one with an item no check could show, is
+    none, its why on the line.
     """
     from . import acceptance
     from .investigate import STEP
@@ -989,7 +990,8 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
     counted = [g for g in gates or () if g.get("gate") == acceptance.GATE
                and not g.get("skipped")]
     if outcome == "ok" and counted:
-        return "found" if counted[-1].get("would") else "held"
+        return "found" if counted[-1].get("would") else \
+            "none" if counted[-1].get("issue") else "held"
     if decided:
         return "decided"
     if outcome == "asked" and changed:
