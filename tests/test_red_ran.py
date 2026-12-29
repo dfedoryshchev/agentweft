@@ -106,6 +106,46 @@ def test_the_handoff_names_the_test_a_patcher_borrowed(place, start):
                                      kept) == ["pytest " + B]
 
 
+def supplied_as(proof, said):
+    from agentweft.runner.run import Run
+
+    run = types.SimpleNamespace(produced={"tester.md": said},
+                                order=types.SimpleNamespace(proof=dict({
+                                    "how": "gate", "source": "supplied",
+                                    "step": "tester.md",
+                                    "tests": {A: "0"}}, **proof)))
+    return Run.supplied(run, "patcher.md")
+
+
+def test_the_next_step_is_told_the_supplied_test_the_gate_ran():
+    said = BLOCK_FIRST.replace(B, A + "::test_other")
+    assert supplied_as({"named": [A + "::test_add"]}, said) == [
+        A + "::test_add"]
+    assert supplied_as({"named": ["./" + A + "::test_add"]}, "") == [
+        "./" + A + "::test_add"]
+    assert supplied_as({"named": [B]}, said) == [A]
+
+
+@pytest.mark.parametrize("proof", [{}, {"named": []}])
+def test_a_proof_that_names_no_test_is_read_off_the_step_s_line(proof):
+    line = "TEST: " + A + "::test_add" + NL
+    assert supplied_as(proof, line) == [A + "::test_add"]
+    assert supplied_as(proof, "done" + NL) == [A]
+
+
+def test_the_retro_s_record_holds_the_command_of_a_borrowed_test(tmp_path):
+    from agentweft.runner import retro
+
+    (tmp_path / "a.md").write_text("fixed" + NL, encoding="utf-8")
+    line = {"step": "tester.md", "file": "a.md", "gates": [
+        "a gate that raised", {"gate": "red-test", "ok": True, "ids": [B],
+                               "detail": "green, exit 0"}]}
+    assert retro.gate_runs([(line, tmp_path)], FLOW) == [("pytest " + B, 0)]
+    del line["gates"][1]["ids"]
+    (tmp_path / "a.md").write_text("TEST: " + A + NL, encoding="utf-8")
+    assert retro.gate_runs([(line, tmp_path)], FLOW) == [("pytest " + A, 0)]
+
+
 def test_a_record_with_no_tests_on_it_is_read_off_the_answer():
     kept = [{"gate": "red-test", "ok": True, "detail": "red, exit 1"}]
     assert summary.gate_commands(FLOW, "tester.md", "TEST: " + A + NL,

@@ -1729,16 +1729,17 @@ class Run(object):
     def supplied(self, step):
         """-> the tests the run's red proof holds when an earlier step's
         red-test gate proved it on tests the run started with and left as
-        they were (`redorder`, source `supplied`): by the ids that step's
-        TEST line named in those files, else by file. [] for any other
-        proof or none."""
+        they were (`redorder`, source `supplied`): by the ids the gate ran in
+        those files, which a proof that names none leaves to that step's TEST
+        line, else by file. [] for any other proof or none."""
         proof = getattr(getattr(self, "order", None), "proof", None) or {}
         if proof.get("how") != "gate" or proof.get("source") != "supplied" \
                 or proof.get("step") == step:
             return []
         files = sorted(proof.get("tests") or {})
         keys = set(redorder.norm(f) for f in files)
-        named = named_test(self.produced.get(proof.get("step"), "")).split()
+        named = proof.get("named") or named_test(
+            self.produced.get(proof.get("step"), "")).split()
         ids = [i for i in named if redorder.norm(i.split("::")[0]) in keys]
         return ids or files
 

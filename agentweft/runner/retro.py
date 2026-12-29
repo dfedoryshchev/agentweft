@@ -396,8 +396,8 @@ def gate_runs(lines, fm):
         kept = line.get("file")
         said = (folder / kept).read_text(encoding="utf-8") \
             if kept and (folder / kept).is_file() else ""
-        commands = summary.gate_commands(fm, step, said)
         results = [g for g in line.get("gates") or [] if isinstance(g, dict)]
+        commands = summary.gate_commands(fm, step, said, results)
         for i, g in enumerate(declared):
             name = g.get("gate")
             if name not in ("command", "red-test") or i >= len(commands) \
