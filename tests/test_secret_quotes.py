@@ -208,3 +208,42 @@ def test_what_a_ruling_says_of_a_wrong_quote_holds_no_line_of_the_file(place):
     said = '.git/config:2 "not what is there"'
     why = ruling.misquote(said, str(place))
     assert "not what is there" in why and MARK not in why
+
+
+KEY_LINES = ["-----BEGIN PRIVATE KEY-----", "MIIE" + "x" * 8, "yyyy" + "z" * 8,
+             "-----END PRIVATE KEY-----"]
+
+
+@pytest.mark.parametrize("cite, shown, held", [
+    ("settings.py:1-3", ["    1: DEBUG = True", "    3: PORT = 80"], 1),
+    ("settings.py:2", [], 1),
+    ("deploy.yml:1-6", ["    1: key: |", "    6: port: 80"], 4),
+    ("deploy.yml:3-4", [], 2),
+    ("open.yml:2-3", [], 2),
+    ("reads.py:1-3", ["    2:     return text", "    3: PORT = 80"], 1),
+    ("skips.py:1-3", ["    2:     pass", "    3: else:"], 1),
+    ("held.py:1-5", ["    5: DONE"], 4)],
+    ids=["one of three", "the one", "a key and what is round it",
+         "the middle of a key", "a key that does not end",
+         "code that looks for a key", "a word alone after it",
+         "a word alone after a whole key"])
+def test_a_line_that_holds_a_token_is_withheld_in_a_file_of_any_name(
+        place, cite, shown, held):
+    for rel, lines in (
+            ("settings.py", ["DEBUG = True", 'KEY = "' + LIKE_A_TOKEN + '"',
+                             "PORT = 80"]),
+            ("deploy.yml", ["key: |"] + ["  " + k for k in KEY_LINES]
+             + ["port: 80"]),
+            ("open.yml", KEY_LINES[:3]),
+            ("reads.py", ['if "' + KEY_LINES[0] + '" in text:',
+                          "    return text", "PORT = 80"]),
+            ("skips.py", ['if "' + KEY_LINES[0] + '" in text:', "    pass",
+                          "else:"]),
+            ("held.py", KEY_LINES + ["DONE"])):
+        (place / rel).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    git(place, "add", "-A")
+    said = handed(place, cite + " - what is there")
+    assert [l for l in said.split("\n") if l in shown] == shown
+    assert said.count(WITHHELD) == held
+    assert LIKE_A_TOKEN not in said
+    assert not any(k in said for k in KEY_LINES)

@@ -96,6 +96,7 @@ LIKE_ONE = re.compile(r"^(?:\.env\..*|.*\.env(?:\..*)?|id_.*|.*\.key)$",
                       re.IGNORECASE)
 LANGUAGE_KEY = re.compile(r"^[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*\.key$",
                           re.IGNORECASE)
+NOT_QUOTED = "(not quoted: it may hold a secret)"
 
 WHERE = re.compile(r"^`?(?P<path>[^`\s]+?):(?P<a>\d+)(?:\s*-\s*(?P<b>\d+))?`?"
                    r"(?:\s+-+\s+|\s*:\s+|\s+|$)(?P<note>.*)$")
@@ -256,8 +257,35 @@ def withheld(root, path):
             or LIKE_ONE.match(real.replace("\\", "/").rsplit("/", 1)[-1]) \
             and briefing.holds_token(briefing.read_of(
                 os.path.join(str(root), real))[1]):
-        return "(not quoted: " + briefing.SECRET + ")"
+        return NOT_QUOTED
     return ""
+
+
+# a line of a private key's text, quoted or indented in a file or not
+KEY_LINE = re.compile(r"[^\w+/=]*(?:[A-Za-z0-9+/=]+(?:\\[nr])*|END [A-Z ]*KEY)"
+                      r"[^\w+/=]*")
+
+
+def token_lines(text):
+    """-> the numbers of the lines of `text` that hold a token of a known
+    shape (`factsguard.TOKEN`), each line of a private key among them."""
+    from agentweft.guardrails import factsguard
+
+    out, in_key = set(), False
+    for n, line in enumerate(text.split("\n"), 1):
+        found = [m.group() for m in factsguard.TOKEN.finditer(line)
+                 if not line[max(0, m.start() - 1):m.start()].isalnum()]
+        # code that looks for a key goes on after its first line, a key ends
+        if found and found[-1].startswith("-----BEGIN"):
+            rest = line.rpartition(found[-1])[2]
+            in_key = not re.search(r"\w", rest) \
+                or bool(KEY_LINE.fullmatch(rest))
+        else:
+            in_key = in_key and bool(KEY_LINE.fullmatch(line))
+        if found or in_key:
+            out.add(n)
+        in_key = in_key and "END " not in line
+    return out
 
 
 def listed(target, loose):
@@ -394,7 +422,8 @@ class Brief(object):
         """-> the lines as the place has them now, numbered, or [] for a
         file outside the place or not there; for one that may hold a
         credential, tracked by git or not, one line that says so
-        (`withheld`)."""
+        (`withheld`), and so for each line that holds a token
+        (`token_lines`)."""
         from agentweft.guardrails.shellwrite import share_of
 
         if self.where is None:
@@ -415,12 +444,13 @@ class Brief(object):
         if not self.quotable(target):
             return []
         try:
-            lines = target.read_text(encoding="utf-8",
-                                     errors="replace").split("\n")
+            text = target.read_text(encoding="utf-8", errors="replace")
         except OSError:
             return []
+        lines, held = text.split("\n"), token_lines(text)
         stop = min(last, first + QUOTE_LINES - 1, len(lines))
-        out = ["    " + str(n) + ": " + lines[n - 1][:LINE_WIDTH]
+        out = ["    " + str(n) + ": " + (
+            NOT_QUOTED if n in held else lines[n - 1][:LINE_WIDTH])
                for n in range(first, stop + 1)]
         if out and stop < last:
             out.append("    (" + str(last - stop) + " more lines not quoted)")
