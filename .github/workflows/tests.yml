@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+# a job runs one shard of the suite on every core it has; tests/shards.py says
+# which test files that is. a free account runs 20 jobs at once, 5 of them on
+# macos, and one push starts 17. worksteal: dealt out ahead, the slow tests at
+# the end of the list leave the other cores idle for a quarter of the run
 jobs:
   pytest:
     runs-on: ubuntu-latest
@@ -14,34 +18,46 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e . -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python tests/shards.py ${{ matrix.shard }}/2 > "$RUNNER_TEMP/shard.txt"
+      - run: python -m pytest -q -n auto --dist worksteal $(cat "$RUNNER_TEMP/shard.txt")
 
   # the gates read pytest's own output, and the installs above take the newest
   pytest-8:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install -e . -r requirements-dev.txt "pytest<9"
-      - run: python -m pytest -q
+      - run: python tests/shards.py ${{ matrix.shard }}/2 > "$RUNNER_TEMP/shard.txt"
+      - run: python -m pytest -q -n auto --dist worksteal $(cat "$RUNNER_TEMP/shard.txt")
 
   pytest-macos:
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: python -m pip install -e . -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python tests/shards.py ${{ matrix.shard }}/3 > "$RUNNER_TEMP/shard.txt"
+      - run: python -m pytest -q -n auto --dist worksteal $(cat "$RUNNER_TEMP/shard.txt")
 
   # run from outside the checkout, so the check and its fixtures are the
   # installed package's and a fixture left out of the package fails here
@@ -70,7 +86,7 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -e . -r requirements-dev.txt
       - run: >-
-          python -m pytest -q
+          python -m pytest -q -n auto
           tests/test_own_git.py tests/test_quote_gate.py
           tests/test_redtest_gate.py tests/test_init.py
           tests/test_leftover_shells.py tests/test_connectors.py

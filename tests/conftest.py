@@ -14,6 +14,7 @@ import pytest
 sys.path.insert(0, ".")
 from agentweft.clients.claude_code import doctor as client_doctor
 from agentweft.guardrails import redact, snapshot
+from agentweft.guardrails.gates import base as gates_base
 from agentweft.providers import cli_provider, connectors, launcher
 from agentweft.runner import doctor, handoff, settings, state
 
@@ -76,6 +77,9 @@ def unknown_goldens(names, folder):
 def pytest_configure(config):
     config.addinivalue_line(
         "markers", "network: the test may open connections beyond loopback")
+    config.addinivalue_line(
+        "markers", "empty_bytecode: the gates' python is handed the new empty "
+                   "bytecode folder agentweft makes, not the session's")
     config.stash[REWRITES] = []
     unknown = unknown_goldens(
         golden_names(config.getoption("--update-golden")) or frozenset(),
@@ -258,6 +262,58 @@ def scores_kept_aside(tmp_path_factory):
         mp.setattr(history, "SCORES",
                    [tmp_path_factory.mktemp("kept") / "scores.jsonl"])
         yield
+
+
+PYTHON_RUN = subprocess.run
+BYTECODE = {"folder": None, "session": True}
+
+
+def pytests_bytecode(folder, env):
+    """-> a folder in `folder` holding the bytecode of what a pytest run
+    loads from the standard library and the installed packages, and of
+    nothing else a gate runs."""
+    at, kept = folder / "run", folder / "bytecode"
+    at.mkdir()
+    (at / "test_one.py").write_text("def test_one():\n    assert [1] == [2]\n",
+                                    encoding="utf-8")
+    env = {k: v for k, v in env.items()
+           if k not in ("PYTHONDONTWRITEBYTECODE", "PYTEST_ADDOPTS")}
+    env["PYTHONPYCACHEPREFIX"] = str(kept)
+    PYTHON_RUN([sys.executable, "-m", "pytest", "-q", "--junitxml=one.xml"],
+               cwd=str(at), env=env, capture_output=True)
+    return kept
+
+
+@pytest.fixture(autouse=True, scope="session")
+def gates_read_pytests_bytecode(tmp_path_factory):
+    """a gate hands its python a new empty bytecode folder, so pytest and
+    all it loads is compiled from source again at every start, most of what
+    that start costs. here it is handed the session's folder, which holds
+    their bytecode and none of a project's; the gate still says that nothing
+    is written there."""
+    env, real = dict(os.environ), gates_base.tempfile
+
+    @contextlib.contextmanager
+    def folder(prefix=None, **how):
+        if prefix != "agentweft-pyc-" or not BYTECODE["session"]:
+            with real.TemporaryDirectory(prefix=prefix, **how) as at:
+                yield at
+            return
+        if BYTECODE["folder"] is None:
+            BYTECODE["folder"] = str(pytests_bytecode(
+                tmp_path_factory.mktemp("python"), env))
+        yield BYTECODE["folder"]
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(gates_base, "tempfile",
+                   types.SimpleNamespace(TemporaryDirectory=folder))
+        yield
+
+
+@pytest.fixture(autouse=True)
+def sessions_bytecode_unless_empty(request):
+    BYTECODE["session"] = request.node.get_closest_marker(
+        "empty_bytecode") is None
 
 
 def answering(run):

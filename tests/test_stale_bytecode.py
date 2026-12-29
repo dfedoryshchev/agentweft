@@ -2,9 +2,12 @@ import os
 import subprocess
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.guardrails import gates
 
+pytestmark = pytest.mark.empty_bytecode
 NL = chr(10)
 BUGGY = "def add(a, b):" + NL + "    return a - b" + NL
 FIXED = "def add(a, b):" + NL + "    return a + b" + NL

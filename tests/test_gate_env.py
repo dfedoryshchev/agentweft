@@ -1,5 +1,6 @@
 """a gate runs the project's commands and the tests a model wrote, so none of
 them is started with the provider credentials the run holds."""
+import pathlib
 import subprocess
 import sys
 import types
@@ -172,3 +173,14 @@ def test_the_sign_off_s_git_sees_no_credential(tmp_path, monkeypatch):
     signoff._git(tmp_path, "--version")
     signoff.merged(tmp_path, [], "HEAD")
     assert seen and all(held(env) for env, _ in seen)
+
+
+def test_a_gates_python_finds_pytests_bytecode_in_the_suite():
+    """conftest.py stands in for the folder `fresh_python` makes, by the name
+    it is made with: under another name every gate would start slowly again
+    and no other test would say so."""
+    with base.fresh_python() as env:
+        kept = pathlib.Path(env["PYTHONPYCACHEPREFIX"])
+        assert env["PYTHONDONTWRITEBYTECODE"] == "1"
+        assert [p for p in kept.rglob("runner.*.pyc")
+                if p.parent.name == "_pytest"]
