@@ -356,3 +356,13 @@ def test_the_conformance_check_passes_at_level_text():
                               for c in report["checks"]
                               if c["result"] != checks.OK]
     assert report["level"] == "text"
+
+
+def test_a_key_the_server_s_error_quotes_is_in_no_detail(tmp_path,
+                                                         monkeypatch):
+    from agentweft.guardrails import redact
+
+    wire = Wire(401, "x" * 145 + KEY + " is not a key this server knows")
+    _, reply = ask(tmp_path, monkeypatch, OPENAI, wire)
+    assert not reply and reply.detail.startswith("401")
+    assert KEY[:12] not in redact.redact(reply.detail)

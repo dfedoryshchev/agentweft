@@ -303,9 +303,11 @@ class OpenAIChat(Provider):
         return self.read(data, r.status_code)
 
     def failed(self, r):
+        from agentweft.guardrails import redact
         from agentweft.runner import errors
 
-        detail = str(r.status_code) + " " + r.text[:160]
+        # a key cut in two by the limit is no longer found by its value
+        detail = str(r.status_code) + " " + redact.redact(r.text)[:160]
         kind, code = error_of(r.text)
         if kind == QUOTA or code in BILLING:
             reply = Reply("", detail=detail, retryable=False,
