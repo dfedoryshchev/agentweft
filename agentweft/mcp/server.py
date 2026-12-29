@@ -957,14 +957,41 @@ def waited(run, until=None):
         stop.wait(POLL_MS / 4000.0)
 
 
-def at_start(task, params=None):
+# the start notice's stamp of each start that waits on its project file's
+# dialog. the client runs the notice's hook once, before the dialog, and a
+# person may read that for longer than a stamp counts
+WAITING = {}
+
+
+def waited_on(task, held, place):
+    return notices.digest(task or ""), json.dumps(
+        projectfile.key(held, place), sort_keys=True)
+
+
+def hold_notice(task, held, place, asked):
+    """keep the notice's stamp of a start that is `asked` about its project
+    file, so its age is read as the dialog is put; dropped for one refused.
+    a stamp that cannot be read holds nothing back."""
+    try:
+        key = waited_on(task, held, place)
+        WAITING.pop(key, None)
+        got = notices.take(task or "") if asked else None
+    except Exception:
+        return
+    if got:
+        WAITING[key] = got
+
+
+def at_start(task, params=None, waited=None):
     """-> what the run keeps of its start: the start notice for `task`
     (`notices.kept`) and `supervisor`, the pointer to the session that
-    started it (`pointer`), both off the one stamp the start takes; {} when
+    started it (`pointer`), both off the one stamp the start takes, the one
+    kept under `waited` for a start its dialog's answer lets go on; {} when
     the stamp cannot be read, since a notice is display only and never
     holds a start back."""
     try:
-        got = notices.take(task if task is not None else "")
+        got = notices.take(task if task is not None else "") \
+            or WAITING.pop(waited, None)
         out = notices.kept(got, task)
         out["supervisor"] = pointer(client_of(params or {}), got)
         return out
@@ -1043,10 +1070,14 @@ def run_start(args, params, legacy):
         held = projected(args)
         waits = let_in(held, place, flow, params, legacy)
         if waits is not None:
+            hold_notice(task, held, place,
+                        waits.get("resultType") == "input_required")
             return waits
+        waited_for = waited_on(task, held, place) \
+            if projectfile.asking(params) and held else None
         got = door.start(flow, task=task, place=str(place),
                          task_by="agent:" + client_of(params), detached=True,
-                         start=at_start(task, params),
+                         start=at_start(task, params, waited_for),
                          args=projectfile.flags(held, place) if held else ())
     except Refused as e:
         return said(str(e))

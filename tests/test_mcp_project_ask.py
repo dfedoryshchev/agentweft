@@ -8,6 +8,7 @@ import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
+from agentweft.clients import notices
 from agentweft.mcp import projectfile, server
 from agentweft.providers import cli_provider
 from agentweft.runner import begin, cli, door, state
@@ -135,6 +136,65 @@ def test_a_yes_starts_the_run_and_is_not_asked_again(place, field, started):
     assert started[0]["args"][:2] == ["--project", str(field.resolve())]
     start(place, field)
     assert len(started) == 2, "the same bytes for the same place, asked twice"
+
+
+@pytest.fixture
+def noticed(tmp_path, monkeypatch):
+    """-> noticed(task): the start notice's hook ran for `task`; and
+    noticed.late(): a stamp left before now is too old to count."""
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+
+    def ran(task="x"):
+        monkeypatch.setattr(notices, "FRESH_S", 120)
+        notices.stamp(task, "s-1")
+
+    ran.late = lambda: monkeypatch.setattr(notices, "FRESH_S", -1)
+    return ran
+
+
+def told(started):
+    return [(kw["start"]["task_shown"], kw["start"]["guard"],
+             kw["start"]["supervisor"].get("session")) for kw in started]
+
+
+SEEN, UNSEEN = (True, "loaded", "s-1"), (False, "not seen", None)
+
+
+def test_a_dialog_read_for_long_leaves_the_task_shown(place, field, started,
+                                                      noticed):
+    noticed()
+    asked = start(place, field)
+    noticed.late()
+    start(place, field, reply(asked, answer="yes"))
+    assert told(started) == [SEEN]
+    start(place, field)
+    assert told(started) == [SEEN, UNSEEN], "one notice proves one start"
+
+
+def test_a_start_nobody_was_shown_is_said_so_after_a_dialog_too(
+        place, field, started, noticed):
+    start(place, field, reply(start(place, field), answer="yes"))
+    assert told(started) == [UNSEEN]
+
+
+def test_a_notice_is_for_the_task_it_showed_and_the_start_it_preceded(
+        place, field, started, noticed):
+    noticed()
+    asked = start(place, field)
+    noticed.late()
+    start(place, field, reply(asked, answer="yes"), task="y")
+    start(place, field)
+    assert told(started) == [UNSEEN, UNSEEN]
+
+
+def test_a_declined_dialog_leaves_no_notice_for_the_next_start(
+        place, field, started, noticed):
+    noticed()
+    asked = start(place, field)
+    noticed.late()
+    start(place, field, reply(asked, answer="no"))
+    start(place, field, reply(asked, answer="yes"))
+    assert told(started) == [UNSEEN]
 
 
 @pytest.mark.parametrize("answer", [

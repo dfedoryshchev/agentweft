@@ -407,7 +407,8 @@ left holding the index's lock as the run starts: the notice then says the change
 time, and shows the rest. at
 `run_start` the server takes the stamp by the task it was handed, so one
 notice proves one start and a second start on the same text finds none: one
-under 120 seconds old records `guard: loaded` on the
+under 120 seconds old (as the dialog on a project file is put, for a start
+that waits on one: how long it is read does not count) records `guard: loaded` on the
 run's manifest and its `run.started` event, since the stamp proves the
 plugin's hooks, the guard among them, ran in that session, and
 `task_shown: true` only when it says the notice was handed over: a hook ended
