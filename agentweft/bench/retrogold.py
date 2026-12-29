@@ -201,6 +201,12 @@ def ticket_of(case, verb, value, fields):
     return None
 
 
+def listed(said):
+    """-> a gold's list as words: one word alone is that word, never its
+    letters."""
+    return [str(w) for w in (said if isinstance(said, list) else [said])]
+
+
 def items_of(gold):
     """-> the items a case is scored on, in order."""
     return [i for i in ITEMS if i in gold
@@ -220,7 +226,8 @@ def score(answer, gold, case):
         if found is not None:
             got["failed"] = 1
             why = (found.get("why") or "").lower()
-            got["cause"] = int(all(w.lower() in why for w in gold["cause"]))
+            got["cause"] = int(all(w.lower() in why
+                                   for w in listed(gold["cause"])))
             got["change"] = int(re.search(
                 r"(?<![^\W_]|[.-])(?<![^\W_]_)"
                 + re.escape(path_form(gold["change"]))
@@ -228,9 +235,9 @@ def score(answer, gold, case):
                 is not None)
     items, _ = upkeep.parse(answer)
     if "fact" in gold:
-        wanted = {path_form(s).rstrip("/") for s in gold["fact"]["scope"]}
-        kinds = gold["fact"]["kind"]
-        kinds = [kinds] if isinstance(kinds, str) else list(kinds)
+        wanted = {path_form(s).rstrip("/")
+                  for s in listed(gold["fact"]["scope"])}
+        kinds = listed(gold["fact"]["kind"])
         for verb, value, fields in items or []:
             scopes = {path_form(s).rstrip("/")
                       for s in fields.get("scope") or []}
@@ -248,7 +255,7 @@ def score(answer, gold, case):
                     and [path_form(s) for s in ticket.get("scope") or []] \
                     == [path_form(want["file"])] \
                     and all(w in (ticket.get("claim") or "")
-                            for w in want["claim"]) \
+                            for w in listed(want["claim"])) \
                     and not refusal(case, "fact", None, ticket):
                 got["ticket"] = 1
     total = sum(got.values())

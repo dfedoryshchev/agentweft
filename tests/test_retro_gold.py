@@ -389,3 +389,23 @@ def test_the_change_point_is_for_the_gold_file_and_no_name_that_holds_it(
     got = retrogold.score("\n".join(lines), retrogold.gold_of(case), case)
     assert got["change"] == point, said
     assert got["passed"] is bool(point)
+
+
+def test_a_gold_of_one_word_is_held_to_the_word_and_not_its_letters():
+    case = CASES / "cross-file"
+    gold, answer = retrogold.gold_of(case), retrogold.answer_of(case)
+    one = dict(gold, cause="reader.py",
+               fact=dict(gold["fact"], scope="logcount/"))
+    got = retrogold.score(answer, one, case)
+    assert (got["cause"], got["fact"], got["passed"]) == (1, 1, True)
+    # every letter of the word is in this line, and the word is not
+    lines = ["why: a paper order was ready." if l.startswith("why: ")
+             else l for l in answer.split("\n")]
+    assert retrogold.score("\n".join(lines), one, case)["cause"] == 0
+    stale = retrogold.gold_of(STALE)
+    ticket = dict(stale, ticket=dict(stale["ticket"], claim="--output"))
+    said = retrogold.answer_of(STALE)
+    assert retrogold.score(said, ticket, STALE)["ticket"] == 1
+    mixed = said.replace("the flag is --output now", "the flag put-out -- now")
+    assert mixed != said
+    assert retrogold.score(mixed, ticket, STALE)["ticket"] == 0
