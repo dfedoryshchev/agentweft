@@ -987,3 +987,16 @@ def test_a_reaper_calls_no_later_leg_of_the_id_empty(
         {"pid": 1000, "born": "b1000", "sid": 1000, "kind": tree.SESSION})])
     listed[0][3000] = (3000, 3000, "b3000")
     assert tree.members(leg) == [3000]
+
+
+def test_a_group_noted_after_a_line_the_disk_cut_short_is_in_the_ledger(
+        tmp_path, monkeypatch):
+    from agentweft.runner import state
+
+    monkeypatch.setattr(state, "RUNS", tmp_path / "runs")
+    leg = ledger_leg(monkeypatch)
+    tree.folder().mkdir(parents=True, exist_ok=True)
+    tree.groups_path(leg).write_bytes(b"2000 b2000\n300")
+    monkeypatch.setattr(tree, "born", lambda pid: "b" + str(pid))
+    tree.noted(4000)
+    assert tree.groups(leg)[4000] == "b4000"

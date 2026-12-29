@@ -39,7 +39,7 @@ import time
 from pathlib import Path
 
 from . import state
-from .manifest import written_whole
+from .manifest import after_cut, written_whole
 
 JOB = "job"
 SESSION = "session"
@@ -517,7 +517,8 @@ def noted(pgid):
         return
     with LEDGER_LOCK:
         with open(path, "a", encoding="utf-8") as f:
-            f.write(str(pgid) + " " + str(born(pgid) or "-") + "\n")
+            f.write(after_cut(path) + str(pgid) + " "
+                    + str(born(pgid) or "-") + "\n")
 
 
 def registered(leg):
