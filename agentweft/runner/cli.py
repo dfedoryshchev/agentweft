@@ -4,7 +4,7 @@ from pathlib import Path
 
 from . import doorcli, state, task
 from .config import config, no_folder
-from .prompts import FLOW_ROOT, flow_path
+from .prompts import FLOW_ROOT, flow_path, mangled
 
 
 def flows():
@@ -83,8 +83,11 @@ def flow_entry(name):
         return out
     try:
         spec = config(name)
+        lost = mangled(name, spec)
     except Exception as e:
-        out["broken"] = str(e)[:200]
+        lost = str(e) or type(e).__name__
+    if lost:
+        out["broken"] = lost[:200]
         return out
     out.update({
         "steps": [s.get("role") for s in spec.steps if isinstance(s, dict)],
@@ -218,6 +221,9 @@ def cmd_show():
         return 1
     except ValueError as e:
         print(name + "/flow.yaml is wrong: " + str(e))
+        return 1
+    if mangled(name, spec):
+        print(mangled(name, spec))
         return 1
     print(spec.name)
     if spec.promises.inputs:
@@ -510,6 +516,9 @@ def cmd_step():
     except ValueError as e:
         print(flow + "/flow.yaml is wrong: " + str(e))
         return 1
+    if mangled(flow, spec):
+        print(mangled(flow, spec))
+        return 1
     try:
         chosen = models.chosen(sys.argv)
         efforts = models.efforts(sys.argv)
@@ -526,6 +535,11 @@ def cmd_step():
     except ValueError as e:
         print(str(e))
         return 1
+    for s in steps_named(spec.steps, name)[:1]:
+        lost = prompts.unread(flow, step_id(s), s["role"])
+        if lost:
+            print(lost)
+            return 1
     table = [r.entry() for r in routes.values()]
     by_role = resolver.resolve(spec.raw, prompts.flow_path(flow),
                                spec.promises.as_prompt())

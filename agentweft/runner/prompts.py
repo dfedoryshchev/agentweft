@@ -152,6 +152,19 @@ def unread(flow, name, role=None):
     return ""
 
 
+def mangled(flow, fm):
+    """-> why the first of the flow's own files that is there cannot be read,
+    "" when each can. every one is read as a run starts (`task.places`)."""
+    from agentweft.flow.spec import step_id
+
+    for name in ["instructions.md"] + [step_id(s) for s in fm.steps]:
+        if flow_path(flow, name).is_file():
+            why = unread(flow, name)
+            if why:
+                return why
+    return ""
+
+
 # what a step that carries its own session on is sent ahead of what is new
 CARRIED_ON = ("this carries on your own session from earlier in this run. your"
               " instructions, the task and what you read there still hold;"

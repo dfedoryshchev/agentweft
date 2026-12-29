@@ -54,17 +54,6 @@ def first_reader(flow, fm, order, start):
     return start
 
 
-def mangled(flow, fm):
-    """-> why the first of the flow's own files that is there cannot be read,
-    "" when each can. every one is read as a run starts (`task.places`)."""
-    for name in ["instructions.md"] + [step_id(s) for s in fm.steps]:
-        if flow_path(flow, name).is_file():
-            why = prompts.unread(flow, name)
-            if why:
-                return why
-    return ""
-
-
 def wordless(flow, fm, todo):
     """-> (why the run is refused, [what is only said]) for the steps whose
     words cannot be read. the first of `todo` refuses it, unless the budget
@@ -691,8 +680,8 @@ def set_up(unrecorded):
             leads)))
         return stops.exit_code(stops.PARKED)
     try:
-        if mangled(flow, fm):
-            raise ValueError(mangled(flow, fm))
+        if prompts.mangled(flow, fm):
+            raise ValueError(prompts.mangled(flow, fm))
         asked = task.settle(flow, task.places(flow_path(flow), fm),
                             task.given(sys.argv),
                             (found.task if found else

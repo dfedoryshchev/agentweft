@@ -179,3 +179,33 @@ def test_a_workdir_no_disk_can_name_is_said_so(two_flows, capsys, monkeypatch,
     assert cli.entrypoint() == 1
     out = capsys.readouterr().out
     assert word in out and len(out.splitlines()) == 1, out
+
+
+@pytest.mark.parametrize("argv, how", [
+    (["show", "good"], "not utf-8"), (["step", "good", "worker"], "not utf-8"),
+    (["step", "good", "worker"], "missing"),
+    (["step", "good", "worker"], "a folder")],
+    ids=lambda v: v if isinstance(v, str) else v[0])
+def test_a_prompt_file_show_and_step_cannot_read_is_named(
+        two_flows, capsys, monkeypatch, argv, how):
+    path = two_flows / "good" / "worker.md"
+    path.unlink()
+    if how == "not utf-8":
+        path.write_bytes(b"caf\xe9\n")
+    elif how == "a folder":
+        path.mkdir()
+    monkeypatch.chdir(two_flows)
+    monkeypatch.setattr("sys.stdin", io.StringIO(""))
+    assert run(["run.py"] + argv + ["--flows", str(two_flows)]) == 1
+    out = capsys.readouterr().out
+    assert str(path) in out and len(out.splitlines()) == 1, out
+
+
+def test_the_list_a_program_reads_names_the_flow_whose_words_are_not_text(
+        two_flows, capsys, monkeypatch):
+    path = two_flows / "good" / "worker.md"
+    path.write_bytes(b"caf\xe9\n")
+    assert run(["run.py", "list", "--json", "--flows", str(two_flows)]) == 0
+    said = dict((f["name"], f) for f in
+                json.loads(capsys.readouterr().out)["flows"])
+    assert str(path) in said["good"]["broken"]
