@@ -334,7 +334,8 @@ def started(monkeypatch, tmp_path, name):
     form elicitation from client `name`, the run waiting on a question."""
     q = SHAPES["plain needs"]
     monkeypatch.setattr(server, "placed", lambda place: tmp_path)
-    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server, "at_start",
+                        lambda task, params=None, waited=None: {})
     monkeypatch.setattr(server.door, "start",
                         lambda *a, **k: {"run": "b-1"})
     monkeypatch.setattr(server.door, "status", lambda run: waiting(q))
@@ -363,7 +364,8 @@ def test_a_claude_code_start_without_tasks_keeps_the_bounded_wait(
         monkeypatch, tmp_path):
     q = SHAPES["plain needs"]
     monkeypatch.setattr(server, "placed", lambda place: tmp_path)
-    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server, "at_start",
+                        lambda task, params=None, waited=None: {})
     monkeypatch.setattr(server.door, "start", lambda *a, **k: {"run": "b-1"})
     monkeypatch.setattr(server, "now_of", lambda run: waiting(q))
     got = server.run_start({"flow": "fix-with-test", "task": "x",
@@ -403,7 +405,8 @@ def test_a_wait_on_a_leg_this_session_already_follows_is_one_line(
     working = {"run": "b-1", "leg": "b-1", "status": "working",
                "questions": [], "flow": "f"}
     monkeypatch.setattr(server, "placed", lambda place: Path("."))
-    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server, "at_start",
+                        lambda task, params=None, waited=None: {})
     monkeypatch.setattr(server.door, "start", lambda *a, **k: {"run": "b-1"})
     monkeypatch.setattr(server, "now_of", lambda run: dict(working))
     monkeypatch.setattr(server, "waited", lambda *a: pytest.fail("held"))

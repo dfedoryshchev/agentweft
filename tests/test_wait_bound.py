@@ -84,7 +84,8 @@ def bounded(monkeypatch, first=None):
     monkeypatch.setattr(server, "POLL_MS", 40)
     monkeypatch.setattr(server, "allowed", lambda: ["f"])
     monkeypatch.setattr(server, "placed", lambda place: place)
-    monkeypatch.setattr(server, "at_start", lambda task, params=None: {})
+    monkeypatch.setattr(server, "at_start",
+                        lambda task, params=None, waited=None: {})
     monkeypatch.setattr(door, "start", lambda *a, **k: {"run": "f-1"})
     return seen
 
