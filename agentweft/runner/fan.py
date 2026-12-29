@@ -260,9 +260,11 @@ def save(folder, start):
 def load(folder):
     """-> the place as a fan that did not end clean found it, or None."""
     try:
-        return json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        data = json.loads((Path(folder) / FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
         return None
+    return data if isinstance(data, dict) and all(
+        isinstance(v, str) for v in data.values()) else None
 
 
 def done(folder):

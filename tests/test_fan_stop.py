@@ -222,3 +222,13 @@ def test_where_a_fan_started_is_kept_whole_when_the_disk_fills(tmp_path,
             fan.save(folder, {"c.py": "2" * 64})
     assert fan.load(folder) == was
     assert sorted(p.name for p in folder.iterdir()) == [fan.FILE]
+
+
+@pytest.mark.parametrize("held", ["[]", '"x"', "7", '{"a.py": 1}',
+                                  "[" * 200000],
+                         ids=["a list", "a string", "a number",
+                              "a file with no hash", "nested too deep"])
+def test_where_a_fan_started_in_a_shape_never_written_is_no_start(tmp_path,
+                                                                  held):
+    (tmp_path / fan.FILE).write_text(held, encoding="utf-8")
+    assert fan.load(tmp_path) is None
