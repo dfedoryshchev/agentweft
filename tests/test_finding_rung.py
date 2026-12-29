@@ -126,14 +126,14 @@ DECIDES_ON_START_TEST = (
 
 
 def worker_asks(tmp_path, monkeypatch, worker, lead_says=(tl.DECIDED,),
-                reviewer=tl.OK):
+                reviewer=tl.OK, task=tl.TASK):
     answers = {"planner.md": [tl.PLAN] + list(lead_says),
                "tester.md": [tl.TESTER], "worker.md": [worker, tl.WORKER],
                "reviewer.md": [reviewer], "reviewer-runs.md": [tl.OK]}
     writes = {"tester.md": [("tests/test_mul.py", tl.TEST)],
               "worker.md": [("", ""), ("calc.py", tl.AFTER)]}
     return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, writes,
-                     start=[("tests/test_add.py", START_TEST)])
+                     task=task, start=[("tests/test_add.py", START_TEST)])
 
 
 def test_a_needs_naming_a_start_test_never_costs_a_lead_call(tmp_path,
@@ -195,6 +195,77 @@ def test_a_split_whose_quote_was_not_checked_goes_to_the_lead(
     assert split + " (not checked: no quote" in prompts[3].rpartition(
         "QUESTION FOR THE LEAD.")[2]
     assert split in (project / "decisions.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("words, split", [
+    (' it prints "n/a" for a missing value.', 'SPLIT: the request "prints "n/a"'
+     ' for a missing value" reads as the three letters, or as the two quote'
+     " marks too"),
+    (" rows are sorted by date.", 'SPLIT: the request "rows are sorted reads'
+     " as by day, or as by hour"),
+    (" rows are sorted by date.", "SPLIT: the request `sorted by date` reads"
+     " as by day, or as by hour"),
+    (" rows are sorted by date.", 'SPLIT: "sorted by" is up, or is down'),
+], ids=["quote marks in it", "never closed", "in other marks",
+        "in no taught form"])
+def test_a_split_that_quotes_the_request_is_never_the_leads(
+        tmp_path, monkeypatch, words, split):
+    asked, prompts, code, folder, _ = worker_asks(
+        tmp_path, monkeypatch, tl.NEEDS + split + NL, task=tl.TASK + words)
+    assert words.strip() in prompts[0]
+    assert asked == ["planner.md", "tester.md", "worker.md"]
+    assert code == stops.EXIT_STOP
+    assert split in ab.question(folder)
+
+
+REQUEST = ('calc prints "n/a" for a missing value. rows are sorted by date, as'
+           " they are today, and calc keeps `commas` the default.")
+
+
+@pytest.mark.parametrize("quote, found", [
+    ('prints "n/a" for a missing value', True),
+    ("prints 'n/a' for a missing value", True),
+    ("Rows are sorted by date", True),
+    ("sorted by", True),
+    ("calc keeps commas the default.", True),
+    ("rows are sorted by date ... calc keeps commas", True),
+    ("calc keeps commas ... rows are sorted by date", False),
+    ('prints "none" for a missing value', False),
+    ("sorted b", False),
+    ("", False)])
+def test_a_split_s_quote_is_looked_for_in_the_request(quote, found):
+    run = types.SimpleNamespace(task_text=REQUEST, start=None, workdir=".")
+    split = 'the request "' + quote + '" reads as a, or as b'
+    assert asking.split_checked(run, split) == (
+        "the request" if found else "")
+
+
+@pytest.mark.parametrize("split, held", [
+    ('the request "sorted by date" is up | is down', True),
+    ('the request "sorted by date is up | is down', True),
+    ('the request "" reads as a, or as b', True),
+    ('the request "sorted by name" reads as a, or as b', False),
+    ('print "none", or print nothing', False),
+    ("print it raw, as the request's template reads | escaped", False)])
+def test_only_a_split_with_no_quote_of_the_request_is_the_leads(split, held):
+    run = types.SimpleNamespace(task_text=REQUEST, start=None, workdir=".")
+    assert asking.split_held(run, split) == held
+
+
+def test_a_quote_of_a_request_the_run_does_not_hold_is_not_the_leads():
+    run = types.SimpleNamespace(task_text=None, start=None, workdir=".")
+    assert asking.split_held(run, 'the request "sorted by date" reads as a, or'
+                                  " as b")
+
+
+def test_a_short_quote_of_a_spec_line_is_not_the_leads(tmp_path):
+    (tmp_path / "TASK.md").write_text("# calc" + NL + "sorted by date" + NL,
+                                      encoding="utf-8")
+    run = types.SimpleNamespace(task_text="x", start=None,
+                                workdir=str(tmp_path))
+    for quote, held in (("sorted by", True), ("sorted up", False)):
+        assert asking.split_held(run, 'TASK.md:2 "' + quote + '" reads as a,'
+                                      " or as b") == held
 
 
 def test_a_lead_that_escalates_an_unchecked_split_leaves_it_on_the_question(

@@ -149,8 +149,9 @@ a file, never off the question's words:
   <one>, or as <the other>`, or the same with `TASK.md:<line> "<the
   line>"`, a colon after either `as` read the same. any such line parks,
   in the HANDOFF block or outside it on the page (every one outside it
-  under the first question); the stop says whether the quote, three words
-  or more, is in the request or on that one spec line as the run found it.
+  under the first question); the stop says whether the quote is in the
+  request, or, three words or more, on that one spec line as the run found
+  it.
 - a line of the block that opens with a key a question carries
   (`QUESTION`, `SETTLED BY`, `SPLIT`, `RECOMMEND`, `SIZE`), with a capital,
   that the block's reader does not take as that key: bulleted, or with

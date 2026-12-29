@@ -32,10 +32,10 @@ def to_lead(run, step, question, given, where, folder=None, pick=None,
     own question goes through (`risk_of`): a question that names a test the
     run started with, or carries a SPLIT line beside it (`output`, the
     asking step's answer) whose quote is in the request or on its spec line,
-    goes to the operator with no lead call, and a decision that names a
-    start test goes up as the test question before any step acts on it. a
-    SPLIT whose quote cannot be checked goes to the lead on the question
-    (`split_beside`). what the run's record keeps of such a question is
+    or could not be read, goes to the operator with no lead call, and a
+    decision that names a start test goes up as the test question before any
+    step acts on it. a SPLIT that quotes nothing, or words that are not
+    there, goes to the lead on the question (`split_beside`). what the run's record keeps of such a question is
     left on `run.lead_held` for the park.
 
     the lead's go is read by the off task check as soon as it answers, like
@@ -2896,19 +2896,104 @@ SPLIT_READS = re.compile(r"^\s*reads\s+as\s*:?\s+(.+?)[,.;]?\s+or\s+as\s*:?"
                          r"\s+(\S.*)$", re.I)
 
 
+CURLY = {0x201c: '"', 0x201d: '"', 0x2018: "'", 0x2019: "'"}
+CUT_OUT = re.compile(r"\[?(?:\.{3,}|" + chr(0x2026) + r")\]?")
+MARKS_OUT = re.compile(r"""\*\*|[`'"\\]""")
+REQUEST_OPENS = re.compile(r"^the\s+request\b\s*:?\s*", re.I)
+
+
+def quotes_split(split):
+    """-> [each way the quote of a SPLIT line reads]: from its first `"` to
+    each later one that `reads as <one>, or as <another>` follows, since the
+    words quoted may hold `"` themselves."""
+    said = split.translate(CURLY)
+    at = [i for i, ch in enumerate(said) if ch == '"']
+    return [said[at[0] + 1:i] for i in at[1:]
+            if SPLIT_READS.match(said[i + 1:])]
+
+
+def split_quotes(split):
+    """-> ([each way the quote a SPLIT line holds reads], whether it was
+    read): [] and True for a line that quotes nothing. with none the two
+    readings follow (`quotes_split`), each pair of `"` is one. not read is a
+    quote with no end or no words, and one opened with another mark."""
+    said, quotes = split.translate(CURLY), quotes_split(split)
+    at = [i for i, ch in enumerate(said) if ch == '"']
+    if not at:
+        m = REQUEST_OPENS.match(said) or ruling.QUOTE_OPENS.match(said)
+        return [], not (m and said[m.end() - 1].isspace()
+                        and said[m.end():m.end() + 1] in ("'", "`"))
+    whole = bool(quotes) or len(at) % 2 == 0
+    quotes = quotes or [said[a + 1:b] for a, b in zip(at[::2], at[1::2])]
+    return quotes, whole and any(q.strip() for q in quotes)
+
+
+def bare(text):
+    return ruling.flat(MARKS_OUT.sub("", text.translate(CURLY))).casefold()
+
+
+def quoted_in(quote, text):
+    """whether `text` holds the words of `quote`, case, spaces, markup and
+    the marks around a word aside, each part of a quote cut with `...` after
+    the one before it. a quote under QUOTE_WORDS words is found only as whole
+    words."""
+    parts = [bare(p).strip(" .,;:") or bare(p) for p in CUT_OUT.split(quote)]
+    parts = [p for p in parts if p]
+    if not parts:
+        return False
+    short = ruling.quote_words(quote) < ruling.QUOTE_WORDS
+    text, at = bare(text), 0
+    for p in parts:
+        m = re.compile((r"(?<!\w)" if short and re.match(r"\w", p) else "")
+                       + re.escape(p) + (r"(?!\w)" if short and re.search(
+                           r"\w$", p) else "")).search(text, at)
+        if not m:
+            return False
+        at = m.end()
+    return True
+
+
+def request_holds(run, quote):
+    """whether the request the run was handed holds `quote` (`quoted_in`), in
+    one of the pieces a `request:` answer makes of it."""
+    return any(quoted_in(quote, piece) for piece in (
+        getattr(run, "task_text", None) or "").split(ruling.AMENDED))
+
+
+def split_held(run, split):
+    """whether a SPLIT line beside another step's question is the operator's:
+    its quote is in the request, whatever characters it holds and whatever
+    follows it, or on the spec line it cites, or could not be read. one that
+    quotes nothing, or words neither holds, is the lead's to judge."""
+    if split_checked(run, split):
+        return True
+    quotes, read = split_quotes(split)
+    if not read or any(request_holds(run, q) for q in quotes):
+        return True
+    if REQUEST_OPENS.match(split):
+        return bool(quotes) and not getattr(run, "task_text", None)
+    m = ruling.QUOTE_OPENS.match(split)
+    if not m or not quotes:
+        return False
+    start = getattr(run, "start", None)
+    rel, first = ruling.path_of(m.group(1)), ruling.line_no(m.group(2))
+    last = ruling.line_no(m.group(3) or first)
+    if getattr(start, "specs", None) and not in_specs(rel, start):
+        return False
+    lines, _ = ruling.lines_of(run.workdir, rel, first, last, start)
+    return lines is not None and any(
+        quoted_in(q, "\n".join(lines[first - 1:last])) for q in quotes)
+
+
 def split_checked(run, split):
     """-> where a SPLIT line's quote was found, `the request` or a spec
-    line's cite, or "" when the line cannot be checked: its words must be
-    QUOTE_WORDS or more of the request as handed or of one spec line as the
-    run found it, followed by `reads as <one>, or as <another>`, a colon
-    after either `as` read the same."""
-    m = ruling.REQUEST_QUOTE.match(split)
-    if m:
-        rest = split[m.end():]
-        if SPLIT_READS.match(rest) and ruling.request_settles(
-                m.group(0), getattr(run, "task_text", None)):
-            return ruling.THE_REQUEST
-        return ""
+    line's cite, or "" when the line cannot be checked: its words must be in
+    the request as handed (`quoted_in`), or QUOTE_WORDS or more of one spec
+    line as the run found it, followed by `reads as <one>, or as <another>`,
+    a colon after either `as` read the same."""
+    if REQUEST_OPENS.match(split):
+        return ruling.THE_REQUEST if any(
+            request_holds(run, q) for q in quotes_split(split)) else ""
     start = getattr(run, "start", None)
     m = ruling.QUOTE_OPENS.match(split)
     if not m or split[m.end():m.end() + 1] != '"':
@@ -3188,15 +3273,16 @@ def needs_risk(run, step, question, output):
     non-lead step's NEEDS holds a typed risk the lead could not settle, so
     no lead is called (`risk_of`, and a SPLIT line beside it in no taught
     form, which parks unread); ("", None) when it goes to the lead. a SPLIT
-    whose quote cannot be checked (`split_checked`) is no such risk: nothing
-    shows the request or the spec reads two ways, so the lead judges it."""
+    that quotes nothing, or words that are not there (`split_held`), is no
+    such risk: nothing shows the request or the spec reads two ways, so the
+    lead judges it."""
     asked, cites = parts_of(question)
     typed, unread = splits_beside(output)
     if unread:
         held_for(run, stops.BY_UNREAD, unread[0])
         return "\n".join([question.rstrip("\n")] + [
             "UNREAD: " + u + UNREAD_SAID for u in unread]), None
-    split = next((s for s in typed if split_checked(run, s)), "")
+    split = next((s for s in typed if split_held(run, s)), "")
     return risk_of(run, step, asked, cites, "", "", [question], split,
                    step + "'s question to "
                    + (getattr(run, "lead", None) or "the lead"),
