@@ -2251,3 +2251,14 @@ def test_a_section_that_says_none_in_brackets_or_a_dash_is_empty(none):
 def test_a_doubt_that_opens_with_none_is_a_doubt(said):
     found = handoff.parse("HANDOFF\nDOUBTS:\n- " + said + "\nEND HANDOFF")
     assert found["doubts"] == [said]
+
+
+def test_a_number_past_any_line_in_an_answer_cites_no_line():
+    many = "1" * 5000
+    found = handoff.parse("\n".join([
+        "HANDOFF", "DOUBTS:", "- calc.py:" + many + " and calc.py:4 differ",
+        "- calc.py:7-" + many + " is long", "ANSWERS: worker.d" + many
+        + " by calc.py:4", "END HANDOFF"]))
+    assert handoff.cites(found) == [("calc.py", 4, 4)]
+    assert handoff.answers(found) == (
+        [], ["worker.d" + many + " by calc.py:4"])

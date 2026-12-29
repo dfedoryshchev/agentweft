@@ -271,7 +271,8 @@ def parse(text):
 
 
 CITE = re.compile(r"(?<![\w./\\:-])((?:[A-Za-z]:[\\/])?(?:[\w.\\/-]*\w\.\w+"
-                  r"|[\w.-]+[\\/][\w.\\/-]*\w)):(\d+)(?:-(\d+))?(?!\w)")
+                  r"|[\w.-]+[\\/][\w.\\/-]*\w)):(\d{1,9})(?:-(\d{1,9}))?"
+                  r"(?!\w|-\d{10})")
 
 
 def cites(block):
@@ -1439,7 +1440,8 @@ def keeps(pairs):
 
 OPEN_ITEMS = {"doubts": "d", "not_verified": "n"}
 ANSWERS = "ANSWERS"
-ANSWER = re.compile(r"""^\s*[`'"\[]*([\w.-]+?)\.([dn])(\d+)[`'"\]]*\s+by\s+"""
+ANSWER = re.compile(r"""^\s*[`'"\[]*([\w.-]+?)\.([dn])(\d{1,9})[`'"\]]*"""
+                    r"""\s+by\s+"""
                     r"""[`'"]*(.+?)[`'"]*\s*$""", re.I)
 
 
