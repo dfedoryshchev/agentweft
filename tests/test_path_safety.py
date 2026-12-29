@@ -658,3 +658,58 @@ def test_a_start_whose_disk_fills_once_its_leg_runs_still_names_the_leg(
     assert said == {"run": said["run"],
                     **({"pid": started[0].pid} if detached else {"exit": 0})}
     assert door.holder(place) == (said["run"] if detached else None)
+
+
+class FullFrom(Full):
+    """no room on the disk from the `n`th file on that is opened to write."""
+
+    def __init__(self, monkeypatch, n):
+        self.left = n
+        Full.__init__(self, monkeypatch)
+
+    def open(self, file, mode="r", *a, **kw):
+        if any(c in mode for c in "wax+"):
+            self.left = self.left - 1
+            if self.left < 1:
+                raise OSError(errno.ENOSPC, os.strerror(errno.ENOSPC),
+                              str(file))
+        return self.real(file, mode, *a, **kw)
+
+
+@pytest.mark.parametrize("verb", ["start", "answer"])
+def test_a_disk_full_at_any_write_before_a_leg_starts_is_one_line(
+        tmp_path, monkeypatch, verb):
+    from agentweft.runner import door
+
+    class Started(Exception):
+        pass
+
+    def popen(*a, **kw):
+        raise Started()
+
+    a_run_asking(tmp_path, monkeypatch)
+    monkeypatch.setattr(door, "flow_args", lambda: [])
+    monkeypatch.setattr(door.subprocess, "Popen", popen)
+    place = tmp_path / "place"
+    place.mkdir()
+    was = manifest.load(tmp_path / "runs" / "f-1")
+    was.data["workdir"] = str(place)
+    was.save()
+    for n in range(1, 20):
+        with monkeypatch.context() as m:
+            m.setattr(door, "open", FullFrom(m, n).open, raising=False)
+            try:
+                if verb == "start":
+                    door.start("f", task="paint it", place=place,
+                               detached=True)
+                else:
+                    door.next_leg("f-1", {"run": "f-1", "flow": "f"},
+                                  ["--answer", "red"], {}, True)
+            except ValueError as e:
+                assert "cannot write in" in str(e)
+            except Started:
+                break
+        assert door.holder(place) is None
+        assert [p.name for p in (tmp_path / "runs" / ".legs").iterdir()
+                if p.suffix != ".door"] == []
+    assert 2 < n < 19

@@ -491,16 +491,18 @@ def took_or_let_go(run_id, place, pid, **more):
     since no leg ever has it."""
     try:
         take(place, run_id, pid, **more)
+    except OSError as e:
+        unpicked(run_id)
+        raise ValueError(unwritten(kept(run_id).parent, e))
     except BaseException:
         unpicked(run_id)
         raise
 
 
 def unpicked(run_id):
-    try:
-        Path(str(kept(run_id)) + ".json").unlink()
-    except OSError:
-        pass
+    for end in (".json", ".task.md", ".answer"):
+        with contextlib.suppress(OSError):
+            Path(str(kept(run_id)) + end).unlink()
 
 
 def words_kept(run_id, end, text, place):
@@ -510,8 +512,6 @@ def words_kept(run_id, end, text, place):
     try:
         path.write_bytes(text.encode("utf-8"))
     except OSError as e:
-        with contextlib.suppress(OSError):
-            path.unlink()
         if place:
             release(place, run_id)
         unpicked(run_id)
@@ -727,7 +727,11 @@ def spawn(argv, run_id, env, detached):
         with contextlib.suppress(OSError):
             output.write_text(said + told, encoding="utf-8")
         return p.returncode
-    out = open(output, "ab")
+    try:
+        out = open(output, "ab")
+    except OSError as e:
+        unpicked(run_id)
+        raise ValueError(unwritten(output.parent, e))
     kw = {"env": env, "stdin": subprocess.DEVNULL, "stdout": out,
           "stderr": subprocess.STDOUT}
     apart = "session"
@@ -1147,7 +1151,11 @@ def next_leg(run, found, more, env, detached):
         # named as coming before the ask is looked for once more: a cancel
         # then waits for this leg (`pending`), or its ask is seen here
         me = os.getpid()
-        write_leg(run_id, {"pid": me, "born": tree.born(me), "argv": argv})
+        try:
+            write_leg(run_id, {"pid": me, "born": tree.born(me),
+                               "argv": argv})
+        except OSError as e:
+            raise ValueError(unwritten(kept(run_id).parent, e))
         if stopping.held(found["run"]):
             raise ValueError(asked_first(found["run"], folder))
         got = spawn(argv, run_id, env, detached)
