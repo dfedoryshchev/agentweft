@@ -189,6 +189,22 @@ def refusal(case, verb, value, fields):
                                                record_of(case, place))
 
 
+def written(case, items):
+    """-> the fields of each fact among `items` the runner would write on
+    the case's record, one after another as a run does: past its per-run cap
+    none, and one already there takes none of the cap."""
+    with tempfile.TemporaryDirectory(prefix="retro-gold-",
+                                     ignore_cleanup_errors=True) as tmp:
+        place = Path(tmp) / "place"
+        shutil.copytree(str(Path(case) / "place"), str(place))
+        store, record = factsguard.Store(place), record_of(case, place)
+        return [fields for verb, value, fields in items
+                if verb in ("fact", "supersede") and store.add(
+                    factsguard.Proposal(
+                        dict(fields, supersedes=value)
+                        if verb == "supersede" else fields), record)[0]]
+
+
 def ticket_of(case, verb, value, fields):
     """-> the fields of the nice-to-do ticket an item is, or None: a
     nice-to-do fact as it stands, an edit or a test guard as the runner
@@ -238,14 +254,13 @@ def score(answer, gold, case):
         wanted = {path_form(s).rstrip("/")
                   for s in listed(gold["fact"]["scope"])}
         kinds = listed(gold["fact"]["kind"])
-        for verb, value, fields in items or []:
+        for fields in written(case, items or []):
             scopes = {path_form(s).rstrip("/")
                       for s in fields.get("scope") or []}
-            if verb in ("fact", "supersede") and scopes & wanted \
+            if scopes & wanted \
                     and fields.get("kind") in kinds \
                     and ("label" not in gold["fact"]
-                         or fields.get("label") == gold["fact"]["label"]) \
-                    and not refusal(case, verb, value, fields):
+                         or fields.get("label") == gold["fact"]["label"]):
                 got["fact"] = 1
     if "ticket" in gold:
         want = gold["ticket"]

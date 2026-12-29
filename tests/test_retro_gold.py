@@ -409,3 +409,29 @@ def test_a_gold_of_one_word_is_held_to_the_word_and_not_its_letters():
     mixed = said.replace("the flag is --output now", "the flag put-out -- now")
     assert mixed != said
     assert retrogold.score(mixed, ticket, STALE)["ticket"] == 0
+
+
+def test_a_fact_past_the_per_run_cap_scores_no_fact_point():
+    case = CASES / "cross-file"
+    gold, answer = retrogold.gold_of(case), retrogold.answer_of(case)
+    head, block = answer.split("\nFACTS\n")
+    fact = block.split("\nEND FACTS")[0]
+    [claim] = [l for l in fact.split("\n") if l.strip().startswith("claim:")]
+    other = [fact.replace(claim, "  claim: another rule of the errors, no "
+                          + str(n)).replace("kind: convention", "kind: why")
+             for n in range(3)]
+
+    def said(*facts):
+        return head + "\nFACTS\n" + "\n".join(facts) + "\nEND FACTS\n"
+
+    assert retrogold.score(said(*other), gold, case)["fact"] == 0
+    assert retrogold.score(said(*other[:2], fact), gold, case)["fact"] == 1
+    assert retrogold.score(said(fact, *other), gold, case)["fact"] == 1
+    late = retrogold.score(said(*other, fact), gold, case)
+    assert (late["fact"], late["passed"]) == (0, False)
+    # one the runner refuses takes none of the cap
+    bare = [f.replace("evidence:", "seen:") for f in other]
+    assert retrogold.score(said(*bare, fact), gold, case)["fact"] == 1
+    # nor does one said again
+    again = [other[0]] * 3 + [fact]
+    assert retrogold.score(said(*again), gold, case)["fact"] == 1
