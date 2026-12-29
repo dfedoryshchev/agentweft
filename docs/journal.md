@@ -666,8 +666,8 @@ and `continued`
   - `decided`: the lead's go whose decision is on record in `decisions.md`;
     the pass that asked is `none`, it runs again.
   - `built-then-asked`: a pass that changed the place and then asked
-    (`outcome` `asked`): work no gate has held yet, and the price of a
-    question asked late.
+    (`outcome` `asked`): work the run did not go on with, whatever its gates
+    said, and the price of a question asked late.
   - `caught-test-gap`: a reviewer whose routed case passed on the code and
     was shown red on the start commit by the test writer's red-test gate. the
     test writer's line keeps it on its `case` (`"won": "caught-test-gap"`, or
@@ -1843,6 +1843,7 @@ the decision goes into `decisions.md` as the lead's (`planner.md decided for
 worker.md: numbers`, with the question and the why under it), and the step
 that asked runs again with it at the very end of its prompt. in
 `steps.jsonl` the asking step's line is `asked` with `to` naming the lead,
+holding what its gates said when they ran before the lead was asked,
 and the lead's go is a line of its own, `decided`. the run parks for you
 instead when the lead answers `ESCALATE: <why>` or neither line (its go
 `escalated`), or answers `DECIDED:` with no `why:` line or after changing

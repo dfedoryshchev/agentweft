@@ -950,7 +950,8 @@ def won(outcome, cause=None, gates=(), to=None, proved=False, changed=None,
     test writer's.
 
     built-then-asked: a pass that changed the place and then asked
-    (`asked`), its work not yet held by any gate.
+    (`asked`): it runs again with the answer, so a gate that passed it held
+    no work the run went on with.
 
     past those, what the rest of the record shows: found, the pass's
     handoff `block` names an adjacent defect or asks a question nothing

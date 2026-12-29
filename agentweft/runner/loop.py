@@ -868,6 +868,9 @@ def go(leg):
                                               run_dir=step_dir, lap=lap)
                 said = (ruling.ASKED, led_asks) if led_asks else None
                 led = led if led_asks else None
+            if checked is not None:
+                entry.gates = out.meta.get("gates", [])
+                entry.ungated = out.meta.get("ungated")
             if said and said[0] == ruling.DECLINED:
                 print("refused at " + step + ": " + said[1])
                 return stop(stops.DECLINED, said[1], "refused", entry)
