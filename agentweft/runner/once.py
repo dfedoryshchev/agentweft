@@ -10,7 +10,7 @@ from agentweft.roles import resolver
 
 from .config import config, steps
 from .handoff import EMPTY
-from .errors import Outage
+from .errors import Blocked, Fatal, Outage
 from .prompts import flow_path
 from . import (acceptance, investigate, mutation, retro, router, ruling,
                selection, stops, summary, trace, upkeep, wouldpass, wrongtest)
@@ -113,7 +113,10 @@ def scored(flow, fm, provider, task, trail, workdir):
         kept.close(entry, outcome, why=why, to=to, cause=cause)
         return entry
 
-    said = steps_of(flow, fm, run, route, trail, kept, state, note)
+    try:
+        said = steps_of(flow, fm, run, route, trail, kept, state, note)
+    except (Outage, Fatal) as e:
+        said = failed(run, e, state, note)
     try:
         proof_at_end(run, kept, state["step"] or state["came_from"])
     except Exception as e:
@@ -128,6 +131,33 @@ def scored(flow, fm, provider, task, trail, workdir):
                     Path(trail), stopped)
     upkeep.tally(run, kept)
     return said
+
+
+# how a run the provider ended opens what it says it stopped on
+FAILED = "failed at "
+
+
+def failed(run, e, state, note):
+    """-> what `run_once` hands back for a run the provider ended with `e`,
+    at the step's own call or at the lead's or a check's after it, with the
+    step's line and what it spent written down as a run of `main` does."""
+    from .loop import BLOCKED_WHY
+
+    step, out = state["step"], state["out"]
+    forged = run.forged.pop(step, "")
+    output = out.output if state.get("answered") else None
+    if isinstance(e, Outage):
+        why = and_forged(outage_why(e), forged)
+        note("parked", why, stops.OUTAGE, output=output)
+        return (out.output, run.budget, "provider outage at " + step + ": "
+                + why)
+    if isinstance(e, Blocked):
+        why = and_forged(BLOCKED_WHY + str(e), forged)
+        note("blocked", why, stops.BLOCKED, output=output)
+    else:
+        why = and_forged(type(e).__name__ + ": " + str(e), forged)
+        note("crashed", why, stops.EXCEPTION, output=output)
+    return out.output, run.budget, FAILED + step + ": " + why
 
 
 def stopped_why(folder, stopped):
@@ -192,21 +222,16 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
             return held_by(note, run, out, step, held, state=state)
         run.order.watch(step, writes)
         run.look()
-        try:
-            if step == run.fan:
-                out = run_fanout(run, out)
-            else:
-                extra, ranked = risk_map(run, fm, step)
-                if ranked is not None:
-                    risk_text = ranked
-                out = run.step(step, previous=out, extra=extra)
-            run.gate_said.pop(step, None)
-        except Outage as e:
-            why = and_forged(outage_why(e), run.forged.pop(step, ""))
-            note("parked", why, stops.OUTAGE)
-            return (out.output, run.budget, "provider outage at " + step
-                    + ": " + why)
-        state["out"] = out
+        state["answered"] = False
+        if step == run.fan:
+            out = run_fanout(run, out)
+        else:
+            extra, ranked = risk_map(run, fm, step)
+            if ranked is not None:
+                risk_text = ranked
+            out = run.step(step, previous=out, extra=extra)
+        run.gate_said.pop(step, None)
+        state["out"], state["answered"] = out, True
         found = cited_past_end(run, out)
         if found:
             out.meta["past_end"] = found
@@ -278,11 +303,15 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
         if said:
             mine = run.taken()
             run.held_park = None
-            head, decided, question = to_lead(
-                run, step, said[1], given, "a run of " + flow,
-                folder=Path(trail) if trail is not None else None,
-                output=out.output, pick=ruling.close_pick(step, said[1]),
-                risk=True)
+            try:
+                head, decided, question = to_lead(
+                    run, step, said[1], given, "a run of " + flow,
+                    folder=Path(trail) if trail is not None else None,
+                    output=out.output, pick=ruling.close_pick(step, said[1]),
+                    risk=True)
+            except (Outage, Fatal):
+                run.attempts = mine
+                raise
             theirs = run.taken()
             run.attempts = mine
             off = head.meta.get("off") if head is not None else ""

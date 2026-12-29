@@ -149,6 +149,7 @@ def run_flow_for(flow, case, record=False):
     from agentweft import providers
     from agentweft.runner import engine, task
     from agentweft.runner.config import config
+    from agentweft.runner.once import FAILED
     from agentweft.runner.prompts import flow_path
 
     # the same refusal run.py gives, as the reason the run did not finish:
@@ -213,7 +214,8 @@ def run_flow_for(flow, case, record=False):
             else:
                 os.environ[k] = v
         gone(folder)
-    if recorder is not None:
+    # a dead key answers nothing worth replaying
+    if recorder is not None and not out[2].startswith(FAILED):
         recorder.save(case["path"] / recording.FILE)
     if replay is not None and replay.unused():
         return Ran(out[0], out[1], (recording.PREFIX + "has answers the run "

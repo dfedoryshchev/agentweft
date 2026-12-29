@@ -3,10 +3,14 @@ steps, in the same order, each charged the same, the retro and the preflight
 included."""
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
-from agentweft.evals import steps
+from agentweft.evals import __main__ as evals_main
+from agentweft.evals import recording, steps
 from agentweft.runner import engine
-from test_stops import CLAUDE, a_flow, answer, steps_of, the_folder
+from test_stops import (CLAUDE, a_flow, answer, refused_by_the_limit, steps_of,
+                        the_folder)
 
 GATED = "worker\ngates:\n  - gate: length\n    max_lines: 1"
 PARKS = "worker\npreflight:\n  mode: park\n  threshold: 0.7"
@@ -150,3 +154,52 @@ def test_an_eval_of_a_flow_with_preflight_holds_the_step_a_run_holds(
                          answer("VERDICT: ok\n\nfine\n")])
     assert [l["outcome"] for l in live] == ["ok", "parked"]
     assert shape(scored) == shape(live)
+
+
+NO_KEY = (1, b"", b"invalid api key")
+
+
+@pytest.mark.parametrize("name, flow, tail, answers", [
+    ("fails", ["planner", "worker"], "", [answer(
+        "HANDOFF\nDID:\n- the plan\nEND HANDOFF\n"), NO_KEY]),
+    ("leadfails", ["lead", "worker"], "lead: lead\n",
+     [answer("the plan\n"), answer("NEEDS: which db?\n"), NO_KEY]),
+    ("leadwaits", ["lead", "worker"], "lead: lead\n",
+     [answer("the plan\n"), answer("NEEDS: which db?\n"),
+      refused_by_the_limit()])])
+def test_an_eval_whose_provider_fails_keeps_what_the_run_paid_for(
+        tmp_path, monkeypatch, fake_cli, name, flow, tail, answers):
+    a_flow(tmp_path, monkeypatch, name, flow, tail=tail + CLAUDE)
+    fake_cli(*answers)
+    assert engine.main() == 2
+    fake_cli(*answers)
+    trail = tmp_path / "trail"
+    trail.mkdir()
+    _, budget, stopped = engine.run_once(name, trail=trail)
+    live, scored = steps_of(the_folder()), steps.read(trail)
+    assert shape(scored) == shape(live)
+    for key in ("cause", "handoff"):
+        assert scored[-1][key] == live[-1][key]
+    assert budget.calls
+    assert " at worker.md: " in stopped
+
+
+@pytest.mark.parametrize("more", [[], ["--record"]])
+def test_an_eval_whose_provider_fails_keeps_no_score_and_no_recording(
+        tmp_path, monkeypatch, fake_cli, capsys, more):
+    a_flow(tmp_path, monkeypatch, "dead", ["planner", "worker"], tail=CLAUDE)
+    case = tmp_path / "evals" / "dead" / "cases" / "one"
+    (case / "inbox").mkdir(parents=True)
+    (case / "case.yaml").write_text("inbox: inbox\n" + CLAUDE,
+                                    encoding="utf-8")
+    if more:
+        (case / recording.FILE).write_text("{}", encoding="utf-8")
+    fake_cli(answer("the plan\n"), NO_KEY)
+    monkeypatch.setattr(sys, "argv", ["evals", "dead"] + more)
+    assert evals_main.main() == 1
+    said = capsys.readouterr().out
+    assert "failed at worker.md: Fatal: invalid api key" in said
+    assert "one: the provider failed" in said
+    assert not (tmp_path / "evals" / ".last.json").exists()
+    if more:
+        assert (case / recording.FILE).read_text(encoding="utf-8") == "{}"
