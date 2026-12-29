@@ -276,8 +276,9 @@ def old_tests(start, place):
 
 def run(place, mutant, tests, limit=None):
     """-> {case: passed} for `tests` on a copy of `place` with `mutant`'s
-    files laid over it. a run past `limit` seconds is {}: every case
-    killed, the way a mutant that never ends is caught."""
+    files laid over it. a file run past `limit` seconds has no case of its
+    own in it: every case there killed, the way a mutant that never ends is
+    caught, and the other files' cases read as they ran."""
     with tempfile.TemporaryDirectory(prefix="bench-mutant-",
                                      ignore_cleanup_errors=True) as tmp:
         here = Path(tmp) / "repo"
@@ -297,11 +298,8 @@ def run(place, mutant, tests, limit=None):
         with fresh_python({"PYTHONPATH": os.pathsep.join(path)}) as env:
             got = {}
             for ids in by_file(tests):
-                said = scorer.pytest(here, ids, env=env,
-                                     timeout=limit or scorer.TIMEOUT)
-                if any(k.startswith("::timed out") for k in said):
-                    return {}
-                got.update(said)
+                got.update(scorer.pytest(here, ids, env=env,
+                                         timeout=limit or scorer.TIMEOUT))
             return got
 
 

@@ -318,3 +318,26 @@ def test_no_mutant_runs_when_no_new_test_is_green_with_the_fix(
     assert ran == [None]
     assert got["red_with_fix"] == ["test_ledger_new::test_wrong"]
     assert got["tests"] == {}
+
+
+def test_a_mutant_that_never_ends_is_killed_by_the_file_it_hangs(
+        tmp_path, monkeypatch):
+    from agentweft.bench import scorer
+
+    real = scorer.pytest
+
+    def hangs(where, targets, **k):
+        if targets[0].startswith("test_up.py"):
+            return {"::timed out after 30s": False}
+        return real(where, targets, **k)
+
+    monkeypatch.setattr(scorer, "pytest", hangs)
+    for name in ("apart", "up", "z"):
+        (tmp_path / ("test_" + name + ".py")).write_text(
+            "def test_" + name + "():\n    assert True\n", encoding="utf-8")
+    got = mutants.run(tmp_path, {"files": {"calc.py": "X = 1\n"}}, [
+        "test_apart.py::test_apart", "test_up.py::test_up",
+        "test_z.py::test_z"])
+    assert got.get("test_apart::test_apart") is True, got
+    assert got.get("test_z::test_z") is True, got
+    assert not got.get("test_up::test_up"), got
