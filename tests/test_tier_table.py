@@ -259,3 +259,34 @@ def test_the_schema_is_printed_as_json_schema(capsys):
     printed = json.loads(capsys.readouterr().out)
     assert printed["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert printed["$id"] == "urn:agentweft:tiers:1"
+
+
+def a_number_for_a_connector(table):
+    table["connectors"][5] = table["connectors"]["claude-api"]
+
+
+def a_number_for_a_flow(table):
+    table["defaults"][7] = {"worker": {"tier": "light", "evidence": "x"}}
+
+
+def a_list_for_an_endpoint(table):
+    table["connectors"]["claude-api"]["endpoint"] = ["x"]
+
+
+def a_number_for_a_model(table):
+    table["connectors"]["claude-api"]["models"]["light"]["model"] = 31
+
+
+@pytest.mark.parametrize("wrong", [a_number_for_a_connector,
+                                   a_number_for_a_flow,
+                                   a_list_for_an_endpoint,
+                                   a_number_for_a_model])
+def test_a_wrong_typed_entry_is_said_in_lines_not_a_traceback(
+        tmp_path, capsys, table, wrong):
+    wrong(table)
+    path = tmp_path / "tiers.yaml"
+    path.write_text(yaml.safe_dump(table), encoding="utf-8")
+    assert tiers.main(["check", str(path), "--flows",
+                       str(REPO / "flows")]) == 1
+    out = capsys.readouterr().out.strip().splitlines()
+    assert out and all(line.startswith("tiers: ") for line in out)

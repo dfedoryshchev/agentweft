@@ -194,6 +194,7 @@ def check_ladders(data, table):
         if name not in named:
             bad.append(name + " has no entry: a built-in maps all four tiers")
     for name, entry in named.items():
+        name = str(name)
         if name in connectors.BUILT_IN and name not in modelled():
             bad.append(name + " reaches no model, so it maps no tier")
             continue
@@ -211,14 +212,16 @@ def check_ladders(data, table):
         if order != [m for m in MARKS if m in models]:
             bad.append(name + ": the tiers are out of order (" + ", ".join(
                 order) + "); write them " + ", ".join(MARKS))
-        if entry.get("endpoint") not in PRICED:
+        if not isinstance(entry.get("endpoint"), str) or \
+                entry["endpoint"] not in PRICED:
             bad.append(name + ": no price table for the endpoint "
                        + str(entry.get("endpoint")))
             continue
         priced = []
         for mark in MARKS:
             rung = models.get(mark)
-            if not isinstance(rung, dict) or not rung.get("model"):
+            if not isinstance(rung, dict) or not isinstance(
+                    rung.get("model"), str) or not rung["model"]:
                 continue
             rates = table.rates(rung["model"], entry.get("endpoint"))
             if rates is None:
@@ -273,8 +276,9 @@ def roles_of(flows):
 
 def check_defaults(data, flows):
     bad = []
-    defaults = {flow: mapping(by_role) for flow, by_role
-                in mapping(data.get("defaults")).items()}
+    defaults = {str(flow): {str(role): entry for role, entry
+                            in mapping(by_role).items()}
+                for flow, by_role in mapping(data.get("defaults")).items()}
     for flow, by_role in defaults.items():
         for role, entry in by_role.items():
             if isinstance(entry, dict) and isinstance(entry.get("evidence"),
