@@ -923,6 +923,21 @@ def pointer(client, stamp):
     return out
 
 
+UNWRITTEN = "a character UTF-8 cannot hold, such as half of a surrogate pair"
+
+
+def written(text):
+    """whether `text` can go into a file as UTF-8: a lone surrogate is
+    valid json, and refused only once the place is held for it."""
+    if not isinstance(text, str):
+        return True
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def run_start(args, params, legacy):
     flow = args.get("flow")
     if flow not in allowed():
@@ -938,6 +953,8 @@ def run_start(args, params, legacy):
             return said("task_file could not be read: " + type(e).__name__)
     if task is not None and not isinstance(task, str):
         return said("task is text")
+    if not written(task):
+        return said("the task holds " + UNWRITTEN)
     try:
         place = placed(args.get("place"))
         got = door.start(flow, task=task, place=str(place),
@@ -1002,6 +1019,8 @@ def answered(found, responses, by):
     if not isinstance(got, dict) or got.get("action") != "accept":
         return None
     option, text = question.from_form(q, got.get("content"))
+    if not written(text):
+        raise ValueError("the answer holds " + UNWRITTEN)
     return door.answer(found["run"], option, text, question_id=q["id"],
                        by=by, detached=True)
 
@@ -1142,6 +1161,8 @@ def run_answer(args, params, legacy):
         if isinstance(got, dict):
             return got
         option, text = got
+    if not written(text):
+        return said("the answer holds " + UNWRITTEN)
     try:
         got = door.answer(str(args.get("run") or ""), option, text,
                           question_id=args.get("question"),

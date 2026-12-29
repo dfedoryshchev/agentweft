@@ -229,6 +229,39 @@ def test_a_run_as_a_task_polled_to_its_question_and_answered(home):
     assert first["data"]["task_by"] == "agent:test-client"
 
 
+def test_an_answer_utf_8_cannot_hold_is_refused_and_the_run_stays_open(
+        home):
+    tmp_path, said, open_ = home
+    c = open_()
+    place = tmp_path / "place"
+    run = c.call("run_start", flow="f", task="paint it",
+                 place=str(place))["taskId"]
+    asked = c.poll(run, ("input_required",))
+    [(qid, _)] = asked["inputRequests"].items()
+    half = c.send("tasks/update", {"taskId": run, "inputResponses": {
+        qid: {"action": "accept",
+              "content": {"option": "answer", "text": "blue \ud800"}}}})
+    assert half["error"]["code"] == -32602
+    relayed = c.call("run_answer", run=run, text="blue \ud800")
+    assert relayed["isError"] is True
+    said.write_text("done b" + NL, encoding="utf-8")
+    c.ok("tasks/update", {"taskId": run, "inputResponses": {
+        qid: {"action": "accept",
+              "content": {"option": "answer", "text": "blue"}}}})
+    assert c.poll(run, ("completed", "failed"))["status"] == "completed"
+
+
+def test_a_task_utf_8_cannot_hold_is_refused_and_holds_no_place(home):
+    tmp_path, said, open_ = home
+    c = open_()
+    place = tmp_path / "place"
+    got = c.call("run_start", flow="f", task="paint \ud800",
+                 place=str(place))
+    assert got["isError"] is True
+    again = c.call("run_start", flow="f", task="paint it", place=str(place))
+    assert again["resultType"] == "task" and again["status"] == "working"
+
+
 def test_without_the_tasks_extension_a_park_is_an_input_required_result(
         home):
     tmp_path, said, open_ = home
