@@ -25,13 +25,15 @@ later step held to the product code changed the place after that step, on a
 run whose gates all passed: then the outcome stays, and the part is observed
 only (`taken_on`), saying who left it and what the run holds of the product
 code after it (`since`), a step named only when its own pass changed that
-code: nothing here reads whether the part was done. a lost test
-is observed only: it is listed on the head as what would end the run `done in
-part`, and the outcome and the exit stay as they are, because a test an
-earlier go wrote that the gates refused (one that could not be collected) and
-a later go replaced under another name or file is lost too on a run that
-delivered all it was asked. it is read on a run that stopped too, and listed
-there as what would have ended it so had it got through.
+code: nothing here reads whether the part was done. a run carried on after
+a stop reads the parts of the legs before it the same way; what the operator
+changed while it waited is said on the part's line and changes no outcome.
+a lost test is observed only: it is listed on the head as what would end the
+run `done in part`, and the outcome and the exit stay as they are, because a
+test an earlier go wrote that the gates refused (one that could not be
+collected) and a later go replaced under another name or file is lost too on
+a run that delivered all it was asked. it is read on a run that stopped too,
+and listed there as what would have ended it so had it got through.
 
 the run's red proof is read too, when a step that writes product passes and
 at the end (`unproved`): a proved test gone, rewritten, or run with other
@@ -324,6 +326,8 @@ def after_it(step, passes, start):
 CODE_AFTER = "the product code changed after it"
 NO_CODE_AFTER = "no product code changed after it"
 CODE_UNKNOWN = "whether the product code changed after it is not known"
+WAITED = " changed while the run waited"
+FILES_SAID = 3
 
 
 def code_of(start, product):
@@ -347,22 +351,53 @@ def followed(run, step, said):
     when the answer leaves a part undone, and `step` on each part another
     step left before when this pass is the first that changed that code
     itself since (`run.look` saw it before the pass). kept on `run.left_at`,
-    {the step that left a part: {"code", "by"}}. -> whether it changed;
-    nothing is read on a run with no part left."""
+    {the step that left a part: {"code", "by"}}. what the operator changed
+    after an answer of `step` this one takes the place of is let go
+    (`run.waited`). -> whether either changed; no code is read on a run with
+    no part left."""
+    let_go = (getattr(run, "waited", None) or {}).pop(step, None) is not None
     held = getattr(run, "left_at", None) or {}
     leaves = bool(LINE.search(said or "")) and bool(typed({step: said}, ""))
     start = getattr(run, "start", None)
     looked = getattr(run, "looked", None)
     if not (held or leaves) or start is None or not start.hashed \
             or looked is None:
-        return False
+        return let_go
     was, now = code_of(start, looked[2]), code_of(start, start.product_now())
     kept = dict((s, dict(at, by=at["by"] or (step if was != now else "")))
                 for s, at in held.items() if s != step)
     if leaves:
         kept[step] = {"code": now, "by": ""}
     run.left_at = kept
-    return kept != held
+    return let_go or kept != held
+
+
+def waited(run, names):
+    """note, as a leg picks up a run that stopped, the files the operator
+    changed while it waited (`names`, `manifest.files_moved`) on each step of
+    a leg before whose answer left a part undone. kept on `run.waited`, {the
+    step: [the files, of every wait since its answer]}. -> whether one was
+    noted."""
+    steps = [s for s, said in (getattr(run, "said_before", None) or {}).items()
+             if names and typed({s: said}, "")]
+    if not steps:
+        return False
+    held = dict(getattr(run, "waited", None) or {})
+    for s in steps:
+        held[s] = list(dict.fromkeys(held.get(s, []) + list(names)))
+    run.waited = held
+    return True
+
+
+def by_hand(run, step):
+    """-> the files the operator changed while the run waited, after `step`
+    left a part undone (`waited`), in words, "" for none."""
+    files = (getattr(run, "waited", None) or {}).get(step)
+    if not files:
+        return ""
+    more = len(files) - FILES_SAID
+    return ", ".join(files[:FILES_SAID]) + (
+        " and " + str(more) + " more" if more > 0 else "") + WAITED
 
 
 def since(run, step):
@@ -381,14 +416,16 @@ def since(run, step):
 
 
 def left(run, passes=None):
-    """-> [(head line, whether a later step held to the product code ran
-    after it and changed the place (`after_it`), whether the line is of a leg
-    before)] for each LEFT UNDONE line (`typed`) of the run, a step's answer
-    in this leg in place of its answer in a leg before (`run.said_before`).
-    a line with such a step, and one of a leg before that the product code
-    changed after, says only that (`since`) and holds the part, not the why,
-    which may say of the later step what it did not do; the why is the part
-    when the quote is only a placeholder."""
+    """-> [(head line, its label, whether the line is of a leg before)] for
+    each LEFT UNDONE line (`typed`) of the run, a step's answer in this leg
+    in place of its answer in a leg before (`run.said_before`). the label is
+    `front.TAKEN_ON` when a later step held to the product code ran after it
+    and changed the place (`after_it`), in whichever leg, None for work left
+    undone. a line with a label says only what changed (`since`) and holds
+    the part, not the why, which may say of the later step what it did not
+    do; the why is the part when the quote is only a placeholder. the line of
+    a leg before says what the operator changed while the run waited
+    (`by_hand`), which never labels it."""
     from . import front
 
     out = []
@@ -397,41 +434,41 @@ def left(run, passes=None):
     said = dict(getattr(run, "said_before", None) or {}, **here)
     for what, step, why, found in typed(said, getattr(run, "task_text", "")
                                         or ""):
-        by = bool(after_it(step, passes, start))
-        after = since(run, step) if by or step not in here else ""
-        if not by and after in (NO_CODE_AFTER, CODE_UNKNOWN):
-            after = ""
-        if after and why and front.templated(what, front.taught()):
+        before = step not in here
+        label = front.TAKEN_ON if after_it(step, passes, start) else None
+        if label and why and front.templated(what, front.taught()):
             what = why
         line = '"' + what + '" - ' + step + " left it undone"
-        if after:
-            line += "; " + after
+        if label:
+            line += "; " + since(run, step)
         else:
             line += (": " + why if why else "") + (
                 "" if found else " (its quote is not in the request)")
-        out.append((line, by, step not in here))
+        if before and by_hand(run, step):
+            line += "; " + by_hand(run, step)
+        elif before and not label and since(run, step) == CODE_AFTER:
+            line += "; " + CODE_AFTER
+        out.append((line, label, before))
     return out
 
 
 def items(run, fm, passes=None):
     """-> the head's lines for the work a step said it left undone, [] for
-    none; a part a later step ran after, or one a step of a leg before left
-    (`taken_on`), is not one."""
-    return [line for line, by, before in left(run, passes)
-            if not by and not before]
+    none, of this leg and the legs before it; a part a later step ran after
+    (`taken_on`) is not one."""
+    return [line for line, label, _ in left(run, passes) if not label]
 
 
 def taken_on(run, passes=None, here=False):
     """-> the head's observed lines for each part a step left undone that a
     later step, held to the product code, changed the place after: the run
-    got through its gates, so the outcome is not changed for it; nor is it
-    for any other part a step left before the run was carried on. `here`
-    keeps the parts this leg's own steps left only."""
+    got through its gates, so the outcome is not changed for it. `here` keeps
+    the parts this leg's own steps left only."""
     from . import front
 
-    return [front.Observed(line, front.TAKEN_ON if by else front.LEFT_EARLIER)
-            for line, by, before in left(run, passes)
-            if (by or before) and not (here and before)]
+    return [front.Observed(line, label)
+            for line, label, before in left(run, passes)
+            if label and not (here and before)]
 
 
 def observed(run, fm, stopped=False):

@@ -201,10 +201,10 @@ PART = re.compile(r'(- ".*)(" - .* left it undone.*)')
 
 
 def left_parts(parts):
-    """-> a line for each part a step left that the product code changed
-    after, or left before the run was carried on, as the head says it, a long
-    part cut: PARTS_MOST of them, then one line counting the rest, the
-    head's own count of what it left out added in."""
+    """-> a line for each part a step left that is observed only
+    (`front.AS_LEFT`), as the head says it, a long part cut: PARTS_MOST of
+    them, then one line counting the rest, the head's own count of what it
+    left out added in."""
     out = []
     found = grouped(parts.get(front.OPEN[1]) or [], front.AS_LEFT)
     lines = [l for l in found if not COUNTED.match(l)]

@@ -189,8 +189,8 @@ def go(leg):
         """write the run's handoff.md from what the runner knows, and hand
         back (its path, its lines). a run that got through is read for the
         requested work it left undone (`undone.items`), kept on
-        `run.left_undone` for its exit code; a part a leg before left is on
-        the head and not in the `left-undone` gate's ok. any run but an
+        `run.left_undone` for its exit code, a part a leg before left
+        included; that one is not in the `left-undone` gate's ok. any run but an
         interrupted one is read for the tests it wrote and lost (`undone.observed`) and the
         routed cases its writer removed (`wouldpass.removed`), observed
         only; a reader that raises is a line that it could not be read. a

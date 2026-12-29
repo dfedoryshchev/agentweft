@@ -553,8 +553,8 @@ it on.`), never pointing at a section the view does not show; under `to know:`
 first each decision the lead took in the run, in the head's own words (the
 question, then `its decision: <the answer>`, the operator's to overrule; what
 settled it stays in the handoff), then each part a step left that a later
-step worked after, saying only whether the product code changed after it, or
-that a step left before the run was carried on (docs/journal.md, "how a run
+step worked after, saying only whether the product code changed after it and
+what the operator changed while the run waited (docs/journal.md, "how a run
 ended"), three at most and one line counting the rest, then the work left
 undone, the doubts, a defect found beside the change, a test left red, a
 spec line or a check the run did not wait on, five of these at most, then one line

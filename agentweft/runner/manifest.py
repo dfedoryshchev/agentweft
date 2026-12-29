@@ -445,6 +445,39 @@ def moved(before, now, place=None):
     return out
 
 
+def files_moved(place, before, now):
+    """-> the files of the place, as paths from it, that hold other bytes at
+    the `tree` `now` than at `before`: a file only committed as it was is
+    none. the runner's own records there (the rulings log, the facts) and
+    what a test run writes on its own are left out."""
+    from agentweft.guardrails import snapshot
+    from agentweft.orchestrate import decisions, facts
+
+    top = _git(place, "rev-parse", "--show-toplevel")
+    if not before or top is None:
+        return []
+    top, here = Path(top.strip()).resolve(), Path(place).resolve()
+    dirty = before.get("dirty") or {}
+    names = set(changed(dirty, now.get("dirty")))
+    was, head = before.get("head"), now.get("head")
+    if was and head and was != head:
+        said = _git(place, "diff", "--name-only", "--no-renames", "-z", was,
+                    head, "--", ".")
+        names.update(n for n in (said or "").split("\0") if n)
+    out = []
+    for name in names:
+        if name in dirty and of_file(top / name) == dirty[name]:
+            continue
+        try:
+            rel = (top / name).relative_to(here).as_posix()
+        except ValueError:
+            continue
+        if rel != decisions.FILE and not facts.is_store(rel) \
+                and not snapshot.is_litter(rel):
+            out.append(rel)
+    return sorted(out)
+
+
 class Manifest(object):
     """one run's manifest.json, read and written whole."""
 

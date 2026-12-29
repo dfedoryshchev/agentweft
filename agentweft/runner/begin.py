@@ -1107,6 +1107,7 @@ def set_up(unrecorded):
                               "what " + given_by + " produced, and what "
                               "comes after it works from the edited file."))
         last, kept_at = found.last_tree() if found else (None, None)
+        by_hand = []
         unmoved = False
         unread = True
         if last:
@@ -1129,6 +1130,7 @@ def set_up(unrecorded):
                 run.end_moved = [front.Observed(said, front.WOULD_STOP)]
                 print(said)
             elif moved and found.data.get("tree"):
+                by_hand = manifest.files_moved(run.workdir, last, now)
                 print("the place has changed since " + pick_up + " stopped: "
                       + ", ".join(moved))
             elif moved:
@@ -1190,9 +1192,13 @@ def set_up(unrecorded):
             run.briefed, run.handed = digest, files
     run.keep_in(folder, origin)
     if pick_up:
-        from .asking import carry_state
+        from . import undone
+        from .asking import carry_state, keep_state
         run.kept.carry(state.RUNS / pick_up)
         carry_state(run)
+        if undone.waited(run, by_hand) and not getattr(run, "state_unread",
+                                                       None):
+            keep_state(run)
     run.kept.keep_in(folder)
     run.facts.keep_in(folder)
     run.committer.keep_in(folder)

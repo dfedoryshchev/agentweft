@@ -578,19 +578,60 @@ def test_a_part_left_before_a_park_is_shown_once_the_run_is_carried_on(
     assert told("total(None) raises") in ends_with(head)
 
 
-def test_a_part_left_before_a_park_with_no_change_after_it_is_observed():
+def before_a_park(where, writes, change):
+    """a run carried on after `worker.md`, which writes `writes`, left a
+    part, the place changed by `change` since. -> (the run, its passes)."""
+    run = Run(a_repo_of(where))
+    (where / "app" / "calc.py").write_text(ADD_FIXED, encoding="utf-8")
+    run.looked = run.start.hashes()
+    undone.followed(run, "worker.md", SAID_LEFT["worker.md"])
+    run.said_before = dict(SAID_LEFT)
+    for rel, text in change.items():
+        (where / rel).write_text(text, encoding="utf-8")
+    return run, [a_pass("worker.md", writes, True)]
+
+
+@pytest.mark.parametrize("writes", ["tests", "product", ""])
+@pytest.mark.parametrize("change", [{}, {"app/README.md": "more"}],
+                         ids=["nothing", "a doc"])
+def test_a_part_left_before_a_park_with_no_code_changed_after_it_is_undone(
+        tmp_path, writes, change):
+    run, passes = before_a_park(tmp_path, writes, change)
+    assert undone.items(run, None, passes) == [
+        '"neg(2) returns 2" - worker.md left it undone: not mine']
+    assert undone.taken_on(run, passes) == []
+
+
+@pytest.mark.parametrize("held", [{}, None])
+def test_a_part_left_before_a_park_with_no_record_of_the_code_is_undone(held):
     run = left_run(Changed(["calc.py"]))
     run.produced = {}
     run.said_before = dict(SAID_LEFT)
-    run.left_at = {}
-    assert undone.items(run, None, [a_pass("worker.md", "tests", True)]) == []
-    [line] = undone.taken_on(run, [a_pass("worker.md", "tests", True)])
-    assert line == '"neg(2) returns 2" - worker.md left it undone: not mine'
-    assert line.label == front.LEFT_EARLIER
-    head = front.view(["# f f-1: done"], [], [], [(None, [line])], [],
-                      spans=set())
-    assert under(head, front.LEFT_EARLIER) == ["- " + line]
-    assert ends_with(head) == ["to know:", "- " + line]
+    run.left_at = held
+    assert len(undone.items(run, None, [a_pass("worker.md", "tests",
+                                               True)])) == 1
+
+
+@pytest.mark.parametrize("writes", ["tests", "product"])
+@pytest.mark.parametrize("change", ["app/sign.py", "app/kit/words.txt"])
+def test_a_part_the_code_changed_after_while_the_run_waited_is_undone(
+        tmp_path, writes, change):
+    run, passes = before_a_park(tmp_path, writes, {change: NEG_FIXED})
+    assert undone.taken_on(run, passes) == []
+    assert undone.items(run, None, passes) == [
+        '"neg(2) returns 2" - worker.md left it undone: not mine; '
+        + undone.CODE_AFTER]
+
+
+def test_a_part_a_product_step_left_ends_the_same_with_a_park_or_none(
+        tmp_path):
+    run, passes = before_a_park(tmp_path, "product", {"app/sign.py": NEG_FIXED})
+    passes.append(a_pass("polisher.md", "product", True))
+    run.left_at["worker.md"]["by"] = "polisher.md"
+    after_a_wait = undone.items(run, None, passes)
+    run.produced, run.said_before = dict(SAID_LEFT), {}
+    assert after_a_wait
+    assert after_a_wait == undone.items(run, None, passes)
 
 
 def test_a_step_s_answer_after_a_park_takes_the_place_of_the_one_before():
@@ -804,7 +845,7 @@ def test_code_changed_by_hand_while_the_run_waited_is_put_on_no_step(
     head = (legs.folders()[-1] / "handoff.md").read_text(
         encoding="utf-8").split(NL)
     line = ('- "total(None) raises" - worker.md left it undone; the product'
-            " code changed after it")
+            " code changed after it; calc.py changed while the run waited")
     assert code == stops.EXIT_OK, head[:12]
     assert under(head, front.TAKEN_ON) == [line]
     assert line in ends_with(head)

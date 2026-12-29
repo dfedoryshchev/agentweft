@@ -796,6 +796,8 @@ BY_EFFECT = ("would go to the lead, read by its effect, observed only (the"
              " outcome is not changed for it):")
 TAKEN_ON = ("left undone by a step, a later step ran after it, observed only"
             " (the outcome is not changed for it):")
+# no run writes this one now; a head written before still holds it, and the
+# end view reads that head by its labels
 LEFT_EARLIER = ("left undone by a step before the run was carried on, observed"
                 " only (the outcome is not changed for it):")
 AS_LEFT = (TAKEN_ON, LEFT_EARLIER)

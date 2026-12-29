@@ -1694,9 +1694,10 @@ def keep_state(run):
     the spec lines the lead found out of date (`run.stale`), the tests a
     step that writes tests added (`run.written_red`, `undone.written`), the
     cases a reviewer sent for with each go of their writer (`run.cases`,
-    `wouldpass.case`) and the product code as it was when a step left a part
-    undone (`run.left_at`, `undone.followed`). nothing is written for a run
-    that holds none."""
+    `wouldpass.case`), the product code as it was when a step left a part
+    undone (`run.left_at`, `undone.followed`) and the files the operator
+    changed since while the run waited (`run.waited`, `undone.waited`).
+    nothing is written for a run that holds none."""
     kept = getattr(run, "kept", None)
     if kept is None or not hasattr(kept, "state"):
         return
@@ -1722,6 +1723,9 @@ def keep_state(run):
     left = getattr(run, "left_at", None)
     if left:
         state["left_at"] = dict((s, dict(at)) for s, at in left.items())
+    waited = getattr(run, "waited", None)
+    if waited:
+        state["waited"] = dict((s, list(f)) for s, f in waited.items())
     kept.state = state
     kept.save()
 
@@ -1730,8 +1734,9 @@ def carry_state(run):
     """take what the leg this run picks up held (`keep_state`) back onto
     `run`. a record whose state is there but cannot be read leaves
     `run.state_unread` saying so, and the run parks at its end rather than
-    pass a mark it may have lost (`sibling_unfixed`); a `left_at` that cannot
-    be read is only not known, since it words a line and decides nothing."""
+    pass a mark it may have lost (`sibling_unfixed`); a `left_at` or a
+    `waited` that cannot be read is only not known: the line on a part then
+    does not say what changed after it."""
     kept = getattr(run, "kept", None)
     state = getattr(kept, "state", None) if kept is not None else None
     if not state:
@@ -1794,6 +1799,11 @@ def carry_state(run):
             isinstance(at, dict) and isinstance(at.get("code"), str)
             and isinstance(at.get("by"), str) for at in left.values()):
         run.left_at = dict((s, dict(at)) for s, at in left.items())
+    waited = state.get("waited")
+    if isinstance(waited, dict) and all(
+            isinstance(f, list) and all(isinstance(n, str) for n in f)
+            for f in waited.values()):
+        run.waited = dict((s, list(f)) for s, f in waited.items())
 
 
 def sibling_named(output):
