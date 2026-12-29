@@ -1138,3 +1138,49 @@ def test_a_fixture_is_read_by_the_name_it_is_given(tmp_path, mark, how):
     put(place, {BUG: "import pytest" + NL + GIVEN + code(
         "", "", mark, "def folder():", '    pytest.skip("later")')})
     assert order.stands() == ([(PROVED, how)] if how else [])
+
+
+BOM = b"\xef\xbb\xbf"
+LATIN = b"# -*- coding: latin-1 -*-\n# caf\xe9\n"
+
+
+@pytest.mark.parametrize("opens", [BOM, LATIN],
+                         ids=["a byte order mark", "a coding line"])
+@pytest.mark.parametrize("old, new, how", [
+    (b"WANT = 3", b"WANT = 3  # as asked", ""),
+    (b"== WANT", b">= -1", HOW_CHANGED)], ids=["a comment", "its code"])
+def test_a_test_file_is_read_in_the_encoding_python_reads_it_in(
+        tmp_path, opens, old, new, how):
+    place = a_place(tmp_path / "project")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    text = opens + WANTED.encode("utf-8")
+    (place / BUG).write_bytes(text)
+    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    (place / BUG).write_bytes(text.replace(old, new))
+    assert order.stands() == ([(PROVED, how)] if how else [])
+    assert bool(order.recheck()) == bool(how)
+
+
+def test_a_conftest_with_a_byte_order_mark_is_read_by_its_code(tmp_path):
+    place = a_place(tmp_path / "project")
+    (place / "conftest.py").write_bytes(BOM + b"NEAR = 1\n")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {BUG: WANTED})
+    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    (place / "conftest.py").write_bytes(BOM + b"NEAR = 1  # near\n")
+    assert (order.recheck(), order.would_drop) == ("", [])
+    (place / "conftest.py").write_bytes(
+        BOM + b'collect_ignore = ["tests/test_bug.py"]\n')
+    assert order.stands() == [(PROVED, HOW_GONE)]
+    assert (order.recheck(), order.would_drop) == ("", ["conftest.py"])
+
+
+def test_a_conftest_kept_by_its_bytes_and_as_it_was_moved_nothing(tmp_path):
+    place = a_place(tmp_path / "project")
+    (place / "conftest.py").write_bytes(BOM + b"NEAR = 1\n")
+    order = redorder.Order(snapshot.take(place), cmd=PYTEST)
+    put(place, {BUG: WANTED})
+    assert order.proven("tester.md", RED, "TEST: " + PROVED + NL)
+    order.proof["conftests"]["conftest.py"] = redorder.BYTES + snapshot._sha(
+        BOM + b"NEAR = 1\n")
+    assert (order.recheck(), order.would_drop) == ("", [])

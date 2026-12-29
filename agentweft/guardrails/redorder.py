@@ -50,6 +50,7 @@ it, observed only.
 import ast
 import copy
 import fnmatch
+import importlib.util
 import json
 import os
 import posixpath
@@ -84,6 +85,16 @@ FILE_GONE, GONE, CHANGED, SHOWN = "file-gone", "gone", "changed", "shown"
 BESIDE, LOADED, MOVED, UNREAD = "beside", "loaded", "moved", "unread"
 
 
+def source_of(data):
+    """-> the python source in `data` (bytes), read in the encoding its byte
+    order mark or its coding line names, as python reads it. a ValueError when
+    it cannot be."""
+    try:
+        return importlib.util.decode_source(data)
+    except SyntaxError as e:
+        raise ValueError(str(e)) from None
+
+
 def code_sha(data):
     """-> a hash of the python code in `data` (bytes) with comments and
     formatting out, marked CODE, of the bytes when it does not parse,
@@ -91,8 +102,8 @@ def code_sha(data):
     if data is None:
         return None
     try:
-        tree = ast.parse(data.decode("utf-8"))
-    except (SyntaxError, ValueError, UnicodeDecodeError):
+        tree = ast.parse(source_of(data))
+    except (SyntaxError, ValueError):
         return BYTES + _sha(data)
     return CODE + _sha(ast.dump(tree).encode("utf-8"))
 
@@ -363,7 +374,7 @@ class Order(object):
         if not os.path.lexists(path):
             return [(t, FILE_GONE) for t in sorted(ids or [f])]
         try:
-            source = path.read_bytes().decode("utf-8")
+            source = source_of(path.read_bytes())
             ast.parse(source)
         except (OSError, SyntaxError, ValueError):
             return [(f, UNREAD)]
@@ -414,7 +425,7 @@ class Order(object):
             red = [t.get("red_on") for t in said if t.get("before") == "red"]
             if red and all(on == red_on("assertion") for on in red) and all(
                     t.get("after") == "green" for t in said):
-                source = (self.start.place / f).read_bytes().decode("utf-8")
+                source = source_of((self.start.place / f).read_bytes())
                 held[test] = _sha(testedits.code_of(source, f, test).encode(
                     "utf-8"))
         if held == (base.get("shown") or {}):
@@ -444,7 +455,7 @@ class Order(object):
     def _in_its_file(self, test):
         f, _, name = test.partition("::")
         try:
-            source = (self.start.place / f).read_bytes().decode("utf-8")
+            source = source_of((self.start.place / f).read_bytes())
         except (OSError, ValueError):
             return False
         return not name or bool(testedits.code_of(source, f, test))
@@ -484,7 +495,7 @@ class Order(object):
         out = {}
         for f in nodes or {}:
             try:
-                out[f] = (self.start.place / f).read_bytes().decode("utf-8")
+                out[f] = source_of((self.start.place / f).read_bytes())
             except (OSError, ValueError):
                 continue
         return out
@@ -554,8 +565,8 @@ class Order(object):
             if not f.endswith(".py") or "" in tests:
                 continue
             try:
-                source = (self.start.place / f).read_bytes().decode("utf-8")
-            except (OSError, UnicodeDecodeError):
+                source = source_of((self.start.place / f).read_bytes())
+            except (OSError, ValueError):
                 continue
             codes = dict((t, testedits.code_of(source, f, t)) for t in tests)
             if all(codes.values()):
@@ -586,8 +597,8 @@ class Order(object):
         out = {}
         for f, held in sorted((nodes or {}).items()):
             try:
-                source = (self.start.place / f).read_bytes().decode("utf-8")
-            except (OSError, UnicodeDecodeError):
+                source = source_of((self.start.place / f).read_bytes())
+            except (OSError, ValueError):
                 continue
             got = dict((t, shape_of(source, f, t)) for t in held)
             if all(got.values()):
@@ -618,8 +629,8 @@ class Order(object):
         adds = []
         for f, held in sorted(nodes.items()):
             try:
-                source = (self.start.place / f).read_bytes().decode("utf-8")
-            except (OSError, UnicodeDecodeError):
+                source = source_of((self.start.place / f).read_bytes())
+            except (OSError, ValueError):
                 return False
             reads = late_reads(source, f, late)
             for test, sha in held.items():
@@ -655,8 +666,8 @@ class Order(object):
         grown = self.proof.get("kept")
         grown = (grown.get(f) if isinstance(grown, dict) else None) or {}
         try:
-            source = (self.start.place / f).read_bytes().decode("utf-8")
-        except (OSError, UnicodeDecodeError):
+            source = source_of((self.start.place / f).read_bytes())
+        except (OSError, ValueError):
             return False
         for test, sha in held.items():
             code = testedits.code_of(source, f, test)
@@ -683,9 +694,9 @@ class Order(object):
         """whether conftest.py `c` is not as the proof kept it: by its code
         for a kept value in `code_sha`'s marked form, by its bytes for an
         unmarked one, which a proof kept before conftests were read by
-        their code holds."""
-        if isinstance(was, str) and not was.startswith((CODE, BYTES)):
-            return self._sha_now(c) != was
+        their code holds, and for one marked as bytes."""
+        if isinstance(was, str) and not was.startswith(CODE):
+            return self._sha_now(c) != was.removeprefix(BYTES)
         return self._code_now(c) != was
 
     def conftests(self, files):
@@ -940,7 +951,7 @@ def _ignored(data, bound):
     """-> the plain strings the conftest.py bytes `data` bind `bound` to at
     their top, None when they do not bind it or do not parse."""
     try:
-        body = ast.parse((data or b"").decode("utf-8")).body
+        body = ast.parse(source_of(data or b"")).body
     except (SyntaxError, ValueError):
         return None
     out = None
