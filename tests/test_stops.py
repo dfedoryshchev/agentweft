@@ -929,3 +929,33 @@ def test_a_flow_file_half_written_as_a_run_stops_costs_it_no_handoff(
     head = (the_folder() / "handoff.md").read_text(encoding="utf-8")
     assert "stopped: gate failed at worker.md" in head
     assert "reviewer.md" in head
+
+
+@pytest.mark.parametrize("bad, runs", [
+    (b"  caf\xe9  ok  3s  f-1\n", 2),
+    # a full disk cut the line before, so the next one was written onto it
+    (b"\n2025-11-2", 1), (b"  f  ok  1", 1)],
+    ids=["a byte that is not utf-8", "a cut stamp", "cut seconds"])
+def test_the_rollup_reads_past_a_line_it_cannot_count(tmp_path, monkeypatch,
+                                                      capsys, bad, runs):
+    now = datetime.datetime.now().strftime(stops.STAMP)
+    line = (now + "  f  ok  2s  f-2  f.md  1 call\n").encode("utf-8")
+    state.RUNS.mkdir(parents=True, exist_ok=True)
+    (state.RUNS / "journal.md").write_bytes(line + now.encode("utf-8") + bad
+                                            + line)
+    monkeypatch.setattr(sys, "argv", ["rollup.py", "--flow", "f"])
+    assert load_rollup()["main"]() == 0
+    assert "  f  " + str(runs) + " runs, 0 stopped" in capsys.readouterr().out
+
+
+def test_the_rollup_names_the_journal_of_a_cause_it_has_no_count_for(
+        tmp_path, monkeypatch, capsys):
+    now = datetime.datetime.now().strftime(stops.STAMP)
+    state.RUNS.mkdir(parents=True, exist_ok=True)
+    (state.RUNS / "journal.md").write_text(
+        now + "  f  failed at w.md  1s  f-1  tired  1 call  x\n",
+        encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["rollup.py"])
+    assert load_rollup()["main"]() == 1
+    out = capsys.readouterr().out
+    assert "journal.md" in out and "'tired'" in out

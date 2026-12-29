@@ -7,6 +7,20 @@ from agentweft.runner import state, stops
 # what did the week actually do. reads runs/journal.md, one line per run.
 
 
+def dated(text):
+    """-> (line, when it was written), or None for a line that cannot be
+    counted: one too short, or two a full disk ran together, whose stamp or
+    seconds read as neither."""
+    line = stops.read(text)
+    if line is None:
+        return None
+    try:
+        int(line.secs.rstrip("s"))
+        return line, stops.parse_when(line.when)
+    except ValueError:
+        return None
+
+
 def week(lines, since, only_flow=None, only_stopped=False):
     """-> what the journal lines since `since` add up to.
 
@@ -22,11 +36,10 @@ def week(lines, since, only_flow=None, only_stopped=False):
     began = {}
     ended = set()
     for text in lines:
-        line = stops.read(text)
-        if line is None:
+        found = dated(text)
+        if found is None or found[1] < since:
             continue
-        if stops.parse_when(line.when) < since:
-            continue
+        line = found[0]
         name = line.flow
         if only_flow and name != only_flow:
             continue
@@ -52,10 +65,10 @@ def week(lines, since, only_flow=None, only_stopped=False):
 def by_week(lines):
     weeks = Counter()
     for text in lines:
-        line = stops.read(text)
-        if line is None or line.kind == "running":
+        found = dated(text)
+        if found is None or found[0].kind == "running":
             continue
-        weeks[stops.parse_when(line.when).strftime("%Y w%W")] += 1
+        weeks[found[1].strftime("%Y w%W")] += 1
     return weeks
 
 
@@ -69,9 +82,14 @@ def main(argv=None):
     for i, a in enumerate(argv):
         if a == "--flow" and len(argv) > i + 1:
             only_flow = argv[i + 1]
-    lines = journal.read_text(encoding="utf-8").split("\n")
+    lines = [text.rstrip("\r") for text in
+             journal.read_bytes().decode("utf-8", "replace").split("\n")]
     since = datetime.datetime.now() - datetime.timedelta(days=7)
-    got = week(lines, since, only_flow, only_stopped="--failed" in argv)
+    try:
+        got = week(lines, since, only_flow, only_stopped="--failed" in argv)
+    except ValueError as e:
+        print(str(journal) + ": " + str(e))
+        return 1
 
     print("last 7 days")
     print("")
