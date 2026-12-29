@@ -33,13 +33,56 @@ def cases_for(flow, left_out=False):
                                    recording.FILE)))
 
 
+def misshapen(cfg):
+    """-> what in a case.yaml no score could be read off, "" for nothing."""
+    if not isinstance(cfg, dict):
+        return "it holds no names and values"
+    expect = cfg.get("expect") or {}
+    if not isinstance(expect, dict):
+        return "expect: holds no names and values"
+    if not isinstance(expect.get("steps") or {}, dict):
+        return "expect: steps: takes match: and path:, not a list"
+    try:
+        if expect.get("calls") is not None:
+            int(expect["calls"])
+    except (TypeError, ValueError, OverflowError):
+        return "expect: calls: is a number"
+    return ""
+
+
+def unready(path, record=False):
+    """-> why the case could not be run at all, "" when it could: said before
+    any case is, since one that raised would lose the scores of the cases
+    already paid for."""
+    from agentweft import providers
+
+    try:
+        case = load_case(path)
+        block = case["provider"]
+        # a connector is the run's to look up: the flow and the place each
+        # declare their own
+        if block and (record or case["recording"] is None) and not (
+                isinstance(block, dict) and block.get("connector")):
+            providers.build(block)
+    except (ValueError, OSError) as e:
+        said = str(e)
+        return said if path.name in said else path.name + ": " + said
+    return ""
+
+
 def load_case(path):
     """a case's `task` is a `task:` line in case.yaml or, for anything longer,
     a task.md beside it, and None for a case whose flow takes none."""
     cfg = {}
     f = path / "case.yaml"
     if f.exists():
-        cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        try:
+            cfg = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        except (yaml.YAMLError, ValueError) as e:
+            raise ValueError(path.name + "/case.yaml does not read: " + str(e))
+        why = misshapen(cfg)
+        if why:
+            raise ValueError(path.name + "/case.yaml: " + why)
     task = cfg.get("task")
     md = path / "task.md"
     if md.is_file():

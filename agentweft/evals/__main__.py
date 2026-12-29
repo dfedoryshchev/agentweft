@@ -47,6 +47,13 @@ def main():
 
     record = "--record" in sys.argv
     named = "--case" in sys.argv
+    problems = [p for p in (harness.unready(path, record) for path in cases)
+                if p]
+    if problems:
+        print("nothing ran:")
+        for p in problems:
+            print("  " + p)
+        return 1
     results = []
     unmatched = []
     unrecorded = []

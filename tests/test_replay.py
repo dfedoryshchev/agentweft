@@ -363,3 +363,27 @@ def test_a_folder_with_nothing_of_a_case_in_it_is_no_case(
     (left.parents[1] / recording.FILE).write_text("{}", encoding="utf-8")
     assert [p.name for p in harness.cases_for(FLOW)] == ["renamed",
                                                          "two-files"]
+
+
+@pytest.mark.parametrize("text", [
+    "task: [unclosed", "- a list", "provider: {provider: no-such-provider}",
+    "provider: {provider: fake}\nexpect: {calls: six}",
+    "provider: {provider: fake}\nexpect: {calls: ''}",
+    "provider: {provider: fake}\nexpect: {calls: .inf}",
+    "provider: {provider: fake}\nexpect: {steps: [worker.md]}"])
+def test_a_case_that_cannot_be_run_is_said_before_any_case_runs(
+        evals_root, monkeypatch, capsys, text):
+    bad = evals_root.parent / "z-bad"
+    (bad / "inbox").mkdir(parents=True)
+    (bad / "case.yaml").write_text(text + "\n", encoding="utf-8")
+    ran = []
+    real = harness.run_flow_for
+    monkeypatch.setattr(harness, "run_flow_for", lambda *a, **k:
+                        ran.append(1) or real(*a, **k))
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW])
+    assert evals_main.main() == 1
+    assert ran == []
+    assert "z-bad" in capsys.readouterr().out
+    # the others still run by name
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW, "--case", "two-files"])
+    assert evals_main.main() == 0
