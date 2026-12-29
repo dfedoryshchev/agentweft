@@ -373,3 +373,19 @@ def test_step_mode_on_a_real_model_runs_only_with_live(tmp_path, capsys):
     folder = a_set(tmp_path, [], live=True)
     assert bench.main(["--retro", str(folder)]) == 1
     assert "--live" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("said, point", [
+    ("logcount/reader.pyi - raise", 0), ("oldlogcount/reader.py - raise", 0),
+    ("logcount/reader.py.bak", 0), ("`logcount/reader.py`: raise", 1),
+    ("old_logcount/reader.py", 0), ("logcount/reader.py_old", 0),
+    ("_logcount/reader.py_ raise", 1), ("**logcount/reader.py** raise", 1),
+    ("raise in ./logcount/reader.py.", 1), ("logcount/reader.py:12 raise", 1)])
+def test_the_change_point_is_for_the_gold_file_and_no_name_that_holds_it(
+        said, point):
+    case = CASES / "cross-file"
+    lines = ["change: " + said if l.startswith("change: ") else l
+             for l in retrogold.answer_of(case).split("\n")]
+    got = retrogold.score("\n".join(lines), retrogold.gold_of(case), case)
+    assert got["change"] == point, said
+    assert got["passed"] is bool(point)

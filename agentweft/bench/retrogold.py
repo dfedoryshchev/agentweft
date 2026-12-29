@@ -221,8 +221,11 @@ def score(answer, gold, case):
             got["failed"] = 1
             why = (found.get("why") or "").lower()
             got["cause"] = int(all(w.lower() in why for w in gold["cause"]))
-            got["change"] = int(path_form(gold["change"])
-                                in path_form(found.get("change")))
+            got["change"] = int(re.search(
+                r"(?<![^\W_]|[.-])(?<![^\W_]_)"
+                + re.escape(path_form(gold["change"]))
+                + r"(?!_*[^\W_]|-|\.\w)", path_form(found.get("change")))
+                is not None)
     items, _ = upkeep.parse(answer)
     if "fact" in gold:
         wanted = {path_form(s).rstrip("/") for s in gold["fact"]["scope"]}
