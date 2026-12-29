@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="1" errors="0" time="0">
+    <testsuite name="src/load.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="1" errors="0" skipped="0" time="0">
+        <testcase classname="src/load.test.js" name="src/load.test.js" time="0">
+            <failure message="Failed to resolve import &quot;./nope.js&quot; from &quot;src/load.test.js&quot;. Does the file exist?" type="Error">
+Error: Failed to resolve import &quot;./nope.js&quot; from &quot;src/load.test.js&quot;. Does the file exist?
+  Plugin: vite:import-analysis
+  File: /work/web/src/load.test.js:1:22
+  1  |  import { nope } from &apos;./nope.js&apos;
+     |                        ^
+  2  |  test(&apos;never runs&apos;, () =&gt; { expect(nope()).toBe(1) })
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

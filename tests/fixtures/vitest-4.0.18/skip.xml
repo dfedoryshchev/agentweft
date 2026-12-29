@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0">
+    <testsuite name="src/skip.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="0" errors="0" skipped="1" time="0">
+        <testcase classname="src/skip.test.js" name="skipped" time="0">
+            <skipped/>
+        </testcase>
+    </testsuite>
+</testsuites>

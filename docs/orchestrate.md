@@ -389,7 +389,8 @@ that did not load and for a filter that matched nothing, and node exits 1 when
 vitest is not installed, so red here means "exited 1" and no more. that holds
 for the red-first gate too, which runs in a checkout of the start commit: git
 does not hold `node_modules`, so a runner started from there exits 1 whatever
-the test says. `control:` (a small test file known to be green) and
+the test says. a `beforeEach` that throws fails its tests before their bodies
+run, and vitest's junit file does not tell that from a body that threw. `control:` (a small test file known to be green) and
 `replay: off` are checked and read by nothing yet.
 
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats

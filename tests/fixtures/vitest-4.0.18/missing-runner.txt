@@ -1,0 +1,13 @@
+node:internal/modules/cjs/loader:1459
+  throw err;
+  ^
+
+Error: Cannot find module '/work/web/node_modules/vitest/vitest.mjs'
+    at Module._resolveFilename (node:internal/modules/cjs/loader:1456:15)
+    at Module._load (node:internal/modules/cjs/loader:1242:25)
+    at node:internal/main/run_main_module:33:47 {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: []
+}
+
+Node.js v24.14.0

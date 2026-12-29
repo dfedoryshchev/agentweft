@@ -13,15 +13,19 @@ once, as the run starts. the command is a list like any other that carries its
 suite, so whatever reads it from the flow has both. with no `tests:` the flow
 is handed back as it is.
 
-what a gate makes of the run is not read here: it reads the exit code as it
-does for any command it has no reader for.
+`outcome` reads what one test file did from the results file the runner wrote.
+no gate asks it yet: each reads the exit code, as it does for any command it
+has no reader for.
 """
 import copy
+import posixpath
 import re
 import subprocess
+import xml.etree.ElementTree as ET
+from collections import namedtuple
 from pathlib import PureWindowsPath
 
-from . import starttests
+from . import starttests, testread
 
 TEST, RESULTS = "{test}", "{results}"
 MARKS = (TEST, RESULTS, "{file}")
@@ -56,6 +60,18 @@ ADAPTERS = {
         own=("reporter", "outputfile", "allowonly", "noallowonly", "watch",
              "w", "ui")),
 }
+
+
+# what one test file did in a run (`outcome`)
+RED, GREEN, LOAD, NONE, STRAY, BROKE = ("red", "green", "load", "none",
+                                        "stray", "broke")
+Outcome = namedtuple("Outcome", "state said")
+# the suite vitest's newer junit reporter writes for an unhandled error
+STRAYS = "vitest unhandled errors"
+WITHIN = " > "
+LONGEST = 200
+PROLOG = re.compile(r"\s*(?:<\?.*?\?>\s*|<!--.*?-->\s*)*", re.S)
+SPOKE = re.compile(r"\s*[\w.]*(?:Error|Exception)\b")
 
 
 class Suite(object):
@@ -166,6 +182,175 @@ def unmatched(found, paths):
                                         for p in paths):
             out.extend(s.files)
     return out
+
+
+def outcome(suite, file, exit, results, console=""):
+    """-> the Outcome of `file`, a path from the top of the place, in a run of
+    `suite` that ended with `exit` (None: it was ended) and was told to write
+    its junit to `results`: one state, and the words a person reads.
+
+    RED     a test of the file ran and failed
+    GREEN   a test of it ran, none failed, and the exit is 0
+    LOAD    the file did not load, so no test in it ran
+    NONE    no test of it ran: none is there, or each was skipped
+    STRAY   its tests passed and the run still failed
+    BROKE   nothing readable says what ran
+
+    RED needs a test that failed, never an exit code alone. a beforeAll or
+    afterAll that threw is no test that failed: vitest writes the describe
+    itself as one more failing case, by its bare name, or the file when the
+    hook is at its top. a beforeEach that threw reads as RED, since vitest
+    writes it on the test as it writes a body that threw. a test that has
+    the title of a describe beside it is taken for the describe.
+
+    `results` has to be a path of this run's own: a file an earlier run left
+    there reads like any other."""
+    ended = "exit " + str(exit)
+    if exit is None:
+        return Outcome(BROKE, "the run did not end by itself, so its results"
+                              " are not read")
+    root, why = _junit(results)
+    if root is None:
+        return Outcome(BROKE, ended + " and " + why + ", so what ran is not"
+                       " known" + _spoken(console))
+    if exit == 0 and root.find(".//failure") is not None:
+        return Outcome(BROKE, ended + ", but the results file holds a"
+                       " failure: the two are not of one run, or something"
+                       " changed the exit")
+    file = _rel(file)
+    held, unloaded = [], None
+    for part in root.iter("testsuite"):
+        own = [c for c in part.findall("testcase")
+               if _rel(c.get("classname") or "") == file]
+        if len(own) == 1 and _failed(own[0]) \
+                and _rel(own[0].get("name") or "") == file:
+            unloaded = own[0]
+        else:
+            held += own
+    blocks = _describes(held)
+    setups, tests, skipped = [], [], 0
+    for c in held:
+        name = c.get("name") or ""
+        if c.find("skipped") is not None:
+            skipped += 1
+        elif _failed(c) and (name in blocks or _rel(name) == file):
+            setups.append(c)
+        else:
+            tests.append(c)
+    red = [c for c in tests if _failed(c)]
+    if red:
+        why = _why(red[0])
+        return Outcome(RED, str(len(red)) + " of " + _tests(len(tests))
+                       + " failed. " + _cut(red[0].get("name") or "")
+                       + (": " + why if why else ""))
+    if unloaded is not None:
+        why = _why(unloaded)
+        return Outcome(LOAD, file + " did not load, so no test in it ran"
+                       + (": " + why if why else ""))
+    if not held:
+        there = sorted({_rel(c.get("classname") or "")
+                        for c in root.iter("testcase")})
+        return Outcome(NONE, ended + ", but no test of " + file + " is in the"
+                       " results" + (", which hold " + _cut(", ".join(there))
+                                     if there else ""))
+    threw = "a beforeAll or afterAll of " + (
+        "the file" if _rel(setups[0].get("name") or "") == file
+        else _cut(setups[0].get("name") or "")) + " threw: " \
+        + _why(setups[0]) if setups else ""
+    if not tests:
+        return Outcome(NONE, ended + ", but no test ran: " + (
+            threw or file + " has " + str(skipped) + ", all skipped"))
+    if exit == 0:
+        return Outcome(GREEN, _tests(len(tests)) + " ran, none failed")
+    return Outcome(STRAY, ended + ", but the " + _tests(len(tests)) + " that"
+                   " ran passed: " + (threw or _outside(root, file)))
+
+
+def _junit(path):
+    """-> (the root of the junit file at `path`, ""), or (None, why)."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except (OSError, TypeError):
+        return None, "no results file"
+    unread = "a results file that does not read as one"
+    try:
+        # decoded here: a declaration of another encoding would hide the
+        # doctype from the check under it
+        text = raw.decode("utf-8-sig")
+        # an entity is declared nowhere else, and expanding them has no bound
+        if text.startswith("<!", PROLOG.match(text).end()):
+            return None, unread
+        root = ET.fromstring(text)
+    except (ValueError, ET.ParseError):
+        return None, unread
+    if root.tag not in ("testsuites", "testsuite"):
+        return None, unread
+    return root, ""
+
+
+def _rel(path):
+    return posixpath.normpath(path.replace("\\", "/"))
+
+
+def _failed(case):
+    return case.find("failure") is not None
+
+
+def _describes(cases):
+    """-> the names the describes around `cases` may go by: each alone, and
+    the whole path of the one that holds a test."""
+    out = set()
+    for c in cases:
+        parts = (c.get("name") or "").split(WITHIN)[:-1]
+        out.update(parts)
+        out.add(WITHIN.join(parts))
+    return out - {""}
+
+
+def _outside(root, file):
+    """-> what failed a run in which the tests of `file` passed."""
+    for part in root.iter("testsuite"):
+        if part.get("name") == STRAYS:
+            for c in part.iter("testcase"):
+                return "an error outside the tests: " + _cut(
+                    c.get("name") or "")
+    for c in root.iter("testcase"):
+        if _failed(c) and _rel(c.get("classname") or "") != file:
+            return "the run took in " + _cut(_rel(c.get("classname") or "")) \
+                + " too, which failed"
+    return ("an error outside the tests, as a promise nobody waited for"
+            " gives, or a setting of the project")
+
+
+def _why(case):
+    """-> the first line of a failure. junit's `message` has its line ends
+    read as spaces, so the text goes first."""
+    failure = case.find("failure")
+    return _cut(testread.first_line(testread.COLOUR.sub(
+        "", failure.text or "")) or testread.COLOUR.sub(
+            "", failure.get("message") or "").strip())
+
+
+def _spoken(console):
+    """-> the line of the runner's own output that says why, ready to follow
+    the words before it, "" for none: the first that starts as an error does,
+    else the last."""
+    lines = [line.strip() for line in testread.COLOUR.sub(
+        "", console or "").splitlines() if line.strip()]
+    if not lines:
+        return ""
+    return ". the runner said: " + _cut(
+        next((line for line in lines if SPOKE.match(line)), lines[-1]))
+
+
+def _tests(n):
+    return str(n) + (" test" if n == 1 else " tests")
+
+
+def _cut(text):
+    text = " ".join(text.splitlines())
+    return text if len(text) <= LONGEST else text[:LONGEST] + "..."
 
 
 def _glob(pattern):

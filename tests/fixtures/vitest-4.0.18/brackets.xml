@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="1" failures="0" errors="0" time="0.003">
+    <testsuite name="src/[id]/p.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="1" failures="0" errors="0" skipped="0" time="0.003">
+        <testcase classname="src/[id]/p.test.js" name="a path with brackets" time="0.002">
+        </testcase>
+    </testsuite>
+</testsuites>

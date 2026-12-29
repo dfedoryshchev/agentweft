@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="2" failures="0" errors="0" time="0.004">
+    <testsuite name="src/ok.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="2" failures="0" errors="0" skipped="0" time="0.004">
+        <testcase classname="src/ok.test.js" name="adds" time="0.002">
+        </testcase>
+        <testcase classname="src/ok.test.js" name="has a dom" time="0.002">
+        </testcase>
+    </testsuite>
+</testsuites>
