@@ -413,13 +413,20 @@ listed as a pin, one that fails is said to fail on the code as it is now, and
 neither is called red. a run with no red proof stops there with `could not
 show red: product code is written`.
 
-the red-first and command gates still read the exit code, so red there means
-"exited 1" and no more. the red-first gate runs in a checkout of the start
-commit: git
-does not hold `node_modules`, so a runner started from there exits 1 whatever
-the test says. a `beforeEach` that throws fails its tests before their bodies
-run, and vitest's junit file does not tell that from a body that threw. `control:` (a small test file known to be green) and
-`replay: off` are checked and read by nothing yet.
+the red-first gate runs each test file the run added or changed, and each its
+red proof is on, in the place with the change in, and every one has to pass. a
+file of the proof is recorded as red before the code and green now. any other
+is `not shown red`: said, and never counted as coverage. a proved file whose
+bytes moved since is named, on a resume too, where the proof is kept once
+product code is written. a run with no red proof stops there. the proof is held
+by the file, so which test in it failed is for a person to read. a flow with
+`red_proof: own-step` shows its red by a replay alone, and cannot run on a
+declared suite.
+
+the command gate still reads the exit code. a `beforeEach` that throws fails
+its tests before their bodies run, and vitest's junit file does not tell that
+from a body that threw. `control:` (a small test file known to be green) is
+checked and read by nothing yet.
 
 `run.py vocab` carries the count it exists to bring down. 17 of the 20 seats
 name a path in their own prose; 0 of the 24 steps on the flow side do, because

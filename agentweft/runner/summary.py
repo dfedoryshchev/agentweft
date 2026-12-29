@@ -30,6 +30,7 @@ from pathlib import Path
 from agentweft.flow.spec import lead_of, step_id
 from agentweft.guardrails.redact import redact
 from agentweft.guardrails.snapshot import TEST_PATH, is_test  # noqa: F401
+from agentweft.guardrails.suitegates import NOT_SHOWN
 from agentweft.guardrails.snapshot import is_runners
 from agentweft.guardrails.snapshot import is_spec as spec_path
 from agentweft.guardrails.snapshot import test_ids
@@ -1185,6 +1186,8 @@ def red_counts(g, proof, passes=None):
             written and any(_tail(t["test"].split("::")[0], f)
                             for f in whole))
 
+    unshown = sum(1 for t in tests if t["before"] == NOT_SHOWN)
+    tests = [t for t in tests if t["before"] != NOT_SHOWN]
     early = [t for t in tests if first(t)]
     late = [t for t in tests if not first(t)]
     out = []
@@ -1208,6 +1211,8 @@ def red_counts(g, proof, passes=None):
         out.append(str(pins) + " added after green that "
                    + ("passes" if pins == 1 else "pass") + " without the fix ("
                    + ("a pin" if pins == 1 else "pins") + ")")
+    if unshown:
+        out.append(str(unshown) + " more, " + NOT_SHOWN + " (no coverage)")
     review = on_review(passes, g) if passes is not None else 0
     if review:
         out.append(str(review) + " added on review, red on the start commit")
@@ -1352,6 +1357,13 @@ def by_hand(passes, proof, start="", gone=(), idle=()):
            if t.get("before") == "red"] if g and g["ok"] else []
     red = [t for t in red if t.split("::")[0].replace("\\", "/") not in gone]
     replayed = red and "{test}" in g["command"]
+    if replayed and proof.get("seen"):
+        cmd = g["command"].replace(" --reporter=junit", "")
+        return ["- red before the code, as the run saw it, and green now, as"
+                " the red-first gate on " + step + " ran them:"] \
+            + ["    " + shown(cmd, t) for t in red] \
+            + ["- a checkout of the start needs the project's packages put in"
+               " it before the same command shows them red there"]
     if replayed:
         out.append("- red without the fix and green with it, as the red-first"
                    " gate on " + step + " ran them:")

@@ -23,6 +23,8 @@ from .snapshot import WHOLE_FILE, _sha, changed
 LINE = "TEST:"
 ONE_FILE = 120
 NO_REPLAY = "this suite has no replay"
+# what a test's record says of the start when no gate saw the test fail
+NOT_SHOWN = "not shown red"
 # what a run of the runner showed: `needs` is a program that did not start,
 # `late` whether its time ran out
 Ran = namedtuple("Ran", "outcome needs late", defaults=(None, False))
@@ -331,6 +333,88 @@ def proof_of(r):
     files = getattr(r, "files", None)
     return {"seen": dict((f, list(s)) for f, s in files.items())} \
         if files else {}
+
+
+# --- the red-first gate
+
+
+def red_first(gate, suite):
+    """-> what the red-first gate says of a suite's test files: each one the
+    run added or changed, and each its red proof is on, has to pass now. red
+    is what the run saw before the code; a file outside the proof is said to
+    be not shown red, and is no coverage."""
+    from .gates.redfirst_gate import red_on
+
+    start, order = gate.start, gate.order
+    if start is None or not start.hashed:
+        return gate.broke("could not tell which tests are new: "
+                          + ((start.why if start is not None else "")
+                             or "the run took no start snapshot"))
+    proof = getattr(order, "proof", None) or {}
+    proved = held(order)
+    if not proved:
+        return gate.broke("could not show red: no red-test gate saw a test"
+                          " fail before the code, and " + NO_REPLAY)
+    place = place_of(gate)
+    there = [f for f in sorted(proved) if _file(f, place)]
+    gone = [f for f in sorted(proved) if f not in there]
+    if not there:
+        return gate.fail(", ".join(gone) + ", shown red before the code, is"
+                         " gone from the place, so nothing shows the change"
+                         " is tested")
+    record, files, would, bad = [], {}, [], None
+    for f in there + [n for n in written(suite, start) if n not in proved]:
+        ran = one(suite, f, place, seconds_of(gate), keeper(gate, "with"))
+        state, said = ran.outcome.state, named_in(f, ran.outcome)
+        if state == suites.NONE and f not in proved and others(suite, f):
+            would.append(f + " was added and this suite does not run it, so"
+                         " nothing shows it passes")
+            continue
+        files[f] = (state, ran.outcome.said)
+        test = {"test": f, "before": NOT_SHOWN, "kind": "",
+                "after": "green" if state == suites.GREEN else said}
+        if f in proved:
+            how, why = (proof.get("seen") or {}).get(f) or (
+                "", (proof.get("kinds") or {}).get(f, ""))
+            if how == suites.LOAD:
+                why = "did not load" + (": " + why if why else "")
+            test.update(before="red", kind=why, red_on=red_on(
+                "ImportError" if how == suites.LOAD else "assertion"
+                if why.startswith("AssertionError") else why))
+        record.append(test)
+        if state != suites.GREEN and bad is None:
+            bad = ran, f + " does not pass with the change: " + said
+    red = [t["test"] for t in record if t["before"] == "red"]
+    late = [t["test"] for t in record if t["before"] != "red"]
+    out = failed(gate, *bad) if bad else gate.ok(
+        str(len(red)) + " test file" + ("" if len(red) == 1 else "s")
+        + " red before the code and green now: " + ", ".join(red)
+        + ("; not shown red, so not counted as coverage (" + NO_REPLAY + "): "
+           + ", ".join(late) if late else ""))
+    out.tests, out.files = record, files
+    out.would = would + [
+        f + " is not as it was when it was shown red: read that the test that"
+        " failed is still in it" for f in there
+        if sha_now(place, f) != proved[f]] + [
+        f + ", shown red before the code, is gone from the place"
+        for f in gone]
+    return out
+
+
+def others(suite, rel):
+    """whether the suite's globs, each of them one read here, all leave
+    `rel` out."""
+    globs = [suites._glob(p) for p in suite.files]
+    return None not in globs and not any(g.match(rel) for g in globs)
+
+
+def stands(order, f):
+    """whether a resumed run keeps its red proof though the proved file `f`
+    holds other bytes: the red was seen before the product code that is
+    written now, a step may add tests to the file, and the red-first gate
+    names it."""
+    return bool(of(order.cmd)) and (order.start.place / f).is_file() \
+        and bool(moved(order.start))
 
 
 def one_said(suite, file, place, seconds=None, keep=None):

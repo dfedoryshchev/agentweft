@@ -48,7 +48,7 @@ import hashlib
 import json
 import re
 
-from agentweft.guardrails import redorder, snapshot, worktree
+from agentweft.guardrails import redorder, snapshot, suitegates, worktree
 from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
 
 from . import ruling, wrongtest
@@ -149,10 +149,11 @@ def lost(run, fm, timeout=120, stopped=False):
     if not gone:
         return []
     cmd = redorder.test_command(fm)
-    if not cmd or not start.start:
+    if not cmd or not start.start or suitegates.of(cmd):
         why = "not run: " + ("the flow names no command that runs one test"
-                             if not cmd else "no start commit to set the end"
-                             " out on")
+                             if not cmd else suitegates.NO_REPLAY
+                             if suitegates.of(cmd)
+                             else "no start commit to set the end out on")
         return [(i, held[i]["step"], why) for i in gone]
     runner = RedFirstGate(command=cmd, timeout=timeout)
     out = []

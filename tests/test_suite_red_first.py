@@ -1,0 +1,248 @@
+"""the red-first gate on a declared suite, which has no replay: a file is red
+as the run saw it before the code, and green now.
+"""
+import sys
+
+import pytest
+
+sys.path.insert(0, ".")
+from agentweft.guardrails import redorder, snapshot, testlog
+from agentweft.guardrails.gates.base import machines
+from agentweft.guardrails.gates.redfirst_gate import RedFirstGate
+from agentweft.runner import gating, leftred, summary, undone
+
+from test_suite_gates import A, B, NL, Bench, coded, put, said
+
+DONE = "- src/util.ts: count" + NL
+
+
+@pytest.fixture
+def web(tmp_path):
+    return Bench(tmp_path / "my [web] (app)", tmp_path / "log.txt")
+
+
+def first(web, **opts):
+    return web.gate("red-first", results="junit", **opts).run(DONE)
+
+
+def test_a_file_red_before_the_code_and_green_now_is_shown(web, monkeypatch):
+    def never(*a, **k):
+        raise AssertionError("a declared suite was run in a checkout")
+
+    monkeypatch.setattr(redorder.worktree, "temporary", never)
+    coded(web)
+    kept = testlog.Kept(web.log.parent / "run")
+    r = first(web, kept=kept)
+    assert r.ok and r.detail == ("1 test file red before the code and green"
+                                 " now: src/a.test.ts")
+    assert r.tests == [{"test": A, "before": "red", "after": "green",
+                        "red_on": "assertion", "kind": "AssertionError:"
+                        " expected 3 to be 4 // Object.is equality"}]
+    assert not r.would
+    assert sorted(p.name for p in (kept.folder / "results").iterdir()) == [
+        "001-red-first-with.txt", "001-red-first-with.xml"]
+    line, test = gating.shown("worker.md", [r], DONE)
+    assert "red is as the run saw it before the code" in line
+    assert "start commit" not in line
+    assert test.startswith("  - src/a.test.ts: red without the fix (Assert")
+
+
+def test_a_file_that_did_not_load_closes_when_it_is_green(web):
+    put(web.place, A, "!load count")
+    web.proves(said(A))
+    r = first(web)
+    assert not r.ok and "src/a.test.ts does not pass with the change: src/a" \
+        ".test.ts did not load" in r.detail
+    put(web.place, "src/util.ts", "export const count = 1")
+    r = first(web)
+    assert r.ok and r.tests[0]["red_on"] == "missing name"
+    assert r.tests[0]["kind"].startswith("did not load: Error: Failed to")
+
+
+def test_with_no_replay_a_test_added_after_the_code_is_not_called_red(web):
+    coded(web)
+    put(web.place, B, "other")
+    r = first(web)
+    assert r.ok and r.detail.endswith(
+        "; not shown red, so not counted as coverage (this suite has no"
+        " replay): src/b.test.ts")
+    assert r.tests[1] == {"test": B, "before": "not shown red", "kind": "",
+                          "after": "green"}
+    counted = summary.red_counts({"tests": r.tests}, web.order.proof)
+    assert counted == "1 written first and red; 1 more, not shown red (no" \
+        " coverage)"
+    assert "PASS red-first - " + counted in gating.printed(r, web.order.proof)
+    # the proof is the one the red-test gate showed
+    assert not web.order.proven("worker.md", [r], DONE)
+    assert not web.order.kept("worker.md", [r])
+    assert list(web.order.proof["tests"]) == [A]
+
+
+@pytest.mark.parametrize("how, words, own", [
+    ("missing", "1 of 2 tests failed", False),
+    ("!skip", "but no test ran", False),
+    ("!stray", "an error outside the tests", False),
+    ("!die", "no results file", True)])
+@pytest.mark.parametrize("file", [A, B])
+def test_every_new_file_has_to_run_and_pass_now(web, file, how, words, own):
+    coded(web)
+    put(web.place, file, how)
+    r = first(web)
+    assert not r.ok and words in r.detail and file + " does not pass with" \
+        " the change" in r.detail
+    assert machines(r, str(web.place)) is own
+
+
+def test_a_proved_file_whose_bytes_moved_is_named(web):
+    coded(web)
+    put(web.place, A, "other")
+    r = first(web)
+    assert r.ok and r.would == [
+        A + " is not as it was when it was shown red: read that the test that"
+        " failed is still in it"]
+
+
+def test_a_proved_file_that_is_gone_is_named_and_never_the_only_proof(web):
+    put(web.place, A, "count")
+    put(web.place, B, "count")
+    web.proves(said(A, B))
+    put(web.place, "src/util.ts", "export const count = 1")
+    (web.place / B).unlink()
+    r = first(web)
+    assert r.ok and r.would == [B + ", shown red before the code, is gone"
+                                " from the place"]
+    (web.place / A).unlink()
+    put(web.place, "src/c.test.ts", "count")
+    r = first(web)
+    assert not r.ok and "nothing shows the change is tested" in r.detail
+
+
+def test_with_no_proof_held_nothing_is_guessed(web):
+    put(web.place, A, "count")
+    put(web.place, "src/util.ts", "export const count = 1")
+    r = first(web)
+    assert not r.ok and r.broke and web.ran() == ""
+    assert r.detail.startswith("could not show red: no red-test gate saw a"
+                               " test fail before the code")
+    web.start = None
+    assert first(web).broke
+
+
+def test_a_new_file_of_another_runner_is_said_and_stops_nothing(web):
+    coded(web)
+    put(web.place, "tools/test_x.py", "def test_x(): pass")
+    put(web.place, "e2e/login.spec.ts", "count")
+    put(web.place, "src/__tests__/setup.ts", "globalThis.x = 1")
+    r = first(web)
+    assert r.ok and [t["test"] for t in r.tests] == [A]
+    assert r.would == ["e2e/login.spec.ts was added and this suite does not"
+                       " run it, so nothing shows it passes"]
+
+
+def test_a_supplied_test_is_red_then_green_with_no_new_test(web):
+    put(web.place, A, "count")
+    web.begin()
+    web.proves(said(A))
+    put(web.place, "src/util.ts", "export const count = 1")
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["red"]
+
+
+# --- a run picked up later
+
+
+def picked_up(web, folder):
+    web.start.save(folder)
+    web.order.save(folder)
+    start = snapshot.load(folder)
+    order = redorder.Order(start, proof=redorder.load(folder)[1],
+                           cmd=web.suite.command(True))
+    web.start, web.order = start, order
+    return order
+
+
+def test_a_resume_keeps_the_proof_once_the_code_is_written(web, tmp_path):
+    """the worker adds its cases to the file the tester proved. the red was
+    seen before the code, and dropping it would refuse every later leg."""
+    coded(web)
+    put(web.place, A, "other")
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and order.proof
+    assert order.before("worker.md", "product") == ""
+    assert "would drop it, observed only: src/a.test.ts is not as the proof" \
+        " found it" in order.said()
+    r = first(web)
+    assert r.ok and r.tests[0]["kind"].startswith("AssertionError")
+
+
+def test_a_resume_drops_a_proof_moved_before_any_code(web, tmp_path):
+    put(web.place, A, "count")
+    web.proves(said(A))
+    put(web.place, A, "other")
+    assert "src/a.test.ts" in picked_up(web, tmp_path / "run").recheck()
+
+
+def test_a_resume_drops_a_proof_whose_file_is_gone(web, tmp_path):
+    coded(web)
+    (web.place / A).unlink()
+    assert "src/a.test.ts" in picked_up(web, tmp_path / "run").recheck()
+
+
+# --- the other readers of one test
+
+
+@pytest.mark.parametrize("how, state", [
+    ("count", "red"), ("!pass", "green"), ("!load nope", "error"),
+    ("!skip", "exit 0, but no test ran: src/a.test.ts has 1, all skipped"),
+    ("!die", "could not start: exit 1 and no results file")])
+def test_one_file_is_read_from_its_results_everywhere(web, how, state):
+    put(web.place, A, how)
+    cmd = web.suite.command(True)
+    got, _ = RedFirstGate(command=cmd).one(cmd, A, web.place)
+    assert got.startswith(state)
+
+
+def test_a_stop_names_the_files_it_leaves_red(web):
+    class Flow(object):
+        steps = [{"gates": [{"gate": "red-test",
+                             "command": web.suite.command(True)}]}]
+
+    put(web.place, A, "count")
+    left = leftred.check(web.start, Flow())
+    assert left["red"] == [(A, "red (AssertionError: expected 3 to be 4 //"
+                            " Object.is equality)")]
+
+
+def test_tests_carried_from_a_commit_have_to_be_red_by_their_results(web):
+    cmd = web.suite.command(True)
+    for how, held in (("count", True), ("!load nope", True), ("!stray", False),
+                      ("!die", False)):
+        put(web.place, A, how)
+        proof, why = redorder.carry_commit(snapshot.take(web.place), "HEAD",
+                                           cmd)
+        assert bool(proof) is held, why
+
+
+def test_a_lost_test_is_not_run_in_a_checkout(web):
+    class Run(object):
+        start = web.start
+        written_red = {B: {"file": B, "step": "tester.md", "bytes": ""}}
+
+    class Flow(object):
+        steps = [{"gates": [{"gate": "red-test",
+                             "command": web.suite.command(True)}]}]
+
+    assert undone.lost(Run(), Flow()) == [
+        (B, "tester.md", "not run: this suite has no replay")]
+
+
+def test_the_lines_to_see_it_by_hand_do_not_promise_a_red_checkout(web):
+    coded(web)
+    r = first(web)
+    passes = [{"step": "worker.md", "gates": [
+        {"gate": "red-first", "ok": True, "detail": r.detail, "tests": r.tests,
+         "command": "node v.mjs run {test} --reporter=junit"
+         " --outputFile={results} --allowOnly=false"}]}]
+    lines = summary.by_hand(passes, web.order.proof, "abcdef0123")
+    assert lines[1] == "    node v.mjs run src/a.test.ts --allowOnly=false"
+    assert "needs the project's packages" in lines[2] and len(lines) == 3

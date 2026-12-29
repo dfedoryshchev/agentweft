@@ -744,14 +744,14 @@ class Order(object):
         it holds."""
         if not self.proof or self.start is None:
             return ""
-        moved = []
+        moved, stays = [], []
         tests = self.proof.get("tests") or {}
         for f, sha in sorted(tests.items()):
             if self._sha_now(f) != sha and not self.held_by_tests(f):
-                moved.append(f)
+                (stays if suitegates.stands(self, f) else moved).append(f)
         kept = self.proof.get("conftests")
         kept = kept if isinstance(kept, dict) else {}
-        self.would_drop = []
+        self.would_drop = stays
         for c in over(tests):
             if self._kept_moved(c, kept[c]) if c in kept \
                     else self._moved_since_start(c):

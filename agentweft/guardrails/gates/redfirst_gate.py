@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from agentweft.guardrails import hostfault, testread, worktree
+from agentweft.guardrails import hostfault, suitegates, testread, worktree
 from agentweft.guardrails.snapshot import _sha, is_test, is_tooling
 
 from .base import Gate, captured, fresh_python, register
@@ -490,6 +490,8 @@ class RedFirstGate(Gate):
         if not (text or "").strip():
             return self.fail("the step answered nothing")
         cmd = self.opts.get("command")
+        if suitegates.of(cmd):
+            return suitegates.red_first(self, cmd.suite)
         if not isinstance(cmd, (list, tuple)) or "{test}" not in cmd:
             return self.broke("command has to be a list with {test} in it")
         results = self.opts.get("results")
@@ -721,6 +723,8 @@ class RedFirstGate(Gate):
         or name error misses what the fix adds, which makes it red. one of
         `skips` whose exit 0 the console reads as a skip or xfail is green
         and added to `would`, as `batch` observes it."""
+        if suitegates.of(cmd):
+            return suitegates.one_said(cmd.suite, test, where)
         r, why = self.ran(cmd, test, where)
         if r is None:
             self.keep(test, why)

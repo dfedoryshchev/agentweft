@@ -35,7 +35,10 @@ def shown(step, results, output):
                        + (named or "the test") + " before any later step"
                        " started, and it failed (" + r.detail + ")")
         if r.gate == "red-first" and r.tests:
-            out.append("- " + step + "'s red-first gate ran each new test on"
+            out.append("- " + step + "'s red-first gate ran each new test file"
+                       " on the place as it is now; red is as the run saw it"
+                       " before the code:" if getattr(r, "files", None) else
+                       "- " + step + "'s red-first gate ran each new test on"
                        " the start commit with only the test files changed,"
                        " then on the place as it is now:")
             out.extend("  - " + said_of(t) for t in r.tests)
