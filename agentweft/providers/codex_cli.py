@@ -497,8 +497,10 @@ class CodexCli(Provider):
             elif kind == "turn.completed":
                 usage = usage_of(event.get("usage"))
             elif kind == "turn.failed":
-                failed = str((event.get("error") or {}).get("message")
-                             or "turn failed")
+                said = event.get("error")
+                said = said.get("message") if isinstance(said, dict) \
+                    else said if isinstance(said, str) else None
+                failed = str(said or "turn failed")
             elif kind == "error" and warned is None:
                 warned = str(event.get("message") or "error")
         done = any(e["type"] == "turn.completed" for e in found)

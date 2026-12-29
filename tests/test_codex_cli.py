@@ -482,3 +482,15 @@ def test_a_local_step_that_asks_no_model_is_refused_before_any_call(
     _, codex, reply = ask(tmp_path, monkeypatch, block=LOCAL)
     assert pair(codex.argv(), "--model") == ["gpt-test-1"]
     assert reply.text == "ok"
+
+
+@pytest.mark.parametrize("error, said", [
+    ("the stream was cut off", "the stream was cut off"),
+    (["the stream was cut off"], "turn failed"),
+    (None, "turn failed"),
+])
+def test_a_failed_turn_of_any_shape_is_a_failed_go(tmp_path, monkeypatch,
+                                                   error, said):
+    out = line(type="turn.failed", error=error) + "\n"
+    _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(exit=1, stdout=out))
+    assert not reply and said in reply.detail
