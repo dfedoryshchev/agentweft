@@ -589,22 +589,29 @@ CHECKS = {"outcome": _outcome, "decision": _decision, "changed": _changed,
 def score_run(folder, correct=None):
     """-> the ladder of the run whose record is `folder`, None when it holds
     no handoff.md of a run that ended."""
-    path = Path(folder) / FILE
-    if not path.is_file() or cut_off(folder):
+    if not (Path(folder) / FILE).is_file() or cut_off(folder):
         return None
-    got = score(path.read_text(encoding="utf-8", errors="replace"), correct)
+    got = score(newest(folder), correct)
     got["run"] = Path(folder).name
     return got
 
 
+def newest(folder):
+    """-> the newest text of the handoff of the run folder `folder`: the one
+    kept beside a handoff.md another program held open."""
+    from agentweft.runner import manifest
+
+    return manifest.newest_handoff(folder).read_text(encoding="utf-8",
+                                                     errors="replace")
+
+
 def cut_off(folder):
-    """whether the handoff.md of the run folder `folder` is the head its last
+    """whether the handoff of the run folder `folder` is the head its last
     finished step left (`runner/underway.py`): the run was cut off, or still
     works, so there is no handoff of it to score."""
     from agentweft.runner import underway
 
-    return underway.is_one((Path(folder) / FILE).read_text(
-        encoding="utf-8", errors="replace").split("\n"))
+    return underway.is_one(newest(folder).split("\n"))
 
 
 def runs_in(folders):

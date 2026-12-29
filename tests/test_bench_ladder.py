@@ -2,13 +2,14 @@
 program. the strict 0-3 score is 3 on every run now, so it tells nothing
 apart; the ladder tells a 6 from a 9, per path.
 """
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, ".")
 from agentweft.bench import __main__ as bench
 from agentweft.bench import ladder
-from agentweft.runner import front, stops
+from agentweft.runner import front, manifest, stops, underway
 
 HERE = Path(__file__).parent / "ladder"
 DONE = (HERE / "done-fix.md").read_text(encoding="utf-8")
@@ -321,6 +322,20 @@ def test_score_run_passes_the_hidden_verdict_through(tmp_path):
     scored = ladder.score_run(tmp_path, correct=False)
     assert outcome_point(scored)["got"] == 0
     assert outcome_point(scored)["name"] == "outcome true"
+
+
+def test_a_finished_run_whose_handoff_was_held_open_is_scored_on_its_end(
+        tmp_path):
+    held = tmp_path / "handoff.md"
+    held.write_text("# f r-1: " + underway.MARK + "a.md\n\n" + underway.SAID
+                    + "\n", encoding="utf-8")
+    assert ladder.runs_in([str(tmp_path)]) == []
+    late = tmp_path / manifest.LATE
+    late.write_text(DONE, encoding="utf-8")
+    after = held.stat().st_mtime_ns + 10 ** 9
+    os.utime(late, ns=(after, after))
+    assert ladder.runs_in([str(tmp_path)]) == [tmp_path]
+    assert ladder.score_run(tmp_path)["points"] == ladder.score(DONE)["points"]
 
 
 def test_the_bench_takes_the_hidden_suites_verdicts(tmp_path, capsys):
