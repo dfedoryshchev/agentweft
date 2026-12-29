@@ -245,9 +245,11 @@ helper, in a helper file or a conftest is no copy. the tests each step added are
 over a resume with the rest of the run's state.
 
 a case a reviewer sent for (`WOULD PASS`) is kept with each go of the step it
-went to and the test ids that go added, and whether its red-test gate held
-them red. a test written for the case that the tree no longer holds, that no
-`WRONG TEST` line or ruling names and that no later go held red replaced (the
+went to and the test ids that go added, and what its red-test gate showed of
+them on the start commit: `red`, and `pin` when one is green there and was let
+through as a pin. a test written for the case that the tree no longer holds,
+that no `WRONG TEST` line or ruling names and that no later go let through
+replaced (the
 case moved into another test, or written again under another name), is
 listed the same way: `tester.md removed the case reviewer.md sent for:
 <id>`. both readers run on a run that stopped too (not on an interrupt),
@@ -1983,7 +1985,8 @@ another language; `suite`, how the suite of the step that wrote the code
 ran once the case was in, `ok` and what each gate said, when it ran), and
 `won`, what the reviewer's pass bought: `caught`
 when `red` is true, `caught-test-gap` when it is false and the test writer's
-red-test gate showed the case red on the start commit, absent otherwise. the
+red-test gate showed the case red on the start commit, absent otherwise (a
+case green there too is a pin, which shows no gap). the
 handoff and the retro read the reviewer's pass by it. the steps after
 it go again in the flow's order, the one that wrote the code told the case
 may pass already, so the suite holds the code to the case too. the case has

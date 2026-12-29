@@ -1001,9 +1001,7 @@ def go(leg):
             tests_kept = undone.written(run, step)
             if case_for and step == case_for["writer"]:
                 wouldpass.wrote(case_for["record"], case_for["before"],
-                                run.start, entry.seq, any(
-                                    getattr(g, "gate", None) == "red-test"
-                                    and g.ok for g in entry.gates))
+                                run.start, entry.seq, entry.gates)
                 tests_kept = True
             if red_first_held(run, entry.gates, step) or tests_kept:
                 keep_state(run)

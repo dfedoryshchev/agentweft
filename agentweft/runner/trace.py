@@ -1028,17 +1028,30 @@ def routed(case, gates=()):
     """-> what the reviewer's pass a test writer's `case` came from won, read
     off the test writer's line: caught when the case failed on the code,
     caught-test-gap when it passed there and the test writer's red-test gate
-    showed it red on the start commit, None when the record shows neither."""
+    showed it red on the start commit, None when the record shows neither, as
+    for a case that is green there too, a pin."""
     if not isinstance(case, dict):
         return None
     if case.get("red"):
         return "caught"
-    if case.get("red") is False and any(
-            g.get("gate") == "red-test" and g.get("ok") and not g.get("skipped")
-            and not g.get("broke") and not g.get("issue")
-            for g in gates or () if isinstance(g, dict)):
+    if case.get("red") is False and shown_on_start(gates)[0]:
         return "caught-test-gap"
     return None
+
+
+def shown_on_start(gates):
+    """-> (red, pin) of the red-test gates that passed in `gates`, the lines
+    of a pass: whether one showed a test red on the start commit, and whether
+    one took a test that is green there as a pin (`RedTestGate.pinned`), which
+    shows no red. a gate that kept no `tests` ran nothing but reds."""
+    ran = [g.get("tests") for g in gates or () if isinstance(g, dict)
+           and g.get("gate") == "red-test" and g.get("ok")
+           and not g.get("skipped") and not g.get("broke")
+           and not g.get("issue")]
+    return (any(not tests or any(t.get("before") == "red" for t in tests)
+                for tests in ran),
+            any(t.get("counts") == "pin" for tests in ran
+                for t in tests or ()))
 
 
 def found_in(block):

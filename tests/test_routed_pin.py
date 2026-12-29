@@ -271,6 +271,67 @@ def test_a_run_goes_on_past_a_routed_pin_and_its_head_says_it(tmp_path,
     assert "would" not in red
 
 
+def test_a_go_that_only_pinned_its_case_is_kept_as_a_pin(tmp_path,
+                                                        monkeypatch):
+    answers = {"planner.md": [PLAN], "tester.md": [TESTER, A_PIN],
+               "worker.md": [WORKER], "reviewer.md": [NAMED],
+               "reviewer-runs.md": [OK]}
+    writes = {"tester.md": [("tests/test_mul.py", RIGHT),
+                            ("tests/test_stays.py", STAYS)],
+              "worker.md": [("calc.py", AFTER)]}
+    folder = run_it(tmp_path, monkeypatch, answers, writes)[3]
+    said = [json.loads(l) for l in (folder / "steps.jsonl").read_text(
+        encoding="utf-8").split(NL) if l.strip()]
+    assert (said[3]["step"], said[3]["outcome"], said[3]["won"]) == (
+        "reviewer.md", "routed", "none")
+    assert said[4]["case"]["red"] is False and "won" not in said[4]["case"]
+    kept = json.loads((folder / "rulings.json").read_text(encoding="utf-8"))
+    [go] = kept["state"]["cases"][0]["goes"]
+    assert (go["ids"], go["red"], go["pin"]) == (
+        ["tests/test_stays.py::test_add_stays"], False, True)
+    assert "caught-test-gap" not in (folder / "handoff.md").read_text(
+        encoding="utf-8")
+
+
+PIN_LINE = {"test": "t.py::a", "before": "green", "counts": "pin"}
+RED_LINE = {"test": "t.py::b", "before": "red"}
+
+
+@pytest.mark.parametrize("more, won", [
+    ({"tests": [PIN_LINE]}, None),
+    ({"tests": [PIN_LINE, RED_LINE]}, "caught-test-gap"),
+    ({"tests": [RED_LINE]}, "caught-test-gap"),
+    ({}, "caught-test-gap"), ({"tests": None}, "caught-test-gap"),
+    ({"skipped": True}, None), ({"issue": "could not run"}, None)])
+def test_only_a_case_shown_red_is_a_caught_test_gap(more, won):
+    from agentweft.runner import trace
+
+    line = dict({"gate": "red-test", "ok": True, "detail": "x"}, **more)
+    assert trace.routed({"seq": 1, "red": False}, [line]) == won
+    # a case that failed on the code is caught whatever the start showed
+    assert trace.routed({"seq": 1, "red": True}, [line]) == "caught"
+
+
+@pytest.mark.parametrize("later, named", [
+    ({"red": True}, False), ({"red": False, "pin": True}, False),
+    ({"red": False}, True)])
+def test_a_case_a_later_go_put_back_as_a_pin_is_not_named_removed(
+        monkeypatch, later, named):
+    import types
+
+    from agentweft.runner import undone, wouldpass
+
+    monkeypatch.setattr(undone, "there_now", lambda start, i: i == "t.py::b")
+    monkeypatch.setattr(undone, "routed", lambda run, i: False)
+    run = types.SimpleNamespace(start=types.SimpleNamespace(hashed=True),
+                                cases=[{"writer": "tester.md",
+                                        "step": "reviewer.md", "goes": [
+                                            {"ids": ["t.py::a"], "red": True},
+                                            dict({"ids": ["t.py::b"]},
+                                                 **later)]}])
+    assert bool(wouldpass.removed(run)) is named
+
+
 def a_pass(name, tests, detail="red, exit 1 (on the start commit)", case=None):
     return {"step": "tester.md", "case": case, "block": {}, "gates": [
         {"gate": name, "ok": True, "detail": detail, "tests": tests,
