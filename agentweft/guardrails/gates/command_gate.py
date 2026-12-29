@@ -146,7 +146,7 @@ class CommandGate(Gate):
         host's own fault carries it as `host`, to be run again."""
         try:
             with fresh_python(where=self.where or ".") as env:
-                r = captured(argv, subprocess.run,
+                r = captured(argv, subprocess.run, floor=True,
                              cwd=str(self.where) if self.where else None,
                              env=env,
                              timeout=int(self.opts.get("timeout", 60)))

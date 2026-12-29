@@ -1,6 +1,7 @@
 """which pytest config's addopts a gate's run takes, and how it reads them,
 held exactly: each case here kills a mutant the gates' own tests let
 through."""
+import sys
 import types
 
 import pytest
@@ -100,3 +101,38 @@ def test_only_a_result_that_broke_is_the_machines():
          "a plain fail"])
 def test_what_a_gate_could_not_do(how, said):
     assert base.issue_of(failed(**how)) == said
+
+
+FLOORED = """def pytest_addoption(parser):
+    parser.addoption("--cov", default="")
+    parser.addoption("--cov-fail-under", default=None)
+
+
+def pytest_sessionfinish(session):
+    if float(session.config.getoption("--cov-fail-under") or 95) > 0:
+        session.exitstatus = 1
+"""
+
+
+@pytest.mark.parametrize("named, code", [(["tests/test_a.py::test_ok"], 0),
+                                         (["tests/test_a.py"], 0), ([], 1),
+                                         (["--ignore", "tests/test_b.py"],
+                                          1)])
+def test_a_floor_on_the_suites_coverage_is_not_put_to_a_run_of_named_tests(
+        tmp_path, named, code):
+    from agentweft.guardrails.gates.command_gate import CommandGate
+
+    for rel, text in (("conftest.py", FLOORED),
+                      ("pytest.ini", "[pytest]\naddopts = --cov=a\n"),
+                      ("tests/test_a.py", "def test_ok():\n    pass\n")):
+        (tmp_path / rel).parent.mkdir(exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    with base.fresh_python(where=tmp_path) as env:
+        r = base.captured([sys.executable, "-m", "pytest", "-q"] + named,
+                          cwd=str(tmp_path), env=env, timeout=120)
+    assert "1 passed" in r.stdout
+    assert r.returncode == code
+    # a flow's own command is held to the floor, whatever files it names
+    gate = CommandGate(command=[sys.executable, "-m", "pytest", "-q"] + named)
+    gate.where = tmp_path
+    assert not gate.run("").ok

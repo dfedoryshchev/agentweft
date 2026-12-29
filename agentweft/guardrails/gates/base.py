@@ -10,6 +10,7 @@ import re
 import shlex
 import subprocess
 import tempfile
+from pathlib import Path
 
 from agentweft.guardrails import redact
 # the provider credentials the run may hold: a gate runs the project's
@@ -44,7 +45,7 @@ def decoded(line):
 REAL_RUN = subprocess.run
 
 
-def captured(argv, run=None, **how):
+def captured(argv, run=None, floor=False, **how):
     """-> the finished process of `argv` with its stdout and stderr as plain
     text (`plain`): what the child is handed, its environment included, is
     left as the caller gave it. `run` is the caller's own `subprocess.run`,
@@ -56,7 +57,12 @@ def captured(argv, run=None, **how):
     a leg asked to stop ends it at once. a bare python first word starts
     the interpreter `interpreter.started` names for it, by its full path,
     so the operating system searches nothing (raises its NoInterpreter, a
-    FileNotFoundError, when none is named)."""
+    FileNotFoundError, when none is named). a run of named tests is held to
+    no floor on the coverage of the whole suite (`unfloored`), but where
+    `floor` says that the command is the flow's own, whose exit it wants."""
+    env = None if floor else unfloored(argv, how.get("cwd"), how.get("env"))
+    if env is not None:
+        how["env"] = env
     if run is not None and run is not REAL_RUN:
         r = run(argv, capture_output=True, **how)
         r.stdout, r.stderr = plain(r.stdout), plain(r.stderr)
@@ -211,6 +217,49 @@ def toml_addopts(path):
     if isinstance(said, list):
         return shlex.join(str(w) for w in said)
     return said if isinstance(said, str) else None
+
+
+# pytest's options whose value, a word of its own, may be a file and is no
+# test asked for
+VALUED = ("--ignore", "--ignore-glob", "--deselect", "-k", "-m", "-c", "-p")
+
+
+def names_tests(argv):
+    """whether `argv` starts pytest on named test files or ids, not on the
+    whole suite or a folder of it."""
+    from agentweft.guardrails.starttests import pytest_at
+
+    at = pytest_at(argv)
+    if at is None:
+        return False
+    words = [str(w) for w in argv[at:]]
+    return any(not w.startswith("-") and before not in VALUED
+               and w.partition("::")[0].endswith(".py")
+               for before, w in zip(words, words[1:]))
+
+
+def unfloored(argv, cwd, env):
+    """-> `env` for a command started in `cwd`: as it is, but where `argv`
+    runs named tests and the place's addopts, or the ones in `env`, measure
+    coverage with pytest-cov. it ends a run under the project's floor with
+    the exit of a failed test, and one test alone never covers what the
+    suite does: a green one would read as red, and a red one prove nothing.
+    so the floor is off there, the way pytest-cov's own option says it."""
+    if not names_tests(argv):
+        return env
+    out = dict(os.environ if env is None else env)
+    said = out.get("PYTEST_ADDOPTS") or ""
+    placed = None
+    here = os.path.abspath(cwd or ".")
+    for folder in [here] + [str(p) for p in Path(here).parents]:
+        placed = place_addopts(folder)
+        if placed is not None or os.path.exists(os.path.join(folder, ".git")):
+            break
+    if not re.search(r"(?:^|\s)[\"']?--cov(?=[=\s\"']|$)",
+                     said + " " + (placed or "")):
+        return env
+    out["PYTEST_ADDOPTS"] = (said + " --cov-fail-under=0").strip()
+    return out
 
 
 def runs_something(addopts):
