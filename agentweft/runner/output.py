@@ -112,7 +112,9 @@ def resumed_of(argv):
 def run(fmt, main):
     """-> the exit code of a run on a JSON face; `main` runs the leg."""
     from .begin import RUN_ID, given_wrong, let_go_ids, new_run_id
+    from .engine import console
 
+    console()
     out = sys.stdout
     kept = Kept(sys.stderr)
     flow = sys.argv[1] if len(sys.argv) > 1 else None

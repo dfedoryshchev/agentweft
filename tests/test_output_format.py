@@ -194,3 +194,25 @@ def test_run_py_takes_the_output_format_as_agentweft_does(tmp_path, argv,
                                                     "could_not_start")
     else:
         assert "takes one of" in proc.stdout
+
+
+@pytest.mark.parametrize("fmt", ["json", "stream-json"])
+def test_a_question_in_any_script_reaches_a_pipe_of_another_code_page(
+        tmp_path, monkeypatch, fmt):
+    import io
+
+    asked = "which db, " + chr(0x6f22) + chr(0x5b57) + "?"
+    a_flow(tmp_path, monkeypatch, "f", TWO)
+    monkeypatch.setattr(engine, "call",
+                        lambda *a, **k: ("NEEDS: " + asked + NL, False))
+    monkeypatch.delenv(events.ON, raising=False)
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+    events._KNOWN.clear()
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout",
+                        io.TextIOWrapper(raw, encoding="cp1252"))
+    monkeypatch.setattr(sys, "argv", ["agentweft", "f", "--force",
+                                      "--output-format", fmt])
+    assert cli.entrypoint() == 5
+    said = json.loads(raw.getvalue().decode("utf-8").splitlines()[-1])
+    assert asked in said["questions"][0]["text"]
