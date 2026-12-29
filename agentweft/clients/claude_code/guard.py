@@ -52,6 +52,9 @@ SKILLS = Path(__file__).resolve().parents[2] / "integrations" / \
 SERVER = "agentweft"
 PLUGIN = "agentweft"
 OWN = ("mcp__" + SERVER + "__", "mcp__plugin_" + PLUGIN + "_" + SERVER + "__")
+# the server's tools (`server.TOOLS`): another server's own key may open with
+# this one's (`agentweft__files`), so its tools do too
+TOOLS = ("run_start", "run_wait", "run_answer", "run_cancel", "run_offer")
 SHELLS = ("Bash", "PowerShell")
 WRITES = SHELLS + ("Edit", "Write", "MultiEdit", "NotebookEdit")
 WORDS_READ = "Read, Glob or Grep"
@@ -98,7 +101,7 @@ def class_of(raw):
         return "read"
     if tool in TASKS or tool in SESSION:
         return "session"
-    if tool.startswith(OWN):
+    if tool in [own + name for own in OWN for name in TOOLS]:
         return "own"
     if own_skill(raw):
         return "own_skill"

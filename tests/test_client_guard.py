@@ -84,3 +84,23 @@ def test_a_shell_call_names_no_paths_and_keeps_its_command(tmp_path):
                                  "tool_input": {"command": "ls /x"}})
     assert (call["paths"], call["command"]) == ([], "ls /x")
     assert rule.targets(call) == [str(tmp_path)]
+
+
+@pytest.mark.parametrize("tool", [
+    "mcp__agentweft__files__write_file",
+    "mcp__plugin_agentweft_agentweft__files__write_file"])
+def test_another_server_whose_name_opens_with_agentweft_s_is_not_its_own(
+        held, tool):
+    raw = {"tool_name": tool, "cwd": str(held),
+           "tool_input": {"path": str(held / "a.py"), "content": "x"}}
+    assert guard.main(stdin=io.StringIO(json.dumps(raw)),
+                      stderr=io.StringIO()) == guard.REFUSE
+
+
+def test_every_tool_of_agentweft_s_own_server_passes_in_a_held_place(held):
+    from agentweft.mcp import server
+
+    for name in server.TOOLS:
+        raw = {"tool_name": "mcp__agentweft__" + name, "cwd": str(held)}
+        assert guard.main(stdin=io.StringIO(json.dumps(raw)),
+                          stderr=io.StringIO()) == 0, name
