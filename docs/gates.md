@@ -810,7 +810,8 @@ from that commit (`agentweft/guardrails/snapshot.py`). after the step, a test
 file whose content is not what it was is one the run wrote or changed; it
 does not matter whether a step committed it. a test file is one under a test
 path (`tests/`, `test/`, `spec/`, `__tests__/`) or named like one
-(`test_x.py`, `x_test.py`, `x.test.ts`, `XTests.cs`), never one of the
+(`test_x.py`, `x_test.py`, `x.test.ts`, `XTests.cs`), or the snapshot a js
+test keeps beside it (`__snapshots__/x.test.ts.snap`), never one of the
 runner's own `.md` files under `facts/` (`facts/tests/test_x.py.md` is the
 store's, not a test). a python test in it is
 new when its name was not in the file at the start or its code is not what it
@@ -1348,8 +1349,7 @@ in `gates.md`:
   (`deleted with its file`).
 - test files in other languages named like one (`*.test.ts`, `*Tests.cs`,
   `*_test.go`) are compared by line: one removed or rewritten counts. so is a
-  snapshot under a test folder (`tests/__snapshots__/x.test.ts.snap`), since
-  it holds what a test expects. other files under a test folder are not read.
+  snapshot (`__snapshots__/x.test.ts.snap`), since it holds what a test expects. other files under a test folder are not read.
 - a test added to a file the run found is the run's own and passes, as
   `<file>: 1 test added, none the run started with changed`; red-first
   proves it. handoff.md's rulings section reads the file the same way at the

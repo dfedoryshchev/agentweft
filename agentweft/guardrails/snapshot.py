@@ -40,7 +40,8 @@ RUNNER_CONFIG = TOOLING_NAMES + (".pytest.ini", "pytest.toml", ".pytest.toml",
 
 TEST_PATH = re.compile(r"(^|/)(tests?|spec|__tests__)/|(^|/)test_[^/]*\.py$"
                        r"|_tests?\.py$|\.(test|spec)\.[cm]?[jt]sx?$"
-                       r"|Tests?\.cs$|_test\.go$")
+                       r"|Tests?\.cs$|_test\.go$"
+                       r"|(^|/)__snapshots__/[^/]+\.snap$")
 # a file that is itself one test to run, for the languages whose test ids
 # this module cannot read out of the source
 TEST_MODULE = re.compile(r"^test_.*\.py$|_test\.py$")

@@ -9,7 +9,7 @@ import sys
 import pytest
 
 sys.path.insert(0, ".")
-from agentweft.guardrails import snapshot, testedits
+from agentweft.guardrails import redorder, snapshot, testedits
 
 NL = chr(10)
 SNAP = "tests/__snapshots__/sum.test.ts.snap"
@@ -72,6 +72,59 @@ def test_a_new_snapshot_file_is_a_test_change_and_no_test_to_run(place):
     assert start.product_changed() == []
     assert [r for r, _ in start.test_changes()] == [rel]
     assert start.new_test_ids() == []
+
+
+@pytest.mark.parametrize("rel, test", [
+    ("src/__snapshots__/a.test.tsx.snap", True),
+    ("__snapshots__/a.test.ts.snap", True),
+    ("src/[id]/__snapshots__/a b.test.ts.snap", True),
+    ("src/a.snap", False), ("src/my__snapshots__/a.snap", False),
+    ("src/__snapshots__/deep/a.snap", False),
+    ("src/__snapshots__/readme.md", False)])
+def test_a_snapshot_kept_beside_a_test_is_a_test_file(rel, test):
+    assert snapshot.is_test(rel) is test
+    assert snapshot.is_spec(rel) is False
+
+
+BESIDE = "src/__snapshots__/a.test.ts.snap"
+
+
+def test_a_snapshot_written_beside_a_test_is_no_product_change(tmp_path):
+    git(tmp_path, "init", "-q")
+    put(tmp_path, "src/a.test.ts", "test('a', () => {})" + NL)
+    put(tmp_path, BESIDE, HEAD + ADDS)
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "start")
+    start = snapshot.take(tmp_path)
+    put(tmp_path, "src/__snapshots__/b.test.ts.snap", HEAD)
+    assert start.product_changed() == [] and start.new_test_ids() == []
+    put(tmp_path, BESIDE, HEAD + ADDS.replace("3", "4"))
+    assert start.product_changed() == []
+    assert [p for p, how, _ in edits(start) if how] == [BESIDE]
+
+
+def test_a_step_that_writes_tests_may_leave_the_snapshot_of_one(tmp_path):
+    put(tmp_path, "src/util.ts", "export const a = 1" + NL)
+    order = redorder.Order(snapshot.take(tmp_path))
+    order.watch("tester.md", "tests")
+    put(tmp_path, "src/a.test.ts", "test('a', () => {})" + NL)
+    put(tmp_path, BESIDE, HEAD + ADDS)
+    assert order.after("tester.md", "tests") == ""
+
+
+def test_a_carried_snapshot_is_no_test_to_see_red(tmp_path):
+    git(tmp_path, "init", "-q")
+    put(tmp_path, "src/util.ts", "export const a = 1" + NL)
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "start")
+    put(tmp_path, "src/a.test.ts", "test('a', () => {})" + NL)
+    put(tmp_path, BESIDE, HEAD + ADDS)
+    ran = tmp_path.parent / (tmp_path.name + "-ran.txt")
+    proof, why = redorder.carry_commit(snapshot.take(tmp_path), "HEAD", [
+        sys.executable, "-c", "import sys; open(sys.argv[1], 'a').write("
+        "sys.argv[2] + '|'); sys.exit(1)", str(ran), "{test}"])
+    assert why == "" and list(proof["tests"]) == ["src/a.test.ts"]
+    assert ran.read_text(encoding="utf-8") == "src/a.test.ts|"
 
 
 @pytest.mark.parametrize("rel, read", [

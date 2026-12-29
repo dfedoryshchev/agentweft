@@ -1403,7 +1403,8 @@ def carry_commit(start, rev, cmd):
         return None, "git could not tell what changed since " + rev
     rels = set(rel for rel in diff.split("\0") if rel)
     rels.update(rel for rel, data in start.loose.items() if data is not None)
-    rels = sorted(rel for rel in rels if is_test(rel) and rel in start.tests)
+    rels = sorted(rel for rel in rels if is_test(rel) and rel in start.tests
+                  and not testedits.SNAPS.search(rel))
     if not rels:
         return None, ("no test file changed between " + rev + " and the place"
                       " as it starts")
