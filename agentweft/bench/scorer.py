@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
 from agentweft.guardrails import testread
-from agentweft.runner import ruling, stops, tree
+from agentweft.runner import retro, ruling, stops, tree
 
 FEATURE = "feature"
 PROBE = "probe"
@@ -166,8 +166,10 @@ def asked(line, trail, place=None):
 def outcome(stopped, record, trail=None, place=None):
     """-> the run's one outcome word, read off the cause its record names.
     a decline ends the run with no stop reason, so the last line's cause is
-    read whether or not there is one."""
-    lines = record if stopped else record[-1:]
+    read whether or not there is one. the retro looks back after the run has
+    ended, so its line is never the one the run ended on."""
+    lines = record if stopped else [
+        l for l in record if l.get("step") != retro.STEP][-1:]
     last = next((l for l in reversed(lines) if l.get("cause")), None)
     if last is not None:
         if last["cause"] == stops.PARKED and not asked(last, trail, place):

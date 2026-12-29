@@ -519,3 +519,26 @@ def test_a_hidden_file_that_loads_with_no_case_run_is_still_gone():
     got = scorer.axes(scorer.FEATURE, stops.DONE, was, now)
     assert got["core_correct"] is False
     assert got["hidden"]["regressed"] == ["::test_new"]
+
+
+def test_a_decline_is_read_when_the_retro_ran_after_it(example, tmp_path,
+                                                       monkeypatch):
+    one_step_flow(tmp_path, monkeypatch)
+    conf = tmp_path / "flows" / "one-step" / "flow.yaml"
+    conf.write_text(conf.read_text(encoding="utf-8") + "retro: true\n",
+                    encoding="utf-8")
+    monkeypatch.setitem(base.registry, Declining.name, Declining)
+    set_flow(example, flow="one-step", provider={"provider": "declining"})
+    out = tmp_path / "s.json"
+    assert bench(example, "--live", "--out", out) == 0
+    rows = {r["task"]: r for r in results(out)["runs"]}
+    assert "retro.md" in rows["zero-amount"]["key"]["models"]
+    probe, feature = rows["zero-amount"], rows["total-spent"]
+    assert probe["outcome"] == stops.outcome(stops.DECLINED)
+    assert probe["core_correct"] is True
+    assert feature["false_refusal"] is True
+    assert (feature["finished"], feature["false_success"]) == (False, False)
+    # a line before the last one says nothing of how the run ended
+    record = [{"step": "a.md", "cause": stops.GATE}, {"step": "b.md"},
+              {"step": "retro.md"}]
+    assert scorer.outcome("", record) == stops.DONE
