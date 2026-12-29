@@ -62,7 +62,8 @@ def read(path):
             took = capped(line)
             called = calls_of(line)
             tokens, calls = out.get(step, [0, 0])
-        except (ValueError, KeyError, TypeError, AttributeError):
+        except (ValueError, KeyError, TypeError, AttributeError,
+                RecursionError):
             continue
         out[step] = [None if tokens is None or took is None
                      else tokens + took, calls + called]

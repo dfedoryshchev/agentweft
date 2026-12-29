@@ -200,7 +200,7 @@ def load(folder):
         return None
     try:
         return json.loads(path.read_bytes().decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
         raise ValueError(str(path) + " can't be read (cut short or not a"
                          " run's record), so the connectors the run started"
                          " with are not known")

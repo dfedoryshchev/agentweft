@@ -388,3 +388,56 @@ def test_a_manifest_nested_too_deep_for_json_is_no_manifest(tmp_path):
     (tmp_path / manifest.FILE).write_bytes(b"[" * 200000)
     assert manifest.load(tmp_path) is None
     assert manifest.legs(tmp_path) == ([tmp_path], None)
+
+
+DEEP = "[" * 200000
+
+
+def deepened(tmp_path, monkeypatch, name):
+    """-> a parked run of a flow, one file of its record nested too deep for
+    json: what a disk that lost a page, or a hand, leaves."""
+    from agentweft.runner import state
+
+    a_flow(tmp_path, monkeypatch, "deep", PARK_AFTER_A,
+           tail="max_calls: 50" + NL)
+    asked = asking(monkeypatch)
+    assert run(monkeypatch, "deep", "--force") == stops.exit_code(stops.PARKED)
+    [first] = folders(tmp_path)
+    assert first.parent == state.RUNS
+    asked.clear()
+    path = first / name
+    if name == "steps.jsonl":
+        with open(path, "ab") as f:
+            f.write(DEEP.encode("utf-8") + b"\n")
+    else:
+        path.write_text(DEEP, encoding="utf-8")
+    return first, asked
+
+
+def test_an_earlier_run_s_line_nested_too_deep_does_not_stop_the_next_run(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import cli
+
+    deepened(tmp_path, monkeypatch, "steps.jsonl")
+    assert run(monkeypatch, "deep", "--force") == stops.exit_code(stops.PARKED)
+    capsys.readouterr()
+    monkeypatch.setattr(sys, "argv", ["agentweft", "spend"])
+    assert cli.entrypoint() == 0
+    assert "deep  2 runs" in capsys.readouterr().out
+
+
+def test_a_rulings_record_nested_too_deep_is_one_that_cannot_be_read(
+        tmp_path, monkeypatch):
+    first, asked = deepened(tmp_path, monkeypatch, "rulings.json")
+    assert run(monkeypatch, "deep", "--force", "--resume",
+               first.name) == stops.EXIT_OK
+    assert steps_of(asked) == ["b.md", "c.md"]
+
+
+def test_a_selection_nested_too_deep_refuses_the_resume_by_its_name(
+        tmp_path, monkeypatch, capsys):
+    first, asked = deepened(tmp_path, monkeypatch, "selection.json")
+    capsys.readouterr()
+    assert run(monkeypatch, "deep", "--force", "--resume", first.name) == 1
+    assert "selection.json can't be read" in capsys.readouterr().out
+    assert asked == []

@@ -173,7 +173,8 @@ class Kept(object):
                 encoding="utf-8"))
             earlier = [w for w in data.get("written") or []
                        if w.get("sha256") in self.found]
-        except (OSError, ValueError, AttributeError, TypeError):
+        except (OSError, ValueError, AttributeError, TypeError,
+                RecursionError):
             self.found = []
             self.save()
             return

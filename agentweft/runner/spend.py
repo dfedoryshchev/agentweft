@@ -108,7 +108,7 @@ def read_steps(folder):
     for text in path.read_bytes().decode("utf-8", "replace").split("\n"):
         try:
             line = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(line, dict):
             out.append(line)
