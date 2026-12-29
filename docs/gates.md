@@ -696,8 +696,9 @@ each gate keeps its own demand over the one reading:
   rule the red-first gate labels it with. every right version passes the case
   when the version the reviewer named is wrong about a default the change
   leaves alone, so no go could show it red. the pass reads `pins current
-  behaviour: <test>, green on the code as the run found it and red only
-  against the version the reviewer named: <version>`, never `red`, its record
+  behaviour: <test>, green on the code as the run found it, not run against
+  the version the reviewer named: <version>`, never `red`: nothing shows that
+  the test catches that version, or that it asserts anything. its record
   keeps the test with `counts: pin`, and the handoff's red-first line says how
   many such cases there are and names them. a second reader of the `TEST:`
   line (`runner/testline.py`) runs beside the gate's own and decides nothing:

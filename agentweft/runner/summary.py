@@ -1291,8 +1291,8 @@ def pins_said(passes):
     one = len(pins) == 1
     return ("; " + str(len(pins)) + (" case" if one else " cases")
             + " a review routed " + ("pins" if one else "pin") + " current"
-            " behaviour, red only against the version the reviewer named: "
-            + ", ".join(pins))
+            " behaviour, green on the code as the run found it, not run"
+            " against the version the reviewer named: " + ", ".join(pins))
 
 
 ON_START = "on the start commit"

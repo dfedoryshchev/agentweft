@@ -118,8 +118,9 @@ def test_a_routed_case_green_on_the_start_commit_is_a_pin(ran, page, test, id):
     r = gate(ran).run(page)
     assert r.ok, r.detail
     assert r.detail.startswith("pins current behaviour: " + id)
-    assert "red only against the version the reviewer named" in r.detail
-    assert WRONG in r.detail
+    assert ("green on the code as the run found it, not run against the version"
+            " the reviewer named: " + WRONG) in r.detail
+    assert "red only against" not in r.detail
     assert [(t["test"], t["before"], t["counts"]) for t in r.tests] == [
         (id, "green", "pin")]
     assert not r.would
@@ -258,9 +259,10 @@ def test_a_run_goes_on_past_a_routed_pin_and_its_head_says_it(tmp_path,
     assert code == stops.EXIT_OK
     head = (folder / "handoff.md").read_text(encoding="utf-8")
     [line] = [l for l in head.split(NL) if l.startswith("suite: ")]
-    assert ("1 case a review routed pins current behaviour, red only against"
-            " the version the reviewer named: tests/test_stays.py::"
-            "test_add_stays") in line
+    assert ("1 case a review routed pins current behaviour, green on the code"
+            " as the run found it, not run against the version the reviewer"
+            " named: tests/test_stays.py::test_add_stays") in line
+    assert "red only against" not in head
     assert "red on the start commit" not in line
     kept = [json.loads(l) for l in (folder / "steps.jsonl").read_text(
         encoding="utf-8").split(NL) if l.strip()][4]["gates"]

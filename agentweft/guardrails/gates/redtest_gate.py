@@ -381,8 +381,8 @@ class RedTestGate(Gate):
         for t in record:
             t["test"] += cases.get(t["test"], "")
         r = self.ok(PINS + ", ".join(t["test"] for t in record) + ", green on"
-                    " the code as the run found it and red only against the"
-                    " version the reviewer named: " + wrong)
+                    " the code as the run found it, not run against the version"
+                    " the reviewer named: " + wrong)
         r.tests = record
         return r
 
