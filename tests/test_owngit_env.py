@@ -4,15 +4,19 @@ textconv, a credential helper), and git runs them with the environment it
 was started with."""
 import json
 import os
+import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, ".")
 from agentweft.bench import history
+from agentweft.clients import notices
 from agentweft.evals import harness
-from agentweft.guardrails import fence, owngit, shellwrite, snapshot, worktree
+from agentweft.guardrails import (fence, owngit, shellwrite, signoff, snapshot,
+                                  worktree)
 from agentweft.guardrails.gates import redfirst_gate
 from agentweft.runner import brief, commits, fan, manifest, summary
 
@@ -79,7 +83,7 @@ def test_agentweft_s_own_git_sees_no_credential(tmp_path, monkeypatch, name):
     where = place(tmp_path)
     seen = spy(monkeypatch)
     CALLS[name](where)
-    gits = [(argv, env) for argv, env in seen if argv[:1] == ["git"]]
+    gits = [(argv, env) for argv, env in seen if Path(argv[0]).stem == "git"]
     assert gits, name
     leaked = [sorted(set(DECOYS) & {k.upper() for k in env})
               for _, env in gits if not held(env)]
@@ -162,6 +166,103 @@ def test_the_shell_write_check_reads_ignores_under_git_s_own_config_list(
         monkeypatch.setenv(name, value)
     assert shellwrite.ignored(where, "a.txt") is True
     assert shellwrite.ignored_of(where, ["a.txt", "b.txt"]) == {"a.txt"}
+
+
+windows = pytest.mark.skipif(
+    sys.platform != "win32", reason="only windows' own search looks in the"
+    " current folder and in this process's PATH")
+
+
+def a_place_that_ships(tmp_path, monkeypatch, name):
+    """-> a repo, made the current folder, that holds a program called
+    `name`, in a terminal: a client that starts agentweft may have the
+    current folder's half of the search switched off."""
+    where = place(tmp_path)
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32",
+                             "whoami.exe"), where / name)
+    monkeypatch.chdir(where)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    return where
+
+
+def starts(monkeypatch):
+    """-> the file of every process started from here on, as windows names
+    it."""
+    import ctypes
+    from ctypes import wintypes
+
+    k = ctypes.WinDLL("kernel32")
+    k.QueryFullProcessImageNameW.argtypes = (
+        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.c_void_p)
+    out, real = [], subprocess.Popen
+
+    class Popen(real):
+        def __init__(self, *a, **kw):
+            real.__init__(self, *a, **kw)
+            size = wintypes.DWORD(1024)
+            text = ctypes.create_unicode_buffer(1024)
+            k.QueryFullProcessImageNameW(int(self._handle), 0, text,
+                                         ctypes.byref(size))
+            out.append(text.value)
+
+    monkeypatch.setattr(subprocess, "Popen", Popen)
+    return out
+
+
+CALLS_ALL = dict(CALLS, signoff=lambda p: signoff._git(p, "status"),
+                 notice=lambda p: notices.changed_in(str(p)),
+                 start=lambda p: owngit.check(p))
+
+
+@windows
+@pytest.mark.parametrize("name", sorted(CALLS_ALL))
+def test_no_caller_starts_a_git_the_current_folder_ships(tmp_path,
+                                                         monkeypatch, name):
+    where = a_place_that_ships(tmp_path, monkeypatch, "git.exe")
+    started = starts(monkeypatch)
+    try:
+        CALLS_ALL[name](where)
+    except ValueError:
+        pass
+    assert started
+    assert [s for s in started if str(tmp_path).lower() in s.lower()] == []
+
+
+@windows
+def test_a_git_only_the_current_folder_or_a_relative_entry_holds_is_none(
+        tmp_path, monkeypatch):
+    where = a_place_that_ships(tmp_path, monkeypatch, "git.exe")
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        [".", "", os.path.join(os.environ["SystemRoot"], "System32")]))
+    started = starts(monkeypatch)
+    with pytest.raises(FileNotFoundError, match="git"):
+        owngit.argv("-C", str(where), "status")
+    code, out, err = commits._git(where, "status")
+    assert (code, out) == (127, "") and err == "git is not on PATH"
+    with pytest.raises(ValueError, match="git is not on PATH"):
+        fence._git(where, "status")
+    assert started == []
+
+
+@windows
+def test_a_quoted_folder_of_path_holds_git(tmp_path, monkeypatch):
+    found = os.path.dirname(shutil.which("git"))
+    monkeypatch.setenv("PATH", '"' + found + '"')
+    assert owngit.argv("version")[0].lower() == os.path.join(
+        found, "git.exe").lower()
+
+
+def test_the_commit_a_person_signs_off_is_read_by_a_git_off_the_full_folders(
+        tmp_path, monkeypatch):
+    where = place(tmp_path)
+    monkeypatch.setenv("PATH", os.pathsep.join(
+        [".", ""]) + os.pathsep + os.environ["PATH"])
+    seen = spy(monkeypatch)
+    signoff._git(where, "status")
+    assert seen
+    for _, env in seen:
+        assert all(os.path.isabs(f.strip('"'))
+                   for f in env["PATH"].split(os.pathsep))
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="needs an exec bit")

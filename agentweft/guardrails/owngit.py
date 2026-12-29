@@ -73,13 +73,39 @@ def git_config_key(name):
 
 def full_path(kept):
     """-> the environment `kept` with only the full folders of its PATH: git
-    is looked up there, and an empty or a relative entry names a folder by
-    the current one, which can be the place."""
+    is looked up there, by itself for what it starts and, off windows
+    (`program`), by the system for git; an empty or a relative entry names a
+    folder by the current one, which can be the place."""
     said = kept.get("PATH")
     if said is not None:
         kept["PATH"] = os.pathsep.join(
             f for f in said.split(os.pathsep) if os.path.isabs(f.strip('"')))
     return kept
+
+
+# PATH as it was read -> the git.exe found in it
+PROGRAMS = {}
+
+
+def program():
+    """-> the first word of every git command agentweft runs. windows looks a
+    bare name up in the current folder and in this process's PATH, never in
+    the PATH handed to the program, so there it is the full path of the first
+    git.exe in the full folders of PATH. raises FileNotFoundError when they
+    hold none."""
+    if os.name != "nt":
+        return "git"
+    path = os.environ.get("PATH", "")
+    if path not in PROGRAMS:
+        for folder in full_path({"PATH": path})["PATH"].split(os.pathsep):
+            found = os.path.join(folder.strip('"'), "git.exe")
+            if folder and os.path.isfile(found):
+                PROGRAMS[path] = found
+                break
+        else:
+            raise FileNotFoundError("git is not on PATH: none of its full"
+                                    " folders holds git.exe")
+    return PROGRAMS[path]
 
 
 def env(base=None):
@@ -120,7 +146,7 @@ def hooks_off(*leading):
     when git cannot read that config or a name cannot be spelled in a `-c`;
     OSError when git does not start."""
     try:
-        r = subprocess.run(["git"] + list(OFF) + list(leading)
+        r = subprocess.run([program()] + list(OFF) + list(leading)
                            + ["config", "-z", "--includes", "--get-regexp",
                               r"^hook\."], capture_output=True, timeout=30,
                            env=env())
@@ -167,13 +193,15 @@ def hooks_off(*leading):
 
 
 def argv(*args):
-    """-> `git` with the place's fsmonitor and hooks off, then `args`.
-    raises Refused when the hook switches push a windows command line, with
-    LAUNCHER characters of room, to LIMIT characters or more."""
+    """-> git (`program`) with the place's fsmonitor and hooks off, then
+    `args`. raises Refused when the hook switches push a windows command
+    line, git's full path taken at its longest, to LIMIT characters or
+    more."""
     flags = hooks_off(*_leading(args))
-    full = ["git"] + list(OFF) + flags + list(args)
+    rest = list(OFF) + flags + list(args)
     if flags and CHECKS_LENGTH:
-        line = len(subprocess.list2cmdline(full).encode("utf-16-le")) // 2
+        line = len(subprocess.list2cmdline(["git"] + rest).encode(
+            "utf-16-le")) // 2
         if line + LAUNCHER >= LIMIT:
             raise Refused("switching off the " + str(len(flags) // 2)
                           + " hooks the config names makes a command line of "
@@ -181,16 +209,17 @@ def argv(*args):
                           "none of " + str(LIMIT) + " or more once a "
                           "launcher puts git's full path, up to "
                           + str(LAUNCHER) + " characters more, in front")
-    return full
+    return [program()] + rest
 
 
 def check(place):
     """refuse a run on `place` before its first step when agentweft's own
-    git would refuse there: raises ValueError naming why. a git that does
-    not start, or a folder that is not there, is left to the calls that
-    need them."""
+    git would refuse there: raises ValueError naming why. -> a line for the
+    person when the place is in a repo and there is no git to read it with,
+    "" otherwise. a git that does not start, or a folder that is not there,
+    is left to the calls that need them."""
     if not os.path.isdir(str(place)):
-        return
+        return ""
     try:
         argv("-C", str(place), "status")
     except Refused as e:
@@ -198,5 +227,21 @@ def check(place):
                          " every hook its config declares switched off, and"
                          " it cannot here: " + str(e) + ". fix that config,"
                          " then start the run again")
+    except FileNotFoundError:
+        if in_repo(place):
+            return ("git is not on PATH (only its full folders are looked"
+                    " in), so what this run changes in " + str(place)
+                    + " is not recorded")
     except OSError:
-        return
+        pass
+    return ""
+
+
+def in_repo(place):
+    """whether `place`, or a folder above it, holds a `.git`."""
+    here = os.path.realpath(str(place))
+    while not os.path.lexists(os.path.join(here, ".git")):
+        if os.path.dirname(here) == here:
+            return False
+        here = os.path.dirname(here)
+    return True

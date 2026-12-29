@@ -21,7 +21,7 @@ from test_outside_writes import edit, hook_of
 from test_trace import answer
 
 REPO = Path(__file__).resolve().parent.parent
-SAFE = ["git", "-c", "core.fsmonitor=false", "-c",
+SAFE = ["-c", "core.fsmonitor=false", "-c",
         "core.hooksPath=" + os.devnull, "-c", "diff.orderFile=/dev/null"]
 
 SITES = {
@@ -57,7 +57,8 @@ def test_every_git_agentweft_runs_switches_off_fsmonitor_and_hooks(
     SITES[site](tmp_path)
     assert seen
     for argv in seen:
-        assert argv[:len(SAFE)] == SAFE, argv
+        assert Path(argv[0]).stem == "git", argv
+        assert argv[1:1 + len(SAFE)] == SAFE, argv
 
 
 READS = {

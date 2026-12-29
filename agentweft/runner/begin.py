@@ -890,7 +890,9 @@ def set_up(unrecorded):
             named = str(inside)
         from agentweft.guardrails import owngit, starttests
 
-        owngit.check(where(fm, started_in or named))
+        unread = owngit.check(where(fm, started_in or named))
+        if unread:
+            print(unread, file=sys.stderr)
         split = starttests.split_path(where(fm, started_in or named)) \
             if on_test_path(fm) else ""
         if split:

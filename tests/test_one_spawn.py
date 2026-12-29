@@ -9,6 +9,7 @@ import ast
 import errno
 import io
 import os
+import shutil
 import signal
 import subprocess
 import sys
@@ -427,6 +428,25 @@ def test_a_leg_asked_inside_a_gate_stops_with_its_workers(legs):
         tree.JOB if sys.platform == "win32" else tree.SESSION)
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="only windows ends a"
+                    " tree through a program of its own")
+def test_a_tree_with_no_job_is_not_ended_by_a_program_the_folder_ships(
+        tmp_path, monkeypatch, notes):
+    shutil.copy(os.path.join(os.environ["SystemRoot"], "System32",
+                             "whoami.exe"), tmp_path / "taskkill.exe")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    proc = subprocess.Popen([sys.executable, "-c",
+                             "import time; time.sleep(60)"],
+                            creationflags=NO_WINDOW)
+    try:
+        tree.end_job(proc, None)
+        assert proc.wait(5) != 0
+    finally:
+        proc.kill()
+        proc.wait()
+
+
 # where a process may be started, and the short calls left on
 # subprocess.run, each by (file, function)
 STARTERS = {("runner/tree.py", None), ("runner/door.py", "spawn")}
@@ -541,7 +561,7 @@ def sites():
                 self.generic_visit(node)
 
             def visit_Constant(self, node):
-                if isinstance(node.value, str) and node.value == "taskkill":
+                if node.value in ("taskkill", "taskkill.exe"):
                     out.append((rel, stack[0] if stack else None, "taskkill",
                                 None))
 

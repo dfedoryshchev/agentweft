@@ -1,6 +1,7 @@
 """a place whose config agentweft's own git refuses (`owngit.Refused`) is
 refused once, before any step, and every caller that meets the refusal
 later names it instead of a missing git or a traceback."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -105,6 +106,25 @@ def test_a_place_with_no_git_is_not_refused_by_the_start_check(
     monkeypatch.setattr(owngit, "argv", lambda *a: (_ for _ in ()).throw(
         FileNotFoundError("git")))
     owngit.check(tmp_path / "plain")
+
+
+@pytest.mark.parametrize("repo", [True, False])
+def test_a_run_in_a_repo_with_no_git_on_path_says_so_in_one_line(
+        tmp_path, monkeypatch, capfd, repo):
+    place = tmp_path / "project"
+    place.mkdir()
+    if repo:
+        git(place, "init", "-q")
+    calls = []
+    a_flow(tmp_path, monkeypatch, calls)
+    empty = tmp_path / "bin"
+    empty.mkdir()
+    monkeypatch.setenv("PATH", os.pathsep.join([str(empty), "."]))
+    assert go(monkeypatch, "--workdir", "project") == 0
+    said = [l for l in capfd.readouterr().err.splitlines()
+            if "git is not on PATH" in l]
+    assert len(said) == (1 if repo else 0)
+    assert len(calls) == 2
 
 
 def test_the_start_check_passes_a_place_it_can_switch_every_hook_off_in(

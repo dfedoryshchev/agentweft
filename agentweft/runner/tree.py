@@ -1243,11 +1243,14 @@ def end_job(proc, job):
     if job is None:
         if proc.poll() is None:
             try:
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)],
+                # a bare name is looked up in the current folder first
+                own = os.path.join(os.environ["SystemRoot"], "System32",
+                                   "taskkill.exe")
+                subprocess.run([own, "/T", "/F", "/PID", str(proc.pid)],
                                capture_output=True, timeout=30,
                                creationflags=getattr(
                                    subprocess, "CREATE_NO_WINDOW", 0))
-            except (OSError, subprocess.SubprocessError):
+            except (OSError, KeyError, subprocess.SubprocessError):
                 pass
         return None
     ids = job_ids(job)

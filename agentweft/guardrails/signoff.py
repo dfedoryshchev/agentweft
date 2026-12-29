@@ -43,13 +43,12 @@ def _git(place, *args, env=None, stdin=None):
     place's git config can name commands of its own, so git is started
     without the provider credentials."""
     from agentweft.guardrails import owngit
-    from agentweft.guardrails.gates.base import stripped
 
     try:
         r = subprocess.run(owngit.argv("--no-optional-locks", "-C",
                                        str(place), *args),
                            capture_output=True, input=stdin,
-                           env=stripped(env))
+                           env=owngit.env(env))
     except OSError as e:
         return None, "", str(e)
     return (r.returncode, r.stdout.decode("utf-8", "replace"),

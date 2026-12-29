@@ -338,8 +338,9 @@ def test_a_hook_name_a_command_line_switch_cannot_spell_refuses_the_call(
 
 def test_a_place_with_no_hook_keys_gets_no_extra_switch(tmp_path):
     place = a_repo(tmp_path)
-    assert owngit.argv("-C", str(place), "status") == (
-        ["git"] + list(owngit.OFF) + ["-C", str(place), "status"])
+    got = owngit.argv("-C", str(place), "status")
+    assert Path(got[0]).stem == "git"
+    assert got[1:] == list(owngit.OFF) + ["-C", str(place), "status"]
 
 
 def test_the_switches_sit_before_the_caller_s_own(tmp_path):
