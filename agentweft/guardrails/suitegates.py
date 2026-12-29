@@ -31,6 +31,9 @@ NO_REPLAY = "this suite has no replay"
 REFUSED = "refused before any step, nothing is spent: "
 GONE_AGAIN = ". a checkout made with --worktree holds no installed packages" \
     " and is gone again: start it without --worktree, in a clone that has them"
+CARRY = ". a failing test that is there for this very task is given with" \
+    " --continue HEAD while it is not committed, and with --continue <the" \
+    " commit before it> once it is"
 # what a test's record says of the start when no gate saw the test fail
 NOT_SHOWN = "not shown red"
 # starts each line of a result's `would` that stops no run and is for a
@@ -201,7 +204,8 @@ def ready(fm, runs, place, resuming=False, carrying=False, own=False):
             GONE_AGAIN if own else ". make `" + typed(suite) + "` pass in "
             + str(place) + (", or raise " + SUITE_KEY if ran.late else
                             ", or take out what fails")
-            + ", then start it again"))
+            + ", then start it again"
+            + (CARRY if o.state in (suites.RED, suites.LOAD) else "")))
 
 
 def keep_start(start, began):

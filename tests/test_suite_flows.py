@@ -442,6 +442,21 @@ def test_a_suite_red_before_the_run_refuses_it(web, capsys):
             " failed. src/broken.test.ts: sums > is red: ") in line
     assert "each step would be sent back for what was there before it. make" \
         in line and "or take out what fails, then start it again" in line
+    assert line.endswith(CARRY)
+
+
+CARRY = (". a failing test that is there for this very task is given with"
+         " --continue HEAD while it is not committed, and with --continue <the"
+         " commit before it> once it is")
+
+
+@pytest.mark.parametrize("how, told", [("!load x y", True), ("!stray", False)])
+def test_only_a_red_that_can_be_carried_is_told_how(web, capsys, how, told):
+    put(web.place, "src/broken.test.ts", how)
+    web.run("fix-with-test", {}, {})
+    line, = [l for l in capsys.readouterr().out.splitlines()
+             if l.startswith("refused before")]
+    assert line.endswith(CARRY) is told
 
 
 def test_what_is_run_first_is_said_before_it_starts(web, capsys, monkeypatch):
