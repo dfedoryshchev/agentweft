@@ -356,7 +356,7 @@ def steps_of(flow, fm, run, route, trail, kept, state, note):
                 run.attempts = theirs
                 lead_pass(kept, run, head, step, decided)
             if decided:
-                run.ruled[step] = decided
+                run.tell(step, decided)
                 state["out"] = handed
                 continue
             if off:

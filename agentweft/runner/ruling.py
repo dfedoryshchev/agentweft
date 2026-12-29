@@ -2800,14 +2800,31 @@ def handing_back(answer, lead, step):
     return HANDS_BACK if step == lead else MAKE_IT
 
 
+EARLIER = "answers this step was already given in this run"
+
+
+def earlier(told):
+    """-> what a step is handed before its newest answer: each answer it was
+    given before in the run, `told`, oldest first, as it was handed then, ""
+    for none."""
+    if not told:
+        return ""
+    return ("\n\n" + EARLIER + ", oldest first. each still decides what it"
+            " answered, and where two speak of one thing the later one holds:"
+            + "".join(t.replace(lead.LAST_ASKED, "earlier in this run it"
+                                " asked:").rstrip("\n") for t in told) + "\n")
+
+
 def told(question, answer, kind=None, files=(), lead=None, step=None,
          also=""):
     """-> the end of the step's prompt on the run that carries on: last, so
     the answer is the final thing the step reads. `step` is the step that
     runs again and `lead` the step the flow names as its lead, if any.
     `also` is what a hand-back lets change (`handed_scope`)."""
+    from .lead import LAST_ASKED
+
     said = [s for s in (scope(question, kind, files) or also, took(question),
                         handing_back(answer, lead, step)) if s]
-    return ("\n\nRULING. when this step last ran it asked:\n\n" + question
+    return ("\n\nRULING. " + LAST_ASKED + "\n\n" + question
             + "\n\nthe answer, which decides it:\n\n" + answer
             + "".join("\n\n" + s for s in said) + "\n")

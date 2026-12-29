@@ -136,6 +136,8 @@ class Run(object):
         self.attempts = []
         self.gate_said = {}
         self.ruled = {}
+        # every answer each step was given in the run, over its legs
+        self.told = {}
         self.ranking = ""
         self.budget = Budget(*defaults.for_flow(fm))
         self.budget.retro = retro.on(fm or {})
@@ -426,6 +428,17 @@ class Run(object):
         if order is not None:
             order.runner_wrote(path, data)
         return path
+
+    def tell(self, step, answer):
+        """hand `step`, at the end of its prompt from its next go on,
+        `answer`, what its question was told, after each answer it was given
+        before in this run (`ruling.earlier`), and keep it for a later leg."""
+        from .asking import keep_state
+
+        before = self.told.setdefault(step, [])
+        self.ruled[step] = ruling.earlier(before) + answer
+        before.append(answer)
+        keep_state(self)
 
     def held_rulings(self, step):
         """note why `step` fails when it changed decisions.md."""

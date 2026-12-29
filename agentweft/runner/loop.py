@@ -919,7 +919,7 @@ def go(leg):
                             to=step)
                 record.mark(step, manifest.REDO, run_id, out.output)
                 record.save(run.budget)
-                run.ruled[step] = answered[0]
+                run.tell(step, answered[0])
                 out = handed
                 continue
             if answered:
@@ -950,7 +950,7 @@ def go(leg):
                                 why=said[1].split(NEWLINE)[0], to=run.lead)
                     record.mark(step, manifest.REDO, run_id, out.output)
                     record.save(run.budget)
-                    run.ruled[step] = decided
+                    run.tell(step, decided)
                     out = handed
                     continue
                 if led == OBSERVE:

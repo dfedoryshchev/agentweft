@@ -1441,9 +1441,9 @@ def set_up(unrecorded):
             print("ruled: the change to the tests stands, and the run goes on"
                   " to its end")
         else:
-            run.ruled[start] = stood + ruling.told(
+            run.tell(start, stood + ruling.told(
                 question, answer, kind, files, lead=leads, step=start,
-                also=handed)
+                also=handed))
             print("ruled: " + start + " runs again with the answer")
     return Leg(flow=flow, fm=fm, run=run, route=route, record=record,
                folder=folder, run_id=run_id, started=started, ticks=ticks,

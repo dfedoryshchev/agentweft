@@ -1816,7 +1816,9 @@ lead picks one of the park's two answers, which lets change only what the
 park cites, whatever its why says. in a flow with no lead it decides
 nothing and the run stays parked. the resume runs the
 step that asked again, AT that step and not after it, on what it was handed
-before, with the question and the answer at the very end of its prompt. the
+before, with the question and the answer at the very end of its prompt. a step
+that asks more than once in a run, of you or of the lead, is handed every
+answer it was given, each under its question, the newest last. the
 question, the answer and who gave it go into `decisions.md` in the place the
 run works in, so the ruling sits beside the code it changes and the handoff
 lists it as on record. the runner also keeps its own record of every entry

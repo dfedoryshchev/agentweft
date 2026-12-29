@@ -1701,8 +1701,9 @@ def keep_state(run):
     `Run.keep_passed`), the cases a reviewer sent for with each go of their
     writer (`run.cases`,
     `wouldpass.case`), the product code as it was when a step left a part
-    undone (`run.left_at`, `undone.followed`) and the files the operator
-    changed since while the run waited (`run.waited`, `undone.waited`).
+    undone (`run.left_at`, `undone.followed`), the files the operator
+    changed since while the run waited (`run.waited`, `undone.waited`) and
+    the answers each step was given (`run.told`, `Run.tell`).
     nothing is written for a run that holds none."""
     from . import undone
 
@@ -1741,6 +1742,9 @@ def keep_state(run):
     waited = getattr(run, "waited", None)
     if waited:
         state["waited"] = dict((s, list(f)) for s, f in waited.items())
+    told = getattr(run, "told", None)
+    if told:
+        state["told"] = dict((s, list(t)) for s, t in told.items())
     kept.state = state
     kept.save()
 
@@ -1751,7 +1755,8 @@ def carry_state(run):
     `run.state_unread` saying so, and the run parks at its end rather than
     pass a mark it may have lost (`sibling_unfixed`); a `left_at` or a
     `waited` that cannot be read is only not known: the line on a part then
-    does not say what changed after it. a `tests_passed` that cannot be read
+    does not say what changed after it. a `told` that cannot be read hands a
+    step its newest answer alone. a `tests_passed` that cannot be read
     passes no file, and a `tests_let` that cannot leaves what let a passed
     one change said as not kept."""
     from . import undone
@@ -1834,6 +1839,11 @@ def carry_state(run):
             isinstance(f, list) and all(isinstance(n, str) for n in f)
             for f in waited.values()):
         run.waited = dict((s, list(f)) for s, f in waited.items())
+    told = state.get("told")
+    if isinstance(told, dict) and all(
+            isinstance(t, list) and all(isinstance(a, str) for a in t)
+            for t in told.values()):
+        run.told = dict((s, list(t)) for s, t in told.items())
 
 
 def sibling_named(output):

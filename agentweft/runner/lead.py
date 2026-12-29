@@ -331,9 +331,12 @@ def not_decided(lead, found, escalated):
     return lead + " left questions undecided, not decided: " + ", ".join(said)
 
 
+LAST_ASKED = "when this step last ran it asked:"
+
+
 def told(lead, question, decided, why):
     """-> the end of the asking step's prompt on its next go."""
-    return ("\n\nDECIDED. when this step last ran it asked:\n\n" + question
+    return ("\n\nDECIDED. " + LAST_ASKED + "\n\n" + question
             + "\n\nthe flow's lead, " + lead + ", decided it, and that"
             " decides it for this step:\n\nDECIDED: " + decided + "\nwhy: "
             + why + "\n")
@@ -346,7 +349,7 @@ def told_each(lead, question, decided):
     for n in sorted(decided):
         lines += ["DECIDED " + str(n) + ": " + decided[n][0],
                   "why: " + decided[n][1]]
-    return ("\n\nDECIDED. when this step last ran it asked:\n\n" + question
+    return ("\n\nDECIDED. " + LAST_ASKED + "\n\n" + question
             + "\n\nthe flow's lead, " + lead + ", decided each, and that"
             " decides them for this step:\n\n" + "\n".join(lines) + "\n")
 
@@ -387,7 +390,7 @@ def recorded_assumed(owner, n, asker, where, question, item):
 def told_assumed(question, owner, n, item):
     """-> the end of the asking step's prompt on its next go, for a
     question an ASSUMED item answered."""
-    return ("\n\nANSWERED. when this step last ran it asked:\n\n" + question
+    return ("\n\nANSWERED. " + LAST_ASKED + "\n\n" + question
             + "\n\n" + owner + " already took this as ASSUMED item " + str(n)
             + ", on the line the question cites, and that answers it for this"
             " step:\n\n" + item.strip() + "\n")
