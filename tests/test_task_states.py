@@ -106,11 +106,12 @@ def test_the_state_of_a_record(tmp_path):
         ("cancelled", "interrupted")
 
 
-def test_a_record_with_an_unknown_cause_is_not_read_as_any_state(tmp_path):
-    with pytest.raises(ValueError):
-        taskstate.of_record(a_record(
-            tmp_path, state=manifest.STOPPED,
-            stopped={"step": "a.md", "cause": "tired", "why": "x"}))
+def test_a_record_with_an_unknown_cause_is_read_as_a_failed_record(tmp_path):
+    # every start reads every run's record, so an unknown one raises nothing
+    assert taskstate.of_record(a_record(
+        tmp_path, state=manifest.STOPPED,
+        stopped={"step": "a.md", "cause": "tired", "why": "x"})) == \
+        (taskstate.FAILED, taskstate.RECORD)
 
 
 def test_a_run_whose_provider_hit_its_limit_is_failed_on_its_route(

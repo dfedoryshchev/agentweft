@@ -4,6 +4,8 @@ share one function, so none of them says working for a run no one works
 on. no process is started here."""
 import sys
 
+import pytest
+
 sys.path.insert(0, ".")
 from agentweft.runner import door, manifest, taskstate
 
@@ -56,3 +58,34 @@ def test_a_leg_with_no_folder_yet_reads_from_its_pid_and_its_output(
     out.write_text("noise\n" + json.dumps(said) + "\n", encoding="utf-8")
     read = door.unstarted("f-2")
     assert (read["head"], read["alive"]) == ("f takes a task", False)
+
+
+@pytest.mark.parametrize("wrong", [
+    {"stopped": "x"}, {"stopped": {"step": "a.md", "cause": None}},
+    {"stopped": {"step": "a.md", "cause": "a-cause-not-named-here"}},
+    {"stopped": {"step": "a.md", "cause": ["parked"]}},
+    {"origin": 5}, {"resumes": ["f-0"]}],
+    ids=["stopped a word", "no cause", "a cause of a newer version",
+         "a cause that is a list", "origin", "resumes"])
+def test_a_record_of_the_wrong_shape_costs_only_its_own_run(
+        tmp_path, monkeypatch, wrong):
+    monkeypatch.setattr(door.state, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(door, "up", lambda leg: True)
+    bad = manifest.Manifest.new(tmp_path / "runs" / "f-1", "f-1", "f", "f",
+                                ["a.md"], ("d", {}), workdir=str(tmp_path))
+    bad.data["state"] = manifest.STOPPED
+    bad.data["stopped"] = {"step": "a.md", "cause": "gate failed",
+                           "why": "red"}
+    bad.data.update(wrong)
+    bad.save()
+    place = tmp_path / "place"
+    place.mkdir()
+    manifest.Manifest.new(tmp_path / "runs" / "g-1", "g-1", "g", "g",
+                          ["a.md"], ("d", {}), workdir=str(place)).save()
+    assert door.working() == {place.resolve(): "g-1"}
+    assert door.holds() == {place.resolve(): ("g-1", "working")}
+    assert door.status("h-1") is None
+    assert door.status("g-1")["status"] == "working"
+    found = door.status("f-1")
+    assert found["status"] == "failed"
+    assert found["reason"] == ("record" if "stopped" in wrong else "gate")

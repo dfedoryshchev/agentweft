@@ -78,7 +78,13 @@ def of_record(record):
         part = str(data.get("outcome") or "").startswith(stops.PART)
         return COMPLETED, PART if part else None
     if data.get("state") == manifest.STOPPED:
-        return of_cause((data.get("stopped") or {}).get("cause"))
+        stopped = data.get("stopped")
+        cause = stopped.get("cause") if isinstance(stopped, dict) else None
+        # a record edited by hand or written by a newer agentweft: every
+        # start reads every run's record, so it may not raise here
+        if not isinstance(cause, str) or cause not in stops.CAUSES:
+            return FAILED, RECORD
+        return of_cause(cause)
     return WORKING, None
 
 

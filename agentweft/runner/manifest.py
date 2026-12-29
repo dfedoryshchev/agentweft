@@ -489,11 +489,13 @@ class Manifest(object):
 
     @property
     def origin(self):
-        return self.data.get("origin") or self.data["run"]
+        said = self.data.get("origin")
+        return said if said and isinstance(said, str) else self.data["run"]
 
     @property
     def resumes(self):
-        return self.data.get("resumes")
+        said = self.data.get("resumes")
+        return said if isinstance(said, str) else None
 
     @property
     def task(self):
