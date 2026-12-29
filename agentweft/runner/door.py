@@ -375,6 +375,13 @@ def put_new(path, text):
 HOLD_FRESH = 60
 
 
+def within(secs, stamp):
+    """whether the wall clock's `stamp` is no more than `secs` old. one that
+    far ahead of the clock is from before the clock was set back, and counts
+    as old: read as new, it would stand until the clock came round to it."""
+    return abs(time.time() - stamp) < secs
+
+
 def hold_path(place):
     import hashlib
 
@@ -417,12 +424,10 @@ def holder_run(place):
 def holder(place):
     """-> the run holding `place`, "" for a hold that cannot be read but is
     still fresh, None when nothing holds it."""
-    import time
-
     path = hold_path(place)
     try:
         raw = path.read_text(encoding="utf-8")
-        age = time.time() - path.stat().st_mtime
+        fresh = within(HOLD_FRESH, path.stat().st_mtime)
     except OSError:
         return None
     try:
@@ -430,12 +435,12 @@ def holder(place):
     except (ValueError, RecursionError):
         data = None
     if not isinstance(data, dict) or not isinstance(data.get("run"), str):
-        return "" if age < HOLD_FRESH else None
+        return "" if fresh else None
     pid = data.get("pid")
     if isinstance(pid, int):
         return data["run"] if alive(pid, data.get("born")) is not False \
             else None
-    return data["run"] if age < HOLD_FRESH else None
+    return data["run"] if fresh else None
 
 
 def take(place, run_id, pid=None, after=None, origin=None):
@@ -1332,7 +1337,7 @@ def took(lock):
             pass
         try:
             said = lock.read_text(encoding="utf-8").strip()
-            stale = time.time() - lock.stat().st_mtime > SETTLE_STALE
+            stale = not within(SETTLE_STALE, lock.stat().st_mtime)
         except OSError:
             return False
         if said.isdigit() and alive(int(said)) is False:

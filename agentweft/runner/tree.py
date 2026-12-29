@@ -366,7 +366,7 @@ def claim(leg, said):
         prior = registered(leg)
         if prior is None:
             try:
-                fresh = time.time() - path.stat().st_mtime < 10
+                fresh = abs(time.time() - path.stat().st_mtime) < 10
             except OSError:
                 fresh = False
             # a registration still being written by a leg that just started

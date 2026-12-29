@@ -474,3 +474,31 @@ def test_a_json_face_run_that_ends_before_its_start_lets_its_id_go(
     monkeypatch.setattr(sys, "argv", ["run.py", "f"])
     output.run("json", lambda: 1)
     assert not (begin.state.RUNS / ".legs").exists()
+
+
+@pytest.mark.parametrize("raw", ["", json.dumps({"run": "f-other"})],
+                         ids=["unreadable", "with no pid"])
+def test_a_hold_made_before_the_clock_was_set_back_holds_nothing_for_long(
+        frozen, raw):
+    tmp_path, spawned = frozen
+    place = a_place(tmp_path, "a")
+    path = door.hold_path(place)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(raw, encoding="utf-8")
+    ahead = path.stat().st_mtime + 7200
+    os.utime(str(path), (ahead, ahead))
+    door.start("f", place=place, detached=True)
+    assert len(spawned) == 1
+
+
+def test_a_settle_s_lock_made_before_the_clock_was_set_back_is_taken(
+        frozen, monkeypatch):
+    # the process that died writing it had a pid another one has now
+    monkeypatch.setattr(door, "alive", lambda pid, born=None: True)
+    lock = Path(door.state.RUNS) / door.LEGS / "f-1.settling"
+    lock.parent.mkdir(parents=True)
+    lock.write_text("4242", encoding="utf-8")
+    ahead = lock.stat().st_mtime + 7200
+    os.utime(str(lock), (ahead, ahead))
+    with door.settling("f-1") as mine:
+        assert mine is True
