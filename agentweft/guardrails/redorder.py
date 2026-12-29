@@ -402,6 +402,8 @@ class Order(object):
                 shown["nodes"][f] = dict(left, **shown["nodes"].get(f, {}))
                 if not new and f in (held.get("text") or {}):
                     shown["text"][f] = held["text"][f]
+            if not new and f in (held.get("seen") or {}):
+                shown.setdefault("seen", {})[f] = held["seen"][f]
         base["again"] = dict((k, shown[k]) for k in (
             "step", "gate", "tests", "nodes", "text", "seen") if k in shown)
         base.pop("since", None)

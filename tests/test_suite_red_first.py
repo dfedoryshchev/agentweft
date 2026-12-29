@@ -746,6 +746,29 @@ def test_a_test_whose_red_was_a_missing_helper_goes_back_with_it(web):
                                " showed it red")
 
 
+@pytest.mark.parametrize("both", [True, False])
+def test_a_renamed_test_keeps_its_new_name_when_another_is_written_again(
+        web, both):
+    """each go of the tests step before the code writes one file again."""
+    put(web.place, A, "count")
+    if both:
+        put(web.place, B, "count")
+    r = web.red(said(*([A, B] if both else [A])))
+    how, why, _, beside = r.files[A]
+    r.files[A] = (how, why, {"sums > its old title": 1}, beside)
+    web.order.proven("tester.md", [r], said(A))
+    put(web.place, A, "count" + NL)
+    goes_again(web, A)
+    if not both:
+        put(web.place, B, "count")
+        goes_again(web, B)
+    put(web.place, B, "count" + NL)
+    goes_again(web, B)
+    put(web.place, UTIL, "export const count = 1 // count" + NL)
+    r = first(web)
+    assert r.ok and [t["before"] for t in r.tests] == ["red"] * 2, r.detail
+
+
 def test_a_test_that_no_longer_loads_beside_a_helper_keeps_its_first_red(web):
     """a file that does not load names no test that has to pass."""
     put(web.place, HELPER, "export const text = 1")
