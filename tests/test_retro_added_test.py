@@ -154,3 +154,19 @@ def test_an_added_test_that_is_red_once_the_doc_is_back_goes_back_too(
     gate, why = gates()[NEW]
     assert gate == retrofence.RESTORED
     assert why.startswith(retrofence.NOT_GREEN)
+    ruled = decisions.read(place)[-1].decided
+    assert "EDIT 1 README.md: " + lead.CONFIRMED + ", " \
+        + retro.OBSERVED_NOTE + ";" in ruled
+    assert "EDIT 2 " + NEW + ": " + lead.CONFIRMED + ", put back since: " \
+        + retrofence.NOT_GREEN.strip() in ruled
+
+
+def test_a_decision_that_cannot_be_recorded_is_said_and_ends_no_run(
+        tmp_path, monkeypatch):
+    def refused(*args):
+        raise ValueError("decisions.md is a link")
+    monkeypatch.setattr(retro, "page_ruled", refused)
+    place = ran(tmp_path, monkeypatch, {NEW: ADDED})
+    assert (place / NEW).is_file()
+    assert retro.PAGE_UNRULED + "ValueError: decisions.md is a link" in \
+        handoff()

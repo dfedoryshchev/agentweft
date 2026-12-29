@@ -818,6 +818,13 @@ def look_back(run, trail, run_id, flow, outcome, folder, stopped, earlier):
         observed(fenced, before, gate)
         if gate is not None and hasattr(trail, "gate_seconds"):
             trail.gate_seconds += gate.seconds - ran
+    if paged is not None:
+        try:
+            paged = paged[0], page_ruled(run, fenced, paged[1], run_id)
+        except Exception as e:
+            paged = paged[0], None
+            retrofence.said_too(fenced, PAGE_UNRULED + type(e).__name__
+                                + ": " + str(e))
     if not why and not held_back:
         done = kept_up(run, trail, earlier, store, said, run_id)
     went = fall_back(store, record_of(run, trail, earlier), fenced, done,
@@ -1200,6 +1207,7 @@ def observed(fenced, before, tests=None):
 
 NOT_REVIEWED = "not reviewed by a lead: the flow has none"
 PAGE_UNREAD = "the lead did not read the edits: "
+PAGE_UNRULED = "what the lead decided of the edits is not in decisions.md: "
 
 
 def reviewed(run, folder, fenced, before, run_id):
@@ -1207,9 +1215,9 @@ def reviewed(run, folder, fenced, before, run_id):
     answers each: confirmed stays; rejected, rejected for later and pushed
     back are put back from the bytes the fence kept, before any commit; an
     edit it did not answer stays, not decided by it. a flow with no lead
-    leaves each not reviewed. the decisions go in decisions.md as the
-    lead's. -> (the lead's Handoff, the decisions) for its step line, or
-    None when no lead went."""
+    leaves each not reviewed. -> (the lead's Handoff, [(the edit, what is
+    decided of it, the lead's words)] for `page_ruled`), or None when no
+    lead went."""
     kept = fenced.kept()
     head = getattr(run, "lead", None)
     if head is None:
@@ -1236,7 +1244,7 @@ def reviewed(run, folder, fenced, before, run_id):
         for e in kept:
             e["lead"] = lead.UNDECIDED
         retrofence.said_too(fenced, PAGE_UNREAD + unread)
-        return (out, None) if out is not None else None
+        return (out, []) if out is not None else None
     verdicts = lead.edits_read(out.output, len(kept))
     observing = getattr(run, "retro_edits", None) == OBSERVE
     said = []
@@ -1245,11 +1253,10 @@ def reviewed(run, folder, fenced, before, run_id):
         e["lead"] = verdict
         if verdict == lead.UNDECIDED:
             continue
-        said.append("EDIT " + str(n) + " " + e["path"] + ": " + verdict
-                    + (", " + OBSERVED_NOTE if observing
-                       and verdict == lead.CONFIRMED
-                       and not adds_test(fenced, e) else "")
-                    + (" - " + words if words else ""))
+        said.append((e, "EDIT " + str(n) + " " + e["path"] + ": " + verdict
+                     + (", " + OBSERVED_NOTE if observing
+                        and verdict == lead.CONFIRMED
+                        and not adds_test(fenced, e) else ""), words))
         if verdict == lead.REJECTED:
             retrofence.restore(fenced, before, e, lead.REJECTED_BY + words)
         elif verdict == lead.LATER_EDIT:
@@ -1258,13 +1265,28 @@ def reviewed(run, folder, fenced, before, run_id):
         elif verdict == lead.PUSHED:
             e["pushed"] = words
             retrofence.restore(fenced, before, e, lead.PUSHED_BY + words)
-    if said:
-        run.rule(*lead.recorded(
-            head, STEP, "the retro of run " + run_id, "the retro's kept"
-            " edits, " + ", ".join(e["path"] for e in kept),
-            "; ".join(said), "read on one page after the run"),
-            by=rulings.LEAD)
-    return out, "; ".join(said) or None
+    return out, said
+
+
+def page_ruled(run, fenced, said, run_id):
+    """put what the lead decided on its page (`reviewed`) in decisions.md as
+    the lead's, once every edit is where it ends: one confirmed and put back
+    since says so and why. -> the decisions for the lead's step line, None
+    for none."""
+    if not said:
+        return None
+    told = "; ".join(
+        verdict + (", put back since: " + " ".join(e["why"].split())
+                   if e["lead"] == lead.CONFIRMED
+                   and e["gate"] != retrofence.KEPT
+                   and OBSERVED_NOTE not in verdict else "")
+        + (" - " + words if words else "") for e, verdict, words in said)
+    run.rule(*lead.recorded(
+        run.lead, STEP, "the retro of run " + run_id, "the retro's kept"
+        " edits, " + ", ".join(e["path"] for e in fenced.entries
+                               if e.get("lead")), told,
+        "read on one page after the run"), by=rulings.LEAD)
+    return told
 
 
 def handed_edits(fenced, went, sha, patch, run_id):
