@@ -187,10 +187,15 @@ def lay_now(place, there):
             target = Path(there) / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(src.read_bytes())
-    gone = worktree._git(place, "ls-files", "-z", "-d")
-    for rel in filter(None, gone.split("\0")):
+    # a file the run removed with git, or whose removal it committed, is not
+    # in the place's index, so `ls-files -d` does not name it
+    gone = worktree._git(place, "ls-files", "-z", "-d").split("\0")
+    here = set(listed_now.split("\0")) - set(gone)
+    had = worktree._git(there, "ls-files", "-z")
+    for rel in filter(None, had.split("\0")):
         target = Path(there) / rel
-        if target.is_file():
+        if rel not in here and target.is_file() \
+                and not (Path(place) / rel).exists():
             target.unlink()
 
 

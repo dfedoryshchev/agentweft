@@ -347,3 +347,42 @@ def test_a_run_that_parks_makes_no_acceptance_call(tmp_path, monkeypatch):
                                           "build-feature", answers, writes)
     assert code == stops.EXIT_STOP
     assert acceptance.STEP not in asked
+
+
+def test_a_file_the_run_removed_and_committed_is_gone_where_the_check_runs(
+        tmp_path):
+    where = tmp_path / "place"
+    where.mkdir()
+    (where / "calc.py").write_text(
+        "from _compat import fix" + NL + NL + NL + "def add(a, b):" + NL
+        + "    return fix(a + b)" + NL, encoding="utf-8")
+    (where / "_compat.py").write_text("def fix(x):" + NL + "    return x"
+                                      + NL, encoding="utf-8")
+    git(where, "init", "-q")
+    git(where, "add", "-A")
+    git(where, "commit", "-q", "-m", "start")
+    start = snapshot.take(where)
+    (where / "calc.py").write_text(
+        (where / "calc.py").read_text(encoding="utf-8") + NL + NL
+        + "def mul(a, b):" + NL + "    return fix(a * b)" + NL,
+        encoding="utf-8")
+    git(where, "rm", "-q", "_compat.py")
+    git(where, "commit", "-q", "-m", "step")
+    run = Run(workdir=str(where), start=start, task_text=REQUEST)
+    r = acceptance.check(run, FLOW, item("mul(2, 3) returns 6"))
+    assert r.detail.startswith("0 of 2 requested items met"), r.detail
+
+
+def test_a_file_git_was_told_to_skip_is_not_read_as_removed(place):
+    git(place.workdir, "rm", "-q", "--cached", "TASK.md")
+    (acceptance.Path(place.workdir) / ".gitignore").write_text(
+        "TASK.md" + NL, encoding="utf-8")
+    git(place.workdir, "update-index", "--skip-worktree", "calc.py")
+    (acceptance.Path(place.workdir) / "calc.py").unlink()
+    from agentweft.guardrails import worktree
+
+    with worktree.temporary(place.start.root, place.start.start) as tree:
+        there = place.start.place_in(tree)
+        acceptance.lay_now(place.workdir, there)
+        assert (there / "calc.py").is_file()
+        assert (there / "TASK.md").is_file()
