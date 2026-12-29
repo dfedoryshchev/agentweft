@@ -179,6 +179,45 @@ def valued(flag):
     return "" if said.startswith("-") else said
 
 
+# the flags whose words go into a run's record, and how many each takes
+RECORDED = {"--goal": 1, "--task": 1, "--answer": 1, "--model-for": 1,
+            "--effort-for": 1, "--target": 1, "--continue": 1,
+            "--worktree": 1, "--skip-tests": 1, "--skip": 2}
+NOT_TEXT = (" holds a byte that is not UTF-8, and a run's record is written"
+            " in UTF-8")
+
+
+def not_text(said):
+    """whether `said` holds a byte of the command line or of a file's name
+    that is not UTF-8, which python hands over as half a character."""
+    try:
+        str(said).encode("utf-8")
+    except UnicodeEncodeError:
+        return True
+    return False
+
+
+def unwritable(flow, argv, place):
+    """-> the line that refuses words no record of the run could hold, by the
+    flag or the folder they are in, "" when each can be written."""
+    for flag, takes in RECORDED.items():
+        if flag in argv:
+            i = argv.index(flag)
+            if any(not_text(w) for w in argv[i + 1:i + 1 + takes]):
+                return flag + NOT_TEXT
+    for flag, called, folder in (
+            ("--flows", "the flows folder", prompts.FLOW_ROOT[0]),
+            ("--workdir", "the place", place)):
+        try:
+            folder = str(Path(folder).resolve())
+        except (OSError, ValueError):
+            # no folder at all, which is refused where it is looked for
+            continue
+        if not_text(folder):
+            return (flag if flag in argv else called) + " " + folder + NOT_TEXT
+    return "the flow's name " + flow + NOT_TEXT if not_text(flow) else ""
+
+
 def relayed_wrong(client, answer, found, run):
     """-> why `--relayed <client>` cannot carry this answer on, "" when it
     can: it names the program that relays the operator's answer, goes
@@ -529,6 +568,9 @@ def set_up(unrecorded):
             print(manifest.FORCE_OWNER + " changes nothing: nothing refused"
                   " carrying " + pick_up + " on")
         if elsewhere:
+            if not_text(forced):
+                print(manifest.FORCE_OWNER + NOT_TEXT)
+                return 1
             manifest.hold(found, force=True)
             print(elsewhere)
             print("carried on: " + manifest.FORCE_OWNER + " was given")
@@ -736,6 +778,11 @@ def set_up(unrecorded):
         started_in = (found.data.get("workdir") if found else "") \
             or resume.workdir(pick_up)
     order = steps(flow)
+    wrong = unwritable(flow, sys.argv, started_in or named
+                       or fm.get("workdir") or ".")
+    if wrong:
+        print(wrong)
+        return 1
     shape = manifest.flow_digest(flow_path(flow))
     notes = [overridden] if overridden else []
     start = investigate.held(fm, order)[0]

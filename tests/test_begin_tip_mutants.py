@@ -395,3 +395,52 @@ def test_a_resume_past_a_step_does_not_need_that_step_s_words(
     monkeypatch.setattr(sys, "argv", sys.argv + ["--resume", first])
     assert engine.main() == 0, capsys.readouterr().out
     assert asked[:3] == ["worker.md", "checker.md", "closer.md"]
+
+
+# what a shell hands over for a byte that is not UTF-8
+ODD = "caf\udce9"
+
+
+@pytest.mark.parametrize("flags, named", [
+    (["--goal", ODD], "--goal"), (["--model-for", "worker=" + ODD],
+                                  "--model-for"),
+    (["--skip-tests", ODD], "--skip-tests"),
+    (["--skip", "length", ODD], "--skip"), (["--flows", None], "--flows"),
+    (["--workdir", None], "--workdir")],
+    ids=["goal", "model", "skip tests", "skip", "flows", "workdir"])
+def test_words_no_record_can_hold_are_refused_by_their_flag(
+        tmp_path, monkeypatch, capsys, flags, named):
+    import os
+    import shutil
+
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch)
+    flow = tmp_path / "flows" / "f" / "flow.yaml"
+    flow.write_text(flow.read_text(encoding="utf-8").replace(
+        "worker.md\n", "worker.md\n    gates:\n      - gate: length\n"
+        "        max_lines: 9\n"), encoding="utf-8")
+    if None in flags:
+        odd = str(tmp_path / ODD)
+        try:
+            shutil.copytree(str(tmp_path / "flows"), odd)
+        except (OSError, UnicodeError):
+            pytest.skip("needs a disk that takes a name that is no UTF-8")
+        flags = [named, odd]
+        if named == "--flows":
+            monkeypatch.setattr(sys, "argv", sys.argv[:3])
+    monkeypatch.setattr(sys, "argv", sys.argv + flags)
+    assert engine.main() == 1
+    out = capsys.readouterr().out.strip()
+    assert len(out.splitlines()) == 1 and out.startswith(named + " "), out
+    assert not state.RUNS.exists() or not [
+        p for p in state.RUNS.iterdir() if p.name != ".legs"]
+
+
+@pytest.mark.parametrize("flag", ["--ranking", "--force-owner"])
+def test_a_word_of_a_flag_that_records_nothing_may_hold_any_byte(
+        tmp_path, monkeypatch, flag):
+    from agentweft.runner import engine
+
+    a_fake_flow(tmp_path, monkeypatch, flag, ODD)
+    assert engine.main() == 0
