@@ -335,6 +335,7 @@ SIBLING_TESTER = tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL
 def found_by_the_worker(tmp_path, monkeypatch, lead_says, item=FOUND_ITEM,
                         reviewer=tl.OK, left=LEFT, start=(),
                         before=None):
+    ab.old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", before or ab.BROKEN)
     answers = {"planner.md": [tl.PLAN] + list(lead_says),
                "tester.md": [tl.TESTER, SIBLING_TESTER],
@@ -359,7 +360,7 @@ def test_a_workers_finding_on_a_spec_line_is_marked_by_the_lead_and_fixed(
     brief = sent[3]
     assert "TASK.md:3" in brief and "mul(a, b) returns a times b" in brief
     assert "calc.py:2" in brief and "return a - b" in brief
-    assert "SIBLING TEST" in sent[4]
+    assert "MARKED BY THE LEAD" in sent[4]
     names = ab.gate_names(folder)
     assert ("tester.md", "sibling-red") in names
     assert ("runner", "already-broken") in names
@@ -488,7 +489,7 @@ def test_a_lead_mark_whose_quote_is_not_on_the_code_line_is_observed(
         ' already at calc.py:2 "return a * b": its quote is not on calc.py:2' \
         " as the run found it or as it is now" in said
     assert "lines are not the finding's" not in said
-    assert "found beside the change, not fixed:" + NL + "- add returns a" \
+    assert "found beside the request, not changed:" + NL + "- add returns a" \
         " minus b" in said
 
 
@@ -560,7 +561,7 @@ def test_a_held_mark_off_the_findings_lines_is_on_the_head_beside_it(
     assert ("TASK.md:3 already broken at calc.py:2, red on the start commit"
             " (assertion), green on the code as the run leaves it") in beside
     assert ("- add returns a minus b, against TASK.md:3, at calc.py:6; " + FATE
-            + " (worker)") in not_done(folder)
+            ) in not_done(folder)
 
 
 NEG = NL + NL + "def neg(a):" + NL + "    return a" + NL
@@ -582,7 +583,7 @@ def test_a_lone_mark_off_the_findings_line_leaves_the_finding_not_done(
                                          ).read_text(encoding="utf-8")
     left = not_done(folder)
     assert ("- neg returns a, not minus a, against TASK.md:3, at calc.py:6; "
-            + UNREACHED + " (worker)") in left
+            + UNREACHED) in left
 
 
 PLUS = NL + NL + "def plus(a, b):" + NL + "    return a - b" + NL
@@ -604,7 +605,7 @@ def test_a_mark_on_another_line_that_reads_as_the_cited_one_leaves_it_not_done(
         encoding="utf-8").count("return a - b") == 1
     left = not_done(folder)
     assert ("- plus returns a minus b, against TASK.md:3, at calc.py:6; "
-            + UNREACHED + " (worker)") in left
+            + UNREACHED) in left
 
 
 def test_the_brief_says_which_version_of_the_line_a_mark_may_quote():
@@ -638,6 +639,7 @@ REVIEW_ASKS = ("NEEDS: should add name its operands in the error?" + NL
 
 def test_a_mark_proved_before_a_park_is_shown_fixed_on_the_resumed_leg(
         tmp_path, monkeypatch):
+    ab.old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"planner.md": [ab.PLAN, "ESCALATE: the operator's call" + NL],
                "tester.md": [tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID

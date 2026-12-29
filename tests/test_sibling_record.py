@@ -57,6 +57,7 @@ def routed(tmp_path, monkeypatch, second):
         "add(2, 1) == 3")), ("tests/test_mul.py", second + CASE)],
               "worker.md": [("calc.py", ab.FIXED)]}
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    ab.old_route(monkeypatch)
     return tl.run_it(tmp_path, monkeypatch, "build-feature", answers, writes)
 
 
@@ -190,6 +191,7 @@ def test_a_helper_changed_after_the_record_sends_the_mark_to_the_check_again(
                             ("tests/test_mul.py", lambda project: helped(
                                 "True")(project) + CASE)],
               "worker.md": [("calc.py", ab.FIXED)]}
+    ab.old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     asked, _, code, folder, _ = tl.run_it(tmp_path, monkeypatch,
                                           "build-feature", answers, writes)

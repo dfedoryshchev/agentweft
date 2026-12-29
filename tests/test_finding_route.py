@@ -226,7 +226,7 @@ SHAPES = [
      "fix", ["a.py:" + str(at(START, "if args.dry") + 1)], []),
     ("a quote only on a line the run added",
      [mark("a.py:" + str(at(NOW, ADDED)), ADDED)],
-     "", [], ["no breach the run started with"]),
+     "fix", [], []),
     ("a mark in a test file", [mark("tests/test_a.py:2", "assert True")],
      "", [], ["is a test, spec or runner's file"]),
     ("a mark in the spec file", [mark("TASK.md:4",
@@ -560,8 +560,8 @@ REPEATED = [
     ("a second block with a mark the runner cannot take",
      "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
      + "FIX 1: TASK.md:3 for `--sep`" + NL
-     + mark("a.py:" + str(at(NOW, ADDED)), ADDED) + NL,
-     [AT_LIMIT], ["no breach the run started with"]),
+     + mark("tests/test_a.py:2", "assert True") + NL,
+     [AT_LIMIT], ["is a test, spec or runner's file"]),
     ("a second block naming another spec line",
      "FIX 1: TASK.md:3 for `--limit`" + NL + MARK_LIMIT + NL + NL
      + "FIX 1: TASK.md:4 for `--width`" + NL
@@ -849,12 +849,12 @@ def test_a_finding_route_mark_is_beside_the_finding_whose_id_it_carries():
     assert summary.marked(got[1][0]) and not summary.marked(got[2][0])
 
 
-def test_the_test_writer_is_told_a_green_sibling_test_goes_on():
-    """a mark held after a finding that no test shows broken is taken off
-    and observed, never parked: the brief says what the run does."""
+def test_the_test_writer_is_asked_for_a_test_red_on_the_code_as_it_is():
+    """the lead's mark is on the request's own path, which the start commit
+    does not hold, so its test is red on the code as it is now."""
     from agentweft.runner import lead
     told = lead.sibling_wanted("planner.md", ["spec: breaks TASK.md:3"])
-    assert "the run says so and goes on" in told
+    assert "fails on the code as it is now" in told
     assert "the run asks" not in told
 
 

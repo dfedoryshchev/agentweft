@@ -703,6 +703,11 @@ def placed_findings(run, step, out, seq):
                 c["seen"] = line_seen(run.workdir, rel, int(m.group(2)))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
+    return note_placed(run, found)
+
+
+def note_placed(run, found):
+    """keep `found` on `run.placed` by their ids. -> `found`."""
     placed = getattr(run, "placed", None)
     if not isinstance(placed, dict):
         placed = {}
@@ -712,6 +717,134 @@ def placed_findings(run, step, out, seq):
     except AttributeError:
         pass
     return found
+
+
+def beside_mark(run, mark):
+    """-> the spec line, `<file>:<line>`, of a plan's `spec: breaks <spec
+    line>, already at <file>:<line> "<quote>"` mark: by its own words the
+    code broke that line before the run, so it is a finding beside the
+    request, whether or not its quote can be placed. None for any other
+    mark, and for one whose spec line no spec file had when the run
+    started."""
+    m = ruling.ALREADY.match(mark or "")
+    if not m:
+        return None
+    start = getattr(run, "start", None)
+    held = planned_at(mark, run.workdir, start)
+    if held:
+        return held[0]
+    rel, n = ruling.path_of(m.group(1)), int(m.group(2))
+    if not in_specs(rel, start) or \
+            ruling.lines_of(run.workdir, rel, n, n, start)[0] is None:
+        return None
+    return rel + ":" + str(n)
+
+
+def planned_breaches(run, step, out, seq):
+    """-> `placed_findings` entries, each with the words it is `said` in, for
+    the `already at` marks of the lead's own plan (`beside_mark`), [] for
+    any other step."""
+    if step != getattr(run, "lead", None) or seq is None:
+        return []
+    start = getattr(run, "start", None)
+    found = []
+    for k, mark in enumerate(ruling.broken(out.output), 1):
+        spec = beside_mark(run, mark)
+        if spec is None:
+            continue
+        m = ruling.ALREADY.match(mark)
+        found.append(breach(run, str(seq) + ".m" + str(k), spec,
+                            ruling.path_of(m.group(3)) + ":" + m.group(4),
+                            planned_at(mark, run.workdir, start), m.group(5)))
+    return note_placed(run, found)
+
+
+def breach(run, fid, spec, at, held, quote):
+    c = {"as": at, "start": None, "why": "its quote is on no one line of"
+         " that file as the run found it"}
+    if held:
+        c.update(start=held[1], why="", seen=line_seen(
+            run.workdir, held[1].rpartition(":")[0],
+            int(held[1].rpartition(":")[2])))
+    return {"id": fid, "spec": [spec], "cites": [c],
+            "said": "the code already breaks " + spec + " at "
+            + (held[1] if held else at) + ' "' + ruling.flat(quote) + '"'}
+
+
+def own_line(run, cite):
+    """whether the code line `cite`, `<file>:<line>` as the file is now, is
+    one this run wrote or changed: it is on no line of the start commit, or
+    reads otherwise there. a line that cannot be read, or in a test, spec or
+    runner's file, is not."""
+    from agentweft.guardrails.snapshot import is_runners, is_test
+
+    rel, _, n = cite.rpartition(":")
+    start = getattr(run, "start", None)
+    if not n.isdigit() or start is None or is_test(rel) \
+            or in_specs(rel, start) or is_runners(rel):
+        return False
+    now, _ = ruling.lines_of(run.workdir, rel, int(n), int(n), None)
+    if now is None:
+        return False
+    was = ruling.as_found(run.workdir, rel, start)
+    if was is None:
+        return True
+    was = was.split("\n")
+    at = changed_from(was, run.workdir, rel, int(n))
+    return not at or was[int(at[0]) - 1].rstrip("\r") \
+        != now[int(n) - 1].rstrip("\r")
+
+
+def in_request(run, step, out, seq=None):
+    """-> the findings of `step` (`findings`) that are the request's own: a
+    dispute of the lead's decision, and an ADJACENT item that cites a line
+    this run wrote or changed (`own_line`). the lead is asked about those,
+    and what breaks on the request's own path is fixed in the run whoever
+    finds it. any other item is beside the request and goes to nobody."""
+    return [f for f in findings(run, step, out, seq)
+            if any(p[0] == "dispute" or own_line(run, p[1]) for p in f[1])]
+
+
+def own_fixes(run, entry):
+    """-> the marks the lead's answer just gave for what breaks on the
+    request's own path, taken off the marks held for a proof on the start
+    commit, where that path is not. each finding they fix is noted `sent` on
+    the step's line, with the lines it cites that the run had not written
+    (`shared`)."""
+    held = getattr(run, "adjacent", None) or {}
+    marks, fixed = list(getattr(run, "own_marks", None) or ()), set(
+        getattr(run, "own_ids", None) or ())
+    run.own_marks, run.own_ids = [], []
+    for mark, h in list(held.items()):
+        if h.get("route") == FINDING and not h.get("test"):
+            del held[mark]
+            marks.append(as_placed(mark, h))
+            fixed |= set(h.get("ids") or ())
+    for f in entry.found or ():
+        if f.get("id") in fixed:
+            f["sent"] = True
+            f["shared"] = [c["as"] for c in f.get("cites") or ()
+                           if not own_line(run, c["as"])]
+    keep_state(run)
+    return marks
+
+
+LEAVE = ("\n\nNOT PART OF THIS RUN. the plan names what the code broke before"
+         " the run started:\n\n{found}\n\nleave each as it is, a behaviour"
+         " the plan opens with `fix:` for it included: write no test for it"
+         " and change no code for it. the run says it on its last page, for"
+         " the operator to take up. what the request asks for is still built"
+         " so that those spec lines hold for it.\n")
+
+
+def leave_beside(run, planned, steps):
+    """tell each of `steps`, the ones the flow runs after the lead's plan,
+    that the breaches the plan marks as there before the run (`planned`,
+    from `planned_breaches`) are not this run's to fix."""
+    if planned:
+        for later in steps:
+            run.tell(later, LEAVE.format(found="\n".join(
+                "- " + f["said"] for f in planned)))
 
 
 def line_seen(workdir, rel, n):
@@ -860,6 +993,20 @@ def findings(run, step, out, seq=None):
             found.append((said, new) if seq is None
                          else (said, new, finding_id(seq, k)))
             known |= set(found_key(run, p) for p in new)
+    return found + against_lead(run, step, out, seq)
+
+
+def against_lead(run, step, out, seq=None):
+    """-> [(the doubt, its pair)]: each DOUBTS line of a non-lead step that
+    names a question the lead decided in this run by its first words, which
+    disputes that decision. it is about the request, so the lead answers it;
+    what a step found beside the request (ADJACENT) goes to nobody and is
+    said on the head."""
+    head = getattr(run, "lead", None)
+    if head is None or head == step or \
+            out.block.get("state") not in (PRESENT, PARTIAL):
+        return []
+    known, found = held_pairs(run), []
     for k, doubt in enumerate(out.block.get("doubts") or [], 1):
         flat = " ".join(doubt.lower().split())
         for key in getattr(run, "led", None) or {}:
@@ -1050,6 +1197,7 @@ def finding_pass(run, step, found, given, where, folder):
     stales = lead_stales(out.output, wanted)
     start = getattr(run, "start", None)
     wrong, marks, stale, untaken = [], {}, [], []
+    own, own_ids = [], []
     for n in wanted:
         if whole is not None or n in escalated:
             wrong.append(str(n) + " escalated: " + (
@@ -1074,7 +1222,10 @@ def finding_pass(run, step, found, given, where, folder):
             fid = found[n - 1][2] if len(found[n - 1]) > 2 else None
             for mark in fixes[n][1]:
                 held, why = placed_at(mark, run.workdir, start)
-                if held is None:
+                if held is None and own_mark(run, mark, named):
+                    own.append(mark)
+                    own_ids.append(fid)
+                elif held is None:
                     untaken.append(str(n) + " is marked " + mark + ": " + why
                                    + (" " + IDS_SAID.format(fid) if fid
                                       else ""))
@@ -1149,8 +1300,26 @@ def finding_pass(run, step, found, given, where, folder):
                 h["starts"] = starts
         print(head + ", the flow's lead, marks what " + step + " found as a"
               " spec line already broken: " + mark)
+    if own:
+        run.own_marks = own
+        run.own_ids = [i for i in own_ids if i]
     keep_state(run)
-    return out, "fix" if marks else "", ""
+    return out, "fix" if marks or own else "", ""
+
+
+def own_mark(run, mark, named):
+    """whether a mark of the lead's that is on no line of the start commit is
+    on one this run wrote: its quote is on the line it names as the file is
+    now, that line is the run's (`own_line`), and its spec line is the one
+    its FIX line names."""
+    m = ruling.ALREADY.match(mark or "")
+    if not m or ruling.path_of(named) != ruling.path_of(
+            m.group(1)) + ":" + m.group(2):
+        return False
+    rel, n = ruling.path_of(m.group(3)), int(m.group(4))
+    now, _ = ruling.lines_of(run.workdir, rel, n, n, None)
+    return now is not None and holds_quote(now[n - 1], ruling.flat(
+        m.group(5))) and own_line(run, rel + ":" + str(n))
 
 
 FINDING = "finding"
@@ -1556,10 +1725,10 @@ def marked(run, step, out, answered=()):
     whose rename each restates (`spec_line_restated`), or a mark of the
     same kind in a question of `answered` (`answered_here`) that already
     put every cited line to the person, however the mark is worded around
-    its cite. a spec line the code already breaks for a sibling path
-    (`adjacent_fix`) is fixed rather than asked, and a plain `breaks` of
-    that same line on the same page is the same breach on the new path,
-    fixed with it. a `breaks` typed kept (`kept_mark`) is the lead's own
+    its cite. a line the code broke before the run (`beside_mark`) is said
+    on the head and never asked about, and a plain `breaks` of that same
+    line on the same page is the new path's, which is built so that the line
+    holds. a `breaks` typed kept (`kept_mark`) is the lead's own
     decision only on a page whose QUESTION cites that same line, whose
     decision the run records; on a page that asks none, or asks about
     another line, it is a plain `breaks`. [] for any
@@ -1580,21 +1749,18 @@ def marked(run, step, out, answered=()):
              if r is not None]
     put = answered_marks(answered)
     every = ruling.broken(out.output)
-    fixing = set()
-    for m in every:
-        if adjacent_fix(run, out, m):
-            fixing.add(planned_at(m, run.workdir, start)[0])
+    before = set(b for b in (beside_mark(run, m) for m in every) if b)
     found = []
     for m in every:
         cited = ruling.mark_lines(m)
         if cited and cited <= put:
             continue
-        if adjacent_fix(run, out, m) or (
+        if beside_mark(run, m) or (
                 kept_mark(run, m) and cited
                 and set((f, n) for _, f, n in cited) <= asked):
             continue
         if cited and ruling.BREAKS.match(m) and not ruling.ALREADY.match(m) \
-                and set(f + ":" + str(n) for _, f, n in cited) <= fixing:
+                and set(f + ":" + str(n) for _, f, n in cited) <= before:
             continue
         if any(ruling.mark_ruled(m, run.workdir, start, r) for r in ruled):
             continue

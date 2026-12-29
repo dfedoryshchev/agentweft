@@ -292,6 +292,17 @@ def adjacent(defect):
     return block(ADJACENT=["- " + defect, "  fixed: no", "  test: none"])
 
 
+def left_lines(folder):
+    """-> the head's lines on what was left beside the request, without the
+    words on its user flow and what follows them (`besides.lines`)."""
+    import re
+
+    lines = head(folder).split("found beside the request, not changed:"
+                               + NL)[1].split(NL)
+    return [re.sub(r"; (?:same user flow|elsewhere|whether it is on).*"
+                   r"( \([\w, -]+\))$", r"\1", l) for l in lines]
+
+
 def marked(tmp_path, monkeypatch, defect):
     return ab.run(tmp_path, monkeypatch, plan=ab.PLAN + adjacent(defect))
 
@@ -302,7 +313,7 @@ def test_a_defect_a_step_left_that_the_runner_shows_fixed_is_listed_fixed(
     _, _, code, folder, _ = marked(tmp_path, monkeypatch, defect)
     assert code == stops.EXIT_OK
     top = head(folder)
-    assert "found beside the change, not fixed:" not in top
+    assert "found beside the request, not changed:" not in top
     fixed = top.split("also fixed beside the change:" + NL)[1].split(NL)[0]
     assert fixed.startswith("- TASK.md:3 already broken at calc.py:2, red on"
                             " the start commit (assertion)")
@@ -315,9 +326,7 @@ def test_a_defect_shown_fixed_at_some_of_its_lines_says_which(tmp_path,
     defect = "add gives a minus b, against TASK.md:3, at calc.py:2 and calc.py:9"
     _, _, code, folder, _ = marked(tmp_path, monkeypatch, defect)
     assert code == stops.EXIT_OK
-    top = head(folder)
-    left = top.split("found beside the change, not fixed:" + NL)[1].split(
-        NL)[0]
+    left = left_lines(folder)[0]
     unplaced = " (not placed: " + asking.PAST_NOW + ")"
     assert left == ("- " + defect + "; fixed at calc.py:2 (shown by "
                     + ab.SIBLING_ID + ") by the runner's check; not shown"
@@ -337,8 +346,7 @@ def test_a_defect_the_runner_did_not_show_fixed_stays_as_it_was(
         tmp_path, monkeypatch, defect):
     _, _, code, folder, _ = marked(tmp_path, monkeypatch, defect)
     assert code == stops.EXIT_OK
-    assert "- " + defect + " (planner)" in head(folder).split(
-        "found beside the change, not fixed:" + NL)[1].split(NL)
+    assert "- " + defect + " (planner)" in left_lines(folder)
 
 
 def test_a_defect_whose_line_a_later_step_changed_says_so_and_not_fixed(
@@ -348,8 +356,7 @@ def test_a_defect_whose_line_a_later_step_changed_says_so_and_not_fixed(
     assert code == stops.EXIT_OK
     later = ("calc.py:2 changed by worker.md after this was written, not"
              " shown fixed")
-    assert "- " + defect + "; " + later + " (planner)" in head(folder).split(
-        "found beside the change, not fixed:" + NL)[1].split(NL)
+    assert "- " + defect + "; " + later + " (planner)" in left_lines(folder)
     fixed = head(folder).split("also fixed beside the change:" + NL)[1]
     assert defect not in fixed.split(NL + NL)[0]
     assert ("- planner: " + defect + " - not fixed; " + later) in \
@@ -433,6 +440,7 @@ def test_a_cited_line_a_step_changed_and_the_runner_put_back_is_not_said(
         return ab.with_sibling("add(2, 1) == 3")
 
     defect = "add(2, 1) has no docstring at calc.py:1, against TASK.md:1"
+    ab.old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"planner.md": [ab.PLAN + adjacent(defect)],
                "tester.md": [tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID
@@ -450,8 +458,7 @@ def test_a_cited_line_a_step_changed_and_the_runner_put_back_is_not_said(
                                                  "as": "calc.py:1"}]
     assert code == stops.EXIT_OK
     assert "changed by" not in head(folder)
-    assert "- " + defect + " (planner)" in head(folder).split(
-        "found beside the change, not fixed:" + NL)[1].split(NL)
+    assert "- " + defect + " (planner)" in left_lines(folder)
 
 
 def test_a_line_changed_and_written_back_by_the_end_is_not_said():

@@ -25,7 +25,7 @@ one a later step answered by a typed link (`summary.answered_by`).
 import re
 from pathlib import Path
 
-from . import handoff, stops, verbs
+from . import besides, handoff, stops, verbs
 
 BUDGET = 900
 CHARS_PER_TOKEN = 4
@@ -779,7 +779,9 @@ def gaps(found, spec_changed=(), lead=True):
 LEFT = "## left undone"
 
 
-BESIDE_LEFT = "found beside the change, not fixed:"
+BESIDE_LEFT = "found beside the request, not changed:"
+# no run writes this one now; the end view reads a head written before by it
+BESIDE_EARLIER = "found beside the change, not fixed:"
 DOUBTS_LEFT = "doubts, left as they are:"
 ALSO_FIXED = claim("fix, beside")
 LOST_SEEN = ("would end the run done in part, observed only (the outcome is"
@@ -963,10 +965,11 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
         out.extend(_decision(found, most, width, stop, led, spread, stale,
                              broken, answers, fates))
         out.append("")
-        out.extend(_section("why", why, most, width, entire=(ALSO_FIXED,)))
+        out.extend(_section("why", why, most, width,
+                            entire=(ALSO_FIXED, besides.OWN, besides.BEYOND)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=AS_LEFT))
+                            entire=AS_LEFT + (BESIDE_LEFT,)))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))

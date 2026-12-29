@@ -126,10 +126,10 @@ def test_the_spend_line_says_the_calls_apart():
         " call cap), ")
 
 
-FOUND_ITEM = ("- add returns a minus b, against TASK.md:3, at calc.py:2" + NL
+FOUND_ITEM = ("- mul drops the sign, against TASK.md:3, at calc.py:6" + NL
               + "  fixed: no" + NL + "  test: none" + NL)
-LEAD_MARKS = ("FIX 1: TASK.md:3 for add, which returns a minus b" + NL
-              + 'spec: breaks TASK.md:3, already at calc.py:2 "return a - b"'
+LEAD_MARKS = ("FIX 1: TASK.md:3 for mul, which drops the sign" + NL
+              + 'spec: breaks TASK.md:3, already at calc.py:6 "return a * b"'
               + NL)
 ROUTED = ("VERDICT: ok" + NL + NL + tl.WORKER + "WOULD PASS: mul that drops"
           " the sign" + NL + "CATCH: mul(-2, 3) is -6" + NL)
@@ -149,8 +149,7 @@ def found(item=FOUND_ITEM):
 def the_capped_run(tmp_path, monkeypatch, reviewer_runs=None):
     """the shipped build-feature flow, its own cap, on the shape above: the
     first reviewer routes a case to the tester, the second finds a spec line
-    the code already breaks, the lead marks it, the tester writes its sibling
-    test, the worker fixes it, and the second reviewer sends one redo."""
+    the built code breaks, the lead marks it, the tester writes its test, the worker fixes it, and the second reviewer sends one redo."""
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
     answers = {"planner.md": [tl.PLAN, LEAD_MARKS],
                "tester.md": [tl.TESTER, CASE_SAID,
@@ -204,7 +203,7 @@ RULED = (ab.tl.SPEC + "".join("rule " + str(n) + " holds" + NL
 
 
 def at(n):
-    return "TASK.md:" + str(n) + ", at calc.py:2"
+    return "TASK.md:" + str(n) + ", at calc.py:6"
 
 
 def finds(n, said=ab.tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL):
@@ -215,9 +214,9 @@ def finds(n, said=ab.tl.TESTER + "SIBLING TEST: " + ab.SIBLING_ID + NL):
 
 
 def marks(n):
-    return ("FIX 1: TASK.md:" + str(n) + " for add, which returns a minus b"
-            + NL + "spec: breaks TASK.md:" + str(n) + ', already at calc.py:2'
-            ' "return a - b"' + NL)
+    return ("FIX 1: TASK.md:" + str(n) + " for mul, which drops the sign"
+            + NL + "spec: breaks TASK.md:" + str(n) + ', already at calc.py:6'
+            ' "return a * b"' + NL)
 
 
 def test_a_finding_route_that_keeps_finding_still_ends_at_twice_the_cap(

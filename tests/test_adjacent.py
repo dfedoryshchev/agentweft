@@ -74,7 +74,7 @@ def test_the_default_view_says_what_was_fixed_beside_it_and_what_was_left():
     assert "also fixed beside the change:" in why
     assert ("- reader.py:14 crashes on an empty file with IndexError, shown by"
             " tests/test_reader.py::test_empty_file (worker)") in why
-    assert "found beside the change, not fixed:" in left
+    assert "found beside the request, not changed:" in left
     assert "- stats.py:30 rounds p50 of five values down (worker)" in left
 
 

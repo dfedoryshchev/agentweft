@@ -39,7 +39,7 @@ from agentweft.guardrails import budget, skips, snapshot, specfiles, testedits
 from agentweft.guardrails.gates import base
 from agentweft.providers.route import FELL, OWN_MODEL
 
-from . import (front, handoff, investigate, lead, leftred, manifest, prompts,
+from . import (besides, front, handoff, investigate, lead, leftred, manifest, prompts,
                ruling, stops, trace, undone, verbs, wouldpass)
 
 FILE = "handoff.md"
@@ -1729,7 +1729,28 @@ def placement(entry, k):
             placed.append((c["as"], c["start"]))
         else:
             unplaced.append((c["as"], str(c.get("why") or "not placed")))
-    return {"id": e["id"], "placed": placed, "unplaced": unplaced}
+    return {"id": e["id"], "placed": placed, "unplaced": unplaced,
+            "rules": [s for s in e.get("spec") or () if isinstance(s, str)],
+            "sent": [s for s in e.get("shared") or () if isinstance(s, str)]
+            if e.get("sent") else None}
+
+
+def said_beside(entry, k):
+    """-> [(a defect as `beside` gives one, its placement)] for the lines of
+    a step line's placement list past its `k` ADJACENT items: the breaches a
+    plan marks as there before the run (`asking.planned_breaches`), each in
+    the runner's own words."""
+    out = []
+    for n, e in enumerate(entry if isinstance(entry, list) else (), 1):
+        if n <= k or not isinstance(e, dict) \
+                or not isinstance(e.get("said"), str) \
+                or not isinstance(e.get("id"), str):
+            continue
+        at = placement([dict(e, id="." + str(1))], 1)
+        if at is not None:
+            out.append(({"defect": e["said"], "fixed": False, "test": ""},
+                        dict(at, id=e["id"])))
+    return out
 
 
 def found_beside(blocks, found=None):
@@ -1744,12 +1765,11 @@ def found_beside(blocks, found=None):
     in two tree states is two defects."""
     out = []
     for n, (role, b) in enumerate(blocks):
-        if not _present(b):
-            continue
         entry = found[n] if found and n < len(found) else None
-        for k, item in enumerate(b.get("adjacent") or [], 1):
-            found_now = beside(item)
-            at = placement(entry, k)
+        items = (b.get("adjacent") or []) if _present(b) else []
+        for found_now, at in [(beside(item), placement(entry, k)) for k, item
+                              in enumerate(items, 1)] \
+                + said_beside(entry, len(items)):
             key = front.norm(found_now["defect"])
             starts = sorted(set(s for _, s in at["placed"])) \
                 if at is not None else None
@@ -1767,9 +1787,13 @@ def found_beside(blocks, found=None):
                 if at["id"] not in ids:
                     ids.append(at["id"])
                 home[0].update(placed=at["placed"], unplaced=at["unplaced"])
+                if at["rules"]:
+                    home[0]["rules"] = at["rules"]
+                if at["sent"] is not None:
+                    home[0]["sent"] = at["sent"]
             else:
-                home[0].pop("placed", None)
-                home[0].pop("unplaced", None)
+                for key in ("placed", "unplaced", "rules"):
+                    home[0].pop(key, None)
     return [(found_now, roles) for found_now, roles, _ in out]
 
 
@@ -3105,9 +3129,14 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           told=(), police=(), sized=(), unwired=(), goal=None, stale=(),
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
-          project_file="", unseen=()):
+          project_file="", unseen=(), beside_lines=None, beyond=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
+
+    `beside_lines` takes the defects left beside the request, each once
+    ([(defect, roles)]), and gives them back in the order the head says them,
+    each with the words that follow it (`besides.lines`); `beyond` is a line
+    for each product file changed that nothing asked for (`besides.beyond`).
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3317,6 +3346,14 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                                 else ", no test names it")
                  + " (" + ", ".join(roles) + ")"
                  for f, roles in beside_it if f["fixed"]]))
+    why.append((besides.BEYOND, list(beyond)))
+    why.append((besides.OWN, [besides.own_said(f, r) for f, r in beside_it
+                              if "sent" in f and not f["fixed"]]))
+    left_beside = besides.merged([(f, r) for f, r in beside_it
+                                  if not f["fixed"] and "sent" not in f],
+                                 [(f, r) for f, r in beside_it if f["fixed"]])
+    placed_beside = beside_lines(left_beside) if beside_lines else [
+        (f, r, "") for f, r in left_beside]
     settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
@@ -3391,8 +3428,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                   + ("; " + in_part(f) if in_part(f) else "")
                   + ("; " + marked(f) if marked(f) else "")
                   + ("; " + later_said(f) if later_said(f) else "")
+                  + ("; " + words if words else "")
                   + " (" + ", ".join(roles) + ")"
-                  for f, roles in beside_it if not f["fixed"]]),
+                  for f, roles, words in placed_beside]),
                 ("a fact's check broken at the end of the run:",
                  check_left(every)),
                 ("cut for the budget, not run:", cut_lines(skipped)),

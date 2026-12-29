@@ -229,7 +229,8 @@ def known(parts, first=()):
     from agentweft.runner import leftred, summary
 
     noted = grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
-                                                      front.BESIDE_LEFT))
+                                                      front.BESIDE_LEFT,
+                                                      front.BESIDE_EARLIER))
     said = [l for l in noted if PROTOCOL.search(l) and not COUNTED.match(l)]
     out = list(first)
     out += [l for l in (parts.get(front.LEFT) or []) if l.startswith("- ")]

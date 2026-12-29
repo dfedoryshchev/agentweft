@@ -13,8 +13,8 @@ from agentweft.orchestrate import decisions, park
 
 from .handoff import EMPTY, Handoff
 from . import investigate
-from . import (chain, commits, consult, lead, leftred, manifest, resume, retro,
-               ruling, sentback, upkeep, warm)
+from . import (besides, chain, commits, consult, lead, leftred, manifest,
+               resume, retro, ruling, sentback, upkeep, warm)
 from . import ending
 from .errors import disk_full
 from . import state
@@ -28,10 +28,11 @@ from . import (acceptance, front, mutation, selection, underway, undone,
 from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
                      asked_file, assumed_answer, cap_given,
                      cap_once, cap_pass, finding_pass,
-                     findings, goes_on, keep_state, lead_asks, lead_decides,
-                     lead_hold, lead_parks, lead_pass, lead_seen, no_lead_asks,
-                     no_lead_hold, no_lead_seen,
-                     placed_findings, red_first_held,
+                     goes_on, in_request, keep_state, lead_asks, lead_decides,
+                     lead_hold, lead_parks, lead_pass, lead_seen,
+                     leave_beside, no_lead_asks,
+                     no_lead_hold, no_lead_seen, own_fixes,
+                     placed_findings, planned_breaches, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
                      test_writer, to_lead, touched_cites, worked_then_asked)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
@@ -63,6 +64,18 @@ def roles_of(run, todo):
         except KeyError:
             out[step] = step
     return out
+
+
+def beside_lines(run, found, changes):
+    """-> `found` in the head's order with each one's words
+    (`besides.lines`); as they came, with why nothing more is said, when that
+    cannot be read."""
+    said, why = observed_or_why(lambda: besides.lines(
+        found, run.task_text, besides.changed_files(changes, run.start),
+        run.workdir))
+    return said if not why else [
+        (f, roles, "whether it is on the same user flow could not be read: "
+         + why) for f, roles in found]
 
 
 def observed_or_why(reader):
@@ -297,8 +310,17 @@ def go(leg):
             unread.append(front.Observed(
                 "could not compute " + CHANGED_AFTER + ": " + why,
                 front.NOT_READ))
+        changes = run.tree.changes()
+        past_plan, why_past = observed_or_why(lambda: besides.beyond(
+            run.task_text, besides.plan_of(run), changes,
+            [(p["role"], p["block"])
+             for p in list(earlier) + list(ran)], run.start))
+        if why_past:
+            unread.append(front.Observed(
+                "could not compute the files changed beyond the plan: "
+                + why_past, front.NOT_READ))
         lines = summary.build(run_id, fm["name"], asked, ran,
-                              run.tree.changes(), run.decided(),
+                              changes, run.decided(),
                               run.budget.summary(), stopped=stopped,
                               needs=needs, command=resume_command(flow, run_id, run.caps),
                               before=earlier, started=started,
@@ -342,7 +364,10 @@ def go(leg):
                                   front.Observed(s, front.WOULD_STOP)
                                   for s in getattr(run, "sibling_seen", ())]
                               + list(getattr(run, "end_moved", ()))
-                              + unread)
+                              + unread,
+                              beyond=past_plan,
+                              beside_lines=lambda found: beside_lines(
+                                  run, found, changes))
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
@@ -1167,7 +1192,12 @@ def go(leg):
                             kind=trace.ASKED, by=SIBLING_CHECK + step,
                             hold=stops.park_by(stops.BY_NOT_SHOWN))
 
-            found = findings(run, step, out, entry.seq) if honest else []
+            planned = planned_breaches(run, step, out, entry.seq) \
+                if honest else []
+            entry.found = (entry.found or []) + planned or None
+            leave_beside(run, planned, route.order[
+                route.order.index(step) + 1:] if step in route.order else ())
+            found = in_request(run, step, out, entry.seq) if honest else []
             if found:
                 run.lead_held = None
                 run.held_park = None
@@ -1180,7 +1210,7 @@ def go(leg):
                     lead_pass(trail, run, head, step, how != "park")
                 if how == "park":
                     print(run.lead + " did not settle what " + step
-                          + " found beside the change")
+                          + " found")
                     return stop(stops.PARKED, "needs a ruling: "
                                 + question.split(NEWLINE)[0][
                                     len("NEEDS: "):],
@@ -1193,10 +1223,11 @@ def go(leg):
                 writer = test_writer(run, route, step) if how == "fix" \
                     else None
                 if writer:
-                    from .asking import as_placed
-                    print(run.lead + " marks what " + step + " found as a"
-                          " spec line already broken, sent to " + writer
-                          + " for its test")
+                    print(run.lead + " marks what " + step + " found on the"
+                          " request's own path, sent to " + writer + " for"
+                          " its test")
+                    run.gate_said[writer] = lead.sibling_wanted(
+                        run.lead, own_fixes(run, entry))
                     if step in before:
                         entry.changed = before[step] != snapshot.fingerprint(
                             run.workdir, own=state.RUNS)
@@ -1205,9 +1236,6 @@ def go(leg):
                                 + " for its test", to=writer)
                     record.mark(step, manifest.REDO, run_id, out.output)
                     record.save(run.budget)
-                    run.gate_said[writer] = lead.sibling_wanted(
-                        run.lead, [as_placed(m, h) for m, h
-                                   in run.adjacent.items() if not h["test"]])
                     out = handed_to(writer)
                     came_from = step
                     step = writer

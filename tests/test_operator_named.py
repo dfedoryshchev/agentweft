@@ -182,7 +182,7 @@ SAID_TO_ANOTHER = {
         "a step's goal line",
     ("agentweft/runner/lead.py", "SINCE YOUR PAGE"):
         "the lead's prompt",
-    ("agentweft/runner/lead.py", "or your decision stands"):
+    ("agentweft/runner/lead.py", "when your decision stands"):
         "the lead's prompt",
     ("agentweft/runner/lead.py", "puts it back, your words"):
         "the lead's prompt",

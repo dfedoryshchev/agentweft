@@ -61,7 +61,7 @@ def test_no_head_line_and_no_defect_found_beside_the_change_is_cut():
     head = top[:top.index("## the one decision")]
     assert [l for l in head if l.endswith("...")] == []
     assert top[0] == "# f f-1: done"
-    beside = top[top.index("found beside the change, not fixed:") + 1]
+    beside = top[top.index("found beside the request, not changed:") + 1]
     assert beside == "- calc.py:9 " + LONG + " (worker)"
     assert any(front.MORE in l for l in top)
 

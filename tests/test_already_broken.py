@@ -32,7 +32,8 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import blocks, snapshot
-from agentweft.runner import asking, engine, ruling, spend, stops, wouldpass
+from agentweft.runner import (asking, engine, loop, ruling, spend, stops,
+                              wouldpass)
 
 import test_lead as tl
 
@@ -62,9 +63,30 @@ def with_sibling(sibling, name="test_add_sibling", imports="add"):
             + sibling + NL)
 
 
+def old_route(monkeypatch):
+    """put back the route an older version took, which held a breach found
+    beside the request to a sibling test and fixed it in the run. a run now
+    leaves it (`test_beside_request.py`), so only a resume of an older
+    record still reaches the checks tested through here."""
+    def planned(run, step, out, seq):
+        if step == getattr(run, "lead", None):
+            for mark in ruling.broken(out.output):
+                asking.adjacent_fix(run, out, mark)
+        return []
+
+    monkeypatch.setattr(loop, "planned_breaches", planned)
+    monkeypatch.setattr(loop, "own_fixes", lambda run, entry: [
+        asking.as_placed(m, h) for m, h in run.adjacent.items()
+        if not h["test"]])
+    monkeypatch.setattr(asking, "own_line", lambda run, cite: True)
+    monkeypatch.setattr(asking, "own_mark", lambda run, mark, named: False)
+
+
 def run(tmp_path, monkeypatch, plan=PLAN, sibling="add(2, 1) == 3",
         tester=tl.TESTER + "SIBLING TEST: " + SIBLING_ID + NL,
-        before=BROKEN, fixed=FIXED, tests=None, start=()):
+        before=BROKEN, fixed=FIXED, tests=None, start=(), old=True):
+    if old:
+        old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", before)
     answers = {"planner.md": [plan], "tester.md": [tester],
                "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
@@ -158,20 +180,15 @@ def test_no_sibling_test_named_parks_as_a_break(tmp_path, monkeypatch):
     assert "names no SIBLING TEST" in question(folder)
 
 
-def test_the_second_form_with_no_fix_planned_parks_as_today(tmp_path,
-                                                            monkeypatch):
-    plan = NL.join(PLAN.split(NL)[:3]) + NL
-    asked, _, code, _, _ = run(tmp_path, monkeypatch, plan=plan)
-    assert asked == ["planner.md"]
-    assert code == stops.EXIT_STOP
-
-
-def test_a_quote_not_on_the_cited_code_line_parks_as_today(tmp_path,
-                                                           monkeypatch):
-    asked, _, code, _, _ = run(tmp_path, monkeypatch,
-                               plan=PLAN.replace("a - b\"", "a / b\""))
-    assert asked == ["planner.md"]
-    assert code == stops.EXIT_STOP
+@pytest.mark.parametrize("plan", [
+    NL.join(PLAN.split(NL)[:3]) + NL, PLAN.replace("a - b\"", "a / b\"")],
+    ids=["no fix planned", "a quote not on the code line"])
+def test_the_second_form_parks_no_plan_whatever_it_holds(tmp_path,
+                                                         monkeypatch, plan):
+    asked, _, code, _, _ = run(tmp_path, monkeypatch, plan=plan, old=False,
+                               tester=tl.TESTER)
+    assert asked[:len(ALL)] == ALL
+    assert code == stops.EXIT_OK
 
 
 CORRECT = "def add(a, b):" + NL + "    return a + b" + NL
