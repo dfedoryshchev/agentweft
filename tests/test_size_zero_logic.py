@@ -124,3 +124,23 @@ def test_what_a_program_reads_of_an_untouched_file_is_as_it_was(capsys,
         "not small", "unknown", 0, 1)
     assert got["line"] == "not small, unknown blast, low-logic: " + NO_MAP
     assert said(capsys, place, "calc.py").split("\n")[0] == got["line"]
+
+
+def test_a_risk_map_saved_with_a_bom_ranks_its_first_file(capsys, place,
+                                                          tmp_path):
+    (tmp_path / "map.txt").write_bytes(b"\xef\xbb\xbfcalc.py 0.9\r\n")
+    (place / "calc.py").write_text("x = 3\n", encoding="utf-8")
+    line = said(capsys, place, "calc.py", "--brief", "--ranking",
+                str(tmp_path / "map.txt"))
+    assert line.startswith("not small, high blast")
+
+
+def test_a_risk_map_that_is_not_utf8_is_named(capsys, place, tmp_path):
+    from agentweft.runner import sizing
+
+    named = str(tmp_path / "map.txt")
+    (tmp_path / "map.txt").write_bytes(b"caf\xe9.py 0.9\n")
+    assert sizing.cmd_size(["agentweft", "size", "--workdir", str(place),
+                            "--ranking", named]) == 1
+    out = capsys.readouterr().out
+    assert "--ranking " + named in out and "not UTF-8" in out

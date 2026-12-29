@@ -81,8 +81,14 @@ def ranking_of(argv, place):
 
     if value("--ranking", argv) is not None:
         try:
+            # -sig: with the mark a Notepad file starts with, its first file
+            # would not match and a hot one would size small
             return Path(value("--ranking", argv)).read_text(
-                encoding="utf-8"), ""
+                encoding="utf-8-sig"), ""
+        except UnicodeDecodeError:
+            raise ValueError("--ranking " + str(value("--ranking", argv))
+                             + " is not UTF-8. save it as UTF-8 and run"
+                             " again")
         except OSError as e:
             raise ValueError("--ranking " + str(value("--ranking", argv))
                              + ": " + type(e).__name__)
