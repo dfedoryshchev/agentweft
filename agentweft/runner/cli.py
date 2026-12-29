@@ -217,6 +217,9 @@ def cmd_show():
     except FileNotFoundError:
         print(missing(name))
         return 1
+    except ValueError as e:
+        print(name + "/flow.yaml is wrong: " + str(e))
+        return 1
     print(spec.name)
     if spec.promises.inputs:
         print("  in:  " + spec.promises.inputs)
@@ -500,7 +503,14 @@ def cmd_step():
     except ValueError as e:
         print(str(e))
         return 1
-    spec = config(flow)
+    try:
+        spec = config(flow)
+    except FileNotFoundError:
+        print(missing(flow))
+        return 1
+    except ValueError as e:
+        print(flow + "/flow.yaml is wrong: " + str(e))
+        return 1
     try:
         chosen = models.chosen(sys.argv)
         efforts = models.efforts(sys.argv)
@@ -529,6 +539,11 @@ def cmd_step():
         return 1
     named = steps_named(spec.steps, name)
     step = step_id(named[0]) if named else name + ".md"
+    ids = [step_id(s) for s in spec.steps]
+    if step not in ids:
+        print("no step called " + name + " in " + flow + ". there is: "
+              + ", ".join(ids))
+        return 1
     entry = [r for r in table if r["step"] == step]
     if selection.selects(entry):
         print("\n".join(selection.lines(entry)), file=sys.stderr)

@@ -90,3 +90,38 @@ def test_vocab_prints_the_two_vocabularies(capsys):
     out = capsys.readouterr().out
     assert "one idea, two names" in out
     assert "step.gates" in out and "phase.gate" in out
+
+
+@pytest.fixture
+def two_flows(tmp_path, flow_root):
+    """tmp_path holds `good`, one worker step on the fake provider, and
+    `bad`, whose flow.yaml is not yaml."""
+    good = tmp_path / "good"
+    good.mkdir()
+    (good / "flow.yaml").write_bytes(
+        b"name: good\r\nsteps:\r\n  - role: worker\r\n    prompt: worker.md\r\n"
+        b"provider:\r\n  provider: fake\r\n")
+    (good / "worker.md").write_text("# worker\n\ndo it.\n", encoding="utf-8")
+    (good / "instructions.md").write_text("good.\n", encoding="utf-8")
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    (bad / "flow.yaml").write_text("steps: [\n", encoding="utf-8")
+    flow_root[0] = str(tmp_path)
+    return tmp_path
+
+
+@pytest.mark.parametrize("argv, said", [
+    (["step", "nosuch", "worker"], "nosuch"),
+    (["step", "good", "nosuch"], "nosuch"),
+    (["step", "bad", "worker"], "flow.yaml"),
+    (["show", "bad"], "flow.yaml")],
+    ids=["no such flow", "no such step", "step of a flow not yaml",
+         "show of a flow not yaml"])
+def test_a_flow_or_step_show_and_step_cannot_find_or_read_is_one_line(
+        two_flows, capsys, monkeypatch, argv, said):
+    monkeypatch.chdir(two_flows)
+    monkeypatch.setattr("sys.stdin", __import__("io").StringIO(""))
+    assert run(["run.py"] + argv + ["--flows", str(two_flows)]) == 1
+    out = capsys.readouterr().out
+    assert said in out
+    assert "Traceback" not in out
