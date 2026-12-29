@@ -324,8 +324,9 @@ class OpenAIChat(Provider):
             else no_work(reply)
 
     def read(self, data, status):
+        model = data.get("model")
         got = dict(usage=usage_of(data.get("usage")),
-                   model=data.get("model") or None)
+                   model=model if isinstance(model, str) and model else None)
         choices = data.get("choices")
         choice = choices[0] if isinstance(choices, list) and choices else None
         message = choice.get("message") if isinstance(choice, dict) else None

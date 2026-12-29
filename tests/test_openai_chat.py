@@ -376,3 +376,16 @@ def test_a_details_block_that_is_no_mapping_keeps_the_answer(
     _, reply = ask(tmp_path, monkeypatch, OPENAI, Wire(body=body))
     assert reply.text == "ok"
     assert (reply.usage.input_tokens, reply.usage.output_tokens) == (20, 5)
+
+
+@pytest.mark.parametrize("model", [{"id": "gpt-test-1"}, ["gpt-test-1"], 7])
+def test_a_model_name_that_is_no_word_is_no_answering_model(
+        tmp_path, monkeypatch, model):
+    from agentweft.guardrails import budget, prices
+
+    p, reply = ask(tmp_path, monkeypatch, OPENAI,
+                   Wire(body=answer(model=model)))
+    b = budget.Budget(prices=prices.load())
+    b.charge("go", reply, provider="oa", model=p.asks_for())
+    assert b.tokens == 25
+    assert reply.text == "ok" and reply.model is None
