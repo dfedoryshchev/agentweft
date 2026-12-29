@@ -491,7 +491,7 @@ class Unmoved(object):
         branches, the tags and the index are what the leg found. nothing here
         changes a repo."""
         return "; ".join(s for s in [
-            self.own(step), self.index.said(step, few)] + [
+            self.own(step), self.index.said(step, few, self.file)] + [
             repo.said(step) for repo in self.inside] if s)
 
     def own(self, step):

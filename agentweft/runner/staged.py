@@ -67,15 +67,16 @@ class Index(object):
                 "" if same else ", was " + old[0][0] + "," + old[0][1]))
         return out
 
-    def said(self, step, few):
+    def said(self, step, few, file="project.yml"):
         """-> why `step` fails, naming the files, "" while the index is what
-        the leg found. `few` cuts a list and counts the rest."""
+        the leg found. `few` cuts a list and counts the rest; `file` is what
+        the message calls the project file that says so."""
         now = self.now()
         if self.was is None:
             self.was = now
             return ""
         rule = (". this project takes no staging from a run either (commits:"
-                " never in project.yml). the runner undid nothing")
+                " never in " + file + "). the runner undid nothing")
         if now is None:
             return ("the index could be read as the run started and cannot be"
                     " by the time " + step + " finished" + rule)
