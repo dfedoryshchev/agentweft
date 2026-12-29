@@ -218,16 +218,26 @@ def build(start, place, seed=SEED, most=MOST):
 def distinct(made, fixed):
     """-> `made` without the mutants that change nothing, do not parse, or
     read the same as one before them."""
-    seen = {tuple(sorted(fixed.items(), key=lambda kv: kv[0]))}
+    was = {rel: program(text) for rel, text in fixed.items()}
+    seen = {tuple(sorted(was.items()))}
     out = []
     for m in made:
-        key = tuple(sorted({**fixed, **m["files"]}.items(),
-                           key=lambda kv: kv[0]))
-        if key in seen or not parses(m["files"]):
+        if not parses(m["files"]):
+            continue
+        key = tuple(sorted({**was, **{rel: program(text) for rel, text
+                                      in m["files"].items()}}.items()))
+        if key in seen:
             continue
         seen.add(key)
         out.append(m)
     return out
+
+
+def program(text):
+    """-> what tells one file from another as a program: comments and blank
+    lines change nothing a test can notice."""
+    return ast.dump(ast.parse(text)) if text is not None \
+        and parses({"": text}) else text
 
 
 def parses(texts):

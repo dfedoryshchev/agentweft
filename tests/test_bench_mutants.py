@@ -378,3 +378,21 @@ def test_a_form_feed_above_the_change_does_not_move_the_mutants(tmp_path):
     names = [m["name"] for m in mutants.build(start, place)]
     assert "m.py:8:11 flip 1" in names, names
     assert mutants.changed_lines(text, text.replace("== 7", "== 8")) == {8}
+
+
+def test_a_hunk_of_comments_alone_makes_no_mutant(tmp_path):
+    start, place = tmp_path / "start", tmp_path / "place"
+    start.mkdir()
+    place.mkdir()
+    text = ("def one(a):\n    # as it was\n    return a\n\n\n"
+            "def two(a):\n    return a == 7\n")
+    (start / "m.py").write_text(text, encoding="utf-8")
+    (place / "m.py").write_text(
+        text.replace("as it was", "said again").replace("== 7", "== 8"),
+        encoding="utf-8")
+    names = [m["name"] for m in mutants.build(start, place)]
+    assert names[0] == "unpatch"
+    assert "hunk m.py:2" not in names, names
+    # with the comment left out of it, the one other hunk is the unpatch
+    assert "hunk m.py:7" not in names, names
+    assert "m.py:7:11 flip 1" in names
