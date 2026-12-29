@@ -108,10 +108,19 @@ def count(page, request):
             refused.append((quote, "claimed twice"))
         else:
             taken.append((quote, body))
+    lines = [ruling.flat(l) for l in listed(request)]
     quotes = [ruling.flat(q) for q, _ in taken]
-    left = [l for l in listed(request)
-            if not any(q in ruling.flat(l) or ruling.flat(l) in q
-                       for q in quotes)]
+    claimed = set(i for i, l in enumerate(lines)
+                  if any(l in q for q in quotes))
+    # a quote that is part of a line claims the shortest line holding it that
+    # no quote holds whole: a longer one that repeats those words and asks
+    # for more is not met by the check of the shorter
+    for q in quotes:
+        if not any(l in q for l in lines):
+            claimed.update(sorted((i for i, l in enumerate(lines)
+                                   if q in l and i not in claimed),
+                                  key=lambda i: len(lines[i]))[:1])
+    left = [l for i, l in enumerate(listed(request)) if i not in claimed]
     return taken, left, refused
 
 

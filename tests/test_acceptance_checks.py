@@ -396,3 +396,24 @@ def test_a_check_that_skips_every_test_now_meets_no_item(place):
     r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6", skipped))
     assert r.detail.startswith("0 of 2 requested items met"), r.detail
     assert "now could not run" in r.detail
+
+
+def test_a_quote_in_two_requested_lines_claims_only_the_nearer_one(place):
+    place.task_text = ("calc gets mul(a, b):" + NL + "- mul(2, 3) returns 6"
+                       + NL + "- mul(2, 3) returns 6 when both are passed as"
+                       " strings" + NL)
+    r = acceptance.check(place, FLOW, item("mul(2, 3) returns 6"))
+    assert r.detail.startswith("1 of 2 requested items met"), r.detail
+    assert "not claimed: mul(2, 3) returns 6 when both are passed as" \
+        " strings" in r.detail
+
+
+def test_which_line_a_part_of_one_claims_does_not_hang_on_the_order(place):
+    request = ("- mul(2, 3) returns 6" + NL + "- mul(2, 3) returns 6 when"
+               " both are passed as strings" + NL)
+    whole, part = item("mul(2, 3) returns 6"), item("mul(2, 3) returns")
+    for page in (whole + part, part + whole):
+        taken, left, refused = acceptance.count(page, request)
+        assert (len(taken), left, refused) == (2, [], [])
+    assert acceptance.count(part, request)[1] == [
+        "mul(2, 3) returns 6 when both are passed as strings"]
