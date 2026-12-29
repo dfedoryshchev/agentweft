@@ -304,6 +304,7 @@ class Order(object):
                 at.setdefault("tests", {})[f] = sha
                 at.setdefault("seen", {})[f] = saw
             base.setdefault("joined", {})[f] = step
+            self.left = [g for g in self.left if g != f]
             changed = True
         return changed
 

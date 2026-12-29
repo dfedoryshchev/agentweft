@@ -769,6 +769,17 @@ def test_a_renamed_test_keeps_its_new_name_when_another_is_written_again(
     assert r.ok and [t["before"] for t in r.tests] == ["red"] * 2, r.detail
 
 
+def test_a_file_taken_off_the_proof_and_shown_red_again_is_said_once(
+        web, tmp_path):
+    joined(web)
+    put(web.place, B, "a" + NL + "by hand")
+    order = picked_up(web, tmp_path / "run")
+    assert order.recheck() == "" and "taken off" in order.said()
+    goes_again(web, A, B)
+    assert sorted(suitegates.held(order)) == [A, B]
+    assert "taken off" not in order.said() and B in order.said()
+
+
 def test_a_test_that_no_longer_loads_beside_a_helper_keeps_its_first_red(web):
     """a file that does not load names no test that has to pass."""
     put(web.place, HELPER, "export const text = 1")
