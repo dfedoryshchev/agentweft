@@ -27,6 +27,9 @@ def place(given=None):
     from agentweft.runner import state
 
     path = Path(given) if given else SCORES[0]
+    if path.is_dir():
+        raise ValueError(str(path) + " is a folder: --scores names the file"
+                         " the records are kept in")
     runs = Path(state.RUNS).resolve()
     if path.resolve() == runs or runs in path.resolve().parents:
         raise ValueError(str(path) + " is inside " + str(runs) + ", which is "

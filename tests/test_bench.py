@@ -592,3 +592,37 @@ def test_a_red_gate_that_held_beside_one_that_could_not_is_proven():
     assert scorer.red_first([{"gates": [held, could_not]}]) == "proven"
     failed = {"gate": "red-first", "ok": False, "issue": "could not start"}
     assert scorer.red_first([{"gates": [held, failed]}]) == "failed"
+
+
+def test_scores_that_cannot_be_written_are_refused_before_any_run(
+        example, tmp_path, monkeypatch, capsys):
+    from agentweft.bench import __main__ as main
+    from agentweft.bench import retrogold
+
+    def ran(*a, **k):
+        raise AssertionError("a run was made")
+
+    monkeypatch.setattr(runner, "one", ran)
+    monkeypatch.setattr(retrogold, "ask", ran)
+    (tmp_path / "taken").mkdir()
+    (tmp_path / "a-file").write_text("mine", encoding="utf-8")
+    under = tmp_path / "a-file" / "s.json"
+    gold = tmp_path / "gold"
+    shutil.copytree(REPO / "bench" / "retro-gold" / "shift", gold / "shift")
+    (gold / "bench.yaml").write_text("provider: {provider: fake}\n",
+                                     encoding="utf-8")
+    ok = tmp_path / "ok.json"
+    long = str(tmp_path / ("s.json" * 50))
+    for args in ([str(example), "--out", str(tmp_path / "taken")],
+                 [str(example), "--out", long],
+                 ["--retro", str(gold), "--out", long],
+                 [str(example), "--out", str(under)],
+                 [str(example), "--out", str(ok), "--scores",
+                  str(tmp_path / "taken")],
+                 ["--retro", str(gold), "--out", str(tmp_path / "taken")]):
+        assert main.main(args) == 1, args
+        said = capsys.readouterr().out
+        assert "taken" in said or "s.json" in said, said
+    assert (tmp_path / "a-file").read_text(encoding="utf-8") == "mine"
+    # looking whether it can be written leaves nothing there
+    assert runner.results(str(ok), "s", None) == ok and not ok.exists()

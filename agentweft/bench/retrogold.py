@@ -334,7 +334,7 @@ def summary(rows, k):
 
 def main(argv, valued, live_flag="--live", fake="fake"):
     """step mode: -> 0 when every case was asked and scored."""
-    from agentweft.runner import state
+    from . import runner
 
     folder = Path(valued(argv, "--retro") or "")
     if not folder.is_dir():
@@ -370,10 +370,7 @@ def main(argv, valued, live_flag="--live", fake="fake"):
         return 1
     date = datetime.datetime.now()
     out = valued(argv, "--out")
-    path = Path(out) if out else (Path(state.RUNS) / "bench" / (
-        "retro-" + folder.name + "-" + date.strftime("%Y%m%d-%H%M%S")
-        + ".json"))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = runner.results(out, "retro-" + folder.name, date)
 
     def scored(rows):
         path.write_text(json.dumps({"set": folder.name, "provider": block,

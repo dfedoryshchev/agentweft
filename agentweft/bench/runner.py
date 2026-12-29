@@ -130,6 +130,28 @@ def run(flow, provider, tasks, k, said=print, mutate=False, scored=None):
     return rows
 
 
+def results(out, stem, date):
+    """-> the file a bench's scores go to, `out` or one of its own under
+    runs/bench/. ValueError when they cannot be written there, so it is said
+    before a run is paid for."""
+    from agentweft.runner import state
+
+    path = Path(out) if out else (
+        Path(state.RUNS) / "bench" / (stem + "-"
+                                      + date.strftime("%Y%m%d-%H%M%S")
+                                      + ".json"))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        new = not path.exists()
+        path.open("ab").close()
+        if new:
+            path.unlink()
+    except OSError as e:
+        raise ValueError("no scores can be written to " + str(path) + ": "
+                         + str(e))
+    return path
+
+
 def cell(value):
     if value is True:
         return "yes"

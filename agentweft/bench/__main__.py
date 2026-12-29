@@ -28,7 +28,6 @@ def valued(argv, flag):
 
 
 def main(argv=None):
-    from agentweft.runner import state
     from agentweft.runner.config import config
     from agentweft.runner.engine import console
 
@@ -93,11 +92,11 @@ def main(argv=None):
         return 1
     print("bench " + flow + " over " + str(len(tasks)) + " tasks, k " + str(k))
     date = datetime.datetime.now()
-    path = Path(out) if out else (
-        Path(state.RUNS) / "bench" / (folder.name + "-"
-                                      + date.strftime("%Y%m%d-%H%M%S")
-                                      + ".json"))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        path = runner.results(out, folder.name, date)
+    except ValueError as e:
+        print(str(e))
+        return 1
 
     def scored(rows):
         blob = {"flow": flow, "set": folder.name, "k": k,

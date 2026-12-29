@@ -577,7 +577,6 @@ def main(argv, valued, live_flag="--live", fake="fake"):
     import datetime
     import json
 
-    from agentweft.runner import state
     from agentweft.runner.config import config
 
     folder = Path(valued(argv, "--pairs") or "")
@@ -620,10 +619,7 @@ def main(argv, valued, live_flag="--live", fake="fake"):
           + str(k) + (", with the twin" if twin else ""))
     date = datetime.datetime.now()
     out = valued(argv, "--out")
-    path = Path(out) if out else (Path(state.RUNS) / "bench" / (
-        "pairs-" + folder.name + "-" + date.strftime("%Y%m%d-%H%M%S")
-        + ".json"))
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path = runner.results(out, "pairs-" + folder.name, date)
 
     def scored(rows):
         path.write_text(json.dumps(
