@@ -1092,3 +1092,42 @@ def test_tests_kept_in_a_plain_class_for_others_to_share_are_no_new_ids(
         + "    def test_mode(self):" + NL + "        return 1" + NL,
         encoding="utf-8")
     assert start.new_test_ids() == ["tests/test_shared.py::TestOne::test_one"]
+
+
+LISTED = ("import pytest" + NL + NL + "CASES = [(1, 1), (2, 4)]" + NL + NL
+         + NL + "@pytest.mark.parametrize('n, want', CASES)" + NL
+         + "def test_square(n, want):" + NL + "    assert n * n == want" + NL)
+
+
+def test_a_case_added_to_the_list_a_start_test_takes_its_cases_from_extends_it(
+        tmp_path):
+    from agentweft.guardrails import testedits
+
+    square = "tests/test_report.py::test_square"
+    more = LISTED.replace("(2, 4)]", "(2, 4)," + NL + "         (3, 9)]")
+    (edit,) = edits_from(tmp_path / "a", module(LISTED), module(more))
+    assert edit.items == [] and edit.extended == [(square, 1)]
+    place = a_place(tmp_path / "b")
+    where = place / "tests" / "test_report.py"
+    where.write_text(LISTED, encoding="utf-8")
+    start = snapshot.take(place)
+    where.write_text(more, encoding="utf-8")
+    assert start.new_test_ids() == [square]
+    for held in (LISTED.replace("(2, 4)]", "(2, 5), (3, 9)]"),
+                 LISTED.replace("(2, 4)]", "(3, 9)]"),
+                 LISTED.replace("[(1, 1), (2, 4)]", "[]")):
+        assert testedits._python(FILE, LISTED, held).items == SHARED_ITEM
+    # what stands on the list's own line is still read
+    for line in (more.replace("9)]", "9)]; report.report = sorted"),
+                 more.replace("CASES =", "report.report = sorted; CASES =")):
+        assert testedits._python(FILE, LISTED, line).items == SHARED_ITEM
+    # a class or a pytestmark that takes the cases names no test they reach
+    whole = LISTED.replace("def test_square(n, want):" + NL + "    assert",
+                           "class TestSquare:" + NL + "    def test_it(self, n,"
+                           " want):" + NL + "        assert")
+    assert testedits._python(FILE, whole, whole.replace(
+        "(2, 4)]", "(2, 4), (3, 9)]")).items == SHARED_ITEM
+    read = LISTED + NL + NL + "def test_all():" + NL \
+        + "    assert len(CASES) == 2" + NL
+    assert testedits._python(FILE, read, read.replace(
+        "(2, 4)]", "(2, 4), (3, 9)]")).items == SHARED_ITEM

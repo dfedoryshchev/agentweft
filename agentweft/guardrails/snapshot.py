@@ -167,6 +167,17 @@ def plain(source):
                         base_name(b).endswith("TestCase") for b in n.bases)))
 
 
+def _gained(was, now, rel, had):
+    """-> the ids of the tests in `now` whose cases come from a list of the
+    file that gained some since `was` (`testedits.grown`): their own code is
+    as it was."""
+    from agentweft.guardrails import testedits
+
+    more = testedits.grown(was, now) if had else {}
+    return set(t for t, node in testedits._named_tests(ast.parse(now), rel)
+               if testedits.takes(node, more)) if more else set()
+
+
 def _glob(pattern):
     """a glob as a regex in which `*` and `?` stop at a `/`."""
     out = ""
@@ -499,9 +510,9 @@ class Snapshot(object):
                     continue
                 was = self.before(rel)
                 had = test_ids(was, name) if was is not None else {}
-                alone = plain(now)
+                alone, more = plain(now), _gained(was, now, name, had)
                 out.extend(i for i, code in found.items()
-                           if (had or {}).get(i) != code
+                           if ((had or {}).get(i) != code or i in more)
                            and i.split("::")[1] not in alone)
             elif WHOLE_FILE.search(PurePosixPath(rel).name):
                 out.append(name)

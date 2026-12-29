@@ -388,6 +388,69 @@ def extended_by(was, now):
     return grew
 
 
+def grown(was, now):
+    """-> {name: how many cases it gained} for each list at the top of a
+    test file that only gained cases in `now` and that nothing but the
+    `parametrize` of a test reads: a case added there is a case of each test
+    that takes its cases from it, as one added in the decorator is."""
+    then, later = _listed(was), _listed(now)
+    out = {}
+    for name in set(then) & set(later):
+        had, has = (Counter(ast.dump(e) for e in found[name].value.elts)
+                    for found in (then, later))
+        if not had - has and has - had:
+            out[name] = sum((has - had).values())
+    return out
+
+
+def _listed(source):
+    """-> {name: its assignment} for the lists `grown` may read: a list or
+    a tuple written out, bound once on lines of its own, and read as the
+    cases of a `parametrize` on a test function alone."""
+    tree = ast.parse(source)
+    cases, reads, held = Counter(), Counter(), Counter()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name):
+            reads[n.id] += 1
+        elif _is_test_func(n):
+            cases.update(d.args[1].id for d in n.decorator_list
+                         if _cases_named(d))
+    for n in tree.body:
+        held.update({n.lineno, n.end_lineno})
+    return {n.targets[0].id: n for n in tree.body
+            if isinstance(n, ast.Assign) and len(n.targets) == 1
+            and isinstance(n.targets[0], ast.Name)
+            and isinstance(n.value, (ast.List, ast.Tuple))
+            and held[n.lineno] == held[n.end_lineno] == 1
+            and cases[n.targets[0].id]
+            and reads[n.targets[0].id] == cases[n.targets[0].id] + 1}
+
+
+def _cases_named(node):
+    """whether `node` is a `parametrize` call whose cases are a name."""
+    return isinstance(node, ast.Call) and len(node.args) >= 2 and \
+        isinstance(node.func, ast.Attribute) and \
+        node.func.attr == "parametrize" and isinstance(node.args[1], ast.Name)
+
+
+def takes(node, names):
+    """-> the names of `names` a test function takes its cases from."""
+    return [d.args[1].id for d in node.decorator_list
+            if _cases_named(d) and d.args[1].id in names]
+
+
+def without(now, was, names):
+    """-> the source `now` with each list of `names` as `was` has it, so
+    what else changed is read apart from the cases it gained."""
+    then, later = _listed(was), _listed(now)
+    lines = now.split("\n")
+    for name in sorted(names, key=lambda n: -later[n].lineno):
+        node = later[name]
+        lines[node.lineno - 1:node.end_lineno] = [
+            ast.unparse(then[name])]
+    return "\n".join(lines)
+
+
 def _kept(call):
     """-> the dumps of a parametrize's keywords but an `ids=` list."""
     return [ast.dump(k) for k in call.keywords if not _id_list(k)]
@@ -432,6 +495,13 @@ def _python(name, was, now):
                 extended.append((t, grew))
             else:
                 items.append((t, CHANGED))
+    more = grown(was, now)
+    for t, node in later.items():
+        gained = sum(more[n] for n in takes(node, more))
+        if gained and t in old and new[t] == old[t]:
+            extended.append((t, gained))
+    if more:
+        now = without(now, was, more)
     by = []
     if shared(was) - shared(now) or rebound(was, now) or \
             (old and added_code(was, now)):
