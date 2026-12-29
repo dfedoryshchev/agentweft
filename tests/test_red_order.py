@@ -122,6 +122,16 @@ def test_product_code_before_a_red_proof_is_refused_before_the_call(
     assert read(place / "calc.py") == BUGGY
 
 
+def test_a_red_test_gate_that_runs_the_whole_suite_starts_the_product_step(
+        tmp_path, monkeypatch):
+    place = a_repo(tmp_path / "repo")
+    a_flow(tmp_path, "build", TESTER.replace(", \"{test}\"", "") + WORKER)
+    code, called = running(tmp_path, monkeypatch, place, "build", {
+        "tester.md": ({"tests/test_calc.py": RED_TEST}, TESTER_SAID),
+        "worker.md": ({"calc.py": FIXED}, "done")})
+    assert (code, called[:2]) == (0, ["tester.md", "worker.md"])
+
+
 def test_a_tests_step_editing_product_code_fails(tmp_path, monkeypatch):
     place = a_repo(tmp_path / "repo")
     a_flow(tmp_path, "build", TESTER + WORKER)

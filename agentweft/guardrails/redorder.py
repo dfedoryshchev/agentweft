@@ -66,6 +66,7 @@ from agentweft.guardrails.snapshot import (_git, _sha, collected, is_test,
                                            may_hold_secret)
 
 from .gates.redfirst_gate import RedFirstGate, red_on
+from .gates.redtest_gate import named_test
 
 FILE = "red-proof.json"
 TEST_GATES = ("red-test", "red-first")
@@ -269,9 +270,9 @@ class Order(object):
             if suite:
                 files = named = list(suite)
             elif r.gate == "red-test" and r.detail.startswith("red, exit"):
-                # never the answer's words: a second line of it may name a
-                # test the gate did not run
-                named = list(r.ids)
+                # the answer's words only for a command that takes no test: a
+                # second line of them may name one the gate did not run
+                named = list(r.ids) or named_test(output or "").split()
                 files = [n.split("::")[0] for n in named]
             elif r.gate == "red-first" and r.tests:
                 files = [t["test"].split("::")[0] for t in r.tests

@@ -77,10 +77,22 @@ def test_a_later_step_is_told_the_test_the_gate_ran(place, start):
     assert "gate ran " + A + " before" in line
 
 
-def test_a_result_with_no_tests_on_it_is_no_proof(place, start):
-    r = Result("red-test", True, "red, exit 1")
+def test_a_result_with_no_tests_on_it_is_proved_by_the_line_named(place,
+                                                                  start):
+    whole = gates.build({"gate": "red-test", "red": True, "command":
+                         [a for a in CMD if a != "{test}"]}, where=str(place),
+                        start=start)
+    said = "FAILS: assert 0" + NL + "TEST: " + A + NL
+    r = whole.run(said)
+    assert r.ok and r.ids == [], r.detail
     order = redorder.Order(start, cmd=CMD)
-    assert order.shown_red("t", [r], "TEST: " + A + NL) is None
+    proof = order.shown_red("t", [r], said)
+    assert list(proof["tests"]) == [A]
+    assert proof["named"] == [A]
+    assert order.shown_red("t", [r], "FAILS: assert 0" + NL) is None
+    held = Result("red-test", True, "red, exit 1")
+    held.ids = [B]
+    assert order.shown_red("t", [held], said)["named"] == [B]
 
 
 def test_the_handoff_names_the_test_a_patcher_borrowed(place, start):
