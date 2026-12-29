@@ -1986,8 +1986,13 @@ def own_words(d):
 def names_test(text, test):
     """whether `text` names `test` by its id, with or without the folders
     before the file and the parameters after the name."""
-    short = test.rsplit("/", 1)[-1]
-    for t in (short, short.split("[")[0]):
+    # a case may hold a slash of its own: `test_a.py::test_url[a/b]`, and an
+    # answer that names only what follows it still names the case
+    path, sep, name = test.partition("::")
+    if not sep and test.endswith("]"):
+        path, sep, name = test.partition("[")
+    short = path.rsplit("/", 1)[-1] + sep + name
+    for t in (short, short.split("[")[0], test.rsplit("/", 1)[-1]):
         if re.search(r"(?<![\w.-])" + re.escape(t) + r"(?!\w)", text or "",
                      re.I):
             return True

@@ -291,3 +291,33 @@ def test_a_place_that_stops_at_its_first_failure_is_still_refused(tmp_path):
                                       ["tests/test_a.py"], there, 120)
     assert found is None
     assert why.startswith("pytest exited 4")
+
+
+def test_an_answer_naming_a_test_covers_its_case_with_a_slash_in_it(
+        tmp_path, monkeypatch):
+    place = a_place(tmp_path / "repo")
+    cased = ("import pytest" + NL + "from report import report" + NL + NL + NL
+             + "@pytest.mark.parametrize('last', ['b/c'])" + NL
+             + "def test_cased(last):" + NL
+             + "    assert report([last, 'a']) == ['a', last]" + NL)
+    (place / "tests" / "test_report.py").write_text(cased, encoding="utf-8")
+    git(place, "commit", "-qam", "one case")
+    a_flow(tmp_path, "build", TESTER + WORKER)
+    code, _ = running(tmp_path, monkeypatch, place, BREAKS, False)
+    assert code == stops.exit_code(stops.CONFLICT)
+    first = folders()[-1]
+    assert "::test_cased[b/c]" in read(first / "question.md")
+    code, called = running(tmp_path, monkeypatch, place, BREAKS, False,
+                           "--resume", first.name, "--answer", "override:"
+                           " tests/test_report.py::test_cased may go red")
+    assert called == ["worker.md"]
+    assert code == 0, read(folders()[-1] / "why.md")
+
+
+def test_an_answer_naming_a_test_alone_lets_its_case_with_a_slash_change(
+        tmp_path):
+    kept = asked_and_answered("override: test_cased may change")
+    case = "tests/test_report.py::test_cased[b/c]"
+    assert ruling.edit_ruled([kept], case, tmp_path) is kept
+    assert ruling.edit_ruled([kept], case.replace("cased", "other"),
+                             tmp_path) is None
