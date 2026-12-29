@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
-from agentweft.guardrails import boundary, police, rulings
+from agentweft.guardrails import boundary, police, redact, rulings
 from agentweft.guardrails import writes as bounds
 from agentweft.guardrails.gates.base import OBSERVED, Result, observing
 from agentweft.guardrails.gates.redfirst_gate import said_of
@@ -75,6 +75,11 @@ def off_task(run, step, folder=None):
     the run is never stopped for it.
     """
     found = run.policed_now() if hasattr(run, "policed_now") else []
+    # read off the transcript, which no answer's redaction passed: a command
+    # quoted here can hold the key the step was handed
+    for r in found:
+        for h in list(r.hits) + list(getattr(r, "observed", ())):
+            h.evidence = redact.redact(h.evidence)
     shadow = getattr(run, "policing", police.OFF) == police.SHADOW
     mine = [r for r in found if r.step == step]
     if mine:
@@ -95,7 +100,7 @@ def off_task(run, step, folder=None):
         run.shadow_read += sum(1 for r in found if r.seen)
         run.shadow_unread += sum(1 for r in found if not r.seen)
     if hasattr(run, "told_read"):
-        run.told_read.extend((r.step, t) for r in found
+        run.told_read.extend((r.step, redact.redacted(t)) for r in found
                              for t in getattr(r, "told", ()))
     hit = [r for r in found if r.hits]
     if not hit:
