@@ -51,6 +51,7 @@ against), and since it is on disk, a journal with no closing line is a
 retro cut off before its fence ran, which `undo` puts back.
 """
 import ast
+import copy
 import difflib
 import hashlib
 import json
@@ -810,7 +811,7 @@ class Tests(object):
     def __init__(self, start=None, cmd=None, proven=(), defect="",
                  timeout=None):
         self.start = start
-        self.cmd = list(cmd) if cmd else None
+        self.cmd = copy.copy(cmd) if cmd else None
         self.proven = set(proven or ())
         self.defect = defect
         self.timeout = timeout
@@ -1076,11 +1077,14 @@ def run_left(fenced, before, tests, proven=()):
     each test file still kept when a test of one is red or did not run, or
     a test elsewhere went red; `proven` is [(entry, the tests of it the red
     proof stands on)], each put back whatever the run says."""
-    from agentweft.guardrails import starttests
+    from agentweft.guardrails import starttests, suitegates
 
     kept = [e for e in fenced.entries if e["class"] == TEST
             and e["gate"] == KEPT]
     if not kept:
+        return
+    if suitegates.of(tests.cmd):
+        suite_left(fenced, before, tests, kept)
         return
     if not tests.cmd:
         for entry, hit in proven:
@@ -1136,6 +1140,38 @@ def run_left(fenced, before, tests, proven=()):
     elif broke:
         for entry in [e for e in kept if e["gate"] == KEPT]:
             restore(fenced, before, entry, BROKE_START + broke[0])
+
+
+def suite_left(fenced, before, tests, kept):
+    """run each test file of `kept` by the project's declared suite and put
+    back each it does not show green, then every file of the suite, as its
+    command gate does, and put back the rest when that is not green."""
+    from agentweft.guardrails import suitegates, suites
+
+    suite, start = tests.cmd.suite, tests.start
+    fenced.ran = set(e["path"] for e in fenced.kept())
+    began = time.monotonic()
+    for entry in kept:
+        rel = entry["path"]
+        if not suitegates.runs(suite, rel):
+            restore(fenced, before, entry, NOT_GREEN + "the suite "
+                    + suite.name + " does not run it")
+            continue
+        got = suitegates.one(suite, rel, before.place, tests.timeout).outcome
+        if got.state != suites.GREEN:
+            restore(fenced, before, entry,
+                    NOT_GREEN + suitegates.named_in(rel, got))
+    left = [e for e in kept if e["gate"] == KEPT]
+    if left:
+        got = suitegates.suite_run(
+            suite, before.place, tests.timeout,
+            suitegates.files_of(suite, start), start.left_out or (),
+            idle=start.idle).outcome
+        if got.state != suites.GREEN:
+            for entry in left:
+                restore(fenced, before, entry,
+                        NOT_GREEN + "the whole suite: " + got.said)
+    tests.seconds += time.monotonic() - began
 
 
 def named(out, rels):

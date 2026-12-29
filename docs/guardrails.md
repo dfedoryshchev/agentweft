@@ -1018,7 +1018,9 @@ proof stands on is put back whatever the run says, and its entry says
 whether a re-proof would allow the change (`would: allow`: its tests pass
 on the tree and are red on the start commit's product code; else `would:
 refuse` with why). that reading is recorded only; the proof stays as the
-gate proved it.
+gate proved it. in a project on a declared suite each kept test file is run by
+that suite, then every file of it, as the gates run them: a file that is not
+green goes back with the suite's words, and so does every other when the whole is not.
 
 under `retro_edits: observe` a test edit that passed the gate stays only when
 the lead confirmed it and it only adds: a new python test module, or one more
