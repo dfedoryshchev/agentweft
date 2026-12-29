@@ -68,7 +68,8 @@ def parsed(stdout):
     """-> the json events of `codex exec --json`, one per line; a line that
     is not a json object is left out."""
     out = []
-    for raw in (stdout or "").splitlines():
+    # on the newline alone: a json string may hold any other line break as it is
+    for raw in (stdout or "").split("\n"):
         try:
             data = json.loads(raw)
         except (ValueError, RecursionError):

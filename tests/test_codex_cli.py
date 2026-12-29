@@ -501,3 +501,15 @@ def test_a_line_nested_too_deep_to_read_is_left_out(tmp_path, monkeypatch):
     _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(stdout=out))
     assert reply.text == "read past it"
     assert codex_cli.ended(out)
+
+
+@pytest.mark.parametrize("mark", ["\u2028", "\u2029", "\x85"])
+def test_an_answer_holding_a_unicode_line_break_is_read_whole(
+        tmp_path, monkeypatch, mark):
+    # codex writes the character as it is, not as an escape
+    out = events(text="one" + mark + "two").replace(
+        json.dumps(mark)[1:-1], mark).replace("\n", "\r\n")
+    assert mark in out
+    _, _, reply = ask(tmp_path, monkeypatch, codex=Codex(stdout=out))
+    assert reply.text == "one" + mark + "two", reply.detail
+    assert codex_cli.ended(out)
