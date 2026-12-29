@@ -2361,7 +2361,7 @@ on any other pass counts for nothing.
 or stale facts as the run began. it has one line per go of a step, a task of a
 fanned step its own, joined to the step's line in `steps.jsonl` by `seq` and to
 `facts-read.jsonl` by `sessions`. a go the provider never answered has its line
-too. it is a record for a person: no run reads it back, no step is handed it
+too. it is a record for the operator: no run reads it back, no step is handed it
 and no gate looks at it. it holds no fact's words, only ids, paths, numbers and
 the words here:
 
