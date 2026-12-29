@@ -1347,8 +1347,9 @@ in `gates.md`:
   a file deleted counts for every test it held
   (`deleted with its file`).
 - test files in other languages named like one (`*.test.ts`, `*Tests.cs`,
-  `*_test.go`) are compared by line: one removed or rewritten counts. other
-  files under a test folder are not read.
+  `*_test.go`) are compared by line: one removed or rewritten counts. so is a
+  snapshot under a test folder (`tests/__snapshots__/x.test.ts.snap`), since
+  it holds what a test expects. other files under a test folder are not read.
 - a test added to a file the run found is the run's own and passes, as
   `<file>: 1 test added, none the run started with changed`; red-first
   proves it. handoff.md's rulings section reads the file the same way at the

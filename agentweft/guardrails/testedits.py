@@ -16,8 +16,9 @@ found it:
   their own or added to one the file had, and neither is a new test in a
   test class the file had, so a test added beside the others can import
   what it needs.
-- a test file in another language (`*.test.ts`, `*Tests.cs`, `*_test.go`) is
-  compared by line: a line removed or rewritten is a change.
+- a test file in another language (`*.test.ts`, `*Tests.cs`, `*_test.go`), or
+  a snapshot kept beside one (`__snapshots__/*.snap`), is compared by line: a
+  line removed or rewritten is a change.
 - a file deleted is a change to every test it held.
 
 a test added to a file the run found is the run's own, and red-first proves
@@ -53,6 +54,7 @@ FOUND_RED = "red as found and reading a ruled line"
 RED_ONLY = "red as found"
 GREEN = "green as found"
 WHOLE = "changed whole (a file or the code its tests share)"
+SNAPS = re.compile(r"(^|/)__snapshots__/[^/]+\.snap$")
 
 
 class Edit(object):
@@ -755,8 +757,9 @@ def _lines(name, was, now):
 
 def reads(rel):
     """-> whether the check reads the test file `rel` for a change: python
-    test code, or a file it reads whole (`WHOLE_FILE`)."""
-    return rel.endswith(".py") or bool(
+    test code, a file it reads whole (`WHOLE_FILE`), or what a js runner
+    holds a test's `toMatchSnapshot` to (`SNAPS`)."""
+    return rel.endswith(".py") or SNAPS.search(rel) is not None or bool(
         WHOLE_FILE.search(PurePosixPath(rel).name))
 
 
