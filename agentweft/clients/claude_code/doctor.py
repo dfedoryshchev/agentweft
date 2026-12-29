@@ -4,7 +4,6 @@ Elicitation hook could answer a run's dialog with no person. each line is
 (level, what, detail)."""
 import os
 import re
-import shutil
 import sys
 from pathlib import Path
 
@@ -17,12 +16,18 @@ FLOOR = (2, 1, 324)
 VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 
 
-def claude_cmd(environ=None, platform=None, which=shutil.which):
-    """-> the Claude Code program to start, as a list. on Windows a `.bat`
-    or `.cmd` is refused: cmd.exe parses the arguments again, and an empty
-    `--tools ""` or a path with a space would arrive changed."""
+def claude_cmd(environ=None, platform=None, which=None):
+    """-> the Claude Code program to start, as a list: the one
+    AGENTWEFT_CLAUDE names, else the first in PATH's full folders
+    (`launcher.on_path`), never one a relative entry finds in the folder
+    this is started in. on Windows a `.bat` or `.cmd` is refused: cmd.exe
+    parses the arguments again, and an empty `--tools ""` or a path with a
+    space would arrive changed."""
+    from agentweft.providers.launcher import on_path
+
     environ = os.environ if environ is None else environ
     platform = platform or sys.platform
+    which = which or (lambda name: on_path(name, environ.get("PATH", "")))
     named = (environ.get("AGENTWEFT_CLAUDE") or "").strip()
     if platform == "win32":
         found = named or which("claude.exe")

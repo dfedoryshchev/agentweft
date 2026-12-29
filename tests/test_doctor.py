@@ -504,3 +504,19 @@ def test_doctor_hands_its_pytest_nothing_a_project_s_env_file_set(
     checks = json.loads(capsys.readouterr().out)["checks"]
     assert any("pytest 8.3.5" in c["detail"] for c in checks), checks
     assert handed == [None]
+
+
+def test_the_claude_program_is_never_one_the_current_folder_holds(
+        bare, monkeypatch):
+    name = "claude.exe" if sys.platform == "win32" else "claude"
+    program = bare / name
+    program.write_text("", encoding="utf-8")
+    program.chmod(0o755)
+    for unset in ("AGENTWEFT_CLAUDE", "USERPROFILE"):
+        monkeypatch.delenv(unset, raising=False)
+    monkeypatch.setenv("PATH", str(bare))
+    assert CLAUDE_CMD() == [str(program)]
+    for path in (".", "", os.pathsep.join(["", str(bare / "gone")])):
+        monkeypatch.setenv("PATH", path)
+        with pytest.raises(ValueError):
+            CLAUDE_CMD()
