@@ -206,3 +206,48 @@ def test_a_kept_suite_of_the_wrong_shape_is_run_again_not_read(tmp_path,
     assert baseline.cached(path) is None
     path.write_bytes(b"[" * 200000)
     assert baseline.cached(path) is None
+
+
+def a_program(folder, name):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / (name + (".exe" if sys.platform == "win32" else ""))
+    path.write_bytes(b"")
+    path.chmod(0o755)
+    return path
+
+
+@pytest.mark.parametrize("base", [["python", "-m", "pytest"], ["pytest"]])
+def test_a_kept_suite_is_kept_apart_for_each_environment_the_tests_run_in(
+        base, tmp_path, monkeypatch):
+    import types
+
+    from agentweft.guardrails import baseline
+    from agentweft.guardrails.gates import interpreter
+
+    monkeypatch.delenv(interpreter.SETTING, raising=False)
+    start = types.SimpleNamespace(start="abc", loose={}, product={})
+    keys = []
+    for name in ("one", "two", "one"):
+        venv = tmp_path / name
+        scripts = venv / ("Scripts" if sys.platform == "win32" else "bin")
+        a_program(scripts, "python")
+        a_program(scripts, "pytest")
+        monkeypatch.setattr(interpreter, "KEPT", {})
+        monkeypatch.setenv(interpreter.VENV, str(venv))
+        monkeypatch.setenv("PATH", str(scripts))
+        keys.append(baseline.key_of(start, base))
+    assert keys[0] != keys[1]
+    assert keys[0] == keys[2]
+
+
+def test_a_kept_suite_with_no_interpreter_to_start_still_has_a_key(
+        tmp_path, monkeypatch):
+    import types
+
+    from agentweft.guardrails import baseline
+    from agentweft.guardrails.gates import interpreter
+
+    start = types.SimpleNamespace(start="abc", loose={}, product={})
+    monkeypatch.setattr(interpreter, "KEPT", {})
+    monkeypatch.setenv(interpreter.SETTING, str(tmp_path / "gone"))
+    assert baseline.key_of(start, ["python", "-m", "pytest"])

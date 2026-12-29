@@ -14,9 +14,10 @@ has to, and nothing is kept.
 
 the outcome is cached under the runs root by what decides it: the start
 commit, a hash of the files that were loose at the start (the dirty-tree id,
-"" for a clean tree), the command that starts pytest, the python version, the
-lock files at the start and how the outcomes are read
-(`testread.READ_FROM`), so a record read another way is never read again.
+"" for a clean tree), the command that starts pytest, the program its first
+word starts here (`started_by`), the python version, the lock files at the
+start and how the outcomes are read (`testread.READ_FROM`), so a record read
+another way is never read again.
 a second run on the same commit reads the cache and runs nothing. the
 shell is not in the key: the record says which shell wrote it
 (`testlog.shell`), so a skip or a red that only a shell explains is read
@@ -27,6 +28,8 @@ checkout. one that passes on a retry is flaky, not red: it is neither blamed
 on the run nor counted as green at the start.
 """
 import json
+import os
+import shutil
 import sys
 from pathlib import Path, PurePosixPath
 
@@ -72,10 +75,25 @@ def locks(start):
                 if PurePosixPath(rel).name in LOCKS)
 
 
+def started_by(base):
+    """-> [the file the first word of `base` starts, the file that one links
+    to], [] when none is found: the same words start another environment's
+    python once that one is active."""
+    from agentweft.guardrails.gates import interpreter
+
+    word = base[0] if base else ""
+    try:
+        kept = interpreter.kept(word)
+        path = kept.path if kept else shutil.which(word)
+    except (interpreter.NoInterpreter, OSError, ValueError):
+        return []
+    return [path, os.path.realpath(path)] if path else []
+
+
 def key_of(start, base):
     python = "%d.%d" % sys.version_info[:2]
     found = [start.start, dirty_id(start), list(base), python, locks(start),
-             testread.READ_FROM]
+             testread.READ_FROM, started_by(base)]
     return _sha(json.dumps(found, sort_keys=True).encode("utf-8"))[:24]
 
 
