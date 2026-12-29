@@ -54,12 +54,15 @@ def whole(results, exit=1, console=""):
     ("empty-file", 1, suites.REFUSED, "exit 1: src/empty-file.test.js is"
      " refused by vitest: it holds no test. write one in it or take the file"
      " out"),
-    ("killed", 0, suites.NONE, "exit 0, but not every file ran: no test of"
-     " src/killed.test.js ran: its process ended before any did (3 tests are"
-     " written, each with the time 0)"),
-    ("killed", 1, suites.NONE, "exit 1, but not every file ran: no test of"
-     " src/killed.test.js ran: its process ended before any did (3 tests are"
-     " written, each with the time 0)"),
+    ("killed", 0, suites.NONE, "exit 0, but not every file ran: the process of"
+     " src/killed.test.js ended before its tests did (3 tests are written, and"
+     " the time of the file is 0)"),
+    ("killed", 1, suites.NONE, "exit 1, but not every file ran: the process of"
+     " src/killed.test.js ended before its tests did (3 tests are written, and"
+     " the time of the file is 0)"),
+    ("killed-late", 0, suites.NONE, "exit 0, but not every file ran: the"
+     " process of src/killed-late.test.js ended before its tests did (4 tests"
+     " are written, and the time of the file is 0)"),
     ("skipif", 0, suites.GREEN, "exit 0: 1 test ran in 1 file, none failed, 1"
      " skipped"),
 ])

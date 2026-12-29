@@ -404,8 +404,9 @@ def _read(exit, results, console):
 
 
 def _by_file(root):
-    """-> {test file: [(its cases in one testsuite, whether they never ran)
-    for each that has any]}, [] for a file whose testsuite is empty."""
+    """-> {test file: [(its cases in one testsuite, whether its process was
+    killed) for each that has any]}, [] for a file whose testsuite is
+    empty."""
     out = {}
     for part in root.iter("testsuite"):
         own = {}
@@ -414,18 +415,19 @@ def _by_file(root):
         if not own and part.get("name"):
             out.setdefault(_rel(part.get("name")), [])
         for file, cases in own.items():
-            out.setdefault(file, []).append((cases, _never_ran(part, cases)))
+            out.setdefault(file, []).append((cases, _never_ended(part,
+                                                                    cases)))
     return out
 
 
-def _never_ran(part, cases):
-    """whether the process of a testsuite was killed before a test of it
-    ended. vitest writes its tests then as it writes ones that passed, and
-    the time is all that tells: 0 for the suite and for each, where a test
-    that ran took more."""
+def _never_ended(part, cases):
+    """whether the process of a testsuite was killed before its tests ended.
+    vitest writes each of them then as it writes one that passed, and the
+    time of the testsuite is all that tells: 0, where one that ran to its end
+    took more. a test that ended before the kill has a time of its own."""
     ran = [c for c in cases if c.find("skipped") is None]
     return bool(ran) and not any(_failed(c) for c in ran) \
-        and all(_nought(e.get("time")) for e in [part] + ran)
+        and _nought(part.get("time"))
 
 
 def _nought(time):
@@ -436,22 +438,22 @@ def _nought(time):
 
 
 def _died(file, tests):
-    return ("no test of " + file + " ran: its process ended before any did ("
+    return ("the process of " + file + " ended before its tests did ("
             + _tests(tests) + (" is" if tests == 1 else " are") + " written,"
-            + ("" if tests == 1 else " each") + " with the time 0)")
+            " and the time of the file is 0)")
 
 
 def _sorted(file, parts):
     """-> (the cases of `file`, the one that says it did not load or None,
     the failing ones that are a hook of a describe or of the file, the ones
     that are a test that ran, how many were skipped, why vitest refuses the
-    file or "", how many are written of a testsuite that never ran)."""
+    file or "", how many are written of a testsuite that was killed)."""
     held, killed, unloaded = [], [], None
-    for own, never in parts:
+    for own, cut in parts:
         if len(own) == 1 and _failed(own[0]) \
                 and _rel(own[0].get("name") or "") == file:
             unloaded = own[0]
-        elif never:
+        elif cut:
             killed += [c for c in own if c.find("skipped") is None]
             held += [c for c in own if c.find("skipped") is not None]
         else:

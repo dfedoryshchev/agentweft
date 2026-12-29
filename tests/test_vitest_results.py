@@ -100,11 +100,18 @@ def read(results, exit=1, file=FILE, console=""):
      " in it or take the file out"),
     # a worker that was killed: its tests are written as if they had run
     ("killed", "src/killed.test.js", 1, suites.NONE,
-     "exit 1, but no test of src/killed.test.js ran: its process ended before"
-     " any did (3 tests are written, each with the time 0)"),
+     "exit 1, but the process of src/killed.test.js ended before its tests did"
+     " (3 tests are written, and the time of the file is 0)"),
     ("killed", "src/killed.test.js", 0, suites.NONE,
-     "exit 0, but no test of src/killed.test.js ran: its process ended before"
-     " any did (3 tests are written, each with the time 0)"),
+     "exit 0, but the process of src/killed.test.js ended before its tests did"
+     " (3 tests are written, and the time of the file is 0)"),
+    # killed by its third test: the two before it ended and have their times
+    ("killed-late", "src/killed-late.test.js", 1, suites.NONE,
+     "exit 1, but the process of src/killed-late.test.js ended before its"
+     " tests did (4 tests are written, and the time of the file is 0)"),
+    ("killed-late", "src/killed-late.test.js", 0, suites.NONE,
+     "exit 0, but the process of src/killed-late.test.js ended before its"
+     " tests did (4 tests are written, and the time of the file is 0)"),
     ("killed", "src/ok.test.js", 0, suites.GREEN, "1 test ran, none failed"),
     ("setup-throws", "src/setup-throws.test.js", 1, suites.LOAD,
      "src/setup-throws.test.js did not load, so no test in it ran: Error: the"
