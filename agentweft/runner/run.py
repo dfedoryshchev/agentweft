@@ -1,4 +1,5 @@
 """everything a step needs for one run, and the step itself."""
+import copy
 import json
 import re
 import threading
@@ -2124,7 +2125,8 @@ class Run(object):
         from . import engine
 
         prompt = writable(prompt)
-        key = (used, prompt, used.going, (used.carry or {}).get("from"))
+        key = (getattr(used, "copy_of", used), prompt, used.going,
+               (used.carry or {}).get("from"))
         if key in self.answers:
             print("step " + step + " came from the cache")
             return engine.Answer(self.answers[key], True)
@@ -2298,6 +2300,12 @@ class Run(object):
             tried.docs = docs_named
         self.attempts.append(tried)
         used = self.by_step.get(step, self.provider)
+        if step == getattr(self, "fan", None):
+            # its tasks run side by side, and what one call is handed is set
+            # on the provider: on a shared one a task was told what another
+            # was handed, or nothing once that one had answered
+            used, shared = copy.copy(used), used
+            used.copy_of = shared
         used.at(step, task)
         self.read_auth(used)
         tried.effort = self.effort_for(step, used)

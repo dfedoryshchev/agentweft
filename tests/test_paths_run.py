@@ -4,12 +4,14 @@ cannot be read or written, each said and passed over, never a traceback
 and never a pass."""
 import errno
 import sys
+import threading
 
 import pytest
 
 sys.path.insert(0, ".")
 from agentweft import runner
 from agentweft.orchestrate import facts
+from agentweft.providers.base import Provider, Reply
 from agentweft.runner import engine, run
 from test_fact_check import (CHECK, CODE, PRINTS, a_place, entry, fake_flow,
                              put)
@@ -194,3 +196,62 @@ def test_a_read_first_line_too_long_to_be_a_file_name_ends_no_run(
     made = engine.Run("facts", runner.config("facts"),
                       {"worker": "", "notes": ""})
     assert made.read_first("notes.md")[1] == ["pkg/a.py"]
+
+
+# tasks side by side on one provider
+
+
+def test_a_task_asked_the_same_again_still_comes_from_the_cache(tmp_path,
+                                                                monkeypatch):
+    a_fan(tmp_path, monkeypatch)
+    made = engine.Run("wide", runner.config("wide"),
+                      {"planner": "", "worker": "", "merge": ""})
+    made.step("worker.md", task=1)
+    assert made.step("worker.md", task=1).meta["cached"] is True
+
+
+class SideBySide(Provider):
+    """each worker's call waits until the other's has begun, then says which
+    facts it was told its brief handed it already."""
+
+    name = "side"
+    facts_handed = None
+
+    def __init__(self):
+        Provider.__init__(self)
+        self.met = threading.Barrier(2, timeout=60)
+        self.now = threading.local()
+        self.told = {}
+
+    def at(self, step, task):
+        self.now.at = (step, task)
+
+    def ask(self, prompt, timeout=None):
+        step, task = self.now.at
+        if step == "planner.md":
+            return Reply("TASK: look at a" + NL + "FILES:" + NL + "- pkg/a.py"
+                         + NL + NL + "TASK: look at b" + NL + "FILES:" + NL
+                         + "- pkg/b.py" + NL)
+        self.met.wait()
+        self.told[task] = self.facts_handed
+        self.met.wait()
+        return Reply("looked" + NL)
+
+
+def test_each_task_of_a_fan_is_told_the_facts_its_own_brief_handed(
+        tmp_path, monkeypatch):
+    from test_stops import a_flow
+
+    place = tmp_path / "place"
+    for n, name in enumerate(("a", "b"), 1):
+        put(place, "pkg/" + name + ".py", CODE)
+        put(place, "facts/pkg/" + name + ".py.md", NL.join(
+            ["## F-000" + str(n) + " live", "scope: pkg/" + name + ".py",
+             "kind: convention", "claim: empty lines raise",
+             "why: the spec says so"]) + NL)
+    a_flow(tmp_path, monkeypatch, "wide",
+           ["planner", "worker" + NL + "fanout: true" + NL + "workers: 2"],
+           tail="provider:" + NL + "  provider: fake" + NL)
+    used = SideBySide()
+    engine.run_once("wide", provider=used, workdir=place)
+    assert used.told == {1: ["F-0001"], 2: ["F-0002"]}
