@@ -32,7 +32,7 @@ def of_run(run, runs=None):
     from agentweft.flow.spec import step_id
 
     from . import summary
-    from .config import config
+    from .config import config_of
 
     folders = events.legs_of(run, runs)
     if not folders:
@@ -41,7 +41,7 @@ def of_run(run, runs=None):
     record = manifest.load(newest)
     status, reason = taskstate.of_record_asked(record)
     try:
-        fm = config(record.data.get("flow"))
+        fm = config_of(record.data)
         roles = dict((step_id(s), s["role"]) for s in fm.steps)
     except Exception as e:
         return {"v": V, "run": record.origin, "leg": record.run,
@@ -91,12 +91,17 @@ def of_run(run, runs=None):
 
 
 def write(run, runs=None):
-    """-> (the path written, the object), (None, None) for no such run."""
+    """-> (the path written, the object), (None, None) for no such run. a
+    file that cannot be written is said on stderr: the object is whole, and
+    the folder may be one this user can only read."""
     found = of_run(run, runs)
     if found is None:
         return None, None
     newest = events.legs_of(run, runs)[-1]
     path = Path(newest) / FILE
-    path.write_bytes((json.dumps(found, indent=2, ensure_ascii=False)
-                      + "\n").encode("utf-8"))
+    try:
+        path.write_bytes((json.dumps(found, indent=2, ensure_ascii=False)
+                          + "\n").encode("utf-8"))
+    except OSError as e:
+        manifest.unwritten(path, e)
     return path, found

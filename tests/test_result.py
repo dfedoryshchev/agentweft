@@ -1,6 +1,7 @@
 """the result object and handoff.json are read off a run's folders: the state,
 the open question, what the operator did not decide in person, and the cost
 said with its kind."""
+import json
 import sys
 
 import pytest
@@ -97,3 +98,33 @@ def test_handoff_json_holds_the_gates_with_their_commands(tmp_path,
     assert found["passes"] and all(p["leg"] == 1 for p in found["passes"])
     assert found["files"]["changed"] == sorted(found["files"]["changed"])
     assert report.write("no-such-run") == (None, None)
+
+
+def test_a_report_reads_the_flow_where_the_run_read_it(tmp_path, monkeypatch,
+                                                       capsys):
+    from agentweft.runner import prompts
+
+    run = a_replay(tmp_path, monkeypatch, capsys, "pass")
+    # asked for from another folder, whose own `flows` holds no such flow
+    monkeypatch.setattr(prompts, "FLOW_ROOT", [str(tmp_path / "elsewhere")])
+    path, found = report.write(run)
+    assert "unread" not in found, found["unread"]
+    assert found["passes"]
+
+
+def test_a_report_is_printed_though_its_file_cannot_be_written(
+        tmp_path, monkeypatch, capsys):
+    from agentweft.runner import cli
+
+    run = a_replay(tmp_path, monkeypatch, capsys, "pass")
+    path = tmp_path / "runs" / run / report.FILE
+    if path.is_file():
+        path.unlink()
+    # nothing can be written over a folder, whoever asks
+    path.mkdir()
+    monkeypatch.setattr(sys, "argv", ["agentweft", "report", run, "--json"])
+    capsys.readouterr()
+    assert cli.entrypoint() == 0
+    said = capsys.readouterr()
+    assert json.loads(said.out)["run"] == run
+    assert report.FILE in said.err

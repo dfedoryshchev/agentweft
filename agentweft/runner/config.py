@@ -29,6 +29,18 @@ def config(flow):
     return spec.load(raw)
 
 
+def config_of(data):
+    """-> the flow a leg's manifest `data` names, read from the folder the
+    run read its flows from while that still holds it, else from the folder
+    flows are read from now."""
+    name, root = str(data.get("flow")), data.get("flows")
+    if isinstance(root, str) and root:
+        there = Path(root) / name
+        if (there / "flow.yaml").is_file():
+            return config(str(there))
+    return config(name)
+
+
 def fanout_step(flow):
     """-> the fanned-out step, named the way every other step is named."""
     for s in config(flow).steps:
