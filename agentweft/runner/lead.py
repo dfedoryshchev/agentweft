@@ -587,7 +587,8 @@ def edits_page(entries, hunks):
     out = ["", "", "RETRO EDITS FOR THE LEAD. the retro of this run edited"
            " the files below, and the runner's gates kept each. read each,"
            " then answer each by its number, one line each:",
-           "- `EDIT <n>: confirm` keeps it",
+           "- `EDIT <n>: confirm` keeps it. nothing else on that line: a reason"
+           " goes on the line right under it",
            "- `EDIT <n>: reject - <why>` puts it back",
            "- `EDIT <n>: reject - later` puts it back, a ticket for a later"
            " run on the file",

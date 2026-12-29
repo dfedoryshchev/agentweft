@@ -170,6 +170,19 @@ def test_the_page_names_each_kept_edit_with_its_hunk_and_the_form():
         assert form in page
 
 
+def test_the_page_says_a_confirm_stands_alone_and_where_its_reason_goes():
+    """a reason on the confirm's own line leaves the edit undecided, so the
+    page has to say so before the lead answers."""
+    page = lead.edits_page([{"path": "README.md", "class": retrofence.DOC}], {})
+    [line] = [l for l in page.split(NL) if l.startswith("- `EDIT <n>: confirm`")]
+    assert line == ("- `EDIT <n>: confirm` keeps it. nothing else on that line:"
+                    " a reason goes on the line right under it")
+    reason = "The flag is spelled so in the code."
+    assert lead.edits_read("EDIT 1: confirm" + NL + reason + NL, 1) == {
+        1: (lead.CONFIRMED, reason)}
+    assert lead.edits_read("EDIT 1: confirm - " + reason + NL, 1) == {}
+
+
 def test_each_page_line_is_read_by_its_number_and_a_second_answer_decides_none():
     got = lead.edits_read("EDIT 1: confirm" + NL + "EDIT 2: reject - no" + NL
                           + "EDIT 3: reject" + NL + "EDIT 4: push back - x"
