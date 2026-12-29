@@ -611,3 +611,12 @@ def test_a_test_that_only_skipped_is_not_said_to_have_passed(tmp_path):
 def test_a_test_that_passed_is_still_said_to_have_passed(tmp_path):
     r = asked(tmp_path, "def test_near():" + NL + "    pass" + NL)
     assert not r and "passed before" in r.detail
+
+
+@pytest.mark.parametrize("line", ["a" * 300 + ".py::test_near",
+                                  "a" + chr(0) + ".py::test_near"],
+                         ids=["too long", "a NUL"])
+def test_a_named_file_no_system_can_hold_is_not_in_the_place(tmp_path, line):
+    r = asked(tmp_path, "", line)
+    assert not r
+    assert "was never written" in r.detail

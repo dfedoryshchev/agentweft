@@ -91,12 +91,18 @@ class RedTestGate(Gate):
             for one in named.split():
                 if other_share(one, place):
                     return self.fail(one + " is outside " + str(place))
-                path = (place / one.split("::")[0]).resolve()
+                there = False
+                try:
+                    path = (place / one.split("::")[0]).resolve()
+                    there = path.is_file()
+                except (OSError, ValueError):
+                    # a name too long, or with a NUL in it
+                    path = place.resolve()
                 try:
                     path.relative_to(place.resolve())
                 except ValueError:
                     return self.fail(one + " is outside " + str(place))
-                if not path.is_file():
+                if not there:
                     return self.fail(one.split("::")[0] + " is not in "
                                      + str(place)
                                      + ", so the test was never written")
