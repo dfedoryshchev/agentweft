@@ -46,3 +46,16 @@ def test_his_to_know_line_reaches_the_view_cut_at_a_word():
                       "- The options are: the operator rules on `total([]..."])
     know = render.view(head)[0]
     assert know == ["to know:", "- The options are: the operator rules on..."]
+
+
+@pytest.mark.parametrize("line, want", [
+    ("- the reader takes [a, b and then drops each line that follows it in th"
+     "...", "- the reader takes [a, b and then drops each line that follows it"
+     " in..."),
+    ("- `x` is read as x[1 and the rest of the ro...",
+     "- `x` is read as x[1 and the rest of the..."),
+    ("- see the notes and [the long name of a page](docs/pag...",
+     "- see the notes and...")],
+    ids=["a list never closed", "an index never closed", "a link"])
+def test_a_bracket_that_opens_no_link_cuts_no_words_off(line, want):
+    assert render.clipped(line) == want

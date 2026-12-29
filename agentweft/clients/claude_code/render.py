@@ -141,11 +141,11 @@ def clipped(line):
     """-> `line`, cut short by the head (`...` at its end), cut back to the
     last space outside a code span and a link, so no word, code span or
     link is cut through; a line with no such space keeps its cut, a code
-    span it leaves open closed."""
+    span it leaves open closed. a `[` the line never closes opens no link."""
     if not line.endswith(CUT):
         return line
     body = line[:-len(CUT)]
-    spaces, code, link, i = [], 0, 0, ITEM.match(body).end()
+    spaces, inside, code, link, i = [], [], 0, 0, ITEM.match(body).end()
     while i < len(body):
         c = body[i]
         if c == "`":
@@ -157,14 +157,16 @@ def clipped(line):
             continue
         if not code:
             if c == "[" and not link:
-                link = 1
+                link, inside = 1, []
             elif c == "]" and link == 1:
                 link = 2 if body[i + 1:i + 2] == "(" else 0
             elif c == ")" and link == 2:
                 link = 0
-            elif c.isspace() and not link:
-                spaces.append(i)
+            elif c.isspace() and link < 2:
+                (inside if link else spaces).append(i)
         i += 1
+    if link == 1:
+        spaces += inside
     if spaces:
         return body[:spaces[-1]].rstrip() + CUT
     return body + ("`" * code) + CUT
