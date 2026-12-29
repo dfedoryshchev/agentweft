@@ -819,6 +819,7 @@ def test_double_parentheses_are_no_comparison_to_powershell(tmp_path):
     "print(open('app.py').read())", "print(open(r'web/index.html').read())",
     "import json; print(json.load(open('api.json'))['a'])",
     "open(p, encoding='ascii').read()", "fit(xs, mode='exact')",
+    "import os; print(os.read(os.open('app.py', os.O_RDONLY), 9))",
     "x = dict(mode='max')", "open('tax.csv', 'rb').read()"])
 def test_python_that_reads_a_file_named_like_a_mode_writes_nothing(
         code, tmp_path):
@@ -830,6 +831,8 @@ def test_python_that_reads_a_file_named_like_a_mode_writes_nothing(
 @pytest.mark.parametrize("code", [
     "open('app.py', 'w')", "open(p, 'wb+')", "open(p, 'at')", "open(p, 'x')",
     "Path('a').open('w')", "open(p, mode='a')",
+    "os.open('a.txt', os.O_WRONLY | os.O_CREAT)", "os.open(f(p), O_RDWR)",
+    "os.open(p, os.O_APPEND)",
     "tarfile.open('x.tgz', 'w:gz')", "tarfile.open(p, mode='x:bz2')",
     "open(p, 'w' if new else 'a')", "gzip.open(f(p), 'rwb')",
     "h5py.File(p, mode='w-')", "zarr.open(p, 'w-')", "gzip.open(p, 'w9')"])

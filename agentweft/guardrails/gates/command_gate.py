@@ -112,6 +112,10 @@ class CommandGate(Gate):
         cmd, why = self.pick(text)
         if cmd is None:
             return self.broke(why)
+        if isinstance(cmd, list):
+            # yaml reads a bare 4 as a number. a 3.10 it reads as 3.1, so one
+            # with a point is refused and not guessed at
+            cmd = [str(a) if type(a) is int else a for a in cmd]
         if isinstance(cmd, list) and not all(isinstance(a, str) for a in cmd):
             return self.broke("command: " + repr(cmd)
                               + " should be a list of words")

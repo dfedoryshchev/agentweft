@@ -1356,6 +1356,10 @@ def test_a_guarded_import_or_a_main_block_added_is_no_shared_change(added):
     GUARDED + "    tomllib = patched()" + NL,
     GUARDED + "    patched()" + NL,
     GUARDED.replace("ImportError", "patched()") + "    pass" + NL,
+    GUARDED + "    from marks import off as pytestmark" + NL,
+    GUARDED + "    import marks as pytestmark" + NL,
+    GUARDED + "    from fakes import setup_module" + NL,
+    GUARDED + "    __test__ = False" + NL, "__test__ = False" + NL,
     "from marks import off as pytestmark" + NL,
     RUN_ALONE + "    pytest.main()" + NL + "else:" + NL
     + "    report.report = sorted" + NL,

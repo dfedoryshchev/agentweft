@@ -142,7 +142,8 @@ PS_WRITERS = {"set-content", "out-file", "add-content", "tee-object", "sc",
 PY_MODE = r"""['"][rbtU+]*[wax][bt+\d-]*(?:[:|]\w*)?\\?['"]"""
 PY_WRITE = re.compile(r"""\bopen\s*\((?:[^()]|\([^()]*\))*?""" + PY_MODE
                       + r"""|\bmode\s*=\s*\\?(?:['"](?:(?:over)?write"""
-                      + r"""|append)|""" + PY_MODE + r""")|\.write_(?:text|bytes)\s*\(""")
+                      + r"""|append)|""" + PY_MODE + r""")|\.write_(?:text|bytes)\s*\("""
+                      + r"""|\bO_(?:WRONLY|RDWR|CREAT|APPEND|TRUNC)\b""")
 NET_WRITE = re.compile(r"\bWriteAll(?:Text|Lines|Bytes)\b|\bAppendAll"
                        r"(?:Text|Lines)\b")
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")

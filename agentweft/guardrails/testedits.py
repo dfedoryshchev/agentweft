@@ -142,8 +142,7 @@ def _plain(target):
     if isinstance(target, (ast.Tuple, ast.List)):
         return all(_plain(t) for t in target.elts)
     return isinstance(target, ast.Name) and not (
-        target.id.startswith("pytest") or _hook(target.id) in HOOKS
-        and _taken(target.id))
+        target.id.startswith("pytest") or _taken(target.id))
 
 
 def _acts(node):
@@ -172,13 +171,13 @@ def _acts(node):
 def _does(node):
     """whether a statement inside a block added beside the tests does more
     than import something or give a name a value it works nothing out for: a
-    `*` and a `pytest_` hook may reach the tests, and so may a call."""
-    if isinstance(node, ast.ImportFrom):
-        return any(a.name == "*" or (a.asname or a.name).startswith("pytest_")
+    `*` and a name pytest reads may reach the tests, and so may a call."""
+    if isinstance(node, (ast.Import, ast.ImportFrom)):
+        return any(a.name == "*" or _taken(a.asname or a.name)
                    for a in node.names)
     if isinstance(node, (ast.Assign, ast.AnnAssign)):
         return _acts(node) or _calls(node)
-    return not isinstance(node, (ast.Import, ast.Pass))
+    return not isinstance(node, ast.Pass)
 
 
 def _calls(node):

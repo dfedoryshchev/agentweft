@@ -97,7 +97,10 @@ def test_a_red_line_a_test_printed_does_not_stand_for_the_real_one(tmp_path):
     ({"timeout": "1m"}, "timeout: '1m' is not a number"),
     ({"cold": {"command": ["x"], "threshold": "hot"}},
      "cold: threshold: 'hot' is not a number"),
-    ({"command": ["x", 5]}, "command: ['x', 5] should be a list of words")])
+    ({"command": ["x", 3.10]}, "command: ['x', 3.1] should be a list of"
+     " words"),
+    ({"command": ["x", True]}, "command: ['x', True] should be a list of"
+     " words")])
 def test_an_option_of_the_wrong_kind_is_the_gate_s_own_fault_and_said(
         tmp_path, option, said):
     gate = CommandGate(**dict({"command": ["x"]}, **option))
@@ -106,11 +109,19 @@ def test_an_option_of_the_wrong_kind_is_the_gate_s_own_fault_and_said(
     assert r.broke and r.detail == said
 
 
+def test_a_whole_number_in_a_command_is_the_word_it_is_written_as(tmp_path):
+    gate = CommandGate(command=[
+        sys.executable, "-c", "import sys; sys.exit(sys.argv[1:] != ['4'])", 4])
+    gate.where = str(tmp_path)
+    r = gate.run("")
+    assert r.ok, r.detail
+
+
 def test_a_cold_command_that_is_not_run_is_not_judged(tmp_path):
     gate = CommandGate(command=[sys.executable, "-c", ""],
-                       cold={"command": ["x", 5]})
+                       cold={"command": ["x", None]})
     gate.where, gate.ranking = str(tmp_path), "a.py 0.9"
     assert gate.run("a.py").ok
     gate.ranking = "a.py 0.1"
     assert gate.run("a.py").detail == \
-        "command: ['x', 5] should be a list of words"
+        "command: ['x', None] should be a list of words"
