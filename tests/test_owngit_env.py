@@ -162,3 +162,26 @@ def test_the_shell_write_check_reads_ignores_under_git_s_own_config_list(
         monkeypatch.setenv(name, value)
     assert shellwrite.ignored(where, "a.txt") is True
     assert shellwrite.ignored_of(where, ["a.txt", "b.txt"]) == {"a.txt"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs an exec bit")
+@pytest.mark.parametrize("first", ["", "."])
+def test_agentweft_s_own_git_is_never_one_the_place_holds(tmp_path,
+                                                          monkeypatch, first):
+    """a relative entry in PATH, or an empty one, names a folder by the
+    current one, which is often the place."""
+    import subprocess
+
+    from agentweft.guardrails import owngit
+
+    mark = tmp_path / "ran"
+    place = tmp_path / "place"
+    place.mkdir()
+    (place / "git").write_text("#!/bin/sh\necho ran > '" + str(mark)
+                               + "'\n", encoding="utf-8")
+    (place / "git").chmod(0o755)
+    monkeypatch.chdir(place)
+    monkeypatch.setenv("PATH", first + os.pathsep + os.environ["PATH"])
+    subprocess.run(owngit.argv("-C", str(place), "status"), env=owngit.env(),
+                   capture_output=True, timeout=30)
+    assert not mark.exists()

@@ -67,6 +67,17 @@ def git_config_key(name):
         and upper[len("GIT_CONFIG_KEY_"):].isdigit()
 
 
+def full_path(kept):
+    """-> the environment `kept` with only the full folders of its PATH: git
+    is looked up there, and an empty or a relative entry names a folder by
+    the current one, which can be the place."""
+    said = kept.get("PATH")
+    if said is not None:
+        kept["PATH"] = os.pathsep.join(
+            f for f in said.split(os.pathsep) if os.path.isabs(f.strip('"')))
+    return kept
+
+
 def env(base=None):
     """-> the environment agentweft's own git starts with: `base` (or this
     process's) without the provider credentials, since a command the place's
@@ -76,15 +87,16 @@ def env(base=None):
     if not PACKAGED:
         # the shell-write hook loads this file by its path under `python -I`,
         # where the package does not import, or imports another copy of it
-        return {k: v for k, v in base.items()
-                if k.upper() not in CREDENTIALS + (KEY_FILE,)
-                and not k.upper().startswith(CREDENTIAL_PREFIXES)
-                # without it the COUNT left behind makes every git refuse to
-                # start
-                and (git_config_key(k) or not secret_shaped(k))}
+        return full_path({
+            k: v for k, v in base.items()
+            if k.upper() not in CREDENTIALS + (KEY_FILE,)
+            and not k.upper().startswith(CREDENTIAL_PREFIXES)
+            # without it the COUNT left behind makes every git refuse to
+            # start
+            and (git_config_key(k) or not secret_shaped(k))})
     from agentweft.guardrails.gates.base import stripped
 
-    return stripped(base)
+    return full_path(stripped(base))
 
 
 def _leading(args):
