@@ -552,3 +552,29 @@ def test_an_instruction_file_that_is_no_file_is_not_read(tmp_path, rel):
     assert briefing.read_of(tmp_path / rel) == (None, "", True)
     assert dict(briefing.handed(tmp_path, files)) == {
         rel: None, ".claude/rules/base.md": MARK + "\n"}
+
+
+@pytest.mark.parametrize("rel", ["CLAUDE.md", ".claude/rules/style.md"])
+@pytest.mark.parametrize("to", ["place/.env", "away/id_rsa",
+                                "place/.git/config"])
+def test_an_instruction_file_that_leads_to_a_secret_is_not_handed(tmp_path,
+                                                                  rel, to):
+    place = tmp_path / "place"
+    put(tmp_path, {to: "login = " + MARK + "\n",
+                   "place/.claude/rules/base.md": "the base\n"})
+    link_file(place / rel, tmp_path / to)
+    files = briefing.handed(place, briefing.digest(place))
+    assert dict(files) == {rel: None, ".claude/rules/base.md": "the base\n"}
+    assert MARK not in briefing.text(files)
+
+
+def test_an_instruction_file_that_leads_to_another_is_handed(tmp_path):
+    put(tmp_path, {"place/AGENTS.md": MARK + "\n", "away/style.md": "tabs\n",
+                   "place/.claude/rules/base.md": "the base\n"})
+    place = tmp_path / "place"
+    link_file(place / "CLAUDE.md", place / "AGENTS.md")
+    link_file(place / ".claude" / "rules" / "style.md",
+              tmp_path / "away" / "style.md")
+    assert briefing.handed(place, briefing.digest(place)) == [
+        ("CLAUDE.md", MARK + "\n"), (".claude/rules/base.md", "the base\n"),
+        (".claude/rules/style.md", "tabs\n")]

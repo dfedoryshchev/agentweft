@@ -195,6 +195,20 @@ def held_back(place, rel, loose):
         else UNTRACKED
 
 
+def leads_to_secret(place, rel):
+    """whether the file `rel` is a link to one that may hold a secret by its
+    name, in the place or out of it: such an instruction file counts as not
+    read."""
+    from agentweft.runner import brief
+
+    at = os.path.join(place, rel)
+    if not os.path.islink(at):
+        return False
+    whole = os.path.realpath(at).replace("\\", "/")
+    return brief.names_secret(
+        shellwrite.within(whole, [os.path.realpath(place)])[1] or whole)
+
+
 def holds_token(said):
     """whether text holds a token of a known shape (`factsguard.TOKEN`), not
     a word that only ends like the start of one."""
@@ -231,7 +245,8 @@ def reached(where, briefed):
     path as written, why it is not imported])] for the instruction files of
     `briefed` a `claude` step is handed, then the files their import lines
     name, the nearest hop first and each file once, until they add CAP
-    characters: the one that goes past it is cut at a line's end."""
+    characters: the one that goes past it is cut at a line's end. a link to
+    a secret is not read (`leads_to_secret`)."""
     place = os.path.abspath(str(where))
     first = [r for name in FIRST for r in sorted(briefed)
              if r.lower() == name]
@@ -247,7 +262,8 @@ def reached(where, briefed):
         if hop and not room:
             whose.append([by, FULL])
             continue
-        sha, text, whole = read_of(Path(place) / rel, room if hop else None)
+        sha, text, whole = (None, "", True) if leads_to_secret(place, rel) \
+            else read_of(Path(place) / rel, room if hop else None)
         if hop:
             if holds_token(text):
                 whose.append([by, SECRET])
