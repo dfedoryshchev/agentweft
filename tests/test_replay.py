@@ -387,3 +387,21 @@ def test_a_case_that_cannot_be_run_is_said_before_any_case_runs(
     # the others still run by name
     monkeypatch.setattr(sys, "argv", ["evals", FLOW, "--case", "two-files"])
     assert evals_main.main() == 0
+
+
+@pytest.mark.parametrize("text", ['{"calls": [{"step": "pla', "[]",
+                                  '{"calls": [{"go": 1}]}'])
+def test_a_recording_cut_short_fails_its_case_and_no_other(
+        evals_root, monkeypatch, capsys, text):
+    other = evals_root.parent / "another"
+    shutil.copytree(evals_root, other)
+    (other / recording.FILE).write_text(text, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["evals", FLOW])
+    assert evals_main.main() == 1
+    out = capsys.readouterr().out
+    assert "another: the recording does not match this run" in out
+    # the case after it was scored all the same
+    [line] = [l for l in out.split("\n") if l.startswith("  two-files ")
+              and "promises" in l]
+    assert "7 calls" in line or "6 calls" in line, line
+    assert not harness.LAST.exists()

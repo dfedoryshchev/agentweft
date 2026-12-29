@@ -118,7 +118,8 @@ def recorded_writes(path):
     except (OSError, ValueError):
         return False
     return any(isinstance(c, dict) and c.get("writes")
-               for c in blob.get("calls") or [])
+               for c in (blob.get("calls") or []
+                         if isinstance(blob, dict) else []))
 
 
 def committed(place):
@@ -225,7 +226,12 @@ def run_flow_for(flow, case, record=False):
                                   "case.yaml, so there is no one to record"))
         pinned = recorder = recording.Recorder(providers.build(pinned))
     elif case.get("recording"):
-        pinned = replay = recording.Replay.load(case["recording"])
+        try:
+            pinned = replay = recording.Replay.load(case["recording"])
+        except (OSError, ValueError, KeyError, TypeError,
+                AttributeError) as e:
+            return Ran("", None, recording.PREFIX + "does not read: "
+                       + type(e).__name__ + ": " + str(e))
     folder = Path(tempfile.mkdtemp())
     trail = folder / "trail"
     trail.mkdir()
