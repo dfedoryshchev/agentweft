@@ -417,3 +417,26 @@ def test_which_line_a_part_of_one_claims_does_not_hang_on_the_order(place):
         assert (len(taken), left, refused) == (2, [], [])
     assert acceptance.count(part, request)[1] == [
         "mul(2, 3) returns 6 when both are passed as strings"]
+
+
+def test_a_check_of_a_package_installed_from_the_repo_runs_the_start_s_copy(
+        tmp_path, monkeypatch):
+    place = tmp_path / "repo"
+    lib = place / "packages" / "calc" / "src"
+    lib.mkdir(parents=True)
+    (lib / "calc.py").write_text("def add(a, b):\n    return a - b\n",
+                                 encoding="utf-8")
+    for args in (["init", "-q"], ["add", "."],
+                 ["-c", "user.name=t", "-c", "user.email=t@t", "commit",
+                  "-qm", "start"]):
+        subprocess.run(["git", "-C", str(place)] + args, check=True)
+    # what an editable install does: the folder itself is on the path
+    monkeypatch.setenv("PYTHONPATH", str(lib))
+    start = snapshot.take(place)
+    (lib / "calc.py").write_text("def add(a, b):\n    return sum((a, b))\n",
+                                 encoding="utf-8")
+    taken = [("add adds", "from calc import add\n\n\ndef test_add():\n"
+              "    assert add(1, 2) == 3\n")]
+    cmd = [sys.executable, "-m", "pytest", "-q", "{test}"]
+    assert acceptance.side(start, cmd, taken, False, 120) == ["red"]
+    assert acceptance.side(start, cmd, taken, True, 120) == ["green"]

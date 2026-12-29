@@ -30,6 +30,7 @@ count that could not be made (no start commit, no test command, the call cap
 reached, a failed call, an empty answer, no item counted, an error) is said
 on that line alone as not run, never as met, and never stops the run.
 """
+import os
 import re
 import subprocess
 import time
@@ -151,10 +152,14 @@ def unready(run, fm):
 def outcome(cmd, name, where, timeout):
     """-> red, green or `could not run (exit <n>)` for the check `name` run
     in `where`, in the environment every gate runs a model's tests in
-    (`fresh_python`): no provider credential reaches it."""
+    (`fresh_python`): no provider credential reaches it. it imports the
+    product `where` holds, never the place's own through an install."""
+    from agentweft.guardrails.starttests import python_path
+
     argv = [name if a == "{test}" else a for a in cmd]
     try:
-        with fresh_python(where=where) as env:
+        with fresh_python(dict(os.environ, PYTHONPATH=python_path(
+                where, argv[0])), where=where) as env:
             r = captured(argv, subprocess.run, cwd=str(where), env=env,
                          timeout=timeout)
     except subprocess.TimeoutExpired:
