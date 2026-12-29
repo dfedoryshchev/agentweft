@@ -256,3 +256,38 @@ def test_a_request_answer_never_covers_a_test(tmp_path):
     kept = asked_and_answered("request: keep " + GONE + ' as "' + SPEC_LINE
                               + '" says')
     assert covering([kept], GONE, place, start) is None
+
+
+def a_place_of(tmp_path, files):
+    there = tmp_path / "place"
+    for rel, text in files.items():
+        (there / rel).parent.mkdir(parents=True, exist_ok=True)
+        (there / rel).write_text(text, encoding="utf-8")
+    return there
+
+
+@pytest.mark.parametrize("opt", ["--ff", "--lf", "--nf"])
+def test_a_place_whose_pytest_reorders_by_its_cache_still_runs_its_tests(
+        tmp_path, opt):
+    from agentweft.guardrails import starttests
+
+    there = a_place_of(tmp_path, {
+        "pytest.ini": "[pytest]" + NL + "addopts = " + opt + NL,
+        "tests/test_a.py": "def test_ok():" + NL + "    assert True" + NL})
+    found, why = starttests.run_tests(starttests.base_of(None),
+                                      ["tests/test_a.py"], there, 120)
+    assert why == ""
+    assert found["tests/test_a.py::test_ok"][0] == "PASSED"
+    assert not (there / ".pytest_cache").exists()
+
+
+def test_a_place_that_stops_at_its_first_failure_is_still_refused(tmp_path):
+    from agentweft.guardrails import starttests
+
+    there = a_place_of(tmp_path, {
+        "pytest.ini": "[pytest]" + NL + "addopts = --sw" + NL,
+        "tests/test_a.py": "def test_ok():" + NL + "    assert True" + NL})
+    found, why = starttests.run_tests(starttests.base_of(None),
+                                      ["tests/test_a.py"], there, 120)
+    assert found is None
+    assert why.startswith("pytest exited 4")

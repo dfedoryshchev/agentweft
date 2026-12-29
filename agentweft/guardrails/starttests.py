@@ -136,18 +136,24 @@ def pytest_ran(base, extra, files, there, timeout):
     split = split_path(there)
     if split:
         return None, split
-    argv = list(base) + ["-q", "--tb=short", "--color=no", "--maxfail=0",
-                         "-p", "no:cacheprovider",
-                         "--continue-on-collection-errors", "--rootdir",
-                         str(there)] + list(extra) + list(files)
     path = [str(there), str(Path(there) / "src")]
     if os.environ.get("PYTHONPATH"):
         path.append(os.environ["PYTHONPATH"])
     try:
-        # pytest cuts a summary line to the terminal's width, and the
-        # assertion at its end is what the stop has to show
-        with fresh_python(dict(os.environ, PYTHONPATH=os.pathsep.join(path),
-                               COLUMNS="1000"), where=there) as env:
+        # a place's --ff, --lf or --nf needs the cache plugin, so it is kept
+        # and handed an empty folder; stepwise would stop at the first red
+        with tempfile.TemporaryDirectory(prefix="agentweft-cache-",
+                                         ignore_cleanup_errors=True) as cache, \
+                fresh_python(dict(os.environ,
+                                  PYTHONPATH=os.pathsep.join(path),
+                                  COLUMNS="1000"), where=there) as env:
+            argv = list(base) + [
+                "-q", "--tb=short", "--color=no", "--maxfail=0", "-p",
+                "no:stepwise", "-o", "cache_dir=" + cache,
+                "--continue-on-collection-errors", "--rootdir",
+                str(there)] + list(extra) + list(files)
+            # pytest cuts a summary line to the terminal's width, and the
+            # assertion at its end is what the stop has to show
             r = captured(argv, subprocess.run, cwd=str(there), env=env,
                          timeout=timeout)
     except subprocess.TimeoutExpired:
