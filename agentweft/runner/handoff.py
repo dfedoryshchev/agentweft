@@ -81,6 +81,9 @@ DECOR = r"[\s#*`_\-]*"
 OPEN = re.compile("^" + DECOR + r"HANDOFF[\s*`_:]*$", re.I)
 CLOSE = re.compile("^" + DECOR + r"END HANDOFF[\s*`_:.]*$", re.I)
 NONE_WORDS = ("", "none", "nothing", "-", "n/a", "na", "none.")
+# the same said in brackets, in quotes or with a dash of another width
+NOTHING = re.compile("[\\s\"'`*_(\\[]*(?:none|nothing|n/?a)[\\s\"'`*_)\\].!]*"
+                     "|[-\u2013\u2014]*", re.I)
 PART = re.compile(r"^(cmd|command|ran|saw|output)\s*:\s*(.*)$", re.I)
 ASSUMING = re.compile(r"^(why|if wrong)\s*:\s*(.*)$", re.I)
 CITED = re.compile(r"^(from|led to)\s*:\s*(.*)$", re.I)
@@ -237,19 +240,19 @@ def parse(text):
                 items = out[key]
             else:
                 items = out["other"].setdefault(key, [])
-            if rest.lower() not in NONE_WORDS:
+            if not NOTHING.fullmatch(rest):
                 items.append(rest)
             continue
         if items is None:
             continue
         m = verbs.BULLET.match(line)
         if m:
-            if m.group(1).strip().lower() not in NONE_WORDS:
+            if not NOTHING.fullmatch(m.group(1).strip()):
                 items.append(m.group(1).strip())
         elif line.strip():
             if items:
                 items[-1] = items[-1] + " " + line.strip()
-            elif line.strip().lower() not in NONE_WORDS:
+            elif not NOTHING.fullmatch(line.strip()):
                 items.append(line.strip())
     if not known:
         return empty(UNREADABLE, "a block with no DID, VERIFIED, DOUBTS or"
@@ -258,7 +261,7 @@ def parse(text):
     # dropped only now: until the block ends, a `QUESTION: none` still owns
     # the RECOMMEND and SIZE lines under it
     out["questions"] = [q for q in out["questions"]
-                        if q["question"].lower() not in NONE_WORDS]
+                        if not NOTHING.fullmatch(q["question"])]
     for q in out["questions"]:
         said = [o for o in q.pop("options", []) if o]
         if said and not (len(said) == 1 and verbs.said_none("options",

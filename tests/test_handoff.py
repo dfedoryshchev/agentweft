@@ -2231,3 +2231,23 @@ def test_an_empty_quote_backs_only_a_command_that_printed_nothing(saw):
         "ran", "nothing of its output quoted")
     for silent in ("", "\n", "(Bash completed with no output)"):
         assert held_to(saw, silent)["backed"] == "backed", silent
+
+
+@pytest.mark.parametrize("none", [
+    "(none)", "- (none)", "- [none]", "nothing.", "N/A.", '- "none"',
+    "- None!", chr(0x2014), "- " + chr(0x2013)])
+def test_a_section_that_says_none_in_brackets_or_a_dash_is_empty(none):
+    found = handoff.parse("\n".join([
+        "HANDOFF", "DID:", "- a", "DOUBTS:" + (
+            " " + none if none[:2] != "- " else "\n" + none),
+        "QUESTION: " + none.removeprefix("- "), "END HANDOFF"]))
+    assert (found["did"], found["doubts"], found["questions"]) == (
+        ["a"], [], [])
+
+
+@pytest.mark.parametrize("said", [
+    "none of the callers passes a list", "nothing checks the port",
+    "(none of them is tested)", "a.py:3 returns None"])
+def test_a_doubt_that_opens_with_none_is_a_doubt(said):
+    found = handoff.parse("HANDOFF\nDOUBTS:\n- " + said + "\nEND HANDOFF")
+    assert found["doubts"] == [said]
