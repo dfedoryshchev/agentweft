@@ -747,8 +747,13 @@ def settings_file(force):
     not_linked(path)
     lines = []
     if path.exists():
-        lines = [l for l in path.read_text(encoding="utf-8").splitlines()
-                 if l.strip()]
+        try:
+            held = path.read_bytes().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise ValueError(str(path) + " is not UTF-8 text, so it is left"
+                             " as it is: save it as UTF-8 and run init"
+                             " again")
+        lines = [l for l in held.splitlines() if l.strip()]
     text = settings.template([l for l in lines if not l.strip().startswith(
         "#")], gate_python())
     said = ""

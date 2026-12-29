@@ -1380,3 +1380,22 @@ def test_init_into_an_operator_folder_that_is_no_folder_says_so_in_one_line(
     # windows names the file in the way, not the folder under it
     assert str(blocker) in capsys.readouterr().out
     assert blocker.read_text(encoding="utf-8") == "x\n"
+
+
+def test_init_force_over_a_settings_file_not_utf_8_names_it_and_keeps_it(
+        place, monkeypatch, capsys):
+    answers(monkeypatch)
+    mine().parent.mkdir(parents=True, exist_ok=True)
+    mine().write_bytes(b"AGENTWEFT_RETRIES=2\r\n# caf\xe9\r\n")
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 1
+    assert str(mine()) in capsys.readouterr().out
+    assert mine().read_bytes() == b"AGENTWEFT_RETRIES=2\r\n# caf\xe9\r\n"
+
+
+def test_init_force_over_a_settings_file_with_a_byte_order_mark_keeps_a_run(
+        place, monkeypatch):
+    answers(monkeypatch)
+    mine().parent.mkdir(parents=True, exist_ok=True)
+    mine().write_bytes(b"\xef\xbb\xbfAGENTWEFT_RETRIES=2\r\n")
+    assert agentweft(monkeypatch, "init", "--yes", "--force") == 0
+    assert ("AGENTWEFT_RETRIES", "2") in settings.operator_env()[0]
