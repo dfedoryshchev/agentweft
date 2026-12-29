@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="2" failures="1" errors="0" time="0.008">
+    <testsuite name="src/hookafter-file.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="2" failures="1" errors="0" skipped="0" time="0.008">
+        <testcase classname="src/hookafter-file.test.js" name="one" time="0.002">
+        </testcase>
+        <testcase classname="src/hookafter-file.test.js" name="src/hookafter-file.test.js" time="0.008">
+            <failure message="the file teardown broke" type="Error">
+Error: the file teardown broke
+ &gt; src/hookafter-file.test.js:1:24
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

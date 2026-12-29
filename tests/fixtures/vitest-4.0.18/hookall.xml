@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="3" failures="1" errors="0" time="0.003">
+    <testsuite name="src/hookall.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="3" failures="1" errors="0" skipped="2" time="0.003">
+        <testcase classname="src/hookall.test.js" name="one" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/hookall.test.js" name="two" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/hookall.test.js" name="src/hookall.test.js" time="0.003">
+            <failure message="the file setup broke" type="Error">
+Error: the file setup broke
+ &gt; src/hookall.test.js:1:25
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

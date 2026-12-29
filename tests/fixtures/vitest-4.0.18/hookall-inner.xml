@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="3" failures="1" errors="0" time="0.007">
+    <testsuite name="src/hookall-inner.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="3" failures="1" errors="0" skipped="1" time="0.007">
+        <testcase classname="src/hookall-inner.test.js" name="outside" time="0.002">
+        </testcase>
+        <testcase classname="src/hookall-inner.test.js" name="group &gt; inside" time="0">
+            <skipped/>
+        </testcase>
+        <testcase classname="src/hookall-inner.test.js" name="group" time="0.004">
+            <failure message="the group setup broke" type="Error">
+Error: the group setup broke
+ &gt; src/hookall-inner.test.js:3:27
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>

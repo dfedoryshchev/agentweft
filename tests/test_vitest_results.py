@@ -1,10 +1,9 @@
 """what one test file did in a run of a declared vitest suite.
 
 the files in fixtures/vitest-4.0.18 are what that version wrote for one small
-project, its paths, host and times replaced. what no recording holds (a hook
-of a whole describe or file that throws, the suite newer versions write for
-an unhandled error) is written here in the shape vitest's own reporter gives
-it, and each such test says so.
+project, its paths, host and times replaced. what no recording holds (nested
+describes, the suite newer versions write for an unhandled error) is written
+here in the shape vitest's own reporter gives it.
 """
 import sys
 import time
@@ -73,6 +72,20 @@ def read(results, exit=1, file=FILE, console=""):
      "1 test ran, none failed"),
     ("brackets", "src/[id]/p.test.js", 0, suites.GREEN,
      "1 test ran, none failed"),
+    # the tests are skipped, and the hook is one more failing case, named as
+    # the describe it is in, or as the file
+    ("hookall", "src/hookall.test.js", 1, suites.NONE,
+     "exit 1, but no test ran: a beforeAll or afterAll of the file threw:"
+     " Error: the file setup broke"),
+    ("hookall-inner", "src/hookall-inner.test.js", 1, suites.STRAY,
+     "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of"
+     " group threw: Error: the group setup broke"),
+    ("hookafter", "src/hookafter.test.js", 1, suites.STRAY,
+     "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of"
+     " group threw: Error: the group teardown broke"),
+    ("hookafter-file", "src/hookafter-file.test.js", 1, suites.STRAY,
+     "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of the"
+     " file threw: Error: the file teardown broke"),
 ])
 def test_a_vitest_file_is_red_only_on_a_case_that_failed(name, file, exit,
                                                          state, words):
@@ -112,18 +125,6 @@ def test_a_beforeeach_that_throws_reads_as_the_test_failing():
     assert "the setup broke" in got.said
 
 
-def test_a_setup_of_a_whole_describe_that_throws_is_no_test_that_failed(
-        tmp_path):
-    """in the shape of vitest's reporter: the tests are skipped, and the
-    describe itself is added as one more failing case, by its bare name."""
-    got = read(wrote(tmp_path, case("sums > adds", skipped=True),
-                     case("sums > takes", skipped=True),
-                     case("sums", fails="Error: no database")))
-    assert got.state == suites.NONE
-    assert got.said == ("exit 1, but no test ran: a beforeAll or afterAll of"
-                        " sums threw: Error: no database")
-
-
 @pytest.mark.parametrize("inner", ["inner", "outer"])
 def test_a_nested_describes_setup_is_told_by_its_bare_name(tmp_path, inner):
     got = read(wrote(tmp_path, case("outer > inner > adds", skipped=True),
@@ -135,22 +136,6 @@ def test_a_describe_whose_title_holds_the_separator_is_told_too(tmp_path):
     got = read(wrote(tmp_path, case("a > b > adds", skipped=True),
                      case("a > b", fails="Error: no database")))
     assert got.state == suites.NONE
-
-
-def test_a_setup_of_the_whole_file_that_throws_is_not_a_load(tmp_path):
-    got = read(wrote(tmp_path, case("adds", skipped=True),
-                     case(FILE, fails="Error: no database")))
-    assert got.state == suites.NONE
-    assert "a beforeAll or afterAll of the file threw" in got.said
-
-
-def test_a_teardown_that_throws_after_the_tests_passed_is_stray(tmp_path):
-    got = read(wrote(tmp_path, case("sums > adds"),
-                     case("sums", fails="Error: still open")))
-    assert got.state == suites.STRAY
-    assert got.said == (
-        "exit 1, but the 1 test that ran passed: a beforeAll or afterAll of"
-        " sums threw: Error: still open")
 
 
 def test_a_test_that_failed_beside_a_broken_setup_is_red(tmp_path):

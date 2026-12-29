@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="2" failures="1" errors="0" time="0.006">
+    <testsuite name="src/hookafter.test.js" timestamp="2000-01-01T00:00:00.000Z" hostname="host" tests="2" failures="1" errors="0" skipped="0" time="0.006">
+        <testcase classname="src/hookafter.test.js" name="group &gt; inside" time="0.002">
+        </testcase>
+        <testcase classname="src/hookafter.test.js" name="group" time="0.005">
+            <failure message="the group teardown broke" type="Error">
+Error: the group teardown broke
+ &gt; src/hookafter.test.js:2:26
+            </failure>
+        </testcase>
+    </testsuite>
+</testsuites>
