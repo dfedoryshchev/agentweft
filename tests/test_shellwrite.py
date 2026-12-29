@@ -716,3 +716,34 @@ def test_a_run_counts_the_shell_traps_the_step_recovered_from(
     first, second = lines(folders(tmp_path)[0])
     assert first.get("shell_trap_recoveries") == 3
     assert second.get("shell_trap_recoveries", "unsaid") is None
+
+
+@pytest.mark.parametrize("command", [
+    "[[ 2 > 1 ]] && echo ok",
+    "if [[ $a > $b ]]; then echo y; fi",
+    "while [[ x > y ]]; do break; done"])
+def test_a_comparison_inside_double_brackets_writes_nothing(tmp_path,
+                                                            command):
+    from agentweft.guardrails import shellwrite
+
+    assert shellwrite.writes(command, str(tmp_path)) == ""
+
+
+@pytest.mark.parametrize("command", [
+    "sh -c '[[ 2 > kept ]]'",
+    "dash -c 'if [[ a > kept ]]; then echo y; fi'",
+    "sh <<'E'" + chr(10) + "[[ a > kept ]]" + chr(10) + "E"])
+def test_double_brackets_handed_to_a_plain_sh_still_write(tmp_path, command):
+    from agentweft.guardrails import shellwrite
+
+    assert "> kept" in shellwrite.writes(command, str(tmp_path))
+    assert shellwrite.writes(command.replace("dash", "sh").replace(
+        "sh", "bash", 1), str(tmp_path)) == ""
+
+
+@pytest.mark.parametrize("command", [
+    "[[ 2 > 1 ]] > kept", "echo [[ 2 > kept ]]", "[[ a ]] && echo b > kept"])
+def test_a_redirect_beside_double_brackets_still_writes(tmp_path, command):
+    from agentweft.guardrails import shellwrite
+
+    assert "> kept" in shellwrite.writes(command, str(tmp_path))

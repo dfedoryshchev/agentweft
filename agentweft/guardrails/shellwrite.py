@@ -651,18 +651,31 @@ def is_redirect(token):
     return set(token) <= set("<>&|") and ("<" in token or ">" in token)
 
 
-def writes_in(words, bodies, cwd, scratch=None, temps=None):
-    """-> the words of one simple command that write a file, or ""."""
+def tested_span(words):
+    """-> the indexes of the words inside a `[[ ... ]]` that opens the
+    command, where `>` and `<` compare and redirect nothing."""
+    k = 0
+    while k < len(words) - 1 and words[k] in KEYWORDS:
+        k = k + 1
+    if k >= len(words) or words[k] != "[[" or "]]" not in words[k:]:
+        return set()
+    return set(range(k, words.index("]]", k) + 1))
+
+
+def writes_in(words, bodies, cwd, scratch=None, temps=None, tests=True):
+    """-> the words of one simple command that write a file, or "". `tests`
+    is whether its shell knows `[[ ... ]]`."""
     def sink(target):
         return is_sink(target, cwd, scratch, temps)
 
     rest = []
     skip = False
+    tested = tested_span(words) if tests else ()
     for j, t in enumerate(words):
         if skip:
             skip = False
             continue
-        if not is_redirect(t):
+        if j in tested or not is_redirect(t):
             nxt = words[j + 1] if j + 1 < len(words) else ""
             if not (t.isdigit() and is_redirect(nxt)):
                 rest.append(t)
@@ -722,13 +735,15 @@ def writes_in(words, bodies, cwd, scratch=None, temps=None):
         if not code and "<<" in words:
             code = list(bodies)
         for text in code:
-            hit = writes(text, cwd, scratch, temps)
+            # to a plain sh `[[` is a program's name, and `>` after it writes
+            hit = writes(text, cwd, scratch, temps, name not in PLAIN_SH)
             if hit:
                 return hit
     return ""
 
 
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+PLAIN_SH = ("sh", "dash")
 SHELL_C = re.compile(r"^-[A-Za-z]*c[A-Za-z]*$")
 
 
@@ -759,7 +774,7 @@ def unquoted(word):
     return "".join(out)
 
 
-def writes(command, cwd=None, scratch=None, temps=None):
+def writes(command, cwd=None, scratch=None, temps=None, tests=True):
     """-> the part of a shell command that writes a file, "" when none does.
     a write into `scratch`, the run's own tmp, is let through; one into the
     system's temp folder is not, and its target joins `temps`. raises
@@ -767,7 +782,7 @@ def writes(command, cwd=None, scratch=None, temps=None):
     cwd = cwd or os.getcwd()
     found, bodies = segments(command)
     for words in found:
-        hit = writes_in(words, bodies, cwd, scratch, temps)
+        hit = writes_in(words, bodies, cwd, scratch, temps, tests)
         if hit:
             return hit
     return ""
