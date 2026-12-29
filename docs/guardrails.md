@@ -1153,6 +1153,23 @@ marked stale, `stale: <day> not taken in 5 runs it was handed to`, for the
 retro to argue again or retire. one only the planner was handed, since a spec
 names its file, is not counted: no step went to that file.
 
+### a ticket
+
+a defect a step found beside the request and left (`docs/writing-a-flow.md`)
+is a `ticket`, written by the runner itself once the run got through, from
+what the step said and what the tree holds: what is wrong, `where` with the
+line quoted, the spec line it `breaks`, what `right` looks like, how to show
+it `red`, the files a fix may `reach` (the ones that name its file), and the
+run and the steps that `found` it. it is held to none of a nice-to-do's
+limits but the words no fact may hold, and no step may propose one. a run
+writes five at most and says on the head which it left out; a defect whose
+ticket stands writes none, known by the words of its code line and its spec
+line, so a line that moved is known again. the retro's own nice-to-do at a
+line a ticket names is refused. the head's line ends on the number and the
+command, `agentweft fix-with-test --task F-0007` (the run's own flow when the
+flows folder has no `fix-with-test`): a task that is a ticket's number alone
+is that ticket's text. the run that does it retires it.
+
 ### a fact's check
 
 a fact can carry a program the runner holds the place to:

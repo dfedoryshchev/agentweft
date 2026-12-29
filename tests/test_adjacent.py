@@ -162,10 +162,10 @@ def test_every_step_is_asked_for_what_it_found_beside_the_change():
     assert "|" not in text.split("END HANDOFF")[0]
 
 
-def test_the_retro_keeps_a_defect_left_not_fixed_as_a_ticket_at_its_line():
+def test_the_retro_leaves_a_found_defect_to_the_ticket_the_runner_wrote():
     from agentweft.roles import resolver
 
     skill = resolver.skill("retro")
-    assert "found beside the change" in skill
+    assert "found beside the request and left as it is has its ticket" in skill
     assert "is a `nice-to-do` on the product file" in skill
     assert "`defect` fact" not in skill

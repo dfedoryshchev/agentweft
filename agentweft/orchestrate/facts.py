@@ -54,6 +54,9 @@ STATUSES = (LIVE, STALE, SUPERSEDED, RETIRED)
 # a change of a few lines in one file, for a later run that touches it
 NICE = "nice-to-do"
 KINDS = ("decision", "convention", "why", "defect", "gate-issue", NICE)
+# a defect a run found beside its request, as a task spec. only the runner
+# writes one (`runner/tickets.py`), so it is no kind a step may propose
+TICKET = "ticket"
 PINS = "pins"
 # a nice-to-do the flow's lead is asked about before the run is left
 CRITICAL = "critical"
@@ -337,8 +340,11 @@ def handed(root, paths, found=None):
     """-> the facts that hold for any of `paths`, each once: live before
     stale, then nearest first (a file's own, each folder up from it, the
     globs, the project's), and within one of those `important` before the
-    rest and the most honoured first, path by path in the order given."""
-    found = read(root) if found is None else found
+    rest and the most honoured first, path by path in the order given. a
+    ticket is handed to nobody by the files it names: a run is started on
+    it."""
+    found = [f for f in (read(root) if found is None else found)
+             if f.kind != TICKET]
     # keyed on the entry, not its id: two branches merged can leave two
     # entries one id, and each still holds
     seen, order, near = set(), [], {}
@@ -369,8 +375,10 @@ def every_file(scope):
 
 
 def project_wide(fact):
-    """whether every scope of `fact` is the whole project."""
-    return bool(fact.scopes) and all(every_file(s) for s in fact.scopes)
+    """whether every scope of `fact` is the whole project, a ticket's
+    aside: it is handed to no step, so it takes no place among them."""
+    return bool(fact.scopes) and fact.kind != TICKET and all(
+        every_file(s) for s in fact.scopes)
 
 
 def text_lines(path):

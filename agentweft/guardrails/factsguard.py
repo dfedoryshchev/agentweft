@@ -1364,6 +1364,26 @@ class Store(object):
         self.counted.add(fact.id)
         return fact, ""
 
+    def ticket(self, fields, today=None):
+        """-> (the ticket written from `fields`, [(key, one line)], ""), or
+        (None, why not). it is the runner's own word on what a run found
+        beside its request (`runner/tickets.py`), so it is held to none of
+        what a step's proposal is, but for the words no fact may hold."""
+        with self.lock, self.shared(force=True):
+            why = "this flow keeps no facts" if self.off else self.astray()
+            for key, said in fields:
+                held = "" if key in ("lines", "rules") else secret_in(said)
+                why = why or (held and "its " + key + " holds " + held) \
+                    or on_machine(said, "its " + key)
+            if why:
+                return None, why
+            n = max([int(f.id[2:]) for f in facts.read(self.root)] + [0]) + 1
+            fact = facts.Fact("F-%04d" % n, facts.LIVE, list(fields))
+            stamp = today or datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+            fact.fields.append(("written", stamp + " by runner"))
+            self.put(fact, facts.file_for(fact.scopes[0]))
+            return fact, ""
+
     def put(self, fact, rel):
         """write `fact` into facts/<rel>, as the runner's."""
         path = facts.folder(self.root) / rel

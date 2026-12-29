@@ -394,6 +394,21 @@ def a_kind(verb, fields, kind):
         fields.get("kind", "").strip() == kind
 
 
+def already_ticket(store, fields):
+    """-> why a nice-to-do or a defect fact is not written: the runner wrote
+    the ticket of a defect at a line its evidence cites (`tickets.write`).
+    "" when none is."""
+    from . import tickets
+
+    if fields.get("kind", "").strip() not in (facts.NICE, DEFECT):
+        return ""
+    had = tickets.carried(store, cite_of(fields.get("source")))
+    return "" if had is None else (
+        "the runner already wrote it as ticket " + had.id + ", at "
+        + had.get("where").split(' "')[0] + ", which carries it to the run"
+        " that is started on it")
+
+
 def carried(store, fields):
     """-> why a defect fact is not written: a live nice-to-do's evidence
     cites every line its own evidence cites, so the ticket already carries
@@ -530,7 +545,7 @@ def execute(store, record, items, done, run_id, today=None, pins=None):
         if verb in ("fact", "supersede"):
             if verb == "supersede":
                 fields = dict(fields, supersedes=value)
-            why = restates(pins, fields) or (
+            why = already_ticket(store, fields) or restates(pins, fields) or (
                 carried(store, fields) or not_a_fact(fields)
                 if a_kind(verb, fields, DEFECT) else "")
             merges = a_kind(verb, fields, facts.NICE) and cap.merges(fields)

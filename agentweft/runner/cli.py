@@ -2,7 +2,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import doorcli, state, task
+from . import doorcli, state, task, tickets
 from .config import config, no_folder
 from .prompts import FLOW_ROOT, flow_path, mangled
 
@@ -515,7 +515,7 @@ def cmd_step():
         print(reserved(flow))
         return 1
     try:
-        asked = task.given(sys.argv)
+        asked = tickets.taken(task.given(sys.argv), lambda: workdir or ".")
     except ValueError as e:
         print(str(e))
         return 1

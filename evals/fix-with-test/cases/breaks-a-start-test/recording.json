@@ -1,5 +1,5 @@
 {
-  "recorded": "2026-12-27T14:38:35",
+  "recorded": "2026-12-27T15:00:09",
   "provider": "fake",
   "asked": null,
   "calls": [
@@ -43,7 +43,7 @@
       "step": "retro.md",
       "task": null,
       "go": 1,
-      "prompt": "0e540c64b35842d40fa580b8f08dd58b331653dc6bc7f6808456b7e279c7aa84",
+      "prompt": "21799c7fe81a849839961545596496bf968d04ebadc4d281670c1e5392f26c30",
       "say": "## change first\n- none\n\nFACTS\nEND FACTS\n",
       "detail": "",
       "retryable": null,

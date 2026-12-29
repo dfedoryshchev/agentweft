@@ -24,7 +24,8 @@ ELSEWHERE = "elsewhere: no file of the change names it"
 UNPLACED = "whether it is on the same user flow is not read: no code line cited"
 
 
-OWN = "found late on the request's own path, and sent back to be put right:"
+CITED = re.compile(r"(?<![\w./-])([\w./-]+\.\w+):(\d+)")
+OWN ="found late on the request's own path, and sent back to be put right:"
 
 
 def own_said(found, roles):

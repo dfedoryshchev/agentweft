@@ -29,6 +29,7 @@ from . import stops
 from . import summary
 from . import goal
 from . import task
+from . import tickets
 from . import worktrees
 from .ending import CAPS, FLAG_OF, cap_of, resume_command
 from .gating import NEWLINE
@@ -765,7 +766,9 @@ def set_up(unrecorded):
         if prompts.mangled(flow, fm):
             raise ValueError(prompts.mangled(flow, fm))
         asked = task.settle(flow, task.places(flow_path(flow), fm),
-                            task.given(sys.argv),
+                            tickets.taken(
+                                task.given(sys.argv),
+                                lambda: where(fm, valued("--workdir"))),
                             (found.task if found else
                              task.saved(state.RUNS / pick_up))
                             if pick_up else None,

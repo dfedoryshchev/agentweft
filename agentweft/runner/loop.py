@@ -2,6 +2,7 @@
 import sys
 import time
 import traceback
+from pathlib import Path
 
 from agentweft.flow.spec import REVIEWER, parks_on_fallback
 from agentweft.guardrails import (baseline, briefing, police, redorder,
@@ -14,7 +15,8 @@ from agentweft.orchestrate import decisions, park
 from .handoff import EMPTY, Handoff
 from . import investigate
 from . import (besides, chain, commits, consult, lead, leftred, manifest,
-               resume, retro, ruling, sentback, upkeep, warm)
+               prompts, resume, retro, ruling, sentback, tickets, upkeep,
+               warm)
 from . import ending
 from .errors import disk_full
 from . import state
@@ -66,16 +68,31 @@ def roles_of(run, todo):
     return out
 
 
-def beside_lines(run, found, changes):
+def beside_lines(run, found, changes, run_id, stopped):
     """-> `found` in the head's order with each one's words
     (`besides.lines`); as they came, with why nothing more is said, when that
-    cannot be read."""
+    cannot be read. each ends on its ticket and the command that takes it up
+    (`tickets.write`), written now for a run that got through."""
     said, why = observed_or_why(lambda: besides.lines(
         found, run.task_text, besides.changed_files(changes, run.start),
         run.workdir))
-    return said if not why else [
-        (f, roles, "whether it is on the same user flow could not be read: "
-         + why) for f, roles in found]
+    if why:
+        said = [(f, roles, "whether it is on the same user flow could not be"
+                 " read: " + why) for f, roles in found]
+    if stopped:
+        ends = [tickets.WHEN_DONE] * len(said)
+    elif run.facts.off:
+        ends = [tickets.OFF] * len(said)
+    else:
+        ends, why = observed_or_why(lambda: tickets.write(
+            run.facts, [(f, roles) for f, roles, _ in said], run.workdir,
+            run_id, lambda fid: tickets.command(
+                fid, sys.argv, [p.name for p in Path(
+                    prompts.FLOW_ROOT[0]).iterdir()]), state.RUNS))
+        if why:
+            ends = ["its ticket could not be written: " + why] * len(said)
+    return [(f, roles, words + "; " + end)
+            for (f, roles, words), end in zip(said, ends)]
 
 
 def observed_or_why(reader):
@@ -311,6 +328,14 @@ def go(leg):
                 "could not compute " + CHANGED_AFTER + ": " + why,
                 front.NOT_READ))
         changes = run.tree.changes()
+        if not stopped and not part:
+            # before the head's own tickets: one found again is a new ticket
+            took, _ = observed_or_why(lambda: [tickets.done(
+                run.facts, run.task_text, run_id,
+                time.strftime("%Y-%m-%d"))])
+            if took and took[0]:
+                print("facts: retired " + took[0] + ", the ticket this run"
+                      " was started on")
         past_plan, why_past = observed_or_why(lambda: besides.beyond(
             run.task_text, besides.plan_of(run), changes,
             [(p["role"], p["block"])
@@ -367,7 +392,7 @@ def go(leg):
                               + unread,
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
-                                  run, found, changes))
+                                  run, found, changes, run_id, stopped))
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):
