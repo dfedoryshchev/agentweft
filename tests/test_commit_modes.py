@@ -624,16 +624,15 @@ def test_a_lock_another_program_has_open_is_waited_for(tmp_path, monkeypatch):
 def test_a_lock_still_there_after_the_wait_says_its_age_and_who_may_hold_it(
         tmp_path, monkeypatch, gits):
     kept, lock = locked(tmp_path)
-    monkeypatch.setattr(tree, "pids_of",lambda name: gits, raising=False)
+    monkeypatch.setattr(tree, "pids_of", lambda name: gits)
+    monkeypatch.setattr(tree, "born_after", lambda pid, when: False)
     monkeypatch.setattr(commits, "INDEX_WAIT", 1)
     with pytest.raises(ValueError) as refused:
         kept.begin("f-1")
     said = str(refused.value)
     assert str(lock) in said and re.search(r"is (9\d|1\d\d) s old", said), said
-    if gits and sys.platform == "win32":
-        assert "process 4242" in said
-    else:
-        assert "delete it" in said
+    assert ("git runs here (process 4242), which may hold it" if gits else
+            "when no git runs there, delete it") in said
 
 
 @windows
