@@ -24,7 +24,7 @@ KILLED = textwrap.dedent('''
     import os, sys
     from pathlib import Path
     sys.path[:0] = [{root!r}]
-    from agentweft.providers import cli_provider, fake_provider
+    from agentweft.providers import cli_provider, fake_provider, launcher
     from agentweft.runner import acceptance, engine, state
     here = Path({here!r})
     os.chdir(here)
@@ -45,7 +45,9 @@ KILLED = textwrap.dedent('''
 
     engine.call = call
     acceptance.asked = lambda run, trail, fm: os._exit(9) if {dies!r} else None
+    launcher.search = lambda name: str(here / "no-bin" / name)
     cli_provider.CliProvider.version = lambda self: cli_provider.FLOOR
+    cli_provider.CliProvider.auth_status = lambda self: (0, "claude.ai", "")
     state.RUNS = here / "runs"
     state.STATE_DIR = here / "state"
     state.STATE = here / "state.json"
@@ -83,10 +85,11 @@ def killed(tmp_path, at=""):
     (project / "conftest.py").write_text("", encoding="utf-8")
     (project / "calc.py").write_text(BROKEN, encoding="utf-8")
     r = ran(tmp_path, ["--workdir", "project", "--task", TASK], at)
-    assert r.returncode == 9, r.stderr.decode("utf-8", "replace")
+    said = (tmp_path / "console.txt").read_text(encoding="utf-8")
+    assert r.returncode == 9, said + r.stderr.decode("utf-8", "replace")
     [folder] = [p for p in (tmp_path / "runs").iterdir()
                 if (p / manifest.FILE).is_file()]
-    return folder, (tmp_path / "console.txt").read_text(encoding="utf-8")
+    return folder, said
 
 
 def seen_from(folder, monkeypatch, living):
