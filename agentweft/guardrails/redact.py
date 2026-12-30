@@ -37,6 +37,9 @@ ASKED = ("task.md", "goal.md")
 # the start of a test's id, which a later leg finds the test by: a space stands
 # in it only inside the brackets of its values
 IN_ID = re.compile(r"\.\w+::[^\s\"]*\Z|\.\w+::[^\s\"\[]*\[[^\]\n\"]*\Z")
+URL_PASSWORD = re.compile(r"\b(\w+://[^/\s:@]*:)([^/\s@]*)(?=@)")
+# a provider key hidden in it already may carry its number
+BEARER = re.compile(r"(\bbearer\s+)([A-Za-z0-9._~+/=-]{8,}(?:<\d+>)?)", re.I)
 lock = threading.Lock()
 
 
@@ -111,15 +114,29 @@ def keys(text, said=lambda key: SAID):
     return text if out == text else out
 
 
+def carried(text, said):
+    """-> `text` with the password of each url and each bearer token in it
+    replaced by what `said` gives for it and the text just before it."""
+    for pattern in (URL_PASSWORD, BEARER):
+        text = pattern.sub(lambda m: m.group(1) + said(
+            m.group(2), m.string[max(0, m.start(2) - 300):m.start(2)]), text)
+    return text
+
+
 def redact(text):
     """-> text as a record keeps it: no provider key (`keys`), no secret a
-    file of the place writes out (`written`), and none a name in it is set to
-    (`secretline`); handed back as it came when it holds none."""
+    file of the place writes out (`written`), none a url or the word bearer
+    carries (`carried`), but for one inside a test's id, and none a name in it
+    is set to (`secretline`); handed back as it came when it holds none."""
     from agentweft.guardrails import secretline
 
     if not isinstance(text, str):
         return text
-    out = unwritten(keys(text))
+    # line by line: after a line that ends on the word bearer, the head of a
+    # page's next section would be taken for the token
+    out = "\n".join(carried(
+        line, lambda value, ahead: value if IN_ID.search(ahead) else HIDDEN)
+        for line in unwritten(keys(text)).split("\n"))
     for _, a, b in sorted(secretline.found(out, plain=True), reverse=True,
                           key=lambda f: f[1]):
         out = out[:a] + HIDDEN + out[b:]

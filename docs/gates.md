@@ -549,8 +549,11 @@ second provider key reads `sk-ant-REDACTED<2>`). a number says nothing of a
 value, and nothing across two texts. a test's own id is kept as it is, since
 a later leg finds the test by it. in everything a run writes to its folder,
 in what the runner writes of a step's words into the place (`facts/`,
-`decisions.md`) and in what it prints to anything but a terminal, two more are
+`decisions.md`) and in what it prints to anything but a terminal, these are
 hidden as they are written, never in what the runner compares:
+- the password in a url and the word after `Bearer` on its line, of eight
+  characters or more, by the same rule and with no number. the rule cannot tell
+  a token from a word, so `bearer authentication` reads `bearer <hidden>`
 - a secret a name is set to (`DB_PASSWORD=...`, below), in the pages and in the
   words a json file holds
 - a value that a file git does not have as the run starts sets such a name to,
@@ -566,9 +569,9 @@ two questions, quoted lines or findings that are the same but for two such value
 read the same once hidden, so an answer to one is taken for the other too.
 
 a shorter value, one of letters alone, a committed file's, and any other
-secret, said with no name by it, are kept as printed. the task and the goal are
-kept as they were typed, since a later leg works on them. a place's
-own `.env` cannot turn the keeping off. a file that cannot be written is
+secret, said with no name by it, in no url and not after `Bearer`, are kept as
+printed. the task and the goal are kept as they were typed, since a later leg
+works on them. a place's own `.env` cannot turn the keeping off. a file that cannot be written is
 skipped and changes no reading.
 
 one file of a run's folder is written with nothing hidden: `change.patch`,

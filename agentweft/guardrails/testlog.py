@@ -38,9 +38,6 @@ SPLITS = re.compile(r"(?:[ \t\r\n]|" + PIECE + ")*", re.S)
 # a word after an option that is an option of its own, never its value
 OPTION = re.compile(r"-[xvqslhV]+|-r[fEsxXpPwaAN]+|-[kmpcoWn].*"
                     r"|--[a-z][a-z_-]*(?:=.*)?", re.S)
-URL_PASSWORD = re.compile(r"\b(\w+://[^/\s:@]*:)([^/\s@]*)(?=@)")
-# a provider key hidden in it already may carry its number
-BEARER = re.compile(r"(\bbearer\s+)([A-Za-z0-9._~+/=-]{8,}(?:<\d+>)?)", re.I)
 
 
 def asked():
@@ -149,17 +146,16 @@ class Marks(object):
 
 def hidden(text):
     """-> `text`, something a tool printed, as a record keeps it: each
-    provider key, the password of a url, a bearer token and a secret a name
-    is set to (`secretline`, `redact.written`) hidden, and two that differ
-    told apart by a number (`Marks`). anything that is not text, or holds
-    none of them, is handed back as it came."""
+    provider key, the password of a url, a bearer token (`redact.carried`) and
+    a secret a name is set to (`secretline`, `redact.written`) hidden, and two
+    that differ told apart by a number (`Marks`). anything that is not text,
+    or holds none of them, is handed back as it came."""
     if not isinstance(text, str):
         return text
     keys = Marks(text, redact.SAID, redact.SAID + "<%d>")
     values = Marks(text, HIDDEN, "<hidden %d>")
     out = redact.keys(redact.unwritten(text, values.of), keys.of)
-    for pattern in (URL_PASSWORD, BEARER):
-        out = pattern.sub(lambda m: m.group(1) + values.of(m.group(2)), out)
+    out = redact.carried(out, lambda value, ahead: values.of(value))
     for _, a, b in sorted(secretline.found(out, plain=True), reverse=True,
                           key=lambda f: f[1]):
         out = out[:a] + values.of(out[a:b]) + out[b:]

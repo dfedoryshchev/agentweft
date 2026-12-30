@@ -15,7 +15,7 @@ sys.path.insert(0, "tests")
 import test_beside_request as br
 import test_kept_results as shipped
 import test_lead as tl
-from agentweft.guardrails import redact, retrofence, snapshot
+from agentweft.guardrails import redact, retrofence, snapshot, testlog
 from agentweft.orchestrate import facts
 from agentweft.providers import fake_provider
 from agentweft.runner import (consult, engine, fan, fanout, fate, front,
@@ -24,6 +24,7 @@ from test_commit_modes import COUNT_SAID, TESTER, WORKER, a_place, git, read
 from test_commits_never import code_written, leg, new_test
 from test_fan_stop import Fanned
 from test_moved_conflict import said, started
+from test_moved_conflict import said as quoted
 from test_paths_retrofence import kept
 from test_paths_retrofence import place as retro_place
 from test_red_order import RED_FIRST_GATE, a_flow
@@ -322,6 +323,81 @@ def test_a_ticket_a_retired_fact_and_a_proposal_hide_it(
     put(tmp_path, "calc.py", "x = '" + MARK + "'" + NL)
     assert "not quoted" in tickets.quoted_line(tmp_path, "calc.py:1")
     assert in_place(tmp_path) == ["calc.py"]
+
+
+CARRIED = [("https://app:Zq81kd@db.invalid/x", "https://app:<hidden>@db.invalid/x"),
+           ("a header Bearer Zq81kd02aa", "a header Bearer <hidden>")]
+
+
+@pytest.mark.parametrize("said, left", CARRIED)
+def test_a_urls_password_and_a_bearer_token_are_in_no_file_of_the_place(
+        tmp_path, said, left):
+    from agentweft.guardrails import factsguard
+    from agentweft.orchestrate import decisions
+
+    assert redact.redact(said) == redact.redact(left) == left
+    store = factsguard.Store(tmp_path)
+    assert store.propose(["- it takes " + said]) == ""
+    fact, why = store.ticket([("scope", "calc.py"), ("kind", facts.TICKET), (
+        "claim", tickets.clean("it takes " + said))])
+    assert why == "" and store.say_also(fact.id, tickets.clean("so " + said))
+    store.put(facts.Fact("F-0002", facts.LIVE, [
+        ("scope", "calc.py"), ("kind", "why"), ("claim", "x is set once")]),
+        "calc.py.md")
+    assert store.retire("F-0002", "it took " + said) == ""
+    decisions.record(tmp_path, "keep " + said, "the lead: " + said)
+    assert found_in(tmp_path, "Zq81kd") == []
+    for name in ("decisions.md", "facts/PROPOSED.md", "facts/calc.py.md"):
+        assert left in read(tmp_path / name), name
+
+
+@pytest.mark.parametrize("text", [
+    CARRIED[0][0], CARRIED[1][0], "Authorization: Bearer Zq81kd02aa.b_c-d=",
+    "postgres://app:one@db", "bearer postgresql://app:one@db",
+    "Bearer sk-ant-" + "a" * 20, "git@host:a/b", "http://localhost:3000/a@b"])
+def test_a_steps_words_and_a_tests_output_hide_what_they_carry_by_one_rule(
+        text):
+    assert redact.redact(text) == testlog.hidden(text).replace(
+        "<hidden 2>", "<hidden>")
+
+
+def test_what_a_test_printed_keeps_its_numbers_in_a_page():
+    said = testlog.hidden("Bearer aaaaaaaa1, Bearer bbbbbbbb2,"
+                          " https://u:one@h, https://u:two@h")
+    assert "<hidden 4>" in said and redact.redact(said) == said
+
+
+def test_a_page_keeps_the_head_of_the_line_after_the_word_bearer():
+    page = "DOUBTS:" + NL + "- it takes no bearer" + NL + "ADJACENT: none"
+    assert redact.redact(page) == page
+
+
+@pytest.mark.parametrize("id_", [
+    "tests/test_a.py::test_a[https://u:Zq81kd02aa@h]",
+    "tests/test_a.py::test_a[Bearer Zq81kd02aa]"])
+def test_the_id_of_a_test_keeps_what_a_later_leg_finds_it_by(id_):
+    assert redact.redact(id_ + " - Bearer Zq81kd02aa") \
+        == id_ + " - Bearer <hidden>"
+
+
+@pytest.mark.parametrize("said, left", CARRIED)
+def test_a_conflict_and_a_finding_that_carry_one_are_known_on_the_next_leg(
+        tmp_path, said, left):
+    line = "- A new user logs in over " + said + " until it is changed."
+    spec = "# login" + NL + line + NL
+    place, _ = started(tmp_path / "place", now=spec, was=spec)
+    start = snapshot.take(place)
+    answered = answer(quoted(2, line))
+    for page in (answered, redact.redact(answered)):
+        question, wrong = ruling.conflict_of(page, place, start)
+        assert wrong == "" and "TASK.md:2" in question
+    assert ruling.quotes_line('override: "' + redact.redact(line) + '" goes',
+                              line)
+    one, other = ({"id": n, "said": words, "spec": [], "at": {"lines": {}},
+                   "cites": []} for n, words in (("3.1", redact.redact(line)),
+                                                 ("7.1", line)))
+    assert fate.same(one, other)
+    assert front.norm(redact.redact(line)) == front.norm(line)
 
 
 def test_an_answer_said_back_hides_it_and_is_known_again(tmp_path):
