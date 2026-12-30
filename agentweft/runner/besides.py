@@ -56,13 +56,12 @@ def alike(one, other):
 def ended(found, ends=None):
     """-> `found`, a defect the head lists, with the `state` it ends in and
     why (`why`), off `ends`, {the id of an item: what `fate` read of it}: the
-    strongest of the items that name it. one with no item on record (an older
-    run) ends on its own words alone."""
+    strongest of the items that name it. only the runner's own mark (`at`) is
+    ever fixed: a step's `fixed: yes` is a claim and moves nothing. one with
+    no item on record (an older run) ends on its finder's mark alone."""
     had = [ends[i] for i in found.get("ids") or () if i in (ends or {})]
-    if found["fixed"] and (found.get("at") or not had):
-        had = [{"state": fate.FIXED}]
-    elif found.get("at"):
-        had = [{"state": fate.BESIDE}]
+    if found.get("at"):
+        had = [{"state": fate.FIXED if found["fixed"] else fate.BESIDE}]
     elif not had and found.get("path") == "yes":
         had = [{"state": fate.OWN, "why": "its finder marks it so, "
                 + fate.NOT_RULED}]
@@ -70,7 +69,7 @@ def ended(found, ends=None):
         had = [{"state": fate.UNSETTLED, "why": NO_RECORD}]
     end = min(had, key=lambda e: fate.STRENGTH.index(e["state"]))
     return dict(found, state=end["state"], why=end.get("why", ""),
-                sent=end.get("shared") or [], by=end.get("test", ""))
+                sent=end.get("shared") or [])
 
 
 NO_RECORD = ("its record does not hold whether it is on the request's path or"
@@ -147,27 +146,6 @@ def joined(first, rest, roles):
             also.append((words_, by))
     return dict(first, also=also, ids=list(first.get("ids") or ()) + list(
         rest.get("ids") or ()))
-
-
-def put_right(left, fixed):
-    """-> (`left` without the defects a step says it fixed, `fixed`, each
-    with the words of the ones it takes): only when both name the same spec
-    line on the same lines and the runner saw that line change after the
-    defect was written (`later`). one left on the request's own path is
-    never one of them."""
-    out, fixed = [], [(dict(f), list(r)) for f, r in fixed]
-    for f, roles in left:
-        n = next((n for n, (g, _) in enumerate(fixed)
-                  if f.get("state") != fate.OWN
-                  and f.get("later") and f.get("rules") and same(f, g)
-                  and g.get("rules")), None)
-        if n is None:
-            out.append((f, roles))
-            continue
-        kept, said = fixed[n]
-        fixed[n] = (joined(kept, f, roles),
-                    said + [r for r in roles if r not in said])
-    return out, fixed
 
 
 MOST_SAID = 5

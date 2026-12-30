@@ -747,10 +747,11 @@ what each finding ends as is read once, on the tree the run leaves
 it cites stood when each was given: a word given on code that has changed
 since is no word. the first that matches holds:
 
-- **fixed**: the test a step names for it was seen red before the change and
-  is green at the end, or the runner's own check shows it; under `also fixed
-  beside the change:`. a step that marks an item `no` and says it is fixed is
-  believed unless its test is red at the end.
+- **fixed**: the runner's own `already-broken` check shows every line it cites
+  fixed; under `also fixed beside the change:`. a step's own `fixed: yes` is a
+  claim and moves nothing, with a test named or none: such an item is asked
+  about and ends like any other, with `said fixed, shown by <test>, which
+  nothing the runner saw ties to it` on its line.
 - **found**: the flow has no step that writes the product, so a finding is
   what the run is for; under `found, and this flow changes no product:`.
 - **changed**: it was sent back, a line it or the lead's mark cites changed

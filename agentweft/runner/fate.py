@@ -57,17 +57,15 @@ def records(goes, lead=None):
                             if isinstance(s, str)],
                    "cites": cites_of(e.get("cites")), "words": [], "asks": []}
             if isinstance(e.get("said"), str):
-                one.update(said=e["said"], fixed=False, test="", mark="no")
+                one.update(said=e["said"], mark="no")
             else:
                 k = e["id"].rpartition(".")[2]
                 if not k.isdigit() or not 0 < int(k) <= len(said) \
                         or not isinstance(said[int(k) - 1], str):
                     continue
                 item = said[int(k) - 1]
-                read = summary.beside(item)
                 one.update(said=asking.split_found(item)[0],
-                           fixed=read["fixed"] is True, test=read["test"],
-                           mark=read.get("path"))
+                           mark=summary.beside(item).get("path"))
             if by == lead and one["mark"] != "yes":
                 one["words"].append({"how": BESIDE_IT, "place": (n, -1),
                                      "at": one["at"], "cites": one["cites"],
@@ -200,24 +198,13 @@ def moved(cites, at, read):
         for k, seen in at["lines"].items())
 
 
-def claimed(rec, every):
-    """-> the tests a step names for a fix of this finding: on its own item,
-    or on another of the same words or the same finding."""
-    return [o["test"] for o in every if o["fixed"] and o["test"] and (
-        o is rec or besides.flat(o["said"]) == besides.flat(rec["said"])
-        or same(rec, o))]
-
-
-def fate(rec, every, read, proved, since, builds=True):
+def fate(rec, every, read, since, builds=True):
     """-> {"state", "why", "what", "word"} of the finding `rec` of `every` on
-    the tree the run leaves, the first that matches. `proved(tests, mark)`
-    gives the one of the named tests the runner's own record shows a fix by,
-    `since(word)` the tests added after a ruling that are green at the end,
-    and `builds` says whether the run writes the product: where it does not,
-    a finding is what the run is for."""
-    shown = proved(claimed(rec, every), rec["mark"])
-    if shown:
-        return ending(FIXED, "", shown)
+    the tree the run leaves, the first that matches. `since(word)` gives the
+    tests added after a ruling that are green at the end, and `builds` says
+    whether the run writes the product: where it does not, a finding is what
+    the run is for. never FIXED: that is the runner's own mark's to say
+    (`summary.reconciled`), and no step's."""
     if not builds:
         return ending(FOUND)
     word, why, what = standing(rec, every, read)

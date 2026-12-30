@@ -81,7 +81,7 @@ def goes_of(earlier, trail):
 
 def fates_read(run, every, end, stopped):
     """-> {the id of each item the steps of `every` found: {"state", "why",
-    the tests or shared lines that go with it}}, as `fate` reads it on the
+    the shared lines that go with it}}, as `fate` reads it on the
     tree the run leaves; one that cannot be read is said not settled."""
     recs = fate.records([(p["step"], p.get("block"), f.get("found"),
                           f.get("found_ruled")) for p, f in (
@@ -104,11 +104,9 @@ def fates_read(run, every, end, stopped):
                      and (p.get("facts") or {}).get("changed")), "")
 
     def one(rec):
-        got = fate.fate(rec, recs, read, lambda tests, mark: summary.fix_shown(
-            tests, mark, every, end), since, builds)
+        got = fate.fate(rec, recs, read, since, builds)
         yield {"state": got["state"], "why": fate.said(
             rec, got, changed_by, bool(stopped), read([])["code"]),
-            "test": got["what"] if got["state"] == fate.FIXED else "",
             "shared": (got["word"] or {}).get("shared") or []}
 
     out = {}

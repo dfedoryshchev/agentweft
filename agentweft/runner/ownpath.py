@@ -293,19 +293,6 @@ def items(goes):
     return out
 
 
-def starts(item):
-    return frozenset(c["start"] for c in item["cites"] if c.get("start"))
-
-
-def fixed_since(item, every):
-    """whether another item of the run says the same defect is fixed and names
-    its test: the same words, or the same lines and spec line."""
-    return any(o["fixed"] and o["test"] and (
-        besides.flat(o["said"]) == besides.flat(item["said"])
-        or starts(item) and starts(o) == starts(item) and item["spec"]
-        and set(o["spec"]) == set(item["spec"])) for o in every)
-
-
 def pairs_of(run, item):
     """-> the (spec line, code line) pairs the lead is shown an item by, its
     code lines as they are now; ("", line) or (line, "") when it cites only
@@ -364,9 +351,7 @@ def to_ask(run, step, goes):
         return []
     every = items(goes)
     held = asking.held_pairs(run)
-    left = [i for i in every if ("id", i["id"], "") not in held
-            and not (i["fixed"] and (i["test"] or not i["spec"]))
-            and not fixed_since(i, every)]
+    left = [i for i in every if ("id", i["id"], "") not in held]
     if not left:
         return []
     made = wrote(run)

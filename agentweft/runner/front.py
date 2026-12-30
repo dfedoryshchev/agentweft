@@ -522,8 +522,8 @@ def _list(items, most, width, indent="- "):
 
 
 PROVED, DENIED, UNREAD = "proved", "denied", "unread"
-# a step's fix whose test the runner never saw red
-NOT_RED = "not seen red"
+# a step's word that it fixed a defect, with nothing of the runner's to show it
+UNTIED = "untied"
 CLAIMS = {
     ("decision", PROVED): "- decided by the lead: ",
     ("decision, handed back", PROVED): "- decided under the operator's"
@@ -546,10 +546,10 @@ CLAIMS = {
                                       " green at the end of the run"),
     ("fix, said by a step", DENIED): ("said fixed, shown by {test}, which is"
                                       " red at the end of the run"),
-    ("fix, said by a step", NOT_RED): ("said fixed, shown by {test}, which the"
-                                       " runner did not see red before and"
-                                       " green at the end"),
+    ("fix, said by a step", UNTIED): ("said fixed, shown by {test}, which"
+                                      " nothing the runner saw ties to it"),
     ("fix, said with no test", PROVED): "fixed, no test names it",
+    ("fix, said with no test", UNTIED): "said fixed, and no test is named",
     ("fix, in part", PROVED): "fixed at ",
     ("fix, a mark", PROVED): " fixed at ",
     ("fix, its test", PROVED): " (shown by ",

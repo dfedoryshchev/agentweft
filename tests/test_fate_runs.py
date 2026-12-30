@@ -169,18 +169,24 @@ def test_two_far_off_defects_are_beside_and_the_run_is_done(tmp_path,
     assert not under(folder, front.UNSETTLED)
 
 
-def test_a_fix_whose_test_was_never_red_is_no_proof_of_one(tmp_path,
-                                                           monkeypatch):
+@pytest.mark.parametrize("test, said", [
+    ("tests/test_mul.py::test_mul", "said fixed, shown by"
+     " tests/test_mul.py::test_mul, which nothing the runner saw ties to it"),
+    ("none", "said fixed, and no test is named")],
+    ids=["the run's own first test, red first and green", "no test"])
+def test_a_breach_a_step_says_it_fixed_is_asked_and_judged_like_any_other(
+        tmp_path, monkeypatch, test, said):
     item = br.page(tl.OK, op.SHARED, mark="yes").replace(
-        "fixed: no", "fixed: yes").replace(
-            "test: none", "test: tests/test_old.py::test_old")
-    _, _, code, folder, _ = go(tmp_path, monkeypatch, [tl.PLAN, BESIDE],
-                               reviewer=[item, tl.OK], start=[(
-                                   "tests/test_old.py", "def test_old():" + NL
-                                   + "    assert True" + NL)])
+        "fixed: no", "fixed: yes").replace("test: none", "test: " + test)
+    asked, _, code, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, FIX], reviewer=[item, tl.OK],
+        tests=[("tests/test_mul.py", tl.TEST)], codes=(br.THROUGH,))
+    assert asked.count("planner.md") == 2 and asked.count("tester.md") == 2
+    assert broken(place) and code == stops.EXIT_PART
     [line] = under(folder, front.OWN_LEFT)
-    assert code == stops.EXIT_PART
-    assert "did not see red before and green at the end" in line
+    assert op.SHARED in line and said in line and "ticket F-0001" in line
+    assert len(tickets(place)) == 1
+    assert front.ALSO_FIXED not in br.head_of(folder)
 
 
 REVIEW = NL.join([

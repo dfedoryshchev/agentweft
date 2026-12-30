@@ -64,11 +64,9 @@ def reader(now):
     return read
 
 
-def end(goes, now, n=0, proved=False, since=(), builds=True):
+def end(goes, now, n=0, since=(), builds=True):
     every = fate.records(goes, "planner.md")
-    return fate.fate(every[n], every, reader(now),
-                     lambda tests, mark: "t::red" if proved else "",
-                     lambda word: list(since),
+    return fate.fate(every[n], every, reader(now), lambda word: list(since),
                      builds)
 
 
@@ -81,7 +79,11 @@ SENT_ = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
 
 
 @pytest.mark.parametrize("goes, now, kw, state, why", [
-    (SENT_, BUILT, {"proved": True}, fate.FIXED, ""),
+    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes",
+         test="tests/test_mul.py::test_mul")], BUILT, {}, fate.OWN,
+     fate.OPEN),
+    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes")],
+     BUILT, {}, fate.OWN, fate.OPEN),
     (SENT_, BUILT, {"builds": False}, fate.FOUND, ""),
     (SENT_, MENDED, {"since": ["t::new"]}, fate.CHANGED, "tests"),
     (SENT_, MENDED, {}, fate.OWN, "no test"),
@@ -104,7 +106,8 @@ SENT_ = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
     ([go("worker.md", [item("3.1", BUILT, OLD)], None, [
         ruled("3.1", fate.LEFT_TO, BUILT, OLD)])], BUILT, {}, fate.UNSETTLED,
      fate.LEFT_TO)],
-    ids=["1 proved", "2 a flow that builds nothing",
+    ids=["1 said fixed by a test of the run", "1 said fixed by no test",
+         "2 a flow that builds nothing",
          "3 its line changed and a test is green",
          "3 its line changed and no test is", "3 not a byte changed",
          "3 another thing changed, with a test", "4 no step for it",

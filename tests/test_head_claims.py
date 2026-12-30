@@ -187,6 +187,9 @@ def test_a_claim_whose_proof_test_is_red_at_the_end_is_not_made(
     lines, item = kind(False)
     if kind in ANSWERS:
         assert [l for l in lines if item in l and "answered by" in l], lines
+    elif kind is fixed_by_a_step:
+        assert not [l for l in why_of(lines) if item in l], why_of(lines)
+        assert [l for l in front.open_items(view_of(lines)) if item in l]
     else:
         assert [l for l in why_of(lines) if item in l], why_of(lines)
     lines, item = kind(True)

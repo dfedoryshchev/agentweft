@@ -1585,6 +1585,8 @@ def red_said(found):
     the run (`red_end` and `end_state`, set by `fixed_at_end`): the table's
     under-claim for a step's own `fixed: yes` or the runner's mark, "" for
     any other."""
+    if found.get("end_state") == front.UNTIED and not found["red_end"]:
+        return front.claim("fix, said with no test", front.UNTIED)
     if not found.get("red_end"):
         return ""
     return front.claim(fix_kind(found), found.get("end_state")
@@ -1856,7 +1858,7 @@ def reconciled(beside, end=None):
                  if f.get("at") and "led" not in f and proved(f))
     out = []
     for f, roles in beside:
-        if f.get("at") or f["fixed"]:
+        if f.get("at"):
             out.append((f, roles))
             continue
         spec = front.refs(f["defect"])
@@ -1930,7 +1932,7 @@ def changed_after(beside, passes, still=None):
     for f, roles in beside:
         shown = set(a for a, _, _ in f.get("shown") or ())
         later = []
-        for i in f.get("ids") or () if not f["fixed"] else ():
+        for i in f.get("ids") or () if not f.get("at") else ():
             for (j, a), step in sorted(by.items()):
                 if j == i and a not in shown and a not in [x for x, _ in later]:
                     later.append((a, step))
@@ -4502,44 +4504,25 @@ def settle(kind, by, end):
     return kind, front.PROVED if state == End.GREEN else front.UNREAD, where
 
 
-def fix_shown(tests, mark, every, end):
-    """-> the first of `tests`, each named by a step for a fix, that shows it,
-    "" for none: the runner saw it red before the change and holds it green
-    at the end. a step that marks the defect beside the request keeps its
-    word as `settle` reads it: nothing the run owes turns on that one."""
-    for test in tests:
-        if mark == "no" and settle(FIX_SAID, test, end)[1] == front.PROVED:
-            return test
-        if end.held_green(test) and any(
-                t.get("before") == "red" and end.whole_or_case(
-                    t.get("test"), test)
-                for p in every for g in p.get("gates") or ()
-                for t in g.get("tests") or () if isinstance(t, dict)):
-            return test
-    return ""
-
-
 def ends_of(every, end, ends=None):
     """-> (each defect a step found with the state it ends in
     (`besides.ended`), the ones not fixed, each once, the fixed ones), all
     [(defect, roles)]. `ends` is {the id of an item: what `fate` read of
-    it}."""
+    it}. one a step says it fixed is said so, with the test it names, which
+    nothing of the runner's ties to it."""
     found = []
     for f, roles in changed_after(reconciled(
             already_broken(every) + found_beside(
                 [(p["role"], p["block"]) for p in every],
                 [(p.get("facts") or {}).get("found") for p in every]), end),
             every, end):
-        was, f = f, besides.ended(fixed_at_end(f, end), ends)
+        f = besides.ended(fixed_at_end(f, end), ends)
         if f["fixed"] and f["state"] != fate.FIXED:
-            f.update(fixed=None, red_end=was["test"], end_state=front.NOT_RED)
-        elif f["state"] == fate.FIXED and not f["fixed"]:
-            f.update(fixed=True, test=f["by"])
+            f.update(fixed=None, red_end=f["test"], end_state=front.UNTIED)
         found.append((f, roles))
-    left, fixed = besides.put_right(
-        besides.merged([x for x in found if x[0]["state"] != fate.FIXED]),
-        [x for x in found if x[0]["state"] == fate.FIXED])
-    return found, left, fixed
+    return (found, besides.merged([
+        x for x in found if x[0]["state"] != fate.FIXED]), [
+            x for x in found if x[0]["state"] == fate.FIXED])
 
 
 def left_said(own, unsettled):

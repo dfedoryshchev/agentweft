@@ -62,34 +62,37 @@ def test_each_found_defect_is_listed_with_whether_it_was_fixed_and_its_test():
     at = lines.index("## found beside the change")
     assert lines[at + 1:at + 3] == [
         "- worker: reader.py:14 crashes on an empty file with IndexError -"
-        " fixed, shown by tests/test_reader.py::test_empty_file",
+        " said fixed, shown by tests/test_reader.py::test_empty_file, which"
+        " nothing the runner saw ties to it",
         "- worker: stats.py:30 rounds p50 of five values down - not fixed"]
 
 
-def test_the_default_view_says_what_was_fixed_beside_it_and_what_was_left():
+def test_the_default_view_takes_no_step_s_word_that_it_fixed_a_defect():
     lines = built(handoff.parse(BLOCK), GIT)
     view = lines[:lines.index("## full record")]
     why = view[view.index("## why"):view.index("## not done")]
     left = view[view.index("## not done"):view.index("## product gaps")]
-    assert "also fixed beside the change:" in why
-    assert ("- reader.py:14 crashes on an empty file with IndexError, shown by"
-            " tests/test_reader.py::test_empty_file (worker)") in why
+    assert "also fixed beside the change:" not in why
+    assert ("- reader.py:14 crashes on an empty file with IndexError, said"
+            " fixed, shown by tests/test_reader.py::test_empty_file, which"
+            " nothing the runner saw ties to it; " + besides.NO_RECORD
+            + " (worker)") in left
     assert front.UNSETTLED in left
     assert "- stats.py:30 rounds p50 of five values down; " \
         + besides.NO_RECORD + " (worker)" in left
 
 
-def test_a_fix_that_names_no_test_or_a_test_the_run_never_touched_says_so():
+def test_a_fix_that_names_no_test_says_so():
     block = handoff.parse(BLOCK.replace(
         "  test: tests/test_reader.py::test_empty_file\n", "  test: none\n")
         .replace("  fixed: no\n  test: none\n",
                  "  fixed: yes\n  test: tests/test_stats.py::test_p50\n"))
     lines = built(block, GIT)
     assert ("- worker: reader.py:14 crashes on an empty file with IndexError -"
-            " fixed, no test names it") in lines
-    assert ("- worker: stats.py:30 rounds p50 of five values down - fixed,"
-            " shown by tests/test_stats.py::test_p50; its file did not change"
-            " in this run") in lines
+            " said fixed, and no test is named") in lines
+    assert ("- worker: stats.py:30 rounds p50 of five values down - said"
+            " fixed, shown by tests/test_stats.py::test_p50, which nothing the"
+            " runner saw ties to it") in lines
 
 
 def test_a_fix_shown_by_a_test_red_at_the_end_is_not_said_fixed():
@@ -126,8 +129,9 @@ def test_a_defect_two_steps_found_is_listed_once_as_the_last_one_left_it():
     at = lines.index("## found beside the change")
     found = [l for l in lines[at + 1:] if l.startswith("- ")][:2]
     assert found[1] == ("- worker, patcher: stats.py:30 rounds p50 of five"
-                        " values down - fixed, shown by"
-                        " tests/test_reader.py::test_empty_file")
+                        " values down - said fixed, shown by"
+                        " tests/test_reader.py::test_empty_file, which nothing"
+                        " the runner saw ties to it")
 
 
 def test_a_run_whose_steps_found_nothing_beside_it_has_no_such_section():

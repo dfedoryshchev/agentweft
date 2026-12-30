@@ -317,20 +317,3 @@ def test_a_text_names_a_file_by_its_whole_name(text, stem, holds):
     assert besides.named("src/ui/Search.ts", text, stem=stem) is holds
     assert besides.named("", text, stem=stem) is False
 
-
-@pytest.mark.parametrize("words, spec, later, taken", [
-    ("w sorts", ("TASK.md:3",), True, True),
-    ("w sorts", ("TASK.md:3",), False, False),
-    ("w sorts", (), True, False), ("w sorts", ("TASK.md:4",), True, False)],
-    ids=["its line changed", "its line stands", "it names no spec line",
-         "it names another spec line"])
-def test_a_fix_takes_only_the_defect_of_its_own_spec_line_and_keeps_its_words(
-        words, spec, later, taken):
-    old = one(words, "x.py:2", spec,
-              **({"later": [("x.py:2", "patcher.md")]} if later else {}))
-    left_, fixed = besides.put_right([old], [one("p", "x.py:2", fixed=True)])
-    assert left_ == ([] if taken else [old])
-    assert (fixed[0][0].get("also") or []) == (
-        [(words, ["w"])] if taken else [])
-    assert ("also said by w: " + words in besides.also_said(fixed[0][0])) \
-        is taken
