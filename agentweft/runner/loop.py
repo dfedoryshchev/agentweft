@@ -533,6 +533,9 @@ def go(leg):
                                     ticketed=getattr(run, "ticketed", ()),
                                     clock=dict(timed, wall=record.data[
                                         "runner"]["wall_with_retro"]))
+                lines = observed_or_why(lambda: manifest.newest_handoff(
+                    path.parent).read_text(encoding="utf-8").split(
+                        NEWLINE))[0] or lines
         upkeep.tally(run, trail)
         # the outcome saved is what ends the leg (`events.saved`), so it is
         # written after everything the leg still writes

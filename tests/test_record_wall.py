@@ -12,7 +12,7 @@ sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.providers import cli_provider, fake_provider
 from agentweft.runner import engine, prompts, resume, retro, run, settings
-from agentweft.runner import state
+from agentweft.runner import state, summary
 
 from test_host_fault import ADD, FIXED, NL, TESTER, a_place, worker
 
@@ -69,6 +69,18 @@ def test_the_record_s_wall_with_the_retro_covers_it(tmp_path, monkeypatch):
     assert [s for s, _ in called] == ["tester.md", "worker.md", retro.STEP]
     clock = record["runner"]
     assert clock["wall_with_retro"] >= clock["wall"] + NAP - 0.2, clock
+
+
+def test_the_console_ends_on_the_head_the_handoff_holds(tmp_path, monkeypatch,
+                                                        capsys):
+    monkeypatch.setattr(summary, "took",
+                        lambda seconds: str(round(seconds * 10)) + "s")
+    _, record = ran(tmp_path, monkeypatch)
+    held = (state.RUNS / record["run"] / "handoff.md").read_text(
+        encoding="utf-8")
+    [title] = [l for l in capsys.readouterr().out.split(NL)
+               if l.startswith("# build ")]
+    assert title == held.split(NL)[0]
 
 
 def test_a_flow_with_no_retro_writes_no_wall_with_retro(tmp_path,
