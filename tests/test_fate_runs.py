@@ -91,6 +91,25 @@ def test_one_sent_back_and_not_put_right_is_left_first_with_its_ticket(
                                 " request's own path")
 
 
+def test_one_a_later_reviewer_names_after_the_change_is_left_with_its_ticket(
+        tmp_path, monkeypatch):
+    """the round touched the cited line and added a green test of something
+    else; the reviewer who read the new code still names the breach."""
+    six = tl.TEST + NL + NL + "def test_told_has_the_number():" + NL \
+        + "    from calc import told" + NL + NL \
+        + '    assert told(2, 3).startswith("6")' + NL
+    asked, _, code, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, FIX],
+        reviewer=[br.page(tl.OK, op.SHARED, mark="yes")],
+        tests=[("tests/test_mul.py", tl.TEST), ("tests/test_mul.py", six)],
+        codes=(br.THROUGH, BLANK))
+    assert asked.count("tester.md") == 2 and asked.count("reviewer.md") == 2
+    assert broken(place) and code == stops.EXIT_PART
+    [line] = under(folder, front.OWN_LEFT)
+    assert fate.STILL in line and "ticket F-0001" in line
+    assert not under(folder, front.CHANGED_LEFT)
+
+
 def test_one_put_right_is_said_changed_with_the_tests_since_and_no_ticket(
         tmp_path, monkeypatch):
     _, _, code, folder, place = go(

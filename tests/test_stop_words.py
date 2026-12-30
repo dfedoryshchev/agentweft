@@ -184,27 +184,54 @@ def test_a_step_that_passed_and_paused_is_not_said_to_have_asked(
     assert "a question came up there" not in head
 
 
-def test_a_finding_of_a_step_that_passed_is_not_said_to_have_stopped_it(
-        tmp_path, monkeypatch):
+def a_supplied_red(tmp_path, monkeypatch, found):
+    """-> (the steps asked, the exit code, the head) of a run whose tester
+    names a test the run was given, red as the run finds it, and `found`
+    says a defect the lead leaves to the operator."""
     import test_already_broken as ab
     import test_finding_rung as fr
     import test_lead as tl
 
     monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
-    monkeypatch.setattr(tl, "git", lambda *a: "")
-    supplied = ("def test_sup():" + NL + "    from calc import mul" + NL + NL
-                + "    assert mul(2, 3) == 6" + NL)
-    _, _, _, folder, _ = tl.run_it(
+    supplied = ("import calc" + NL + NL + NL + "def test_sup():" + NL
+                + '    assert hasattr(calc, "mul")' + NL)
+    asked, _, code, folder, _ = tl.run_it(
         tmp_path, monkeypatch, "build-feature", {
             "planner.md": [tl.PLAN, "ESCALATE 1: the operator's call" + NL],
-            "tester.md": ["FAILS: ImportError" + NL
-                          + "TEST: tests/test_sup.py" + NL
-                          + fr.handoff_with(fr.FOUND_ITEM)],
+            "tester.md": ["FAILS: AssertionError" + NL
+                          + "TEST: tests/test_sup.py::test_sup" + NL
+                          + (fr.handoff_with(fr.FOUND_ITEM) if found else "")],
             "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
-            "reviewer-runs.md": [tl.OK]}, {},
+            "reviewer-runs.md": [tl.OK]},
+        {"worker.md": [("calc.py", ab.BROKEN + ab.MUL)]},
         start=[("tests/test_sup.py", supplied)])
-    head = (folder / "handoff.md").read_text(encoding="utf-8")
-    assert "; a question came up there, and the run holds no red proof" in head
+    return asked, code, (folder / "handoff.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("found", [True, False], ids=["a finding", "none"])
+def test_a_finding_of_a_step_that_passed_takes_no_proof_from_the_run(
+        tmp_path, monkeypatch, found):
+    asked, code, head = a_supplied_red(tmp_path, monkeypatch, found)
+    assert asked.count("planner.md") == (2 if found else 1)
+    assert "worker.md" in asked and code == stops.EXIT_OK
+    assert "red first: gate-proven on tester.md" in head \
+        or "red first: shown on worker.md" in head
+    assert "a question came up there" not in head
+
+
+@pytest.mark.parametrize("found", [True, False], ids=["a finding", "none"])
+def test_with_no_start_commit_a_given_test_is_no_proof_with_or_without_one(
+        tmp_path, monkeypatch, found):
+    """what refuses the worker is that nothing can show the given test red as
+    the run started, and the head never lays it on the finding."""
+    import test_lead as tl
+
+    monkeypatch.setattr(tl, "git", lambda *a: "")
+    asked, code, head = a_supplied_red(tmp_path, monkeypatch, found)
+    assert "worker.md" not in asked and code == stops.EXIT_STOP
+    assert "worker.md writes product code, and the run holds no red" in head
+    assert "not held: the red-test gate on tester.md went red" in head
+    assert "a question came up there" not in head
 
 
 def test_a_question_asked_again_by_a_later_pass_is_counted_again():

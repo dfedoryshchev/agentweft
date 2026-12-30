@@ -185,10 +185,15 @@ def test_a_ruling_that_no_longer_holds_is_taken_by_nobody():
     assert end(goes, BUILT, 1)["why"] == fate.NO_WORD
 
 
-def test_a_finding_named_again_after_it_was_sent_back_is_left_and_said():
-    goes = SENT_ + [go("reviewer.md", [item("7.1", MENDED, OLD)], None)]
+@pytest.mark.parametrize("mark", ["yes", None, "no"])
+def test_a_finding_named_again_after_the_change_is_left_whatever_was_added(
+        mark):
+    """its line changed since it was sent back and a test added since is
+    green, but the reader who looked after the change names it still."""
+    goes = SENT_ + [go("reviewer.md", [item("7.1", MENDED, OLD)], mark)]
     got = end(goes, MENDED, 1, since=["t::new"])
     assert (got["state"], got["why"]) == (fate.OWN, "again")
+    assert end(goes, MENDED, since=["t::new"])["state"] == fate.CHANGED
 
 
 def test_a_run_that_stopped_before_the_round_ended_says_so():
