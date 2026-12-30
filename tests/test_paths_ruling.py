@@ -3,6 +3,7 @@ a folder or past its end, a line that quotes nothing, a record in the wrong
 shape. each one reads as no ruling and no placed line, with a why that names
 what is wrong, never a quote taken as found.
 """
+import errno
 import subprocess
 import sys
 
@@ -248,6 +249,27 @@ def test_a_cite_of_a_file_there_that_will_not_open_says_it_could_not_be_read(
         lines, why = ruling.lines_of(str(where), "TASK.md", 1, 1, None)
     assert lines is None
     assert why == "TASK.md could not be read: OSError"
+
+
+def test_a_file_that_will_not_open_is_told_from_one_that_is_not_there(
+        loose, monkeypatch):
+    where, start = loose
+    (where / "a.py").write_text("x = 1" + NL + "y = 3" + NL, encoding="utf-8")
+    real = ruling.manifest.read_again
+
+    def read_again(path, secs=None):
+        if path.name in ("TASK.md", "a.py"):
+            # what linux says of a socket kept as a file
+            raise OSError(errno.ENXIO, "No such device or address", str(path))
+        return real(path, secs)
+
+    monkeypatch.setattr(ruling.manifest, "read_again", read_again)
+    for rel, at in (("TASK.md", None), ("a.py", None), ("a.py", start)):
+        lines, why = ruling.lines_of(str(where), rel, 1, 1, at)
+        assert lines is None and why == rel + " could not be read: OSError"
+    assert ruling.now_read(str(where), "gone.md") == (None, "")
+    assert ruling.now_read(str(where), "TASK.md/a.md") == (None, "")
+    assert ruling.now_read(str(where), "n" * 300) == (None, "")
 
 
 def test_a_cite_written_with_backslashes_is_read_on_every_system(

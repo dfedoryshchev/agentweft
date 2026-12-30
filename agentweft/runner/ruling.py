@@ -1346,11 +1346,13 @@ def now_read(workdir, rel):
         return None, ""
     try:
         return text_now(path), ""
-    except PermissionError as e:
-        return None, "" if os.path.isdir(path) else \
-            "could not be read: " + type(e).__name__
-    except (ValueError, OSError):
+    except ValueError:
         return None, ""
+    except OSError as e:
+        # in a folder shut to this user nothing says whether the file is there
+        there = isinstance(e, PermissionError) or os.path.lexists(path)
+        return None, "could not be read: " + type(e).__name__ \
+            if there and not os.path.isdir(path) else ""
 
 
 def now_of(workdir, rel):
