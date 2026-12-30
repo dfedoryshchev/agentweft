@@ -14,8 +14,8 @@ from agentweft.orchestrate import decisions, park
 
 from .handoff import EMPTY, Handoff
 from . import investigate
-from . import (besides, chain, commits, consult, lead, leftred, manifest,
-               ownpath, prompts, resume, retro, ruling, sentback, tickets,
+from . import (besides, chain, commits, consult, fate, lead, leftred, manifest,
+               prompts, resume, retro, ruling, sentback, tickets,
                upkeep, warm)
 from . import ending
 from .config import config
@@ -36,9 +36,10 @@ from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
                      lead_hold, lead_parks, lead_pass, lead_seen,
                      leave_beside, no_lead_asks,
                      no_lead_hold, no_lead_seen, own_fixes,
-                     placed_findings, planned_breaches, red_first_held,
+                     placed_findings, planned_breaches, reader, red_first_held,
                      rides, sibling_proved, sibling_unfixed, spec_doubts,
-                     test_writer, to_lead, touched_cites, worked_then_asked)
+                     test_writer, tests_now, to_lead, touched_cites,
+                     worked_then_asked, writes_product)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
                      resume_command, show, write_index)
 from .fanout import run_fanout
@@ -78,21 +79,46 @@ def goes_of(earlier, trail):
                                  for e in trail.opened()]
 
 
-def path_reader(run):
-    """-> what reads whether a defect the head lists lies on the request's
-    own path (`ownpath.at_end`); one that cannot be read is said so."""
-    made, why = observed_or_why(lambda: [ownpath.wrote(run)])
-    lead_role = roles_of(run, [run.lead]).get(run.lead) \
-        if getattr(run, "lead", None) else None
+def fates_read(run, every, end, stopped):
+    """-> {the id of each item the steps of `every` found: {"state", "why",
+    the tests or shared lines that go with it}}, as `fate` reads it on the
+    tree the run leaves; one that cannot be read is said not settled."""
+    recs = fate.records([(p["step"], p.get("block"), f.get("found"),
+                          f.get("found_ruled")) for p, f in (
+                              (p, p.get("facts") or {}) for p in every)],
+                        getattr(run, "lead", None))
+    if not recs:
+        return {}
+    read, wrote = reader(run), []
 
-    def read(found, roles):
-        said, wrong = observed_or_why(lambda: ownpath.at_end(
-            run, found, made[0], mine=list(roles) == [lead_role])) \
-            if made else ([], why)
-        return tuple(said) if said else (
-            ownpath.ASK, "whether it is on the request's path could not be"
-            " read: " + wrong)
-    return read
+    def since(word):
+        if not wrote:
+            wrote.append(tests_now(run))
+        return sorted(set(test for key, test in wrote[0].items()
+                          if key not in word["tests"]
+                          and end.held_green(test)))
+
+    def changed_by(n, rel):
+        return next((p["step"] for p in every[n + 1:]
+                     if p.get("writes") == "product"
+                     and (p.get("facts") or {}).get("changed")), "")
+
+    def one(rec):
+        got = fate.fate(rec, recs, read, lambda tests, mark: summary.fix_shown(
+            tests, mark, every, end), since, builds)
+        yield {"state": got["state"], "why": fate.said(
+            rec, got, changed_by, bool(stopped), read([])["code"]),
+            "test": got["what"] if got["state"] == fate.FIXED else "",
+            "shared": (got["word"] or {}).get("shared") or []}
+
+    out = {}
+    builds = writes_product(run) or bool(besides.run_files(run.start))
+    for rec in recs:
+        said, why = observed_or_why(lambda: one(rec))
+        out[rec["id"]] = said[0] if said else {
+            "state": fate.UNSETTLED, "why": "how it stands could not be read: "
+            + why}
+    return out
 
 
 def takes_up(run):
@@ -333,8 +359,6 @@ def go(leg):
                 "could not compute whether the red proof stands: " + why,
                 front.NOT_READ))
         seen_lost = undone.once(seen_lost, unproved)
-        outcome = summary.outcome(stopped, summary.unproven(
-            list(earlier) + ran), part)
         judged = acceptance.after(run, trail, fm) \
             if not stopped and acceptance.on(fm) else None
         record.data[chain.FIELD] = trail.head()
@@ -411,6 +435,21 @@ def go(leg):
             unread.append(front.Observed(
                 "could not compute the files changed beyond the plan: "
                 + why_past, front.NOT_READ))
+        every = list(earlier) + ran
+        end = summary.End(every, left, None if why else set(
+            (t["id"], t["as"]) for t in touched), run.decided(),
+            stopped=stopped)
+        fates, why_fate = observed_or_why(lambda: [fates_read(
+            run, every, end, stopped)])
+        if why_fate:
+            unread.append(front.Observed(
+                "could not compute what became of each finding: " + why_fate,
+                front.NOT_READ))
+        ends = summary.ends_of(every, end, fates[0] if fates else {})
+        run.own_defect = not stopped and any(
+            f["state"] == fate.OWN for f, _ in ends[1])
+        outcome = summary.outcome(stopped, summary.unproven(every),
+                                  part or run.own_defect)
         lines = summary.build(run_id, fm["name"], asked, ran,
                               changes, run.decided(),
                               run.budget.summary(), stopped=stopped,
@@ -460,7 +499,8 @@ def go(leg):
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
                                   run, found, run_id, stopped),
-                              on_path=path_reader(run), named=named)
+                              found_ends=lambda every, end: ends,
+                              own_defect=run.own_defect, named=named)
         summary.under(lines, "tests and checks", acceptance.on_record(judged))
         path = summary.write(state.RUNS / run_id, lines)
         if retro.on(fm):

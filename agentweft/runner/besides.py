@@ -1,21 +1,23 @@
 """what a run found beside the request and left as it is.
 
-a run changes what the request needs and nothing else, so a defect a step
-finds off the request's own path (`ownpath`) is never routed, asked or fixed:
-it is said on the head, once, with its line and the spec line it breaks. here
-two steps' words on one defect are joined by the line they were placed on,
-none of them lost, and each is read for
-whether it lies on the request's own user flow: in a file the request names
-or the change touches, or one a changed file calls. that is a program's
-reading of names in files, and the head says so. a product file the run
-changed that neither the request nor the plan names is said with the step's
-own reason for it. all of it is said only: nothing here stops a run.
+a run changes what the request needs and nothing else. a defect a step finds
+off the request's own path is said on the head, once, with its line and the
+spec line it breaks. here two steps' words on one defect are joined by the
+line they were placed on, none of them lost, once `fate` has said what each
+ends as, and each is read for whether it lies on the request's own user flow:
+in a file the request names or the change touches, or one a changed file
+calls. that is a program's reading of names in files, and the head says so. a
+product file the run changed that neither the request nor the plan names is
+said with the step's own reason for it. all of it is said only: nothing here
+stops a run.
 """
 import re
 from pathlib import Path
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails.snapshot import is_runners, is_test
+
+from . import fate
 
 BEYOND = ("changed beyond what the request and the plan name (it stops"
           " nothing):")
@@ -26,7 +28,6 @@ UNPLACED = "whether it is on the same user flow is not read: no code line cited"
 
 
 CITED = re.compile(r"(?<![\w./-])([\w./-]+\.\w+):(\d+)")
-OWN = "found late on the request's own path, and sent back to be put right:"
 
 
 def flat(text):
@@ -52,76 +53,44 @@ def alike(one, other):
         both > 1 and both * 2 >= min(len(a), len(b)))
 
 
-def ruled_on(beside, passes):
-    """-> `beside`, [(defect, roles)], each one left not fixed carrying how
-    the lead ruled on it (`asking.rule_found`, by its id, the newest word):
-    `ruled` and `why`, and for one sent back `sent`, the shared lines it
-    cites. one a later step names again after it was sent back is not taken
-    as put right."""
-    from .asking import SENT
-
-    by = {}
-    for n, p in enumerate(passes):
-        for r in (p.get("facts") or {}).get("found_ruled") or ():
-            if isinstance(r, dict) and isinstance(r.get("id"), str):
-                by[r["id"]] = (n, r)
-    out = []
-    for f, roles in beside:
-        had = [by[i] for i in f.get("ids") or () if i in by]
-        if had and not f["fixed"]:
-            n, r = max(had, key=lambda x: x[0])
-            f = dict(f, ruled=r.get("how"), why=str(r.get("why") or ""))
-            if r.get("how") == SENT and f.get("last", n) <= n:
-                f["sent"] = [s for s in r.get("shared") or ()
-                             if isinstance(s, str)]
-        out.append((f, roles))
-    return out
+def ended(found, ends=None):
+    """-> `found`, a defect the head lists, with the `state` it ends in and
+    why (`why`), off `ends`, {the id of an item: what `fate` read of it}: the
+    strongest of the items that name it. one with no item on record (an older
+    run) ends on its own words alone."""
+    had = [ends[i] for i in found.get("ids") or () if i in (ends or {})]
+    if found["fixed"] and (found.get("at") or not had):
+        had = [{"state": fate.FIXED}]
+    elif found.get("at"):
+        had = [{"state": fate.BESIDE}]
+    elif not had and found.get("path") == "yes":
+        had = [{"state": fate.OWN, "why": "its finder marks it so, "
+                + fate.NOT_RULED}]
+    elif not had:
+        had = [{"state": fate.UNSETTLED, "why": NO_RECORD}]
+    end = min(had, key=lambda e: fate.STRENGTH.index(e["state"]))
+    return dict(found, state=end["state"], why=end.get("why", ""),
+                sent=end.get("shared") or [], by=end.get("test", ""))
 
 
-STILL = "it was sent back to be put right, and a later step still names it"
-NO_STEP = ("the lead calls for a fix, and no step of this run is held to a red"
-           " test, so none was sent out for it")
-LEFT = "the lead leaves it to the operator: "
-NOT_RULED = "; nobody ruled on it"
+NO_RECORD = ("its record does not hold whether it is on the request's path or"
+             " how the code stood")
 
 
-def on_path(found, roles, read=None):
-    """-> `found`, a defect the run leaves, with `own`, why it lies on the
-    request's own path ("" for one beside it), and `ruling`, what else is to
-    be said of that. the lead's word stands; with none, `read` gives
-    `ownpath.reading` of it on the tree the run leaves, and with no reader
-    the finder's own mark is all there is."""
-    from . import asking, ownpath
-
-    how, own, said = found.get("ruled"), "", ""
-    if how == asking.SENT:
-        own = STILL
-    elif how == asking.NOWHERE:
-        own = NO_STEP
-    elif how == asking.LEFT_TO:
-        said = LEFT + found.get("why", "")
-    elif how != asking.BESIDE_IT:
-        at, why = read(found, roles) if read else (
-            ownpath.OWN if found.get("path") == "yes" else ownpath.FAR,
-            "its finder marks it so")
-        own = why if at == ownpath.OWN else ""
-        said = why + NOT_RULED if at == ownpath.ASK else ""
-    return dict(found, own=own, ruling=said)
-
-
-def own_said(found, roles):
-    """-> the head's line for a defect on the request's own path that was
-    sent back: which of its lines changed after it was written, and a line
-    the run had not written (`sent`, the shared ones) by itself, since every
-    other path that goes through it changed with it. that a line changed is
-    all the runner saw; the tests say whether it is right."""
+def changed_said(found, roles):
+    """-> the head's line for a defect whose line changed after it was
+    written, with nothing that proves it put right: which of its lines, by
+    which step, and a line the run had not written (`sent`, the shared ones)
+    by itself, since every other path that goes through it changed with
+    it."""
     later = found.get("later") or []
     said = [at + " changed by " + step + " after it" for at, step in later]
     said += ["the shared line " + at + " was changed for it, so every other"
              " path through it changed too" for at, _ in later
              if at in found["sent"]]
-    return "; ".join([found["defect"]] + (said or [
-        "the run's own tests say how it stands now"])) \
+    also = also_said(found)
+    return "; ".join([found["defect"]] + said + [found["why"]]
+                     + ([also] if also else [])) \
         + " (" + ", ".join(roles) + ")"
 
 
@@ -140,10 +109,18 @@ def same(one, other):
     return a == b if a and b else alike(one["defect"], other["defect"])
 
 
+def rank(found):
+    """-> the place of a defect's state, the one that asks most first."""
+    return fate.STRENGTH.index(found["state"]) if "state" in found else 0
+
+
 def merged(left):
     """-> [(defect, roles)] of `left`, the defects not fixed, each defect
-    once (`same`): the first that names a spec line keeps its place, and
-    every other wording is kept with it (`also`, [(the words, the roles)])."""
+    once (`same`): the one in the stronger state (`fate.STRENGTH`), or else
+    the first that names a spec line, gives the line its words, and every
+    other wording is kept with it (`also`, [(the words, the roles)]). it
+    joins what is printed, once each finding's state is read, and never
+    changes a state."""
     out = []
     for f, roles in left:
         home = next((n for n, (g, _) in enumerate(out) if same(f, g)), None)
@@ -151,8 +128,8 @@ def merged(left):
             out.append((dict(f), list(roles)))
             continue
         kept, said = out[home]
-        first, rest = (f, kept) if f.get("rules") and not kept.get("rules") \
-            else (kept, f)
+        first, rest = (f, kept) if rank(f) < rank(kept) or rank(f) == rank(
+            kept) and f.get("rules") and not kept.get("rules") else (kept, f)
         by = roles if rest is f else said
         out[home] = (joined(first, rest, by),
                      said + [r for r in roles if r not in said])
@@ -160,15 +137,8 @@ def merged(left):
 
 
 def joined(first, rest, roles):
-    """-> `first` with the words of `rest`, which `roles` said, and its ids;
-    on the request's own path when one of the two is, unless the lead ruled
-    one of them beside it."""
-    from .asking import BESIDE_IT
-
-    both = [first, rest]
-    beside = any(f.get("ruled") == BESIDE_IT for f in both)
-    said = dict((key, next((f[key] for f in both if f.get(key)), ""))
-                for key in ("own", "ruling") if any(key in f for f in both))
+    """-> `first` with the words of `rest`, which `roles` said, and its
+    ids."""
     also = list(first.get("also") or ())
     for words_, by in [(rest["defect"], list(roles))] + list(
             rest.get("also") or ()):
@@ -176,19 +146,20 @@ def joined(first, rest, roles):
                 flat(a) for a, _ in also]:
             also.append((words_, by))
     return dict(first, also=also, ids=list(first.get("ids") or ()) + list(
-        rest.get("ids") or ()), **(dict.fromkeys(said, "") if beside
-                                   else said))
+        rest.get("ids") or ()))
 
 
 def put_right(left, fixed):
     """-> (`left` without the defects a step says it fixed, `fixed`, each
     with the words of the ones it takes): only when both name the same spec
     line on the same lines and the runner saw that line change after the
-    defect was written (`later`)."""
+    defect was written (`later`). one left on the request's own path is
+    never one of them."""
     out, fixed = [], [(dict(f), list(r)) for f, r in fixed]
     for f, roles in left:
         n = next((n for n, (g, _) in enumerate(fixed)
-                  if f.get("later") and f.get("rules") and same(f, g)
+                  if f.get("state") != fate.OWN
+                  and f.get("later") and f.get("rules") and same(f, g)
                   and g.get("rules")), None)
         if n is None:
             out.append((f, roles))
@@ -206,11 +177,10 @@ IN_TICKET = "a step says it in other words too, kept in the ticket"
 def first_few(lines):
     """-> the head's lines of `lines`, [(defect, its line)]: the first
     MOST_SAID in full, and one line with the numbers of the tickets that hold
-    the rest. one with no ticket, or that nobody ruled on, is always said in
-    full."""
+    the rest. one with no ticket is always said in full."""
     out, rest = [], []
     for n, (f, line) in enumerate(lines):
-        if n < MOST_SAID or not f.get("ticket") or f.get("ruling"):
+        if n < MOST_SAID or not f.get("ticket"):
             out.append(line)
         else:
             rest.append(f["ticket"])
@@ -289,12 +259,12 @@ def run_files(start):
 
 
 def lines(found, request, files, workdir):
-    """-> [(the defect, its roles, the words on its flow)], the ones on the
-    request's own user flow first."""
+    """-> [(the defect, its roles, the words on its flow)], in the order of
+    their states (`rank`), the ones on the request's own user flow first."""
     out = []
     for f, roles in found:
         same, said = flow_of(f, request, files, workdir)
-        out.append((0 if same else 1, f, roles, said))
+        out.append(((rank(f), 0 if same else 1), f, roles, said))
     return [(f, roles, said) for _, f, roles, said in
             sorted(out, key=lambda x: x[0])]
 

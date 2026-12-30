@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import snapshot
-from agentweft.runner import asking, fate
+from agentweft.runner import asking, besides, fate
 
 import test_lead as tl
 
@@ -192,6 +192,18 @@ def test_a_run_that_stopped_before_the_round_ended_says_so():
     got = end(SENT_, BUILT)
     assert fate.said(fate.records(SENT_)[0], got, stopped=True) == (
         "sent back to tester.md, and the run stopped before that was shown")
+
+
+def test_one_defect_in_two_states_is_one_line_under_the_one_that_asks_more():
+    def left(words, state, why):
+        return ({"defect": words, "fixed": False, "rules": ["TASK.md:4"],
+                 "placed": [(OLD, OLD)], "ids": [words], "state": state,
+                 "why": why}, [words])
+    [(one, roles)] = besides.merged([
+        left("a", fate.BESIDE, "far"), left("b", fate.OWN, "sent back")])
+    assert (one["defect"], one["state"], one["why"], roles) == (
+        "b", fate.OWN, "sent back", ["a", "b"])
+    assert one["also"] == [("a", ["a"])] and one["ids"] == ["b", "a"]
 
 
 @pytest.mark.parametrize("one, other, same", [

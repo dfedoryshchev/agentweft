@@ -4,8 +4,9 @@ record by one table.
 the words are the task states of MCP: `working`, `input_required`,
 `completed`, `failed`, `cancelled`. a run that failed or was cancelled says
 why in a `reason` from REASONS, and so does a run that completed with
-something to say: `part` (work the request named left undone), `declined`
-(a step refused with a cited spec line) or `no_change`.
+something to say: `part` (work the request named left undone, or a defect
+left on the request's own path), `declined` (a step refused with a cited
+spec line) or `no_change`.
 
 the exit code of a run is read from its state, never from its cause: the
 journal, the result object, every face and the process's exit code read

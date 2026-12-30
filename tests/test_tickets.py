@@ -123,11 +123,8 @@ def test_the_head_names_five_and_the_numbers_of_the_rest():
         "2 more, each in its ticket: F-0006, F-0007"]
     assert besides.first_few(lines[:5]) == [l for _, l in lines[:5]]
     lines[5] = ({"ticket": ""}, "no ticket holds it")
-    lines[6] = ({"ticket": "F-0007", "ruling": "nobody ruled"}, "not ruled on")
-    assert besides.first_few(lines)[5:] == ["no ticket holds it",
-                                            "not ruled on"]
-
-
+    assert besides.first_few(lines)[5:] == [
+        "no ticket holds it", "1 more, each in its ticket: F-0007"]
 
 
 def test_a_defect_that_cites_no_line_says_so_in_its_ticket(place):

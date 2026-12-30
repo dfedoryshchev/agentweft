@@ -243,7 +243,8 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
            origin=None, signed=(), ticks=None):
     """the end of a run that got through every step. -> the exit code:
     `stops.EXIT_PART` when it left requested work undone (`leave` keeps it
-    on `run.left_undone`), else `stops.EXIT_OK`. the record says finished
+    on `run.left_undone`) or a defect on the request's own path
+    (`run.own_defect`), else `stops.EXIT_OK`. the record says finished
     only after `leave` has written the handoff and run the acceptance
     checks and the retro: a reader that sees it finished sees all of that.
 
@@ -319,7 +320,8 @@ def finish(flow, fm, run, out, started, run_id, pick_up, leave, record=None,
     # rather than a second one after an `ok`.
     # code-review runs per diff, several times an hour. it drowns the weekly
     # rollup and none of it is interesting a day later.
-    part = getattr(run, "left_undone", None)
+    part = getattr(run, "left_undone", None) or getattr(run, "own_defect",
+                                                        False)
     if fm.get("journal", True):
         status = "ok"
         if pick_up:

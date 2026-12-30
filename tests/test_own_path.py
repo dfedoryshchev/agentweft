@@ -18,7 +18,7 @@ sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.orchestrate import facts
 from agentweft.runner import asking, besides, engine, front, handoff, stops
-from agentweft.runner import ownpath, summary
+from agentweft.runner import fate, ownpath, summary
 
 import test_already_broken as ab
 import test_beside_request as br
@@ -49,7 +49,7 @@ def test_a_breach_through_a_shared_line_is_fixed_though_only_that_is_cited(
     assert "return said" + NL in (place / "calc.py").read_text(
         encoding="utf-8")
     head = br.head_of(folder)
-    assert SHARED in head.split(besides.OWN + NL)[1].split(NL)[0]
+    assert SHARED in head.split(front.CHANGED_LEFT + NL)[1].split(NL)[0]
     assert front.OWN_LEFT not in head and front.BESIDE_LEFT not in head
     assert not (folder / "question.md").exists()
 
@@ -122,13 +122,15 @@ def test_what_lies_far_off_costs_no_pass_at_any_step(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("says, group, words", [
     ("DECIDED 1: beside the request" + NL + "why: only show does" + NL,
-     front.BESIDE_LEFT, ""),
-    ("ESCALATE 1: show may be meant so" + NL, front.BESIDE_LEFT,
-     besides.LEFT + "show may be meant so"),
-    ("ESCALATE: ask" + NL, front.BESIDE_LEFT, besides.LEFT + "ask"),
-    ("it is fine, I think" + NL, front.BESIDE_LEFT, "is named at calc.py:14"),
+     front.BESIDE_LEFT, "by planner.md, asked about it"),
+    ("ESCALATE 1: show may be meant so" + NL, front.UNSETTLED,
+     fate.LEFT + "show may be meant so"),
+    ("ESCALATE: ask" + NL, front.UNSETTLED, fate.LEFT + "ask"),
+    ("it is fine, I think" + NL, front.UNSETTLED,
+     "in calc.py, which this run changed, not ruled on since; "
+     + fate.ASK_SAID[fate.NOT_READ]),
     ("DECIDED 1: leave it, tests/test_old.py::test_old holds it" + NL
-     + "why: it is an old test" + NL, front.BESIDE_LEFT, "")],
+     + "why: it is an old test" + NL, front.BESIDE_LEFT, "by planner.md")],
     ids=["beside it", "escalated", "all escalated", "in no form",
          "a decision that names a start test"])
 def test_the_lead_s_word_is_on_the_head_and_never_parks(
@@ -140,8 +142,6 @@ def test_the_lead_s_word_is_on_the_head_and_never_parks(
     assert not (folder / "question.md").exists()
     line = br.head_of(folder).split(group + NL)[1].split(NL)[0]
     assert SHARED in line and words in line
-    assert ("nobody ruled" in line) is ("no form" in words
-                                        or "named at" in words)
     assert [f.id for f in facts.read(place) if f.kind == facts.TICKET] == [
         "F-0001"]
 
@@ -150,7 +150,7 @@ def test_an_own_breach_the_lead_answers_in_no_form_is_said_on_its_path(
         tmp_path, monkeypatch):
     _, _, code, folder, _ = through(tmp_path, monkeypatch, path="yes",
                                     says="fine" + NL)
-    assert code == stops.EXIT_OK
+    assert code == stops.EXIT_PART
     head = br.head_of(folder)
     line = head.split(front.OWN_LEFT + NL)[1].split(NL)[0]
     assert SHARED in line and "its finder marks it so" in line
@@ -194,10 +194,10 @@ def test_a_fix_no_step_can_be_sent_out_for_is_said_not_fixed(tmp_path,
         {"worker.md": [("calc.py", br.THROUGH)]},
         start=[("TASK.md", br.ONE_LINE)])
     assert asked.count("worker.md") == 1 and asked.count("planner.md") == 2
-    assert code == stops.EXIT_OK
+    assert code == stops.EXIT_PART
     head = br.head_of(folder)
     line = head.split(front.OWN_LEFT + NL)[1].split(NL)[0]
-    assert SHARED in line and besides.NO_STEP in line
+    assert SHARED in line and fate.NO_STEP in line
     assert front.BESIDE_LEFT not in head
 
 
@@ -212,9 +212,9 @@ def test_a_flow_with_no_lead_says_what_nobody_ruled_on(tmp_path, monkeypatch):
         {"worker.md": [("calc.py", br.THROUGH)]},
         start=[("TASK.md", br.ONE_LINE)])
     assert asked.count("planner.md") == 1 and code == stops.EXIT_OK
-    [line] = br.left(folder)
-    assert "`show` (calc.py:5), which holds calc.py:6, is named at" \
-        " calc.py:14, a line this run wrote" + besides.NOT_RULED in line
+    [line] = br.lines(folder, (front.UNSETTLED,))[:-1]
+    assert "marked beside by reviewer.md in calc.py, which this run changed," \
+        " not ruled on since" in line
 
 
 def test_what_the_lead_finds_while_it_answers_keeps_its_line(tmp_path,
@@ -279,20 +279,7 @@ def test_a_carried_on_run_reads_what_the_leg_before_it_found(tmp_path,
     [again] = [p for p in (tmp_path / "runs").iterdir()
                if p.is_dir() and p != first]
     assert "show ends in a second line" in br.head_of(again).split(
-        besides.OWN + NL)[1].split(NL)[0]
-
-
-def test_one_named_again_after_it_was_sent_back_is_not_said_put_right():
-    def one(last):
-        return besides.ruled_on([({"defect": "d", "fixed": False, "ids": ["3.1"],
-                                   "last": last}, ["reviewer"])],
-                                [{}, {}, {"facts": {"found_ruled": [
-                                    {"id": "3.1", "how": asking.SENT}]}}])[0]
-    f, roles = one(2)
-    assert f["sent"] == []
-    f, roles = one(3)
-    assert "sent" not in f
-    assert besides.on_path(f, roles)["own"] == besides.STILL
+        front.CHANGED_LEFT + NL)[1].split(NL)[0]
 
 
 @pytest.mark.parametrize("line, said", [

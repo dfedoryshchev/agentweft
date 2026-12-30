@@ -161,7 +161,8 @@ list, claims nothing.
 
 `run.py` exits 0 when the run finished, was not due or a step declined with a
 cite, 1 when it could not start, 2 when it stopped, 3 when it finished with
-work the request named left undone (`done in part`, below), and 130 on an
+work the request named left undone or a defect left on the request's own path
+(`done in part`, below), and 130 on an
 interrupt. each is read from the run's state, one of the five MCP task
 states (`runner/taskstate.py`): `working`, `input_required` (a park, a
 conflict, a cap, an off-task stop), `completed`, `failed` (with a reason) and
@@ -192,6 +193,11 @@ is listed with `(its quote is not in the request)`, never dropped. a line
 that echoes the template, its quote only a placeholder and its why empty or
 a placeholder too, says nothing was left; a placeholder quote with a why in
 words is listed.
+
+a defect a step found on the request's own path and nobody put right ends the
+run `done in part` too: what was asked for does not work there yet. it is
+listed first under not done, with its ticket, and not under `## left undone`
+(`docs/writing-a-flow.md`, what each finding ends as).
 
 when a later step held to the product code changed the place after the step
 that wrote the line, the run stays `done`, and the part is listed under not
@@ -383,7 +389,8 @@ and `continued`
   then, "" for none; `files`, a hash of each cited product file; `lines`, one
   of what each cite reads. line ends and the blanks at a line's end are no
   change, and a file or line that could not be read is null or "". a line
-  written before the field holds none.
+  written before the field holds none, and nothing on it is taken as beside
+  the request (`writing-a-flow.md`, what each finding ends as).
 - `touched`: each earlier finding's cite whose line this step changed after
   the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
   section, below).
@@ -1015,7 +1022,8 @@ output as a stop's reason, a task written on one line) is held to its last
 space before that, ending ` (the rest in the full record below)`.
 the head's open items are one reading, `front.open_items`: the top-level
 items under the default view's `## the one decision` that are not a
-decision, an answer or `nothing waits on you`, and the top-level items
+decision, an answer, `nothing waits on you` or `nothing holds the run`, and
+the top-level items
 under `## not done` other than the `- none` line itself (an item whose
 words start with `None` is open), never a line under `## why`, a
 `(+N more ...)` pointer or the full record. a count of an item a later step
@@ -1268,8 +1276,9 @@ it answers, in order:
   form are listed under `answers the runner did not take:` and the item
   stays open. then each
   defect a step found and left (`on the request's own path, and not fixed:`
-  first, then `found beside the request, not changed:`,
-  `writing-a-flow.md`); the runner places each code line a step's ADJACENT item cites
+  before anything else not done, then `not settled, may lie on the request's
+  own path:`, and further down `found beside the request, not changed:`;
+  what each ends as is in `writing-a-flow.md`); the runner places each code line a step's ADJACENT item cites
   on the start commit when the step hands over, through the file's own line
   map, and keeps it on the step line (`found`: the item's id, its spec lines,
   each cite with its start line or why it is not placed: added by the run, past

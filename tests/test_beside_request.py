@@ -54,15 +54,17 @@ def head_of(folder):
         NL + "## full record")[0]
 
 
-def lines(folder):
-    """-> the head's lines under the heading for what was found beside."""
+def lines(folder, labels=(front.UNSETTLED, front.BESIDE_LEFT)):
+    """-> the head's lines under the headings for what was left and is not
+    said to lie on the request's own path."""
     said = head_of(folder).split(NL)
-    assert front.BESIDE_LEFT in said, NL.join(said)
+    assert any(label in said for label in labels), NL.join(said)
     out = []
-    for line in said[said.index(front.BESIDE_LEFT) + 1:]:
-        if not line.startswith("- "):
-            break
-        out.append(line)
+    for label in labels:
+        for line in said[said.index(label) + 1:] if label in said else ():
+            if not line.startswith("- "):
+                break
+            out.append(line)
     return out
 
 
@@ -222,7 +224,7 @@ def test_a_breach_on_the_request_s_own_path_found_late_is_still_fixed(
         encoding="utf-8")
     head = head_of(folder)
     assert front.BESIDE_LEFT not in head
-    said = head.split(besides.OWN + NL)[1].split(NL)[0]
+    said = head.split(front.CHANGED_LEFT + NL)[1].split(NL)[0]
     assert "told ends in a second line" in said
     assert "would stop the run" not in head
 

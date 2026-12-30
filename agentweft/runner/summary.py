@@ -39,7 +39,7 @@ from agentweft.guardrails import budget, skips, snapshot, specfiles, testedits
 from agentweft.guardrails.gates import base
 from agentweft.providers.route import FELL, OWN_MODEL
 
-from . import (besides, front, handoff, investigate, lead, leftred, manifest, prompts,
+from . import (besides, fate, front, handoff, investigate, lead, leftred, manifest, prompts,
                ruling, stops, trace, undone, verbs, wouldpass)
 
 FILE = "handoff.md"
@@ -2983,7 +2983,7 @@ def after_retro(path, every, spend, police=None, added=1, ticketed=()):
             kept.append(lines[n])
             n += 1
         if not any(l.startswith("- ") for l in kept):
-            kept.insert(0, front.NOTHING_WAITS)
+            kept.insert(0, front.nothing(front.yours_in(lines)))
         lines[first:end] = kept
     stale = front.stale_lines([s for p in every for s in (
         (p.get("facts") or {}).get("kept_facts") or {}).get("stale") or []])
@@ -3134,7 +3134,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
-          on_path=None, named=((), ())):
+          found_ends=None, own_defect=False, named=((), ())):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3143,9 +3143,10 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     each with the words that follow it (`besides.lines`), and the command that
     starts a run on a ticket, "" for none; `beyond` is a line
     for each product file changed that nothing asked for (`besides.beyond`).
-    `on_path` reads whether one of those defects and its roles lie on the
-    request's own path as the run leaves the tree (`ownpath.at_end`), for one
-    the lead did not rule on. `named` is a line for each ticket the request
+    `found_ends` gives what each defect a step found ends as (`ends_of`), read
+    on the tree the run leaves; None reads it off the passes alone.
+    `own_defect` says that one of them is left on the request's own path, so
+    a run that got through ends done in part. `named` is a line for each ticket the request
     names that the run closed, and one for each that stays live with why
     (`tickets.close`).
 
@@ -3208,11 +3209,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     dug = investigate.sections(found)
     first_line = (task or "").strip().split("\n")[0] if task else ""
     unsure = unproven(every)
-    out = ["# " + flow_name + " " + (origin or run_id) + ": "
-           + ended(stopped, unsure, part)]
-    if not stopped and title(changes, every):
-        out[0] = out[0] + " - " + title(changes, every)
-    out.append("")
+    headed = "# " + flow_name + " " + (origin or run_id) + ": " + ended(
+        stopped, unsure, part or own_defect)
+    out = [headed, ""]
     out.extend(unseen)
 
     ran = " -> ".join(p["step"] + (" (sent back)" if p["outcome"] == "redo"
@@ -3346,16 +3345,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  if _present(b) for i in b["assumed"]]))
     files = [f[0].replace("\\", "/") for f in changes.get("files") or []] \
         if changes.get("git") else None
-    beside_it = besides.ruled_on(
-        [(fixed_at_end(f, end), r)
-         for f, r in changed_after(reconciled(
-             already_broken(every) + found_beside(blocks, [
-                 (p.get("facts") or {}).get("found")
-                 for p in every]), end), every, end)], every)
-    left_beside, put_right = besides.put_right(besides.merged(
-        [(besides.on_path(f, r, on_path), r) for f, r in beside_it
-         if not f["fixed"] and "sent" not in f]),
-        [(f, r) for f, r in beside_it if f["fixed"]])
+    beside_it, left_beside, put_right = (found_ends or ends_of)(every, end)
     why.append((front.ALSO_FIXED,
                 [f["defect"] + (front.claim("fix, beside, its test")
                                 + f["test"] if f["test"]
@@ -3365,27 +3355,40 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  for f, roles in put_right]))
     why.append((front.CLOSED, list(named[0])))
     why.append((besides.BEYOND, list(beyond)))
-    why.append((besides.OWN, [besides.own_said(f, r) for f, r in beside_it
-                              if "sent" in f and not f["fixed"]]))
-    placed_beside, take_up = beside_lines(left_beside) if beside_lines \
-        else ([(f, r, "") for f, r in left_beside], "")
+    why.append((front.CHANGED_LEFT, [
+        besides.changed_said(f, r) for f, r in left_beside
+        if f["state"] == fate.CHANGED]))
+    open_beside = [(f, r) for f, r in left_beside
+                   if f["state"] != fate.CHANGED]
+    placed_beside, take_up = beside_lines(open_beside) if beside_lines \
+        else ([(f, r, "") for f, r in open_beside], "")
 
     def left_line(f, roles, words):
         return (f["defect"] + ("" if f["fixed"] is False
                                else ", " + red_said(f) if red_said(f)
                                else ", fixed or not, not said")
                 + "".join("; " + said for said in (
-                    f.get("own"), in_part(f), marked(f), later_said(f),
-                    f.get("ruling"), besides.also_said(f)
+                    f.get("why"), in_part(f), marked(f), later_said(f),
+                    besides.also_said(f)
                     if not f.get("ticket") else besides.IN_TICKET
                     if f.get("also") else "", words) if said)
                 + " (" + ", ".join(roles) + ")")
 
-    own_left = [left_line(*x) for x in placed_beside if x[0].get("own")]
-    beside_left = besides.first_few(
-        [(x[0], left_line(*x)) for x in placed_beside if not x[0].get("own")])
+    def left_in(state):
+        return [(x[0], left_line(*x)) for x in placed_beside
+                if x[0]["state"] == state]
+
+    own_left = [line for _, line in left_in(fate.OWN)]
+    unsettled = [line for _, line in left_in(fate.UNSETTLED)]
+    beside_left = besides.first_few(left_in(fate.BESIDE))
+    only_found = besides.first_few(left_in(fate.FOUND))
+    owned, open_still = len(own_left), len(unsettled)
     if take_up:
-        (beside_left or own_left).append(front.TAKE_UP + take_up)
+        (only_found or beside_left or unsettled or own_left).append(
+            front.TAKE_UP + take_up)
+    if not stopped:
+        out[0] = headed + left_said(owned, open_still) + (
+            " - " + title(changes, every) if title(changes, every) else "")
     settled_later, opened, overtaken = {}, [], []
     typed, untaken = typed_answers(every, end)
     for n, (role, b) in enumerate(blocks):
@@ -3440,6 +3443,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     plain = left_undone(stopped, needs, changes)
     seen = would_stop(every)
     not_done = [(None, [plain] if plain else []),
+                (front.OWN_LEFT, own_left),
+                (front.UNSETTLED, unsettled),
                 (front.WOULD_STOP, list(unproved) + [
                     w for w in seen if not w.startswith(READ)]),
                 (front.TO_READ, [w[len(READ):] for w in seen
@@ -3454,8 +3459,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                  + [investigate.STEP + " saw and did not fix: " + l[2:]
                     for l in investigate.listed(dug, "RELATED")]),
                 (front.STAY, list(named[1])),
-                (front.OWN_LEFT, own_left),
                 (front.BESIDE_LEFT, beside_left),
+                (front.ONLY_FOUND, only_found),
                 ("a fact's check broken at the end of the run:",
                  check_left(every)),
                 ("cut for the budget, not run:", cut_lines(skipped)),
@@ -3484,6 +3489,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
                           end),
                       spread=spread_lines(gates), stale=stale,
                       broken=conventions_broken(every), part=part,
+                      yours=owned + open_still,
                       answers=[(past_marked(q, counts), past_marked(a, counts),
                                 when) for q, a, when in answers_given(
                                     decided, every, run_id)],
@@ -4430,6 +4436,24 @@ class End:
                 return self.RED, where
         return (self.RED if red_in(want, self.red) else self.UNHELD), ""
 
+    @staticmethod
+    def whole_or_case(ran, want):
+        """whether a run of `ran` ran the test id `want`, one case of it, or a
+        test of `want`, a file run whole."""
+        have, want = test_id(ran), test_id(want)
+        return ran_whole(ran, want) or have.split("[", 1)[0] == want \
+            or "::" not in want and have.split(" ", 1)[0] == want
+
+    def held_green(self, test):
+        """whether the newest record that holds the test, or a case of it,
+        holds each green, and nothing reads it red at the end."""
+        for _, held in self.records:
+            mine = [after for t, after in held if self.whole_or_case(t, test)]
+            if mine:
+                return all(after == "green" for after in mine) \
+                    and not red_in(test, self.red)
+        return False
+
     def red_in(self, by):
         """whether the words of a proof name a test red at the end."""
         return red_in(by, self.red)
@@ -4476,6 +4500,58 @@ def settle(kind, by, end):
     if state == End.RED or end.red_in(by):
         return kind, front.DENIED, by
     return kind, front.PROVED if state == End.GREEN else front.UNREAD, where
+
+
+def fix_shown(tests, mark, every, end):
+    """-> the first of `tests`, each named by a step for a fix, that shows it,
+    "" for none: the runner saw it red before the change and holds it green
+    at the end. a step that marks the defect beside the request keeps its
+    word as `settle` reads it: nothing the run owes turns on that one."""
+    for test in tests:
+        if mark == "no" and settle(FIX_SAID, test, end)[1] == front.PROVED:
+            return test
+        if end.held_green(test) and any(
+                t.get("before") == "red" and end.whole_or_case(
+                    t.get("test"), test)
+                for p in every for g in p.get("gates") or ()
+                for t in g.get("tests") or () if isinstance(t, dict)):
+            return test
+    return ""
+
+
+def ends_of(every, end, ends=None):
+    """-> (each defect a step found with the state it ends in
+    (`besides.ended`), the ones not fixed, each once, the fixed ones), all
+    [(defect, roles)]. `ends` is {the id of an item: what `fate` read of
+    it}."""
+    found = []
+    for f, roles in changed_after(reconciled(
+            already_broken(every) + found_beside(
+                [(p["role"], p["block"]) for p in every],
+                [(p.get("facts") or {}).get("found") for p in every]), end),
+            every, end):
+        was, f = f, besides.ended(fixed_at_end(f, end), ends)
+        if f["fixed"] and f["state"] != fate.FIXED:
+            f.update(fixed=None, red_end=was["test"], end_state=front.NOT_RED)
+        elif f["state"] == fate.FIXED and not f["fixed"]:
+            f.update(fixed=True, test=f["by"])
+        found.append((f, roles))
+    left, fixed = besides.put_right(
+        besides.merged([x for x in found if x[0]["state"] != fate.FIXED]),
+        [x for x in found if x[0]["state"] == fate.FIXED])
+    return found, left, fixed
+
+
+def left_said(own, unsettled):
+    """-> what the head's first line adds to the outcome: how many defects are
+    left on the request's own path and how many findings are not settled, ""
+    for none of either."""
+    if own:
+        return ", with " + str(own) + " defect" + ("" if own == 1 else "s") \
+            + " left on the request's own path" + (
+                " and " + str(unsettled) + " not settled" if unsettled else "")
+    return ", with " + str(unsettled) + " finding" + (
+        "" if unsettled == 1 else "s") + " not settled" if unsettled else ""
 
 
 def repeated(point, points, asking):

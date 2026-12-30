@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, ".")
-from agentweft.runner import handoff, retro, summary
+from agentweft.runner import besides, front, handoff, retro, summary
 from agentweft.runner.handoff import Handoff
 
 BLOCK = ("HANDOFF\n"
@@ -74,8 +74,9 @@ def test_the_default_view_says_what_was_fixed_beside_it_and_what_was_left():
     assert "also fixed beside the change:" in why
     assert ("- reader.py:14 crashes on an empty file with IndexError, shown by"
             " tests/test_reader.py::test_empty_file (worker)") in why
-    assert "found beside the request, not changed:" in left
-    assert "- stats.py:30 rounds p50 of five values down (worker)" in left
+    assert front.UNSETTLED in left
+    assert "- stats.py:30 rounds p50 of five values down; " \
+        + besides.NO_RECORD + " (worker)" in left
 
 
 def test_a_fix_that_names_no_test_or_a_test_the_run_never_touched_says_so():
@@ -102,7 +103,8 @@ def test_a_fix_shown_by_a_test_red_at_the_end_is_not_said_fixed():
     assert not [l for l in why if "reader.py:14" in l], why
     assert ("- reader.py:14 crashes on an empty file with IndexError, said"
             " fixed, shown by tests/test_reader.py::test_empty_file, which is"
-            " red at the end of the run (worker)") in left, left
+            " red at the end of the run; " + besides.NO_RECORD
+            + " (worker)") in left, left
     at = lines.index("## found beside the change")
     assert lines[at + 1] == (
         "- worker: reader.py:14 crashes on an empty file with IndexError -"

@@ -127,7 +127,7 @@ def waiting_on(parts):
     for e in entries(parts.get(front.OPEN[0]) or []):
         first = e[0]
         if first == front.NOTHING_WAITS or first.startswith(DECIDED) or \
-                first.startswith(UNWAITED):
+                first.startswith((front.NOTHING_HOLDS,) + UNWAITED):
             continue
         out.append(carried(e, parts))
     return out
@@ -220,7 +220,8 @@ def left_parts(parts):
 
 def known(parts, first=()):
     """-> the head's lines the operator must know of, `first` before them:
-    a defect left on the request's own path, the work left undone, a doubt, a
+    a defect left on the request's own path, a finding not settled, the work
+    left undone, a doubt, a
     defect found beside the change, a test
     left red, a spec line or a check the run did not wait on; at most
     NOTES_MOST, then one line after the last counting the rest, the head's
@@ -232,8 +233,10 @@ def known(parts, first=()):
 
     noted = grouped(parts.get(front.OPEN[1]) or [], (front.DOUBTS_LEFT,
                                                       front.BESIDE_LEFT,
+                                                      front.ONLY_FOUND,
                                                       front.BESIDE_EARLIER))
     own = grouped(parts.get(front.OPEN[1]) or [], (front.OWN_LEFT,
+                                                    front.UNSETTLED,
                                                     front.STAY))
     take_up = [l for l in own + noted if l.startswith("- " + front.TAKE_UP)]
     own, noted = ([l for l in lines if l not in take_up]

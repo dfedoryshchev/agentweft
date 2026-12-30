@@ -73,7 +73,7 @@ def test_the_settled_lines_are_the_proved_column_of_the_table():
     proved = [v for (kind, state), v in front.CLAIMS.items()
               if state == front.PROVED and v.startswith("- ")]
     assert proved and all(p in front.SETTLED for p in proved)
-    assert all(s in proved or s in (front.NOTHING_WAITS,
+    assert all(s in proved or s in (front.NOTHING_WAITS, front.NOTHING_HOLDS,
                                     front.SPREAD.split("{")[0])
                for s in front.SETTLED)
 

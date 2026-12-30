@@ -32,7 +32,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.guardrails import blocks, snapshot
-from agentweft.runner import (asking, engine, loop, ownpath, ruling, spend,
+from agentweft.runner import (asking, engine, fate, loop, ruling, spend,
                               stops, wouldpass)
 
 import test_lead as tl
@@ -80,18 +80,26 @@ def old_route(monkeypatch):
         if not h["test"]])
     monkeypatch.setattr(loop, "in_request", lambda run, step, out, seq, goes:
                         asking.findings(run, step, out, seq))
-    monkeypatch.setattr(loop, "path_reader", lambda run: lambda found, roles: (
-        ownpath.FAR, ""))
+    read = loop.fates_read
+
+    def all_beside(*a):
+        out = read(*a)
+        for end in out.values():
+            if end["state"] != fate.FIXED:
+                end.update(state=fate.BESIDE, why=end["why"] if end[
+                    "why"].startswith(fate.LEFT) else "")
+        return out
+    monkeypatch.setattr(loop, "fates_read", all_beside)
     monkeypatch.setattr(asking, "own_mark", lambda run, mark, named: False)
 
 
 def run(tmp_path, monkeypatch, plan=PLAN, sibling="add(2, 1) == 3",
         tester=tl.TESTER + "SIBLING TEST: " + SIBLING_ID + NL,
-        before=BROKEN, fixed=FIXED, tests=None, start=(), old=True):
+        before=BROKEN, fixed=FIXED, tests=None, start=(), old=True, lead=""):
     if old:
         old_route(monkeypatch)
     monkeypatch.setattr(tl, "BEFORE", before)
-    answers = {"planner.md": [plan], "tester.md": [tester],
+    answers = {"planner.md": [plan, lead or plan], "tester.md": [tester],
                "worker.md": [tl.WORKER], "reviewer.md": [tl.OK],
                "reviewer-runs.md": [tl.OK]}
     writes = {"tester.md": [("tests/test_mul.py",

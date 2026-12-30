@@ -20,9 +20,10 @@ everything else. `<when>` is when the run started, on every line it writes.
 a park is headed `needs the operator`: the person the run waits for is the
 operator, never "you". the run's outcome, the word a program reads, is `done` (with the count of
 checks nobody could decide, when there were any), `done in part` for a run
-that got through with requested work left undone, or the one OUTCOME maps
-the cause to. it is the first thing after the run id in handoff.md and on the
-console, and `outcome` in manifest.json.
+that got through with requested work left undone or a defect left on the
+request's own path, or the one OUTCOME maps the cause to. it is the first
+thing after the run id in handoff.md and on the console, and `outcome` in
+manifest.json.
 
 two columns can follow, each read off the end of the line by what it looks
 like, so a line written before either existed still reads: the run's handoff,
@@ -86,7 +87,8 @@ AGAIN = (OUTAGE, BUDGET)
 
 DONE = "done"
 # a run that got through every gate with work the request named left undone
-# (`undone.py`): a done, never a clean one
+# (`undone.py`), or a defect on the request's own path (`fate.OWN`): a done,
+# never a clean one
 PART = "done in part"
 # no default: a cause added without an outcome fails where it is read rather
 # than ending runs under a word nobody chose

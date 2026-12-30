@@ -709,20 +709,10 @@ and the finding stays under not fixed), `held and not shown broken: <mark>:
 mark sends the run back to the step held to a red test, for a test of the
 request's own path that fails on the code as it is now. such marks are held
 for no proof on the start commit, where that path is not, so what is said
-above of a held mark's fate is read on an older run's record only. the head
-says the finding under `found late on the request's own path, and sent back
-to be put right:`, with each line it cites that changed after it, and says by
-itself a line it cites that this run had not written: a shared line may
-change for the request's own path, and every other path through it changes
-with it. a fault that breaks no line of the spec, a crash say, is marked
+above of a held mark's fate is read on an older run's record only. a fault
+that breaks no line of the spec, a crash say, is marked
 `FIX <n>: the request for <the path>` with `spec: breaks the request, already
-at <file>:<line> "<the line>"` under it. a breach on that path nobody put
-right is under not done, first, as `on the request's own path, and not
-fixed:`, with why: its finder marks it so, it cites a line this run wrote,
-the lead calls for a fix and no step of the run is held to a red test (a flow
-with no such step, or a run with its tests skipped), or a
-later step still names it after it was sent back. it stops nothing and gets
-its ticket like any other. a decision goes
+at <file>:<line> "<the line>"` under it. a decision goes
 on record as the lead's; one on a disputed decision that names, or whose why
 names, a test the run started
 with is sent up as the test question with the decision as its
@@ -730,8 +720,7 @@ recommendation; a stale line that is the finding's spec line, reads as
 quoted when the run started and gets a new text is listed on the head
 among the questions, with the line and the text proposed, and the run goes
 on without waiting on it. only the lead's escalation of a disputed decision
-parks; what a step found never does, and one the lead escalates is left to
-the operator on the head, with the lead's why. the run has
+parks; what a step found never does. the run has
 built and its gates passed, so an answer the runner cannot take never stops
 it: a mark in no `already at` form, a quote on neither tree, a quote on no
 line or on several lines of the file as the run found it, a mark in a test,
@@ -740,19 +729,58 @@ a FIX with no mark, a stale line that does not hold and an answer in no
 taught form are each listed under not done as `would stop the run,
 observed only (the outcome is not changed for it):` `the runner could not
 take <lead>'s answer to what <step> found: <the one cause>`, and the
-finding stays under "found beside the change". a mark held this way that
+finding is not ruled on. a mark held this way that
 its sibling test does not show broken (no `SIBLING TEST:` line, a test
 that does not reach the line or is not red on the start commit), or that
 no test of the run showed broken by the end, is taken off and listed the
 same way (`<the mark> is taken off as not shown broken: <why>`), where a
 mark the plan held parks.
-a lead the run cannot pay for leaves the finding in the handoff and the run
-goes on. an item that cites no spec line stays under "found beside the change"
-with no call. once the run has written product code, the lead's pass on a
+a lead the run cannot pay for leaves the finding not ruled on and the run
+goes on. once the run has written product code, the lead's pass on a
 finding and the one pass it sends the test writer on are work the plan did
 not hold: their calls are counted apart from the call cap, so the flow's own
 steps after them still have the calls the cap left them (`guardrails.md`,
 the spend cap).
+
+what each finding ends as is read once, on the tree the run leaves
+(`runner/fate.py`), from its typed mark, the lead's answers and how the code
+it cites stood when each was given: a word given on code that has changed
+since is no word. the first that matches holds:
+
+- **fixed**: the test a step names for it was seen red before the change and
+  is green at the end, or the runner's own check shows it; under `also fixed
+  beside the change:`. a step that marks an item `no` and says it is fixed is
+  believed unless its test is red at the end.
+- **found**: the flow has no step that writes the product, so a finding is
+  what the run is for; under `found, and this flow changes no product:`.
+- **changed**: it was sent back, a line it or the lead's mark cites changed
+  after that, and a test added since is green at the end; or its finder marks
+  it `yes`, nobody ruled, and its line changed since. under why, `changed after
+  it was found, not proven by a red test:`, with the line, the step that
+  changed it and the tests, and by itself a line this run had not written: a
+  shared line may change for the request's own path, and every other path
+  through it changes with it. it is a claim about a line, never that the
+  defect is gone, and gets no ticket.
+- **left on the request's own path**: it was sent back and none of that is so,
+  the lead calls for a fix and no step of the run is held to a red test, or
+  its finder marks it `yes` and nobody ruled. first under not done, as `on the
+  request's own path, and not fixed:`, with why. a run that got through with
+  one ends `done in part`, exit 3 (`journal.md`, "how a run ended"), and is
+  not stopped for it.
+- **beside**: the newest word on it is `beside` and still holds. under `found
+  beside the request, not changed:`, with whose word that is.
+- **not settled**: everything else, second under not done, as `not settled,
+  may lie on the request's own path:`, with why: its finder did not say, a line
+  it cites cannot be read, it was marked or ruled beside before the code it
+  cites changed, the lead left it to the operator or could not be paid, or an
+  older record does not hold how the code stood. the run stays `done`.
+
+every one but fixed and changed gets its ticket. the head's first line counts
+the ones left on the request's own path and the ones not settled (`done in
+part, with 1 defect left on the request's own path and 2 not settled`), and
+the one decision then reads `nothing holds the run; 3 lines below are yours`.
+two steps' items on one defect are one line, under the state that asks more of
+you.
 
 the retro may not ticket a spec file: a change to one is the operator's. its
 nice-to-do (or doc edit) on a spec file whose evidence quotes one line of it

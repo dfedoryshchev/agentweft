@@ -522,6 +522,8 @@ def _list(items, most, width, indent="- "):
 
 
 PROVED, DENIED, UNREAD = "proved", "denied", "unread"
+# a step's fix whose test the runner never saw red
+NOT_RED = "not seen red"
 CLAIMS = {
     ("decision", PROVED): "- decided by the lead: ",
     ("decision, handed back", PROVED): "- decided under the operator's"
@@ -544,6 +546,9 @@ CLAIMS = {
                                       " green at the end of the run"),
     ("fix, said by a step", DENIED): ("said fixed, shown by {test}, which is"
                                       " red at the end of the run"),
+    ("fix, said by a step", NOT_RED): ("said fixed, shown by {test}, which the"
+                                       " runner did not see red before and"
+                                       " green at the end"),
     ("fix, said with no test", PROVED): "fixed, no test names it",
     ("fix, in part", PROVED): "fixed at ",
     ("fix, a mark", PROVED): " fixed at ",
@@ -585,6 +590,15 @@ def handed(by):
 
 
 NOTHING_WAITS = "- none: nothing waits on you."
+NOTHING_HOLDS = "- none: nothing holds the run; "
+
+
+def nothing(yours=0):
+    """-> the line of a run that waits on no answer; with findings under not
+    done that are the operator's to read (`yours`), one that says so."""
+    return NOTHING_HOLDS + str(yours) + (
+        " line below is yours." if yours == 1 else " lines below are yours.") \
+        if yours else NOTHING_WAITS
 STALE_LINE = '- a spec line that may be stale: {at} "{line}"'
 STALE_SO = ("  proposed: {proposed} (raised by {by}; the run did not wait on it,"
             " and the line is the operator's to change)")
@@ -641,7 +655,7 @@ THE_ANSWER = "  the answer: {answer} (on record in decisions.md, {stamp})"
 
 
 def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
-              broken=(), answers=(), fates=()):
+              broken=(), answers=(), fates=(), yours=0):
     """the questions, the lead's own decisions and every recommendation are
     printed whole whatever the width: a cut one is a choice the person
     cannot make from the head. a stop's own reason may be a tool's whole
@@ -692,7 +706,7 @@ def _decision(found, most, width, stop=None, led=(), spread=(), stale=(),
             out.append("  recommendation: " + stop[2])
         return out + _also(found, most)
     if not found:
-        out.append(NOTHING_WAITS)
+        out.append(nothing(yours))
         return out
     first = found[0]
     out.append("- " + first["text"])
@@ -782,6 +796,27 @@ LEFT = "## left undone"
 CLOSED = "tickets the request names, closed:"
 STAY = "tickets the request names, still live:"
 OWN_LEFT = "on the request's own path, and not fixed:"
+UNSETTLED = "not settled, may lie on the request's own path:"
+
+
+def yours_in(lines):
+    """-> how many findings of a head's `lines` are the operator's to read:
+    the ones left on the request's own path and the ones not settled."""
+    count, on = 0, False
+    for line in lines:
+        if line == "## full record":
+            break
+        if not line.startswith(("- ", " ")):
+            on = line in (OWN_LEFT, UNSETTLED)
+        elif on and line.startswith("- ") and not line.startswith(
+                "- " + TAKE_UP):
+            count += 1
+    return count
+
+
+CHANGED_LEFT = "changed after it was found, not proven by a red test:"
+# what a flow that writes no product found: that is what such a run is for
+ONLY_FOUND = "found, and this flow changes no product:"
 # the last line under what was left: no item, the command for one
 TAKE_UP = "to take one up, by its own number: "
 BESIDE_LEFT = "found beside the request, not changed:"
@@ -815,7 +850,8 @@ AS_LEFT = (TAKEN_ON, LEFT_EARLIER)
 PARTS_LEFT = "## parts a step left"
 # the labels of the not-done groups whose items print whole: the line on
 # what a stop left has no label
-WHOLE = (None, STAY, OWN_LEFT, BESIDE_LEFT, LOST_SEEN, WOULD_STOP,
+WHOLE = (None, STAY, OWN_LEFT, UNSETTLED, BESIDE_LEFT, ONLY_FOUND, LOST_SEEN,
+         WOULD_STOP,
          STOPPED_SEEN, NOT_READ, TO_READ, WOULD_HOLD, WOULD_LET,
          BY_EFFECT) + AS_LEFT
 
@@ -932,7 +968,7 @@ def untemplated(found, why, not_done, product_gaps, spans):
 
 def view(head, found, why, not_done, product_gaps, stop=None, led=(),
          spread=(), stale=(), broken=(), part=(), answers=(), spans=None,
-         fates=()):
+         fates=(), yours=0):
     """-> the default view: `head` as it is, then the one decision, why,
     not done and product gaps, cut until it fits BUDGET. `why` and
     `not_done` are [(label or None, [items])]. `stop` is (how the run
@@ -969,14 +1005,15 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
             out.extend("- " + item for item in part)
             out.append("")
         out.extend(_decision(found, most, width, stop, led, spread, stale,
-                             broken, answers, fates))
+                             broken, answers, fates, yours))
         out.append("")
         out.extend(_section("why", why, most, width,
-                            entire=(ALSO_FIXED, CLOSED, besides.OWN,
+                            entire=(ALSO_FIXED, CLOSED, CHANGED_LEFT,
                                     besides.BEYOND)))
         out.append("")
         out.extend(_section("not done", not_done, most, width, WHOLE,
-                            entire=AS_LEFT + (STAY, OWN_LEFT, BESIDE_LEFT)))
+                            entire=AS_LEFT + (STAY, OWN_LEFT, UNSETTLED,
+                                              BESIDE_LEFT, ONLY_FOUND)))
         out.append("")
         out.extend(_section("product gaps", [(None, product_gaps)], most,
                             width))
@@ -1000,7 +1037,7 @@ def view(head, found, why, not_done, product_gaps, stop=None, led=(),
 
 SETTLED = tuple(words for (_, state), words in CLAIMS.items()
                 if state == PROVED and words.startswith("- ")) + (
-    NOTHING_WAITS, SPREAD.split("{")[0])
+    NOTHING_WAITS, NOTHING_HOLDS, SPREAD.split("{")[0])
 OPEN = ("## the one decision", "## not done")
 
 

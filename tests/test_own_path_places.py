@@ -11,7 +11,7 @@ import pytest
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
 from agentweft.orchestrate import facts
-from agentweft.runner import besides, engine, front, stops
+from agentweft.runner import engine, fate, front, stops
 
 import test_already_broken as ab
 import test_beside_request as br
@@ -87,7 +87,7 @@ def test_a_breach_through_a_shared_line_is_put_right(tmp_path, monkeypatch,
     assert code == stops.EXIT_OK
     assert "return said" + NL in (place / "calc.py").read_text(
         encoding="utf-8")
-    assert op.SHARED in br.head_of(folder).split(besides.OWN + NL)[1]
+    assert op.SHARED in br.head_of(folder).split(front.CHANGED_LEFT + NL)[1]
 
 
 @pytest.mark.parametrize("path", ["no", None])
@@ -97,9 +97,9 @@ def test_with_no_git_the_lead_is_asked_and_the_head_says_it_is_not_fixed(
     red test and none can be sent out."""
     asked, _, code, folder, _ = through(tmp_path, monkeypatch, "no git", path)
     assert asked.count("planner.md") == 2 and asked.count("tester.md") == 1
-    assert code == stops.EXIT_OK
+    assert code == stops.EXIT_PART
     line = tc.under(folder, front.OWN_LEFT)
-    assert op.SHARED in line and besides.NO_STEP in line
+    assert op.SHARED in line and fate.NO_STEP in line
 
 
 @pytest.mark.parametrize("how", PLACES)

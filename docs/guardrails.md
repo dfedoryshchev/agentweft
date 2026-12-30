@@ -1156,9 +1156,9 @@ counted: it had no turn.
 
 ### a ticket
 
-a defect a step found beside the request and left (`docs/writing-a-flow.md`)
-is a `ticket`, written by the runner itself once the run got through, from
-what the step said and what the tree holds: what is wrong, `where` with the
+a defect a step found and the run left, on the request's own path, beside it
+or not settled (`docs/writing-a-flow.md`), is a `ticket`, written by the
+runner itself once the run got through, from what the step said and what the tree holds: what is wrong, `where` with the
 line quoted, the spec line it `breaks`, what `right` looks like, how to show
 it `red`, the files a fix may `reach` (the ones that name its file), and the
 run and the steps that `found` it. it is held to none of a nice-to-do's
