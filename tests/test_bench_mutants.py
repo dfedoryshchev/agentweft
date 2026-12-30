@@ -5,6 +5,7 @@ sixteen times. the bench cannot see that from a pass count; it can from the
 set of mutants each test kills.
 """
 import sys
+import types
 from pathlib import Path
 
 sys.path.insert(0, ".")
@@ -378,21 +379,25 @@ def test_each_mutant_shares_one_limit_over_the_files_by_what_they_took(
         {"calc.py": "def two():\n    return 2\n", "test_old.py": old},
         {"test_new.py": "import calc\n\n\ndef test_new():\n"
                         "    assert calc.two() == 2\n"})
-    given = []
+    given, clock = [], [0.0]
     real = scorer.pytest
 
     def told(where, targets, timeout=None, **k):
         given.append((targets[0], timeout))
+        clock[0] += {"test_new.py": 2.0, "test_old.py": 3.0}[targets[0]]
         return real(where, targets, timeout=timeout, **k)
 
     monkeypatch.setattr(scorer, "pytest", told)
+    monkeypatch.setattr(mutants, "time", types.SimpleNamespace(
+        time=lambda: clock[0], monotonic=lambda: clock[0]))
     got = mutants.score(start, place)
     assert got["tests"]["test_new::test_new"]
     fixed, broken = given[:2], given[2:]
-    assert [t for _, t in fixed] == [scorer.TIMEOUT] * 2
-    assert len(broken) == 2 * len(got["mutants"])
-    assert mutants.TIMEOUT - 1 <= sum(t for _, t in broken[:2])
-    assert broken[0][1] != broken[1][1]
+    assert fixed == [("test_new.py", scorer.TIMEOUT),
+                     ("test_old.py", scorer.TIMEOUT)]
+    assert mutants.TIMEOUT == 30 and got["mutants"]
+    assert broken == [("test_new.py", 12.0), ("test_old.py", 18.0)] \
+        * len(got["mutants"])
 
 
 def test_a_class_pytest_does_not_collect_leaves_the_files_tests_scored(
