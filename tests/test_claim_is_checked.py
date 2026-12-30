@@ -138,6 +138,60 @@ def test_a_checked_quote_of_a_line_that_says_what_the_code_must_do_counts(
     assert wrongtest.misquoted(claim(spec), run.workdir, run.start) == ""
 
 
+@pytest.mark.parametrize("rel", [
+    "spec/orders.md", "spec/orders.rst", "test/orders.adoc",
+    "tests/README.md", "tests/unit/readme", "src/__tests__/README.txt",
+    "docs/tests/orders.md", "docs/spec/orders.txt", "docs/orders.txt"])
+def test_a_doc_counts_whatever_folder_it_is_in(bench, tmp_path, rel):
+    put(bench.place, rel, "# orders" + NL + "a list keeps its order")
+    run = a_run(bench, tmp_path)
+    spec = rel + ':2 "a list keeps its order"'
+    assert wrongtest.unchecked(claim(spec), run) == ""
+    assert wrongtest.misquoted(claim(spec), run.workdir, run.start) == ""
+    # one the run wrote there says nothing
+    put(bench.place, rel, "# orders" + NL + "a list keeps its order" + NL
+        + "a list comes in any order")
+    spec = rel + ':3 "a list comes in any order"'
+    assert "a list comes in any order" in wrongtest.misquoted(
+        claim(spec), run.workdir, run.start)
+
+
+@pytest.mark.parametrize("rel, why", [
+    ("tests/orders.txt", "may be a fixture"),
+    ("spec/orders.txt", "may be a fixture"),
+    ("src/__tests__/orders.markdown", "may be a fixture"),
+    ("tests/orders.yaml", "is a test"), ("spec/orders_spec.rb", "is a test"),
+    ("tests/readme.py", "is a test"), ("src/orders.yaml", "is no spec")])
+def test_what_is_no_doc_there_is_refused_by_its_reason(bench, tmp_path, rel,
+                                                       why):
+    put(bench.place, rel, "a list keeps its order")
+    run = a_run(bench, tmp_path)
+    told = wrongtest.unchecked(claim(rel + ':1 "a list keeps its order"'),
+                               run)
+    assert "cites " + rel + ", which " + why in told
+    # what would count there is said too
+    assert ("a .md, .rst, .adoc or README file" in told) is ("fixture" in why)
+
+
+def test_a_short_line_is_quoted_whole_with_its_dash(bench, tmp_path):
+    put(bench.place, "docs/max.md", "- max 5")
+    run = a_run(bench, tmp_path)
+    told = wrongtest.unchecked(claim('docs/max.md:1 "max 5"'), run)
+    assert "quotes too little of its line" in told
+    assert "or the whole line, a dash or a mark in it too" in told
+    assert wrongtest.unchecked(claim('docs/max.md:1 "- max 5"'), run) == ""
+
+
+def test_a_spec_in_a_folder_named_spec_ends_the_run_done(web):
+    put(web.place, "spec/orders.md", "# orders" + NL + NL + LINE)
+    commit(web.place, "orders")
+    cite = 'spec/orders.md:3 "' + LINE + '"'
+    code, asked = goes(web, claim(cite), WORKER)
+    assert code == stops.EXIT_OK, read(web.folder() / "why.md")
+    assert asked[:4] == ["worker.md", "patcher.md"] * 2
+    assert first_line(web) == unseen(cite)
+
+
 @pytest.mark.parametrize("word", ["g\u00f6lden", "\u0437\u0430\u043c\u043e\u0432\u043b\u0435\u043d\u043d\u044f"])
 def test_a_spec_in_any_letters_is_quoted_the_same(bench, tmp_path, word):
     line = "each " + word + " is in order"

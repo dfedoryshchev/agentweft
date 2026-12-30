@@ -44,7 +44,7 @@ that quotes a ruled line for a test pinning something else covers nothing,
 and the test-edits check asks about the change.
 """
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from agentweft.flow.spec import step_id
 from agentweft.guardrails import retroedits, snapshot, testedits
@@ -52,10 +52,10 @@ from agentweft.guardrails.gates.redtest_gate import other_share
 from agentweft.guardrails.redorder import norm
 
 from . import verbs
-from .ruling import (CONFLICT, FIRST_QUOTE, QUOTE_WORDS, cite_of, cited,
-                     claim_lines, flat, misquote, quote_words,
-                     quoted_as_found, ruled_quote, spanned, under,
-                     wrong_asked)
+from .ruling import (CONFLICT, FIRST_QUOTE, QUOTE_WORDS, TOP_DOC_KINDS,
+                     cite_of, cited, claim_lines, flat, misquote,
+                     quote_words, quoted_as_found, ruled_quote, spanned,
+                     under, wrong_asked)
 
 WRONG = "WRONG TEST"
 WHY = "WHY"
@@ -330,13 +330,32 @@ def loose(spec, workdir, start=None):
         return "quotes no line in double quotes"
     rel = under(workdir, cite_of(m)[0]).relative_to(
         Path(workdir).resolve()).as_posix()
-    if snapshot.is_test(rel) or not (snapshot.is_spec(rel)
-                                     or retroedits.is_doc(rel)):
-        return "cites " + rel + ", which is no spec and no doc"
+    said = no_source(rel)
+    if said:
+        return "cites " + rel + ", which " + said
     lines = quoted_as_found(spec, workdir, start) or []
     if quote_words(quote) < QUOTE_WORDS and quote not in [
             flat(line) for line in lines]:
-        return "quotes too little of its line"
+        return "quotes too little of its line: three words or more of it, or" \
+            " the whole line, a dash or a mark in it too"
+    return ""
+
+
+def no_source(rel):
+    """-> why no line of the file `rel`, a path from the place, says what the
+    code must do, "" when one may: a spec file, or a doc by its name. in a
+    folder of tests (`spec/`, `tests/`) a text file may be a test's fixture,
+    so a doc there is a README or one of TOP_DOC_KINDS."""
+    if snapshot.is_spec(rel):
+        return ""
+    if not retroedits.is_doc(rel):
+        return "is a test" if snapshot.is_test(rel) else \
+            "is no spec and no doc"
+    name = PurePosixPath(rel.lower())
+    if snapshot.is_test(rel) and name.stem != "readme" \
+            and name.suffix not in TOP_DOC_KINDS:
+        return "may be a fixture: in a folder of tests only a .md, .rst," \
+            " .adoc or README file is read as a doc"
     return ""
 
 
