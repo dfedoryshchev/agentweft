@@ -82,7 +82,32 @@ def test_a_finding_is_asked_about_twice_at_most():
     goes.append(ff.go("reviewer.md", [ff.item("5.1", AGAIN, OLD)], None))
     assert owed(goes, AGAIN) == []
     goes.append(ff.go("reviewer.md", [ff.item("6.1", AGAIN, OLD)], "yes"))
-    assert owed(goes, AGAIN) == [("6.1", fate.OPEN)]
+    assert owed(goes, AGAIN) == []
+    got = ff.end(goes, AGAIN, 2)
+    assert (got["state"], got["why"]) == (fate.UNSETTLED, fate.RULED_BEFORE)
+
+
+def test_two_defects_one_page_puts_on_one_line_are_both_asked():
+    two = [ff.item("4.1", BUILT, OLD), ff.item("4.2", BUILT, OLD)]
+    goes = [ff.go("reviewer.md", two, "yes", words=[
+        "told ends in a second line", "told drops the sign"])]
+    assert [i for i, _ in owed(goes, BUILT)] == ["4.1", "4.2"]
+    goes[0] = ff.go("reviewer.md", two, "yes", words=[
+        "told ends in a second line", "told ends in a second line, twice"])
+    assert [i for i, _ in owed(goes, BUILT)] == ["4.1"]
+
+
+def test_a_line_nobody_can_read_is_asked_about_once():
+    gone = ff.tree("x1", **{OLD: ""})
+    goes = [ff.go("worker.md", [ff.item("3.1", gone, OLD)])]
+    assert owed(goes, gone) == [("3.1", fate.NO_WORD)]
+    goes = [ff.go("worker.md", [ff.item("3.1", gone, OLD)], "no", asked(
+        "3.1", fate.BESIDE_IT, gone, OLD))]
+    assert owed(goes, gone) == []
+    early = ff.tree(**{OLD: ""})
+    goes = [ff.go("planner.md", [ff.item("1.1", early, OLD)])]
+    assert owed(goes, early) == []
+    assert owed(goes, gone) == [("1.1", fate.NO_WORD)]
 
 
 def test_steps_that_name_one_finding_ask_it_once_by_the_one_marked_yes():

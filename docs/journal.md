@@ -194,8 +194,10 @@ that echoes the template, its quote only a placeholder and its why empty or
 a placeholder too, says nothing was left; a placeholder quote with a why in
 words is listed.
 
-a defect a step found on the request's own path and nobody put right ends the
-run `done in part` too: what was asked for does not work there yet. it is
+a defect a step found on the request's own path ends the run `done in part`
+too, when no byte of the product changed since it was sent back or marked: what
+was asked for does not work there yet. one that may have been put right, with
+no proof of it, is `not settled` and leaves the run `done`. the first is
 listed first under not done, with its ticket, and not under `## left undone`
 (`docs/writing-a-flow.md`, what each finding ends as).
 
@@ -386,15 +388,14 @@ and `continued`
   section, below); a cited range is its first line, `to` its last. the lead's
   own answers keep theirs too. `at` is how the code it cites stood as the step
   handed over: `code`, one hash of the product files the run had changed by
-  then, "" for none; `files`, a hash of each cited product file; `lines`, one
-  of what each cite reads, with `many`, how many lines of the file read so
+  then, "" for none, null where the run's start was not kept; `place`, one of
+  the bytes of every product file, a text file too; `files`, a hash of each
+  cited product file; `lines`, one of what each cite reads, with `many`, how many lines of the file read so
   where the run wrote the line and more than one does. line ends and the
   blanks at a line's end are no
   change, and a file or line that could not be read is null or "". a line
   written before the field holds none, and nothing on it is taken as beside
-  the request (`writing-a-flow.md`, what each finding ends as). an item that
-  says it is fixed and names a test holds `tests` too, the tests the run had
-  before the step's pass, each with a hash of its code.
+  the request (`writing-a-flow.md`, what each finding ends as).
 - `touched`: each earlier finding's cite whose line this step changed after
   the finding was written, `[{"id", "as"}]`, once per cite (the found-beside
   section, below).
@@ -407,7 +408,10 @@ and `continued`
   `not read`. each holds `at`, how the code stood as it was given, in the form
   `found` has it, and one sent back also `to`, the step it went to, `tests`,
   the tests the run had by then, each with a hash of its code, and `cites`
-  when the lead's marks name lines its finder did not.
+  when the lead's marks name lines its finder did not. an entry whose `how` is
+  `red` is no ruling: on the line of the step a finding was sent back to,
+  `tests` is the new ones the runner saw fail on an assertion on the code as it
+  was sent back.
 - `connector` is the connector the step picked its provider by
   (`providers.md`, "connectors"), null for a provider block written inline;
   `auth` is the credential its process was handed: `subscription`,

@@ -152,6 +152,29 @@ def test_a_feature_run_closes_only_what_was_asked_and_done(
     assert bool(under(folder, front.STAY)) is bool(said)
 
 
+def test_a_named_ticket_whose_defect_the_head_says_is_open_stays_live(
+        tmp_path, monkeypatch):
+    """a comment on its line is a change of it; the reviewer still names the
+    defect there."""
+    held = seeded(tmp_path)
+    monkeypatch.setattr(tl, "BEFORE", ab.BROKEN)
+    touched = ab.BROKEN.replace("a - b", "a - b  # end") + ab.MUL
+    _, _, _, folder, place = tl.run_it(
+        tmp_path, monkeypatch, "build-feature", {
+            "planner.md": [tl.PLAN + "fold: F-0001" + NL, "fine" + NL],
+            "tester.md": [tl.TESTER], "worker.md": [tl.WORKER],
+            "reviewer.md": [br.page(tl.OK, "add takes away, against"
+                                    " TASK.md:3, at calc.py:2", mark="yes")],
+            "reviewer-runs.md": [tl.OK]}, {
+            "tester.md": [("tests/test_mul.py", tl.TEST)],
+            "worker.md": [("calc.py", touched)]},
+        task="calc gets mul(a, b), and do F-0001", start=held)
+    assert "add takes away" in under(folder, front.OWN_LEFT)
+    assert ticket_of(place).status == facts.LIVE
+    assert "a finding at calc.py:2 is not shown put right" in under(
+        folder, front.STAY)
+
+
 def git(where, *args):
     subprocess.run(["git", "-C", str(where), "-c", "user.email=t@t", "-c",
                     "user.name=t"] + list(args), check=True,

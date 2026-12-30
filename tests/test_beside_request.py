@@ -138,17 +138,18 @@ def test_a_fix_run_leaves_a_sibling_that_breaks_the_same_spec_line(
     assert UNSORTED in said
 
 
-@pytest.mark.parametrize("quote", ["return a - b", "return a / b"],
-                         ids=["on its line", "on no line"])
+@pytest.mark.parametrize("quote, group", [
+    ("return a - b", front.BESIDE_LEFT), ("return a / b", front.UNSETTLED)],
+    ids=["on its line", "on no line"])
 def test_a_plan_that_marks_an_old_breach_is_ruled_on_once_and_routes_nothing(
-        tmp_path, monkeypatch, quote):
+        tmp_path, monkeypatch, quote, group):
     asked, _, code, folder, _ = ab.run(
         tmp_path, monkeypatch, plan=ab.PLAN.replace("return a - b", quote),
         tester=tl.TESTER, tests=tl.TEST, fixed=ab.BROKEN + ab.MUL, old=False,
         lead=BESIDE)
     assert asked == ONCE + [tl.ACCEPT, tl.RETRO]
     assert code == stops.EXIT_OK
-    [said] = lines(folder, (front.BESIDE_LEFT,))[:-1]
+    [said] = lines(folder, (group,))[:-1]
     assert "TASK.md:3" in said and "calc.py:2" in said
     assert "sibling" not in head_of(folder)
 

@@ -37,7 +37,8 @@ from .asking import (CAP_AGAIN, CAP_THROUGH, OBSERVE, PARK, RUNNER,
                      leave_beside, no_lead_asks,
                      no_lead_hold, no_lead_seen, own_fixes,
                      placed_findings, planned_breaches, reader, red_first_held,
-                     rides, sibling_proved, sibling_unfixed, spec_doubts,
+                     rides, seen_red, sibling_proved, sibling_unfixed,
+                     spec_doubts,
                      test_writer, tests_now, to_lead, touched_cites,
                      worked_then_asked, writes_product)
 from .ending import (FLAG_OF, cap_of, finish, passes, remember,
@@ -91,38 +92,20 @@ def fates_read(run, every, end, stopped):
     read, wrote = reader(run), []
 
     def added(had):
-        """-> the tests of the run that are not among `had`."""
+        """-> the tests of the run not among `had` that are green at the end,
+        {what each is known by: its id}."""
         if not wrote:
             wrote.append(tests_now(run))
-        return sorted(set(test for key, test in wrote[0].items()
-                          if key not in had))
+        return dict((key, test) for key, test in wrote[0].items()
+                    if key not in had and end.held_green(test))
 
-    def since(had):
-        new = added(had)
-        return {"shown": [t for t in new
-                          if end.seen_red(t) and end.held_green(t)],
-                "red": [t for t in new if end.state(t)[0] == end.RED]}
-
-    def claim(rec):
-        """-> what the item's own `fixed: yes` comes to: its test red at the
-        end, one written for it that the runner saw red before and green now,
-        or only said."""
-        test = rec["test"]
-        if not rec["fixed"]:
-            return ""
-        if test and end.state(test)[0] == end.RED:
-            return fate.RED
-        return fate.SHOWN if test and rec["had"] is not None \
-            and any(end.whole_or_case(t, test) for t in added(rec["had"])) \
-            and end.seen_red(test) and end.held_green(test) else fate.SAID
-
-    def changed_by(n, rel):
+    def changed_by(n):
         return next((p["step"] for p in every[n + 1:]
                      if p.get("writes") == "product"
                      and (p.get("facts") or {}).get("changed")), "")
 
     def one(rec):
-        got = fate.fate(rec, recs, read, since, claim, builds)
+        got = fate.fate(rec, recs, read, added, builds)
         yield {"state": got["state"], "why": fate.said(
             rec, got, changed_by, bool(stopped)),
             "test": got["what"] if got["state"] == fate.FIXED else "",
@@ -436,17 +419,6 @@ def go(leg):
                 "could not compute " + CHANGED_AFTER + ": " + why,
                 front.NOT_READ))
         changes = run.tree.changes()
-        named = [(), ()]
-        if not stopped:
-            # before the head's own tickets: one found again is a new ticket
-            named, why_named = observed_or_why(lambda: tickets.close(
-                run, list(earlier) + ran, run_id, time.strftime("%Y-%m-%d"),
-                part))
-            if why_named:
-                named = [(), ["whether this run did a ticket the request"
-                              " names could not be read: " + why_named]]
-            for line in named[0]:
-                print("facts: closed " + line)
         past_plan, why_past = observed_or_why(lambda: besides.beyond(
             tickets.request_of(run), besides.plan_of(run), changes,
             list(earlier) + list(ran), run.start))
@@ -467,6 +439,18 @@ def go(leg):
         ends = summary.ends_of(every, end, fates[0] if fates else {})
         run.own_defect = not stopped and any(
             f["state"] == fate.OWN for f, _ in ends[1])
+        named = [(), ()]
+        if not stopped:
+            # before the head's own tickets: one found again is a new ticket
+            named, why_named = observed_or_why(lambda: tickets.close(
+                run, every, run_id, time.strftime("%Y-%m-%d"), part,
+                tickets.lines_of(f for f, _ in ends[1] if f["state"] in (
+                    fate.OWN, fate.UNSETTLED))))
+            if why_named:
+                named = [(), ["whether this run did a ticket the request"
+                              " names could not be read: " + why_named]]
+            for line in named[0]:
+                print("facts: closed " + line)
         outcome = summary.outcome(stopped, summary.unproven(every),
                                   part or run.own_defect)
         lines = summary.build(run_id, fm["name"], asked, ran,
@@ -866,10 +850,6 @@ def go(leg):
             lap.to("snapshot")
             run.look()
             before[step] = snapshot.fingerprint(run.workdir, own=state.RUNS)
-            run.tests_before, why = observed_or_why(
-                lambda: sorted(tests_now(run)))
-            if why:
-                run.tests_before = None
             lap.to("step")
             spent = run.budget.calls
             if step == run.fan:
@@ -1354,6 +1334,9 @@ def go(leg):
                 route.order.index(step) + 1:] if step in route.order else ())
             found = in_request(run, step, out, entry.seq, goes_of(
                 earlier, trail)) if honest else []
+            red = observed_or_why(lambda: seen_red(run, step, goes_of(
+                earlier, trail)))[0]
+            entry.ruled = red or None
             if found:
                 run.lead_held = None
                 run.held_park = None
@@ -1380,7 +1363,8 @@ def go(leg):
                     else None
                 fixes = own_fixes(run, bool(writer), writer or "") \
                     if how == "fix" else []
-                entry.ruled = getattr(run, "found_ruled", None) or None
+                entry.ruled = red + (getattr(run, "found_ruled", None)
+                                     or []) or None
                 if how == "fix" and not writer:
                     print(run.lead + " marks what " + step + " found on the"
                           " request's own path, and no step of this run is"

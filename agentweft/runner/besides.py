@@ -94,15 +94,29 @@ def starts(found):
     return frozenset(s for _, s in found.get("placed") or ())
 
 
+def one_page(ids, others):
+    """whether two findings, by the ids of their items, are two items of one
+    page: a step that writes two there means two."""
+    pages, more = (set(i.rpartition(".")[0] for i in some
+                       if i.rpartition(".")[2].isdigit())
+                   for some in (ids, others))
+    return bool(pages & more)
+
+
 def same(one, other):
     """whether two defects are taken as one: placed on the same lines of the
     start commit, and breaking the same spec line, or, when one of them names
-    none, said in words that read alike (`alike`). two spec lines, or one line
-    with two faults the words tell apart, are two."""
+    none or both are on one page (`one_page`), said in words that read alike
+    (`alike`). two spec lines, or one line with two faults the words tell
+    apart, are two."""
     if not starts(one) or starts(one) != starts(other):
         return False
     a, b = (set(f.get("rules") or ()) for f in (one, other))
-    return a == b if a and b else alike(one["defect"], other["defect"])
+    if a and b and a != b:
+        return False
+    return bool(a and b) and not one_page(
+        one.get("ids") or (), other.get("ids") or ()) \
+        or alike(one["defect"], other["defect"])
 
 
 def rank(found):

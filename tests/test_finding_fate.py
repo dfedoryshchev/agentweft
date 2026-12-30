@@ -19,16 +19,18 @@ OLD, NEW = "calc.py:6", "calc.py:14"
 FAR = "far.py:2"
 
 
-def tree(code="", calc="c0", far="f0", found="c0", **lines):
-    """how the code stands: `code` the run's product, "" for none yet."""
-    return {"code": code, "files": {"calc.py": calc, "far.py": far},
+def tree(code="", calc="c0", far="f0", found="c0", place=None, **lines):
+    """how the code stands: `code` the run's product, "" for none yet,
+    `place` every product file of any kind."""
+    return {"code": code, "place": place or "p" + str(code),
+            "files": {"calc.py": calc, "far.py": far},
             "found": {"calc.py": found, "far.py": "f0"},
             "lines": dict({OLD: "shared", NEW: "own", FAR: "far"}, **lines)}
 
 
 def at(now, *cites):
     files = set(c.rpartition(":")[0] for c in cites)
-    return {"code": now["code"],
+    return {"code": now["code"], "place": now["place"],
             "files": dict((f, now["files"][f]) for f in files),
             "lines": dict((c, now["lines"][c]) for c in cites)}
 
@@ -45,9 +47,11 @@ def item(k, now, *cites, **kw):
 
 def go(step, found=(), mark="no", ruled=(), words="told ends twice",
        fixed="no", test="none"):
-    said = words + NL + "  fixed: " + fixed + NL + "  test: " + test + (
-        "" if mark is None else NL + "  on the request's path: " + mark)
-    return (step, {"adjacent": [said] * len(found)}, list(found), list(ruled))
+    all_ = [words] * len(found) if isinstance(words, str) else words
+    return (step, {"adjacent": [
+        said + NL + "  fixed: " + fixed + NL + "  test: " + test + (
+            "" if mark is None else NL + "  on the request's path: " + mark)
+        for said in all_]}, list(found), list(ruled))
 
 
 def ruled(fid, how, now, *cites, **kw):
@@ -64,14 +68,19 @@ def reader(now):
     return read
 
 
-def end(goes, now, n=0, since=(), red=(), claim=None, builds=True):
-    """`since` is the tests added after a ruling that went from red to green,
-    `red` the ones red now, `claim` what an item's `fixed: yes` comes to."""
+def end(goes, now, n=0, green=(), builds=True):
+    """`green` is the tests added after a ruling that are green at the
+    end."""
     every = fate.records(goes, "planner.md")
-    return fate.fate(
-        every[n], every, reader(now),
-        lambda had: {"shown": list(since), "red": list(red)},
-        lambda rec: (claim or fate.SAID) if rec["fixed"] else "", builds)
+    return fate.fate(every[n], every, reader(now),
+                     lambda had: dict((t, t) for t in green), builds)
+
+
+def seen(red, *ids):
+    """the test writer's go of a round: `red` failed on an assertion on the
+    code as it was sent back."""
+    return go("tester.md", ruled=[{"id": i, "how": fate.SEEN_RED,
+                                   "tests": list(red)} for i in ids])
 
 
 START = tree()
@@ -80,28 +89,57 @@ AGAIN = tree("x2", calc="c2")
 MENDED = tree("x2", calc="c2", **{OLD: "put right"})
 SENT_ = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
     ruled("4.1", fate.SENT, BUILT, OLD, to="tester.md")])]
+ROUND = SENT_ + [seen(["t::new"], "4.1")]
 CLAIMED = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes",
               test="tests/test_mul.py::test_mul")]
 
 
+def unread(**kw):
+    """one sent back whose line nobody could read, and not a byte changed."""
+    now = tree("x1", calc="c1", **{OLD: ""})
+    return [go("reviewer.md", [item("4.1", now, OLD)], "yes", [ruled(
+        "4.1", fate.SENT, now, OLD, to="tester.md")] if kw["ruled"] else [])]
+
+
 @pytest.mark.parametrize("goes, now, kw, state, why", [
     (SENT_, BUILT, {"builds": False}, fate.FOUND, ""),
-    (SENT_, MENDED, {"since": ["t::new"]}, fate.FIXED, "round"),
-    (CLAIMED, BUILT, {"claim": fate.SHOWN}, fate.FIXED, "claimed"),
+    (ROUND, MENDED, {"green": ["t::new"]}, fate.FIXED, "round"),
     (SENT_, BUILT, {}, fate.OWN, fate.SENT),
-    (SENT_, MENDED, {"red": ["t::new"]}, fate.OWN, fate.RED),
     ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
         ruled("4.1", fate.NOWHERE, BUILT, OLD)])], BUILT, {}, fate.OWN,
      fate.NOWHERE),
     ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes")], BUILT, {},
      fate.OWN, fate.OPEN),
-    (CLAIMED, BUILT, {"claim": fate.RED}, fate.OWN, fate.RED),
-    (SENT_, AGAIN, {"since": ["t::told"]}, fate.UNSETTLED, "tests"),
-    (SENT_, MENDED, {}, fate.UNSETTLED, "code"),
+    (SENT_, tree("x1", calc="c1", place="told.txt changed"), {},
+     fate.UNSETTLED, fate.CHANGED_SINCE),
+    ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes")],
+     tree("x1", calc="c1", place="told.txt changed"), {}, fate.UNSETTLED,
+     fate.OPEN),
+    (unread(ruled=True), tree("x1", calc="c1"), {}, fate.UNSETTLED,
+     fate.NO_WORD),
+    (unread(ruled=False), tree("x1", calc="c1"), {}, fate.UNSETTLED,
+     fate.NO_WORD),
+    ([go("reviewer.md", [item("4.1", BUILT)], "yes")], BUILT, {},
+     fate.UNSETTLED, fate.NO_WORD),
+    ([go("reviewer.md", [item("4.1", tree(None), OLD)], "yes")], tree(None),
+     {}, fate.UNSETTLED, fate.NO_HASHES),
+    (SENT_, tree(None), {}, fate.UNSETTLED, fate.CHANGED_SINCE),
+    (ROUND, AGAIN, {"green": ["t::new"]}, fate.UNSETTLED,
+     fate.CHANGED_SINCE),
+    (ROUND, MENDED, {}, fate.UNSETTLED, fate.CHANGED_SINCE),
+    (SENT_, MENDED, {"green": ["t::new"]}, fate.UNSETTLED,
+     fate.CHANGED_SINCE),
     ([go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", [
         ruled("4.1", fate.NOWHERE, BUILT, OLD)])], MENDED, {},
-     fate.UNSETTLED, "code"),
+     fate.UNSETTLED, fate.CHANGED_SINCE),
     (CLAIMED, BUILT, {}, fate.UNSETTLED, fate.SAID),
+    ([go("planner.md", [item("5.1", BUILT, OLD)])], BUILT, {},
+     fate.UNSETTLED, fate.RUNS_FILE),
+    ([go("planner.md", [item("5.1", tree("x1", **{OLD: ""}), OLD)])], BUILT,
+     {}, fate.UNSETTLED, fate.NO_WORD),
+    ([go("worker.md", [item("3.1", tree("x1", **{OLD: ""}), OLD)], None, [
+        ruled("3.1", fate.BESIDE_IT, tree("x1", **{OLD: ""}), OLD)])],
+     tree("x1"), {}, fate.UNSETTLED, fate.NO_WORD),
     ([go("tester.md", [item("2.1", START, OLD)], "yes")], MENDED, {},
      fate.UNSETTLED, fate.OPEN),
     ([go("planner.md", [item("1.1", START, FAR)])], BUILT, {}, fate.BESIDE,
@@ -122,15 +160,24 @@ CLAIMED = [go("reviewer.md", [item("4.1", BUILT, OLD)], "yes", fixed="yes",
         ruled("3.1", fate.LEFT_TO, BUILT, OLD)])], BUILT, {}, fate.UNSETTLED,
      fate.LEFT_TO)],
     ids=["found: a flow that builds nothing",
-         "fixed: its line changed and a test went green",
-         "fixed: a test written for it went green",
-         "own: sent back, not a byte changed", "own: sent back, its test red",
+         "fixed: its line changed and a test failing before is green",
+         "own: sent back, not a byte changed",
          "own: no step for it", "own: yes, and nobody ruled",
-         "own: said fixed, its test red",
+         "not settled: sent back, and a text file changed",
+         "not settled: yes, and a text file changed",
+         "not settled: sent back, its line was not read",
+         "not settled: yes, its line was not read",
+         "not settled: yes, and it cites no line",
+         "not settled: yes, in a run whose start is not known",
+         "not settled: sent back, then carried on with no start",
          "not settled: the caller fixed in place of the shared line",
-         "not settled: a comment on the line, no test",
+         "not settled: its test is not green at the end",
+         "not settled: its test was never seen failing before the fix",
          "not settled: no step for it, and the code changed",
          "not settled: said fixed, no proof",
+         "not settled: the lead's own no in a file the run changed",
+         "not settled: the lead's own no on a line it could not read",
+         "not settled: ruled beside on a line nobody could read",
          "not settled: yes before the code, changed after it",
          "beside: no before the code, far off",
          "beside: ruled before the code, far off",
@@ -185,7 +232,7 @@ def test_a_word_that_does_not_hold_ends_not_settled_and_says_why(
     got = end(goes, now)
     assert (got["state"], got["why"]) == (fate.UNSETTLED, why)
     said = fate.said(fate.records(goes, "planner.md")[0], got,
-                     lambda n, rel: "worker.md")
+                     lambda n: "worker.md")
     assert words in said
 
 
@@ -203,8 +250,8 @@ def test_a_later_item_takes_a_ruling_that_was_given_on_what_it_says(
     assert end(goes, BUILT)["state"] == fate.BESIDE
     if ask:
         assert fate.said(fate.records(goes, "planner.md")[1], got).startswith(
-            "ruled beside by planner.md on the code as it is, and reviewer.md"
-            " marks it on the path after that")
+            "ruled on by planner.md, and reviewer.md marks it on the path"
+            " after that")
 
 
 def test_a_ruling_that_no_longer_holds_is_taken_by_nobody():
@@ -214,15 +261,65 @@ def test_a_ruling_that_no_longer_holds_is_taken_by_nobody():
     assert end(goes, BUILT, 1)["why"] == fate.NO_WORD
 
 
-@pytest.mark.parametrize("mark, state", [
-    ("yes", fate.OWN), (None, fate.UNSETTLED), ("no", fate.UNSETTLED)])
-def test_a_finding_named_again_after_the_change_is_never_fixed(mark, state):
-    """its line changed since it was sent back and a test added since went
-    green, but the reader who looked after the change names it still."""
-    goes = SENT_ + [go("reviewer.md", [item("7.1", MENDED, OLD)], mark)]
-    got = end(goes, MENDED, 1, since=["t::new"])
-    assert (got["state"], got["why"]) == (state, "again")
-    assert end(goes, MENDED, since=["t::new"])["state"] == fate.UNSETTLED
+@pytest.mark.parametrize("mark, now, at_", [
+    ("yes", MENDED, OLD), (None, MENDED, OLD), ("no", MENDED, OLD),
+    ("yes", MENDED, NEW)],
+    ids=["yes", "no mark", "no", "yes, at another line of the file"])
+def test_a_finding_named_again_after_the_change_is_not_settled(mark, now,
+                                                               at_):
+    """its line changed since it was sent back and its test went green, but
+    the reader who looked after the change names it still: one word against a
+    proof is neither fixed nor left."""
+    goes = ROUND + [go("reviewer.md", [item("7.1", now, at_)], mark)]
+    got = end(goes, now, green=["t::new"])
+    assert got["state"] == fate.UNSETTLED and fate.STILL in got["what"]
+    if at_ == OLD:
+        late = end(goes, now, 1, green=["t::new"])
+        assert late["state"] == fate.UNSETTLED
+
+
+@pytest.mark.parametrize("step, now, fixed", [
+    ("worker.md", MENDED, "yes"), ("tester.md", BUILT, "no")],
+    ids=["the step that put it right says so",
+         "the test writer names what it writes for"])
+def test_a_round_that_reports_what_it_works_on_names_nothing_again(
+        step, now, fixed):
+    goes = ROUND + [go(step, [item("6.1", now, OLD)], "yes", fixed=fixed,
+                       test="t::new" if fixed == "yes" else "none")]
+    for n in (0, 1):
+        assert end(goes, MENDED, n, green=["t::new"])["state"] == fate.FIXED
+
+
+def test_a_test_shows_one_finding_put_right_and_no_second():
+    """two sent back in one round, one test: nothing says which it is for."""
+    now = tree("x2", calc="c2", far="f1", **{OLD: "put right", FAR: "other"})
+    goes = [go("reviewer.md", [item("4.1", BUILT, OLD),
+                               item("4.2", BUILT, FAR)], "yes", [
+        ruled("4.1", fate.SENT, BUILT, OLD, to="tester.md"),
+        ruled("4.2", fate.SENT, BUILT, FAR, to="tester.md")],
+        words=["told is two lines", "count is off by one"]),
+        seen(["t::new"], "4.1", "4.2")]
+    for n in (0, 1):
+        assert end(goes, now, n, green=["t::new"])["state"] == fate.UNSETTLED
+
+
+def test_two_items_of_one_page_are_one_finding_only_in_words_alike():
+    two = [item("4.1", BUILT, OLD), item("4.2", BUILT, OLD)]
+    page = go("reviewer.md", two, "yes", [
+        ruled("4.1", fate.SENT, BUILT, OLD, to="tester.md")],
+        words=["told ends in a second line", "told drops the sign"])
+    goes = [page, seen(["t::new"], "4.1")]
+    assert end(goes, MENDED, 0, green=["t::new"])["state"] == fate.FIXED
+    assert end(goes, MENDED, 1, green=["t::new"])["state"] == fate.UNSETTLED
+
+    def left(fid, words):
+        return ({"defect": words, "fixed": False, "rules": ["TASK.md:4"],
+                 "placed": [(OLD, OLD)], "ids": [fid], "state": fate.UNSETTLED,
+                 "why": ""}, ["reviewer"])
+    assert len(besides.merged([left("4.1", "told ends in a second line"),
+                               left("4.2", "told drops the sign")])) == 2
+    assert len(besides.merged([left("4.1", "told ends in a second line"),
+                               left("5.1", "it is wrong")])) == 1
 
 
 TWO = tl.NL.join(["def told(a):", "    x = a", "    return show(x)", "", "",
@@ -238,7 +335,8 @@ def test_a_line_that_reads_as_another_of_its_file_is_seen_to_change(
     (tmp_path / "calc.py").write_text(CALC + TWO, encoding="utf-8")
     [f] = placed(run, 1, "told ends twice, at calc.py:9")
     (tmp_path / "calc.py").write_text(CALC + now, encoding="utf-8")
-    assert fate.moved(f["cites"], f["at"], asking.reader(run)) is changed
+    now = asking.reader(run)(f["cites"], f["at"])
+    assert (now["lines"] != f["at"]["lines"]) is changed
 
 
 @pytest.mark.parametrize("ran, want, holds", [
@@ -277,13 +375,18 @@ def test_one_defect_in_two_states_is_one_line_under_the_one_that_asks_more():
     ((OLD, [], "told dies on None"), (OLD, ["TASK.md:4"], "it is out of order"),
      False),
     ((OLD, [], "told dies on None"), (OLD, [], "told dies on None twice"),
-     True), ((OLD, [], "a"), (FAR, [], "a"), False)],
+     True), ((OLD, [], "a"), (FAR, [], "a"), False),
+    ((OLD, ["TASK.md:4"], "told is two lines long"),
+     (OLD, ["TASK.md:4", "TASK.md:3"], "told is two lines long"), True),
+    ((OLD, ["TASK.md:4"], "told is two lines long"),
+     (OLD, ["TASK.md:4", "TASK.md:3"], "its sign is dropped"), False)],
     ids=["the same lines", "another spec line", "words that differ",
-         "words alike", "another code line"])
-def test_two_items_are_one_finding_by_their_lines(one, other, same):
-    a, b = (fate.records([go("w", [item("1.1", BUILT, at_, spec=spec)],
+         "words alike", "another code line", "one spec line more",
+         "one spec line more, and other words"])
+def test_two_steps_items_are_one_finding_by_their_lines(one, other, same):
+    a, b = (fate.records([go("w", [item(k, BUILT, at_, spec=spec)],
                              words=words)])[0]
-            for at_, spec, words in (one, other))
+            for k, (at_, spec, words) in (("1.1", one), ("2.1", other)))
     assert fate.same(a, b) is same
 
 
@@ -327,6 +430,24 @@ def test_an_item_and_a_ruling_hold_how_the_code_stood(tmp_path):
     assert "found" not in run.found_ruled[0]["at"]
 
 
+def test_a_run_whose_start_was_not_kept_is_sure_of_nothing(tmp_path):
+    run = place(tmp_path)
+    run.start = snapshot.Snapshot(tmp_path, why="its start was not kept")
+    [f] = placed(run, 1, "a, at calc.py:6")
+    assert f["at"]["code"] is None and fate.at_of(f["at"]) is None
+
+
+@pytest.mark.parametrize("rel", ["told.txt", "told.md", "told.rst"])
+def test_a_change_of_a_text_file_is_a_change_of_the_place(tmp_path, rel):
+    (tmp_path / rel).write_text("{said}" + NL + NL, encoding="utf-8")
+    run = place(tmp_path)
+    [f] = placed(run, 1, "a, at calc.py:6")
+    (tmp_path / rel).write_text("{said}" + NL, encoding="utf-8")
+    now = asking.reader(run)(f["cites"], f["at"])
+    assert now["code"] == f["at"]["code"] == ""
+    assert now["place"] != f["at"]["place"]
+
+
 @pytest.mark.parametrize("text, same", [
     (CALC.replace(NL, "\r\n"), True), (CALC.replace("a + b", "a + b  "), True),
     (CALC + NL + NL, True), (CALC.replace("a + b", "a  + b"), False)],
@@ -347,6 +468,18 @@ def test_a_line_that_cannot_be_read_is_held_as_not_read(tmp_path):
     assert f["at"]["files"]["gone.py"] is None
     assert [f["at"]["lines"][k] == "" for k in (
         "far.py:9", "gone.py:3", "calc.py:2")] == [True, True, False]
+
+
+def test_a_place_that_could_not_be_listed_is_not_read_as_unchanged(
+        tmp_path, monkeypatch):
+    """git failing twice gives the same empty list twice."""
+    run = place(tmp_path)
+    real = snapshot._git
+    monkeypatch.setattr(snapshot, "_git", lambda where, *a, **kw: None
+                        if "ls-files" in a else real(where, *a, **kw))
+    [f] = placed(run, 1, "a, at calc.py:6")
+    now = asking.reader(run)(f["cites"], f["at"])
+    assert fate.stands(f["at"], now)[0] == fate.CHANGED_SINCE
 
 
 def test_a_file_whose_name_has_no_dot_is_cited_when_the_place_holds_it(

@@ -654,11 +654,12 @@ the product (a readme, a test, words alone). an item of the lead's own is its wo
 as it writes it, `beside` unless it marks it `yes`, and it is not asked about
 its own `yes` before there is code. all of them go in one numbered ask that
 says why each is asked, so a step costs one pass at most; one finding is asked
-about twice at most, and then the head says it is not settled. two items are
-one finding when they cite the same code lines, by where those were when the
-run started, and the same spec line, or, with no spec line on one, in words
-that read alike; the later takes the ruling on the earlier, unless it is
-marked `yes` and the earlier was not. one sent back is not sent back again. the
+about twice at most, whatever its marks were, and then the head says it is not
+settled. two items are one finding when they cite the same code lines, by where
+those were when the run started, and the same spec lines, or, with no spec line
+on one or only some of them shared, in words that read alike; two items of one
+page are one only when their words read alike too. the later takes the ruling
+on the earlier, unless it is marked `yes` and the earlier was not. one sent back is not sent back again. the
 items of a go cut short by a question and of the leg a resumed run carries on
 are read the same way. a DOUBTS line that names a question the
 lead decided by its first words goes in the same ask. a flow that writes no
@@ -755,40 +756,41 @@ what each finding ends as is read once, on the tree the run leaves
 it cites stood when each was given: a word given on code that has changed
 since is no word. the first that matches holds:
 
-- **fixed**: a test the runner saw red before and green now, tied to the
-  finding. three ties count: the `already-broken` check shows every line it
-  cites fixed; the test a step's `fixed: yes` names was written or changed in
-  that step's own pass (a record of a whole test file holds each title in it);
-  or it was sent back, a line it or the lead's mark cites changed after that,
-  a test added since went from red to green, and no step names it again after
-  the change. the last is under why, `found late on the request's own path,
-  sent back and put right:`, with the line, the step that changed it and the
-  test, and by itself a line this run had not written: a shared line may change
-  for the request's own path, and every other path through it changes with it.
-  the others are under `also fixed beside the change:`. a `fixed: yes` with no
-  such test is a claim: the item ends like any other, with `said fixed, shown
-  by <test>, which nothing the runner saw ties to it` on its line.
 - **found**: the flow has no step that writes the product, so a finding is
   what the run is for; under `found, and this flow changes no product:`.
-- **left on the request's own path**: the last word puts it there, the lead's
-  FIX or a `yes` nobody ruled down, and no product file changed since that
-  word, or its test is red. first under not done, as `on the request's own
-  path, and not fixed:`, with why. only here is a program sure, so a run that
+- **fixed**: it was sent back, the only finding of its round, and all of this
+  holds: a line it or the lead's mark cites changed after that; a test the
+  round added was seen failing on an assertion on the code as it was sent back
+  and is green at the end; no step names the finding again after the change.
+  the runner runs the round's new tests once, as the step that wrote them
+  ends, to see that: a missing name or a file that does not load is no such
+  failure, and only python tests are run so. it is under why, `found late on
+  the request's own path, sent back and put right:`, with the line, the step
+  that changed it and the test, and by itself a line this run had not written:
+  a shared line may change for the request's own path, and every other path
+  through it changes with it. a step's own `fixed: yes` proves nothing,
+  whatever test it names or wrote: the item ends like any other, with `said
+  fixed, shown by <test>, which nothing the runner saw ties to it` on its line.
+- **left on the request's own path**: the lead called for a fix, or its finder
+  marks it `yes` and nobody ruled on it, and no product file changed by a byte
+  since, a text file included, with every line it cites read. first under not
+  done, as `on the request's own path, and not fixed:`, with why. a run that
   got through with one ends `done in part`, exit 3 (`journal.md`, "how a run
-  ended"), and is not stopped for it.
+  ended"), and is not stopped for it; nothing else ends a run so.
 - **beside**: ruled so on the code as it ends, or marked `no` in a file the run
   never changed, before the code was written included, or marked `no` and
-  citing no line of the product. under `found beside the request, not
+  citing no line of the product. no word holds on a line that could not be
+  read, the lead's own included. under `found beside the request, not
   changed:`, with whose word that is and when it was given.
-- **not settled**: everything between, second under not done, as `not settled,
+- **not settled**: everything else, second under not done, as `not settled,
   may lie on the request's own path:`, with why: the code changed since it was
-  sent back or marked `yes` and nothing proves it put right (a fix in the
-  caller of the line it cites among them), a step says it fixed it and no test
-  shows that, its finder marks it `yes` after the lead ruled it beside on the
-  same code, its finder did not say, a line it cites cannot be read, it was
-  marked or ruled beside before the file it cites changed, the lead left it to
-  the operator, or an older record does not hold how the code stood. the run
-  stays `done`, exit 0.
+  sent back or marked `yes` and nothing proves it put right (`<test> was added
+  and is green, not proven`, or a fix in the caller of the line it cites), a
+  step names it again after the change, a step says it fixed it, its finder
+  marks it `yes` after the lead ruled on it, its finder did not say, a line it
+  cites cannot be read, it was marked or ruled beside before the file it cites
+  changed, the lead left it to the operator, or the record does not hold how
+  the code stood. the run stays `done`, exit 0.
 
 every one but fixed gets its ticket. the head's first line counts
 the ones left on the request's own path and the ones not settled (`done in

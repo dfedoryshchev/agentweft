@@ -199,7 +199,8 @@ def test_the_second_form_parks_no_plan_whatever_it_holds(tmp_path,
     asked, _, code, _, _ = run(tmp_path, monkeypatch, plan=plan, old=False,
                                tester=tl.TESTER, tests=tl.TEST,
                                fixed=BROKEN + MUL)
-    assert asked[:len(ALL)] == ALL
+    assert asked[:4] == ALL[:3] + ["planner.md"]
+    assert [a for a in asked if a != "planner.md"][:4] == ALL[1:]
     assert code == stops.EXIT_OK
 
 

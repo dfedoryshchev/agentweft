@@ -292,11 +292,25 @@ def line_mark(root, cite):
     return cite + " " + mark([said]) if said else ""
 
 
-def changed_at(run, ticket):
+def lines_of(found):
+    """-> the lines each of `found` cites, as the run found them, and the
+    whole file of a cite that could be put on no one line of it."""
+    from .asking import NOT_SURE
+
+    out = set()
+    for f in found:
+        out.update(besides.starts(f))
+        out.update(a.rpartition(":")[0] for a, why in f.get("unplaced") or ()
+                   if why == NOT_SURE)
+    return out
+
+
+def changed_at(run, ticket, left=()):
     """-> (whether this run changed every code line the ticket is at, how):
     the line itself, found in the file as the run found it by what it reads,
     or, in a run that holds a red proof, a line of the one function it sits
-    in, where a guard before it goes. None when that cannot be told."""
+    in, where a guard before it goes. None when that cannot be told, and for
+    a line of `left`, where a finding is not shown put right."""
     from . import asking, ownpath, ruling
 
     start, said = getattr(run, "start", None), []
@@ -317,6 +331,8 @@ def changed_at(run, ticket):
             return None, cite + " no longer read as the ticket has it when" \
                 " the run started"
         s = min(at, key=lambda i: abs(i - int(n)))
+        if rel + ":" + str(s) in left or rel in left:
+            return None, "a finding at " + cite + " is not shown put right"
         to = asking.changed_to(was, now, s)
         seen = asking.seen_of(was[s - 1])
         if to is None and asking.moved_whole(was, now, seen):
@@ -359,10 +375,12 @@ def request_of(run):
         if f.id in named and f.kind == facts.TICKET] if named else []))
 
 
-def close(run, passes, run_id, today, part=()):
+def close(run, passes, run_id, today, part=(), left=()):
     """close each live ticket the request names that this run did, once it
-    got through: the plan did not leave it out, and the run changed the
-    product where the ticket is (`changed_at`). any other named one stays
+    got through: the plan did not leave it out, the run changed the product
+    where the ticket is (`changed_at`), and no finding there is one the head
+    says is left or not settled (`left`, their lines as the run found them).
+    any other named one stays
     live and is said, with the files that did change, since a fix may
     rightly sit elsewhere and only the operator can tell. a ticket the
     request does not name is never closed, whatever a step says of it.
@@ -385,7 +403,7 @@ def close(run, passes, run_id, today, part=()):
         elif not files:
             why = "this run changed no product file"
         else:
-            whole, how = changed_at(run, f)
+            whole, how = changed_at(run, f, left)
             if whole:
                 run.facts.status(f.id, facts.RETIRED, "retired", today
                                  + " done in run " + run_id + ": " + how)

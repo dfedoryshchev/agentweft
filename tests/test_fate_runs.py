@@ -22,6 +22,7 @@ BESIDE = "DECIDED 1: beside the request" + NL + "why: only show does" + NL
 OTHER = (tl.TEST + NL + NL + "def test_told_has_the_number():" + NL
          + "    from calc import told" + NL + NL
          + '    assert told(2, 3).startswith("= 6")' + NL)
+WEAK = OTHER.replace('"= 6"', '"6"')
 BLANK = br.THROUGH.replace("said + chr(10)", "said + chr(10)  # end")
 OWN_WAY = br.THROUGH.replace("show(str(mul(a, b)))", "str(mul(a, b))")
 
@@ -75,11 +76,16 @@ def top(folder):
      " tests/test_mul.py::test_told_has_the_number went from red to green, but"
      " no line it cites changed"),
     (tl.TEST, BLANK, False, "worker.md changed the code since, and no new"
-     " test was seen red before and green now"),
+     " test is green"),
+    (WEAK, BLANK, False, "worker.md changed the code since, and"
+     " tests/test_mul.py::test_told_has_the_number was added and is green, not"
+     " proven"),
     (br.TOLD_TEST, OWN_WAY, False, "went from red to green, but no line it"
      " cites changed")],
     ids=["not a byte changed", "another thing changed",
-         "a comment on the line", "put right in the caller"])
+         "a comment on the line",
+         "a comment on the line, and a test that passed before it",
+         "put right in the caller"])
 def test_one_sent_back_with_no_proof_is_left_or_not_settled_with_its_ticket(
         tmp_path, monkeypatch, tests, code, sure, why):
     """a program is sure it is left only when nothing changed since: what lies
@@ -127,68 +133,112 @@ def test_a_false_yes_the_lead_rules_beside_on_the_code_leaves_the_run_done(
     assert "nobody ruled" not in br.head_of(folder)
 
 
-def test_one_a_later_reviewer_names_after_the_change_is_left_with_its_ticket(
-        tmp_path, monkeypatch):
-    """the round touched the cited line and added a green test of something
-    else; the reviewer who read the new code still names the breach."""
-    six = tl.TEST + NL + NL + "def test_told_has_the_number():" + NL \
-        + "    from calc import told" + NL + NL \
-        + '    assert told(2, 3).startswith("6")' + NL
-    asked, _, code, folder, place = go(
+@pytest.mark.parametrize("tests, code", [(WEAK, BLANK),
+                                         (br.TOLD_TEST, op.PUT_RIGHT)],
+                         ids=["still broken", "put right, with its proof"])
+def test_one_a_later_reviewer_names_after_the_change_is_not_settled(
+        tmp_path, monkeypatch, tests, code):
+    """the reviewer who read the new code still names the breach: that is
+    said, with its ticket, and is no ground to end the run in part."""
+    asked, _, exit_, folder, place = go(
         tmp_path, monkeypatch, [tl.PLAN, FIX],
         reviewer=[br.page(tl.OK, op.SHARED, mark="yes")],
-        tests=[("tests/test_mul.py", tl.TEST), ("tests/test_mul.py", six)],
-        codes=(br.THROUGH, BLANK))
+        tests=[("tests/test_mul.py", tl.TEST), ("tests/test_mul.py", tests)],
+        codes=(br.THROUGH, code))
     assert asked.count("tester.md") == 2 and asked.count("reviewer.md") == 2
-    assert broken(place) and code == stops.EXIT_PART
-    [line] = under(folder, front.OWN_LEFT)
+    assert exit_ == stops.EXIT_OK
+    [line] = under(folder, front.UNSETTLED)
     assert fate.STILL in line and "ticket F-0001" in line
     assert not under(folder, front.PUT_RIGHT)
 
 
-def test_one_put_right_is_said_with_its_line_and_its_test_and_no_ticket(
+def test_a_test_a_step_wrote_with_its_own_fix_proves_nothing(tmp_path,
+                                                             monkeypatch):
+    """the worker builds through the line, says it fixed it and names the test
+    it wrote; the lead calls for a fix and the round changes nothing."""
+    def build(place):
+        (place / "tests" / "test_told.py").write_text(
+            WEAK.replace(tl.TEST + NL + NL, ""), encoding="utf-8")
+        return br.THROUGH
+    says = br.page(tl.WORKER, op.SHARED, mark="yes").replace(
+        "fixed: no", "fixed: yes").replace(
+            "test: none", "test: tests/test_told.py::test_told_has_the_number")
+    _, _, code, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, FIX], worker=[says, tl.WORKER],
+        codes=(build,), tests=[("tests/test_mul.py", tl.TEST)])
+    assert broken(place) and code == stops.EXIT_PART
+    assert front.ALSO_FIXED not in br.head_of(folder)
+    assert len(under(folder, front.OWN_LEFT)) == 1 == len(tickets(place))
+
+
+SIGN = br.SHOW.replace("return said + chr(10)",
+                       "return said.lstrip('-') + chr(10)")
+
+
+def test_the_second_defect_on_a_line_is_asked_about_and_not_lost(
         tmp_path, monkeypatch):
+    built = br.THROUGH.replace(br.SHOW, SIGN)
+    fix = ("FIX 1: TASK.md:4 for told" + NL + "spec: breaks TASK.md:4,"
+           " already at calc.py:6 \"return said.lstrip('-') + chr(10)\"" + NL)
+    monkeypatch.setattr(br, "SHOW", SIGN)
+    _, prompts, code, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, fix], reviewer=[br.page(
+            tl.OK, "told ends in a second line, against TASK.md:4, at"
+            " calc.py:6", "told(-2, 3) reads 6, its sign is dropped, against"
+            " TASK.md:4, at calc.py:6", mark="yes"), tl.OK],
+        codes=(built, built.replace(" + chr(10)", "")))
+    assert "sign is dropped" in prompts[4].split("what it hands you:")[-1]
+    [line] = under(folder, front.UNSETTLED)
+    assert "sign is dropped" in line and "ticket F-0001" in line
+    [fixed] = under(folder, front.PUT_RIGHT)
+    assert "second line" in fixed and "sign" not in fixed
+    assert code == stops.EXIT_OK and len(tickets(place)) == 1
+
+
+@pytest.mark.parametrize("rel", ["told.txt", "told.md"])
+def test_a_fix_in_a_text_file_of_the_product_is_a_change_of_it(
+        tmp_path, monkeypatch, rel):
+    """the breach is in the template and the lead's mark on the line that
+    prints it: the template is changed, and no code file is."""
+    built = br.TOLD + ('    with open("' + rel + '", encoding="utf-8") as f:'
+                       + NL + "        return f.read().format(mul(a, b))" + NL)
+
+    def second(place):
+        (place / rel).write_text("{}", encoding="utf-8")
+        return built
+    fix = ("FIX 1: TASK.md:4 for told" + NL + "spec: breaks TASK.md:4,"
+           ' already at calc.py:15 "return f.read().format(mul(a, b))"' + NL)
+    asked, _, code, folder, place = go(
+        tmp_path, monkeypatch, [tl.PLAN, fix], reviewer=[br.page(
+            tl.OK, "told ends in a second line, against TASK.md:4, at "
+            + rel + ":1 and calc.py:15", mark="yes"), tl.OK],
+        codes=(built, second), start=[(rel, "{}" + NL)])
+    assert asked.count("worker.md") == 2 and code == stops.EXIT_OK
+    assert not under(folder, front.OWN_LEFT)
+    assert "no product file changed" not in br.head_of(folder)
+
+
+@pytest.mark.parametrize("by", ["worker.md", "tester.md", ""],
+                         ids=["the worker reports it as it is taught to",
+                              "the tester names what it was sent for",
+                              "nobody names it"])
+def test_one_put_right_is_said_with_its_line_and_its_test_and_no_ticket(
+        tmp_path, monkeypatch, by):
+    says = br.page(tl.WORKER if by == "worker.md" else tl.TESTER, op.SHARED,
+                   mark="yes")
+    kw = {"tester": [tl.TESTER, says]} if by == "tester.md" else {
+        "worker": [tl.WORKER, says.replace("fixed: no", "fixed: yes").replace(
+            "test: none", "test: tests/test_mul.py::test_told_is_one_line")]} \
+        if by else {}
     _, _, code, folder, place = go(
         tmp_path, monkeypatch, [tl.PLAN, FIX],
-        reviewer=[br.page(tl.OK, op.SHARED, mark="yes"), tl.OK])
+        reviewer=[br.page(tl.OK, op.SHARED, mark="yes"), tl.OK], **kw)
     assert code == stops.EXIT_OK and not broken(place)
     [line] = under(folder, front.PUT_RIGHT)
     assert "calc.py:6 changed by worker.md after it" in line
     assert "shown by tests/test_mul.py::test_told_is_one_line, red before" \
         " and green now" in line
     assert not tickets(place) and ": done - " in top(folder)
-
-
-def honest(folder, place):
-    """a breach still in the code is under one of the first two headings of
-    what was not done with a ticket, and never under beside."""
-    if not broken(place):
-        return
-    [line] = under(folder, front.OWN_LEFT) + under(folder, front.UNSETTLED)
-    assert "second line" in line and "ticket F-" in line
-    assert not under(folder, front.BESIDE_LEFT)
-
-
-@pytest.mark.parametrize("late", ["yes", "no"])
-def test_a_ruling_given_before_the_code_does_not_hide_the_breach(
-        tmp_path, monkeypatch, late):
-    early = "show ends in a second line, against TASK.md:4, at calc.py:6"
-    _, _, _, folder, place = go(
-        tmp_path, monkeypatch, [tl.PLAN, BESIDE, FIX],
-        tester=[br.page(tl.TESTER, early, mark=None), tl.TESTER],
-        reviewer=[br.page(tl.OK, op.SHARED, mark=late), tl.OK])
-    honest(folder, place)
-
-
-@pytest.mark.parametrize("cite", [14, 6])
-def test_what_the_lead_itself_marks_yes_is_never_said_beside(
-        tmp_path, monkeypatch, cite):
-    item = "told ends in a second line, against TASK.md:4, at calc.py:%d" % cite
-    _, _, _, folder, place = go(
-        tmp_path, monkeypatch, [
-            tl.PLAN, br.page(tl.DECIDED, item, mark="yes"), FIX],
-        reviewer=[tl.NEEDS, tl.OK])
-    honest(folder, place)
 
 
 def test_the_head_says_an_own_breach_before_anything_else_not_done(

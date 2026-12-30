@@ -10,7 +10,8 @@ from agentweft.guardrails import rulings
 from agentweft.guardrails.snapshot import TEST_MODULE as snapshot_module
 
 from . import consult, lead, ruling, stops, trace
-from .fate import BESIDE_IT, LEFT_TO, NOT_READ, NOWHERE, SENT, UNPAID
+from .fate import (BESIDE_IT, LEFT_TO, NOT_READ, NOWHERE, SEEN_RED, SENT,
+                   UNPAID)
 from .gating import (and_forged, check_step, cited_past_end, gate_why,
                      off_task, police_line)
 from .handoff import EMPTY, PARTIAL, PRESENT
@@ -682,10 +683,7 @@ def placed_findings(run, step, out, seq):
     as written {"as", "start", "why"}, the line on the start commit
     (`place_cite`) or None with why not; a range is its first line, with
     `to` its last. the head joins findings and marks
-    by these, never by a cite's text. one that says it is fixed and names a
-    test holds the `tests` there were before the pass (`run.tests_before`), so
-    a test written for it is told from one that was there. [] for a handoff
-    with no block."""
+    by these, never by a cite's text. [] for a handoff with no block."""
     block = getattr(out, "block", None)
     if seq is None or not isinstance(block, dict) \
             or block.get("state") not in (PRESENT, PARTIAL):
@@ -720,17 +718,7 @@ def placed_findings(run, step, out, seq):
                 c["to"] = int(m.group(3))
             cites.append(c)
         found.append({"id": finding_id(seq, k), "spec": specs, "cites": cites})
-        fix = fixed_beside(item)
-        if fix["fixed"] and fix["test"] and isinstance(
-                getattr(run, "tests_before", None), list):
-            found[-1]["tests"] = list(run.tests_before)
     return note_placed(run, stamped(run, found))
-
-
-def fixed_beside(item):
-    from .summary import beside
-
-    return beside(item)
 
 
 def stamped(run, found):
@@ -751,8 +739,10 @@ LONGEST = 400
 def reader(run):
     """-> read(cites, at=None): how the code `cites` (placed ones) are on
     stands now, {"code": one hash of the product files the run changed, ""
-    while it changed none, "files": {each cited product file: its hash, None
-    when it cannot be read}, "found": the same as the run found them, "lines":
+    while it changed none, None where the start was not kept, "place": one of
+    the bytes of every product file, a .txt or .md too, "" when none could be
+    listed, "files": {each cited product file: its hash, None when it cannot
+    be read}, "found": the same as the run found them, "lines":
     {each cite as written: the hash of what it reads, "" when it cannot be
     read}, "many": {a cite the run wrote whose words more than one line of its
     file reads: how many}}. a line is followed from the start commit, or, one
@@ -780,10 +770,13 @@ def reader(run):
 
     def product():
         if not code:
+            known = getattr(start, "hashed", True)
             changed = besides.run_files(start)
-            code.append(seen_of("\n".join(
+            code.append({"code": None if not known else seen_of("\n".join(
                 rel + " " + str(whole(rel, None)) for rel in changed))
-                if changed else "")
+                if changed else "", "place": product_seen(start)
+                if known and hasattr(start, "product_now")
+                and start.product_now() else ""})
         return code[0]
 
     def span(lines, n, many):
@@ -827,8 +820,7 @@ def reader(run):
         return seen_of(line) if line is not None else ""
 
     def read(cites, at=None):
-        out = {"code": product(), "files": {}, "found": {}, "lines": {},
-               "many": {}}
+        out = dict(product(), files={}, found={}, lines={}, many={})
         lines, had = ((at or {}).get(k) or {} for k in ("lines", "many"))
         for c in cites:
             rel, _, n = c["as"].rpartition(":")
@@ -1017,6 +1009,36 @@ def tests_now(run):
             files.get(path, b"")).hexdigest()
         out[i + " " + sha[:12]] = i
     return out
+
+
+def seen_red(run, step, goes):
+    """-> [{"id", "how", "tests"}] for each finding the lead sent back to
+    `step` while the product still is as it was then: the tests added since
+    that fail on an assertion on that code, one run of them, by what
+    `tests_now` knows each by. a missing name or a file that does not load is
+    no such failure, and what could not be run says nothing."""
+    from agentweft.guardrails import redorder, starttests
+
+    from . import fate
+
+    recs = fate.records(goes, getattr(run, "lead", None))
+    sent = [(r, r["words"][-1]) for r in recs if r["words"]
+            and r["words"][-1]["how"] == SENT and r["words"][-1]["to"] == step]
+    read = reader(run) if sent else None
+    sent = [(r, w) for r, w in sent if w["at"]
+            and read([])["place"] == w["at"].get("place") != ""]
+    wrote = tests_now(run) if sent else {}
+    new = sorted(set(i for k, i in wrote.items() if ".py::" in i
+                     and any(k not in w["tests"] for _, w in sent)))
+    cmd = redorder.test_command(run.fm) if new else None
+    ran = starttests.run_tests(starttests.base_of(cmd), new, run.workdir,
+                               120)[0] if cmd else None
+    red = set(t.partition("[")[0] for t, (state, why) in (ran or {}).items()
+              if state == "FAILED" and why.startswith(("AssertionError",
+                                                       "assert ")))
+    return [{"id": r["id"], "how": SEEN_RED, "tests": sorted(
+        k for k, i in wrote.items() if i in red and k not in w["tests"])}
+        for r, w in sent]
 
 
 def rule_found(run, fid, how, why="", shared=(), cites=(), to="", tests=()):
