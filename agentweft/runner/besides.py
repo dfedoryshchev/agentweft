@@ -7,8 +7,8 @@ line they were placed on, none of them lost, once `fate` has said what each
 ends as, and each is read for whether it lies on the request's own user flow:
 in a file the request names or the change touches, or one a changed file
 calls. that is a program's reading of names in files, and the head says so. a
-product file the run changed that neither the request nor the plan names is
-said with the step's own reason for it. all of it is said only: nothing here
+product file the run changed that neither the request nor a step before the
+change names is said with the step's own reason for it. all of it is said only: nothing here
 stops a run.
 """
 import re
@@ -19,8 +19,9 @@ from agentweft.guardrails.snapshot import is_runners, is_test
 
 from . import fate
 
-BEYOND = ("changed beyond what the request and the plan name (it stops"
-          " nothing):")
+BEYOND = ("changed, and not named by the request or by a step before the change"
+          " (it stops nothing):")
+ONLY_BESIDE = ", named before only as found beside the request"
 NO_REASON = "no step gives a reason for it"
 SAME = "same user flow, as a program reads it: "
 ELSEWHERE = "elsewhere: no file of the change names it"
@@ -260,19 +261,45 @@ def plan_of(run):
     return ""
 
 
-def beyond(request, plan, changes, blocks, start):
+def said_in(held):
+    """-> every text a handoff block, or a part of one, holds, as one."""
+    if isinstance(held, dict):
+        held = list(held.values())
+    return "\n".join(said_in(h) for h in held) \
+        if isinstance(held, (list, tuple)) else str(held or "")
+
+
+def said_before(passes):
+    """-> (what the handoff blocks of the passes before the first that may
+    write product code say, what they found beside the request)."""
+    named_, beside = [], []
+    for p in passes:
+        if p.get("writes") == "product":
+            break
+        block = dict(p["block"]) if isinstance(p["block"], dict) else {}
+        beside.append(said_in(block.pop("adjacent", "")))
+        named_.append(said_in(block))
+    return "\n".join(named_), "\n".join(beside)
+
+
+def beyond(request, plan, changes, passes, start):
     """-> a line for each product file the run changed that neither the
-    request nor the plan names, with the reason its step gave: the BECAUSE
-    item whose `led to:` names the file, else the DID item that does.
-    `blocks` is [(role, handoff block)] in order; the last step that names
-    the file speaks for it. [] with no plan to read or outside git."""
-    if not (plan or "").strip():
+    request, the plan nor the handoff block of a step before the first that
+    may write product code (`said_before`) names, with the reason its step
+    gave: the BECAUSE item whose `led to:` names the file, else the DID item
+    that does. `passes` is in order; the last step that names the file
+    speaks for it. a file named before only as found beside the request was
+    named to be left, and its line says so. [] with nothing said before the
+    change to read, or outside git."""
+    before, beside = said_before(passes)
+    before = (plan or "") + "\n" + before
+    if not before.strip():
         return []
-    out = []
-    for rel in changed_files(changes, start):
-        if not named(rel, request) and not named(rel, plan, stem=False):
-            out.append(rel + ": " + reason(rel, blocks))
-    return out
+    blocks = [(p["role"], p["block"]) for p in passes]
+    return [rel + (ONLY_BESIDE if named(rel, beside, stem=False) else "")
+            + ": " + reason(rel, blocks)
+            for rel in changed_files(changes, start)
+            if not named(rel, request) and not named(rel, before, stem=False)]
 
 
 def reason(rel, blocks):

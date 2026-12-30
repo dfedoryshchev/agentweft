@@ -555,9 +555,10 @@ on the same user flow, those first. that is a program's reading: its file is
 one the request names or the run changed, or a file the run changed names
 it. a product file the run changed that neither the request nor the plan
 names (the planner's page, or in a flow with none the pages of the steps
-before the first that writes the product; never a handoff block) is said
-under `changed beyond what the request and the plan name (it stops
-nothing):` with the reason its step gave.
+before the first that writes the product), nor the handoff block of a step
+that ran before that one, is said under `changed, and not named by the
+request or by a step before the change (it stops nothing):` with the reason
+its step gave. one named there only as found beside the request says so.
 
 a run an older version stopped on such a mark, to be fixed, is carried on
 as that version began it. in it, the test writer names

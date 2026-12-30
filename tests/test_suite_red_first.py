@@ -111,13 +111,21 @@ def test_every_new_file_has_to_run_and_pass_now(web, file, how, words, own):
     assert machines(r, str(web.place)) is own
 
 
-def test_a_proved_file_whose_bytes_moved_is_named(web):
+@pytest.mark.parametrize("kept, why", [
+    (True, "lines of it were changed or taken out since it was red"),
+    (False, "it is not as it was when it was red, and that text was not"
+     " kept")])
+def test_a_proved_file_written_again_under_its_titles_is_not_counted(
+        web, kept, why):
     coded(web)
     put(web.place, A, "other")
+    if not kept:
+        web.order.red_bytes.clear()
     r = first(web)
-    assert r.ok and r.would == [
-        "to read: " + A + " is not as it was when it was shown red: the test"
-        " that failed is still in it by its name, so read that it still asks the same"]
+    assert r.ok and r.would == [NOTHING]
+    assert "not counted as red then green: " + A + " (" + why + ")" in r.detail
+    assert r.tests[0]["before"] == "not shown red"
+    assert web.order.not_counted() == [A]
 
 
 HELPER = "src/__tests__/helper.ts"

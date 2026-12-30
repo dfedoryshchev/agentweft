@@ -102,9 +102,15 @@ def written(run, step):
     changes = start.test_changes()
     files = dict((start.from_place(rel), now) for rel, now in changes)
     added = False
+    order = getattr(run, "order", None)
+    # with no code yet, a suite's file written again is the one shown red
+    again = order is not None and suitegates.of(order.cmd) \
+        and not order.past_red()
+    if order is not None:
+        order.wrote = held
     for i in start.new_test_ids(changes):
         path = i.partition("::")[0]
-        if i not in held and path in files:
+        if (i not in held or again) and path in files:
             held[i] = {"file": path, "step": step,
                        "bytes": base64.b64encode(files[path]).decode("ascii")}
             added = True

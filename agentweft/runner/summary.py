@@ -1198,6 +1198,23 @@ def replay(passes):
     return None, None
 
 
+CHANGED_RED = "changed since red"
+
+
+def uncounted(passes, files):
+    """-> `passes` with each test file of `files` read as not shown red by
+    the red-first gates that ran before it changed too, so every reader of
+    their records says the same of it."""
+    def read(t):
+        return dict(t, before=NOT_SHOWN, kind="", red_on="", since=CHANGED_RED) \
+            if isinstance(t, dict) and t.get("test") in files else t
+
+    return [dict(p, gates=[dict(g, tests=[read(t) for t in g["tests"]])
+                           if g.get("gate") == "red-first" and g.get("tests")
+                           else g for g in p["gates"]])
+            for p in passes] if files else list(passes)
+
+
 def red_counts(g, proof, passes=None):
     """-> the tests red-first gate `g` replayed, counted apart from the run's
     red proof: written first and red, written first and green, added after
@@ -1223,8 +1240,9 @@ def red_counts(g, proof, passes=None):
             written and any(_tail(t["test"].split("::")[0], f)
                             for f in whole))
 
-    unshown = sum(1 for t in tests if t["before"] == NOT_SHOWN)
-    tests = [t for t in tests if t["before"] != NOT_SHOWN]
+    since = sum(1 for t in tests if t.get("since") == CHANGED_RED)
+    unshown = sum(1 for t in tests if t["before"] == NOT_SHOWN) - since
+    tests =[t for t in tests if t["before"] != NOT_SHOWN]
     early = [t for t in tests if first(t)]
     late = [t for t in tests if not first(t)]
     out = []
@@ -1240,6 +1258,9 @@ def red_counts(g, proof, passes=None):
         out.append("0 written first (the " + (proof.get("source") or "given")
                    + " test" + (" is" if len(files) == 1 else "s are")
                    + " the proof: " + ", ".join(files) + ")")
+    if since:
+        out.append(str(since) + " red before the code and changed since, so"
+                   " not counted")
     cover = sum(1 for t in late if t["before"] == "red")
     pins = len(late) - cover
     if cover:
@@ -3136,7 +3157,7 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
           part=(), lost=(), off=(), changed_at_end=None, edits=None,
           origin=None, unproved=(), proof_gone=(), proof_idle=(),
           project_file="", unseen=(), beside_lines=None, beyond=(),
-          found_ends=None, own_defect=False, named=((), ())):
+          found_ends=None, own_defect=False, named=((), ()), changed_red=()):
     """-> the lines of handoff.md, titled with the run's id: `origin`, the
     id its first leg took, for a leg that carries a run on, else `run_id`.
 
@@ -3150,7 +3171,8 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `own_defect` says that one of them is left on the request's own path, so
     a run that got through ends done in part. `named` is a line for each ticket the request
     names that the run closed, and one for each that stays live with why
-    (`tickets.close`).
+    (`tickets.close`). `changed_red` is each proved file whose red is not
+    counted (`Order.not_counted`).
 
     `passes` is this run's passes in order and `before` the ones of the run
     it picked up, if any; `changes` is `Tree.changes()`; `decided` is every
@@ -3205,7 +3227,9 @@ def build(run_id, flow_name, task, passes, changes, decided, spend,
     `edits` is the test-edits check's verdicts on the start tests, read on
     the tree the run leaves (`testedits.verdicts`), None when not read.
     """
-    every = list(before) + list(passes)
+    before, passes = uncounted(before, changed_red), uncounted(
+        passes, changed_red)
+    every = before + passes
     blocks = [(p["role"], p["block"]) for p in every]
     last = working(every)
     dug = investigate.sections(found)

@@ -59,12 +59,14 @@ kept beside the proof (`rewritten`), the run goes on without its red
 (`called_wrong`), and the head says so first (`unseen`).
 """
 import ast
+import base64
 import copy
 import fnmatch
 import importlib.util
 import json
 import os
 import posixpath
+import re
 import time
 from pathlib import Path, PurePosixPath
 
@@ -95,6 +97,29 @@ CODE, BYTES = "code:", "bytes:"
 # other content
 FILE_GONE, GONE, CHANGED, SHOWN = "file-gone", "gone", "changed", "shown"
 BESIDE, LOADED, MOVED, UNREAD = "beside", "loaded", "moved", "unread"
+# lines put into a proved file and none changed, which moves no proof
+ADDED = "added"
+
+
+NAMES = re.compile(r"^\s*import\s*\{([^{}]*)\}\s*from\s*(\S.*)$")
+
+
+def only_added(was, now):
+    """whether every line of the test file `was` (bytes) is in `now`, in its
+    order, blank ones aside: lines went in and none was changed or taken out.
+    an import line that only takes more names is as it was."""
+    left = iter([line.rstrip() for line in now.decode(
+        "utf-8", "surrogateescape").splitlines() if line.strip()])
+
+    def same(old, new):
+        a, b = NAMES.match(old), NAMES.match(new)
+        return old == new or bool(a and b) and a.group(2) == b.group(2) and \
+            {n.strip() for n in a.group(1).split(",")} <= {
+                n.strip() for n in b.group(1).split(",")}
+
+    return all(any(same(line.rstrip(), new) for new in left)
+               for line in was.decode("utf-8", "surrogateescape").splitlines()
+               if line.strip())
 
 
 def source_of(data):
@@ -176,6 +201,8 @@ class Order(object):
         self.left = []
         self.rewritten = {}
         self.watching = {}
+        self.red_bytes = {}
+        self.wrote = {}
 
     def before(self, step, writes):
         """why `step` may not start, or "" when it may. a step of `own`
@@ -258,11 +285,14 @@ class Order(object):
         time there is one, and add to it what a later go shows on a declared
         suite (`joins`). -> whether the record changed now."""
         if self.proof:
-            return self.joins(step, results)
+            joined = self.joins(step, results)
+            self._keep_bytes()
+            return joined
         proof = self.shown_red(step, results, output)
         if proof is None:
             return False
         self.proof = proof
+        self._keep_bytes()
         self.lost, self.dropped = "", None
         for f in proof["tests"]:
             self.rewritten.pop(f, None)
@@ -458,7 +488,43 @@ class Order(object):
         base["again"] = dict((k, shown[k]) for k in (
             "step", "gate", "tests", "nodes", "text", "seen") if k in shown)
         base.pop("since", None)
+        self._keep_bytes()
         return True
+
+    def _keep_bytes(self):
+        """hold, in memory alone, the bytes of each proved file of a declared
+        suite that is as it was shown red."""
+        if suitegates.of(self.cmd):
+            for f, sha in suitegates.held(self).items():
+                if self._sha_now(f) == sha:
+                    self.red_bytes[f] = (self.start.place / f).read_bytes()
+
+    def lines_moved(self, f):
+        """-> how the proved file `f` of a declared suite, whose tests are
+        not read one by one, stands beside its bytes as it was shown red: ""
+        as it was, ADDED for lines put in and none changed, CHANGED for one
+        changed or taken out, UNREAD when those bytes are not kept (`wrote`
+        has them for a run picked up, `undone.written`)."""
+        sha, now = suitegates.held(self).get(f), self._sha_now(f)
+        if now == sha or now is None:
+            return ""
+        was = self.red_bytes.get(f)
+        if was is None:
+            try:
+                was = base64.b64decode((self.wrote.get(f) or {})["bytes"])
+            except (KeyError, ValueError):
+                return UNREAD
+        if _sha(was) != sha:
+            return UNREAD
+        return ADDED if only_added(
+            was, (self.start.place / f).read_bytes()) else CHANGED
+
+    def not_counted(self):
+        """-> the proved files of a declared suite that hold other lines than
+        the ones shown red, or may, so whose red is not counted."""
+        if not suitegates.of(self.cmd):
+            return []
+        return sorted(t for t, how in self.stands() if how in (CHANGED, UNREAD))
 
     def stands(self):
         """-> [(proved test id, or its file, how it moved)] for each test of
@@ -509,6 +575,9 @@ class Order(object):
         path = self.start.place / f
         if not os.path.lexists(path):
             return [(t, FILE_GONE) for t in sorted(ids or [f])]
+        if suitegates.of(self.cmd):
+            how = self.lines_moved(f)
+            return [(f, how)] if how in (CHANGED, UNREAD) else []
         try:
             source = source_of(path.read_bytes())
             ast.parse(source)

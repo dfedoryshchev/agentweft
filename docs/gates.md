@@ -1262,7 +1262,10 @@ test that it does not read says nothing. the line is one of
   for any other code beside a test that looks a name up as it runs;
 - `... holds other content as worker.md left it: its tests are not read one
   by one, so whether the proved one changed is not known`, for a file read
-  whole.
+  whole. on a declared suite such a file is compared line by line with what it
+  held when it was red: lines added and none changed say nothing here, a line
+  changed or taken out reads `has other code of its own`, above, and this line
+  is left for a file whose text was not kept.
 
 a proof kept before its file's text was kept with it says only that its own
 code or code it runs with moved, and a test moved between two legs reads

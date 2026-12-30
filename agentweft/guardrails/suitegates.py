@@ -444,6 +444,35 @@ def held(order):
     return out
 
 
+# as `Order.lines_moved` says them
+ADDED, CHANGED, UNREAD = "added", "changed", "unread"
+MORE_LINES = " took more lines after the code was there and lost none: "
+
+
+def more_said(seen, outcome):
+    """-> what follows a proved file's name when lines were only put into it
+    since: how many of its tests failed before the code, and by title the
+    ones of `outcome` that did not."""
+    red = {testlog.hidden(t): n for t, n in (
+        seen[2] if len(seen) > 2 else {}).items()}
+    if not red:
+        return MORE_LINES + "which of its tests were red then is not known"
+    rest = [t for t in by_title(outcome.cases) if t not in red]
+    many = sum(red.values())
+    return MORE_LINES + (
+        "the test that failed then passes now" if many == 1 else
+        "the " + str(many) + " tests that failed then pass now") + (
+        "; not seen red: " + ", ".join(
+            "`" + suites._cut(t) + "`" for t in rest[:3])
+        + (" and " + str(len(rest) - 3) + " more" if len(rest) > 3 else "")
+        if rest else "; no other test is in it")
+
+
+OTHER_LINES = {
+    CHANGED: "lines of it were changed or taken out since it was red",
+    UNREAD: "it is not as it was when it was red, and that text was not kept"}
+
+
 # --- the red-test gate
 
 
@@ -530,8 +559,13 @@ def red(gate, suite, files, place):
                 return gate.fail(f + " passes before the patch, and the run"
                                  " showed it red: " + said)
             pins.append(f)
-            would.append(f + " is a pin: every test in it passes as the code"
-                         " stands, so nothing showed it red")
+            if f not in proof:
+                would.append(f + " is a pin: every test in it passes as the"
+                             " code stands, so nothing showed it red")
+            elif gate.order.lines_moved(f) == ADDED:
+                would.append(f + more_said((seen_in(
+                    gate.order.proof).get("seen") or {}).get(f) or [],
+                    ran.outcome))
         elif state == suites.RED and code:
             after.append(said)
         elif state in (suites.RED, suites.LOAD) and not code \
@@ -948,7 +982,12 @@ def red_first(gate, suite):
         beside = moved_beside(place, f, seen[3] if len(seen) > 3 else None,
                               now, edited, seen[:1] != [suites.LOAD]) \
             if f in proved and state == suites.GREEN and not lost else ""
-        if beside:
+        other = OTHER_LINES.get(order.lines_moved(f)) \
+            if edited and proof.get("how") == "gate" \
+            and proof.get("source") == "written" else None
+        if other and state == suites.GREEN and not lost and not beside:
+            uncounted.append(f + " (" + other + ")")
+        elif beside:
             uncounted.append(f + " (" + beside + ")")
             would.append(f + " is not counted as red then green: " + beside)
         elif lost:
@@ -967,6 +1006,12 @@ def red_first(gate, suite):
             test.update(before="red", kind=why, red_on=red_on(
                 "ImportError" if how == suites.LOAD else "assertion"
                 if why.startswith("AssertionError") else why))
+            if edited:
+                would.append(f + (
+                    more_said(seen, ran.outcome)
+                    if order.lines_moved(f) == ADDED else " is not as it was"
+                    " when it was shown red: the test that failed is still in"
+                    " it by its name, so read that it still asks the same"))
         record.append(test)
         if state != suites.GREEN and bad is None:
             bad = ran, f + " does not pass with the change: " + said
@@ -986,9 +1031,6 @@ def red_first(gate, suite):
            + ", ".join(late) if late else ""))
     out.tests, out.files = record, files
     out.would = [READ + w for w in would + elsewhere(suite, start) + [
-        f + " is not as it was when it was shown red: the test that failed is"
-        " still in it by its name, so read that it still asks the same"
-        for f in red if f in proved and sha_now(place, f) != proved[f]] + [
         f + ", shown red before the code, is gone from the place"
         for f in gone]]
     return out

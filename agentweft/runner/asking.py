@@ -2276,6 +2276,8 @@ def carry_state(run):
         place = getattr(run, "workdir", None) or "."
         run.written_red = dict((i, undone.from_disk(place, w))
                                for i, w in written.items())
+        if getattr(run, "order", None) is not None:
+            run.order.wrote = run.written_red
     if cases:
         run.cases = [dict(c, goes=[dict(g) for g in c["goes"]])
                      for c in cases]

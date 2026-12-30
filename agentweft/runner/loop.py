@@ -446,8 +446,7 @@ def go(leg):
                 print("facts: closed " + line)
         past_plan, why_past = observed_or_why(lambda: besides.beyond(
             tickets.request_of(run), besides.plan_of(run), changes,
-            [(p["role"], p["block"])
-             for p in list(earlier) + list(ran)], run.start))
+            list(earlier) + list(ran), run.start))
         if why_past:
             unread.append(front.Observed(
                 "could not compute the files changed beyond the plan: "
@@ -516,6 +515,8 @@ def go(leg):
                               beyond=past_plan,
                               beside_lines=lambda found: beside_lines(
                                   run, found, run_id, stopped),
+                              changed_red=observed_or_why(
+                                  run.order.not_counted)[0],
                               found_ends=lambda every, end: ends,
                               own_defect=run.own_defect, named=named)
         summary.under(lines, "tests and checks", acceptance.on_record(judged))

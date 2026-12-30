@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
-from agentweft.runner import besides, front, stops
+from agentweft.runner import besides, front, handoff, stops
 
 import test_already_broken as ab
 import test_lead as tl
@@ -278,6 +278,57 @@ def test_no_file_beyond_the_plan_says_nothing(tmp_path, monkeypatch):
                          ids=["none", "no git", "no files"])
 def test_with_nothing_to_read_beyond_says_nothing(changes):
     assert besides.beyond("a request", "", changes, [], None) == []
+
+
+PLANNED = NL.join([
+    "HANDOFF", "DID:", "- planned it", "ASSUMED:",
+    "- The rate becomes a constant in src/config/rules.ts",
+    "  why: the other limits live there",
+    "ADJACENT:", "- Search is never sorted. At src/ui/SearchBox.ts:20",
+    "  fixed: no", "MUST NOT MISS:",
+    "- src/ui/Borrowed.ts:6 - this private key goes when the shared one arrives",
+    "END HANDOFF", ""])
+
+
+def past(rel, before=PLANNED, writes=(None, "product")):
+    """-> the lines for one changed file, `before` the page of the step that
+    ran ahead of the one that wrote it."""
+    pages = [before, page("ok", because="- it had to go" + NL + "  led to: "
+                          + rel + NL)]
+    passes = [{"role": role, "block": handoff.parse(p), "writes": w}
+              for role, p, w in zip(("planner", "worker"), pages, writes)]
+    return besides.beyond("Both lists should use it", "- file: src/ui/Card.ts",
+                          {"git": True, "files": [(rel, 1, 0, "")]}, passes,
+                          None)
+
+
+@pytest.mark.parametrize("rel", ["src/config/rules.ts", "src/ui/Borrowed.ts",
+                                 "src\\ui\\Borrowed.ts", "src/ui/Card.ts"],
+                         ids=["assumed", "not to be missed", "a windows path",
+                              "on the plan's page"])
+def test_a_file_a_step_named_before_the_change_is_not_listed(rel):
+    assert past(rel) == []
+
+
+def test_a_file_named_by_nobody_before_the_change_is_listed_with_its_reason():
+    assert past("src/ui/Héader.ts") == [
+        "src/ui/Héader.ts: worker says: it had to go"]
+
+
+def test_a_file_named_only_once_the_code_was_written_is_listed():
+    assert past("src/ui/Borrowed.ts", writes=("product", "product")) == [
+        "src/ui/Borrowed.ts: worker says: it had to go"]
+
+
+def test_a_file_named_only_as_found_beside_the_request_says_so():
+    assert past("src/ui/SearchBox.ts") == [
+        "src/ui/SearchBox.ts, named before only as found beside the request:"
+        " worker says: it had to go"]
+
+
+def test_the_heading_claims_no_more_than_names():
+    assert besides.BEYOND == ("changed, and not named by the request or by a"
+                              " step before the change (it stops nothing):")
 
 
 def one(words, at, spec=("TASK.md:3",), **kw):

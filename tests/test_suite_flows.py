@@ -396,8 +396,8 @@ def test_a_runner_that_goes_missing_mid_run_stops_and_blames_no_step(web):
 
 
 def test_a_resume_after_the_code_carries_on_with_its_proof(web, capsys):
-    """the patcher adds a case to the proved file and leaves the suite red,
-    so the run stops; the next leg starts at the patcher."""
+    """the patcher rewrites the proved file and leaves the suite red, so the
+    run stops; the next leg starts at the patcher."""
     answers = {"worker.md": [said(A)], "patcher.md": [WORKER],
                "verify.md": ["VERDICT: ok" + NL]}
     code, asked = web.run("fix-with-test", answers, {
@@ -414,7 +414,10 @@ def test_a_resume_after_the_code_carries_on_with_its_proof(web, capsys):
     assert asked[0] == "patcher.md"
     assert "the control test src/old.test.ts is green" \
         in capsys.readouterr().out
-    assert "src/a.test.ts is not as it was when it was shown red" in page
+    assert "0 written first and red; 1 red before the code and changed since," \
+        " so not counted" in page
+    assert "(lines of it were changed or taken out since it was red)" \
+        in read(web.folder() / "gates.md")
 
 
 def test_a_resume_names_no_check_on_the_start_state_for_there_is_none(
