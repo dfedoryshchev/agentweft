@@ -723,10 +723,21 @@ def stood_at(workdir, rel, first, last, quote, start=None):
     """-> (every line of `rel` as the run found it or None, why it cannot be
     read there, the lines of them `quote` stands on or None): the lines cited
     (`placed`), or, for a line the run left as it was, the one it was before
-    lines the run added moved it (`moved_to`), narrowed the same way."""
+    lines the run added moved it (`moved_to`), narrowed the same way. a quote
+    that is the whole of the lines cited as they are now, and only a part of
+    the ones that stood there, is looked for as moved first."""
     lines, why = lines_of(workdir, rel, first, last, start)
     span = placed(lines, first, last, quote) \
         if lines is not None and quote else None
+    if span is not None and flat(" ".join(lines[first - 1:last])) != quote:
+        now = now_of(workdir, rel)
+        there = (now or "").split("\n")[first - 1:last]
+        was = moved_to(workdir, rel, first, last, quote, start, now) \
+            if flat(" ".join(there)) == quote else None
+        if was is not None:
+            lines, why = lines_of(workdir, rel, was[0], was[1], start)
+            span = placed(lines, was[0], was[1], quote) \
+                if lines is not None else None
     if span is None and quote:
         now = now_of(workdir, rel)
         new = (now or "").split("\n")

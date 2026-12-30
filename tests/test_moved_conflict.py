@@ -86,6 +86,34 @@ def test_a_cite_of_several_lines_asks_only_about_the_one_it_quotes(
     assert ruling.conflict_asked(answer, place, start)["lines"] == [COMMAS]
 
 
+SHORT = "- Fields are separated by commas"
+TWO = "# roster" + NL + SHORT + NL + SHORT + " in the header too" + NL
+TWO_MOVED = TWO.replace("# roster" + NL, "# roster" + NL + ADDED + NL)
+
+
+def test_a_moved_line_whose_words_open_the_line_that_stood_there(tmp_path):
+    place, start = started(tmp_path / "place", TWO_MOVED, TWO)
+
+    def on_the_other(rel, line):
+        return "the ruling" if line.endswith("header too") else None
+
+    for ruled in (None, on_the_other):
+        question, wrong = ruling.conflict_of(said(3, SHORT), place, start,
+                                             ruled=ruled)
+        assert wrong == "" and "TASK.md:2" in question
+        assert "TASK.md:3" not in question
+    # a part of the line that is there now as it was then is that line's
+    question, wrong = ruling.conflict_of(said(4, SHORT + " in the"), place,
+                                         start)
+    assert wrong == "" and "TASK.md:3" in question
+
+
+def test_a_part_of_a_line_that_did_not_move_is_read_where_it_stands(tmp_path):
+    place, start = started(tmp_path / "place", TWO, TWO)
+    question, wrong = ruling.conflict_of(said(3, SHORT), place, start)
+    assert wrong == "" and "TASK.md:3" in question
+
+
 def test_a_ruling_on_the_line_covers_it_at_its_new_number(tmp_path):
     place, start = started(tmp_path / "place")
 
