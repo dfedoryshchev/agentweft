@@ -1060,7 +1060,8 @@ it answers, in order:
   commits it made, never a step's sentence. the time and the cost are of the
   whole run, every leg of it, and take the retro in once it has run; where a
   leg's record holds no time they read `2 min in this leg, $9.50 over every
-  leg`. a cost known in part is `at least $0.40, some calls unpriced`, one
+  leg`. a cost known in part is `at least $0.40, some calls unpriced`
+  (`under $0.01 priced, some calls unpriced` for less than a cent), one
   estimated `about $3.10`, and with no call priced `cost not known`. then
   what ran (on a stop with the same figures and the request's line, which its
   heading leaves out), the `suite:` line (gates passed, with the acceptance checks in the

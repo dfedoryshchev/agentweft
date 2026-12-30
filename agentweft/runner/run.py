@@ -16,7 +16,7 @@ from agentweft.flow.spec import (MID_BUILD, RED_PROOF, REVIEWER,
                                  off_lead, own_steps, step_id, step_name,
                                  steps_named)
 from agentweft.guardrails import (baseline, boundary, briefing, defaults,
-                                  fence, gates, redorder, rulings,
+                                  fence, gates, redact, redorder, rulings,
                                   shellwrite, snapshot, specfiles, starttests,
                                   suites, testedits, testlog, worktree)
 from agentweft.guardrails import writes as bounds
@@ -1248,9 +1248,10 @@ class Run(object):
                                       asked, handed)
                 cite = testedits.NAMED_IN if d is not None and \
                     ruling.answers_edits(d, test, asked, handed) else ""
-                if d is None and test in let and let[test][1] and \
-                        let[test][1] == testedits.diff_of(edit, test):
-                    d, cite = let[test][0], testedits.LET_BY_LEAD
+                if d is None and test in let and let[test][1]:
+                    diff = testedits.diff_of(edit, test)
+                    if let[test][1] in (diff, redact.redact(diff)):
+                        d, cite = let[test][0], testedits.LET_BY_LEAD
                 if d is None:
                     d, cite = self.claimed(
                         said, testedits.claimed_by(edit, test, how)) \

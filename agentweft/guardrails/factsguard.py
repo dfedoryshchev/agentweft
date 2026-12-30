@@ -61,6 +61,7 @@ import time
 from pathlib import Path
 
 from agentweft.guardrails import snapshot
+from agentweft.guardrails.redact import redact
 from agentweft.orchestrate import facts
 
 FILE = "facts.json"
@@ -1313,6 +1314,8 @@ class Store(object):
         every check but the per-run cap and does not count toward it."""
         with self.lock, self.shared(force=True):
             why = self.astray() or self.refusal(p, record)
+            if not why and redact(p.get("check")) != p.get("check"):
+                why = "its check says a secret, and hidden it would not run"
             if not why:
                 fact, why = self.written_from(p, today, origin, capped)
                 if fact is not None:
@@ -1322,7 +1325,7 @@ class Store(object):
 
     def written_from(self, p, today, origin, capped=True):
         scopes = [facts.norm(s) for s in p.get("scope")]
-        claim = norm_claim(p.get("claim"))
+        claim = norm_claim(redact(p.get("claim")))
         for f in self.read():
             if f.status == facts.LIVE and sorted(f.scopes) == sorted(scopes) \
                     and norm_claim(f.claim) == claim:
@@ -1356,7 +1359,7 @@ class Store(object):
         if label and label != "none":
             fact.fields.append(("label", label))
         for key in ("claim", "why", "source"):
-            fact.fields.append((key, " ".join(p.get(key).split())))
+            fact.fields.append((key, redact(" ".join(p.get(key).split()))))
         said = p.get("anchor").strip()
         if said:
             fact.fields.append(("anchor", str(self.anchor_for(said))))
@@ -1503,7 +1506,7 @@ class Store(object):
     def retire(self, id, why, today=None):
         """-> "" once fact `id` is retired, else why not."""
         with self.lock, self.shared():
-            why = " ".join((why or "").split())
+            why = redact(" ".join((why or "").split()))
             if not why:
                 return "it has no why"
             what = secret_in(why)
@@ -1542,7 +1545,7 @@ class Store(object):
                 " and the guards a recurring fact is owed. the runner made"
                 " none of them.", ""]
             with open(path, "a", encoding="utf-8", newline="\n") as f:
-                f.write("\n".join(head + list(lines) + [""]) + "\n")
+                f.write(redact("\n".join(head + list(lines) + [""])) + "\n")
             self.wrote([self.rel(path)])
             return ""
 

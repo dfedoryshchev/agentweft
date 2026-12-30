@@ -96,10 +96,12 @@ def record(root, decided, why, at=None):
 
     appended, never rewritten. a decision that turns out wrong gets a later
     entry saying so, and the earlier one stays, because why it looked right at
-    the time is part of the record.
+    the time is part of the record. a secret in it is hidden (`redact`).
     """
+    from agentweft.guardrails.redact import redact
+
     at = at or datetime.datetime.now()
-    body = lines(decided, why, at)
+    body = lines(redact(decided), redact(why), at)
     root.mkdir(parents=True, exist_ok=True)
     path = root / FILE
     if linked(root):

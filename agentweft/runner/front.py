@@ -27,6 +27,8 @@ one a later step answered by a typed link (`summary.answered_by`).
 import re
 from pathlib import Path
 
+from agentweft.guardrails.redact import redact
+
 from . import besides, handoff, stops, verbs
 
 BUDGET = 900
@@ -97,8 +99,10 @@ def refs(*texts):
 
 def norm(text):
     """-> the words of `text` with the cited spec lines taken out, in lower
-    case: what two lines that say the same thing have in common."""
-    return " ".join(WORD.findall(SPEC_REF.sub(" ", text or "").lower()))
+    case: what two lines that say the same thing have in common. a secret is
+    read as hidden, as the record an earlier leg left has it."""
+    return " ".join(WORD.findall(SPEC_REF.sub(
+        " ", redact(text or "")).lower()))
 
 
 def parts(item):
@@ -773,6 +777,7 @@ def _section(title, groups, held=()):
 
 
 REASONS = "'s reasons, and what each led to:"
+NO_REASON = "none given"
 # in the label of what a stopped run's last step says it did
 HANDED_OVER = " handed over this before the stop"
 
@@ -1099,7 +1104,8 @@ def fitted(why, not_done, laid):
                 going.remove(one)
     return why, not_done, tuple(
         [(side[n][0], len(items) - len(side[n][1])) for side, n, items in whole
-         if side is of and len(items) > len(side[n][1])]
+         if side is of and len(items) > len(side[n][1])
+         and items != [NO_REASON]]
         for of in (why, not_done))
 
 

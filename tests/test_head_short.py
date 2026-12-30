@@ -143,6 +143,16 @@ def test_after_the_retro_the_head_has_the_whole_run_s_figures(
     assert after[:at] == before[:at]
 
 
+def test_a_step_that_gave_no_reason_is_no_reason_held_back():
+    full = (front.WOULD_STOP, ["line %d" % n for n in range(30)])
+    for lines, last in (([front.NO_REASON], "- line 29"), (
+            ["a: because b -> c"],
+            "(+1 " + front.MORE + ": 1 reason)")):
+        head = front.view(["# f f-1: done"], [], [
+            ("worker" + front.REASONS, lines)], [full], [], spans=set())
+        assert head[-1] == last
+
+
 @pytest.mark.parametrize("clock, spend, said", [
     ({"wall": 130.0, "before": 890.0}, SPEND, "17 min, $3.07"),
     ({"wall": 130.0, "before": None}, SPEND,
@@ -157,6 +167,8 @@ def test_after_the_retro_the_head_has_the_whole_run_s_figures(
     ({"wall": 41.0}, "9 calls, unpriced: claude-x x9", "41s, cost not known"),
     ({"wall": 41.0}, "1 call, <$0.0001 priced", "41s, under $0.01"),
     ({"wall": 41.0}, "1 call, $0.0030 priced", "41s, under $0.01"),
+    ({"wall": 41.0}, "2 calls, $0.0030 priced + unpriced: claude-x x1",
+     "41s, under $0.01 priced, some calls unpriced"),
     ({"wall": 41.0}, "1 call, $0.0000 priced", "41s, $0.00"),
     ({"wall": 41.0}, "1 call", "41s")])
 def test_the_time_and_the_cost_are_of_the_whole_run_or_say_what_they_miss(
@@ -220,8 +232,7 @@ def test_a_section_with_items_left_out_never_reads_as_none():
     assert "- none" not in head
     assert head[head.index("## not done") + 1] == \
         "2 not verified: in the full record below."
-    assert head[-2] == "(+5 " + front.MORE + ": 2 not verified, 2 assumed," \
-        " 1 reason)"
+    assert head[-2] == "(+4 " + front.MORE + ": 2 not verified, 2 assumed)"
     assert all(any(q in l for l in head) for q in ASKED)
 
 

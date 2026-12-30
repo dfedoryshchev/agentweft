@@ -1113,9 +1113,8 @@ def task_done(folder, step, task, line, handoff):
     from agentweft.guardrails import redact
 
     row = redact.redacted({
-        "step": step, "task": task, "output": handoff.output,
+        "step": step, "task": task, "line": line, "output": handoff.output,
         "verdict": handoff.verdict, "asked": handoff.meta.get("asked")})
-    row["line"] = line
     with _writing:
         Path(folder).mkdir(parents=True, exist_ok=True)
         path = Path(folder) / TASKS

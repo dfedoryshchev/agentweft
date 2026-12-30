@@ -34,8 +34,9 @@ HIDDEN = "<hidden>"
 ODD = re.compile(r"(?=.*[A-Za-z])(?=.*[^A-Za-z_\-]).{8,}", re.S)
 # the files of a run's folder that hold its task and its goal
 ASKED = ("task.md", "goal.md")
-# the start of a test's id, which a later leg finds the test by
-IN_ID = re.compile(r"\.\w+::[^\n\"]*\Z")
+# the start of a test's id, which a later leg finds the test by: a space stands
+# in it only inside the brackets of its values
+IN_ID = re.compile(r"\.\w+::[^\s\"\[]*(?:\[(?:(?!\]\s)[^\n\"])*)?\Z")
 lock = threading.Lock()
 
 
@@ -74,9 +75,8 @@ def unwritten(text, said=lambda value: HIDDEN):
             parts = text.split(spelling)
             text = parts[0]
             for part in parts[1:]:
-                line = text[-300:].rpartition("\n")[2].rpartition(" ")[2]
-                text += (spelling if IN_ID.search(line) else said(value)) \
-                    + part
+                text += (spelling if IN_ID.search(text[-300:])
+                         else said(value)) + part
     return text
 
 

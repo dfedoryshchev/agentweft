@@ -12,17 +12,21 @@ import pytest
 
 sys.path.insert(0, ".")
 sys.path.insert(0, "tests")
+import test_beside_request as br
 import test_kept_results as shipped
+import test_lead as tl
 from agentweft.guardrails import redact, retrofence, snapshot
 from agentweft.orchestrate import facts
 from agentweft.providers import fake_provider
-from agentweft.runner import consult, engine, ruling, state
+from agentweft.runner import (consult, engine, fan, fanout, fate, front,
+                              handoff, manifest, ruling, state, tickets)
 from test_commit_modes import COUNT_SAID, TESTER, WORKER, a_place, git, read
 from test_commits_never import code_written, leg, new_test
+from test_fan_stop import Fanned
 from test_moved_conflict import said, started
 from test_paths_retrofence import kept
 from test_paths_retrofence import place as retro_place
-from test_red_order import a_flow
+from test_red_order import RED_FIRST_GATE, a_flow
 from test_retro_fence import put_all
 from test_secret_line import BEFORE, LINE, MARK, NL, answer, holders
 from test_start_secrets import put
@@ -256,8 +260,172 @@ def test_an_override_of_such_a_line_lets_it_change_in_the_next_leg(
     assert task in sent[0][1]
 
 
+def in_place(root):
+    """-> the files of the place that say MARK."""
+    return [n for n in found_in(root, MARK) if not n.startswith(".git/")]
+
+
+def with_loose(where, *args):
+    git(where, "-c", "user.email=t@t", "-c", "user.name=t", *args)
+    if args[0] == "commit":
+        put(where, "deploy.conf", BEFORE)
+
+
+def test_what_the_runner_writes_of_a_steps_words_hides_it_in_the_place_too(
+        tmp_path, monkeypatch):
+    """a DID and a MUST NOT MISS line, a finding, a question, the lead's
+    decision on it and its ruling on the finding each say the value."""
+    monkeypatch.setattr(tl, "git", with_loose)
+    out = io.StringIO()
+    monkeypatch.setattr(sys, "stdout", engine.Quiet(out))
+    says = "the login takes " + MARK
+    done = br.page(tl.WORKER, says + " from anyone, against TASK.md:3, at"
+                   " calc.py:2", did=says).replace(
+        "ADJACENT:", "MUST NOT MISS:" + NL + "- " + says + NL + "DOUBTS:" + NL
+        + "- " + says + " in the logs" + NL + "ADJACENT:")
+    _, _, code, folder, place = tl.run_it(tmp_path, monkeypatch,
+                                          "build-feature", {
+        "planner.md": [answer(p) for p in (
+            tl.PLAN, tl.DECIDED.replace("rounding", MARK),
+            br.BESIDE.replace("another path", says))],
+        "tester.md": [answer(tl.TESTER)],
+        "worker.md": [answer(tl.NEEDS.replace("should", says + ", should")),
+                      answer(done)],
+        "reviewer.md": [answer(tl.OK)], "reviewer-runs.md": [answer(tl.OK)]}, {
+        "tester.md": [("tests/test_mul.py", tl.TEST)],
+        "worker.md": [("", ""), ("calc.py", tl.AFTER)]})
+    assert code == 0, out.getvalue()[-1500:]
+    assert "<hidden>" in read(folder / "brief.md")
+    assert "<hidden>" in read(place / "decisions.md")
+    assert "<hidden>" in read(place / "facts" / "INDEX.md")
+    assert found_in(state.RUNS, MARK) == [] and MARK not in out.getvalue()
+    assert in_place(place) == ["deploy.conf"]
+    # the question and the ruling that settled it still read as one
+    head = br.head_of(folder)
+    assert head.count("should mul round") == 1 and "also open" not in head
+
+
+def test_a_ticket_a_retired_fact_and_a_proposal_hide_it(
+        tmp_path):
+    from agentweft.guardrails import factsguard
+
+    redact.written(MARK)
+    store = factsguard.Store(tmp_path)
+    assert store.propose(["- the login takes " + MARK]) == ""
+    fact, why = store.ticket([("scope", "calc.py"), ("kind", facts.TICKET), (
+        "claim", tickets.clean("it takes " + MARK))])
+    assert why == "" and store.say_also(fact.id, tickets.clean("so " + MARK))
+    store.put(facts.Fact("F-0002", facts.LIVE, [
+        ("scope", "calc.py"), ("kind", "why"), ("claim", "x is set once")]),
+        "calc.py.md")
+    assert store.retire("F-0002", "it took " + MARK) == ""
+    put(tmp_path, "calc.py", "x = '" + MARK + "'" + NL)
+    assert "not quoted" in tickets.quoted_line(tmp_path, "calc.py:1")
+    assert in_place(tmp_path) == ["calc.py"]
+
+
+def test_an_answer_said_back_hides_it_and_is_known_again(tmp_path):
+    redact.written(MARK)
+    assert not ruling.said_back(tmp_path, "use " + MARK)
+    assert ruling.said_back(tmp_path, "use " + MARK)
+    assert found_in(tmp_path, MARK) == []
+
+
+def test_a_ruling_that_quotes_a_line_with_a_secret_still_covers_it():
+    redact.written("Welcome2024")
+    said = 'override: "' + redact.redact(SPEC_LINE) + '" goes'
+    assert ruling.quotes_line(said, SPEC_LINE)
+
+
+@pytest.mark.parametrize("cites", [[], ["a.py:3"]])
+def test_a_finding_that_says_it_is_itself_on_the_next_leg(cites):
+    redact.written(MARK)
+    said = "the login takes " + MARK + " from anyone"
+    at = {"lines": dict((c, "l") for c in cites)}
+    one, other = ({"id": n, "said": words, "spec": [], "at": at,
+                   "cites": [{"as": c} for c in cites]}
+                  for n, words in (("3.1", redact.redact(said)), ("7.1", said)))
+    assert fate.same(one, other)
+    assert front.norm(redact.redact(said)) == front.norm(said)
+    assert not fate.same(one, dict(other, said="a book is lost twice"))
+
+
+@pytest.mark.parametrize("folder, value", [
+    ("shop2024", "shop2024"), ("repo", "report.py")])
+def test_a_value_that_is_a_name_in_a_path_leaves_the_next_leg_its_paths(
+        tmp_path, monkeypatch, folder, value):
+    place = a_place(tmp_path / folder)
+    put(place, "deploy.conf", "DB_PASSWORD=" + value + NL)
+    a_flow(tmp_path, "build", TESTER + WORKER)
+    _, _, first = leg(tmp_path, monkeypatch, place, {
+        "tester.md": lambda p: (new_test(p), answer(COUNT_SAID))[1],
+        "worker.md": lambda p: ""})
+    assert Path(read(first / "workdir")) == place
+    kept = json.loads(read(first / "start-snapshot.json"))
+    assert Path(kept["place"]) == place and "report.py" in kept["product"]
+    code, sent, _ = leg(tmp_path, monkeypatch, place, {
+        "worker.md": lambda p: answer(code_written(p))},
+        "--resume", first.name)
+    assert code == 0 and [s for s, _ in sent] == ["worker.md"]
+
+
+def test_a_proof_whose_id_says_it_after_a_space_stands_on_the_next_leg(
+        tmp_path, monkeypatch):
+    place = a_place(tmp_path / "repo")
+    put(place, "deploy.conf", BEFORE)
+    a_flow(tmp_path, "build", TESTER + WORKER + RED_FIRST_GATE)
+    id_ = "test_count.py::test_count[me " + MARK + "]"
+
+    def tester(where):
+        put(where, "tests/test_count.py", NL.join([
+            "import pytest", "import report", "",
+            "@pytest.mark.parametrize('who', ['me " + MARK + "'])",
+            "def test_count(who):", "    assert hasattr(report, 'count')", ""]))
+        return answer("FAILS: assert False" + NL
+                      + "TEST: tests/test_count.py::test_count" + NL)
+
+    _, _, first = leg(tmp_path, monkeypatch, place, {
+        "tester.md": tester, "worker.md": lambda p: ""})
+    code, sent, second = leg(tmp_path, monkeypatch, place, {
+        "worker.md": lambda p: answer(code_written(p))},
+        "--resume", first.name)
+    assert code == 0 and [s for s, _ in sent] == ["worker.md"]
+    assert ": 1 written first and red" in read(second / "handoff.md")
+    assert id_ + " - " in read(second / "results" / "001-red-first-without.txt")
+
+
+@pytest.mark.parametrize("hidden", [False, True])
+def test_a_task_whose_line_says_one_is_not_run_again_on_the_next_leg(
+        tmp_path, monkeypatch, hidden):
+    monkeypatch.setattr(fan, "hashes", lambda *a, **k: {})
+    folder = state.RUNS / "f-1"
+    plan = NL.join([fan.TASK + " 1", "log in with password=Zq81kd02aa",
+                    fan.FILES, "- a.py", ""])
+    begun = []
+
+    class Go(Fanned):
+        def save_spent(self):
+            pass
+
+        def step(self, step, previous=None, extra="", task=None):
+            begun.append(task)
+            return handoff.Handoff("worker", "done")
+
+    fanout.run_fanout(Go(folder), handoff.Handoff("planner", plan))
+    assert found_in(folder, "Zq81kd02aa") == []
+    again = Go(folder)
+    again.reuse = manifest.tasks_done(folder, "work.md")
+    out = fanout.run_fanout(again, handoff.Handoff(
+        "planner", redact.redact(plan) if hidden else plan))
+    assert begun == [1] and out.output == "done"
+
+
 def test_the_id_of_a_test_keeps_the_value_a_later_leg_finds_it_by():
     redact.written("Welcome2024", ("seed.conf", "PASSWORD", 1))
+    spaced = "tests/test_a.py::test_logs_in[me Welcome2024 x]"
+    assert redact.redact(spaced + " - Welcome2024") == spaced + " - <hidden>"
+    assert redact.redact("a.py::test_a - Welcome2024") \
+        == "a.py::test_a - <hidden>"
     id_ = "tests/test_a.py::test_logs_in[Welcome2024]"
     assert redact.redact(id_ + " - Welcome2024") == id_ + " - <hidden>"
     held = redact.kept(json.dumps({"test": id_, "why": "Welcome2024"}).encode(),

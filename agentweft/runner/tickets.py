@@ -115,7 +115,7 @@ def some(items):
 def quoted_line(root, cite):
     """-> `cite` with its line quoted, or with why it is not: a line that
     holds what no fact may hold is named and never copied."""
-    from agentweft.guardrails import briefing, factsguard, secretline
+    from agentweft.guardrails import briefing, factsguard, redact, secretline
 
     from . import brief
 
@@ -128,16 +128,17 @@ def quoted_line(root, cite):
         "a token" if briefing.holds_token(said)
         or briefing.holds_connection(said) else "") or (
         "what looks like a secret"
-        if secretline.found(said, rel, is_test(rel)) else "") or (
+        if secretline.found(said, rel, is_test(rel))
+        or redact.redact(said) != said else "") or (
         "what its file may keep secret" if brief.withheld(root, rel) else "")
     return cite + (" (the line is not quoted: it holds " + held + ")" if held
                    else ' "' + said + '"')
 
 
 def clean(text):
-    from agentweft.guardrails import factsguard
+    from agentweft.guardrails import factsguard, redact
 
-    return factsguard.left_out(flat(text))
+    return factsguard.left_out(redact.redact(flat(text)))
 
 
 def fresh(found, had):

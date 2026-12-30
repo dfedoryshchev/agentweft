@@ -673,7 +673,8 @@ class Trail(object):
                 line["kinds"] = kinds
         self.folder.mkdir(parents=True, exist_ok=True)
         with open(self.folder / GATES, "a", encoding="utf-8") as f:
-            f.write(json.dumps(line) + "\n")
+            f.write(redact.kept_text(json.dumps(redact.redacted(line)), GATES)
+                    + "\n")
         events.gate_written(self.folder, line)
 
     def busy(self):

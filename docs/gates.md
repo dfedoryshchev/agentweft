@@ -548,8 +548,9 @@ so a test that wanted one token and got another still shows that they differ (a
 second provider key reads `sk-ant-REDACTED<2>`). a number says nothing of a
 value, and nothing across two texts. a test's own id is kept as it is, since
 a later leg finds the test by it. in everything a run writes to its folder,
-and in what it prints to anything but a terminal, two more are hidden as they
-are written, never in what the runner compares:
+in what the runner writes of a step's words into the place (`facts/`,
+`decisions.md`) and in what it prints to anything but a terminal, two more are
+hidden as they are written, never in what the runner compares:
 - a secret a name is set to (`DB_PASSWORD=...`, below), in the pages and in the
   words a json file holds
 - a value that a file git does not have as the run starts sets such a name to,
@@ -557,7 +558,9 @@ are written, never in what the runner compares:
   a settings file git is told to ignore (`.env.local`, `deploy.local.yml`),
   which is read for that and never copied. one in a folder ignored whole is not
   read, and one over a megabyte is not. the value has eight characters or more
-  with a digit or a sign in it, and is not a test file's own
+  with a digit or a sign in it, is not a test file's own, and stands in no
+  path of the place: a later leg reads those paths back, so such a value is
+  hidden only where its name stands by it
 
 a shorter value, one of letters alone, a committed file's, and any other
 secret, said with no name by it, are kept as printed. the task and the goal are

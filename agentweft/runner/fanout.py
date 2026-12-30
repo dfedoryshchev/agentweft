@@ -2,6 +2,8 @@
 import concurrent.futures
 import time
 
+from agentweft.guardrails.redact import redact
+
 from .config import VERDICTS
 from .handoff import EMPTY, Handoff, merge
 from . import fan, manifest, state, stopping
@@ -79,7 +81,8 @@ def run_fanout(run, plan):
         fan.save(folder, carried or fan.hashes(run.workdir, own))
 
     def one(t, before):
-        kept = done.get((t.n, t.text))
+        # its line is kept with a secret in it hidden
+        kept = done.get((t.n, redact(t.text)))
         if kept is not None:
             return Handoff(role, kept["output"], kept["verdict"],
                            meta={"asked": kept["asked"]}), before

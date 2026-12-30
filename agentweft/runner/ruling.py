@@ -1916,7 +1916,7 @@ def said_back(folder, answer):
     (the same words, spacing aside): the second entry is taken as given.
     the first is kept there; an unreadable or unwritable file reads as not
     said, so the answer is said back again rather than taken unread."""
-    words = " ".join((answer or "").split())
+    words = redact.redact(" ".join((answer or "").split()))
     path = Path(folder) / SAID_BACK
     try:
         if path.read_text(encoding="utf-8").strip() == words:
@@ -2380,12 +2380,12 @@ def let_tests(d):
 
 def quotes_line(text, line):
     """whether `text` quotes `line`, between double quotes: all of it, or
-    QUOTE_WORDS words of it or more."""
-    line = flat(line)
-    for q in QUOTED.findall(text or ""):
-        q = flat(q)
-        if q == line or (len(q.split()) >= QUOTE_WORDS and q in line):
-            return True
+    QUOTE_WORDS words of it or more, a secret in it hidden or not."""
+    for said in (flat(line), redact.redact(flat(line))):
+        for q in QUOTED.findall(text or ""):
+            q = flat(q)
+            if q == said or (len(q.split()) >= QUOTE_WORDS and q in said):
+                return True
     return False
 
 

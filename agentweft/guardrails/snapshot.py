@@ -531,12 +531,16 @@ class Snapshot(object):
     def _hide(self, rel, data):
         """have the record hide each secret a loose file sets a name to,
         wherever a test or a step prints it. a test's own made-up values are
-        left: they stand in the ids its tests are found by."""
+        left: they stand in the ids its tests are found by. so is one that is
+        in the path of the place or of a file: a later leg reads those."""
         from agentweft.guardrails import redact
 
         if isinstance(data, bytes) and not is_test(rel):
+            paths = "\n".join([str(self.place), str(self.root), *self.tests,
+                               *self.specs, *self.product])
             for (name, n), value in names_set(rel, data).items():
-                redact.written(value, (rel, name, n))
+                if value not in paths:
+                    redact.written(value, (rel, name, n))
 
     def _hide_ignored(self):
         """`_hide` for the settings files git is told to ignore, which hold

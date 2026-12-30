@@ -682,10 +682,12 @@ class Brief(object):
         return "\n".join(out)[:CAP]
 
     def save(self, folder):
+        from . import manifest
+
         with self.lock:
             text = self.text()
             if not text:
                 return None
             path = Path(folder) / FILE
-            path.write_text(text + "\n", encoding="utf-8")
+            manifest.put(path, text + "\n")
         return path

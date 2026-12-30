@@ -14,6 +14,8 @@ seen failing on the very code that was sent back (`sent_on`), OWN, which ends
 a run done in part, a place not one byte of which changed since (`stands`).
 nothing here calls a model, parks, stops a run or reads the ticket store.
 """
+from agentweft.guardrails.redact import redact
+
 from . import besides
 
 FIXED, FOUND = "fixed", "found"
@@ -132,8 +134,9 @@ def same(one, other):
     if a != b:
         return False
     if not a:
-        return besides.flat(one["said"]) == besides.flat(other["said"]) \
-            and specs == others
+        # the record an earlier leg left has a secret hidden
+        said, words = (redact(besides.flat(r["said"])) for r in (one, other))
+        return said == words and specs == others
     if specs and specs == others \
             and not besides.one_page([one["id"]], [other["id"]]):
         return True

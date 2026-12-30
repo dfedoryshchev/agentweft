@@ -1155,7 +1155,7 @@ THIS_LEG, EVERY_LEG = " in this leg", " over every leg"
 # a stopped run's line before the request
 COST = re.compile(
     r"(?:\d+s|\d+ min)(?:" + THIS_LEG + r")?(?:, (?:" + NO_COST
-    + r"|(?:at least )?(?:about |under )?\$\d+\.\d\d(?:" + SOME_UNPRICED
+    + r"|(?:at least )?(?:about |under )?\$\d+\.\d\d(?:(?: priced)?" + SOME_UNPRICED
     + r")?)(?:" + EVERY_LEG + r")?)?(?=(?:, (?:nothing|\d+ files?) staged"
     r"(?: \(\d+ changed before the run\))?, \d+ commits?)?(?:\.?$| on: ))")
 
@@ -1183,9 +1183,10 @@ def dollars(spend):
         return NO_COST if "unpriced: " in (spend or "") else ""
     rough, under, usd, more = m.groups()
     small = under or 0 < float(usd) < 0.005
-    return ("at least " if more else "") + (
-        "under $0.01" if small else ("about " if rough else "") + "$"
-        + format(float(usd), ".2f")) + (SOME_UNPRICED if more else "")
+    if small:
+        return "under $0.01" + (" priced" + SOME_UNPRICED if more else "")
+    return ("at least " if more else "") + ("about " if rough else "") + "$" \
+        + format(float(usd), ".2f") + (SOME_UNPRICED if more else "")
 
 
 def cost(clock, spend):
@@ -2456,7 +2457,7 @@ def reasons(passes, record):
                 if not held:
                     unheld.append((p["role"], r))
     writing = set(p["role"] for p in passes if p.get("writes") in WRITING)
-    out = [(role, lines or ["none given"]) for role, lines in out
+    out = [(role, lines or [front.NO_REASON]) for role, lines in out
            if lines or role in writing]
     return out, unheld
 
